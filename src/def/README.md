@@ -1036,4 +1036,4 @@ on independent y scales a target names the layer whose scale it uses.
 
 ## A column name is any text
 
-The def's maps keyed by column names are read by own key: the types an aggregate's group columns keep (`builtinAnalyses.ts`), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".
+The def's maps keyed by column names are read by the reading law (a name `Object.prototype` also carries counts only when the map owns it): the types an aggregate's group columns keep (`builtinAnalyses.ts`, a map with no prototype), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".

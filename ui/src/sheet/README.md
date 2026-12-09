@@ -342,4 +342,4 @@ Behind the head, where a table the window reads (its own, or one a filter travel
 
 ## A column name is any text
 
-The sheet reads a cell by own key (`cellOf` from `vizfootprint/data`): the cell it draws, the focused cell and the key a row selects.
+The sheet reads a cell by the library's reading law (`cellOf` from `vizfootprint/data`): the cell it draws, the focused cell and the key a row selects.

@@ -65,16 +65,21 @@ interface FormulaFunction {
   readonly of: (args: readonly number[]) => number;
 }
 
-const FUNCTIONS: Readonly<Record<string, FormulaFunction>> = Object.freeze({
-  abs: { least: 1, most: 1, takes: 'one argument', of: (a) => Math.abs(a[0]!) },
-  log: { least: 1, most: 1, takes: 'one argument', of: (a) => Math.log(a[0]!) },
-  max: { least: 2, most: Number.POSITIVE_INFINITY, takes: 'two or more arguments', of: (a) => Math.max(...a) },
-  min: { least: 2, most: Number.POSITIVE_INFINITY, takes: 'two or more arguments', of: (a) => Math.min(...a) },
-  round: { least: 1, most: 1, takes: 'one argument', of: (a) => Math.round(a[0]!) },
-});
+/**
+ * The function table, a `Map` so a name is a function only when the table HAS
+ * it: `toString(v)` is no function of the formula language, and a bare
+ * `constructor` is a column, never a member an object inherits.
+ */
+const FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map<string, FormulaFunction>([
+  ['abs', { least: 1, most: 1, takes: 'one argument', of: (a) => Math.abs(a[0]!) }],
+  ['log', { least: 1, most: 1, takes: 'one argument', of: (a) => Math.log(a[0]!) }],
+  ['max', { least: 2, most: Number.POSITIVE_INFINITY, takes: 'two or more arguments', of: (a) => Math.max(...a) }],
+  ['min', { least: 2, most: Number.POSITIVE_INFINITY, takes: 'two or more arguments', of: (a) => Math.min(...a) }],
+  ['round', { least: 1, most: 1, takes: 'one argument', of: (a) => Math.round(a[0]!) }],
+]);
 
 /** The function names a formula may call, in the order a refusal lists them. */
-export const FORMULA_FUNCTIONS: readonly string[] = Object.freeze(Object.keys(FUNCTIONS));
+export const FORMULA_FUNCTIONS: readonly string[] = Object.freeze([...FUNCTIONS.keys()]);
 
 // ── the tree ─────────────────────────────────────────────────────────────────
 
@@ -266,7 +271,7 @@ class Parser {
     }
     if (token.kind === 'name') {
       const name = token.value as string;
-      const fn = FUNCTIONS[name];
+      const fn = FUNCTIONS.get(name);
       if (this.peek().kind === '(') {
         if (fn === undefined) {
           refuse(`there is no function named "${name}" at position ${String(token.at)} — the formula knows ${FORMULA_FUNCTIONS.join(', ')}`);
@@ -377,7 +382,10 @@ export function evaluateWith(node: FormulaNode, read: CellReader): number | null
         if (value === null) return null;
         args.push(value);
       }
-      return finite(FUNCTIONS[node.name]!.of(args));
+      // the parser only makes calls the table has; a tree built by hand may name anything, and is told so
+      const fn = FUNCTIONS.get(node.name);
+      if (fn === undefined) throw new FormulaError(`there is no function named "${node.name}" — the formula knows ${FORMULA_FUNCTIONS.join(', ')}`);
+      return finite(fn.of(args));
     }
   }
 }
@@ -487,7 +495,7 @@ function buildFormulaChart(node: FormulaNode, column: string): FlowChart {
         // reaches data only through this, so the columnar walk and the row door
         // are the same evaluation.
         let at = 0;
-        // an OWN read: the columns came back through the scope as a plain object, which inherits `constructor`
+        // the reading law (../data/rowRecord.ts): the columns came back through the scope as a plain object, which inherits `constructor`
         const read: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
         const values: (number | null)[] = [];
         for (at = 0; at < input.rows; at += 1) values.push(evaluateWith(node, read));

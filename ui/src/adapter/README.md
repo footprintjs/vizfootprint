@@ -572,4 +572,4 @@ before inspecting any cells.
 
 ## A column name is any text
 
-A frame's domain cells are read by own key (`frame.ts` · `cellsFor`), so a column named like an inherited member folds its own cells.
+A frame's domain cells are read by the library's reading law (`frame.ts` · `cellsFor`): a column named like an inherited member folds the row's own cells, and a class row's getter column is read.

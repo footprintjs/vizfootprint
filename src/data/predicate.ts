@@ -51,7 +51,7 @@ import type { CellClause, CellSide, IntervalBounds, IntervalClause, MatchClause,
 import { neighbourhoodFieldLabel } from './types.js';
 // the ONE owner of "an array side is an interval" — the same lift the wire translation exports
 import { cellSideClause } from './clauseFromWire.js';
-import { cellOf } from './rowRecord.js';
+import { cellReader } from './rowRecord.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
 const CLEARED_SQL = 'null';
@@ -728,61 +728,88 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     present — `[150, null]` matches every row `>= 150`, `[null, hi]` every
  *     row `<= hi` — never a fabricated opposite bound.
  */
-// every cell is read as the row's OWN property (./rowRecord.ts): a column the row lacks is missing, never an inherited member
+// every cell is read by the reading law (./rowRecord.ts): a name `Object.prototype` carries is a cell only when the row owns it
 export function matchesClause(row: Row, clause: PredicateClause | null): boolean {
-  if (clause === null) return true;
+  return clauseMatcher(clause)(row);
+}
+
+const keepsEvery = (): boolean => true;
+
+/**
+ * {@link matchesClause} decided once: the clause's test as a function of the
+ * row, each column's reader chosen up front (`./rowRecord.ts` · `cellReader`),
+ * so a walk over many rows does not decide the clause or the reading law again
+ * per row. The ONE implementation of the arms; `matchesClause` is this, asked
+ * for one row.
+ */
+export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boolean {
+  if (clause === null) return keepsEvery;
   switch (clause.kind) {
     case 'point': {
-      if (clause.value === undefined) return true; // cleared
-      if (clause.value === null) return cellOf(row, clause.field) == null;
-      return cellOf(row, clause.field) === clause.value;
+      const { value } = clause;
+      if (value === undefined) return keepsEvery; // cleared
+      const read = cellReader(clause.field);
+      if (value === null) return (row) => read(row) == null;
+      return (row) => read(row) === value;
     }
     case 'interval': {
-      if (clause.value === null) return true; // cleared
-      const v = cellOf(row, clause.field);
-      if (isStringBounds(clause.value)) {
-        if (typeof v !== 'string') return false; // no cross-type coercion
-        const [lo, hi] = clause.value;
+      const bounds = clause.value;
+      if (bounds === null) return keepsEvery; // cleared
+      const read = cellReader(clause.field);
+      if (isStringBounds(bounds)) {
+        const [lo, hi] = bounds;
+        return (row) => {
+          const v = read(row);
+          if (typeof v !== 'string') return false; // no cross-type coercion
+          if (lo !== null && v < lo) return false;
+          if (hi !== null && v > hi) return false;
+          return true;
+        };
+      }
+      const [lo, hi] = bounds;
+      return (row) => {
+        const v = read(row);
+        if (typeof v !== 'number' || Number.isNaN(v)) return false;
         if (lo !== null && v < lo) return false;
         if (hi !== null && v > hi) return false;
         return true;
-      }
-      if (typeof v !== 'number' || Number.isNaN(v)) return false;
-      const [lo, hi] = clause.value;
-      if (lo !== null && v < lo) return false;
-      if (hi !== null && v > hi) return false;
-      return true;
+      };
     }
     case 'match': {
       // an EMPTY list is the renderer's own rule (`resolveMatchSQL`): keep matches nothing
       // (real FALSE, not "cleared"), exclude excludes nothing — every row kept, NULL rows too
-      if (clause.values.length === 0) return clause.exclude === true;
+      if (clause.values.length === 0) return clause.exclude === true ? keepsEvery : () => false;
       const { set, holdsNull } = membershipOf(clause.values);
-      const v = cellOf(row, clause.field);
+      const read = cellReader(clause.field);
       // IN: the set holds no NULL entry, so a NULL row is a member of no list — `NULL IN (…)` is never TRUE
-      if (clause.exclude !== true) return set.has(v);
+      if (clause.exclude !== true) return (row) => set.has(read(row));
       // NOT IN: three-valued — a NULL in the list or in the row makes the whole test NULL, never TRUE
-      return !holdsNull && !isSQLNull(v) && !set.has(v);
+      if (holdsNull) return () => false;
+      return (row) => {
+        const v = read(row);
+        return !isSQLNull(v) && !set.has(v);
+      };
     }
     case 'cell': {
-      if (clause.value === null) return true; // whole cell cleared -> matches everything
+      if (clause.value === null) return keepsEvery; // whole cell cleared -> matches everything
       const [vx, vy] = clause.value;
       // Both sides must hold (the AND) — each side DELEGATES via
       // `cellSideClause` to the existing arms, so the semantics stay
       // single-sourced (an array side is an interval with the full
       // half-open/no-coercion discipline; anything else is a point with
       // strict equality / IS NULL).
-      return (
-        matchesClause(row, cellSideClause(clause.fields[0], vx)) &&
-        matchesClause(row, cellSideClause(clause.fields[1], vy))
-      );
+      const x = clauseMatcher(cellSideClause(clause.fields[0], vx));
+      const y = clauseMatcher(cellSideClause(clause.fields[1], vy));
+      return (row) => x(row) && y(row);
     }
     case 'neighbourhood': {
       // BOTH endpoints in the set — the AND the SQL renders, over the prebuilt set (which
       // carries no NULL id, so a missing endpoint is kept by no walk, exactly as `IN (NULL)`
       // keeps no row). The SAME membership the match arm asks: one law for the two IN-lists.
       const { set } = membershipOf(clause.ids);
-      return set.has(cellOf(row, clause.fields[0])) && set.has(cellOf(row, clause.fields[1]));
+      const from = cellReader(clause.fields[0]);
+      const to = cellReader(clause.fields[1]);
+      return (row) => set.has(from(row)) && set.has(to(row));
     }
   }
 }

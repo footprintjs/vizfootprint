@@ -1,8 +1,9 @@
 /**
- * ONE CELL OF A ROW, read as the row's OWN property — the library's one rule
+ * ONE CELL OF A ROW, read by the library's one reading law
  * (`vizfootprint/data` · `cellOf`), handed to the marks through this door so a
- * component reads cells from its feature and not from a library door. A column
- * named `constructor` that a row lacks reads as missing, never as `Object`.
+ * component reads cells from its feature and not from a library door. A cell is
+ * a property of the row (a class row's getter column included); a column named
+ * `constructor` that a row lacks reads as missing, never as `Object`.
  */
 export { cellOf } from 'vizfootprint/data';
 

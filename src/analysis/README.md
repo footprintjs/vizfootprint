@@ -361,4 +361,4 @@ A silent null is a lie about how many rows the answer really covers. An EMPTY re
 
 ## A column name is any text
 
-Every built-in reads a cell as the row's own property and builds the rows it lands with no prototype (`../data/rowRecord.ts`), so `formula`, `groupBy`, `bringOver`, `layout` and `rank` read and write a column named `__proto__` or `constructor` like any other.
+Every built-in reads a cell by the reading law (a name `Object.prototype` also carries is a cell only when the row owns it) and writes the rows it lands with own cells (`../data/rowRecord.ts`), so `formula`, `groupBy`, `bringOver`, `layout` and `rank` read and write a column named `__proto__` or `constructor` like any other. A formula's function table is a `Map`: `constructor * 2` reads the column `constructor`, and `toString(v)` is refused as no function of the formula language.

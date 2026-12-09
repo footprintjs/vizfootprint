@@ -18,6 +18,7 @@
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { ColumnFacet, ColumnMeaning, ColumnScale, ColumnType, ResolvedColumn } from '../data/types.js';
 import type { AbsenceDecl } from '../def/types.js';
+import { cellOf } from '../data/rowRecord.js';
 import type { ColumnDecl } from './types.js';
 
 export interface FacetSource {
@@ -90,9 +91,9 @@ export function resolveFacet(col: ResolvedColumn, source: FacetSource = {}): Col
  * unchanged and un-branched.
  */
 function meaningOf(col: ResolvedColumn, source: FacetSource): ColumnDecl | undefined {
-  // an OWN key: a def that declares no column named `constructor` has not declared `Object` for it
+  // the reading law (../data/rowRecord.ts): a def that declares no column named `constructor` has not declared `Object` for it
   const declared = source.columns;
-  return col.landed ?? (declared !== undefined && Object.hasOwn(declared, col.name) ? declared[col.name] : undefined);
+  return col.landed ?? (declared === undefined ? undefined : (cellOf(declared, col.name) as ColumnDecl | undefined));
 }
 
 /**

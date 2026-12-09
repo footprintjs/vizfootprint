@@ -249,4 +249,4 @@ A statistic assertion keeps the canonical JSON text of its selection and statist
 
 ## A column name is any text
 
-A scanned row is read by own key (`memory.ts`), so a column named `__proto__` or `constructor` profiles like any other.
+A scanned row is read by the reading law (`memory.ts`, `../rowRecord.ts`), so a column named `__proto__` or `constructor` profiles like any other.

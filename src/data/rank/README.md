@@ -153,4 +153,4 @@ that its rank metadata and pages equal the Node output.
 
 ## A column name is any text
 
-A ranked row's metric and keys are read by own key, and its key record has no prototype (`run.ts`), so a key column named `__proto__` is kept.
+A ranked row's metric and keys are read by the reading law, and its key record is written with own cells (`run.ts`, `../rowRecord.ts`), so a key column named `__proto__` is kept.

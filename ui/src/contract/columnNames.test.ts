@@ -67,6 +67,50 @@ describe('a mark prepares a hostile column from its own cells', () => {
     const rows = [{ id: 'a' }];
     expect(cellsFor(rows, 'constructor', silenceOfNothing())).toEqual([undefined]);
     expect(barData(rows, { category: 'toString' }, {}).map((bar) => bar.cell)).toEqual([undefined]);
-    expect(rows.filter(clausePredicate('interval', 'constructor', [0, 9]))).toHaveLength(0);
+    // a row without the column cannot answer a clause on it, so it is kept, as for any other missing column
+    expect(rows.filter(clausePredicate('interval', 'constructor', [0, 9]))).toHaveLength(1);
+  });
+});
+
+/** A host's class row: the cell `x` is a getter on its prototype (a class-instance projection). */
+class ClassRow {
+  constructor(readonly id: string) {}
+  get x(): number {
+    return 1;
+  }
+}
+
+describe('a clause judged in the browser keeps a row that lacks the column, and reads a column a class row carries on its prototype', () => {
+  const plain = (): Record<string, unknown> => ({ id: 'a', x: 1 });
+  const bare = (): Record<string, unknown> => Object.assign(Object.create(null) as Record<string, unknown>, { id: 'a', x: 1 });
+  const classRow = (): Record<string, unknown> => new ClassRow('a') as unknown as Record<string, unknown>;
+  // every row of the review's table: a plain row, a row without a prototype, a class row; each clause keeps all three
+  const CASES: ReadonlyArray<readonly [string, () => (row: Record<string, unknown>) => boolean]> = [
+    ['point constructor = 5 (a missing column)', () => clausePredicate('point', 'constructor', 5)],
+    ['interval toString [0, 9] (a missing column)', () => clausePredicate('interval', 'toString', [0, 9])],
+    ['point nothere = 5 (a missing column)', () => clausePredicate('point', 'nothere', 5)],
+    ['point x = 1 (a present column)', () => clausePredicate('point', 'x', 1)],
+  ];
+  it.each(CASES)('%s keeps the plain row, the row without a prototype and the class row', (_, make) => {
+    const keep = make();
+    expect(keep(plain())).toBe(true);
+    expect(keep(bare())).toBe(true);
+    expect(keep(classRow())).toBe(true);
+  });
+
+  it('a present column still judges: point x = 2 drops all three', () => {
+    const keep = clausePredicate('point', 'x', 2);
+    expect([plain(), bare(), classRow()].map(keep)).toEqual([false, false, false]);
+  });
+
+  it('a row that OWNS a column named constructor is judged on it', () => {
+    const keep = clausePredicate('point', 'constructor', 5);
+    expect(keep({ id: 'a', constructor: 5 })).toBe(true);
+    expect(keep({ id: 'a', constructor: 6 })).toBe(false);
+  });
+
+  it('a mark reads the class row\'s getter column', () => {
+    expect(cellsFor([classRow()], 'x', silenceOfNothing())).toEqual([1]);
+    expect(barData([classRow()], { category: 'x' }, {}).map((bar) => bar.cell)).toEqual([1]);
   });
 });

@@ -5129,7 +5129,7 @@ class InteractionSessionImpl implements InteractionSession {
         // whether the def also claims this column. One owner per column and the act owns the one
         // it lands (`../encoding/facets.ts` · `meaningOf`), so two speakers is refused exactly as
         // the collision below is: named, filed, and this column alone does not land.
-        const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns !== undefined && Object.hasOwn(defColumns, name) ? defColumns[name] : undefined);
+        const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
         if (problems.length > 0) {
           gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid'), op, problems.join(' '), name);
           continue;

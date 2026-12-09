@@ -231,9 +231,9 @@ export function renameRowSlots(row: Row, back: ReadonlyMap<string, string>, slot
     }
   }
   if (!touched) return row;
-  // WHY built as a row with no prototype (`./rowRecord.ts`): on a plain object, assigning to the key
-  // `__proto__` runs Object.prototype's own setter instead of creating an own property — a column
-  // named that would vanish, or (with an object value) become the row's prototype
+  // WHY built through `rowFromEntries` (`./rowRecord.ts` · `setCell`): on a plain object, assigning to
+  // the key `__proto__` runs Object.prototype's own setter instead of creating an own property — a
+  // column named that would vanish, or (with an object value) become the row's prototype
   const kept: (readonly [string, unknown])[] = [];
   for (const [key, value] of Object.entries(row)) {
     const logical = back.get(key);

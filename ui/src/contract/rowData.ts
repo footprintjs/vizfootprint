@@ -28,6 +28,7 @@
  * and no more. A host that hands a new array of the same rows is handed the
  * data it had; a re-encode replaces it.
  */
+import { hasCell } from 'vizfootprint/data';
 import type { RenderRow } from './types.js';
 
 /** What a mark hands `perRows`. */
@@ -73,8 +74,8 @@ function formOf(cell: object): unknown {
 
 const isObject = (cell: unknown): cell is object => typeof cell === 'object' && cell !== null;
 
-// an OWN key: a row that lacks a column named `constructor` has no such cell, it does not inherit one
-const readingOf = (row: RenderRow, field: string): unknown => (Object.hasOwn(row, field) ? row[field] : ABSENT);
+// the reading law (`vizfootprint/data` · `hasCell`): a row that lacks a column named `constructor` has no such cell, it does not inherit one
+const readingOf = (row: RenderRow, field: string): unknown => (hasCell(row, field) ? row[field] : ABSENT);
 
 /** Do these rows read as the kept reading did? Stops at the first cell that does not, and builds nothing. */
 function same(asked: RowReading, was: Kept): boolean {

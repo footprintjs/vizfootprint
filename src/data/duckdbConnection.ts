@@ -253,7 +253,7 @@ export const NO_DUCKDB_HOST =
 // ── The adapters — every line of them runnable without a WASM bundle. ────
 
 /**
- * One Arrow row as a row with no prototype (`./rowRecord.ts`).
+ * One Arrow row as a plain row whose cells are all its own (`./rowRecord.ts`).
  *
  * WHY the three arms: `Table.toArray()` hands back `StructRowProxy` objects,
  * whose fields are reachable but whose OWN enumerable properties are not what

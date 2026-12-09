@@ -34,6 +34,7 @@
  */
 
 import type { ColumnType } from '../data/types.js';
+import { cellOf } from '../data/rowRecord.js';
 import { epochDayOf } from './dates.js';
 import { MAX_TREE_DEPTH, MAX_TREE_NODES, ORDERED, yieldOf } from './judge.js';
 import { opOf, wantAt, type Op } from './ops.js';
@@ -104,8 +105,8 @@ function typeAt(node: unknown, types: Readonly<Record<string, ColumnType>>, dept
 /** A column read: the parent's own declaration, and nothing else. An undeclared column — or one declared `unknown` — is one this reader cannot use. */
 function declaredType(name: unknown, types: Readonly<Record<string, ColumnType>>): Read {
   if (typeof name !== 'string') return null;
-  // an OWN key: a column named `constructor` that nobody declared has no type, not `Object`
-  const declared = Object.hasOwn(types, name) ? types[name] : undefined;
+  // the reading law (../data/rowRecord.ts): a column named `constructor` that nobody declared has no type, not `Object`
+  const declared = cellOf(types, name) as ColumnType | undefined;
   return declared === undefined || declared === 'unknown' ? null : declared;
 }
 

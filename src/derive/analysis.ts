@@ -232,7 +232,7 @@ function buildDeriveChart(declared: DerivedColumnDecl, column: string, silence: 
         // The cursor moves and the reader does not, so a million rows cost one
         // closure — which is the whole reason `Rows.at` hands one back.
         let at = 0;
-        // an OWN read: the columns came back through the scope as a plain object, which inherits `constructor`
+        // the reading law (../data/rowRecord.ts): the columns came back through the scope as a plain object, which inherits `constructor`
         const cells: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
         const read = readerOver(cells, silence);
         const rows: Rows = {

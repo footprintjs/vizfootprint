@@ -87,7 +87,7 @@ describe('the CSV parser keeps every column, whatever it is called', () => {
     expect(header).toEqual(COLUMNS);
     expect(rows).toHaveLength(table.rows.length);
     rows.forEach((row, i) => {
-      expect(Object.getPrototypeOf(row)).toBeNull();
+      expect(Object.getPrototypeOf(row), 'a parsed row is a plain object, as before').toBe(Object.prototype);
       expect(Object.keys(row)).toEqual(COLUMNS);
       for (const c of COLUMNS) expect(own(row, c)).toBe(table.rows[i]!.get(c) === null ? '' : String(table.rows[i]!.get(c)));
     });
@@ -146,7 +146,7 @@ async function judgeEveryColumn(dashboard: Dashboard, table: Table, seed: number
     const selected = await session.selectedRows();
     expect(selected.map((row) => String(own(row, 'id'))).sort()).toEqual([...expected].sort());
     for (const row of [...answer.rows, ...selected]) {
-      expect(Object.getPrototypeOf(row), 'a row handed back has no prototype').toBeNull();
+      expect(Object.getPrototypeOf(row), 'a row handed back is a plain object, as before').toBe(Object.prototype);
       const truth = byId.get(String(own(row, 'id')))!;
       for (const c of HOSTILE_NAMES) expect(own(row, c), `${name} → ${c}`).toBe(truth.get(c));
     }
@@ -310,17 +310,17 @@ describe('parsing a hostile file never changes Object.prototype', () => {
     expect(Object.getPrototypeOf({})).toBe(Object.prototype);
   });
 
-  it('a row the library builds keeps `__proto__` as its own cell and has no prototype to change', () => {
+  it('a row the library builds keeps `__proto__` as its own cell, and its prototype is still Object.prototype', () => {
     const [row] = parseCSV(POLLUTING_CSV).rows;
-    expect(Object.getPrototypeOf(row)).toBeNull();
+    expect(Object.getPrototypeOf(row)).toBe(Object.prototype);
     expect(own(row!, '__proto__')).toBe('{"polluted":"yes"}');
   });
 
-  it('the memory engine hands back a JSON row\'s `__proto__` as an own cell, on a row with no prototype', async () => {
+  it('the memory engine hands back a JSON row\'s `__proto__` as an own cell, on a plain row', async () => {
     const answer = await memoryProvider(JSON.parse(POLLUTING_JSON) as Row[]).evaluate('data', null, {});
     if (isRejection(answer)) throw new Error(answer.detail);
     for (const row of answer.rows ?? []) {
-      expect(Object.getPrototypeOf(row)).toBeNull();
+      expect(Object.getPrototypeOf(row)).toBe(Object.prototype);
       expect(own(row, '__proto__')).toEqual({ polluted: 'yes' });
     }
   });

@@ -45,4 +45,4 @@ The scatter, line, bar and histogram take part in the contract's coordinated hov
 
 ## A column name is any text
 
-The table reads a row's key and cells by own key (`../contract/rowValues.ts` · `cellOf`).
+The table reads a row's key and cells by the library's reading law (`../contract/rowValues.ts` · `cellOf`).

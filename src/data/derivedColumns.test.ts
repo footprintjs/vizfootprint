@@ -202,11 +202,11 @@ describe('renameRowSlots — rows come back wearing the names the caller asked f
     expect(renameRowSlots({ id: 'd1', 'risk@s3': 9 }, new Map(), off)).toEqual({ id: 'd1' });
   });
 
-  it('a column named `__proto__` survives as an OWN property, and never becomes the prototype — the row has none', () => {
+  it('a column named `__proto__` survives as an OWN property, and never becomes the prototype', () => {
     const row = JSON.parse('{"__proto__": {"a": 1}, "risk@s2": 3}') as Record<string, unknown>;
     const out = renameRowSlots(row, back, slots);
     expect(Object.hasOwn(out, '__proto__')).toBe(true);
-    expect(Object.getPrototypeOf(out)).toBeNull();
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
     expect((out as { a?: unknown }).a).toBeUndefined();
     expect(out.risk).toBe(3);
   });

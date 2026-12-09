@@ -1645,4 +1645,4 @@ A stock line can opt into series selection with `lineRenderer({ selectSeries: tr
 
 ## A column name is any text
 
-Every mark reads a row's cell through `cellOf` (re-exported by `rowValues.ts` from `vizfootprint/data`). It is an own-property read, so a column named `constructor` that a row lacks is missing in a bar, a line, a point, a histogram, a map, a heatmap and a clause judged here, never the inherited `Object`.
+Every mark reads a row's cell through `cellOf` (re-exported by `rowValues.ts` from `vizfootprint/data`), the library's reading law: a cell is a property of the row, so a class row's getter column is read; a name `Object.prototype` also carries is a cell only when the row owns it, so a column named `constructor` that a row lacks is missing in a bar, a line, a point, a histogram, a map, a heatmap and a clause judged here, never the inherited `Object`. A clause judged here keeps a row that lacks its column (`selection.ts` · `judgeable`, on `hasCell`), whatever the column is called.

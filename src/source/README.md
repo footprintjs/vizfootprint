@@ -296,4 +296,4 @@ Everything else this list used to name has SHIPPED, and the section above is whe
 
 ## A column name is any text
 
-A decoded row keeps every key the payload holds as its own: JSON text keeps `__proto__` as an own key, and the CSV arm builds rows with no prototype (`../data/csv.ts`). The engine copies each row it lands into a row with no prototype (`../data/rowRecord.ts` · `copyRow`).
+A decoded row keeps every key the payload holds as its own: JSON text keeps `__proto__` as an own key, and the CSV arm writes each cell as the row's own (`../data/csv.ts`, `../data/rowRecord.ts` · `setCell`). The engine copies each row it lands with a spread, which keeps every own cell (`copyRow`).

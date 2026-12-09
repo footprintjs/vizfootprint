@@ -2274,4 +2274,4 @@ Historical row counts and claims that depend on a 3.x HTTP version report `versi
 
 ## A column name is any text
 
-The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are copies with no prototype, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is an own-property read (`../data/rowRecord.ts`). Read them with `Object.hasOwn`, not `row.hasOwnProperty`.
+The rows the session hands out (`viewQuery`, `selectedRows`, an analysis's related rows) are plain copies that keep every own cell, `__proto__` included, and every cell the session reads (a row id, a near fold, a saved selection, an export field) is read by the reading law: a name `Object.prototype` also carries is a cell only when the row owns it (`../data/rowRecord.ts`).
