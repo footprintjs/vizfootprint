@@ -78,6 +78,22 @@ name it too; a session never requires one of a navigate.
 the selections in force or of the layout. So their `call` waits for that read
 before it lands.
 
+## A person's yes or no
+
+`clear_all` and `open` land commits, so a host can land a held one with an
+approval or decline it (`../README.md`, "A person's yes or no on a held
+call"). The approval is sent with every step and recorded on every commit
+the call lands. Each step is expected where the one before left the session.
+If a person acts between two steps, the steps already landed stay landed,
+with the approval, the rest are not sent, and the answer is `POSITION_MOVED`
+with the landed steps (`cleared`, `landed`) and how many are `left`. A
+decline is recorded once for the whole call, and its sentence says the tool
+and its steps (`declined by user — clear_all, 2 steps`). A `clear_all` with
+nothing to clear, an `open` with no note to land, and `step`, `rows` and
+`hover` land no commit: they answer `NOTHING_TO_APPROVE`.
+`stale()` of a relative `step` is also true when the step would now go to
+another commit.
+
 ## Refusals
 
 A refusal is `{ ok: false, reason, detail, nearest? }`. The reasons are
@@ -140,7 +156,7 @@ at the last.
 |---|---|
 | `menu.ts` | `GESTURE_TOOLS`, the bounds, the five descriptors, `gestureDescriptors` |
 | `names.ts` | the refusal type and the name helpers (`nearest` views, columns and tables) |
-| `position.ts` | the position a step expects (`positionOf`, `positionAfter`) and the `POSITION_MOVED` answer |
+| `position.ts` | the position a step expects (`positionOf`, `positionAfter`) and the `POSITION_MOVED` answer, also given by an approved land of any call the session moved under |
 | `route.ts` | `gestureRoute`: which file prepares which tool |
 | `step.ts`, `clearAll.ts`, `rows.ts`, `open.ts`, `hover.ts` | one tool each |
 

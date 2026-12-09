@@ -18,12 +18,18 @@
  * | the pointer is disposed                                | nothing                       | a placed act: NO; an act with no place: yes | `NOT_LANDED`, `stopped`   |
  * | `views` (or `placementOf`) throws                      | nothing                       | NO            | the call rejects; the next call goes on                 |
  * | args, context or the act edited after prepare          | the act as prepared           | the act as prepared | as the plain port answers the call as sent        |
+ * | `land({ approval })` of a prepared call                | the play                      | at the press, with the approval on the commit | the tool's result plus `shown` |
+ * | `land` with an approval that cannot be read            | nothing                       | NO            | the port's `PAYLOAD_INVALID`, no `shown`; the call stays open, and is shown once when it lands |
+ * | a later `land` that states the same approval, or none  | nothing more                  | no            | the kept answer                                         |
+ * | a later `land` that states another approval            | nothing more                  | no            | the port's own answer (`ALREADY_LANDED`); the kept `NOT_LANDED` when the play never reached the port |
+ * | `land` with an approval the port has no place for      | as the call is shown          | NO            | the port's `NOTHING_TO_APPROVE` (plus `shown` for an act); not kept, the call stays open |
+ * | `decline(...)` and `stale()` of a prepared call        | nothing                       | no            | the port's own answers                                  |
  * | a view's window from an agent; its reset               | a drag along the plot between the bounds; a press on the chart's reset control | yes | result plus `shown` |
  * | a reset while the view shows no window                 | nothing                       | yes           | result plus `shown: { status: 'no-place', … }`           |
  */
 import { describe, expect, it, vi } from 'vitest';
 import { afterEach } from 'vitest';
-import { buildDashboard, vizAsTools, type DashboardDef, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
+import { buildDashboard, vizAsTools, type DashboardDef, type VizLandOptions, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import { openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from 'vizfootprint/session';
 import { locatePort, type ScreenBox, type ScreenPoint } from '../contract/locate.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
@@ -78,7 +84,7 @@ function logged(port: Port, log: string[]): Port {
     async prepare(name: string, args?: unknown, context?: VizToolCallContext) {
       const prepared = await port.prepare(name, args, context);
       if (prepared.status !== 'ready') return prepared;
-      return { ...prepared, land: () => (log.push(`land ${prepared.tool}`), prepared.land()) };
+      return { ...prepared, land: (options?: VizLandOptions) => (log.push(`land ${prepared.tool}`), prepared.land(options)) };
     },
     call: (name: string, args?: unknown, context?: VizToolCallContext) => port.call(name, args, context),
   };
@@ -522,6 +528,177 @@ describe('one at a time', () => {
     expect(ready.land()).toBe(first);
     expect(await first).toMatchObject({ ok: true, shown: { status: 'shown' } });
     expect(r.session.commits('anywhere')).toHaveLength(1);
+  });
+});
+
+describe('what the host states at the land is handed on to the port', () => {
+  const yes = { by: 'user', approver: 'reviewer-7' } as const;
+  /** `onScreen` straight over the library's own port: nothing between them. */
+  function direct() {
+    const pointer = createPointer({ stage: recordingStage([]), where: scriptedWhere([], () => FOUND), frames: null, reducedMotion: () => false, start: { x: 0, y: 0 } });
+    const session = buildDashboard(DEF).createSession();
+    return { session, port: onScreen(vizAsTools(session, { gestures: ['clear_all'] }), { pointer, views: (id) => VIEWS[id] }) };
+  }
+  const held = (prepared: VizPrepared) => prepared as Extract<VizPrepared, { status: 'ready' }>;
+
+  it('an approval is recorded on the commit the shown act lands', async () => {
+    const { session, port } = direct();
+    const prepared = held(await port.prepare('viz.dispatch', PICK, { toolCallId: 'call-5' }));
+    const result = await prepared.land({ approval: yes });
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(session.log.records).toHaveLength(1);
+    expect(session.log.records[0]).toMatchObject({ approval: yes, agentCall: { toolCallId: 'call-5' }, cause: { requestedBy: 'agent' } });
+    // the agent's answer says who KIND approved, never the host's label
+    expect((result as { commit: { approval: unknown } }).commit.approval).toEqual({ by: 'user' });
+    expect(JSON.stringify(result)).not.toContain('reviewer-7');
+  });
+
+  it.each([
+    ['not an actor', { approval: { by: 'nobody' } }],
+    ['an extra key', { approval: { by: 'user', commit: 's1' } }],
+    ['a getter', Object.defineProperty({}, 'approval', { enumerable: true, get: () => { throw new Error('ran'); } })],
+    ['options that cannot be read', new Proxy({}, { getOwnPropertyDescriptor: () => { throw new Error('ran'); } })],
+  ])('an approval that cannot be read (%s) is the port\'s own refusal: nothing is shown, nothing lands, and the call stays open', async (_name, options) => {
+    const r = rig();
+    const prepared = held(await r.port.prepare('viz.dispatch', PICK));
+    const refused = await prepared.land(options as never);
+    // word for word what the port answers, with no `shown`: nothing was drawn for it
+    expect(refused).toEqual(await held(await r.plain.prepare('viz.dispatch', PICK)).land(options as never));
+    expect(refused).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    expect(r.log).toEqual([]);
+    expect(r.session.log.records).toEqual([]);
+    expect(r.session.gaps()).toEqual([]);
+    // the call can still be landed, as on the port: it is then shown once, and lands once
+    const says = SHOWN(placed(PICK));
+    expect(await prepared.land()).toMatchObject({ ok: true, shown: { status: 'shown', says } });
+    expect(r.log).toEqual(['clear', 'where first', `highlight 30,30,20,20: ${says}`, 'land dispatch']);
+    expect(r.session.log.records).toHaveLength(1);
+    expect(r.session.log.records[0]).not.toHaveProperty('approval');
+  });
+
+  it('after an approval that cannot be read, a land with a good one is shown once and recorded', async () => {
+    const r = rig();
+    const prepared = held(await r.port.prepare('viz.dispatch', PICK));
+    expect(await prepared.land({ approval: { by: 'nobody' } } as never)).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'approval.by must be one of user|agent|system' });
+    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(drawnLines(r.log)).toHaveLength(3);
+    expect(r.session.log.records.map((record) => record.approval)).toEqual([yes]);
+  });
+
+  it('a land with no approval, then a land that states one: the port\'s ALREADY_LANDED, never the first answer again', async () => {
+    const r = rig();
+    const prepared = held(await r.port.prepare('viz.dispatch', PICK));
+    const first = prepared.land();
+    expect(await first).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    const drawn = drawnLines(r.log);
+    const later = await prepared.land({ approval: { by: 'user' } });
+    expect(later).toEqual({ ok: false, reason: 'ALREADY_LANDED', detail: 'the land of this call was started before, without this approval: the approval is recorded nowhere, and the call was not landed again' });
+    // nothing was shown again, and the record holds the one commit, with no approval
+    expect(drawnLines(r.log)).toEqual(drawn);
+    expect(r.session.log.records).toHaveLength(1);
+    expect(r.session.log.records[0]).not.toHaveProperty('approval');
+    // a repeat of the same call is the kept answer
+    expect(prepared.land()).toBe(first);
+  });
+
+  it('a land with an approval, then lands that state the same, none, or another', async () => {
+    const r = rig();
+    const prepared = held(await r.port.prepare('viz.dispatch', PICK));
+    const first = prepared.land({ approval: yes });
+    // the same statement and no statement are a repeat of the same call
+    expect(prepared.land({ approval: { ...yes } })).toBe(first);
+    expect(prepared.land()).toBe(first);
+    // another approver, or another kind of actor, asked while the first is still in its turn: the port's answer, after it
+    const others = [prepared.land({ approval: { by: 'user', approver: 'someone-else' } }), prepared.land({ approval: { by: 'system', approver: 'reviewer-7' } }), prepared.land({ approval: { by: 'user' } })];
+    expect(await first).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    for (const other of others) expect(await other).toMatchObject({ ok: false, reason: 'ALREADY_LANDED' });
+    expect(drawnLines(r.log)).toHaveLength(3);
+    expect(r.session.log.records.map((record) => record.approval)).toEqual([yes]);
+  });
+
+  it('a play that was stopped never reached the port: a later land that states an approval answers the kept NOT_LANDED, and nothing lands', async () => {
+    const stop = new AbortController();
+    const r = rig({ glide: true, signal: () => stop.signal });
+    const prepared = held(await r.port.prepare('viz.dispatch', PICK));
+    const first = prepared.land();
+    const later = prepared.land({ approval: yes });
+    await vi.waitFor(() => expect(r.log).toContain('where first'));
+    stop.abort();
+    const stopped = NOT_LANDED({ status: 'stopped', says: said.stopped(placed(PICK).target) });
+    expect(await first).toEqual(stopped);
+    // it says nothing landed, so the approval is taken as recorded nowhere; the port is not asked to land off screen
+    expect(await later).toEqual(stopped);
+    expect(await prepared.land({ approval: yes })).toEqual(stopped);
+    expect(r.log.filter((line) => line.startsWith('land'))).toEqual([]);
+    expect(r.session.log.records).toEqual([]);
+  });
+
+  it('a land that rejected: before the port was reached, a later approval rejects the same; after it, the port answers', async () => {
+    const session = buildDashboard(DEF).createSession();
+    let lookups = 0;
+    const views = (id: string): ViewOnScreen | undefined => {
+      lookups += 1;
+      if (lookups === 1) throw new Error('the lookup broke');
+      return VIEWS[id];
+    };
+    const port = onScreen(vizAsTools(session), { pointer: createPointer({ stage: recordingStage([]), where: () => FOUND, frames: null }), views });
+    const unreached = held(await port.prepare('viz.dispatch', PICK));
+    await expect(unreached.land()).rejects.toThrow('the lookup broke');
+    await expect(unreached.land({ approval: yes })).rejects.toThrow('the lookup broke');
+    expect(session.log.records).toEqual([]);
+
+    const reached = held(await port.prepare('viz.dispatch', PICK));
+    const dispatch = session.dispatch.bind(session);
+    vi.spyOn(session, 'dispatch').mockImplementationOnce(() => { throw new Error('the session is gone'); }).mockImplementation(dispatch);
+    await expect(reached.land()).rejects.toThrow('the session is gone');
+    // the port was asked to land and failed: what landed is not known, and its answer says the approval is recorded nowhere
+    expect(await reached.land({ approval: yes })).toMatchObject({ ok: false, reason: 'ALREADY_LANDED' });
+    expect(session.log.records).toEqual([]);
+  });
+
+  it('an approval the port has no place for is its NOTHING_TO_APPROVE, and the call can still be landed with none', async () => {
+    const r = rig();
+    const read = held(await r.port.prepare('viz.whats_here', {}));
+    const refused = await read.land({ approval: yes });
+    expect(refused).toEqual(await held(await r.plain.prepare('viz.whats_here', {})).land({ approval: yes }));
+    expect(refused).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
+    expect(await read.land()).toMatchObject({ ok: true, views: expect.anything() });
+    // an act that lands no commit: refused in the port's words with what was drawn for it, and landed with none
+    const toView = held(await r.port.prepare('viz.dispatch', { verb: 'navigate', viewId: 'bar' }));
+    const drawn = drawnLines(r.log);
+    expect(await toView.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE', shown: { status: 'no-place' } });
+    expect(await toView.land()).toMatchObject({ ok: true, shown: { status: 'no-place' } });
+    // a navigate to a view has no place: nothing was drawn for either
+    expect(drawnLines(r.log)).toEqual(drawn);
+    expect(r.session.log.records).toEqual([]);
+  });
+
+  it('with no approval the land is the land it was: no approval anywhere in the record', async () => {
+    const { session, port } = direct();
+    expect(await held(await port.prepare('viz.dispatch', PICK)).land()).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(session.log.records).toHaveLength(1);
+    expect(JSON.stringify(session.log.records)).not.toContain('approval');
+  });
+
+  it('an approval of a group is recorded on every commit it lands, and one on a read is refused in the port\'s words', async () => {
+    const { session, port } = direct();
+    await port.call('viz.dispatch', PICK);
+    await port.call('viz.dispatch', BRUSH);
+    const cleared = held(await port.prepare('viz.clear_all', {}));
+    expect(await cleared.land({ approval: yes })).toMatchObject({ ok: true });
+    expect(session.log.records.slice(2).map((record) => record.approval)).toEqual([yes, yes]);
+    const read = held(await port.prepare('viz.whats_here', {}));
+    expect(await read.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
+  });
+
+  it('`decline` and `stale` are the port\'s own: a decline is recorded, lands nothing, and the land then answers it', async () => {
+    const { session, port } = direct();
+    const prepared = held(await port.prepare('viz.dispatch', PICK));
+    expect(prepared.stale!()).toBe(false);
+    expect(prepared.decline!({ by: 'user', reason: 'not now' })).toMatchObject({ ok: false, reason: 'DECLINED' });
+    expect(session.gaps().map((gap) => [gap.code, gap.detail])).toEqual([['declined', 'declined by user: "not now"']]);
+    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'DECLINED', shown: { status: 'shown' } });
+    expect(session.log.records).toEqual([]);
   });
 });
 

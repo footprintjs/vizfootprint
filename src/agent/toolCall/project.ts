@@ -1,6 +1,7 @@
 import type { AnalysisCommit, DispatchResult } from '../../session/index.js';
 import type { analysisResultProjector } from '../compactAnalysis.js';
 import type { VizServedAnalysisResult, VizServedDispatchResult } from './results.js';
+import { servedCommit } from './servedCommit.js';
 
 export function dispatchProjector(projectAnalysisResult: ReturnType<typeof analysisResultProjector>) {
   /**
@@ -20,6 +21,9 @@ export function dispatchProjector(projectAnalysisResult: ReturnType<typeof analy
    *    the only place that id is served; without it an agent cannot cite the
    *    words it just put on the table.
    *
+   * A commit is served through `servedCommit`: who KIND approved it, never the
+   * host's label for them.
+   *
    * `described` is deliberately spread with an `undefined` check rather than a
    * truthiness one: a describe that goes back to the def's own words answers
    * `described: null`, and `null` is the answer, not an absence.
@@ -32,7 +36,7 @@ export function dispatchProjector(projectAnalysisResult: ReturnType<typeof analy
       ok: true,
       verb: result.verb,
       intent: result.intent,
-      ...(result.commit ? { commit: result.commit } : {}),
+      ...(result.commit ? { commit: servedCommit(result.commit) } : {}),
       ...(result.analysis ? { analysis: projectAnalysis(result.analysis) } : {}),
       ...(result.bookmark ? { bookmark: result.bookmark } : {}),
       ...(result.annotated ? { annotated: result.annotated } : {}),
@@ -50,7 +54,7 @@ export function dispatchProjector(projectAnalysisResult: ReturnType<typeof analy
       analysisId: a.analysisId,
       kind: a.kind,
       result: projectAnalysisResult(a),
-      ...(a.commit ? { commit: a.commit } : {}),
+      ...(a.commit ? { commit: servedCommit(a.commit) } : {}),
       ...(a.hypothesis ? { hypothesis: a.hypothesis } : {}),
       ...(a.fdrStep ? { fdrStep: a.fdrStep } : {}),
       ...(a.materialized ? { materialized: a.materialized } : {}),

@@ -141,7 +141,7 @@ export const NOT_ACTS: readonly Aside[] = [
     members: ['prop.NoteCellProps.onDiscard', 'prop.SheetRowProps.onRefuseEdit'],
   },
   {
-    why: 'what the journal writes when an act is refused: a refusal is the absence of the act, and no row is about failing',
+    why: 'what the journal writes when an act is refused: a refusal is the absence of the act, and no row is about failing. A person\'s no on an agent\'s act is written with the same kind, and the row `decline-agent-act` measures it',
     members: ['act.refused'],
   },
 ];

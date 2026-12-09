@@ -28,6 +28,9 @@ export type {
   VizToolsPort,
   VizPrepare,
   VizPrepared,
+  VizLandOptions,
+  VizDeclineOptions,
+  VizHeldRefusal,
   VizToolCallContext,
   VizToolsOptions,
   // the ACTS, typed: what a consumer reads a field off instead of guessing at a bag
@@ -49,6 +52,7 @@ export type { VizAttention, VizAttentionHover, VizAttentionReader, VizAttentionU
 export type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
 export type { SelectionHistoryTool } from './selectionChanges.js';
 export { whatLanded } from './landed.js';
+export { readLandOptions } from './prepared.js';
 export type { CompactAnalysisOptions, CompactAnalysisProjection, CompactAnalysisOutput, VizCompactAnalysisResult,
   AnalysisOutputDescriptor, AnalysisRetrievalReference } from './compactAnalysis.js';
 export type { VizLanded } from './landed.js';

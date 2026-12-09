@@ -12,10 +12,10 @@
  * nothing. The group id is made at the land, from the session.
  */
 import type { Actor, Cause } from '../../cause/index.js';
-import type { AgentCallIdentity } from '../../log/index.js';
+import type { AgentCallIdentity, Approval } from '../../log/index.js';
 import { clearAllActions, type InteractionSession, type SelectionInfo } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
-import { readyCall } from '../prepared.js';
+import { askedActs, readyCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { positionAfter, positionMoved, positionOf } from './position.js';
 
@@ -31,7 +31,10 @@ export async function prepareClearAll(session: InteractionSession, source: Actor
   const cause: Cause = { requestedBy: source, computedBy: source, intent: statedIntent(args) ?? CLEAR_ALL_WORDS };
   const plan: Plan = { session, source, live, cause, at: overview.asOf, agentCall, correlationId };
   // what is shown is what lands, but for the group id and the position, which only the land can know
-  return readyCall('clear_all', () => landAll(plan), undefined, clearAllActions(live, cause).map((act) => ({ kind: 'act', act })));
+  const shown = clearAllActions(live, cause);
+  // a host may land the clears with an approval, on every one of them, or decline the call
+  const held = { session, at: plan.at, ...askedActs(source, agentCall, shown, 'clear_all') };
+  return readyCall('clear_all', (approval) => landAll(plan, approval), held, undefined, shown.map((act) => ({ kind: 'act', act })));
 }
 
 interface Plan {
@@ -45,7 +48,7 @@ interface Plan {
   readonly correlationId: string | undefined;
 }
 
-async function landAll(plan: Plan): Promise<VizToolResult> {
+async function landAll(plan: Plan, approval: Approval | undefined): Promise<VizToolResult> {
   const { session, source, live, agentCall } = plan;
   const made = clearAllActions(live, plan.cause, () => clearAllGroup(session));
   // a host's own turn label names the group when it gave one, as it does for every act of its call
@@ -58,7 +61,7 @@ async function landAll(plan: Plan): Promise<VizToolResult> {
   let expected = plan.at;
   for (const [i, act] of acts.entries()) {
     const viewId = act.viewId;
-    const r = await session.dispatch({ ...act, asOf: expected }, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
+    const r = await session.dispatch({ ...act, asOf: expected }, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
     if (!r.ok) {
       // the session moved under this call: nothing more is sent, and only this call's own clears are claimed
       const now = positionOf(session);

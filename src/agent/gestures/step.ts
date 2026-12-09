@@ -21,7 +21,7 @@ import type { Actor } from '../../cause/index.js';
 import type { AgentCallIdentity } from '../../log/index.js';
 import { stepBackTarget, stepForwardTarget, type InteractionSession } from '../../session/index.js';
 import type { VizPrepared } from '../port.js';
-import { readyCall, refusedCall } from '../prepared.js';
+import { readyCall, refusedCall, type Held } from '../prepared.js';
 import { gestureRefusal } from './names.js';
 import { positionMoved, positionOf } from './position.js';
 
@@ -49,6 +49,8 @@ export function prepareStep(session: InteractionSession, source: Actor, args: Re
     return refusedCall({ ok: false, reason: 'NO_STEP', detail: NO_STEP[direction as 'back' | 'forward'](cursor), cursor, ...now });
   }
   const at = positionOf(session);
+  // a relative step is stale too when the same step from the same cursor now leads elsewhere
+  const held: Held = { session, at, ...(direction !== 'to' ? { changed: () => remaining(session, session.cursor())[direction] !== target } : {}) };
   return readyCall('step', () => {
     if (direction !== 'to') {
       const now = positionOf(session);
@@ -63,5 +65,5 @@ export function prepareStep(session: InteractionSession, source: Actor, args: Re
     const sought = session.seek(target, source, agentCall !== undefined ? { agentCall } : {});
     if (!sought.ok) return { ok: false, gap: sought.gap };
     return { ok: true, cursor: sought.cursor, ...remaining(session, sought.cursor) };
-  }, undefined, [{ kind: 'step', to: target, direction }]);
+  }, held, undefined, [{ kind: 'step', to: target, direction }]);
 }

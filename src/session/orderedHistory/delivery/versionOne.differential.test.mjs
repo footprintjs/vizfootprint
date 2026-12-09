@@ -8,8 +8,8 @@
  * ID and the random ids of side rows aside (mapped to ordinals, in order of
  * first use). The histories hold what this release's ordinary reader carries
  * and version 1 does not: a cell, a walk, an analysis, a too-large value, a
- * page too large alone, a match, commits with a `correlationId`, and moves
- * that name their caller.
+ * page too large alone, a match, commits with a `correlationId`, commits
+ * landed with an approval, and moves that name their caller.
  *
  * Run it against the real previous release by supplying its public entries, as
  * `../nativeMatchUpgrade.test.mjs` does:
@@ -106,7 +106,9 @@ async function write(side, seed, nativeUndo) {
       continue;
     }
     const action = make();
-    if ((await history.session.dispatch(action, { as: action.cause.requestedBy })).ok) landed.push(name);
+    // every third act is landed with an approval: a release that predates the option ignores it, and a version-1 page never says it
+    const approved = i % 3 === 0 ? { approval: { by: 'user', approver: 'reviewer' } } : {};
+    if ((await history.session.dispatch(action, { as: action.cause.requestedBy, ...approved })).ok) landed.push(name);
   }
   return { history, taken, landed };
 }
@@ -164,7 +166,7 @@ function versionOneOnly(body, format) {
   const page = JSON.parse(body);
   if (page.status !== 'ready') return expect(Object.keys(page).every((k) => k === 'status' || k === 'reason')).toBe(true);
   for (const act of page.acts) {
-    for (const key of ['omitted', 'fields', 'correlationId', 'gesture', 'agentCall']) expect(act).not.toHaveProperty(key);
+    for (const key of ['omitted', 'fields', 'correlationId', 'gesture', 'agentCall', 'approval', 'approvedBy', 'declinedBy']) expect(act).not.toHaveProperty(key);
     const value = act.value;
     if (format === 'native-link' && act.kind === 'link') continue;
     if (Array.isArray(value)) expect(value.every((item) => item === null || typeof item !== 'object')).toBe(true);

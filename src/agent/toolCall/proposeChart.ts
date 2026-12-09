@@ -1,5 +1,5 @@
 import type { Actor } from '../../cause/index.js';
-import type { AgentCallIdentity } from '../../log/index.js';
+import type { AgentCallIdentity, StatedApproval } from '../../log/index.js';
 import type { InteractionSession, ProposeChartResult } from '../../session/index.js';
 import type { VizPortRefusal } from '../port.js';
 import type { VizProposeChartResult } from './results.js';
@@ -19,7 +19,7 @@ export function proposeChartCall(session: InteractionSession, source: Actor) {
    * cites or a person seeks to. Without it a proposal was the one act on this
    * surface that landed a commit and told nobody which.
    */
-  async function callProposeChart(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string): Promise<VizProposeChartResult | VizPortRefusal> {
+  async function callProposeChart(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, approved: { readonly approval?: StatedApproval } = {}): Promise<VizProposeChartResult | VizPortRefusal> {
     if (typeof args['id'] !== 'string') {
       return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'propose_chart requires a string id' };
     }
@@ -29,7 +29,8 @@ export function proposeChartCall(session: InteractionSession, source: Actor) {
     const claim = typeof args['rationale'] === 'string' ? args['rationale'] : undefined;
     const result: ProposeChartResult = await session.proposeChart(
       { id: args['id'], spec: args['spec'], ...(claim !== undefined ? { claim } : {}), ...(correlationId !== undefined ? { correlationId } : {}) },
-      { as: source, ...(agentCall !== undefined ? { agentCall } : {}) },
+      // who approved the proposal, when the host stated it at the land: never read from the arguments
+      { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...approved },
     );
     if (!result.ok) return { ok: false, gap: result.gap };
     return {

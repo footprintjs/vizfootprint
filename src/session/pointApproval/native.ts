@@ -1,6 +1,6 @@
 import type { Cause } from '../../cause/index.js';
 import { guardNativeAppend, type NativeAppendGuard } from '../../log/appendGuard.js';
-import type { AgentCallIdentity, CommitInput } from '../../log/log.js';
+import type { AgentCallIdentity, Approval, CommitInput } from '../../log/log.js';
 import type { InteractionSession } from '../session.js';
 
 export interface AttachedTip {
@@ -24,13 +24,14 @@ export function readPointTip(session: InteractionSession): AttachedTip | undefin
 
 type Point = { readonly viewId: string; readonly field: string; readonly value: string | number | boolean; readonly asOf: string };
 
-export async function dispatchApprovedPoint(session: InteractionSession, point: Point, agentCall: AgentCallIdentity, guard: NativeAppendGuard) {
+/** Land the approved point: the commit records the call it was asked in and who approved it, as this door's host stated. */
+export async function dispatchApprovedPoint(session: InteractionSession, point: Point, agentCall: AgentCallIdentity, approval: Approval, guard: NativeAppendGuard) {
   const native = nativeSessions.get(session);
   if (!native) throw new Error('The native point session is unavailable.');
   const cause = Object.freeze({ requestedBy: 'agent', computedBy: 'agent' } as const);
   writes.set(cause, { session, guard });
   try {
-    return await native.dispatch({ verb: 'select', ...point, cause }, { as: 'agent', agentCall });
+    return await native.dispatch({ verb: 'select', ...point, cause }, { as: 'agent', agentCall, approval });
   } finally {
     writes.delete(cause);
   }

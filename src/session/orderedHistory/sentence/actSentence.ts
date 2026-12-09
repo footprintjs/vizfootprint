@@ -12,10 +12,15 @@
  * column name, a value, a path or bookmark name, an id a replayed log brought —
  * goes through the one owner of caller text in a sentence (`../../../prose/quoted.ts`):
  * names quoted, everything else escaped and cut.
+ *
+ * Who approved an act, and who declined one, is said only when the record
+ * holds it (`approvedBy` on a commit, `declinedBy` on a refused act): the host
+ * stated it, and the sentence says no more than that. An act with neither
+ * reads as it always did.
  */
 import { quoted, unquoted } from '../../../prose/quoted.js';
 import { chartWords, commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
-import { wordsFor } from './text.js';
+import { appWords, wordsFor } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
@@ -36,6 +41,14 @@ export interface ActToSay {
   readonly kind: string;
   readonly by?: unknown;
   readonly computedBy?: unknown;
+  /** Who approved the commit, as the host stated it: there only when the record holds an approval. */
+  readonly approvedBy?: unknown;
+  /** Who declined the act, as the host stated it: there only on an act that was not done because it was declined. */
+  readonly declinedBy?: unknown;
+  /** Why it was declined, in the decliner's words: outside text, quoted and cut where it is said. */
+  readonly reason?: unknown;
+  /** What was declined when it was not one act: the tool and its steps, as the gap's sentence says it (`clear_all, 2 steps`). */
+  readonly what?: unknown;
   readonly viewId?: unknown;
   readonly field?: unknown;
   readonly value?: unknown;
@@ -60,13 +73,19 @@ const str = (value: unknown): string | undefined => (typeof value === 'string' ?
 /** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
 const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
 
-/** Who did it, as recorded: `user`, `agent`, `system`, or `an unknown actor`; and who computed it when that differs. */
-export function whoWords(act: Pick<ActToSay, 'by' | 'computedBy'>): string {
-  const name = (by: unknown): string => (by === 'user' || by === 'agent' || by === 'system' ? by : 'an unknown actor');
+/** An actor as recorded: `user`, `agent`, `system`, or `an unknown actor`. */
+const actorName = (by: unknown): string => (by === 'user' || by === 'agent' || by === 'system' ? by : 'an unknown actor');
+
+/**
+ * Who did it, as recorded: `user`, `agent`, `system`, or `an unknown actor`; who computed it when that differs; and
+ * who approved it when the record holds an approval (`agent, approved by user`).
+ */
+export function whoWords(act: Pick<ActToSay, 'by' | 'computedBy' | 'approvedBy'>): string {
   // a value that is not an object records no actor
-  const { by: recorded, computedBy } = act !== null && typeof act === 'object' ? act : {} as Pick<ActToSay, 'by' | 'computedBy'>;
-  const by = name(recorded);
-  return computedBy === undefined || computedBy === recorded ? by : `${by} (computed by ${name(computedBy)})`;
+  const { by: recorded, computedBy, approvedBy } = act !== null && typeof act === 'object' ? act : {} as Pick<ActToSay, 'by' | 'computedBy' | 'approvedBy'>;
+  const by = actorName(recorded);
+  const who = computedBy === undefined || computedBy === recorded ? by : `${by} (computed by ${actorName(computedBy)})`;
+  return approvedBy === undefined ? who : `${who}, approved by ${actorName(approvedBy)}`;
 }
 
 const REASON_WORDS: Readonly<Record<OmissionReason, string>> = {
@@ -104,7 +123,15 @@ const SIDE_WORDS: Readonly<Record<SideKind, (act: ActToSay) => string>> = {
       default: return `changed bookmark ${quoted(act.name)}`;
     }
   },
-  refused: (act) => `was refused: ${step(act.op)} (${step(act.code)})${act.target === undefined ? '' : ` on ${step(act.target)}`}`,
+  refused: (act) => {
+    const what = `${step(act.op)}${act.declinedBy === undefined ? ` (${step(act.code)})` : ''}${act.target === undefined ? '' : ` on ${step(act.target)}`}`;
+    if (act.declinedBy === undefined) return `was refused: ${what}`;
+    // not done because someone declined it: who asked is the sentence's who, then who declined, what, and why in their
+    // words. A call that was not one act is said as the gap row says it, by the tool and its steps: its `op` is only
+    // the verb of its first step
+    const declined = act.what === undefined ? what : step(act.what);
+    return `was declined by ${actorName(act.declinedBy)}: ${declined}${typeof act.reason === 'string' ? `, because ${appWords(act.reason)}` : ''}`;
+  },
 };
 
 const COMMIT_KINDS: ReadonlySet<string> = new Set<string>([...COMMIT_VERBS, 'clear', 'commit']);

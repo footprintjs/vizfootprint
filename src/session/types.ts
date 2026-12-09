@@ -14,7 +14,7 @@ import type { ResourceInfo, SourceInfo } from '../source/types.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { EmissionKind, FieldMapping, LinkEdge, LinkGraph, LinkOnClear, LinkResponse, LinkKind, ChannelPair } from '../links/types.js';
 import type { ReachRelation } from '../links/reach.js';
-import type { AgentCallIdentity, CommitRecord } from '../log/index.js';
+import type { AgentCallIdentity, CommitRecord, StatedApproval } from '../log/index.js';
 import type { CauseClause, SelectionPort } from '../selection/index.js';
 import type { AnalysisKind, AnalysisOutput, AnalysisResult } from '../analysis/index.js';
 import type { FdrStep, HypothesisRecord, LedgerRowDifference, UnreadableTest } from '../fdr/index.js';
@@ -70,6 +70,14 @@ export const GAP_CODES = [
   'needs-backend-data',
   // ── layer 4 offers: an act named an offer that is not the current one for its node (or none, where one is required) ──
   'stale-offer',
+  /**
+   * An act a host held for someone's answer, and that someone DECLINED, as the
+   * host stated it (`./approvedAct.ts`). Nothing was wrong with the act: it was
+   * not done because it was not wanted. Its own code, because an agent that
+   * reads `guard-failed` goes looking for a fault to repair, and here there is
+   * none. The detail says who declined and, in their words, why.
+   */
+  'declined',
   /**
    * An OUTBOUND effect of an act that already happened failed — a mounted
    * adapter's `applyClause` threw, the live selection's listeners threw, a
@@ -899,6 +907,25 @@ export type DispatchResult =
       readonly rejection: RefusalGap;
     };
 
+/**
+ * What a HOST states beside an act, at the act door. None of it is part of the
+ * act, so nothing a model writes into an act can state any of it.
+ */
+export interface DispatchOptions {
+  /** Acting principal (sets the cause's `requestedBy`). Default: the session default. */
+  readonly as?: Actor;
+  /** Host-runtime execution identity: the tool call the act was made in. */
+  readonly agentCall?: AgentCallIdentity;
+  /**
+   * Who approved the act, as the host states it: `{ by, approver? }`, recorded on the commit the act lands
+   * (`CommitRecord.approval`). The library verifies nobody. With `asOf` (the position the approver was shown, the
+   * stamp `whats_here` serves) the act lands only while the session stands there (`stale-offer` otherwise); the
+   * position is judged, never recorded. An approval that cannot be read, or one beside an act that lands no
+   * commit, is refused (`guard-failed`) and nothing lands.
+   */
+  readonly approval?: StatedApproval;
+}
+
 // ── The R3 symmetric view adapter (over L2's emission types). ──────────────────
 
 /** What a view can do — declared per adapter (R14: honest capability, typed rejection). */
@@ -1262,6 +1289,8 @@ export interface SelectionInfo {
   /** Recorded requester and computer from the live selection's landing commit, if opted in. */
   readonly requestedBy?: Actor;
   readonly computedBy?: Actor;
+  /** Who approved that commit, as the host stated it, if opted in: there only when the commit holds an approval. */
+  readonly approvedBy?: Actor;
   /**
    * THE CONSUMERS THIS CLAUSE REACHED AND COULD NOT BE JUDGED ON — keyed by the
    * consumer's ADDRESS (a viewId, or `view~layer`), one {@link NarrowedAt} each.

@@ -43,6 +43,8 @@ import { ACTORS, isActor, parseCause, validateCause, type Cause } from '../cause
 import { copyValue, deepFreeze } from '../detach/index.js';
 import { parseAgentCall, type AgentCallIdentity } from './agentCall.js';
 export type { AgentCallIdentity } from './agentCall.js';
+import { parseApproval, type Approval } from './approval.js';
+export type { Approval, StatedApproval } from './approval.js';
 // the PAIR-kind fork is `../data`'s, which owns the clause grammar: one owner, so the next
 // two-column kind lands in one place rather than in every replica that asks about a KIND
 import { isPairKind } from '../data/types.js';
@@ -104,6 +106,12 @@ export interface CommitRecord {
   readonly correlationId?: string;
   /** Trusted execution identity, never taken from model-authored tool arguments. */
   readonly agentCall?: AgentCallIdentity;
+  /**
+   * Who approved this act, as the HOST stated it beside the act (`./approval.ts`): the library verifies nobody.
+   * Absent when the host stated none, so a commit nobody approved keeps the bytes it always had. A rebuild of the
+   * same log keeps it; a new act that replays this one does not carry it.
+   */
+  readonly approval?: Approval;
   /** Registry key that resolves to the clause `source` identity on replay. */
   readonly viewId: string;
   /** Serializable actor metadata so a fresh registry can rebuild the source. */
@@ -199,6 +207,8 @@ export interface CommitInput {
   /** Optional cross-tier join key — see {@link CommitRecord.correlationId}. */
   correlationId?: string;
   agentCall?: AgentCallIdentity;
+  /** Who approved the act, as the host stated it — see {@link CommitRecord.approval}. */
+  approval?: Approval;
   viewId: string;
   actorMeta: ActorMeta;
   /** The wire's kind vocabulary, owned by {@link CommitRecord.kind} — one union, never a copy of it. */
@@ -335,6 +345,8 @@ export class CauseSelectionSession {
   #commit(input: CommitInput, opts: { deferPublication?: boolean }, guard?: NativeAppendGuard): { record: CommitRecord; clause: CauseClause } {
     const offeredIdentity = input.agentCall;
     const identity = offeredIdentity === undefined ? undefined : copyAgentCall(offeredIdentity);
+    const offeredApproval = input.approval;
+    const approval = offeredApproval === undefined ? undefined : copyApproval(offeredApproval);
     // ── JUDGE ────────────────────────────────────────────────────────────────
     // An id names ONE commit — the law `parseCommitLog` keeps on the way in, kept here on
     // the way out so a log this library writes is one it can read back.
@@ -383,6 +395,7 @@ export class CauseSelectionSession {
       parent: input.parent,
       ...(input.correlationId !== undefined && { correlationId: input.correlationId }),
       ...(identity !== undefined && { agentCall: identity }),
+      ...(approval !== undefined && { approval }),
       viewId: input.viewId,
       actorMeta: source.meta,
       kind: input.kind,
@@ -506,7 +519,7 @@ export function serializeLog(records: readonly CommitRecord[]): string {
  * dropped on the way in.
  */
 const RECORD_KEYS = new Set([
-  'id', 'parent', 'correlationId', 'agentCall', 'viewId', 'actorMeta', 'kind', 'field',
+  'id', 'parent', 'correlationId', 'agentCall', 'approval', 'viewId', 'actorMeta', 'kind', 'field',
   'value', 'fields', 'clientViewIds', 'predicateSQL', 'cause', 'ts', 'data',
   'resources', 'extents',
 ]);
@@ -557,6 +570,13 @@ function copyAgentCall(raw: AgentCallIdentity): AgentCallIdentity {
   return parsed.identity!;
 }
 
+/** The approval a record keeps: judged and copied by the one rule (`./approval.ts`), or the log refuses the commit. */
+function copyApproval(raw: Approval): Approval {
+  const parsed = parseApproval(raw);
+  if (!parsed.ok) throw new Error(`vizfootprint log: ${parsed.detail}`);
+  return parsed.approval!;
+}
+
 /** Everything wrong with ONE record's shape, in reading order. Empty = well-formed. */
 function recordProblems(raw: unknown): string[] {
   const problems: string[] = [];
@@ -576,6 +596,10 @@ function recordProblems(raw: unknown): string[] {
   if ('agentCall' in raw) {
     const identity = parseAgentCall(raw.agentCall);
     if (!identity.ok) problems.push(identity.detail);
+  }
+  if ('approval' in raw) {
+    const approval = parseApproval(raw.approval);
+    if (!approval.ok) problems.push(approval.detail);
   }
   if (typeof raw.viewId !== 'string' || raw.viewId.length === 0) problems.push('viewId must be a non-empty string');
 
@@ -640,6 +664,7 @@ function rebuildRecord(raw: Record<string, unknown>): CommitRecord {
     parent: raw.parent as string | null,
     ...(raw.correlationId !== undefined && { correlationId: raw.correlationId as string }),
     ...(raw.agentCall !== undefined && { agentCall: copyAgentCall(raw.agentCall as unknown as AgentCallIdentity) }),
+    ...(raw.approval !== undefined && { approval: copyApproval(raw.approval as Approval) }),
     viewId: raw.viewId as string,
     actorMeta: rebuildActorMeta(raw.actorMeta as Record<string, unknown>),
     kind: raw.kind as CommitRecord['kind'],

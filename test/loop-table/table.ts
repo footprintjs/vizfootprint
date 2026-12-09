@@ -47,6 +47,7 @@ const row = (id: string, gesture: string, recorded: Cell, reaches: Cell, agentCa
 
 const BY_CONTRACT = 'the renderer contract keeps pointing out of the record on purpose (`RendererCallbacks.hover`: it "never reaches the trace")';
 const POINTING_A_PHRASE = 'pointing at a cited phrase is never an act on a screen shared with an agent: it tells the host (`ProseTextProps.onPoint`) and moves nothing (`ui/src/panels/PhraseLink.tsx`)';
+const BY_LAW = 'a person\'s yes or no is the host\'s statement about that person, so the library keeps it out of every tool on purpose: it enters beside the act, through the host\'s own door on a held call (`VizPrepared.land`, `VizPrepared.decline`)';
 const NOTHING_DRAWN = 'an export hands over files and draws nothing: the screen has no side of it to show';
 
 export const TABLE: readonly Row[] = [
@@ -376,5 +377,15 @@ export const TABLE: readonly Row[] = [
     no('L3', 'saved-selection store: 1 entry gone, and nothing says who took it; opt-in journal: nothing'),
     no('new', 'acts page: no new act; recent acts: no new act; selection changes: unavailable before the gesture (unsupported-value); since: saved moved; not told: big in the South'),
     no('new', 'no sequence of the port\'s tools reaches it: no tool writes the saved-selection store'),
+    no('new', 'no tool call to show')),
+  row('approve-agent-act', 'Approve an act an agent asked for',
+    yes('1 commit by agent, approved by user, with the reason; opt-in journal: select by agent'),
+    yes('acts page: select by agent; recent acts: select by agent; selection changes: 1; since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3; the default port alone does not tell it (since does not say "approvedBy":"user"); the opt-in acts page does'),
+    na(BY_LAW, 'no sequence of the port\'s tools reaches it: no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record'),
+    no('new', 'no tool call to show')),
+  row('decline-agent-act', 'Decline an act an agent asked for',
+    yes('gap declined, by user, with the reason; opt-in journal: refused by agent'),
+    yes('acts page: refused by agent; recent acts: refused by agent; selection changes: none; since: gaps moved; the default port alone does not tell it (since does not say "declinedBy":"user", not the South); the opt-in acts page does'),
+    na(BY_LAW, 'no sequence of the port\'s tools reaches it: no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record'),
     no('new', 'no tool call to show')),
 ];

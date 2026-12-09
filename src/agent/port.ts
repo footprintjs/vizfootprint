@@ -1,7 +1,7 @@
 import type { openHistoryReader } from '../session/orderedHistory/reader.js';
 import type { DispatchAction, InteractionSession } from '../session/index.js';
 import type { Actor } from '../cause/index.js';
-import type { AgentCallIdentity } from '../log/index.js';
+import type { AgentCallIdentity, Approval } from '../log/index.js';
 import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
 import type { GapRow } from '../session/index.js';
 import type { AgentEventFrame } from '../why/index.js';
@@ -66,6 +66,39 @@ export type VizShowing =
       readonly rows?: { readonly table: string; readonly ids: readonly string[] };
     };
 
+/** What a host states when it lands a held call. */
+export interface VizLandOptions {
+  /**
+   * Who approved the call, as the HOST states it: recorded on every commit the call lands (`CommitRecord.approval`).
+   * The call then lands only while the session stands where it stood when the call was prepared. The library
+   * takes it as stated: it does not check that the approver is someone other than whoever asked for the act.
+   */
+  readonly approval?: Approval;
+}
+
+/** What a host states when someone declines a held call. */
+export interface VizDeclineOptions {
+  /** Who declined, in the library's actor words. */
+  readonly by: Actor;
+  /** The host's own label for whoever declined (1 to 256 characters). Kept on the session's gap row, never in an answer. */
+  readonly approver?: string;
+  /** Why, in the decliner's words: inert text, kept up to 300 characters. */
+  readonly reason?: string;
+}
+
+/**
+ * What a host's own door on a prepared call answers when it does not do what was asked:
+ * - `PAYLOAD_INVALID`: the approval or the decline could not be read. Nothing was done; the call can still be landed or declined.
+ * - `NOTHING_TO_APPROVE`: the call lands no commit (a read, a step, a fork, a bookmark, a change of a path's name),
+ *   so it has no place for an approval or a decline. Nothing was recorded; land it with no approval.
+ * - `ALREADY_LANDED`: something of the call landed, or may have (its land has not answered yet, or failed with an
+ *   error), so it cannot be declined; or its land was started without the approval now stated, which is recorded nowhere.
+ * - `DECLINED`: the call was declined. `declined` says by whom and, when one was given, why. Its `land` answers this too.
+ */
+export type VizHeldRefusal =
+  | { readonly ok: false; readonly reason: 'PAYLOAD_INVALID' | 'NOTHING_TO_APPROVE' | 'ALREADY_LANDED'; readonly detail: string }
+  | { readonly ok: false; readonly reason: 'DECLINED'; readonly detail: string; readonly declined: { readonly by: Actor; readonly reason?: string } };
+
 /**
  * What a call would do, before anything lands. More statuses may be added in a
  * minor release: treat one you do not know as "not landed".
@@ -87,8 +120,38 @@ export type VizPrepared =
        * absent for a tool that shows nothing.
        */
       readonly shows?: readonly VizShowing[];
-      /** Land the call and answer its result. A second call answers the first one's promise: the call never lands twice. */
-      land(): Promise<VizToolResult>;
+      /**
+       * Land the call and answer its result. A second call answers the first one's promise: the call never lands twice.
+       *
+       * `land({ approval })` states who approved it. The approval is recorded on every commit the call lands, and
+       * the call lands only where the session stood at prepare. If the session moved, a call of one act lands
+       * nothing and answers `POSITION_MOVED`. A call of several steps (`clear_all`, `open`, an adopted path) is
+       * judged step by step: the steps it landed before the session moved stay landed, with the approval, the
+       * rest are not sent, and the answer says which. An approval that cannot be read, or one beside a call that
+       * lands no commit, is answered as a value ({@link VizHeldRefusal}) and nothing lands.
+       *
+       * The answer says who KIND approved (`approval.by` on a commit it carries) and never the host's label.
+       */
+      land(options?: VizLandOptions): Promise<VizToolResult>;
+      /**
+       * True when the session stands elsewhere than where it stood when this call was prepared, or when a relative
+       * step would now lead elsewhere. A read: ask it any number of times, before or after `land`.
+       *
+       * The position names the cursor only: the commit the session stands at. Data that changes under an unchanged
+       * cursor (a table the host replaced) is not a moved position, here or for an approved `land`.
+       *
+       * Every port the library builds hands this door and `decline`. Both are optional in the type because a host
+       * may build a prepared call of its own (a port it hands to a wrapper), and such a call may have neither.
+       */
+      stale?(): boolean;
+      /**
+       * Record that someone declined the call: no commit lands. The session files one gap under `declined` and,
+       * where an ordered history is open, its `refused` act. Answers {@link VizHeldRefusal} `DECLINED`, a value a
+       * host can hand the model as the tool result. Once only: a second `decline` answers the first one's answer,
+       * and `land` then answers it too. A call cannot be declined once something of it landed; a land the session
+       * refused whole landed nothing, and leaves the call open to a decline. It does not depend on the position.
+       */
+      decline?(options: VizDeclineOptions): VizToolResult;
     };
 
 export interface VizToolsPort {

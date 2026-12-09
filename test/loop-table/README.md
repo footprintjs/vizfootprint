@@ -10,7 +10,7 @@ One row is one gesture a person can make, or one act a door or a tool can perfor
 
 | column | the cell is `yes` when |
 |---|---|
-| recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
+| recorded | the gesture adds an entry to the record every session keeps with no set-up by the host (the commit log, the bookmark store, the saved-selection store, the path events and, for a person's no on an agent's act, the `declined` rows of the gap ledger), the entry names the person, no entry it added names anyone else, and it keeps the reason whenever a door for the act is handed one. A commit a person approved names two on purpose: who asked, in its `cause`, and the person, in `approval.by`. It names the person, and who asked is not "anyone else" there. A person's no leaves no commit: its `declined` row says who declined and quotes the reason. That holds for the agent's door too: when the agent's tool call for the same act is handed a reason and the agent's session keeps it nowhere, the cell is `no`. |
 | reaches the agent | one of the agent's four reading ports has news after the gesture, every fact the row lists (its `tells`) is in that news, and every chart the gesture reached through a link is named in it on the row of the selection that changed it: for each source whose clause into the chart changed, that source's newest row lists the chart in `reaches` with the response that clause now has, or, when the clause no longer reaches the chart, in `released` (a cleared row), or, when the news shows the row gone (a seek, an undo or a path move took the selection away), in the `reaches` of the row the agent held before the gesture, the answer `since` is asked of (`judge.ts · namedIn`); and every linked chart a filter now reaches carries, in the `views` the agent holds after `since`, a `rowCount` equal to that chart's own window count (`viewQuery`; absent where the window refuses; `judge.ts · viewsRead`). Another selection's row naming the chart, or the chart's id said anywhere else, does not count. The ports are `viz.whats_here` with `since` (the one a host gets by default), and three a host turns on: the acts page (`viz.whats_here` with `of: ['acts']`), `viz.recent_acts` and `viz.selection_changes`. A `yes` that only those three give says so. |
 | the agent can do it | the one rule below. |
 | shows on screen | the gesture changes at least one part of the person's screen; every fact the row tells is said, in the screen's words, by a part that changed, and said there by the gesture: the part says it more often than it did before (a word the part already said does not count); every part the row says the gesture is about changed and says the facts the row names for it; the agent's calls reached the act (the column before is `yes`); and after them and the host's re-read every part of the agent's screen is the same as the person's, who acted aside. |
@@ -23,7 +23,7 @@ A cell is one of three things, each with the one line of evidence the measuremen
 
 - `yes`: the fact holds.
 - `no`: a known gap. The tag says which card owns it: `L2` (linked interactions reach the record), `L3` (missing acts), `L4` (an agent can list chart kinds and options), or `new` (no card yet).
-- `not applicable`: the gesture has no such side, so there is nothing to hold: the library keeps it out by contract (pointing never enters the record), or the gesture has nothing of that kind (an export draws nothing on the screen). The cell gives the reason. A measurement that was not made, or a fact that fails because of a gap in another column, is a `no`, never `not applicable`. The measurement still has to say no.
+- `not applicable`: the gesture has no such side, so there is nothing to hold: the library keeps it out by contract (pointing never enters the record; no tool can state a person's yes or no), or the gesture has nothing of that kind (an export draws nothing on the screen). The cell gives the reason. A measurement that was not made, or a fact that fails because of a gap in another column, is a `no`, never `not applicable`. The measurement still has to say no.
 
 The test fails when a `yes` breaks. It also fails when a `no` is closed, so the person who closes a gap has to come here and change the cell. The pattern has a known name: a characterisation test with strict expected failures (what pytest calls `xfail(strict=True)`).
 
@@ -59,16 +59,16 @@ Four things the measurement leaves out on purpose, so that they are not mistaken
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 65 rows
+## The table: 67 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 49 | 14 | 2 |
-| reaches the agent | 60 | 3 | 2 |
-| the agent can do it | 48 | 15 | 2 |
-| shows on screen | 47 | 15 | 3 |
+| recorded | 51 | 14 | 2 |
+| reaches the agent | 62 | 3 | 2 |
+| the agent can do it | 48 | 15 | 4 |
+| shows on screen | 47 | 17 | 3 |
 
-Gaps by card: L2 0, L3 16, L4 0, new 31.
+Gaps by card: L2 0, L3 16, L4 0, new 33.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -137,6 +137,8 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | `rename-saved` | Rename a saved selection | yes | yes | **no** (new) | **no** (new) |
 | `apply-saved` | Apply a saved selection | yes | yes | **no** (new) | **no** (new) |
 | `forget-saved` | Forget a saved selection | **no** (L3) | **no** (new) | **no** (new) | **no** (new) |
+| `approve-agent-act` | Approve an act an agent asked for | yes | yes | not applicable | **no** (new) |
+| `decline-agent-act` | Decline an act an agent asked for | yes | yes | not applicable | **no** (new) |
 
 ## The evidence, cell by cell
 
@@ -595,6 +597,20 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 - the agent can do it: **no**, gap new. no sequence of the port's tools reaches it: no tool writes the saved-selection store
 - shows on screen: **no**, gap new. no tool call to show
 
+**`approve-agent-act`** Approve an act an agent asked for
+
+- recorded: yes. 1 commit by agent, approved by user, with the reason; opt-in journal: select by agent
+- reaches the agent: yes. acts page: select by agent; recent acts: select by agent; selection changes: 1; since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3; the default port alone does not tell it (since does not say "approvedBy":"user"); the opt-in acts page does
+- the agent can do it: not applicable: a person's yes or no is the host's statement about that person, so the library keeps it out of every tool on purpose: it enters beside the act, through the host's own door on a held call (`VizPrepared.land`, `VizPrepared.decline`). Measured: no sequence of the port's tools reaches it: no tool takes an approval or a decline, and one named in a tool's arguments never reaches the record
+- shows on screen: **no**, gap new. no tool call to show
+
+**`decline-agent-act`** Decline an act an agent asked for
+
+- recorded: yes. gap declined, by user, with the reason; opt-in journal: refused by agent
+- reaches the agent: yes. acts page: refused by agent; recent acts: refused by agent; selection changes: none; since: gaps moved; the default port alone does not tell it (since does not say "declinedBy":"user", not the South); the opt-in acts page does
+- the agent can do it: not applicable: a person's yes or no is the host's statement about that person, so the library keeps it out of every tool on purpose: it enters beside the act, through the host's own door on a held call (`VizPrepared.land`, `VizPrepared.decline`). Measured: no sequence of the port's tools reaches it: no tool takes an approval or a decline, and one named in a tool's arguments never reaches the record
+- shows on screen: **no**, gap new. no tool call to show
+
 ## Where the rows come from
 
 | registry | where it is | members | in a row | not an act | not measured |
@@ -608,7 +624,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
-Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`.
+Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`, `approve-agent-act`, `decline-agent-act`.
 
 ### Registry members that are not an act
 
@@ -617,7 +633,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 - it opens, closes or folds a surface of the screen and touches neither the data, a selection, a chart nor the record: `prop.AdoptToastProps.onDismiss`, `prop.BranchPillProps.onClick`, `prop.CompareModalProps.onClose`, `prop.DiscardModalProps.onClose`, `prop.ForkToastProps.onOpenPaths`, `prop.PathsModalProps.onClose`, `prop.EncodingPickerProps.onClose`, `prop.EditorDrawerProps.onClose`, `prop.CockpitChart.onEdit`, `prop.CockpitMenuItem.onSelect`, `prop.CockpitAside.onClose`, `prop.VizModalProps.onClose`, `prop.VizPanelProps.onToggle`, `prop.AxisLabelProps.onOpen`, `prop.HeaderCellProps.onMenu`, `prop.BookmarkModalProps.onClose`, `prop.MenuItem.onPick`
 - a mode of the screen the host keeps (explore or present, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back: `prop.TimeTravelBarProps.onModeChange`, `prop.TimeTravelBarProps.onReadOnlyChange`, `prop.TimeTravelBarProps.onPlay`, `prop.PresentBodyProps.onPlay`, `prop.CockpitSlideshow.onPrev`, `prop.CockpitSlideshow.onNext`, `prop.CockpitSlideshow.onExit`
 - nothing was landed: a new note cancelled before its first save, and a cell edit the sheet refuses: `prop.NoteCellProps.onDiscard`, `prop.SheetRowProps.onRefuseEdit`
-- what the journal writes when an act is refused: a refusal is the absence of the act, and no row is about failing: `act.refused`
+- what the journal writes when an act is refused: a refusal is the absence of the act, and no row is about failing. A person's no on an agent's act is written with the same kind, and the row `decline-agent-act` measures it: `act.refused`
 
 ### Registry members that are an act this table does not measure yet
 
@@ -640,6 +656,8 @@ One part has no registry: what a component does with a pointer and tells nobody.
 5. No row for looking without changing: finding text in the sheet, scrolling, the workbook's tabs, pointing at a node of the node-link chart.
 
 One more row has no registry member of its own: `reencode-after-many`. It is the row `reencode` made again after a multi-select, kept because its evidence line pins that the acts page and `viz.selection_changes` stay unavailable for every act that comes after one value they cannot carry.
+
+Two more rows have no registry member: `approve-agent-act` and `decline-agent-act`. A person's yes or no on an act an agent asked for goes through the host's own door on a held call (`VizPrepared.land` with an approval, `VizPrepared.decline`). That door is not a session method, a tool or a component prop, so no registry lists it. Their `the agent can do it` cells are `not applicable` by law, and nothing is compared for them, so `compare.ts · AGENT_ONLY` does not name `approval`. Their `shows on screen` cells are `no`: the screen does not draw an approval or a decline yet.
 
 This part can go stale. A new gesture kept inside a component adds no member to any registry, and this test will not see it. The smallest change that would close that: a rule in `ui/src` that every pointer handler ends in a handler prop or a callback, held by a test there.
 
@@ -666,7 +684,7 @@ This part can go stale. A new gesture kept inside a component adds no member to 
 | `doors.ts` | where each registry member belongs: a row, or a reason |
 | `registries.ts` | reads the registries out of the code |
 | `registries.test.ts`, `fixtures/` | the prop reader, read against one small component of each form a component is written in |
-| `acts.ts`, `actsOnCharts.ts`, `actsOnWords.ts`, `actsOnHistory.ts`, `hand.ts` | how each row is performed, by the person and by the agent |
+| `acts.ts`, `actsOnCharts.ts`, `actsOnWords.ts`, `actsOnHistory.ts`, `actsOnApprovals.ts`, `hand.ts` | how each row is performed, by the person and by the agent |
 | `world.ts` | one world: session, screen store, agent port |
 | `screen.tsx` | the screen, from real components |
 | `judge.ts` | the four rules, and who acted |
