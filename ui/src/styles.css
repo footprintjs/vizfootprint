@@ -3191,3 +3191,20 @@
 :where(.vzf) .vzf-sheet-row.vzf-hovered {
   outline-offset: -2px;
 }
+
+/* ── THE POINTER (`pointer/`, the lazy `vizfootprint-ui/pointer` entry): a layer over the page that shows an act where it happens ──
+   It never takes the person's pointer and is hidden from assistive technology (the words go to the host's live region). The
+   layer is itself a `.vzf` element, so it wears the theme where it is put; it draws no paper of its own. */
+.vzf.vzf-pointer { position: fixed; inset: 0; pointer-events: none; background: transparent; z-index: 2147483000; overflow: hidden; }
+:where(.vzf-pointer) :is(.vzf-pointer-band, .vzf-pointer-highlight, .vzf-pointer-note, .vzf-pointer-arrow, .vzf-pointer-label) { position: fixed; left: 0; top: 0; }
+:where(.vzf-pointer) [hidden] { display: none; }
+:where(.vzf-pointer) .vzf-pointer-band { background: color-mix(in srgb, var(--vzf-brand) 22%, transparent); border: 1.5px solid var(--vzf-brand); border-radius: 2px; }
+:where(.vzf-pointer) .vzf-pointer-highlight { border: 2.5px solid var(--vzf-brand); border-radius: 4px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--vzf-brand) 25%, transparent); }
+:where(.vzf-pointer) .vzf-pointer-arrow { width: 22px; height: 26px; will-change: transform; }
+:where(.vzf-pointer) .vzf-pointer-arrow svg { display: block; width: 22px; height: 26px; fill: var(--vzf-ink); stroke: var(--vzf-surface); stroke-width: 1.5px; stroke-linejoin: round; }
+:where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { font: 12px/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); white-space: nowrap; }
+/* words with no place to stand beside: the top corner of the window */
+:where(.vzf-pointer) .vzf-pointer-note[data-alone] { transform: translate(8px, 8px); }
+:where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: vzf-pointer-press 260ms ease-out; }
+@keyframes vzf-pointer-press { 50% { transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: none; } }

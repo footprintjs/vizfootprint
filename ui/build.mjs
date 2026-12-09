@@ -4,6 +4,7 @@
  *   dist/vizfootprint-ui.js       ESM, React + `vizfootprint` externalized  → bundler users
  *   dist/vizfootprint-ui.umd.js   IIFE on window.VizfootprintUI, React from window, library INLINED  → <script>
  *   dist/vizfootprint-ui.css      the stylesheet
+ *   dist/<entry>.js               each lazily loaded subpath (links, editor, story, scheduler, pointer …), ESM
  *   types/**.d.ts                 declarations, flat and ours only (tsc -p tsconfig.build.json)
  * Run:  npm run build
  */
@@ -139,6 +140,20 @@ await esbuild.build({
   entryPoints: ['src/scheduler/index.ts'],
   format: 'esm',
   outfile: 'dist/scheduler.js',
+  external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
+});
+
+// The POINTER (an arrow that shows an act where it happens) as its own entry
+// point: a host that replays a session, runs a tour or shows an agent's steps
+// loads it with `await import('vizfootprint-ui/pointer')`. Nothing in the root
+// barrel or any other folder imports it (src/layers.test.ts, rule 5), so an app
+// that never shows an act never bundles it, and neither does the UMD build.
+await esbuild.build({
+  ...base,
+  entryPoints: ['src/pointer/index.ts'],
+  format: 'esm',
+  outfile: 'dist/pointer.js',
   external: [...REACT, ...LIBRARY],
   plugins: [lazyScheduler],
 });

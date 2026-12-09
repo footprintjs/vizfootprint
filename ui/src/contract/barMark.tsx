@@ -3,6 +3,7 @@ import { VizBar, type BarDatum } from '../charts/VizBar.js';
 import type { RenderRow } from './types.js';
 import type { MarkDraw } from './markDraw.js';
 import { cellOf, num } from './rowValues.js';
+import { slotName } from '../primitives/slotValues.js';
 import { namedField, sentCount } from '../charts/share/index.js';
 import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import { groupFieldOf } from '../charts/groups/groups.js';
@@ -58,7 +59,7 @@ export function barData(rows: readonly RenderRow[], encodings: Readonly<Record<s
   // GROUPED where the layer binds `group` (`groupFieldOf`): each row's group cell rides beside its category,
   // and the chart reads it by the group rules (`../charts/groups`); unbound, the datum is as it always was
   const groupField = groupFieldOf(encodings);
-  return rows.map((r) => ({ category: String(cellOf(r, field)), cell: cellOf(r, field), count: num(cellOf(r, countField)), rowIds: rowIdsOf(cellOf(r, rowIdsField)), ...(groupField === undefined ? {} : { group: cellOf(r, groupField) }) }));
+  return rows.map((r) => ({ category: slotName(cellOf(r, field)), cell: cellOf(r, field), count: num(cellOf(r, countField)), rowIds: rowIdsOf(cellOf(r, rowIdsField)), ...(groupField === undefined ? {} : { group: cellOf(r, groupField) }) }));
 }
 
 /** One layer (or one view) of bars. `ownKey` false: a frame draws a grouped layer's key beside the plot, so the bar draws none in its box. */
@@ -73,7 +74,7 @@ export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true)
   // a highlight is live, and what each bar then shows, is the chart's one rule (`../charts/share`).
   const highlight = highlightField === undefined ? undefined : d.rows.flatMap((r) => {
     const count = sentCount(cellOf(r, highlightField));
-    return count === undefined ? [] : [{ category: String(cellOf(r, field)), count, ...grouped(r) }];
+    return count === undefined ? [] : [{ category: slotName(cellOf(r, field)), count, ...grouped(r) }];
   });
   return (
     <VizBar

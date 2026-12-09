@@ -7,6 +7,10 @@
  * Each scale is applied as D3 applies a scale (`x(value)`), and a band as a
  * band scale places a category (`x(category)` at its slot, the slot's middle
  * for a position). Nothing is clamped: a value outside the domain has no place.
+ *
+ * A question that names its `field` is answered only by a channel that says it
+ * shows that field (`field` below); any other channel answers `other-field`,
+ * before the value is read, because the value means nothing there.
  */
 import type { LocateChannel, LocateQuestion, LocateValue, MarkName, NoPlaceReason } from '../../contract/locate.js';
 import { bandStart, bandWidth, placeable, type LinearScale, type ScaleKind } from '../../primitives/scales.js';
@@ -28,6 +32,8 @@ export interface NumberChannel {
   readonly kind?: ScaleKind;
   /** How a question's value becomes the scale's number (a date axis reads an ISO string as its epoch); `null` = not a value it holds. Default: numbers only. */
   readonly read?: (value: LocateValue) => number | null;
+  /** The field this channel shows now; absent = it shows no field (a count) or does not say. */
+  readonly field?: string;
 }
 
 /** A band of categories as the chart drew it: equal slots from `from` to `to`, in order. */
@@ -36,6 +42,8 @@ export interface BandChannel {
   readonly categories: readonly string[];
   readonly from: number;
   readonly to: number;
+  /** The field whose values the categories are; absent = the band does not say. */
+  readonly field?: string;
 }
 
 export type ChannelGeometry = NumberChannel | BandChannel;
@@ -66,8 +74,9 @@ type Span = { readonly from: number; readonly to: number } | { readonly missing:
 const numberOf = (value: LocateValue): number | null => (typeof value === 'number' ? value : null);
 
 /** Where one value lies along a channel: a pixel span (a band's slot, or one pixel wide for a number), or why it has none. */
-function spanOf(channel: ChannelGeometry | undefined, value: LocateValue): Span {
+function spanOf(channel: ChannelGeometry | undefined, value: LocateValue, field?: string): Span {
   if (channel === undefined) return { missing: 'no-scale' };
+  if (field !== undefined && channel.field !== field) return { missing: 'other-field' };
   if (channel.type === 'band') {
     if (typeof value !== 'string') return { missing: 'not-placeable' };
     const at = channel.categories.indexOf(value);
@@ -87,10 +96,10 @@ function spanOf(channel: ChannelGeometry | undefined, value: LocateValue): Span 
 const middle = (span: { readonly from: number; readonly to: number }): number => (span.from + span.to) / 2;
 
 /** The pixel span from one value to another along a channel, in either order. */
-function rangeOf(channel: ChannelGeometry | undefined, from: LocateValue, to: LocateValue): Span {
-  const a = spanOf(channel, from);
+function rangeOf(channel: ChannelGeometry | undefined, from: LocateValue, to: LocateValue, field?: string): Span {
+  const a = spanOf(channel, from, field);
   if ('missing' in a) return a;
-  const b = spanOf(channel, to);
+  const b = spanOf(channel, to, field);
   if ('missing' in b) return b;
   return { from: Math.min(a.from, a.to, b.from, b.to), to: Math.max(a.from, a.to, b.from, b.to) };
 }
@@ -106,7 +115,7 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
   const across = { x: { from: plot.left, to: plot.right }, y: { from: plot.top, to: plot.bottom } };
   switch (question.kind) {
     case 'value': {
-      const span = spanOf(channelOf(geometry, question.channel), question.value);
+      const span = spanOf(channelOf(geometry, question.channel), question.value, question.field);
       if ('missing' in span) return { found: false, reason: span.missing };
       // across its channel a value stands on the edge its axis is drawn on
       return question.channel === 'x'
@@ -114,7 +123,7 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
         : { found: true, kind: 'position', x: geometry.yAxis === 'right' ? plot.right : plot.left, y: middle(span) };
     }
     case 'range': {
-      const span = rangeOf(channelOf(geometry, question.channel), question.from, question.to);
+      const span = rangeOf(channelOf(geometry, question.channel), question.from, question.to, question.field);
       if ('missing' in span) return { found: false, reason: span.missing };
       return { found: true, kind: 'box', box: question.channel === 'x' ? boxOf(span, across.y) : boxOf(across.x, span) };
     }
@@ -126,7 +135,11 @@ export function answerIn(geometry: PlotGeometry, question: LocateQuestion): SvgP
       return { found: true, kind: 'box', box: boxOf(x, y) };
     }
     case 'mark': {
-      const answer = geometry.mark?.(question.mark) ?? { missing: 'not-answered' as const };
+      const { mark } = question;
+      const answer = geometry.mark?.(mark) ?? { missing: 'not-answered' as const };
+      if ('missing' in answer && answer.missing === 'not-answered') return { found: false, reason: 'not-answered' };
+      // a category named with its field is a category of that field only: a band that shows another (or does not say) holds no such bar
+      if (mark.by === 'category' && mark.field !== undefined && ![geometry.x, geometry.y].some((c) => c?.type === 'band' && c.field === mark.field)) return { found: false, reason: 'other-field' };
       return 'missing' in answer ? { found: false, reason: answer.missing } : { found: true, kind: 'box', box: answer };
     }
   }
