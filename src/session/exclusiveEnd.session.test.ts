@@ -55,6 +55,10 @@ describe('the door takes an end that leaves its value out, and the record keeps 
     { range: [AT, { exclusive: HI, x: 2 }], says: 'the high end of the range: an end that leaves its value out is { exclusive: value } with no other key' },
     { range: [{ exclusive: null }, HI], says: 'the low end of the range: an end that leaves its value out holds one value, never null' },
     { range: [{ inclusive: AT }, HI], says: 'the low end of the range: each bound of a range is one plain value, null for no bound, or { exclusive: value } to leave that value out' },
+    { range: [AT, Object.defineProperty({}, 'exclusive', { value: HI, enumerable: false })], says: 'the high end of the range: an end that leaves its value out holds its value as an ordinary property' },
+    { range: [AT, { exclusive: Number.NaN }], says: 'the high end of the range: an end that leaves its value out holds a finite number — send null alone for no bound on that side' },
+    { range: [{ exclusive: Number.NEGATIVE_INFINITY }, HI], says: 'the low end of the range: an end that leaves its value out holds a finite number' },
+    { range: [AT, { exclusive: Number.POSITIVE_INFINITY }], says: 'the high end of the range: an end that leaves its value out holds a finite number' },
     { range: [AT, { exclusive: {} }], says: 'the high end of the range: an end that leaves its value out holds one plain value (a string, number, boolean or date)' },
   ])('refuses a malformed end by name: $says', async ({ range, says }) => {
     const s = fresh();

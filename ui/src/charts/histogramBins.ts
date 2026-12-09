@@ -18,6 +18,14 @@ export function pressedRange(buckets: readonly { readonly x0: number | string; r
   return binRange(buckets, first, last);
 }
 
+/**
+ * The buckets in EDGE ORDER (low edge, then high edge), a sorted copy: which bucket is last is read off its
+ * edges, never off the place the host gave it in its array. A stable sort, so buckets already in order keep it.
+ */
+export function inEdgeOrder<T extends { readonly p0: number; readonly p1: number }>(buckets: readonly T[]): T[] {
+  return [...buckets].sort((a, b) => a.p0 - b.p0 || a.p1 - b.p1);
+}
+
 /** Is the range in force the range a press lands? Structural, end by end (`sameRange`; anything that is not a pair is not): a press on its own range clears it. */
 export const isRangeInForce = (own: unknown, pressed: readonly [unknown, unknown]): boolean => sameRange(own, pressed);
 

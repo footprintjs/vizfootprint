@@ -35,6 +35,8 @@ Use `dots="ends"` on a line to mark the ends of each continuous run. See [line m
 
 A [line legend](lineLegend/README.md) can show selected series names or be hidden while every series stays drawn.
 
+A press on a histogram bar lands the bin rule as a range, `[x0, { exclusive: x1 }]`, and `[x0, x1]` on the bar with the highest edges, whatever order the host gave the bins in. So a press selects the rows the bar counts when the host counted them as the library's `equalWidthBins` and d3-array's `bin` do: `[x0, x1)`, the last bin closed. A bar says "click to clear", and is `aria-pressed`, only when its press would clear: when the range in force is the range its press lands. A bar drawn inside a wider range, or inside a closed range recorded before this rule, is outlined but not pressed, and its press selects that bar alone.
+
 A selected histogram bin wears an ink outline. A bin that counts nothing draws a bar of no height, which a browser does not draw, stroke and all, so its selection is a 4 px outline on the baseline ([`selectedBin.tsx`](selectedBin.tsx)); its words and axis still say zero.
 
 Give a bar `groupField` and a datum per category and group, and it draws the groups side by side in each band; give a histogram `groupField` and a bin per edge pair and group, and it overlays each group as an outline step. The renderers do the same when the view binds `group`. See [groups](groups/README.md) for the order, the limit and what each one says.

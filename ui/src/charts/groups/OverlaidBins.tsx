@@ -42,6 +42,8 @@ interface OverlaidBinsProps {
   readonly label: string;
   readonly countLabel: string;
   readonly isSelected: (bin: BinGeom) => boolean;
+  /** Does a press on this bucket clear the range in force? Its words and `aria-pressed` say this, never the outline. */
+  readonly pressClears: (bin: BinGeom) => boolean;
   readonly hover?: HoverPort;
   readonly voice: HoverVoice;
   readonly colorOf?: (group: string) => string;
@@ -76,6 +78,7 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
         const hovered = markHover(props.hover, members.flatMap((g) => g.rowIds ?? []), members.reduce((n, g) => n + g.count, 0));
         const hoverSaid = hoverWords(hovered);
         const sel = props.isSelected(bin);
+        const clears = props.pressClears(bin);
         // the selection's height: the bucket's tallest group, where its bar's top would be (`SelectedBinOutline` keeps a least height, so a bucket counting nothing is still seen selected)
         const tallest = Math.max(...members.map((g) => g.count));
         return (
@@ -90,12 +93,12 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
               height={props.plot}
               role="button"
               tabIndex={0}
-              aria-pressed={sel}
+              aria-pressed={clears}
               aria-label={`${props.label} ${range} (${counts})${hoverSaid === undefined ? '' : ` — ${hoverSaid}`}`}
               data-bucket={`${bin.x0}`}
               onKeyDown={keyActivates(() => props.onPress(bin))}
             >
-              <title>{`${range} · ${counts}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${sel ? 'clear' : 'select'}`}</title>
+              <title>{`${range} · ${counts}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${clears ? 'clear' : 'select'}`}</title>
             </rect>
           </g>
         );

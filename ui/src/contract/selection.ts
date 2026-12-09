@@ -421,7 +421,11 @@ export function brightPredicate(selection: RenderSelection): (row: RenderRow) =>
   return foldPredicates(selection, (clause, viewId) => viewId !== selection.selfClauseId && (clause.response === undefined || clause.response === 'filter' || clause.response === 'highlight'));
 }
 
-/** The `navigate` clause that reaches this view, if any: the source's interval as the viewport to show. */
+/**
+ * The `navigate` clause that reaches this view, if any: the source's interval as the viewport to show. Each end
+ * is handed over as recorded: a value, `null` for no bound, or `{ exclusive: v }` for an end that leaves its value
+ * out (a pressed histogram bar lands one) — a host reads it with `readEnd` (`vizfootprint/data`).
+ */
 export function navigateDomain(selection: RenderSelection): { readonly field: string; readonly range: readonly [unknown, unknown] } | null {
   for (const [viewId, clause] of selection.clauses) {
     if (viewId === selection.selfClauseId || clause.response !== 'navigate') continue;

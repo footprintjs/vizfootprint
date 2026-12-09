@@ -27,6 +27,12 @@ describe('the marker and its reader', () => {
     [{ inclusive: 1 }, false],
     [{ exclusive: {} }, false],
     [{ exclusive: [1] }, false],
+    // what a saved copy of the record cannot keep is not a marker: a hidden key, a number that is not finite
+    [Object.defineProperty({}, 'exclusive', { value: 60, enumerable: false }), false],
+    [{ exclusive: Number.NaN }, false],
+    [{ exclusive: Number.POSITIVE_INFINITY }, false],
+    [{ exclusive: Number.NEGATIVE_INFINITY }, false],
+    [Object.create({ exclusive: 60 }) as object, false],
     [Object.defineProperty({}, 'exclusive', { get: () => 1, enumerable: true }), false],
     [new (class Marker { exclusive = 1; })(), false],
     [[1], false],
@@ -43,6 +49,32 @@ describe('the marker and its reader', () => {
     expect(readEnd(undefined)).toBeNull();
     expect(holdsExclusiveEnd([20, 30])).toBe(false);
     expect(holdsExclusiveEnd([20, { exclusive: 30 }])).toBe(true);
+  });
+
+  it('reads the value it judged: one read of the slot, never a second one', () => {
+    let reads = 0;
+    const shifty = new Proxy({ exclusive: 30 }, {
+      getOwnPropertyDescriptor: (target, key) => {
+        reads += 1;
+        return reads === 1 ? Reflect.getOwnPropertyDescriptor(target, key) : { value: 'other', writable: true, enumerable: true, configurable: true };
+      },
+      get: () => 'a second answer',
+    });
+    expect(readEnd(shifty)).toEqual({ value: 30, exclusive: true });
+    expect(reads).toBe(1);
+  });
+
+  it('the door says what a saved copy could not keep, in words true of it', () => {
+    expect(endIssue(Object.defineProperty({}, 'exclusive', { value: 60, enumerable: false }))).toBe(
+      'an end that leaves its value out holds its value as an ordinary property (enumerable, not a getter), the one a saved copy keeps',
+    );
+    expect(endIssue(Object.defineProperty({}, 'exclusive', { get: () => 60, enumerable: true }))).toContain('as an ordinary property');
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(endIssue({ exclusive: value })).toBe('an end that leaves its value out holds a finite number — send null alone for no bound on that side');
+    }
+    for (const end of [Object.create({ exclusive: 60 }) as object, new (class Marker { exclusive = 1; })()]) {
+      expect(endIssue(end)).toBe('an end that leaves its value out is a plain object, { exclusive: value }, never one with a prototype of its own (a class instance, or one made by Object.create)');
+    }
   });
 
   it('the door names what an end is instead', () => {
