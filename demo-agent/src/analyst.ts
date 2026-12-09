@@ -92,7 +92,10 @@ export interface Assistant {
  * Each execute routes over the port (principal `agent`), records the completed
  * step for the activity strip, and returns the pretty result as the tool body.
  */
-export function createAssistant(port: VizToolsPort, options: AssistantOptions = {}): Assistant {
+/** What the assistant uses of a port: the tool list and `call`. A host's own wrapping port needs nothing more. */
+export type AssistantPort = Pick<VizToolsPort, 'tools' | 'call'>;
+
+export function createAssistant(port: AssistantPort, options: AssistantOptions = {}): Assistant {
   // Retain frames across turns: old dashboard commits still refer to the call
   // that made them, even when a later run reuses the provider's call id.
   const agentEventLog: AgentEventFrame[] = [];

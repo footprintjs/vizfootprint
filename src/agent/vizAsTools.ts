@@ -27,9 +27,10 @@ import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
-import type { VizPortRefusal, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import type { VizPortRefusal, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { landPrepared, readyCall, refusedCall } from './prepared.js';
 import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
-export type { VizPortRefusal, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+export type { VizPortRefusal, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
@@ -83,17 +84,31 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
 
   const projectDispatch = dispatchProjector(projectAnalysisResult);
 
-  async function callDispatch(args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, declared?: AnalyzeDeclaration): Promise<VizServedDispatchResult | VizPortRefusal> {
+  /**
+   * The act a dispatch-shaped call would hand the session, or the port's refusal. Nothing lands here: the act lands
+   * in `landDispatch`, where the session judges it.
+   */
+  function dispatchAct(args: Record<string, unknown>, correlationId?: string, declared?: AnalyzeDeclaration): DispatchAction | VizPortRefusal {
     const built = buildAction(args);
-
     if ('error' in built) return { ok: false, reason: 'PAYLOAD_INVALID', detail: built.error };
     // what `declare_analysis` declares rides onto its own `analyze` act, judged by the session's validator
     const action: DispatchAction = built.verb === 'analyze' && declared !== undefined ? { ...built, ...declared } : built;
     // layer 4: the offer an act answers rides through untouched — the session judges it
     const offered: DispatchAction = (action.verb === 'select' || action.verb === 'filter') && typeof args['asOf'] === 'string' ? { ...action, asOf: args['asOf'] } : action;
-    const correlated = correlationId === undefined ? offered : { ...offered, correlationId };
-    const result = await session.dispatch(correlated, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
+    // the host's turn label rides on every act, as it always did, even a verb whose type does not list it
+    return correlationId === undefined ? offered : { ...offered, correlationId } as DispatchAction;
+  }
+
+  async function landDispatch(action: DispatchAction, agentCall?: AgentCallIdentity): Promise<VizServedDispatchResult> {
+    const result = await session.dispatch(action, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
     return projectDispatch(result);
+  }
+
+  /** A dispatch-shaped call prepared: refused by the port, or ready with the one act it lands. */
+  function preparedDispatch(tool: string, args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, declared?: AnalyzeDeclaration): VizPrepared {
+    const act = dispatchAct(args, correlationId, declared);
+    if ('ok' in act) return refusedCall(act);
+    return readyCall(tool, () => landDispatch(act, agentCall), act);
   }
 
   const callProposeChart = proposeChartCall(session, source);
@@ -116,89 +131,124 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     if ('error' in asked) return { ok: false, reason: 'PAYLOAD_INVALID', detail: asked.error };
     return ordinaryOverview!(asked); // a budgeted port answers `whats_here` before the routing switch
   }
+  /** The budgeted `whats_here`: each cause is handed to the reader, which reads its grant before it says any of them. */
+  function budgetedWhatsHere(overview: NonNullable<typeof budgeted>['overview'], rawArgs: unknown, context: VizToolCallContext | undefined,
+    rejectIdentity: (detail: string) => VizToolResult): VizToolResult | Promise<VizToolResult> {
+    const refuse = (why: 'context' | 'arguments') => overview(() => ({ refused: { why } }));
+    let identity: ReturnType<typeof parseAgentCall>;
+    try {
+      identity = parseAgentCall(context, { optional: true, hostContext: true });
+    } catch {
+      return refuse('context');
+    }
+    const input = rawArgs === undefined ? {} : rawArgs;
+    if (input === null || typeof input !== 'object') return refuse('arguments');
+    const args = input as Record<string, unknown>;
+    const historyPage = orderedActsPart(session, opts?.acts, args, context, {
+      unreadableOverview: () => refuse('arguments'),
+      rejectActs: () => identity.ok ? undefined : rejectIdentity(identity.detail),
+    });
+    if (historyPage !== undefined) return historyPage;
+    if (!identity.ok) return refuse('context');
+    return overview(() => readBudgetRequest(args));
+  }
+
+  /**
+   * Read a call; land nothing. Every effect a call had is in the `land` it returns. The one exception is a
+   * malformed execution identity: its refusal files a `guard-failed` gap here, as `call` always did, because a
+   * refused call has no land and its result names the gap it filed.
+   */
+  function prepareNow(name: string, rawArgs?: unknown, context?: VizToolCallContext): VizPrepared {
+    // the scalar selection history reads its own arguments and context, and moves its marker, when it lands
+    if (history && history.name === name) return readyCall('selection_changes', () => JSON.parse(history.read(rawArgs, context)) as VizToolResult);
+    // Project ONLY native execution identity; model args cannot stamp it and
+    // a richer runtime context cannot smuggle fields onto the saved record.
+    const route = names.decode(name)?.slice(ns.length + 1);
+    const rejectIdentity = (detail: string) => ({
+      ok: false, reason: 'PAYLOAD_INVALID', detail, gap: session.gapLedger.file('guard-failed', 'toolCall', detail, name),
+    });
+    if (budgeted && route === 'whats_here') {
+      // a read: the reader reads its grant before it says anything, refusals included, so all of it is the land
+      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, rawArgs, context, rejectIdentity));
+    }
+    const identity = parseAgentCall(context, { optional: true, hostContext: true });
+    if (!identity.ok) return refusedCall(rejectIdentity(identity.detail));
+    const agentCall = identity.identity;
+    // An acts page and a path-event page refuse in their own fixed words, as before; each is a read, so it is the land
+    const sent = (rawArgs ?? {}) as Record<string, unknown>;
+    if (route === 'whats_here' && opts?.acts) {
+      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, context) ?? admittedThen(name, rawArgs, callWhatsHere));
+    }
+    if (route === 'paths' && pathPaging) {
+      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, rawArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
+    }
+    const admitted = admitArguments(name, rawArgs);
+    if ('refusal' in admitted) return refusedCall(admitted.refusal);
+    const args = admitted.args;
+    const correlationId = context?.correlationId;
+    switch (route) {
+      case 'whats_here':
+        return readyCall(route, () => callWhatsHere(args));
+      case 'dispatch':
+        return preparedDispatch(route, args, agentCall, correlationId);
+      case 'declare_analysis': {
+        const analysisId = args['analysisId'];
+        if (typeof analysisId !== 'string') {
+          return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' });
+        }
+        const declared = analyzeDeclaration(args);
+        if ('error' in declared) return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: declared.error });
+        // who may declare under a name is the session's rule, judged when the declaration would take force
+        return preparedDispatch(route, analyzeArguments(args), agentCall, correlationId, declared);
+      }
+      case 'why': {
+        const target = coerceWhyTarget(args['target']);
+        if ('error' in target) return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: target.error });
+        return readyCall(route, () => {
+          const agentEventLog = context?.agentEventLog ?? opts?.agentEventLog?.();
+          return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
+        });
+      }
+      case 'fork':
+        return preparedDispatch(route, forkArguments(args), agentCall, correlationId);
+      case 'bookmark':
+        return preparedDispatch(route, bookmarkArguments(args), agentCall, correlationId);
+      case 'paths':
+        // a path's own changes (switch, rename, archive …) are no dispatch act, so this call hands no `act`
+        return readyCall(route, () => callPaths(session, source, args, agentCall, correlationId));
+      case 'compare': {
+        const [a, b] = [args['a'], args['b']];
+        if (typeof a !== 'string' || typeof b !== 'string') {
+          return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' });
+        }
+        return readyCall(route, async () => ({ ...(await session.compare(a, b)) }));
+      }
+      case 'chart_kinds':
+        return readyCall(route, () => readChartKinds(args['kind']));
+      case 'propose_chart':
+        // a proposal lands through the session's own door, not as a dispatch act
+        return readyCall(route, () => callProposeChart(args, agentCall, correlationId));
+      default:
+        return refusedCall({ ok: false, reason: 'UNKNOWN_TOOL', tools: staticTools.map((t) => t.name) });
+    }
+  }
+
+  /** A page that was not asked for falls through to the route's ordinary arguments, admitted as every route's are. */
+  function admittedThen(name: string, rawArgs: unknown, read: (args: Record<string, unknown>) => VizToolResult | Promise<VizToolResult>): VizToolResult | Promise<VizToolResult> {
+    const admitted = admitArguments(name, rawArgs);
+    return 'refusal' in admitted ? admitted.refusal : read(admitted.args);
+  }
+
   return {
     ...(history && { selectionHistory: history }),
     ...(pathPaging && { pathEventPaging: { dispose: pathPaging.dispose } }),
     tools: () => structuredClone(servedTools),
+    async prepare(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizPrepared> {
+      return prepareNow(name, rawArgs, context);
+    },
+    // ONE route: prepare, then land. No await between them, so an act reaches the session within `call`, as it always did
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
-      if (history && history.name === name) return JSON.parse(history.read(rawArgs, context)) as VizToolResult;
-      // Project ONLY native execution identity; model args cannot stamp it and
-      // a richer runtime context cannot smuggle fields onto the saved record.
-      const route = names.decode(name)?.slice(ns.length + 1);
-      const rejectIdentity = (detail: string) => ({
-        ok: false, reason: 'PAYLOAD_INVALID', detail, gap: session.gapLedger.file('guard-failed', 'toolCall', detail, name),
-      });
-      if (budgeted && route === 'whats_here') {
-        // Each cause is handed to the reader, which reads its grant before it says any of them.
-        const refuse = (why: 'context' | 'arguments') => budgeted.overview(() => ({ refused: { why } }));
-        let identity: ReturnType<typeof parseAgentCall>;
-        try {
-          identity = parseAgentCall(context, { optional: true, hostContext: true });
-        } catch {
-          return refuse('context');
-        }
-        const input = rawArgs === undefined ? {} : rawArgs;
-        if (input === null || typeof input !== 'object') return refuse('arguments');
-        const args = input as Record<string, unknown>;
-        const historyPage = orderedActsPart(session, opts?.acts, args, context, {
-          unreadableOverview: () => refuse('arguments'),
-          rejectActs: () => identity.ok ? undefined : rejectIdentity(identity.detail),
-        });
-        if (historyPage !== undefined) return historyPage;
-        if (!identity.ok) return refuse('context');
-        return budgeted.overview(() => readBudgetRequest(args));
-      }
-      const identity = parseAgentCall(context, { optional: true, hostContext: true });
-      if (!identity.ok) return rejectIdentity(identity.detail);
-      const agentCall = identity.identity;
-      // An acts page and a path-event page refuse in their own fixed words, as before.
-      const sent = (rawArgs ?? {}) as Record<string, unknown>;
-      const page = route === 'whats_here' ? orderedActsPart(session, opts?.acts, sent, context)
-        : route === 'paths' ? pathPaging?.pageIfRequested(sent) : undefined;
-      if (page !== undefined) return page;
-      const admitted = admitArguments(name, rawArgs);
-      if ('refusal' in admitted) return admitted.refusal;
-      const args = admitted.args;
-      switch (route) {
-        case 'whats_here':
-          return callWhatsHere(args);
-        case 'dispatch':
-          return callDispatch(args, agentCall, context?.correlationId);
-        case 'declare_analysis': {
-          const analysisId = args['analysisId'];
-          if (typeof analysisId !== 'string') {
-            return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis requires a string analysisId' };
-          }
-          const declared = analyzeDeclaration(args);
-          if ('error' in declared) return { ok: false, reason: 'PAYLOAD_INVALID', detail: declared.error };
-          // who may declare under a name is the session's rule, judged when the declaration would take force
-          return callDispatch(analyzeArguments(args), agentCall, context?.correlationId, declared);
-        }
-        case 'why': {
-          const target = coerceWhyTarget(args['target']);
-          if ('error' in target) return { ok: false, reason: 'PAYLOAD_INVALID', detail: target.error };
-          const agentEventLog = context?.agentEventLog ?? opts?.agentEventLog?.();
-          return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
-        }
-        case 'fork':
-          return callDispatch(forkArguments(args), agentCall, context?.correlationId);
-        case 'bookmark':
-          return callDispatch(bookmarkArguments(args), agentCall, context?.correlationId);
-        case 'paths':
-          return callPaths(session, source, args, agentCall, context?.correlationId);
-        case 'compare': {
-          if (typeof args['a'] !== 'string' || typeof args['b'] !== 'string') {
-            return { ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' };
-          }
-          return { ...(await session.compare(args['a'], args['b'])) };
-        }
-        case 'chart_kinds':
-          return readChartKinds(args['kind']);
-        case 'propose_chart':
-          return callProposeChart(args, agentCall, context?.correlationId);
-        default:
-          return { ok: false, reason: 'UNKNOWN_TOOL', tools: staticTools.map((t) => t.name) };
-      }
+      return landPrepared(prepareNow(name, rawArgs, context));
     },
   };
 }

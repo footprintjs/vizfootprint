@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { mock, type LLMResponse } from 'agentfootprint/providers';
-import type { AgentEventFrame, CrossTierSlice, VizToolCallContext, VizToolsPort } from 'vizfootprint/agent';
-import { createAssistant, type ActivityStep } from './analyst.js';
+import type { AgentEventFrame, CrossTierSlice, VizToolCallContext } from 'vizfootprint/agent';
+import { createAssistant, type ActivityStep, type AssistantPort } from './analyst.js';
 import { buildAnalystSurface } from './def.js';
 
 const CSV = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'dresses.csv'), 'utf8');
@@ -38,7 +38,7 @@ describe('A+B — native AgentFootprint → VizToolsPort exact attribution', () 
     const schemasBefore = JSON.stringify(port.tools());
     const captured: VizToolCallContext[] = [];
     const observedAtDispatch: AgentEventFrame[][] = [];
-    const wrappingPort: VizToolsPort = {
+    const wrappingPort: AssistantPort = {
       tools: () => port.tools(),
       call: async (name, args, context) => {
         expect(context).toBeDefined();
@@ -93,7 +93,7 @@ describe('A+B — native AgentFootprint → VizToolsPort exact attribution', () 
   it('successive native runs may reuse c1: each why keeps its real run, and old frames remain available', async () => {
     const { port, session } = buildAnalystSurface(CSV);
     const captured: VizToolCallContext[] = [];
-    const wrappingPort: VizToolsPort = {
+    const wrappingPort: AssistantPort = {
       tools: () => port.tools(),
       call: async (name, args, context) => {
         captured.push({ ...context!, agentEventLog: context!.agentEventLog!.map((frame) => ({ ...frame })) });
@@ -134,7 +134,7 @@ describe('A+B — native AgentFootprint → VizToolsPort exact attribution', () 
 
   it('a host that supplies no event evidence gets an honest not-linked answer, never a manufactured stage', async () => {
     const { port } = buildAnalystSurface(CSV);
-    const wrappingPort: VizToolsPort = {
+    const wrappingPort: AssistantPort = {
       tools: () => port.tools(),
       call: (name, args, context) => port.call(name, args, { toolCallId: context!.toolCallId, runId: context!.runId }),
     };
@@ -149,7 +149,7 @@ describe('A+B — native AgentFootprint → VizToolsPort exact attribution', () 
 
   it('duplicate native frame evidence is ambiguous: standard why lists both candidates and credits neither', async () => {
     const { port } = buildAnalystSurface(CSV);
-    const wrappingPort: VizToolsPort = {
+    const wrappingPort: AssistantPort = {
       tools: () => port.tools(),
       call: (name, args, context) => {
         const evidence = context!.agentEventLog!;

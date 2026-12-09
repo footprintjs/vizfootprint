@@ -24,9 +24,11 @@ export interface VizFrontendToolsOptions {
 export type { VizBrowserRead } from './routes.js';
 
 const defaults = ['whats_here', 'paths'] as const;
+/** What the registration uses of a port: its tool list and `call`. A host's own port object needs no `prepare` here. */
+type CallingPort = Pick<VizToolsPort, 'tools' | 'call'>;
 const unavailable = (): VizToolResult => ({ ok: false, reason: 'unavailable' });
 
-function plan(port: VizToolsPort, { only = defaults, source }: VizFrontendToolsOptions) {
+function plan(port: CallingPort, { only = defaults, source }: VizFrontendToolsOptions) {
   const { namespace = 'viz', names = 'dotted' } = source ?? {};
   if (typeof namespace !== 'string' || !namespace || (names !== 'dotted' && names !== 'api-safe')) throw new RangeError('Invalid Viz source naming.');
   if (only.length === 0 || new Set(only).size !== only.length ||
@@ -55,7 +57,7 @@ function remove(cleanup: () => void): void {
 
 /** Register the two supported reads on an existing browser-side port. */
 export function registerVizFrontendTools(
-  port: VizToolsPort,
+  port: CallingPort,
   options: VizFrontendToolsOptions,
 ): { dispose(): void } {
   const { signal } = options;

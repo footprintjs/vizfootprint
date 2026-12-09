@@ -1,5 +1,5 @@
 import type { openHistoryReader } from '../session/orderedHistory/reader.js';
-import type { InteractionSession } from '../session/index.js';
+import type { DispatchAction, InteractionSession } from '../session/index.js';
 import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import type { SelectionHistoryGrant } from '../session/selectionHistoryReader.js';
@@ -44,13 +44,34 @@ export interface VizToolCallContext extends AgentCallIdentity {
   readonly agentEventLog?: readonly AgentEventFrame[];
 }
 
+/**
+ * What a call would do, before anything lands. More statuses may be added in a
+ * minor release: treat one you do not know as "not landed".
+ *
+ * `ready` means the port could read the call, not that the session will accept
+ * it: the session judges the act when it lands, and its refusal is the result.
+ */
+export type VizPrepared =
+  | { readonly status: 'refused'; readonly result: VizToolResult }
+  | {
+      readonly status: 'ready';
+      /** The bare tool name (`dispatch`), whatever the namespace or name style. */
+      readonly tool: string;
+      /** The one act landing hands the session, equal to what it receives; absent for a read and for a tool that lands no single act. */
+      readonly act?: DispatchAction;
+      /** Land the call and answer its result. A second call answers the first one's promise: the call never lands twice. */
+      land(): Promise<VizToolResult>;
+    };
+
 export interface VizToolsPort {
   /** Present only when the host registers the scalar selection history tool. */
   readonly selectionHistory?: SelectionHistoryTool;
   readonly pathEventPaging?: { dispose(): void };
   /** The STATIC tool array — identical bytes for the life of the session. */
   tools(): VizTool[];
-  /** Route a tool call by name. Unknown names / verbs return a structured error result. */
+  /** Read a call without landing it: a refusal, or what it would do and the `land` that does it. */
+  prepare(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared>;
+  /** Route a tool call by name: `prepare`, then `land` (or the refusal). Unknown names / verbs return a structured error result. */
   call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
 }
 

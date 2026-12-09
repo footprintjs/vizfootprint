@@ -1035,6 +1035,49 @@ Pinned by `servedAnswer.test.ts` (the first four clauses, one describe block
 each), by `lens.test.ts` and `sinceConformance.test.ts` (the fifth), and by the
 menu-stability row in `bench/surface`.
 
+## Prepare, then land
+
+`port.prepare(name, args, context)` reads a call and lands nothing. It answers
+`{ status: 'refused', result }`, the refusal `call` would return, or
+`{ status: 'ready', tool, act?, land() }`. `tool` is the bare tool name
+(`dispatch`), whatever the namespace or name style. `act` is present when
+landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
+`fork`, `bookmark`), and it equals what the session receives; it is a copy, so
+editing it changes nothing. A read, a `paths` change, a proposal and
+`selection_changes` have no `act`: their `land` performs them. `land()` runs
+once; a second call answers the first one's promise. Treat a status you do not
+know as "not landed".
+
+```ts
+const prepared = await port.prepare('viz.dispatch', args, context);
+if (prepared.status === 'ready') {
+  if (prepared.act) await showWhereItHappens(prepared.act); // the host's own step, before anything lands
+  const result = await prepared.land();
+}
+```
+
+`call` is `prepare`, then `land` (or the refusal), with no wait between them,
+so an act reaches the session within `call`, as before. Nothing lands at
+`prepare`: the log, cursor, bookmarks, paths, ledger and gap ledger stay as they
+were, and the selection history, the acts reader and the read-position grant are
+not asked. One refusal records something: a malformed execution identity files
+its `guard-failed` gap at `prepare`, because the refusal names the gap it filed.
+The budgeted `whats_here`, an acts page and a path-event page read their grant
+before they judge anything, so all of each, refusals included, happens at the
+land.
+
+`ready` means the port could read the call, not that the session will accept
+it. The session judges the act when it lands, and its refusal (a typed `gap`)
+is the result of `land`. A call prepared now and landed later is judged against
+the session as it is then.
+
+The approval port (`openPointApproval`) prepares the same way: its `dispatch`
+makes the ask at the land and hands no `act`, because what lands is a request
+to a person. A host that builds its own `VizToolsPort` object adds `prepare`;
+`registerVizFrontendTools` (`vizfootprint/browser`) needs only `tools` and
+`call`. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on `prepare`:
+it shows each act where a person would make it, then lands it.
+
 ## Reading committed scalar selections
 
 Install the candidate Viz archive and its FootPrintJS peer in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
@@ -1081,12 +1124,14 @@ Use `names: 'api-safe'` on discovery and on `vizAsTools` to serve the same provi
 ### Where the parts of `vizAsTools` live
 
 `vizAsTools.ts` is the facade: it builds one port from the files below and
-keeps the routing of a call. Each file below has one job. Two jobs take two
+keeps the routing of a call (in `prepare`; `call` is `prepare`, then `land`). Each file below has one job. Two jobs take two
 files each (the input schemas and the fire-time validators) and one takes
 three (holding a call to the arguments its tool lists). A check of one
 tool's own arguments sits with that tool (`whyTarget.ts`, `lensArgs.ts`,
 `proposeChart.ts`), and two checks stay in the routing switch of
-`vizAsTools.ts` (for `declare_analysis` and for `compare`). So a change to
+`vizAsTools.ts` (for `declare_analysis` and for `compare`). The checks of
+`dispatch`, `declare_analysis`, `why` and `compare` run at `prepare`; those of
+`paths` and `propose_chart` run inside their route, at the land. So a change to
 argument checking can touch more than one file: read the table first.
 
 One check comes before any of those: a tool takes only the arguments its
@@ -1119,7 +1164,8 @@ each read by name (`toolCall/ownVerb.ts`).
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
-| Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `callDispatch` and `callWhatsHere`; the re-exports |
+| Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
+| Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
 what each file owns.
