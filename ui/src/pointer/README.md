@@ -109,7 +109,8 @@ an act also lands where nothing was pressed (with the sentence saying why), so
 a host that only records is told every end, and a host that changes something
 irreversibly is not made to change it on a play that pressed nothing.
 `land` is awaited, and what it answers comes back as the play's `answer`
-(present exactly when `landed` is true; `play<T>` is typed by it). If `land`
+(present exactly when `landed` is true; typed `unknown`, as `land` is: a host
+narrows it itself, as `onScreen` does). If `land`
 throws, or its promise rejects, `play` rejects with that error, `land` is not
 called again, and the stage is cleared; if it never settles, neither does
 `play` (the pointer holds no listener meanwhile).
@@ -182,7 +183,8 @@ const stop = new AbortController();
 const port = onScreen(vizAsTools(session), {
   pointer,
   views,
-  reveal: (viewId) => openTabOf(viewId), // optional: bring the view on screen first
+  reveal: (viewId) => openTabOf(viewId), // optional, best effort: bring the view on screen first
+  revealWithin: 5000,                    // optional: the longest a reveal is awaited, in ms (the default)
   signal: () => stop.signal,             // optional: the host's stop button aborts it
 });
 
@@ -192,9 +194,13 @@ const runTool = (name: string, args: unknown, context?: { toolCallId: string; ru
 // → a brush lands as { ok: true, commit: …, shown: { status: 'pressed', says: 'The arrow performed the act on …' } }
 ```
 
-It wraps the port at `prepare` (`src/agent/README.md`, "Prepare, then land"):
-a `ready` call with an `act` is placed by `placementOf` and played, and the act
-lands at the press. Its `call` is its own `prepare`, then `land`.
+It takes and returns a `VizToolsPort & VizPrepare` (what `vizAsTools` returns),
+and wraps it at `prepare` (`src/agent/README.md`, "Prepare, then land"): a
+`ready` call with an `act` is placed by `placementOf` and played, and the act
+lands at the press. Its `call` is its own `prepare`, then `land`. What is shown
+and what lands is the `act` as prepared: the port hands it out deeply frozen,
+and the prepared call `onScreen` returns is frozen too, so nothing done to the
+arguments, the context or the `act` after `prepare` changes either.
 
 | the call | drawn | lands | result |
 |---|---|---|---|
@@ -203,8 +209,14 @@ lands at the press. Its `call` is its own `prepare`, then `land`.
 | an act, played to `pressed` or `shown` | the play | at the press | the tool's result plus `shown: { status, says }` |
 | an act `placementOf` cannot place | nothing | when `landOn` holds `no-place` (the default) | the result plus `shown: { status: 'no-place', reason, says }`, `says` being `placementOf`'s words |
 | an act played to `no-place`, `not-seen` or `moved`, in `landOn` | as the pointer does | yes | the result plus `shown` |
-| an act played to an end outside `landOn`, or `stopped`, or `overtaken` | as the pointer does | no | `{ ok: false, reason: 'NOT_LANDED', shown: { status, says } }` |
+| an act played to an end outside `landOn`, or `stopped`, or `overtaken` | as the pointer does | no | `{ ok: false, reason: 'NOT_LANDED', detail, shown: { status, says } }` |
+| an act stopped while its view is revealed | nothing | no | `NOT_LANDED`, `shown: { status: 'stopped', says }` |
 | an act the session refuses at the land | the play ran | (refused) | the session's refusal plus `shown` |
+
+Every `NOT_LANDED` carries `detail`, one sentence per end (`words.ts`,
+`notLandedDetail`) saying that nothing was changed: an act that moved, was not
+seen or had no place outside `landOn`, one stopped, one overtaken, and a port's
+answer this version does not know.
 
 **An act with no placement draws nothing.** The pointer shows an act at a
 place; words with no place on screen would point at nothing the person can
@@ -218,17 +230,33 @@ call overtakes another on the pointer, and each result is its own call's. A
 prepared call takes its turn when its `land` is called. A call whose play or
 land throws rejects with that error, and the next call goes on.
 
-**`reveal(viewId)`**, when given, is awaited before the place is asked, for an
-act that names a view; a throw or a rejection from it is let go, and the place
-is asked anyway (the play then says what it found). One that never settles
-holds the line. **`signal()`** is asked once per call that makes an act, at its
-turn; a stop ends its play `stopped`, nothing lands, and the next call goes on.
+**`reveal(viewId)`**, when given, is best effort. For an act that names a view
+it is awaited before the place is asked, but never longer than `revealWithin`
+ms (default 5000; `Infinity` waits for it; past 2^31 − 1 ms is waited with no
+timer, and NaN or less than 0 is no wait): then it is released and the place is
+asked anyway. A throw or a rejection from it is let go the same way (the play
+then says what it found). It is raced against the call's stop: a stop while it
+runs ends the call `stopped`, nothing lands, and the line goes on. It must not
+wait on the port `onScreen` returns: a call there waits for this call's turn, so
+it runs only after the reveal is released. **`signal()`** is asked once per
+call that makes an act, at its turn; a stop ends its play `stopped`, nothing
+lands, and the next call goes on. A call already stopped is not revealed.
+
+**After `dispose()`** the pointer draws nothing more: a placed act answers
+`NOT_LANDED` (`stopped`, the pointer's disposed sentence), while an act with no
+placement still lands, as it draws nothing anyway, and so does a read. A host
+that disposes the pointer while its agent still runs should stop the agent's
+calls too (abort the `signal`), or stop handing them to this port.
+
+**A `views` lookup or `placementOf` that throws** rejects that call with the
+error, nothing lands, and the next call runs.
 **`landOn`** is the play's (default `LANDS_ON`): a host whose acts cannot be
 undone passes `['pressed']`.
 
 `shown` and the reason `NOT_LANDED` are keys no tool result uses (a test asks
-every tool). `onScreen` adds no words of its own: every sentence is the
-pointer's or `placementOf`'s. It reads the agent port as a type only
+every tool, and every read that reads its own grant: `selection_changes`, the
+budgeted `whats_here`, acts pages and path-event pages). Every sentence is in
+`words.ts`: the pointer's, `placementOf`'s and the `NOT_LANDED` details. It reads the agent port as a type only
 (`../layers.test.ts`, rule 5), as `placementOf` reads the session's act.
 
 ## The ports

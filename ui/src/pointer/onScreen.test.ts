@@ -7,21 +7,28 @@
  * | ready, no `act` (a read)                               | nothing                       | yes           | unchanged, no `shown` key                               |
  * | `act` placed; play ends `pressed` or `shown`           | the play                      | at the press  | the tool's result plus `shown: { status, says }`        |
  * | `placementOf` has no placement                         | nothing                       | yes           | result plus `shown: { status: 'no-place', reason, says }`|
- * | …and `landOn` leaves `no-place` out, or a stop         | nothing                       | NO            | `NOT_LANDED` with `shown`                                |
+ * | …and `landOn` leaves `no-place` out, or a stop         | nothing                       | NO            | `NOT_LANDED` with `detail` and `shown`                   |
  * | play ends `no-place`, `not-seen` or `moved`, in landOn | as the pointer does           | yes           | result plus `shown`                                     |
- * | play ends outside `landOn`, `stopped` or `overtaken`   | as the pointer does           | NO            | `{ ok: false, reason: 'NOT_LANDED', shown }`            |
+ * | play ends outside `landOn`, `stopped` or `overtaken`   | as the pointer does           | NO            | `{ ok: false, reason: 'NOT_LANDED', detail, shown }`    |
  * | the session refuses at the land                        | the play ran                  | (refused)     | the session's refusal plus `shown`                      |
- * | `reveal` given and the act names a view                | `reveal` awaited first; a throw or rejection is let go |  |                                         |
+ * | `reveal` given and the act names a view                | `reveal` awaited first, at most `revealWithin` (5000 ms); a throw or rejection is let go | | |
+ * | the host's signal stops a call during its reveal       | nothing                       | NO            | `NOT_LANDED`, `stopped`; the next call goes on          |
  * | calls arrive together                                  | one at a time, in arrival order, reads included        |  | results in call order                   |
  * | the host's signal stops a call                         | `stopped`                     | no            | `NOT_LANDED`; the next call goes on                     |
+ * | the pointer is disposed                                | nothing                       | a placed act: NO; an act with no place: yes | `NOT_LANDED`, `stopped`   |
+ * | `views` (or `placementOf`) throws                      | nothing                       | NO            | the call rejects; the next call goes on                 |
+ * | args, context or the act edited after prepare          | the act as prepared           | the act as prepared | as the plain port answers the call as sent        |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { buildDashboard, vizAsTools, type DashboardDef, type VizPrepared, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
-import type { InteractionSession } from 'vizfootprint/session';
+import { afterEach } from 'vitest';
+import { buildDashboard, vizAsTools, type DashboardDef, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
+import { openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from 'vizfootprint/session';
 import { locatePort, type ScreenBox, type ScreenPoint } from '../contract/locate.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
-import { said } from './words.js';
-import { createPointer, LANDS_ON, onScreen, placementOf, type LandingStatus, type OnScreenOptions, type Placement, type Spot, type ViewOnScreen } from './index.js';
+import { notLandedDetail, said } from './words.js';
+import { createPointer, LANDS_ON, onScreen, placementOf, type LandingStatus, type OnScreenOptions, type Placement, type PlayStatus, type Pointer, type Spot, type ViewOnScreen } from './index.js';
+
+type Port = VizToolsPort & VizPrepare;
 
 const ROWS = Array.from({ length: 20 }, (_, i) => ({ id: `d${i}`, category: ['A', 'B', 'C'][i % 3]!, price: 50 + 3 * i, rating: 1 + i / 10 }));
 const DEF: DashboardDef = {
@@ -54,23 +61,24 @@ interface Rig {
   readonly log: string[];
   readonly session: InteractionSession;
   /** The agent port, with every land written to the log. */
-  readonly inner: VizToolsPort;
+  readonly inner: Port;
   /** The same tools over a second session, never shown: what the plain port answers. */
-  readonly plain: VizToolsPort;
-  readonly port: VizToolsPort;
+  readonly plain: Port;
+  readonly port: Port;
   readonly frames: HandFrames;
+  readonly pointer: Pointer;
 }
 
 /** Every land of the inner port is logged, so the log reads as the order of play and landing. */
-function logged(port: VizToolsPort, log: string[]): VizToolsPort {
+function logged(port: Port, log: string[]): Port {
   return {
     tools: () => port.tools(),
-    async prepare(name, args, context) {
+    async prepare(name: string, args?: unknown, context?: VizToolCallContext) {
       const prepared = await port.prepare(name, args, context);
       if (prepared.status !== 'ready') return prepared;
       return { ...prepared, land: () => (log.push(`land ${prepared.tool}`), prepared.land()) };
     },
-    call: (name, args, context) => port.call(name, args, context),
+    call: (name: string, args?: unknown, context?: VizToolCallContext) => port.call(name, args, context),
   };
 }
 
@@ -95,7 +103,7 @@ function rig(options: RigOptions = {}): Rig {
   const inner = logged(vizAsTools(session), log);
   const { where: _where, glide: _glide, ...rest } = options;
   const port = onScreen(inner, { pointer, views: (id) => VIEWS[id], ...rest });
-  return { log, session, inner, plain: vizAsTools(buildDashboard(DEF).createSession()), port, frames };
+  return { log, session, inner, plain: vizAsTools(buildDashboard(DEF).createSession()), port, frames, pointer };
 }
 
 /** Turn frames until `promise` settles. */
@@ -117,6 +125,8 @@ const placed = (act: Record<string, unknown>): Placement => {
   return answer.placement;
 };
 const withoutTimes = (result: VizToolResult): string => JSON.stringify(result).replace(/"madeAt":"[^"]*"/g, '');
+/** A `NOT_LANDED` result, as onScreen answers it: the detail sentence is its end's. */
+const NOT_LANDED = (shown: { readonly status: PlayStatus; readonly says: unknown; readonly reason?: unknown }) => ({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(shown.status), shown });
 
 describe('what is drawn, what lands, and what the result says', () => {
   it('refused at prepare: nothing is drawn, nothing lands, the refusal comes back unchanged', async () => {
@@ -171,7 +181,7 @@ describe('what is drawn, what lands, and what the result says', () => {
     const stop = new AbortController();
     stop.abort();
     const r = rig({ signal: () => stop.signal });
-    expect(await r.port.call('viz.dispatch', NOTE)).toEqual({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped', says: said.stoppedWithNoPlace() } });
+    expect(await r.port.call('viz.dispatch', NOTE)).toEqual(NOT_LANDED({ status: 'stopped', says: said.stoppedWithNoPlace() }));
     expect(r.log).toEqual([]);
   });
 
@@ -189,7 +199,7 @@ describe('what is drawn, what lands, and what the result says', () => {
       expect(r.log.at(-1)).toBe('land dispatch');
       const strict = rig({ where, glide: true, landOn: ['pressed'] });
       const refused = await settled(strict.frames, strict.port.call('viz.dispatch', PICK));
-      expect(refused).toEqual({ ok: false, reason: 'NOT_LANDED', shown: { status, says: expect.any(String) } });
+      expect(refused).toEqual(NOT_LANDED({ status, says: expect.any(String) }));
       expect(strict.log.some((line) => line.startsWith('land'))).toBe(false);
       expect(strict.session.commits('anywhere')).toEqual([]);
     });
@@ -224,7 +234,7 @@ describe('a stop, and another act on the pointer', () => {
     const second = r.port.call('viz.dispatch', BRUSH);
     await vi.waitFor(() => expect(r.log).toContain('where first'));
     stop.abort();
-    expect(await first).toEqual({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped', says: said.stopped(placed(PICK).target) } });
+    expect(await first).toEqual(NOT_LANDED({ status: 'stopped', says: said.stopped(placed(PICK).target) }));
     expect(await settled(r.frames, second)).toMatchObject({ ok: true, shown: { status: 'pressed' } });
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land dispatch']);
     expect(r.session.commits('anywhere')).toMatchObject([{ kind: 'interval' }]);
@@ -239,7 +249,7 @@ describe('a stop, and another act on the pointer', () => {
     const call = port.call('viz.dispatch', PICK);
     await vi.waitFor(() => expect(frames.armed()).toBeGreaterThan(0));
     pointer.point(placed(BRUSH), 'look here');
-    expect(await call).toEqual({ ok: false, reason: 'NOT_LANDED', shown: { status: 'overtaken', says: said.overtaken(placed(PICK).target) } });
+    expect(await call).toEqual(NOT_LANDED({ status: 'overtaken', says: said.overtaken(placed(PICK).target) }));
     expect(session.commits('anywhere')).toEqual([]);
   });
 
@@ -282,6 +292,168 @@ describe('reveal', () => {
     await r.port.call('viz.bookmark', { label: 'here' });
     expect(reveal).not.toHaveBeenCalled();
     expect(r.log).toContain('where first');
+  });
+});
+
+describe('reveal never hangs the line (fake timers)', () => {
+  afterEach(() => vi.useRealTimers());
+  const never = (): Promise<void> => new Promise<void>(() => {});
+
+  it('a reveal that never settles, the signal aborted after 10 ms: the call ends `stopped`, nothing lands, the line goes on', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stop = new AbortController();
+    const signals = [stop.signal, undefined];
+    const r = rig({ reveal: never, signal: () => signals.shift() });
+    const first = r.port.call('viz.dispatch', BRUSH);
+    const second = r.port.call('viz.dispatch', PICK);
+    setTimeout(() => stop.abort(), 10);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await first).toEqual(NOT_LANDED({ status: 'stopped', says: said.stoppedRevealing('scatter') }));
+    expect(r.log).toEqual([]);
+    // the next call's reveal never settles either: it is released after 5000 ms, and its act lands
+    let done = false;
+    void second.then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await second).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(r.session.commits('anywhere')).toMatchObject([{ kind: 'point', value: 'B' }]);
+  });
+
+  it('a reveal that awaits `port.call(\'viz.whats_here\')` on the wrapped port: released after `revealWithin`, then the read runs', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let read: Promise<VizToolResult> | undefined;
+    const r: Rig = rig({
+      reveal: async () => {
+        read = r.port.call('viz.whats_here');
+        await read;
+      },
+    });
+    const call = r.port.call('viz.dispatch', BRUSH);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await call).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(await read).toMatchObject({ ok: true });
+    expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land dispatch', 'land whats_here']);
+  });
+
+  it('`revealWithin` sets the wait: 100 ms releases at 100; `Infinity` waits for the reveal however long; NaN or less than 0 waits not at all', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const short = rig({ reveal: never, revealWithin: 100 });
+    const quick = short.port.call('viz.dispatch', BRUSH);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await quick).toMatchObject({ ok: true });
+
+    let release: () => void = () => {};
+    const patient = rig({ reveal: () => new Promise<void>((resolve) => { release = resolve; }), revealWithin: Infinity });
+    let done = false;
+    const slow = patient.port.call('viz.dispatch', BRUSH).then((result) => ((done = true), result));
+    await vi.advanceTimersByTimeAsync(2 ** 31);
+    expect(done).toBe(false);
+    release();
+    expect(await slow).toMatchObject({ ok: true, shown: { status: 'shown' } });
+
+    for (const revealWithin of [Number.NaN, -1, 0]) {
+      const none = rig({ reveal: never, revealWithin });
+      const call = none.port.call('viz.dispatch', BRUSH);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await call).toMatchObject({ ok: true });
+    }
+  });
+
+  it('a call stopped before it began is not revealed: the play says it was stopped at its place', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const reveal = vi.fn();
+    const r = rig({ reveal, signal: () => stop.signal });
+    expect(await r.port.call('viz.dispatch', BRUSH)).toEqual(NOT_LANDED({ status: 'stopped', says: said.stopped(placed(BRUSH).target) }));
+    expect(reveal).not.toHaveBeenCalled();
+    expect(r.session.commits('anywhere')).toEqual([]);
+  });
+});
+
+describe('a disposed pointer, and a lookup that throws', () => {
+  it('after `dispose()` a placed act answers NOT_LANDED (`stopped`); an act with no place, and a read, still land', async () => {
+    const r = rig();
+    r.pointer.dispose();
+    expect(await r.port.call('viz.dispatch', BRUSH)).toEqual(NOT_LANDED({ status: 'stopped', says: said.disposed(placed(BRUSH).target) }));
+    expect(r.session.commits('anywhere')).toEqual([]);
+    expect(await r.port.call('viz.dispatch', NOTE)).toMatchObject({ ok: true, shown: { status: 'no-place' } });
+    expect(await r.port.call('viz.whats_here')).toMatchObject({ ok: true });
+    expect(r.session.commits('anywhere')).toHaveLength(1);
+  });
+
+  it('a `views` lookup that throws rejects that call; nothing lands; the next call runs', async () => {
+    const log: string[] = [];
+    const session = buildDashboard(DEF).createSession();
+    let calls = 0;
+    const views = (id: string): ViewOnScreen | undefined => {
+      calls += 1;
+      if (calls === 1) throw new Error('the lookup broke');
+      return VIEWS[id];
+    };
+    const port = onScreen(vizAsTools(session), { pointer: createPointer({ stage: recordingStage(log), where: () => FOUND, frames: null }), views });
+    const first = port.call('viz.dispatch', BRUSH);
+    const second = port.call('viz.dispatch', PICK);
+    await expect(first).rejects.toThrow('the lookup broke');
+    expect(await second).toMatchObject({ ok: true, shown: { status: 'shown' } });
+    expect(session.commits('anywhere')).toMatchObject([{ kind: 'point', value: 'B' }]);
+  });
+});
+
+/** A small seeded generator (mulberry32), so a generated case that fails is the same case next run. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('P4 on screen — what prepare read is what is shown and what lands', () => {
+  it('the reviewer\'s case: editing the handed-out act to play on `#bar` throws; the act plays on `#scatter` and lands there', async () => {
+    const r = rig();
+    const prepared = await r.port.prepare('viz.dispatch', { ...BRUSH, range: [...BRUSH.range] });
+    if (prepared.status !== 'ready') throw new Error('expected a ready call');
+    expect(Object.isFrozen(prepared)).toBe(true);
+    expect(Object.isFrozen(prepared.act)).toBe(true);
+    expect(() => { (prepared.act as { viewId: string }).viewId = 'bar'; }).toThrow(TypeError);
+    expect(() => { (prepared as { act: unknown }).act = { ...PICK }; }).toThrow(TypeError);
+    expect(await prepared.land()).toMatchObject({ ok: true, shown: { status: 'shown', says: SHOWN(placed(BRUSH)) } });
+    expect(r.log).toContain(`highlight 30,30,20,20: ${SHOWN(placed(BRUSH))}`);
+    expect(r.session.commits('anywhere')).toMatchObject([{ kind: 'interval' }]);
+  });
+
+  it('generated: args, context and the act edited between prepare and land change neither what is shown nor what lands', async () => {
+    const random = seeded(20261209);
+    const pickOf = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+    for (let round = 0; round < 40; round += 1) {
+      const r = rig();
+      const sent: Record<string, unknown> = random() < 0.5
+        ? { verb: 'filter', viewId: 'scatter', field: 'price', range: [50 + Math.floor(random() * 20), 80 + Math.floor(random() * 20)] }
+        : { verb: 'select', viewId: 'bar', field: 'category', values: [pickOf(['A', 'B', 'C'])] };
+      const context: Record<string, unknown> = { toolCallId: `call-${round}`, runId: 'run-1' };
+      const asSent = structuredClone(sent);
+      const prepared = await r.port.prepare('viz.dispatch', sent, context as unknown as VizToolCallContext);
+      if (prepared.status !== 'ready') throw new Error('expected a ready call');
+      const edits: (() => void)[] = [
+        () => { sent['viewId'] = sent['viewId'] === 'bar' ? 'scatter' : 'bar'; },
+        () => { sent['field'] = 'rating'; },
+        () => { (sent['range'] as number[] | undefined)?.push(1); (sent['values'] as string[] | undefined)?.push('C'); },
+        () => { if (Array.isArray(sent['range'])) sent['range'][0] = 0; else (sent['values'] as string[])[0] = 'C'; },
+        () => { delete sent['verb']; },
+        () => { context['toolCallId'] = 'changed'; context['runId'] = 'changed'; },
+        () => { try { (prepared.act as Record<string, unknown>)['viewId'] = 'bar'; } catch { /* frozen */ } },
+      ];
+      for (const edit of edits) if (random() < 0.5) edit();
+      const result = await prepared.land();
+      const expected = await r.plain.call('viz.dispatch', asSent, { toolCallId: `call-${round}`, runId: 'run-1' });
+      const says = SHOWN(placed(asSent));
+      expect(withoutTimes(result)).toBe(withoutTimes({ ...expected, shown: { status: 'shown', says } }));
+      expect(r.log).toEqual(['clear', 'where first', `highlight 30,30,20,20: ${says}`, 'land dispatch']);
+    }
   });
 });
 
@@ -347,10 +519,10 @@ describe('the wrapped port', () => {
 
   it('a status this version does not know is handed on by `prepare` and not landed by `call`', async () => {
     const later = { status: 'waiting', ask: 'a person' } as unknown as VizPrepared;
-    const inner: VizToolsPort = { tools: () => [], prepare: async () => later, call: async () => ({}) };
+    const inner: Port = { tools: () => [], prepare: async () => later, call: async () => ({}) };
     const port = onScreen(inner, { pointer: createPointer({ stage: recordingStage() }), views: () => undefined });
     expect(await port.prepare('viz.dispatch')).toBe(later);
-    expect(await port.call('viz.dispatch')).toEqual({ ok: false, reason: 'NOT_LANDED' });
+    expect(await port.call('viz.dispatch')).toEqual({ ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(undefined) });
   });
 
   it('the default landOn is the pointer\'s', async () => {
@@ -391,4 +563,81 @@ describe('`shown` and `NOT_LANDED` collide with nothing a tool answers', () => {
     expect(keys.has('shown')).toBe(false);
     expect(keys.size).toBeGreaterThan(10);
   });
+
+  /** The reads that read their own grant first: each port, and calls that answer and refuse. */
+  const GRANTED: Readonly<Record<string, () => { readonly port: Port; readonly calls: readonly (readonly [string, unknown?, (() => unknown)?])[] }>> = {
+    'selection_changes': () => {
+      const session = buildDashboard(DEF).createSession();
+      const grant = Object.freeze({ session, revision: 'catalog', reader: 'agent' as const, allows: () => true });
+      return {
+        port: vizAsTools(session, { as: 'agent', selectionHistory: () => grant }),
+        calls: [['viz.selection_changes', { mode: 'rebaseline' }], ['viz.dispatch', PICK], ['viz.selection_changes', { mode: 'changes' }],
+          ['viz.selection_changes', { mode: 'sideways' }], ['viz.selection_changes', 5]],
+      };
+    },
+    'selection_changes with no grant': () => {
+      const session = buildDashboard(DEF).createSession();
+      return { port: vizAsTools(session, { as: 'agent', selectionHistory: () => undefined as never }), calls: [['viz.selection_changes', { mode: 'changes' }]] };
+    },
+    'the budgeted whats_here': () => {
+      const session = buildDashboard(DEF).createSession();
+      const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true } as const);
+      return {
+        port: vizAsTools(session, { overviewMaxBytes: 1_000_000, readPosition: () => grant }),
+        calls: [['viz.whats_here', {}], ['viz.whats_here', 5], ['viz.whats_here', { unlisted: 1 }], ['viz.whats_here', {}, () => ({ toolCallId: '' })]],
+      };
+    },
+    'the budgeted whats_here with no grant, and the smallest budget': () => {
+      const session = buildDashboard(DEF).createSession();
+      const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true } as const);
+      const none = vizAsTools(session, { overviewMaxBytes: 1_000_000, readPosition: () => undefined as never });
+      const tiny = vizAsTools(session, { overviewMaxBytes: 50, readPosition: () => grant });
+      return {
+        port: { tools: () => none.tools(), prepare: none.prepare, call: (name: string, args?: unknown, context?: VizToolCallContext) => (args === 'tiny' ? tiny.call(name, {}, context) : none.call(name, args, context)) },
+        calls: [['viz.whats_here', {}], ['viz.whats_here', 'tiny']],
+      };
+    },
+    'path-event pages': () => {
+      const session = buildDashboard(DEF).createSession();
+      const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true, pathEvents: true } as const);
+      return {
+        port: vizAsTools(session, { overviewMaxBytes: 1_000_000, pathEventPaging: true, readPosition: () => grant }),
+        calls: [['viz.dispatch', BRUSH], ['viz.paths', { action: 'events' }], ['viz.paths', { action: 'events', after: 'nowhere' }],
+          ['viz.paths', { action: 'list' }], ['viz.paths', { unlisted: 1 }], ['viz.whats_here', {}]],
+      };
+    },
+    'acts pages': () => {
+      const session = buildDashboard(DEF).createSession();
+      const history = openOrderedHistory(session, { stream: 'demo', generation: 'one', dataRevision: '1' });
+      const grant = { session, reader: 'local-agent', revision: '1', allows: () => true };
+      let state: ReaderState | undefined;
+      const store: ReaderStore = { transaction: (_key, apply) => apply({
+        read: () => state, write: (next) => { state = next; }, accepted: () => undefined, rememberAcceptance: () => {},
+      }) };
+      const reader = openHistoryReader(history, store, () => grant);
+      const issued = (): unknown => {
+        reader.qualify();
+        return { toolCallId: 'call-1', historyDeliveryId: reader.issue()! };
+      };
+      return {
+        port: vizAsTools(session, { acts: { page: reader.page.bind(reader) } }),
+        calls: [['viz.dispatch', BRUSH], ['viz.whats_here', { of: ['acts'] }, issued], ['viz.whats_here', { of: ['acts'] }],
+          ['viz.whats_here', { of: ['acts'] }, () => ({ toolCallId: 'call-2', historyDeliveryId: 'not-issued' })], ['viz.whats_here', { of: ['views'] }]],
+      };
+    },
+  };
+
+  for (const [name, open] of Object.entries(GRANTED)) {
+    it(`${name}: no answer, refusals included, has a \`shown\` key or the reason \`NOT_LANDED\``, async () => {
+      const { port, calls } = open();
+      const keys = new Set<string>();
+      for (const [tool, args, context] of calls) {
+        const result = await port.call(tool, args, context?.() as VizToolCallContext | undefined);
+        for (const key of Object.keys(result)) keys.add(key);
+        expect(result['reason']).not.toBe('NOT_LANDED');
+      }
+      expect(keys.has('shown')).toBe(false);
+      expect(keys.size).toBeGreaterThan(0);
+    });
+  }
 });

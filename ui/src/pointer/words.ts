@@ -5,7 +5,7 @@
  */
 import { questionWords } from '../contract/locate.js';
 import { quote } from 'vizfootprint/def';
-import type { PointerTarget } from './types.js';
+import type { PlayStatus, PointerTarget } from './types.js';
 
 /** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`. */
 export function targetWords(target: PointerTarget): string {
@@ -38,6 +38,7 @@ export const said = {
   moved: (target: PointerTarget): string => `${targetWords(target)} moved, went or was covered before the press, so nothing was pressed.`,
   stopped: (target: PointerTarget): string => `Stopped before the act on ${targetWords(target)} landed: nothing landed.`,
   stoppedWithNoPlace: (): string => 'Stopped before the act landed: it had no place on screen, and nothing landed.',
+  stoppedRevealing: (viewId: string): string => `Stopped while the view ${quote(viewId)} was brought on screen: nothing was shown, and nothing landed.`,
   overtaken: (target: PointerTarget): string => `Another act took the pointer over before the act on ${targetWords(target)} landed: nothing landed.`,
   disposed: (target: PointerTarget): string => `The pointer is disposed: nothing was shown for ${targetWords(target)}, and nothing landed.`,
   waiting: (target: PointerTarget): string => `${targetWords(target)}: waiting there, not pressed.`,
@@ -47,3 +48,21 @@ export const said = {
   pointStopped: (target: PointerTarget): string => `Stopped before ${targetWords(target)} was highlighted: nothing more was drawn.`,
   pointOvertaken: (target: PointerTarget): string => `Another act took the pointer over before ${targetWords(target)} was highlighted: nothing more was drawn.`,
 };
+
+/**
+ * Why a tool call's act did not land, for the `detail` of its `NOT_LANDED` result: one sentence per end, each
+ * saying that nothing was changed. `undefined` is a port's answer this version does not know.
+ */
+const NOT_LANDED_DETAIL: Readonly<Record<PlayStatus, string>> = {
+  pressed: 'The act was performed at its place, but this host does not land an act performed there: nothing was changed.',
+  shown: 'The act was highlighted at its place, but this host does not land an act shown that way: nothing was changed.',
+  'no-place': 'The act had no place on screen, and this host lands only acts shown at their place: nothing was changed.',
+  'not-seen': 'The act\'s place could not be seen on screen, and this host does not land an act there: nothing was changed.',
+  moved: 'The act\'s place moved before the press, and this host does not land an act then: nothing was changed.',
+  stopped: 'The call was stopped before the act landed: nothing was changed.',
+  overtaken: 'Another act took the pointer over before this act landed: nothing was changed.',
+};
+
+export function notLandedDetail(status: PlayStatus | undefined): string {
+  return status === undefined ? 'The port answered in a way this version does not know, so nothing landed: nothing was changed.' : NOT_LANDED_DETAIL[status];
+}

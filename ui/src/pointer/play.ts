@@ -33,7 +33,7 @@
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
 import { drawsNothing, ownStage, type DomStage } from './domStage.js';
 import { animate, hostFrames, hostReducedMotion, TIMES, type Motion } from './motion.js';
-import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Shown, Speed, Spot, WaitResult } from './types.js';
+import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Speed, Spot, WaitResult } from './types.js';
 import { whereOnPage } from './where.js';
 import { said } from './words.js';
 
@@ -160,7 +160,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
   }
 
   return {
-    async play<T>(placement: Placement, land: (shown: Shown) => T | Promise<T>, playOptions: PlayOptions = {}): Promise<PlayResult<T>> {
+    async play(placement: Placement, land, playOptions: PlayOptions = {}): Promise<PlayResult> {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target), landed: false };
       const hold: Hold = {};
@@ -174,11 +174,11 @@ export function createPointer(options: PointerOptions = {}): Pointer {
       signal?.addEventListener('abort', onStop, { once: true });
       const unlisten = (): void => signal?.removeEventListener('abort', onStop);
       const live = (): boolean => hold.end === undefined;
-      const ended = (): PlayResult<T> => {
+      const ended = (): PlayResult => {
         if (hold.thrown !== undefined) throw hold.thrown.error;
         return hold.end === 'stopped' ? { status: 'stopped', says: said.stopped(target), landed: false } : { status: 'overtaken', says: said.overtaken(target), landed: false };
       };
-      const finish = async (status: LandingStatus, says: string): Promise<PlayResult<T>> => {
+      const finish = async (status: LandingStatus, says: string): Promise<PlayResult> => {
         if (!live()) return ended();
         if (!landOn.includes(status)) return { status, says, landed: false };
         // from here the act lands: a stop cannot un-land it, so nothing listens for one any more

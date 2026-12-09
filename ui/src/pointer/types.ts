@@ -79,12 +79,12 @@ export interface Shown {
 }
 
 /** A play's answer: how it ended, the sentence, whether `land` was called, and what `land` answered. */
-export interface PlayResult<T = unknown> {
+export interface PlayResult {
   readonly status: PlayStatus;
   readonly says: string;
   readonly landed: boolean;
   /** What `land` answered (its promise's value), present exactly when `landed` is true. */
-  readonly answer?: T;
+  readonly answer?: unknown;
 }
 
 /** How a waiting act ended: at its place, with no place, not seen there, stopped (`clear()`, `dispose()`) or overtaken by another act on the way (either way it drew nothing more). */
@@ -157,7 +157,7 @@ export interface PointerOptions {
 
 export interface Pointer {
   /** Show an act where it happens and call `land` at the press; what `land` answers comes back as `answer`. */
-  play<T>(placement: Placement, land: (shown: Shown) => T | Promise<T>, options?: PlayOptions): Promise<PlayResult<T>>;
+  play(placement: Placement, land: (shown: Shown) => unknown, options?: PlayOptions): Promise<PlayResult>;
   /** Go to the place and say the words; never press. A wait overtaken on the way draws nothing. */
   wait(placement: Placement, words: string): Promise<WaitResult>;
   /** Highlight the place with the words: no glide, no press, nothing lands. */
