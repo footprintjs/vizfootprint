@@ -1124,8 +1124,10 @@ interval, cell, neighbourhood) reads the engine between the two, so another act
 can land meanwhile; the second judgement, with nothing awaited before the
 commit, refuses it as `stale-offer`, in the same words. So two acts naming one
 stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
-`asOf` too, and is judged the same way (its door is synchronous); a session
-that requires an offer never requires one of a navigate. An act that names no
+`asOf` too, and is judged the same way: a layout note's door is synchronous,
+and a navigate with a `window` reads the engine first, so it is judged again
+before its commit. A session that requires an offer never requires one of a
+navigate. An act that names no
 `asOf` is not judged by position, as before. The agent's `clear_all` and
 `open` send each step with the position it expects, so the session is the one
 that refuses a step the record moved under.

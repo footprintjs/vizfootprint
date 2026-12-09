@@ -2,13 +2,15 @@
  * AN ACT THAT NAMES `asOf` LANDS ONLY WHERE THE SESSION STANDS AT THAT STAMP — judged at the door and again at the
  * commit. Every probe door reads the engine between the two, so another act can land meanwhile; the second
  * judgement, with nothing awaited before the commit, refuses it. A navigate that names `asOf` is judged the same
- * way (its door is synchronous). An act that names none is not judged.
+ * way: a layout note's door is synchronous, and a window's door reads the engine first, so it judges again before
+ * its commit. An act that names none is not judged.
  *
  * | door                       | two acts naming one stamp, in flight together | navigate                     |
  * |----------------------------|-----------------------------------------------|------------------------------|
  * | point, match, interval     | one lands, the other is `stale-offer`         |                              |
  * | cell, neighbourhood        | one lands, the other is `stale-offer`         |                              |
  * | layout note                |                                               | current lands, stale refused, none not judged |
+ * | window                     | one lands, the other is `stale-offer`         | stale refused, also a reset that would land nothing |
  */
 import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
@@ -71,5 +73,40 @@ describe('a navigate that names `asOf`', () => {
   it('a session that requires an offer does not require one of a navigate', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession({ requireOffer: true });
     expect((await s.dispatch(note())).ok).toBe(true);
+  });
+});
+
+describe('a window that names `asOf`', () => {
+  const win = (x: readonly [number, number] | null, asOf?: string): DispatchAction => ({ verb: 'navigate', viewId: 'scatter', window: { x: x === null ? null : [...x] }, cause, ...(asOf !== undefined ? { asOf } : {}) });
+
+  it('two windows naming one stamp, in flight together — one lands, the other is refused at its commit', async () => {
+    const s = dresses();
+    const asOf = (await s.overview()).asOf;
+    const [first, second] = await Promise.all([s.dispatch(win([50, 60], asOf)), s.dispatch(win([60, 70], asOf))]);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.rejection).toMatchObject({ code: 'stale-offer', op: 'navigate', detail: `asOf ${asOf} is stale — the position moved since whats_here answered; the current position is o-s1` });
+    }
+    expect(s.log.records).toHaveLength(1);
+  });
+
+  it('the same two windows naming no stamp both land, as before', async () => {
+    const s = dresses();
+    const answers = await Promise.all([s.dispatch(win([50, 60])), s.dispatch(win([60, 70]))]);
+    expect(answers.map((r) => r.ok)).toEqual([true, true]);
+    expect(s.log.records).toHaveLength(2);
+  });
+
+  it('a stale stamp is refused at the door, and so is a reset that would land nothing', async () => {
+    const s = dresses();
+    expect((await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause })).ok).toBe(true);
+    for (const stale of [win([50, 60], 'o-root'), win(null, 'o-root')]) {
+      const answer = await s.dispatch(stale);
+      expect(answer.ok).toBe(false);
+      if (!answer.ok) expect(answer.rejection).toMatchObject({ code: 'stale-offer', op: 'navigate' });
+    }
+    expect(s.log.records).toHaveLength(1);
+    expect((await s.dispatch(win([50, 60], 'o-s1'))).ok).toBe(true);
   });
 });

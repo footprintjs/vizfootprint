@@ -56,7 +56,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('the menu', () => {
   it('a port that asks for no gesture keeps the bytes it had', () => {
-    expect(digest(vizToolDescriptors())).toBe('e69ad2cfa04890dd43d9e6c1c0e8c098dfcfab39e00d9e708a305aa6d079654c');
+    expect(digest(vizToolDescriptors())).toBe('521b50650d1ccd94d5ae0a379e9ce422d4cf2a4e6ba82da2ea9f59b3ef67278e');
     expect(vizToolDescriptors({ gestures: [] })).toEqual(vizToolDescriptors());
     expect(vizAsTools(fresh(), { gestures: [] }).tools()).toEqual(vizToolDescriptors());
   });
@@ -71,12 +71,12 @@ describe('the menu', () => {
     const pinned = Object.fromEntries([...ALL.map((g) => [g, digest(vizToolDescriptors({ gestures: [g] }))]), ['all', digest(vizToolDescriptors({ gestures: ALL }))]]);
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "c1c73776d215ae4bbc5999eefa279014e2ce2adfc7f0e6d9d7b177b7518db81e",
-        "clear_all": "2eeec27bd14680217a9681791ca90eaf0f41a7cbd3bbe0479ade02ad81d08e71",
-        "hover": "c7a3bf6078333abd76725faf773e52ce041a6d747f9db9c29d42b02e9a64b6ec",
-        "open": "3bf6e13954a90e3141185802dc2db820cad8d68707171f08dc178c1a8b88ca88",
-        "rows": "edb5ca2d0c1c7e81fc1baf7558c129c8344779e4893e6e9d54325ccd1319219c",
-        "step": "5ecc4a7059ab536900e038b01f4074ff92605d4a3cda2724c21df5cf0f5f90cf",
+        "all": "e0371405ef18789caa3b98f039bc472724d5f0204f26e785b38922043feb4c49",
+        "clear_all": "69bdb8b0b2eb25f0583d6283047eefa6cdbb4a2982571b6223ee7fa0d0707da9",
+        "hover": "dc7da56a7a245fab8c5cf36c3f01f59a01523a5a93482073891e5d87f29feb61",
+        "open": "2776a6c560ac4ea46df7bab720789ab6cea8095c4e5843ab18a19494efbfa023",
+        "rows": "b0c5c2eeda1458ed0f563572fb81adedd62f1824d336ccee1753c207010ce226",
+        "step": "7a4f0fb37d199dc8501844f546c5a1b2f555e713d391a6bc7da1b1e6d40cdd8b",
       }
     `);
     for (const g of ALL) expect(vizAsTools(fresh(), { gestures: [g] }).tools()).toEqual(vizToolDescriptors({ gestures: [g] }));
@@ -86,10 +86,10 @@ describe('the menu', () => {
     const off = vizToolDescriptors();
     const meanings = vizToolDescriptors({ meanings: true });
     const both = vizToolDescriptors({ gestures: ALL, meanings: true });
-    expect(digest(off)).toBe('e69ad2cfa04890dd43d9e6c1c0e8c098dfcfab39e00d9e708a305aa6d079654c');
-    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('c1c73776d215ae4bbc5999eefa279014e2ce2adfc7f0e6d9d7b177b7518db81e');
-    expect(digest(meanings)).toBe('ca34887e784da21c5ed706420a2419c596a80484e4f3b44d5a30957c0a0f0cf2');
-    expect(digest(both)).toBe('a5a979807322aac6ab227c363f05bf343d836edea2c5ff1b6d7d74c2ec3c6ab3');
+    expect(digest(off)).toBe('521b50650d1ccd94d5ae0a379e9ce422d4cf2a4e6ba82da2ea9f59b3ef67278e');
+    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('e0371405ef18789caa3b98f039bc472724d5f0204f26e785b38922043feb4c49');
+    expect(digest(meanings)).toBe('2a666fe3f45730e9217d31d2eadfcb9c9c8933f31f7e9dbf490ae17533745626');
+    expect(digest(both)).toBe('38f192c729d41f4d4099a271ea7cac9b1b268b1352017eda54ee3d07a5ad4519');
     expect(both).toEqual([...meanings, ...vizToolDescriptors({ gestures: ALL }).slice(off.length)]);
   });
 
@@ -493,12 +493,12 @@ describe('F4, F9: arguments of the wrong shape are refusals; one owner for each 
     }
   });
 
-  it('no tool of the default menu declares a closed object below its top level, so the null rule moves none of its answers', () => {
+  it('the one closed object below the top level of the default menu is `window`, new with the rule, so the null rule moves no answer a host had', () => {
     const closedBelow = vizToolDescriptors().flatMap((tool) => {
       const properties = ((tool.inputSchema as { properties?: Record<string, { additionalProperties?: unknown }> }).properties) ?? {};
       return Object.entries(properties).filter(([, p]) => p.additionalProperties === false).map(([name]) => `${tool.name}.${name}`);
     });
-    expect(closedBelow).toEqual([]);
+    expect(closedBelow).toEqual(['viz.dispatch.window']);
     const withRows = vizToolDescriptors({ gestures: ['rows'] }).find((t) => t.name === 'viz.rows')!;
     expect((withRows.inputSchema as { properties: Record<string, { additionalProperties?: unknown }> }).properties['sort']!.additionalProperties).toBe(false);
   });
