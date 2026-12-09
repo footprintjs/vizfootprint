@@ -485,7 +485,10 @@ can draw is the same capability lie in the other direction.
 The dated tick labels and the point tooltips can be spelled in the host's own
 time format: `<VizLine formatDate={(iso) => …}>`. Formatting is words only —
 it never moves a point, changes a date's identity or what a brush emits, and a
-formatter's output is rendered as text, never as markup. Category labels keep
+formatter's output is rendered as text, never as markup. The formatter is
+handed a date as the data or the record holds it; where the chart says its
+range in force and a date with no time is one moment, the moment follows the
+formatter's words (`up to 31 May 00:00 UTC`). Category labels keep
 their literal names. The frame's merged time axis still spells the default,
 so a host's format does not yet reach a layered line.
 
@@ -779,10 +782,12 @@ chips show it and clear it, the commit log and the history reader say it, and
 it steps back and forward like any act. Each column is offered only what its
 declared type allows, named by its declared label, and a value it cannot hold
 is refused in a sentence before anything lands. A date bound is exactly a
-`YYYY-MM-DD` day that exists, compared as text: on a column holding times,
-"at most 2026-01-05" leaves out `2026-01-05T10:00Z`, and "after 2026-01-05"
-keeps it: "after a day" keeps the later times of that same day, and "before
-a day" leaves out all of them. "More than 5" lands
+`YYYY-MM-DD` day that exists, compared as one moment, 00:00 UTC of that day:
+on a column holding times, "at most 2026-01-05" leaves out
+`2026-01-05T10:00Z`, and "after 2026-01-05" keeps it. The landed act's words
+say the moment on those two bounds, in the chip, the log and the history
+reader: "up to 2026-01-05 00:00 UTC", "after 2026-01-05 00:00 UTC". "At
+least" and "before" a day keep what the day says. "More than 5" lands
 `[{ exclusive: 5 }, null]`, the act an agent's `filter` lands; on a date
 column it reads "after", as the chip and the sentence say it.
 

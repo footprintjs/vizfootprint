@@ -21,7 +21,7 @@
  * (`vizfootprint/session` · `rangeWords`): "at least 20, less than 30".
  */
 import { clauseMatcher, readEnd, type IntervalClause, type ReadEnd } from 'vizfootprint/data';
-import { rangeWords } from 'vizfootprint/session';
+import { rangeEndWords, rangeWords } from 'vizfootprint/session';
 import { selfSelectedCell, selfSelectedRange } from '../contract/selection.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { LinearScale, ScaleKind } from './scales.js';
@@ -134,16 +134,17 @@ export function endValue(end: unknown): unknown {
 }
 
 /**
- * ONE RECORDED END, AS A THUMB SAYS IT: the value a chart places and says, and the words around the chart's own
- * words for it — none for a kept end, the end's own comparison for one that leaves its value out ("less than 30",
- * "after 2026-01-01", by the one owner of range words). `null` for an absent end. `k` is the end: 0 low, 1 high.
+ * ONE END OF THE RECORDED RANGE, AS A THUMB SAYS IT: the value a chart places and says, and the words around the
+ * chart's own words for it, by the one owner of range words (`rangeEndWords`) — none for a kept end, the end's own
+ * comparison for one that leaves its value out ("less than 30"), and after a date-only end the moment it is
+ * compared as, where the range's sentence says it ("after 1 Jan 00:00 UTC"). The chart's words are the chart's:
+ * its formatter was handed the end's value, and what the owner adds stands outside them. `null` for an absent
+ * end. `k` is the end: 0 low, 1 high.
  */
-export function endSaid(recorded: unknown, k: 0 | 1): { readonly value: unknown; readonly words: (text: string) => string } | null {
-  const end = readEnd(recorded);
+export function endSaid(bounds: readonly [unknown, unknown], k: 0 | 1): { readonly value: unknown; readonly words: (text: string) => string } | null {
+  const end = readEnd(bounds[k]);
   if (end === null) return null;
-  if (!end.exclusive) return { value: end.value, words: (text) => text };
-  const alone = k === 0 ? [recorded, null] : [null, recorded];
-  return { value: end.value, words: (text) => rangeWords(alone, () => text) ?? text };
+  return { value: end.value, words: (text) => rangeEndWords(bounds, k, () => text) ?? text };
 }
 
 /** The drawn span, or nothing. */
@@ -153,8 +154,11 @@ export function drawnSpan(reading: SpanReading | null): HeldSpan | null {
 
 /**
  * How a range's two bounds are said — the library's one owner of range words (`rangeWords`): "10 – 20",
- * "up to 20", "at least 10", "at least 10, less than 20". An end it cannot say (a value of no kind a range holds)
- * is said by the chart's own format, end by end.
+ * "up to 20", "at least 10", "at least 10, less than 20", and a stored range no act door admits with how it is
+ * read ("9 – 3 (keeps no row: the low end is above the high end)"). An end it cannot say (a value of no kind a range
+ * holds) is said by the chart's own format, end by end. The chart's format is handed each end's VALUE, as recorded,
+ * and nothing else; the moment a date-only end is compared as is added after the chart's words by the owner, so a
+ * date axis says "up to 31 May 00:00 UTC", the day in its own format and the moment in the sentence's.
  */
 function spanWords(bounds: readonly [unknown, unknown], format: (bound: unknown) => string): string {
   const said = rangeWords(bounds, format);

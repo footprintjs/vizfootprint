@@ -17,7 +17,7 @@ const session = buildDashboard(def).createSession({ selection: port });   // eve
 
 ## 2. The clause is Mosaic's; the port's clause is a projection beside it
 
-`clause(spec)` takes the shared judge's verdict (`src/selection/judge.ts` — the cause, the identities, the byte) and builds the real Mosaic clause (`clausePoint` / `clauseInterval`, the cell's `and`, the match's `or`/`not`/`literal`, the neighbourhood's `and` of two `isIn` lists over one literal id set; an interval with an end that leaves its value out is the real `and` of `gte`/`gt` and `lte`/`lt`, the same byte as the built-in's) with the cause laid on its `meta` — Mosaic's pre-aggregation reads metadata by known fields only and never rejects an extra key — then projects it to OUR frozen `CauseClause`. `predicateSQL` is `String(clause.predicate)` off the native object (`null` when cleared), checked against the judge's byte at mint: the byte law is enforced in the code, not only in a test. The native clause and the projection are tied by identity in two `WeakMap`s; `update(clause)` pushes the native twin, and a clause minted by another port throws a typed `SelectionPortError` out of `update()` (operation `'update'`) or `skip()` (operation `'skip'`) — never a silent no-op, and the same throw the built-in makes.
+`clause(spec)` takes the shared judge's verdict (`src/selection/judge.ts` — the cause, the identities, the byte) and builds the real Mosaic clause (`clausePoint` / `clauseInterval`, the cell's `and`, the match's `or`/`not`/`literal`, the neighbourhood's `and` of two `isIn` lists over one literal id set; an interval of numbers with an end that leaves its value out is the real `and` of `gte`/`gt` and `lte`/`lt`, the same byte as the built-in's; a range of dates is the one rule's own SQL, below) with the cause laid on its `meta` — Mosaic's pre-aggregation reads metadata by known fields only and never rejects an extra key — then projects it to OUR frozen `CauseClause`. `predicateSQL` is `String(clause.predicate)` off the native object (`null` when cleared), checked against the judge's byte at mint: the byte law is enforced in the code, not only in a test. The native clause and the projection are tied by identity in two `WeakMap`s; `update(clause)` pushes the native twin, and a clause minted by another port throws a typed `SelectionPortError` out of `update()` (operation `'update'`) or `skip()` (operation `'skip'`) — never a silent no-op, and the same throw the built-in makes.
 
 ```ts
 const clause = port.clause({ kind: 'interval', source, field: 'amount', value: [150, null], cause });
@@ -28,6 +28,19 @@ if (!isRejection(clause)) {
   causeOf(port.native().selection.active!);    // the cause, read back off the native clause
 }
 ```
+
+**A range of dates is compared by the one rule.** Mosaic's factories read a date string as a column name (`isBetween` renders `("when" BETWEEN "2026-01-01" AND "2026-02-01")`, which no engine can bind) or, as a literal, compare its text. Neither is what the data engines run. So for a range the record reads as moments (`readStoredRange`: both ends documented dates, or one with no bound on the other side), an interval or a cell side, the predicate on the live `Selection` is the SQL the rule's one owner writes (`executablePredicateSQL`), handed to Mosaic with `verbatim`: each cell as the moment it is, by its column's own type, against each end as its moment. A coordinator's query keeps the rows the SQL provider keeps for the same clause (`momentRange.test.ts` runs a real `Coordinator` over a real DuckDB beside the provider, the memory engine and an oracle). Two things follow:
+
+- `CauseClause.predicateSQL` is still the record's byte for that range, the built-in port's too (`("when" BETWEEN "2026-01-01" AND "2026-02-01")`), so a log is byte-identical on either port. It is not `String(native.predicate)` for a range of dates. For every other shape the two are one text, checked at mint.
+- Its `meta` is `{ type: 'interval' }` with no `scales` and no `bin` (the law an end that leaves its value out already follows): Mosaic's pre-aggregation never answers the clause as a `BETWEEN` over the raw column, which it is not.
+
+```ts
+const clause = port.clause({ kind: 'interval', source, field: 'when', value: ['2026-01-01', { exclusive: '2026-02-01' }], cause });
+port.update(clause);
+String(port.native().selection.active!.predicate) === executablePredicateSQL({ kind: 'interval', field: 'when', value: ['2026-01-01', { exclusive: '2026-02-01' }] });   // true
+```
+
+Not covered: a range of NUMBERS with one end absent is still `clauseInterval`'s `("amount" BETWEEN 150 AND NULL)` on the live `Selection`, which keeps no row there, while the SQL provider keeps the rows from 150 up; and a range of text recorded before the rule for two ends is still Mosaic's own rendering. The first is pinned as it is in `momentRange.test.ts`.
 
 The native clause's `value` carries the range as recorded, an end that leaves its value out included: `[20, { exclusive: 30 }]` for a pressed histogram bar, whose `meta` is `{ type: 'interval' }` with no `scales` or `bin`. A Mosaic client that reads `clause.value` as two numbers (an interval interactor redrawing its brush, say) must read the clause's `predicate` instead, or read each end with `readEnd` (`vizfootprint/data`).
 
@@ -83,6 +96,7 @@ port.native().selection.addEventListener('value', mosaicClientRefresh);   // the
 |---|---|
 | `mosaicSelection.ts` | the adapter: `MosaicRegisteredSource` (the wrapper), `mosaicSelection(selection?, { clientFor? })`, `MosaicSelectionPort` (`native().selection`, `client`, `foreign`), `causeOf(native)` |
 | `mosaicSelection.test.ts` | the adapter against the REAL package: byte parity, identity, `clientFor`, the idempotent door, foreign clauses, `canSkip`, listeners, refusals, the session door |
+| `momentRange.test.ts` | a range of dates on a live `Selection`: a real `Coordinator` over a real DuckDB, beside the SQL provider, the memory engine and an oracle; two views on one crossfilter (the range one sets filters the other), with pre-aggregation off and on |
 | `index.ts` | the `vizfootprint/mosaic` door — the adapter alone |
 | `../selection/judge.ts` | the one verdict per spec both ports mint from |
 | `../selection/` | the port, the clause, the registry, the built-in, `SelectionPortError`, the chart emission contract |

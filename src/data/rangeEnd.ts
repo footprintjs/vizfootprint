@@ -226,6 +226,26 @@ export function readStoredRange(bounds: unknown): StoredRange {
   return { reads: 'nothing' };
 }
 
+/**
+ * IS THE LOW END ABOVE THE HIGH END, by the comparison the range reads as —
+ * numbers, moments or text? Such a range keeps no row in either engine. Only
+ * a stored range can be one: the rule for a new act refuses it
+ * ({@link newRangeIssue}). `false` for every other reading and for a range
+ * with an end absent.
+ */
+export function lowAboveHigh(read: StoredRange): boolean {
+  switch (read.reads) {
+    case 'number':
+      return read.lo !== null && read.hi !== null && read.lo.at > read.hi.at;
+    case 'instant':
+      return read.lo !== null && read.hi !== null && compareInstants(read.lo.at, read.hi.at) > 0;
+    case 'text':
+      return read.lo !== null && read.hi !== null && textOrder(read.lo.at, read.hi.at) > 0;
+    default:
+      return false;
+  }
+}
+
 /** The sentence a port refuses a stored range with: only a MALFORMED one ({@link readStoredRange}); `null` for every range a door could have written. */
 export function storedRangeIssue(bounds: unknown): string | null {
   const read = readStoredRange(bounds);
@@ -392,16 +412,47 @@ export function copyCellValues(values: unknown, names: EndNames = PLAIN_NAMES): 
 /** A documented moment that names a time of day, not a date alone. */
 const holdsTime = (value: unknown): boolean => typeof value === 'string' && value.length > 10 && isoInstantOf(value) !== null;
 
+/** A documented date alone: its ten characters, no time of day. */
+const isDateAlone = (value: unknown): value is string => typeof value === 'string' && value.length === 10 && isoInstantOf(value) !== null;
+
 /**
- * AN END AS ITS WORDS SAY IT. A date alone is the START of its day (the rule
- * above), so where the range speaks of times of day — its other end names one
- * — a date-only end is said with the time it stands for, `2020-01-05 00:00`:
- * "up to 2020-01-05" beside "from 2020-01-04 18:00" would read as the whole
- * of the 5th. Every other value is said as it is. Asked wherever a range end
- * is put into words (`../session/orderedHistory/sentence/commitWords.ts` ·
- * `rangeWords`).
+ * THE MOMENT A DATE WITH NO TIME IS COMPARED AS, in the words that follow its
+ * day: `2026-05-31 00:00 UTC`. One spelling, wherever a day gains its moment.
  */
-export function endAsSaid<T>(value: T, range: readonly unknown[]): T | string {
-  if (typeof value !== 'string' || value.length !== 10 || isoInstantOf(value) === null) return value;
-  return range.some((end) => holdsTime(readEnd(end)?.value)) ? `${value} 00:00` : value;
+export const DAY_START = '00:00 UTC';
+
+/**
+ * DOES THIS END OF THE RANGE SAY ITS MOMENT? A date alone is compared as ONE
+ * MOMENT, 00:00 UTC of its day ({@link DAY_START}). Its bare day is said
+ * wherever the day means what a reader takes it to mean, and the moment is
+ * added where it does not. `true` for a date-only end of a range read as
+ * moments ({@link readStoredRange}), when one of these holds:
+ *
+ * - it is a KEPT HIGH end — "up to 2026-05-31" keeps the first moment of the
+ *   31st and nothing after it, so a cell at 10:00 that day is left out;
+ * - it is a LOW end that LEAVES ITS VALUE OUT — "after 2026-01-01" keeps
+ *   every moment of the 1st but its first, so a cell at 10:00 that day is kept;
+ * - the OTHER end names a time of day — the range speaks of times, and
+ *   "from 2020-01-05" beside "up to 2020-01-06T18:00" is the start of the 5th;
+ * - the two ends are ONE day, both kept — the range is that one moment.
+ *
+ * "At least" or "from" a day and "before" a day already mean what they say.
+ * The bare day would be true on those ends only for a column that holds no
+ * time of day, and the words are made from the range alone: nothing they are
+ * handed says what the column holds. So the moment is said on every column.
+ *
+ * The answer is about the range, never about how an end is printed: the
+ * caller prints the end's VALUE as it prints any value (its own formatter is
+ * handed the value as written) and the owner of range words adds the moment
+ * after it. `false` for a range compared as text or as numbers, for an end
+ * that names its own time, and for an absent end.
+ */
+export function saysItsMoment(range: readonly unknown[], at: 0 | 1): boolean {
+  if (readStoredRange(range).reads !== 'instant') return false;
+  const end = readEnd(range[at]);
+  if (end === null || !isDateAlone(end.value)) return false;
+  const other = readEnd(range[at === 0 ? 1 : 0]);
+  if (at === 0 ? end.exclusive : !end.exclusive) return true;
+  if (other === null) return false;
+  return holdsTime(other.value) || (!end.exclusive && !other.exclusive && other.value === end.value);
 }

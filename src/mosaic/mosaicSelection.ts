@@ -25,11 +25,12 @@
 
 import { MosaicClient, Selection, clauseInterval, clausePoint } from '@uwdata/mosaic-core';
 import type { ClauseMetadata, SelectionClause } from '@uwdata/mosaic-core';
-import { and, column, gt, gte, isIn, literal, lt, lte, not, or } from '@uwdata/mosaic-sql';
+import { and, column, gt, gte, isIn, literal, lt, lte, not, or, verbatim } from '@uwdata/mosaic-sql';
 import type { ExprNode } from '@uwdata/mosaic-sql';
 import type { Cause } from '../cause/index.js';
-import { holdsExclusiveEnd, pointValueFromWire, readEnd } from '../data/index.js';
-import type { CellSide, MatchValue, NeighbourhoodValue } from '../data/index.js';
+import { executablePredicateSQL, holdsExclusiveEnd, pointValueFromWire, readEnd } from '../data/index.js';
+import type { CellSide, IntervalClause, MatchValue, NeighbourhoodValue } from '../data/index.js';
+import { readStoredRange } from '../data/rangeEnd.js';
 import { judge, rejectionOf } from '../selection/judge.js';
 import {
   SelectionPortError,
@@ -112,11 +113,40 @@ interface FactoryOptions {
 }
 
 /**
+ * IS THIS A RANGE OF MOMENTS? The one reading of a stored range
+ * (`../data/rangeEnd.ts` · `readStoredRange`): both ends documented dates, or
+ * one with no bound on the other side.
+ */
+function readsAsMoments(bounds: unknown): boolean {
+  return readStoredRange(bounds).reads === 'instant';
+}
+
+/**
+ * A RANGE OF MOMENTS, AS THE ONE RULE COMPARES IT. Mosaic's own factories
+ * read a date string as a column name (`isBetween` → `asNode`) or, as a
+ * literal, compare its text; neither is the comparison the data engines run
+ * (each cell as the moment it is, by its column's own type, against each end
+ * as its moment). So the predicate that stands on the live `Selection` is the
+ * rule's own SQL, written by its one owner (`executablePredicateSQL`) and
+ * handed to Mosaic verbatim: a coordinator's query keeps the rows the SQL
+ * provider keeps for the same clause. No second comparison is written here.
+ */
+function momentsPredicate(field: string, bounds: unknown): ExprNode {
+  return verbatim(executablePredicateSQL({ kind: 'interval', field, value: bounds as IntervalClause['value'] }));
+}
+
+/** Does this spec hold a range of moments — an interval, or a cell with such a side? Its predicate is then the rule's, not a factory's. */
+function holdsMoments(spec: CauseClauseSpec): boolean {
+  if (spec.kind === 'interval') return spec.value !== null && readsAsMoments(spec.value);
+  return spec.kind === 'cell' && spec.value !== null && spec.value.some((side) => Array.isArray(side) && readsAsMoments(side));
+}
+
+/**
  * A range with an END THAT LEAVES ITS VALUE OUT. `clauseInterval` is always
  * `isBetween` (both ends kept), so this is the real `and` over one real
  * comparison per present end — `gte`/`gt` low, `lte`/`lt` high — each value
- * through `literal`, so a date's text is a value and never a column. One end
- * alone is the real `and` of one, which renders it unwrapped.
+ * through `literal`. One end alone is the real `and` of one, which renders it
+ * unwrapped. A range of moments never comes here ({@link momentsPredicate}).
  */
 function comparedEnds(field: string, bounds: readonly unknown[]): ExprNode {
   const lo = readEnd(bounds[0]);
@@ -127,8 +157,9 @@ function comparedEnds(field: string, bounds: readonly unknown[]): ExprNode {
   );
 }
 
-/** One cell side through the real factory for its shape: an array side is `clauseInterval`, anything else `clausePoint`. */
+/** One cell side through the real factory for its shape: an array side is `clauseInterval`, anything else `clausePoint`; a range of moments is the rule's own SQL. */
 function cellSidePredicate(field: string, side: CellSide, opts: FactoryOptions): ExprNode {
+  if (Array.isArray(side) && readsAsMoments(side)) return momentsPredicate(field, side);
   if (Array.isArray(side) && holdsExclusiveEnd(side)) return comparedEnds(field, side);
   // WHY `as never`: Mosaic's .d.ts types the extent as `[number, number]`; the call is proven
   // non-throwing for every side shape the judge admits (src/data/predicate.test.ts)
@@ -188,6 +219,12 @@ function nativeOf(spec: CauseClauseSpec, cause: Cause, opts: FactoryOptions): Se
       clause = clausePoint(spec.field, pointValueFromWire(spec.value), opts);
       break;
     case 'interval':
+      // a range of moments has no `clauseInterval` either: the rule's own SQL, and NO `scales`/`bin` meta, so
+      // Mosaic's pre-aggregation never answers this clause as a `BETWEEN` over the raw column, which it is not
+      if (spec.value !== null && readsAsMoments(spec.value)) {
+        clause = { meta: { type: 'interval' }, ...opts, value: spec.value, predicate: momentsPredicate(spec.field, spec.value) };
+        break;
+      }
       // an end that leaves its value out has no `clauseInterval`: the real comparisons, and NO `scales`/`bin`
       // meta, so Mosaic's pre-aggregation never answers this clause as the `BETWEEN` it is not
       if (spec.value !== null && holdsExclusiveEnd(spec.value)) {
@@ -292,7 +329,10 @@ export function mosaicSelection(selection: Selection = Selection.crossfilter(), 
     // bench/x4 relies on); its `clients` are the engine's clients, because that set is typed and
     // compared as MosaicClients
     const native = nativeOf(spec, verdict.cause, { source: verdict.source, clients: new Set(verdict.clients.map(client)) });
-    const byte = native.predicate === null ? null : String(native.predicate);
+    // WHY a range of moments is apart: the engine runs the rule's SQL for it (`momentsPredicate`), which is not the
+    // byte the log has always recorded for that range. The record keeps its byte (the judge's, the built-in's); the
+    // live `Selection` filters by the comparison the data engines run. Every other shape is a factory's own text.
+    const byte = holdsMoments(spec) ? verdict.predicateSQL : native.predicate === null ? null : String(native.predicate);
     /* v8 ignore next 5 -- the byte law's own guard: parity of the judge's renderer with the real factories is pinned for every shape in src/data/predicate.test.ts, so the arm is unreachable until the peer drifts */
     if (byte !== verdict.predicateSQL) {
       throw new SelectionPortError(

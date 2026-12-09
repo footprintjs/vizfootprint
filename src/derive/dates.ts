@@ -178,6 +178,17 @@ export function microsecondsOf(at: Instant): string {
   return (BigInt(at.ms) * 1000n + BigInt(at.us)).toString();
 }
 
+/**
+ * The same moment as whole nanoseconds since 1970-01-01 UTC, in decimal
+ * digits: the unit a `TIMESTAMP_NS` column counts in, so an end is compared
+ * with such a cell at the cell's own precision (`../data/predicate.ts` ·
+ * `momentRangeSQL`). An end holds no digit below a microsecond, so this is
+ * {@link microsecondsOf} with three zeros, exact at every year.
+ */
+export function nanosecondsOf(at: Instant): string {
+  return ((BigInt(at.ms) * 1000n + BigInt(at.us)) * 1000n).toString();
+}
+
 /** A day number as the ten characters a column holds — or absent, when the arithmetic ran off the end of what a date can be. */
 export function isoOf(day: number): string | null {
   if (!Number.isSafeInteger(day) || day < EARLIEST_DAY || day > LATEST_DAY) return null;

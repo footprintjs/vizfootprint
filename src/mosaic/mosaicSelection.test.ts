@@ -2,7 +2,9 @@
  * mosaicSelection — the port answered by the REAL `@uwdata/mosaic-core`
  * Selection (a dev dependency; the optional peer a consumer brings). Laws
  * under test: the byte law (a clause minted here carries the engine's own
- * `String(predicate)`, and it equals the built-in's byte for every shape),
+ * `String(predicate)`, and it equals the built-in's byte for every shape;
+ * a range of dates keeps the record's byte and stands on the engine as the
+ * rule's own SQL, `momentRange.test.ts`),
  * one client per source (the host's own through `clientFor`, else the port's
  * wrapper), one port per Selection, Mosaic's own resolve/skip/remove by
  * identity, a host's foreign clauses omitted-with-a-counter, the honest
@@ -16,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MosaicClient, Selection, clauseInterval } from '@uwdata/mosaic-core';
 import { CauseValidationError, type Cause } from '../cause/index.js';
-import { mosaicDescriptorSQL, pointValueFromWire } from '../data/index.js';
+import { executablePredicateSQL, mosaicDescriptorSQL, pointValueFromWire } from '../data/index.js';
 import { buildDashboard } from '../def/index.js';
 import { CauseSelectionSession, replayLog, serializeLog, type CommitInput } from '../log/log.js';
 import { SelectionPortError, SourceRegistry, builtinSelection, isRejection } from '../selection/index.js';
@@ -161,19 +163,28 @@ describe('mosaicSelection.clause — a REAL Mosaic clause beside our projection'
   it('the byte law: every kind × shape carries the engine\'s String(predicate), which IS mosaicDescriptorSQL\'s byte and the built-in\'s byte', () => {
     const { port, a } = two();
     const builtin = builtinSelection();
+    let dated = 0;
     for (const spec of shapes(a)) {
       const ours = minted(port, spec);
       port.update(ours);
-      expect(ours.predicateSQL, JSON.stringify(spec.value)).toBe(String(live(port).active!.predicate));
+      if (spec.kind === 'interval' && spec.field === 'date') {
+        // a range of moments: the record keeps its byte, and the engine filters by the rule's own SQL (`momentRange.test.ts` runs it)
+        dated++;
+        expect(String(live(port).active!.predicate)).toBe(executablePredicateSQL({ kind: 'interval', field: 'date', value: spec.value }));
+        expect(ours.predicateSQL).not.toBe(String(live(port).active!.predicate));
+      } else {
+        expect(ours.predicateSQL, JSON.stringify(spec.value)).toBe(String(live(port).active!.predicate));
+      }
       expect(ours.predicateSQL, JSON.stringify(spec.value)).toBe(descriptorOf(spec));
       expect(ours.predicateSQL, JSON.stringify(spec.value)).toBe(minted(builtin, spec).predicateSQL);
     }
+    expect(dated).toBe(2);
     // the odd renderings, by value — measured on @uwdata/mosaic-core 0.28.1
-    const [, , objectValued, , halfOpenLo, halfOpenHi, dated] = shapes(a);
+    const [, , objectValued, , halfOpenLo, halfOpenHi, datedPair] = shapes(a);
     expect(minted(port, objectValued!).predicateSQL).toBe('("pValue" IN ([object Object]))'); // the coercion the analysis lane has always persisted
     expect(minted(port, halfOpenLo!).predicateSQL).toBe('("amount" BETWEEN 150 AND NULL)');
     expect(minted(port, halfOpenHi!).predicateSQL).toBe('("amount" BETWEEN NULL AND 150)');
-    expect(minted(port, dated!).predicateSQL).toBe('("date" BETWEEN "2026-04-01" AND "2026-04-30")');
+    expect(minted(port, datedPair!).predicateSQL).toBe('("date" BETWEEN "2026-04-01" AND "2026-04-30")');
   });
 
   it('a range end that leaves its value out: the same byte as the built-in, and the session keeps the same rows', async () => {

@@ -143,7 +143,7 @@ describe('date-order words at the real and legacy doors',()=>{
   // CHANGED ON PURPOSE (one rule for a range's two ends): the predicate compared TEXT and left out dates[0], which is
   // 04:00Z, inside the range; it compares moments now. The emitted bounds are untouched.
   expect(rows.filter(row=>matchesClause(row,clause)).map(row=>row.d)).toEqual([dates[0],dates[1],dates[2]]);
-  expect(resolvePredicateSQL(clause).endsWith(' BETWEEN 1775091600000000 AND 1775106000000000)')).toBe(true);
+  expect(resolvePredicateSQL(clause).endsWith(' BETWEEN 1775091600000000 AND 1775106000000000) END)')).toBe(true);
   // Mosaic's descriptor deliberately uses JSON-quoted text; it is not executable SQL.
   expect(mosaicDescriptorSQL('interval','d',clause.value)).toBe('("d" BETWEEN "2026-04-02T01:00:00Z" AND "2026-04-02T05:00:00Z")');
  });

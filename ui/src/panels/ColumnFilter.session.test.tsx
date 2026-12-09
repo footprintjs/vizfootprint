@@ -97,6 +97,10 @@ const CASES: readonly { readonly name: string; readonly column: string; readonly
   { name: 'a date before', column: 'day', is: 'less-than', text: '2026-01-12', own: { verb: 'filter', field: 'day', range: [null, { exclusive: '2026-01-12' }] }, chip: 'day before 2026-01-12', said: 'day = before 2026-01-12' },
   { name: 'between leaving out its high end', column: 'price', is: 'between', text: '50', to: '200', leaveOut: ['high'], own: { verb: 'filter', field: 'price', range: [50, { exclusive: 200 }] }, chip: 'price at least 50, less than 200', said: 'price = at least 50, less than 200' },
   { name: 'a date at least', column: 'day', is: 'at-least', text: '2026-01-10', own: { verb: 'filter', field: 'day', range: ['2026-01-10', null] }, chip: 'day at least 2026-01-10', said: 'day = at least 2026-01-10' },
+  // a date-only bound is one moment, 00:00 UTC: where its bare day would read as the whole day, the chip, the log and the reader say the moment
+  { name: 'a date at most', column: 'day', is: 'at-most', text: '2026-01-12', own: { verb: 'filter', field: 'day', range: [null, '2026-01-12'] }, chip: 'day up to 2026-01-12 00:00 UTC', said: 'day = up to 2026-01-12 00:00 UTC' },
+  { name: 'a date after', column: 'day', is: 'more-than', text: '2026-01-10', own: { verb: 'filter', field: 'day', range: [{ exclusive: '2026-01-10' }, null] }, chip: 'day after 2026-01-10 00:00 UTC', said: 'day = after 2026-01-10 00:00 UTC' },
+  { name: 'a date between', column: 'day', is: 'between', text: '2026-01-05', to: '2026-01-12', own: { verb: 'filter', field: 'day', range: ['2026-01-05', '2026-01-12'] }, chip: 'day 2026-01-05 – 2026-01-12 00:00 UTC', said: 'day = 2026-01-05 – 2026-01-12 00:00 UTC' },
   { name: 'equal to', column: 'category', is: 'equal', text: 'Formal', own: { verb: 'select', field: 'category', value: 'Formal' }, chip: 'category = Formal', said: 'category = Formal' },
   { name: 'not equal to', column: 'category', is: 'not-equal', text: 'Formal', own: { verb: 'select', field: 'category', values: ['Formal'], exclude: true }, chip: 'category not in {Formal}', said: 'category not in {Formal}' },
   { name: 'one of', column: 'category', is: 'one-of', text: 'Formal, Work', own: { verb: 'select', field: 'category', values: ['Formal', 'Work'] }, chip: 'category in {Formal, Work}', said: 'category in {Formal, Work}' },
@@ -226,10 +230,11 @@ describe('refusals', () => {
   });
 });
 
-describe('known limit: a date bound compares as text', () => {
-  // THIS FLIPS when the session compares a date bound as a time: "at most 2026-01-05" should then
-  // keep a time on that day, and this test and the control's README change together.
-  it('on a column holding times, "at most 2026-01-05" leaves out 2026-01-05T10:00Z', async () => {
+describe('a date bound is one moment, and its sentence says so', () => {
+  // The session compares a date bound as the moment it names, and a day alone is 00:00 UTC of that day. So
+  // "at most 2026-01-05" keeps the first moment of the 5th and leaves out a time later that day. The form
+  // takes a day; the landed act's words say the moment, so they cannot be read as the whole of the 5th.
+  it('on a column holding times, "at most 2026-01-05" leaves out 2026-01-05T10:00Z and reads "up to 2026-01-05 00:00 UTC"', async () => {
     const rows = [
       { id: 'a', at: '2026-01-04T23:00Z' },
       { id: 'b', at: '2026-01-05' },
@@ -254,5 +259,8 @@ describe('known limit: a date bound compares as text', () => {
     expect(state.selections.map((s) => [s.viewId, s.field, s.value])).toEqual([['conditions', 'at', [null, '2026-01-05']]]);
     const keep = keepPredicate(selectionForView(state.selections, 'bar'));
     expect(rows.filter(keep).map((row) => row.id)).toEqual(['a', 'b']);
+    cleanup();
+    const chips = render(<SelectionChips selections={state.selections} labels={{ conditions: 'Conditions' }} />);
+    expect(chips.container.querySelector('[data-view="conditions"] .vzf-selchip-words')!.textContent).toBe('at up to 2026-01-05 00:00 UTC');
   });
 });

@@ -283,7 +283,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     const h = line.axis.held;
     if (h === null || h.bounds === undefined) return line.axis.valueAt(px);
     // an end that leaves its value out is said at its value, in its own words ("less than 30", `endSaid`)
-    const end = endSaid(h.bounds[k], k);
+    const end = endSaid(h.bounds, k);
     const said = end === null
       ? { now: line.axis.valueAt(px).now, text: k === 0 ? 'no lower limit' : 'no upper limit' }
       : saidAs(line.axis.say?.(end.value) ?? line.axis.valueAt(px), end.words);

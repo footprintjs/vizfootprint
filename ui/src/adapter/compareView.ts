@@ -7,7 +7,7 @@
  * each entry into words a non-developer can read:
  *
  *   selection  → "price 30 – 210" / "category is Formal"
- *              → "price at least 150" / "date up to 2026-05-31" /
+ *              → "price at least 150" / "date up to 2026-05-31 00:00 UTC" /
  *                "price at least 20, less than 30" (a range is said by the
  *                library's one owner of range words, `rangeWords`)
  *   encoding   → "x axis shows price"
@@ -71,8 +71,8 @@ export function entryLabel(e: RawFoldEntry): string {
 
 /**
  * A range in plain words, by the library's one owner (`rangeWords`): "30 – 210", "at least 150",
- * "at least 20, less than 30". An end it cannot say (no number or text, or no end at all) is said end by
- * end in this module's safe words, never dumped.
+ * "at least 20, less than 30", and no bound on either side as "any value (no bound on either side)". An end
+ * it cannot say (no number or text) is said end by end in this module's safe words, never dumped.
  */
 function rangeText(range: readonly unknown[]): string {
   return rangeWords(range, String) ?? `${word(readEnd(range[0])?.value)} – ${word(readEnd(range[1])?.value)}`;

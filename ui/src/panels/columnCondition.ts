@@ -21,7 +21,7 @@
  *
  * WHAT A COLUMN IS OFFERED is read from its declared type, and nothing else is
  * offered: a number or a date takes the bounds (a date's bounds are ISO-8601
- * text, which the session compares as text, so text order is date order); text
+ * text, which the session compares as the moments they name); text
  * takes equal, not equal and one of; a true/false column takes equal and not
  * equal; a column of no declared type takes nothing.
  *
@@ -45,9 +45,12 @@
  * own step). A sentence that repeats what was typed quotes it through the
  * library's owner for caller text (`quote`: quoted, escaped, cut).
  *
- * A DATE BOUND COMPARES AS TEXT. The session holds a date bound as ISO text and
- * compares it with the cell's text, so on a column holding times "at most
- * 2026-01-05" leaves out `2026-01-05T10:00Z` (its text sorts after the day's).
+ * A DATE BOUND IS ONE MOMENT. The session holds a date bound as ISO text and
+ * compares it as the moment it names, and a day alone names 00:00 UTC of that
+ * day (`vizfootprint/data` · "One rule for a range's two ends"). So on a column
+ * holding times "at most 2026-01-05" leaves out `2026-01-05T10:00Z`, and
+ * "after 2026-01-05" keeps it. The sentence of the landed act says the moment
+ * on those two bounds: "up to 2026-01-05 00:00 UTC", "after 2026-01-05 00:00 UTC".
  */
 import type { ColumnType } from 'vizfootprint/data';
 import { columnTitle, epochDayOf, frameScaleOf, quote, unaddressableClause, unaddressableValueRefusal } from 'vizfootprint/def';
@@ -60,13 +63,20 @@ export type ConditionOperator = 'at-least' | 'at-most' | 'more-than' | 'less-tha
 
 /**
  * The word of a strict bound, read off the library's one owner of range words (`rangeWords`), so the form
- * and the sentence say one thing: a number's "more than" / "less than", a date's (an ISO text end's)
- * "after" / "before".
+ * and the sentence say one thing: a number's "more than" / "less than", a date's "after" / "before". The
+ * sample end is of the kind asked about (a number, a documented moment): the words follow the kind the range
+ * is compared as, and the end itself is left unsaid.
  */
 function strictWord(is: 'more-than' | 'less-than', end: number | string): string {
   const range = is === 'more-than' ? [{ exclusive: end }, null] : [null, { exclusive: end }];
   return rangeWords(range, () => '')!.trim();
 }
+
+/**
+ * A moment for {@link strictWord} to ask about: any documented moment says a date's words. It names its own time,
+ * so the range words add nothing after it (a day alone gains "00:00 UTC" on a strict low bound).
+ */
+const A_DATE = '2000-01-01T00:00:00Z';
 
 /** The words each comparison is offered under (a number column's; a date column's strict bounds: {@link conditionWords}). */
 export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {
@@ -82,7 +92,7 @@ export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {
 
 /** The words a comparison is offered under on a column of this type: {@link CONDITION_WORDS}, except a date's "after" and "before". */
 export function conditionWords(is: ConditionOperator, type: string): string {
-  return type === 'date' && (is === 'more-than' || is === 'less-than') ? strictWord(is, '') : CONDITION_WORDS[is];
+  return type === 'date' && (is === 'more-than' || is === 'less-than') ? strictWord(is, A_DATE) : CONDITION_WORDS[is];
 }
 
 const BOUNDS: readonly ConditionOperator[] = ['at-least', 'at-most', 'more-than', 'less-than', 'between'];

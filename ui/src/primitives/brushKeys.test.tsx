@@ -269,9 +269,11 @@ describe('the thumbs say the record’s bounds, and an end not moved keeps its b
     const onEmit = vi.fn();
     const data = ['2024-01-01', '2024-02-01', '2024-03-01'].map((date, i) => ({ date, value: i }));
     const { container } = render(<VizLine viewId="v" data={data} width={W} height={H} onEmit={onEmit} selection={own('date', ['2023-01-01', '2023-02-01'])} />);
-    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2023-01-01 – 2023-02-01, lies outside the drawn axis');
+    // CHANGED ON PURPOSE (a date axis says the moment the sentence says): the kept high day, a date with no time,
+    // is one moment, 00:00 UTC; the name and the "to" thumb said the bare day
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toContain('the selected range of date, 2023-01-01 – 2023-02-01 00:00 UTC, lies outside the drawn axis');
     expect(said(edge(container, 'x-from'))[1]).toBe('2023-01-01; the selected range lies outside the drawn axis');
-    expect(said(edge(container, 'x-to'))[1]).toBe('2023-02-01; the selected range lies outside the drawn axis');
+    expect(said(edge(container, 'x-to'))[1]).toBe('2023-02-01 00:00 UTC; the selected range lies outside the drawn axis');
     // "from" cannot come in past "to", which is outside below it
     press(edge(container, 'x-from'), 'ArrowRight');
     expect(group(container).getAttribute('aria-label')).toBe('range of date: in force');
@@ -418,7 +420,13 @@ describe('the steps', () => {
     const bins = [{ x0: '2026-01-01', x1: '2026-01-08', count: 1 }, { x0: '2026-01-08', x1: '2026-01-15', count: 2 }];
     const { container } = render(<VizHistogram viewId="v" data={bins} field="day" width={W} height={H} onEmit={vi.fn()} selection={own('day', ['2026-01-01', '2026-01-08'])} />);
     expect(said(edge(container, 'x-from'))[1]).toBe('2026-01-01');
-    expect(said(edge(container, 'x-to'))[1]).toBe('2026-01-08');
+    // CHANGED ON PURPOSE (a date axis says the moment the sentence says): a kept high day said "2026-01-08" alone
+    expect(said(edge(container, 'x-to'))[1]).toBe('2026-01-08 00:00 UTC');
+    cleanup();
+    // the range a pressed bar lands leaves its high edge out: "before" a day means what it says, and says the day
+    const pressed = render(<VizHistogram viewId="v" data={bins} field="day" width={W} height={H} onEmit={vi.fn()} selection={own('day', ['2026-01-01', { exclusive: '2026-01-08' }])} />);
+    expect(said(edge(pressed.container, 'x-from'))[1]).toBe('2026-01-01');
+    expect(said(edge(pressed.container, 'x-to'))[1]).toBe('before 2026-01-08');
   });
 
   it('a fine histogram edge is said in full, so two neighbouring edges never read alike', () => {

@@ -60,14 +60,16 @@ describe('entryDetail — FILTER-1: half-open interval bounds read as "at least"
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'price', value: [null, 150] } })).toBe('price up to 150');
   });
 
-  it('a half-open DATE interval reads in the same words, with the date string verbatim', () => {
-    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: [null, '2026-05-31'] } })).toBe('date up to 2026-05-31');
+  // CHANGED ON PURPOSE (a date-only end says its moment): a kept high end said the bare day, "up to 2026-05-31",
+  // which reads as the whole of the 31st and keeps only its first moment
+  it('a half-open DATE interval reads in the same words, a kept high day with the moment it is', () => {
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: [null, '2026-05-31'] } })).toBe('date up to 2026-05-31 00:00 UTC');
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: ['2026-05-01', null] } })).toBe('date at least 2026-05-01');
   });
 
   it('a full [lo, hi] interval reads "lo – hi", the words of every other reader', () => {
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: ['2026-05-01', '2026-05-31'] } })).toBe(
-      'date 2026-05-01 – 2026-05-31',
+      'date 2026-05-01 – 2026-05-31 00:00 UTC',
     );
   });
 });
@@ -83,8 +85,9 @@ describe('entryDetail — a range is said by the library\'s one owner of range w
   it('an end it cannot say is said end by end, never dumped', () => {
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [true, null] } })).toBe('f true – —');
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [{ deep: 1 }, { exclusive: 2 }] } })).toBe('f a value – 2');
-    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [null, null] } })).toBe('f — – —');
-    expect(entryDetail({ kind: 'selection', clause: { kind: 'cell', field: 'a × b', fields: ['a', 'b'], value: [[null, null], 'q'] } })).toBe('a — – — and b is q');
+    // CHANGED ON PURPOSE (a stored range says its reading): no bound on either side was "f — – —"; the one owner says it now
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [null, null] } })).toBe('f any value (no bound on either side)');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'cell', field: 'a × b', fields: ['a', 'b'], value: [[null, null], 'q'] } })).toBe('a any value (no bound on either side) and b is q');
   });
 });
 
@@ -143,7 +146,7 @@ describe('D30 — a cell selection entry in plain words', () => {
         viewId: 'heatmap',
         clause: { kind: 'cell', field: 'date × category', fields: ['date', 'category'], value: [[null, '2026-05-31'], 'Party'] },
       }),
-    ).toBe('date up to 2026-05-31 and category is Party');
+    ).toBe('date up to 2026-05-31 00:00 UTC and category is Party');
     expect(
       entryDetail({
         kind: 'selection',

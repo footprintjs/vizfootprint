@@ -160,7 +160,7 @@ export type { ClearableSelection } from './clearAll.js';
 export { branchPathOf } from './branchPath.js';
 export type { StepNode } from './stepTargets.js';
 export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
-export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords } from './orderedHistory/sentence/commitWords.js';
+export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords, rangeEndWords } from './orderedHistory/sentence/commitWords.js';
 export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
 // a window act in words, with the views' labels when the caller holds them
 export { windowBoundWords, windowShownWords, windowWords, type ShownChannel, type WindowShown } from './orderedHistory/sentence/windowWords.js';

@@ -85,9 +85,9 @@ describe('memoryProvider — evaluate()', () => {
       const p = memoryProvider(dated, { layout });
       const result = await p.evaluate('data', { kind: 'interval', field: 'date', value: ['2026-04-01', '2026-04-30'] });
       if (isRejection(result)) throw new Error('unreachable');
-      // the moments of the two ends, in whole microseconds, against each cell's moment — never its text
-      expect(result.sql.startsWith(`((CASE typeof("date") WHEN 'VARCHAR' THEN (CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), `)).toBe(true);
-      expect(result.sql.endsWith(` BETWEEN 1775001600000000 AND 1777507200000000)`)).toBe(true);
+      // the moments of the two ends against each cell's moment — never its text — in nanoseconds for a TIMESTAMP_NS column, whole microseconds for every other
+      expect(result.sql.startsWith(`(CASE typeof("date") WHEN 'TIMESTAMP_NS' THEN ((CASE WHEN isfinite(TRY_CAST("date" AS TIMESTAMP_NS)) THEN epoch_ns(TRY_CAST("date" AS TIMESTAMP_NS)) END) BETWEEN 1775001600000000000 AND 1777507200000000000) ELSE ((CASE typeof("date") WHEN 'VARCHAR' THEN (CASE WHEN regexp_full_match(CAST("date" AS VARCHAR), `)).toBe(true);
+      expect(result.sql.endsWith(` BETWEEN 1775001600000000 AND 1777507200000000) END)`)).toBe(true);
       expect(result.count).toBe(2);
       expect(result.rows?.map((r) => r['id'])).toEqual(['a', 'b']);
     }

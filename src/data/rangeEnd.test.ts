@@ -131,7 +131,7 @@ describe('the row test and both SQL renderings', () => {
   it('date ends: a string end is a moment, matches only moments, and is never a column', () => {
     const value = ['2026-01-01', { exclusive: '2026-02-01' }];
     expect(kept(value, ['2025-12-31', '2026-01-01', '2026-01-31', '2026-02-01', 20260115, '2026-01-31T23:59:59.999999Z', '2026-02-01T00:30:00+01:00'])).toEqual(['2026-01-01', '2026-01-31', '2026-01-31T23:59:59.999999Z', '2026-02-01T00:30:00+01:00']);
-    expect(resolvePredicateSQL(interval(value))).toMatch(/ END\) >= 1767225600000000\) AND \(.* END\) < 1769904000000000\)\)$/);
+    expect(resolvePredicateSQL(interval(value))).toMatch(/ END\) >= 1767225600000000\) AND \(.* END\) < 1769904000000000\)\) END\)$/);
     expect(mosaicDescriptorSQL('interval', 'v', value)).toBe(`(("v" >= '2026-01-01') AND ("v" < '2026-02-01'))`);
     expect(kept([null, { exclusive: '2026-01-01' }], ['2025-12-31', '2026-01-01'])).toEqual(['2025-12-31']);
   });
