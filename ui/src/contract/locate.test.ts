@@ -59,6 +59,8 @@ describe('the words', () => {
     [{ kind: 'mark', mark: { by: 'cell', x: [0, 50], y: 'Formal' } }, 'the cell x 0 to 50, y "Formal"'],
     [{ kind: 'mark', mark: { by: 'cell', x: [0, 50], y: 'Formal', xField: 'price', yField: 'category' } }, 'the cell x 0 to 50 of "price", y "Formal" of "category"'],
     [{ kind: 'mark', mark: { by: 'cell', x: 'East', y: 3, xField: 'region' } }, 'the cell x "East" of "region", y 3'],
+    [{ kind: 'mark', mark: { by: 'lane', id: 'x' } }, 'the mark named by "lane"'],
+    [{ kind: 'mark', mark: {} }, 'the mark named by "undefined"'],
   ] as const)('%j is "%s"', (question, words) => {
     expect(questionWords(question as LocateQuestion)).toBe(words);
   });

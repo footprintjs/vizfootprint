@@ -16,6 +16,7 @@ charts' side of it.
 | `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark), and `drawnBox` says a box with a side that is not finite is not drawn |
 | `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it is an ISO date that exists (`epochDayOf`, the library's one reader of what a date is), at the instant the chart's own reader gives (`epochOf`) |
 | `viewport.ts` | from SVG units to viewport CSS pixels: the element's screen matrix (`getScreenCTM`) where there is one, otherwise its box, `viewBox` and `preserveAspectRatio` by the SVG rule; an element of no size has no map |
+| `press.ts` | where a press at a box's middle lands: inside the plot (`insidePlot`), on the mark drawn last there (`topmostAt`), and the hit tests of a rect, a circle and even-odd rings; `boundsOf` bounds any number of points by a loop |
 | `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port and answers from its last COMMITTED render; `usePlotLocator` is the same for a chart drawn in SVG |
 | `index.ts` | the one door the charts import |
 
@@ -95,10 +96,18 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
   holding NaN or an infinity into no place, whoever answered, and an answer
   that is no place at all (an answerer written before a kind of question
   existed may hand back nothing for it) into `not-answered`.
-- **A mark's box is where a press acts.** A host presses the middle of the box
-  it is given. So a mark whose middle another mark covers, or lies off the mark
-  itself, is not answered: a network node a later node covers at its centre, a
-  map region whose box has its middle on the sea, a lake or a neighbour.
+- **A mark's box is where a press acts** (`press.ts`, the one owner, applied by
+  `answerIn` to every chart drawn in SVG). A host presses the middle of the box
+  it is given, so two rules hold for every mark:
+  - *inside the plot*: a mark whose middle lies outside the plot (drawn past a
+    frame's domain) is `outside-domain`. The plot is widened by 2 px
+    (`EDGE_REACH`), the most a mark drawn 1 px inside its slot reaches past it;
+  - *on top*: where marks can overlap, a mark is answered only when it is the
+    last drawn that holds its middle (`topmostAt`, asked through the geometry's
+    `onTop`); otherwise `not-answered`. A scatter or line dot under a later
+    dot, a heatmap bucket drawn under a later one, a box plot box under the next box in a slot narrower than a box, a
+    network node under a later node, a map region whose middle is a lake, the
+    sea or a neighbour.
 - **Only what is on the page answers.** The answerer is taken when React
   commits a render, never while it renders: a render React throws away or holds
   back (a transition that suspends) is not on the page, so it does not answer.

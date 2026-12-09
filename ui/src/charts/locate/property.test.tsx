@@ -80,7 +80,14 @@ describe('every drawn mark answers its own box, inside the plot', () => {
       const plot = { left: SCATTER_PAD.l, right: width - SCATTER_PAD.r, top: SCATTER_PAD.t, bottom: height - SCATTER_PAD.b };
       const dots = [...container.querySelectorAll('circle.vzf-dot')];
       expect(dots, `seed ${seed}`).toHaveLength(data.length);
-      dots.forEach((dot, i) => check(port.locate({ kind: 'mark', mark: { by: 'row', id: `r${i}` } }), dot, plot, Number(dot.getAttribute('r'))));
+      // the oracle for a press: the last dot in document order whose circle holds this dot's centre is the one it lands on
+      const circles = dots.map((dot) => ({ dot, cx: Number(dot.getAttribute('cx')), cy: Number(dot.getAttribute('cy')), r: Number(dot.getAttribute('r')) }));
+      circles.forEach(({ dot, cx, cy }, i) => {
+        const place = port.locate({ kind: 'mark', mark: { by: 'row', id: `r${i}` } });
+        const top = [...circles].reverse().find((o) => Math.hypot(o.cx - cx, o.cy - cy) <= o.r);
+        if (top?.dot === dot) check(place, dot, plot, Number(dot.getAttribute('r')));
+        else expect(place, `seed ${seed}`).toMatchObject({ found: false, reason: 'not-answered' });
+      });
     }
   });
 
@@ -121,40 +128,90 @@ describe('every drawn mark answers its own box, inside the plot', () => {
   });
 });
 
-describe('GENERATED: a heatmap cell, by its bucket and its row, is the rect drawn for it', () => {
-  it('over random small tables: every drawn cell is found as its own rect; a range of two buckets, or part of one, is no cell', () => {
-    let asked = 0;
+describe('GENERATED: a heatmap cell is the rect drawn for it, where a press at its middle lands on it', () => {
+  const DAY = 86_400_000;
+  /** A random table: numeric or dated buckets, some cells left out, sometimes a bucket over others, sometimes a frame domain that cuts the buckets. */
+  function tableOf(seed: number) {
+    const { random, int, width, height } = caseOf(seed);
+    const dated = random() < 0.4;
+    const at = (edge: number): number | string => (dated ? new Date(Date.UTC(2024, 0, 1) + edge * DAY).toISOString() : edge);
+    const edges = [int(-50, 50)];
+    for (let i = int(1, 6); i > 0; i--) edges.push(edges[edges.length - 1]! + int(1, 40));
+    const buckets: [number, number][] = edges.slice(1).map((x1, i) => [edges[i]!, x1]);
+    // a bucket drawn over others: its low edge between two edges (so it is a column of its own), its high edge further on
+    if (random() < 0.5) {
+      const lo = edges[int(0, edges.length - 2)]! + 0.5;
+      buckets.push([lo, lo + int(1, 60)]);
+    }
+    const rows = Array.from({ length: int(1, 6) }, (_, i) => `row ${i}`);
+    const data = rows.flatMap((y) => buckets.map(([x0, x1]) => ({ x0: at(x0), x1: at(x1), y, count: int(0, 9) }))).filter(() => random() < 0.8);
+    // a frame domain cutting the buckets (the heatmap reads no domain on its rows: a band of categories has none)
+    const span = edges[edges.length - 1]! - edges[0]!;
+    const cut = random() < 0.5 ? ([edges[0]! + int(-10, Math.floor(span / 2)), edges[edges.length - 1]! - int(-10, Math.floor(span / 2))] as const) : undefined;
+    const domain = cut === undefined || cut[1] <= cut[0] ? undefined : { x: [dated ? Date.UTC(2024, 0, 1) + cut[0] * DAY : cut[0], dated ? Date.UTC(2024, 0, 1) + cut[1] * DAY : cut[1]] as [number, number] };
+    return { data, domain, width, height, dated, buckets };
+  }
+
+  it('over random small tables: found exactly when its middle is inside the plot and it is the drawn cell on top there', () => {
+    const seen = { found: 0, outside: 0, covered: 0, dated: 0 };
+    for (let seed = 1; seed <= SEEDS * 3; seed++) {
+      cleanup();
+      const { data, domain, width, height, dated } = tableOf(seed);
+      if (data.length === 0) continue;
+      const port = locatePort();
+      const { container } = render(<VizHeatmap data={data} width={width} height={height} locate={port} {...(domain === undefined ? {} : { domain })} />);
+      if (layAtOrigin(container) === undefined) continue;
+      if (dated) seen.dated++;
+      // THE ORACLE, read off the rendered SVG only: each cell's rect, the baseline's ends (the plot's left and right),
+      // and which drawn rect is last in document order to hold a point (the one a press there lands on)
+      const rects = [...container.querySelectorAll('rect.vzf-heatcell')].map((el) => {
+        const n = (name: string): number => Number(el.getAttribute(name));
+        return { el, x: n('x'), y: n('y'), w: n('width'), h: n('height') };
+      });
+      const baseline = container.querySelector('line.vzf-axis')!;
+      const plot = { left: Number(baseline.getAttribute('x1')), right: Number(baseline.getAttribute('x2')), top: Math.min(...rects.map((r) => r.y)) - 1, bottom: Number(baseline.getAttribute('y1')) };
+      const highOf = new Map(data.map((c) => [String(c.x0), c.x1]));
+      const lowOf = new Map(data.map((c) => [String(c.x0), c.x0]));
+      for (const r of rects) {
+        const [low, y] = r.el.getAttribute('data-cell')!.split('|') as [string, string];
+        const place = port.locate({ kind: 'mark', mark: { by: 'cell', x: [lowOf.get(low)!, highOf.get(low)!], y } });
+        const mx = r.x + r.w / 2;
+        const my = r.y + r.h / 2;
+        const inside = mx >= plot.left - 2 && mx <= plot.right + 2 && my >= plot.top - 2 && my <= plot.bottom + 2;
+        const top = [...rects].reverse().find((o) => mx >= o.x && mx <= o.x + o.w && my >= o.y && my <= o.y + o.h);
+        if (!inside) {
+          expect(place, `seed ${seed}`).toMatchObject({ found: false, reason: 'outside-domain' });
+          seen.outside++;
+        } else if (top !== r) {
+          expect(place, `seed ${seed}`).toMatchObject({ found: false, reason: 'not-answered' });
+          seen.covered++;
+        } else {
+          if (!place.found || place.kind !== 'box') throw new Error(`seed ${seed}: ${JSON.stringify(place)}`);
+          expect(near(place.box.left, r.x) && near(place.box.top, r.y) && near(place.box.width, r.w) && near(place.box.height, r.h), `seed ${seed}`).toBe(true);
+          seen.found++;
+        }
+      }
+    }
+    // every kind of case was met
+    expect(seen.found).toBeGreaterThan(SEEDS);
+    expect(seen.outside).toBeGreaterThan(5);
+    expect(seen.covered).toBeGreaterThan(5);
+    expect(seen.dated).toBeGreaterThan(5);
+  });
+
+  it('a range of two neighbouring buckets, or part of one, names no cell', () => {
     for (let seed = 1; seed <= SEEDS; seed++) {
       cleanup();
       const { random, int, width, height } = caseOf(seed);
-      const port = locatePort();
-      // random edges, random rows, and each cell given or left out at random (one left out is still drawn, empty)
       const edges = [int(-50, 50)];
-      for (let i = int(1, 6); i > 0; i--) edges.push(edges[edges.length - 1]! + int(1, 40));
-      const rows = Array.from({ length: int(1, 6) }, (_, i) => `row ${i}`);
-      const data = rows.flatMap((y) => edges.slice(1).map((x1, i) => ({ x0: edges[i]!, x1, y, count: int(0, 9) }))).filter(() => random() < 0.8);
-      if (data.length === 0) continue;
-      const { container } = render(<VizHeatmap data={data} width={width} height={height} locate={port} />);
-      if (layAtOrigin(container) === undefined) continue;
-      const rects = [...container.querySelectorAll('rect.vzf-heatcell')];
-      // the oracle: each drawn rect, named by its own `data-cell` and the edge that follows its low edge in the data
-      const highOf = new Map(data.map((c) => [c.x0, c.x1]));
-      for (const rect of rects) {
-        const [low, y] = rect.getAttribute('data-cell')!.split('|') as [string, string];
-        const x0 = Number(low);
-        const n = (name: string): number => Number(rect.getAttribute(name));
-        const place = port.locate({ kind: 'mark', mark: { by: 'cell', x: [x0, highOf.get(x0)!], y } });
-        if (!place.found || place.kind !== 'box') throw new Error(`seed ${seed}: ${JSON.stringify(place)}`);
-        expect(near(place.box.left, n('x')) && near(place.box.top, n('y')) && near(place.box.width, n('width')) && near(place.box.height, n('height')), `seed ${seed}`).toBe(true);
-        asked++;
-      }
-      // a range of two neighbouring buckets, or the first half of one, names no cell
-      const columns = [...new Set(data.map((c) => c.x0))].sort((a, b) => a - b);
-      if (columns.length > 1) expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [columns[0]!, highOf.get(columns[1]!)!], y: data[0]!.y } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
-      const [x0, x1] = [columns[0]!, highOf.get(columns[0]!)!];
-      if (x1 - x0 > 1) expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [x0, (x0 + x1) / 2], y: data[0]!.y } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
+      for (let i = int(2, 6); i > 0; i--) edges.push(edges[edges.length - 1]! + int(2, 40));
+      const data = edges.slice(1).map((x1, i) => ({ x0: edges[i]!, x1, y: 'A', count: int(0, 9) })).filter(() => random() < 0.9);
+      if (data.length < 2) continue;
+      const port = locatePort();
+      if (layAtOrigin(render(<VizHeatmap data={data} width={width} height={height} locate={port} />).container) === undefined) continue;
+      expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [data[0]!.x0, data[1]!.x1], y: 'A' } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
+      expect(port.locate({ kind: 'mark', mark: { by: 'cell', x: [data[0]!.x0, (data[0]!.x0 + data[0]!.x1) / 2], y: 'A' } }), `seed ${seed}`).toMatchObject({ found: false, reason: 'no-mark' });
     }
-    expect(asked).toBeGreaterThan(SEEDS);
   });
 });
 

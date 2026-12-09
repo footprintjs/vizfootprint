@@ -84,26 +84,51 @@ describe('answerIn', () => {
   });
 
   it('a mark answers the box or the reason its chart gives', () => {
-    const marked: PlotGeometry = { plot, mark: (name) => (name.by === 'row' ? rectBox(1, 2, 3, 4) : { missing: 'no-mark' }) };
-    expect(answerIn(marked, { kind: 'mark', mark: { by: 'row', id: 'r' } })).toEqual(box(1, 2, 4, 6));
+    const marked: PlotGeometry = { plot, mark: (name) => (name.by === 'row' ? rectBox(20, 30, 10, 10) : { missing: 'no-mark' }) };
+    expect(answerIn(marked, { kind: 'mark', mark: { by: 'row', id: 'r' } })).toEqual(box(20, 30, 30, 40));
     expect(answerIn(marked, { kind: 'mark', mark: { by: 'bin', x0: 0 } })).toEqual(none('no-mark'));
   });
 
+  it.each([
+    ['inside the plot', rectBox(20, 30, 10, 10), undefined, box(20, 30, 30, 40)],
+    ['reaching past the plot, its middle inside', rectBox(90, 30, 30, 10), undefined, box(90, 30, 120, 40)],
+    ['its middle within the 2 px a drawn mark may reach past the plot', rectBox(110, 30, 3.8, 10), undefined, box(110, 30, 113.8, 40)],
+    ['its middle past the right of the plot', rectBox(110, 30, 4.2, 10), undefined, none('outside-domain')],
+    ['its middle above the plot', rectBox(20, -40, 10, 10), undefined, none('outside-domain')],
+    ['its middle below the plot', rectBox(20, 230, 10, 10), undefined, none('outside-domain')],
+    ['its middle left of the plot', rectBox(-20, 30, 10, 10), undefined, none('outside-domain')],
+    ['covered at its middle by another mark', rectBox(20, 30, 10, 10), false, none('not-answered')],
+    ['on top at its middle', rectBox(20, 30, 10, 10), true, box(20, 30, 30, 40)],
+    ['outside the plot and covered: outside first', rectBox(200, 30, 10, 10), false, none('outside-domain')],
+  ] as const)('a mark %s', (_, drawn, onTop, expected) => {
+    const asked: { at?: { readonly x: number; readonly y: number } } = {};
+    const geometry: PlotGeometry = { plot, mark: () => drawn, ...(onTop === undefined ? {} : { onTop: (__, at) => { asked.at = at; return onTop; } }) };
+    expect(answerIn(geometry, { kind: 'mark', mark: { by: 'row', id: 'r' } })).toEqual(expected);
+    // the press is asked at the box's middle
+    if (onTop !== undefined && expected.found) expect(asked.at).toEqual({ x: 25, y: 35 });
+  });
+
+  it('a cell asked of a chart that draws no scale on a channel yet is not another field: the chart says what it lacks', () => {
+    const empty: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 1, 10, 110), field: 'price' }, mark: () => ({ missing: 'no-mark' }) };
+    expect(answerIn(empty, { kind: 'mark', mark: { by: 'cell', x: [0, 1], y: 'a', xField: 'price', yField: 'category' } })).toEqual(none('no-mark'));
+    expect(answerIn(empty, { kind: 'mark', mark: { by: 'cell', x: [0, 1], y: 'a', xField: 'age', yField: 'category' } })).toEqual(none('other-field'));
+  });
+
   it('a category named with its field is found only on a band that shows that field', () => {
-    const bars = (field?: string): PlotGeometry => ({ plot, y: { type: 'band', categories: ['a'], from: 10, to: 110, ...(field === undefined ? {} : { field }) }, mark: (name) => (name.by === 'category' ? rectBox(1, 2, 3, 4) : { missing: 'not-answered' }) });
+    const bars = (field?: string): PlotGeometry => ({ plot, y: { type: 'band', categories: ['a'], from: 10, to: 110, ...(field === undefined ? {} : { field }) }, mark: (name) => (name.by === 'category' ? rectBox(20, 30, 10, 10) : { missing: 'not-answered' }) });
     const category = (field?: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'category', category: 'a', ...(field === undefined ? {} : { field }) } });
-    expect(answerIn(bars('region'), category('region'))).toEqual(box(1, 2, 4, 6));
+    expect(answerIn(bars('region'), category('region'))).toEqual(box(20, 30, 30, 40));
     expect(answerIn(bars('region'), category('shop'))).toEqual(none('other-field'));
     expect(answerIn(bars(), category('region'))).toEqual(none('other-field'));
-    expect(answerIn(bars('region'), category())).toEqual(box(1, 2, 4, 6));
+    expect(answerIn(bars('region'), category())).toEqual(box(20, 30, 30, 40));
     // a chart that answers no such mark says that first; a number channel is not a band
     expect(answerIn(bars('region'), { kind: 'mark', mark: { by: 'bin', x0: 0 } })).toEqual(none('not-answered'));
     expect(answerIn({ ...linear, x: { type: 'number', scale: linearScale(0, 1, 0, 1), field: 'region' }, mark: () => rectBox(0, 0, 1, 1) }, category('region'))).toEqual(none('other-field'));
   });
 
   it('a category named with its field is found on a chart whose marks name that field off any band (a map)', () => {
-    const map = (categoryField?: string): PlotGeometry => ({ plot, ...(categoryField === undefined ? {} : { categoryField }), mark: () => rectBox(1, 2, 3, 4) });
-    expect(answerIn(map('state'), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'state' } })).toEqual(box(1, 2, 4, 6));
+    const map = (categoryField?: string): PlotGeometry => ({ plot, ...(categoryField === undefined ? {} : { categoryField }), mark: () => rectBox(20, 30, 10, 10) });
+    expect(answerIn(map('state'), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'state' } })).toEqual(box(20, 30, 30, 40));
     expect(answerIn(map('state'), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'county' } })).toEqual(none('other-field'));
     expect(answerIn(map(), { kind: 'mark', mark: { by: 'category', category: 'a', field: 'state' } })).toEqual(none('other-field'));
   });
@@ -117,8 +142,8 @@ describe('answerIn', () => {
     ['another y field', { xField: 'price', yField: 'shop' }, false],
     ['the two fields swapped', { xField: 'region', yField: 'price' }, false],
   ] as const)('a cell naming %s: found only where each channel shows its field', (_, fields, found) => {
-    const heat: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' }, y: { type: 'band', categories: ['a'], from: 20, to: 220, field: 'region' }, mark: (name) => (name.by === 'cell' ? rectBox(1, 2, 3, 4) : { missing: 'not-answered' }) };
-    expect(answerIn(heat, { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'a', ...fields } })).toEqual(found ? box(1, 2, 4, 6) : none('other-field'));
+    const heat: PlotGeometry = { plot, x: { type: 'number', scale: linearScale(0, 100, 10, 110), field: 'price' }, y: { type: 'band', categories: ['a'], from: 20, to: 220, field: 'region' }, mark: (name) => (name.by === 'cell' ? rectBox(20, 30, 10, 10) : { missing: 'not-answered' }) };
+    expect(answerIn(heat, { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'a', ...fields } })).toEqual(found ? box(20, 30, 30, 40) : none('other-field'));
     // a chart that answers no cell says so before any field is read
     expect(answerIn({ ...heat, mark: () => ({ missing: 'not-answered' }) }, { kind: 'mark', mark: { by: 'cell', x: [0, 10], y: 'a', xField: 'age' } })).toEqual(none('not-answered'));
   });

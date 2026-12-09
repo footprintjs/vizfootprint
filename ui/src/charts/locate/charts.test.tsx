@@ -497,9 +497,12 @@ function square(name: string, x0: number, y0: number, x1: number, y1: number): G
 /** The oracle for a path: the box round every point its `d` attribute draws, laid on the page by hand. */
 function pathBox(el: Element): ScreenBox {
   const points = [...el.getAttribute('d')!.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  // reduced, not spread: a path may hold more points than a call takes arguments
+  const lo = (values: number[]): number => values.reduce((a, b) => Math.min(a, b), Infinity);
+  const hi = (values: number[]): number => values.reduce((a, b) => Math.max(a, b), -Infinity);
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
-  return { left: LEFT + Math.min(...xs) * SCALE, top: TOP + Math.min(...ys) * SCALE, width: (Math.max(...xs) - Math.min(...xs)) * SCALE, height: (Math.max(...ys) - Math.min(...ys)) * SCALE };
+  return { left: LEFT + lo(xs) * SCALE, top: TOP + lo(ys) * SCALE, width: (hi(xs) - lo(xs)) * SCALE, height: (hi(ys) - lo(ys)) * SCALE };
 }
 
 const cell = (x: readonly [number | string, number | string] | number | string, y: readonly [number | string, number | string] | number | string, fields: { readonly xField?: string; readonly yField?: string } = {}): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, ...fields } });
@@ -758,5 +761,96 @@ describe('map', () => {
     expect(row(port, 'Ohio')).toMatchObject({ reason: 'not-answered' });
     expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'no-scale' });
     expect(port.locate(cell(1, 2))).toMatchObject({ reason: 'not-answered' });
+  });
+});
+
+// ── a press at the middle of the answered box acts on the mark: the review's cases, each kept ───────────────
+
+describe('a mark drawn outside the plot is outside the domain; a mark another covers at its middle is not answered', () => {
+  it('heatmap: buckets past a frame domain are outside it, the one inside is found', () => {
+    const port = locatePort();
+    const data = [{ x0: 0, x1: 50, y: 'A', count: 1 }, { x0: 50, x1: 100, y: 'A', count: 2 }, { x0: 200, x1: 300, y: 'A', count: 3 }];
+    const { container } = render(<VizHeatmap data={data} domain={{ x: [0, 50] }} locate={port} />);
+    lay(container);
+    expect(port.locate(cell([200, 300], 'A'))).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(port.locate(cell([50, 100], 'A'))).toMatchObject({ found: false, reason: 'outside-domain' });
+    expectBox(port.locate(cell([0, 50], 'A')), drawnBox(container.querySelector('rect[data-cell="0|A"]')!));
+  });
+
+  it('heatmap: a bucket a later, narrower bucket is drawn over at its middle is not answered; the one on top is found', () => {
+    const port = locatePort();
+    const { container } = render(<VizHeatmap data={[{ x0: 0, x1: 100, y: 'A', count: 1 }, { x0: 40, x1: 60, y: 'A', count: 2 }]} locate={port} />);
+    lay(container);
+    expect(port.locate(cell([0, 100], 'A'))).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(port.locate(cell([40, 60], 'A')), drawnBox(container.querySelector('rect[data-cell="40|A"]')!));
+  });
+
+  it('box plot: a box past a frame domain is outside it', () => {
+    const port = locatePort();
+    const far: BoxPlotDatum = { category: 'A', q1: 100, median: 150, q3: 200, whiskerLo: 90, whiskerHi: 210, outliers: [], count: 5 };
+    lay(render(<VizBoxPlot data={[far, box('B', 5)]} domain={{ y: [0, 10] }} locate={port} />).container);
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'A' } })).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'B' } }).found).toBe(true);
+  });
+
+  it('box plot: in slots narrower than a box, the next box is drawn over this one\'s column, so only the last box is answered', () => {
+    const port = locatePort();
+    const many = Array.from({ length: 150 }, (_, i) => box(`c${i}`, 5));
+    const { container } = render(<VizBoxPlot data={many} locate={port} />);
+    lay(container);
+    expect(container.querySelectorAll('rect.vzf-box')).toHaveLength(150);
+    for (const d of many.slice(0, -1)) expect(port.locate({ kind: 'mark', mark: { by: 'category', category: d.category } }), d.category).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(port.locate({ kind: 'mark', mark: { by: 'category', category: 'c149' } }), drawnBox(container.querySelectorAll('rect.vzf-box')[149]!));
+  });
+
+  it('network: a node past a frame domain is outside it', () => {
+    const port = locatePort();
+    lay(render(<VizNetwork nodes={[{ id: 'in', x: 0.5, y: 0.5 }, { id: 'far', x: 50, y: 50 }]} edges={[]} keyField="id" domain={{ x: [0, 1], y: [0, 1] }} locate={port} />).container);
+    expect(row(port, 'far')).toMatchObject({ found: false, reason: 'outside-domain' });
+    expect(row(port, 'in').found).toBe(true);
+  });
+
+  it('network: a node a later one covers at its centre is not answered, whichever of the two is asked by the id under the press', () => {
+    const port = locatePort();
+    const { container } = render(<VizNetwork nodes={[{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 10, y: 10 }, { id: 'a2', x: 0, y: 0 }]} edges={[]} keyField="id" locate={port} />);
+    lay(container);
+    expect(row(port, 'a')).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(row(port, 'a2'), drawnBox(container.querySelectorAll('circle.vzf-dot')[2]!));
+  });
+
+  it('map: a region of 200,000 points is found, and the answer does not throw', () => {
+    const port = locatePort();
+    const n = 200_000;
+    const ring = Array.from({ length: n }, (_, i) => [Math.cos((2 * Math.PI * i) / n), Math.sin((2 * Math.PI * i) / n)] as [number, number]);
+    const { container } = render(<VizMap geo={{ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'Round' }, geometry: { type: 'Polygon', coordinates: [ring] } }] }} coordinates="planar" regionField="state" data={[]} locate={port} />);
+    lay(container);
+    const place = port.locate({ kind: 'mark', mark: { by: 'category', category: 'Round' } });
+    expectBox(place, pathBox(container.querySelector('path[data-region="Round"]')!));
+  });
+});
+
+describe('overlapping dots: a press lands on the dot drawn last', () => {
+  it('scatter: a dot a later dot covers at its centre is not answered; the one on top is', () => {
+    const port = locatePort();
+    const data = [{ id: 'a', x: 1, y: 1, rowIds: ['under'] }, { id: 'b', x: 1.001, y: 1, rowIds: ['over'] }, { id: 'c', x: 9, y: 9, rowIds: ['alone'] }];
+    const { container } = render(<VizScatter data={data} locate={port} />);
+    lay(container);
+    expect(row(port, 'under')).toMatchObject({ found: false, reason: 'not-answered' });
+    expectBox(row(port, 'over'), drawnBox(container.querySelectorAll('circle.vzf-dot')[1]!));
+    expect(row(port, 'alone').found).toBe(true);
+  });
+
+  it('line: a dot another dot covers is not answered; a vertex with no dot under it is the line itself', () => {
+    const port = locatePort();
+    const view = render(<VizLine data={[{ at: 1, value: 1, rowIds: ['under'] }, { at: 1.00001, value: 1, rowIds: ['over'] }, { at: 2, value: 3, rowIds: ['next'] }]} locate={port} />);
+    lay(view.container);
+    expect(view.container.querySelectorAll('circle').length).toBeGreaterThan(0);
+    expect(row(port, 'under')).toMatchObject({ found: false, reason: 'not-answered' });
+    expect(row(port, 'over').found).toBe(true);
+    expect(row(port, 'next').found).toBe(true);
+    // with no dot drawn, each vertex is the line itself: nothing covers it
+    view.rerender(<VizLine data={[{ at: 1, value: 1, rowIds: ['under'] }, { at: 1.00001, value: 1, rowIds: ['over'] }, { at: 2, value: 3, rowIds: ['next'] }]} dots="none" locate={port} />);
+    lay(view.container);
+    expect(row(port, 'under').found).toBe(true);
   });
 });

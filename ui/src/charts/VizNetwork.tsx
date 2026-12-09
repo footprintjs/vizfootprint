@@ -57,7 +57,7 @@ import { linearScale, extent, domainOr, type ChartDomain } from '../primitives/s
 import { dimClass, useBrightPredicate, selectedSet, inSet, markClass } from '../primitives/useSelection.js';
 import { clickEmission, toggleInSetEmission, toggleWalkEmission, walkEmission } from '../primitives/pointSelect.js';
 import { isWalk, selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../contract/selection.js';
-import { circleBox, drawnBox, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import { circleBox, circleHolds, drawnBox, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
@@ -548,13 +548,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
     mark: (name): MarkAnswer => {
       if (name.by !== 'row') return { missing: 'not-answered' };
-      const at = nodes.findIndex((n) => n.id === name.id);
-      if (at < 0) return { missing: 'no-mark' };
-      const cx = frame.x(nodes[at]!.x);
-      const cy = frame.y(nodes[at]!.y);
-      const covered = nodes.slice(at + 1).some((n) => Math.hypot(frame.x(n.x) - cx, frame.y(n.y) - cy) <= radius);
-      return covered ? { missing: 'not-answered' } : drawnBox(circleBox(cx, cy, radius));
+      const node = nodes.find((n) => n.id === name.id);
+      return node === undefined ? { missing: 'no-mark' } : drawnBox(circleBox(frame.x(node.x), frame.y(node.y), radius));
     },
+    // nodes may overlap: a press lands on the last drawn circle that holds the point, and acts on its id
+    onTop: (name, at) => nodes[topmostAt(nodes, at, (n, p) => circleHolds(frame.x(n.x), frame.y(n.y), radius, p))]?.id === (name as { readonly id: string }).id,
   }));
 
   const act = (id: string, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {

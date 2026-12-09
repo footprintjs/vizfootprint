@@ -65,7 +65,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, usePlotLocator } from './locate/index.js';
+import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** One HOST-computed box-plot summary for a category (`src/data`'s `boxSummary` is the canonical source). */
@@ -386,6 +386,16 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       if (i < 0) return data.some((d) => d.category === name.category) ? { missing: 'not-drawn' } : { missing: 'no-mark' };
       const r = boxRect(geoms[i]!, i);
       return drawnBox(rectBox(r.x, r.y, r.width, r.height));
+    },
+    // in a slot narrower than a box (6 px at the least) the next box is drawn over this one's column: a press
+    // lands on the last of each category's box and its hit column that holds the point, in the order drawn
+    onTop: (name, at) => {
+      const asked = geoms.findIndex((g) => g.category === (name as { readonly category: string }).category);
+      const drawn = geoms.flatMap((g, i) => {
+        const r = boxRect(g, i);
+        return [{ i, box: rectBox(r.x, r.y, r.width, r.height) }, { i, box: rectBox(PAD.l + band * i, top, band, height - top - PAD.b) }];
+      });
+      return drawn[topmostAt(drawn, at, (d, p) => rectHolds(d.box, p))]?.i === asked;
     },
   }));
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),

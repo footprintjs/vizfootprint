@@ -69,8 +69,8 @@ import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, usePlotLocator, type MarkAnswer } from './locate/index.js';
-import type { LocatePort, LocateValue } from '../contract/locate.js';
+import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
+import type { LocatePort, LocateValue, MarkName, NoPlaceReason } from '../contract/locate.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -359,7 +359,10 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // the bucket a press on it selects, so a range that spans several columns, or part of one, names no cell.
   const isDate = cols.length > 0 && typeof cols[0]!.x0 === 'string';
   const readX = (value: LocateValue): number | null => (isDate ? dateValue(value) : typeof value === 'number' ? value : null);
-  const cellAt = (xSide: LocateValue | readonly [LocateValue, LocateValue], ySide: LocateValue | readonly [LocateValue, LocateValue]): MarkAnswer => {
+  type Side = LocateValue | readonly [LocateValue, LocateValue];
+  /** The drawn column and row a cell names, or why it names none. */
+  type DrawnCell = { readonly col: ColumnGeom; readonly row: string };
+  const cellOf = (xSide: Side, ySide: Side): DrawnCell | { readonly missing: NoPlaceReason } => {
     // a heatmap cell is one bucket by one row: one value on x, or a range of rows, is no cell of it
     if (!Array.isArray(xSide) || Array.isArray(ySide)) return { missing: 'no-mark' };
     const ends = xSide as readonly [LocateValue, LocateValue];
@@ -375,16 +378,31 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       const [low, high] = [Math.min(d0, d1), Math.max(d0, d1)];
       return lo < low || hi > high ? { missing: 'outside-domain' } : { missing: 'no-mark' };
     }
-    if (!seenRows.has(ySide)) return { missing: 'no-mark' };
-    const r = cellRect(col, ySide);
-    return drawnBox(rectBox(r.x, r.y, r.width, r.height));
+    return seenRows.has(ySide) ? { col, row: ySide } : { missing: 'no-mark' };
+  };
+  const boxOfCell = (col: ColumnGeom, row: string): SvgBox => {
+    const r = cellRect(col, row);
+    return rectBox(r.x, r.y, r.width, r.height);
   };
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: padL, right: width - PAD.r, top, bottom: plotBottom },
     // with no column and no domain a frame declared, the chart draws no bucket and no edge: no scale on x
     ...(cols.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number' as const, scale: x, ...(xKind === undefined ? {} : { kind: xKind }), read: readX, field: xField } } : {}),
     ...(rows.length > 0 ? { y: { type: 'band' as const, categories: rows, from: top, to: plotBottom, field: yField } } : {}),
-    mark: (name) => (name.by === 'cell' ? cellAt(name.x, name.y) : { missing: 'not-answered' }),
+    mark: (name): MarkAnswer => {
+      if (name.by !== 'cell') return { missing: 'not-answered' };
+      const cell = cellOf(name.x, name.y);
+      return 'missing' in cell ? cell : drawnBox(boxOfCell(cell.col, cell.row));
+    },
+    // buckets may overlap: a press lands on the cell drawn last there, row by row and column by column as drawn below
+    onTop: (name, at) => {
+      // asked only of a mark `mark` above answered with a box, so a cell this chart draws
+      const asked = name as Extract<MarkName, { readonly by: 'cell' }>;
+      const cell = cellOf(asked.x, asked.y) as DrawnCell;
+      const drawn = rows.flatMap((row) => cols.map((col): DrawnCell => ({ col, row })));
+      const on = drawn[topmostAt(drawn, at, (d, p) => rectHolds(boxOfCell(d.col, d.row), p))];
+      return on !== undefined && on.col === cell.col && on.row === cell.row;
+    },
   }));
 
   // x edge ticks, thinned by available pixels (`./edgeTicks.ts`, shared with the histogram)

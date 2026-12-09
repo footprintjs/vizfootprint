@@ -216,6 +216,9 @@ export function questionWords(question: LocateQuestion): string {
           return `the bin from ${said(mark.x0)}`;
         case 'cell':
           return `the cell x ${sideWords(mark.x)}${ofField(mark.xField)}, y ${sideWords(mark.y)}${ofField(mark.yField)}`;
+        default:
+          // a question built outside the type (plain JavaScript, or a newer host) names a kind this library does not know
+          return `the mark named by ${quote(String((mark as { readonly by?: unknown }).by))}`;
       }
     }
   }

@@ -36,7 +36,7 @@ import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { EMPTY_FILL, rampStep, SEQ_RAMP_STEPS } from '../primitives/scales.js';
-import { drawnBox, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** A lon/lat ring: `[ [lon, lat], … ]`. */
@@ -172,22 +172,6 @@ function featurePath(f: GeoFeature, project: Projector): string {
   return parts.join(' ');
 }
 
-/**
- * Whether a point lies inside rings filled by the even-odd rule (the path's `fillRule`): a ray from it crosses
- * their edges an odd number of times. The ray-crossing test D3's `polygonContains` uses, over every ring at once.
- */
-function insideEvenOdd(rings: readonly (readonly (readonly [number, number])[])[], [px, py]: readonly [number, number]): boolean {
-  let inside = false;
-  for (const ring of rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i]!;
-      const [xj, yj] = ring[j]!;
-      if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-  }
-  return inside;
-}
-
 export function VizMap(props: VizMapProps): JSX.Element {
   const {
     viewId = 'map',
@@ -212,25 +196,25 @@ export function VizMap(props: VizMapProps): JSX.Element {
 
   // WHERE IS IT ON SCREEN (`./locate`): a region by its name, read only when the host asks. Its box is the box
   // round its drawn path (D3's `path.bounds`), answered only where a press in that box's middle lands on the
-  // region itself: on a crescent, an archipelago or a region with a lake at its middle the press would land on
-  // the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
+  // region itself (`onTop`): on a crescent, an archipelago or a region with a lake at its middle the press would
+  // land on the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
   const svgRef = useRef<SVGSVGElement | null>(null);
   const regionBox = (name: string): MarkAnswer => {
-    const named = geo.features.map((f, i) => (nameOf(f, i) === name ? drawnRings(f, project) : null)).filter((rings) => rings !== null);
+    const named = geo.features.flatMap((f, i) => (nameOf(f, i) === name ? [drawnRings(f, project)] : []));
     if (named.length === 0) return { missing: 'no-mark' };
-    const points = named.flat(2);
-    if (points.length === 0) return { missing: 'not-drawn' };
-    const box = { left: Math.min(...points.map((p) => p[0])), right: Math.max(...points.map((p) => p[0])), top: Math.min(...points.map((p) => p[1])), bottom: Math.max(...points.map((p) => p[1])) };
-    const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2] as const;
-    // the region drawn on top at the middle (the last path whose fill holds it) is the one a press there acts on
-    let on = geo.features.length - 1;
-    while (on >= 0 && !insideEvenOdd(drawnRings(geo.features[on]!, project), middle)) on--;
-    return on >= 0 && nameOf(geo.features[on]!, on) === name ? drawnBox(box) : { missing: 'not-answered' };
+    // bounded by a loop, never a spread: a region may hold any number of points
+    const box = boundsOf(named.flat(2));
+    return box === undefined ? { missing: 'not-drawn' } : drawnBox(box);
   };
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
     categoryField: regionField,
     mark: (mark) => (mark.by === 'category' ? regionBox(mark.category) : { missing: 'not-answered' }),
+    // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
+    onTop: (mark, at) => {
+      const on = topmostAt(geo.features, at, (f, p) => ringsHold(drawnRings(f, project), p));
+      return on >= 0 && nameOf(geo.features[on]!, on) === (mark as { readonly category: string }).category;
+    },
   }));
 
   const emit = (region: string, additive: boolean): void => {
