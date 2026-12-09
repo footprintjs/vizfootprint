@@ -5,8 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { quote } from 'vizfootprint/def';
+import { rangeWords } from 'vizfootprint/session';
 import type { ColumnView } from '../adapter/types.js';
-import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, type ConditionOperator } from './columnCondition.js';
+import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
 
 const PRICE: ColumnView = { field: 'price', type: 'number', label: 'Price', unit: 'USD' };
 const DAY: ColumnView = { field: 'day', type: 'date' };
@@ -16,8 +17,8 @@ const ODD: ColumnView = { field: 'constructor', type: 'string' };
 
 describe('what a column is offered', () => {
   it.each([
-    ['number', ['at-least', 'at-most', 'between']],
-    ['date', ['at-least', 'at-most', 'between']],
+    ['number', ['at-least', 'at-most', 'more-than', 'less-than', 'between']],
+    ['date', ['at-least', 'at-most', 'more-than', 'less-than', 'between']],
     ['string', ['equal', 'not-equal', 'one-of']],
     ['boolean', ['equal', 'not-equal']],
     ['unknown', []],
@@ -26,8 +27,25 @@ describe('what a column is offered', () => {
     expect(conditionsFor(type)).toEqual(ops);
   });
 
-  it('more than and less than are offered to no type', () => {
-    expect(Object.values(CONDITION_WORDS)).toEqual(['at least', 'at most', 'between', 'equal to', 'not equal to', 'one of']);
+  it('more than and less than are offered under the words the library says them in; a date says after and before', () => {
+    expect(Object.values(CONDITION_WORDS)).toEqual(['at least', 'at most', 'more than', 'less than', 'between', 'equal to', 'not equal to', 'one of']);
+    expect(conditionsFor('number').map((is) => conditionWords(is, 'number'))).toEqual(['at least', 'at most', 'more than', 'less than', 'between']);
+    expect(conditionsFor('date').map((is) => conditionWords(is, 'date'))).toEqual(['at least', 'at most', 'after', 'before', 'between']);
+    expect(conditionsFor('string').map((is) => conditionWords(is, 'string'))).toEqual(['equal to', 'not equal to', 'one of']);
+  });
+
+  // ONE THING IN THE FORM AND IN THE SENTENCE: the act a strict bound lands is said by the library's
+  // range words (the chip, the log, the history reader), and it starts with the word the form offered
+  it.each([
+    [PRICE, 'more-than', '150', 'more than 150'],
+    [PRICE, 'less-than', '150', 'less than 150'],
+    [DAY, 'more-than', '2026-01-10', 'after 2026-01-10'],
+    [DAY, 'less-than', '2026-01-10', 'before 2026-01-10'],
+  ] as const)('%o %s %s: the record says "%s", the form offered its first word', (column, is, text, said) => {
+    const answer = conditionEmission({ column, is, text });
+    const range = (answer as { emission: { rawValue: unknown } }).emission.rawValue;
+    expect(rangeWords(range, String)).toBe(said);
+    expect(said.startsWith(`${conditionWords(is, column.type)} `)).toBe(true);
   });
 
   it('a column is named by its declared label and unit, else by its field', () => {
@@ -44,6 +62,11 @@ describe('the emission each comparison is', () => {
     [PRICE, 'between', '5', '5', { rawValue: [5, 5], encoding: { kind: 'interval', field: 'price' } }],
     [DAY, 'between', '2026-01-01', '2026-02-28', { rawValue: ['2026-01-01', '2026-02-28'], encoding: { kind: 'interval', field: 'day' } }],
     [DAY, 'at-least', ' 2024-02-29 ', undefined, { rawValue: ['2024-02-29', null], encoding: { kind: 'interval', field: 'day' } }],
+    // a strict bound is recorded as itself: the end that leaves its value out
+    [PRICE, 'more-than', '150', undefined, { rawValue: [{ exclusive: 150 }, null], encoding: { kind: 'interval', field: 'price' } }],
+    [PRICE, 'less-than', ' -0.5 ', undefined, { rawValue: [null, { exclusive: -0.5 }], encoding: { kind: 'interval', field: 'price' } }],
+    [DAY, 'more-than', '2026-01-10', undefined, { rawValue: [{ exclusive: '2026-01-10' }, null], encoding: { kind: 'interval', field: 'day' } }],
+    [DAY, 'less-than', '2026-02-01', undefined, { rawValue: [null, { exclusive: '2026-02-01' }], encoding: { kind: 'interval', field: 'day' } }],
     // a text value is exactly what was typed, its spaces included; a number is read after trimming
     [KIND, 'equal', '  North  ', undefined, { rawValue: '  North  ', encoding: { kind: 'point', field: 'kind' } }],
     [KIND, 'not-equal', ' Formal', undefined, { rawValue: { values: [' Formal'], exclude: true }, encoding: { kind: 'match', field: 'kind' } }],
@@ -61,9 +84,50 @@ describe('the emission each comparison is', () => {
   });
 });
 
+describe('between keeps both ends unless it is asked to leave one out', () => {
+  const between = (column: ColumnView, text: string, to: string, ends: { leavesOutLow?: boolean; leavesOutHigh?: boolean } = {}) => conditionEmission({ column, is: 'between', text, to, ...ends });
+  it.each([
+    [PRICE, '20', '30', { leavesOutHigh: true }, [20, { exclusive: 30 }]],
+    [PRICE, '20', '30', { leavesOutLow: true }, [{ exclusive: 20 }, 30]],
+    [PRICE, '20', '30', { leavesOutLow: true, leavesOutHigh: true }, [{ exclusive: 20 }, { exclusive: 30 }]],
+    [DAY, '2026-01-01', '2026-02-01', { leavesOutHigh: true }, ['2026-01-01', { exclusive: '2026-02-01' }]],
+    [PRICE, '20', '30', { leavesOutLow: false, leavesOutHigh: false }, [20, 30]],
+  ] as const)('%o %s – %s %j lands %j', (column, text, to, ends, range) => {
+    expect(between(column, text, to, ends)).toEqual({ ok: true, emission: { rawValue: range, encoding: { kind: 'interval', field: column.field } } });
+  });
+
+  it('with both ends kept (the default) the emission is byte for byte the closed pair it always was', () => {
+    for (const ends of [{}, { leavesOutLow: false }, { leavesOutLow: false, leavesOutHigh: false }]) {
+      expect(JSON.stringify(between(PRICE, '5', '5', ends))).toBe('{"ok":true,"emission":{"rawValue":[5,5],"encoding":{"kind":"interval","field":"price"}}}');
+      expect(JSON.stringify(between(DAY, '2026-01-01', '2026-02-28', ends))).toBe('{"ok":true,"emission":{"rawValue":["2026-01-01","2026-02-28"],"encoding":{"kind":"interval","field":"day"}}}');
+    }
+  });
+
+  it('the two flags belong to between: another comparison lands what it always did', () => {
+    const ends = { leavesOutLow: true, leavesOutHigh: true };
+    expect(conditionEmission({ column: PRICE, is: 'at-least', text: '5', ...ends })).toEqual(conditionEmission({ column: PRICE, is: 'at-least', text: '5' }));
+    expect(conditionEmission({ column: PRICE, is: 'less-than', text: '5', ...ends })).toEqual({ ok: true, emission: { rawValue: [null, { exclusive: 5 }], encoding: { kind: 'interval', field: 'price' } } });
+  });
+
+  it.each([
+    [PRICE, '5', '5', { leavesOutHigh: true }, 'the low end 5 is not below the high end 5: a range that leaves out an end must have room between its ends'],
+    [PRICE, '5', '5', { leavesOutLow: true }, 'the low end 5 is not below the high end 5: a range that leaves out an end must have room between its ends'],
+    [PRICE, '9', '1', { leavesOutLow: true, leavesOutHigh: true }, 'the low end 9 is not below the high end 1: a range that leaves out an end must have room between its ends'],
+    [DAY, '2026-01-05', '2026-01-05', { leavesOutHigh: true }, 'the low end 2026-01-05 is not below the high end 2026-01-05: a range that leaves out an end must have room between its ends'],
+    // both ends kept: today's rule and today's sentence
+    [PRICE, '9', '1', {}, 'the low end 9 is above the high end 1: between keeps both ends, low first'],
+  ] as const)('%o %s – %s %j is refused: %s', (column, text, to, ends, sentence) => {
+    expect(between(column, text, to, ends)).toEqual({ ok: false, sentence });
+  });
+});
+
 describe('refused before anything lands, in a sentence', () => {
   it.each([
     [KIND, 'at-least', 'a', undefined, 'Kind is not offered “at least”: its type is string'],
+    [KIND, 'more-than', 'a', undefined, 'Kind is not offered “more than”: its type is string'],
+    [SOLD, 'less-than', 'true', undefined, 'sold is not offered “less than”: its type is boolean'],
+    [PRICE, 'more-than', 'lots', undefined, '"lots" is not a number, so it cannot bound Price (USD)'],
+    [DAY, 'less-than', '2026-02-30', undefined, '"2026-02-30" is not a day written YYYY-MM-DD that exists, so it cannot bound day'],
     [{ field: 'raw', type: 'unknown' }, 'equal', 'a', undefined, 'raw is not offered “equal to”: its type is unknown'],
     [PRICE, 'at-least', '  ', undefined, 'type a value for Price (USD)'],
     [PRICE, 'between', '1', undefined, 'type a value for Price (USD)'],

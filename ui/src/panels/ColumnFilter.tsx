@@ -1,6 +1,7 @@
 /**
  * `<ColumnFilter>` — a condition on any column of a table, set by a person:
- * at least, at most, between, equal to, not equal to, one of.
+ * at least, at most, more than, less than, between (each end kept unless the
+ * person leaves it out), equal to, not equal to, one of.
  *
  * An agent can set a condition on any column; a person used to be able to
  * select only through a chart that draws the column. This control closes that:
@@ -28,7 +29,19 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView } from '../adapter/types.js';
-import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, type ConditionOperator } from './columnCondition.js';
+import { conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
+
+/** What the person has set for one column: the typed text, and which ends a between leaves out. */
+interface Entry {
+  readonly field?: string;
+  readonly type?: string;
+  readonly text: string;
+  readonly to: string;
+  readonly leavesOutLow: boolean;
+  readonly leavesOutHigh: boolean;
+}
+
+const EMPTY: Entry = { text: '', to: '', leavesOutLow: false, leavesOutHigh: false };
 
 /** What landing an act may answer: the session's refusal is said in the control's status line. */
 export type ColumnFilterOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
@@ -50,9 +63,9 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
   const [field, setField] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<ConditionOperator | undefined>(undefined);
-  // the typed text and the column it was typed for, with that column's type: another column, or the
-  // same column of another type, reads none of it
-  const [entry, setEntry] = useState<{ readonly field?: string; readonly type?: string; readonly text: string; readonly to: string }>({ text: '', to: '' });
+  // the typed text (and which ends a between leaves out) and the column it was set for, with that
+  // column's type: another column, or the same column of another type, reads none of it
+  const [entry, setEntry] = useState<Entry>(EMPTY);
   const [said, setSaid] = useState('');
   const id = useId();
   const column = offered.find((c) => c.field === field) ?? offered[0];
@@ -61,7 +74,7 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
     // the control moved to, so a column that comes back never takes the control back on its own
     setField(column?.field);
     setChosen(undefined);
-    setEntry({ text: '', to: '' });
+    setEntry(EMPTY);
     setSaid('');
   }
   if (column === undefined) {
@@ -76,29 +89,24 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
   const is = chosen !== undefined && ops.includes(chosen) ? chosen : ops[0]!;
   const truth = column.type === 'boolean';
   const own = entry.field === column.field && entry.type === column.type;
-  const text = own ? entry.text : '';
-  const to = own ? entry.to : '';
+  const { text, to, leavesOutLow, leavesOutHigh } = own ? entry : EMPTY;
   // a true/false column shows `true` until `false` is chosen, and lands what it shows
   const shown = truth ? (text === 'false' ? 'false' : 'true') : text;
   // any part set by the person holds the control on this column, so the host's next order of the
   // columns does not move what they are setting
-  const setText = (next: string): void => {
+  const set = (part: Partial<Entry>): void => {
     setField(column.field);
-    setEntry({ field: column.field, type: column.type, text: next, to });
-  };
-  const setTo = (next: string): void => {
-    setField(column.field);
-    setEntry({ field: column.field, type: column.type, text, to: next });
+    setEntry({ text, to, leavesOutLow, leavesOutHigh, ...part, field: column.field, type: column.type });
   };
   const chooseColumn = (next: string): void => {
     setField(next);
-    setEntry({ text: '', to: '' });
+    setEntry(EMPTY);
     setSaid('');
   };
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const answer = conditionEmission({ column, is, text: shown, to });
+    const answer = conditionEmission({ column, is, text: shown, to, leavesOutLow, leavesOutHigh });
     if (!answer.ok) {
       setSaid(answer.sentence);
       return;
@@ -124,12 +132,12 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
         }} aria-label={`comparison for ${name}`}>
         {ops.map((op) => (
           <option key={op} value={op}>
-            {CONDITION_WORDS[op]}
+            {conditionWords(op, column.type)}
           </option>
         ))}
       </select>{' '}
       {truth ? (
-        <select value={shown} disabled={readOnly} onChange={(e) => setText(e.target.value)} aria-label={`value for ${name}`}>
+        <select value={shown} disabled={readOnly} onChange={(e) => set({ text: e.target.value })} aria-label={`value for ${name}`}>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
@@ -137,7 +145,7 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
         <input
           value={text}
           disabled={readOnly}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => set({ text: e.target.value })}
           aria-label={is === 'one-of' ? `values for ${name}, separated by commas` : is === 'between' ? `low end for ${name}` : `value for ${name}`}
           aria-describedby={`${id}-said`}
           {...(column.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})}
@@ -146,7 +154,13 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
       {is === 'between' && (
         <>
           {' and '}
-          <input value={to} disabled={readOnly} onChange={(e) => setTo(e.target.value)} aria-label={`high end for ${name}`} aria-describedby={`${id}-said`} {...(column.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})} />
+          <input value={to} disabled={readOnly} onChange={(e) => set({ to: e.target.value })} aria-label={`high end for ${name}`} aria-describedby={`${id}-said`} {...(column.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})} />{' '}
+          <label>
+            <input type="checkbox" checked={leavesOutLow} disabled={readOnly} onChange={(e) => set({ leavesOutLow: e.target.checked })} aria-label={`leave out the low end for ${name}`} aria-describedby={`${id}-said`} /> leave out the low end
+          </label>{' '}
+          <label>
+            <input type="checkbox" checked={leavesOutHigh} disabled={readOnly} onChange={(e) => set({ leavesOutHigh: e.target.checked })} aria-label={`leave out the high end for ${name}`} aria-describedby={`${id}-said`} /> leave out the high end
+          </label>
         </>
       )}{' '}
       <button type="submit" disabled={readOnly || onEmit === undefined} data-vzf="column-filter-add">

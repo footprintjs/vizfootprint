@@ -769,7 +769,8 @@ in the cockpit's `top` slot. A `CockpitChart` may also carry `active` +
 
 **A condition on any column:** `<ColumnFilter columns={state.columns[table]}
 onEmit={(e) => view.emit('conditions', e)} />` lets a person set what an
-agent can: at least, at most, between, equal to, not equal to, or one of, on
+agent can: at least, at most, more than, less than, between (either end
+left out on request), equal to, not equal to, or one of, on
 any column of the table, whether or not a chart draws it. The condition is
 the emission a chart would emit, landed through the same door on a declared
 view address that draws no chart (`actors: { conditions: { actor: 'user' } }`
@@ -779,8 +780,9 @@ it steps back and forward like any act. Each column is offered only what its
 declared type allows, named by its declared label, and a value it cannot hold
 is refused in a sentence before anything lands. A date bound is exactly a
 `YYYY-MM-DD` day that exists, compared as text: on a column holding times,
-"at most 2026-01-05" leaves out `2026-01-05T10:00Z`. "More than" and "less
-than" are not offered; they wait for an exact strict bound.
+"at most 2026-01-05" leaves out `2026-01-05T10:00Z`. "More than 5" lands
+`[{ exclusive: 5 }, null]`, the act an agent's `filter` lands; on a date
+column it reads "after", as the chip and the sentence say it.
 
 Chart-side helpers for a consumer-built chart: `selectedSet` (the view's own
 set from the fold), `markClass` (`.vzf-selected` / `.vzf-excluded` / none),
