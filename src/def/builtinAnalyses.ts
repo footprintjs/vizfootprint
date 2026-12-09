@@ -42,6 +42,7 @@ import { cellOf, nameRecord, setCell } from '../data/rowRecord.js';
 import type { ColumnInfo, ColumnType } from '../data/types.js';
 import { judgeReceipt, type Receipt } from './receipt.js';
 import { relationsFrom } from './relations.js';
+import { deepFreeze } from '../detach/deepFreeze.js';
 import type { AbsenceDecl, RelationEdge } from './types.js';
 
 /** The builtin analyses a def may name. */
@@ -847,9 +848,41 @@ function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): Brin
  * building one analysis by hand has no dashboard to take it from.
  */
 export function buildBuiltinAnalysis(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext = {}): AnalysisModule<readonly DataRow[], AnalysisOutput> {
+  judgeBuiltin(decl);
+  return buildJudged(decl, context);
+}
+
+function judgeBuiltin(decl: unknown): void {
   const problems: string[] = [];
   validateBuiltinAnalysis(decl, 'builtin analysis', problems);
   if (problems.length > 0) throw new BuiltinAnalysisError(problems);
+}
+
+/**
+ * A record DETACHED from whoever handed it in: judged first (the judge never
+ * runs a getter), then copied with `structuredClone` and frozen to the bottom.
+ * The copy is the declaration in force — what the analysis is built from, what
+ * every commit of it carries and what a replay rebuilds — so a caller that
+ * keeps its object and changes it afterwards (a keyed column's `values`, a
+ * receipt's `parameters`) changes nothing any act ran or any commit says.
+ */
+export function detachedRecord(decl: BuiltinAnalysisDecl): BuiltinAnalysisDecl {
+  judgeBuiltin(decl);
+  let copy: BuiltinAnalysisDecl;
+  try {
+    copy = structuredClone(decl);
+  } catch (error) {
+    throw new BuiltinAnalysisError([`builtin analysis cannot be copied as data: ${error instanceof Error ? error.message : String(error)}`]);
+  }
+  return deepFreeze(copy);
+}
+
+/** A record {@link detachedRecord} judged and copied, built without judging it again. */
+export function buildDetached(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext = {}): AnalysisModule<readonly DataRow[], AnalysisOutput> {
+  return buildJudged(decl, context);
+}
+
+function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): AnalysisModule<readonly DataRow[], AnalysisOutput> {
   // `builtin` names the factory; every OTHER key is that factory's own option,
   // which is what makes this a rest-spread rather than a per-field copy.
   switch (decl.builtin) {

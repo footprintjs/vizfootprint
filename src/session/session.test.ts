@@ -186,7 +186,8 @@ describe('R14 — honest degenerate fit (no commit, no wealth spent)', () => {
   it('a correlation over 8 zero-variance rows returns a flag and steps no ledger', async () => {
     const s = freshSession();
     const eight: DataRow[] = SAMPLE_ROWS.slice(0, 8).map((r) => ({ ...r, rating: 3 })); // zero y-variance
-    const a = await s.declareAnalysis('correlation', { input: eight });
+    // a person's rows: an agent's act may hand rows only to an analysis an agent declared (./names/)
+    const a = await s.declareAnalysis('correlation', { input: eight, cause: { requestedBy: 'user', computedBy: 'user' } });
     expect(a.result).toMatchObject({ ok: false, reason: 'degenerate-fit', fitDegenerate: true });
     expect(a.commit).toBeUndefined();
     expect(a.fdrStep).toBeUndefined();

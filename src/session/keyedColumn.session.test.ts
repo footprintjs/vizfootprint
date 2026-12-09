@@ -298,16 +298,27 @@ describe('a declaration takes force only when its act commits', () => {
       });
     }
 
-    it(`a throw inside the act leaves ${already ? 'an id already declared' : 'a new id'} exactly as it was`, async () => {
+    it(`an agent's act that throws leaves ${already ? 'an id already declared' : 'a new id'} exactly as it was`, async () => {
       const s = buildDashboard(twoTables()).createSession();
       if (already) await s.declareAnalysis('mine', { def: keyed('first', 1), cause });
       const before = stateOf(s, 'mine');
-      // a cause the session cannot read throws inside the act, after the declaration was built
-      await expect(s.declareAnalysis('mine', { def: keyed('late', 7), cause: { requestedBy: 'nobody' } as unknown as Cause })).rejects.toThrow('invalid Cause');
+      // an agent's cause the session cannot read throws before anything is done
+      await expect(s.declareAnalysis('mine', { def: keyed('late', 7), cause: { requestedBy: 'agent', computedBy: 'nobody' } as unknown as Cause })).rejects.toThrow('invalid Cause');
       expect(stateOf(s, 'mine')).toEqual(before);
       const valid = await s.declareAnalysis('mine', { def: keyed('second', 5), cause });
       expect(valid.commit).toBeDefined();
       expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'user', commitId: valid.commit!.id });
+    });
+
+    it(`an act no agent made that throws leaves ${already ? 'an id already declared' : 'a new id'} as the build before the name rule did: its declaration registered`, async () => {
+      const s = buildDashboard(twoTables()).createSession();
+      if (already) await s.declareAnalysis('mine', { def: keyed('first', 1), cause });
+      // a cause the session cannot read throws inside the act, after the declaration was registered
+      await expect(s.declareAnalysis('mine', { def: keyed('late', 7), cause: { requestedBy: 'nobody' } as unknown as Cause })).rejects.toThrow('invalid Cause');
+      expect(s.hasAnalysis('mine')).toBe(true);
+      // no act's commit stands behind it
+      expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'host' });
+      expect((await s.declareAnalysis('mine', { cause })).result).toMatchObject({ ok: true, output: { columns: { late: { type: 'float' } } } });
     });
   }
 

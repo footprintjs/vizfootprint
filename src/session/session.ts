@@ -101,7 +101,11 @@ import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
-import { inFlightRefusal, isAgentDeclarer, judgeName, landingRefusal, namesDeclaredBy, type LandedName, type NameChooser, type NameHolder, type NameTaker, type SupersededName } from './declarationOwnership.js';
+import { decideTaking, judgeSource, type NameWorld, type Taking } from './names/decide.js';
+import { NameLedger } from './names/ledger.js';
+import { ReplayNames } from './names/replay.js';
+import { declarationSizeRefusal, pairsRefusal } from './names/bounds.js';
+import { isAgentDeclarer, type LandedName, type SupersededName } from './names/rule.js';
 import { liveWalkQuestion, registerWalkSession, settleWalk } from './walkSelection/source.js';
 import { clausesReaching, mappingsInto, narrowedByDef, narrowToJudgeable, unjudgeableColumn } from './clausesReaching.js';
 import { definitionOrder, noteHow, reachesBySource, type ReachesBySource, type ReachesFragment, type ReachHows } from './reaches.js';
@@ -633,13 +637,25 @@ const EMPTY_SLOTS: ReadonlyMap<string, string> = new Map();
 /** Source address → consumer address → the clause as it travelled there: what `clausesReaching` reads (`travelledSets`). */
 type TravelledSets = ReadonlyMap<string, Readonly<Record<string, TravelledClause>>>;
 
-/** How a declaring act stands to the declaration in force under its id (`declaringFor`). */
+/** How a declaring act stands to the declaration in force under its id (`declaringHow`). */
 type Declaring = 'new' | 'same' | 'adopts';
 
-/** The source law's sentence for a name the table itself carries — the one rule's, asked of the `source` holder, which refuses every actor. */
-function sourceRefusal(name: LandedName, as: string, analysisId: string): string {
-  return (judgeName(name, { by: 'source', as }, { analysisId, actor: 'system', declarer: undefined }, 'act') as { readonly refusal: string }).refusal;
+/**
+ * The name rule's part of one act (`performAnalysis`): `rowsRead` once its rows
+ * are read, `admit` synchronously before its commit — the refusal, or what the
+ * commit records — and `confirm` with the commit that landed. `agent`: the act
+ * introduces names with an agent's authority, so the writers ask the source law
+ * of reads-alike too.
+ */
+interface ActGate {
+  readonly agent: boolean;
+  readonly rowsRead?: (rows: readonly Row[]) => string | undefined;
+  readonly admit: (lands: readonly LandedName[]) => { readonly refusal: string } | { readonly supersedes: readonly SupersededName[]; readonly adopts: boolean };
+  readonly confirm: (commitId: string) => void;
+  /** Called once when the act ends, however it ends. */
+  readonly ended?: () => void;
 }
+
 
 /** Nothing travels — the shared answer on a dashboard that declares no relation (`travelledSets`). */
 const NO_TRAVEL: TravelledSets = new Map();
@@ -688,10 +704,15 @@ class InteractionSessionImpl implements InteractionSession {
    * replay rebuilds both from the log, so the answer never lives only here.
    */
   private readonly localDeclaredBy = new Map<string, string | null>();
-  /** The ids a declaring act holds while it runs — one at a time per id (see `declaringFor`). */
-  private readonly declaring = new Set<string>();
-  /** The names acts' outputs are landing, while they land them → the analysis landing each, and how many of its acts are (see `claimNames`). */
-  private readonly landing = new Map<string, { readonly analysisId: string; acts: number }>();
+
+  /**
+   * A person's or the host's act whose NEW declaration is in force while the
+   * act runs: who is declaring it, for the name rule's sentences only (the
+   * session answers `host` for it until its commit lands). Removed when the act ends.
+   */
+  private readonly declaringNow = new Map<string, { readonly module: RegisteredAnalysis; readonly actor: Actor }>();
+  /** The names committed acts are still writing (`./names/ledger.ts`) — bookkeeping only an agent's judgement reads. */
+  private readonly names = new NameLedger();
   private readonly activeFilters = new Map<string, PredicateClause>();
   /** viewId → the latest still-active select/filter commit id (the L6 input-selection provenance). */
   private readonly activeFilterCommits = new Map<string, string>();
@@ -1121,6 +1142,9 @@ class InteractionSessionImpl implements InteractionSession {
     const acts = new Map<string, { readonly table: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl }>();
     /** analysis id → the module its own commit declared, for the acts that brought one. */
     const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean }[] = [];
+    // WHAT THE LOG SAYS ABOUT NAMES is read from the log, not judged again (`./names/replay.ts`): only
+    // an `adopts` or a `supersedes` the log itself contradicts refuses the replay
+    const replayNames = new ReplayNames(this.analysisIds().map((id) => ({ id, record: this.analysis(id)!.record, agent: isAgentDeclarer(this.analysisDeclaredBy(id)) })));
     for (const [index, rec] of records.entries()) {
       const input = inputs[index]!;
       try {
@@ -1133,10 +1157,23 @@ class InteractionSessionImpl implements InteractionSession {
       // would be too late: the session would be left holding an act it could
       // not do — which is the shape of defect this door exists to remove.
       const act = this.actToReperform(rec);
-      if (act === undefined) continue;
-      if ('unperformable' in act) {
+      if (act !== undefined && 'unperformable' in act) {
         return this.replayRefusal(`commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
       }
+      if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
+        const value = (rec.value ?? {}) as { readonly adopts?: unknown; readonly supersedes?: unknown };
+        const named = replayNames.step({
+          commitId: rec.id,
+          parent: rec.parent,
+          analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length),
+          actor: rec.cause.requestedBy,
+          record: act?.module?.record,
+          adopts: typeof value === 'object' ? value.adopts : undefined,
+          supersedes: typeof value === 'object' ? value.supersedes : undefined,
+        });
+        if (named !== undefined) return this.replayRefusal(`commit #${index} "${rec.id}" ${named}`);
+      } else replayNames.pass(rec.id, rec.parent);
+      if (act === undefined) continue;
       // WHY the module rides beside the table: an id declared twice on one log is
       // two acts with two declarations, and each is re-performed with ITS OWN —
       // a re-performance that read the tip's registration would rebuild the
@@ -4975,20 +5012,23 @@ class InteractionSessionImpl implements InteractionSession {
     const { analysisId, input, def, table, cause, correlationId } = action;
     // An act may bring its own declaration — `declareAnalysis(id, def)` as a
     // dispatch, which is what lets a person add a formula column from a screen.
-    // Judging it is the FIRST thing: a record that cannot be built reads as a
-    // sentence and touches nothing. It is not registered here — it takes force
-    // only once the act's commit lands (`declaringFor`), so a refused act
-    // leaves this session exactly as it was.
+    // Building it is the FIRST thing, and it is built ONCE: a record that cannot
+    // be built reads as a sentence and touches nothing, and the module built
+    // here is the one the act runs (`declareWith`) — registered at once for an
+    // act no agent made, as it always was, and private to an agent's act until
+    // its commit.
+    let built: RegisteredAnalysis | undefined;
     if (def !== undefined) {
       try {
-        registerAnalysisSlot(analysisId, def, this.builtinContext());
+        built = registerAnalysisSlot(analysisId, def, this.builtinContext());
       } catch (error) {
         return this.reject('analyze', intent, this.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
       }
-    } else if (!this.hasAnalysis(analysisId)) {
+    }
+    if (!this.hasAnalysis(analysisId) && built === undefined) {
       return this.reject('analyze', intent, this.gapLedger.file('needs-analysis-kind', 'analyze', `no declared analysis "${analysisId}"`, analysisId), as);
     }
-    const analysis = await this.declareAnalysis(analysisId, {
+    const analysis = await this.declareWith(analysisId, {
       ...(agentCall !== undefined ? { agentCall } : {}),
       ...(input !== undefined ? { input } : {}),
       ...(def !== undefined ? { def } : {}),
@@ -4996,7 +5036,7 @@ class InteractionSessionImpl implements InteractionSession {
       cause,
       ...(as !== undefined ? { as } : {}),
       ...(correlationId !== undefined ? { correlationId } : {}),
-    });
+    }, built);
     // An act that landed NO commit and filed a gap did not happen, and a
     // dispatch that answered `ok` for it would tell the caller the opposite of
     // the truth — the one thing law 1 is about. The gap is already on the
@@ -5082,68 +5122,28 @@ class InteractionSessionImpl implements InteractionSession {
    * general two, exactly as it always has.
    */
   /**
-   * Who holds a name an act would land, as the rule reads it (`./declarationOwnership.ts`):
-   * the analysis whose act landed it, at the cursor, with that analysis's
-   * declarer — a plain run never changes who holds a name — and every
-   * declaration in force that says its act will land it, run or not. The
-   * table's own columns and the definition's tables are judged where they are
-   * written (`writeColumns`, `writeTable`), by the same rule.
+   * The WORLD the name rule reads (`./names/decide.ts`), assembled when it is
+   * asked: the analyses in force and who declared each, and the names held —
+   * landed at the cursor (a derived column or table resolves only along the
+   * cursor's branch path, whose commits are all in the log), with the names
+   * committed acts are still writing (`./names/ledger.ts`).
    */
-  private holdersOf(name: LandedName): NameHolder[] {
-    const holders: NameHolder[] = [];
-    const landedBy = (commitId: string): NameHolder => {
-      // a derived column or table resolves only along the cursor's branch path, whose commits are all in the log
-      const analysisId = recordById(this.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
-      return { by: 'analysis', analysisId, declarer: this.analysisDeclaredBy(analysisId), landed: true };
+  private nameWorld(): NameWorld {
+    const landedBy = (commitId: string): string => recordById(this.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
+    const world: NameWorld = {
+      declarations: () => this.analysisIds().map((id) => ({ id, record: this.analysis(id)!.record, declarer: world.declarerOf(id) })),
+      declarerOf: (id) => {
+        const now = this.declaringNow.get(id);
+        return now !== undefined && this.localAnalyses.get(id) === now.module && this.localDeclaredBy.get(id) === null ? { by: 'declaring', actor: now.actor } : this.analysisDeclaredBy(id);
+      },
+      held: (kind, table) => {
+        const landed = new Map<string, string>();
+        if (kind === 'column') for (const [name, entry] of this.derivedAt(table)) landed.set(name, landedBy(entry.commitId));
+        else for (const tables of [this.derivedTablesAt(), this.filledTablesAt()]) for (const [name, entry] of tables) landed.set(name, landedBy(entry.commitId));
+        return this.names.held(kind, table, landed);
+      },
     };
-    if (name.kind === 'column') {
-      const entry = this.derivedAt(name.table).get(name.name);
-      if (entry !== undefined) holders.push(landedBy(entry.commitId));
-    } else {
-      const minted = this.derivedTablesAt().get(name.name);
-      if (minted !== undefined) holders.push(landedBy(minted.commitId));
-    }
-    for (const id of this.analysisIds()) {
-      const record = this.analysis(id)!.record;
-      if (record === undefined) continue;
-      const declares = namesDeclaredBy(record).some((d) => d.kind === name.kind && d.name === name.name && (name.kind === 'table' || d.table === undefined || d.table === name.table));
-      if (declares) holders.push({ by: 'analysis', analysisId: id, declarer: this.analysisDeclaredBy(id), landed: false });
-    }
-    return holders;
-  }
-
-  /**
-   * CLAIM the names an act's output would land, judged and held in one
-   * synchronous step: the rule is asked of every holder, and the names are
-   * held for the rest of the act, so no other act can land one between the
-   * judgement and the write (the writes await a provider). A second act that
-   * would land a held name is refused at once — unless it is another run of
-   * the analysis landing it, whose names the rule answers for alike. Answers the keys to release
-   * and the names this act takes from an analysis an agent declared — which
-   * its commit records — or the sentence that refuses the act.
-   */
-  private claimNames(names: readonly LandedName[], taker: NameTaker, chosenBy: (name: LandedName) => NameChooser): { refusal: string } | { keys: string[]; supersedes: SupersededName[] } {
-    const keyOf = (name: LandedName): string => `${name.kind}\u0000${name.table}\u0000${name.name}`;
-    const supersedes: SupersededName[] = [];
-    for (const name of names) {
-      // two runs of ONE analysis land under one holder, so the rule's answer cannot differ between them
-      const inFlight = this.landing.get(keyOf(name));
-      if (inFlight !== undefined && inFlight.analysisId !== taker.analysisId) return { refusal: landingRefusal(taker.analysisId, name, inFlight.analysisId) };
-      for (const holder of this.holdersOf(name)) {
-        const verdict = judgeName(name, holder, taker, chosenBy(name));
-        if ('refusal' in verdict) return verdict;
-        // a verdict supersedes only an analysis's name
-        const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
-        if (verdict.supersedes && !supersedes.some((s) => s.kind === name.kind && s.name === name.name && s.heldBy === heldBy)) supersedes.push({ ...name, heldBy });
-      }
-    }
-    const keys = [...new Set(names.map(keyOf))];
-    for (const key of keys) {
-      const held = this.landing.get(key);
-      if (held === undefined) this.landing.set(key, { analysisId: taker.analysisId, acts: 1 });
-      else held.acts += 1;
-    }
-    return { keys, supersedes };
+    return world;
   }
 
   private gapCodeFor(analysisId: string, when: 'invalid' | 'source', analysis: RegisteredAnalysis | undefined = this.analysis(analysisId)): GapCode {
@@ -5153,8 +5153,6 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   registerAnalysis(id: string, slot: AnalysisSlot): void {
-    // an act holding the id judged who declared it; a registration under it now would be overwritten unseen at its commit
-    if (this.declaring.has(id)) throw new Error(`vizfootprint: ${inFlightRefusal(id)}`);
     this.localAnalyses.set(id, registerAnalysisSlot(id, slot, this.builtinContext()));
     // until an act's commit lands for it, the declaration in force is nobody's act
     this.localDeclaredBy.set(id, null);
@@ -5205,6 +5203,7 @@ class InteractionSessionImpl implements InteractionSession {
     commitId: string,
     op: 'declareAnalysis' | 'replay',
     analysis: RegisteredAnalysis | undefined = this.analysis(analysisId),
+    takenAsAgent = false,
   ): Promise<{ materialized: string[]; slots: ReadonlyMap<string, string>; gap?: GapRow }> {
     const materialized: string[] = [];
     const slots = new Map<string, string>();
@@ -5253,9 +5252,11 @@ class InteractionSessionImpl implements InteractionSession {
         // dashboard, with no commit recording the destruction. A refusal, not
         // a merge — and judged here, before anything is written.
         const slot = derivedColumnName(name, commitId);
+        // THE SOURCE LAW, decided by the name rule's one function (`./names/decide.ts` · `judgeSource`)
         const collision = declared.has(name) ? name : declared.has(slot) ? slot : undefined;
-        if (collision !== undefined) {
-          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefusal({ kind: 'column', name, table: out.table }, collision, analysisId), name);
+        const sourceRefused = judgeSource(analysisId, { kind: 'column', name, table: out.table }, collision, declared, takenAsAgent);
+        if (sourceRefused !== undefined) {
+          gap = this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefused, name);
           continue;
         }
         // OUTBOUND, and after the declaring commit already landed: writing a
@@ -5321,14 +5322,16 @@ class InteractionSessionImpl implements InteractionSession {
     commitId: string,
     op: 'declareAnalysis' | 'replay',
     analysis: RegisteredAnalysis | undefined = this.analysis(analysisId),
+    takenAsAgent = false,
   ): GapRow | undefined {
     // A DERIVED table may never take a DECLARED table's name — the law
     // `writeColumns` keeps for a column, said one level out. Both lists are
     // asked: `tables` is what resolved a provider, `data` is what the def
     // declared, and a name in either is the map's.
-    if (this.runtime.tables.includes(out.name) || Object.prototype.hasOwnProperty.call(this.runtime.def.data, out.name)) {
-      return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefusal({ kind: 'table', name: out.name, table: out.name }, out.name, analysisId), out.name);
-    }
+    const declaredTables = [...new Set([...this.runtime.tables, ...Object.keys(this.runtime.def.data)])];
+    const exact = this.runtime.tables.includes(out.name) || Object.prototype.hasOwnProperty.call(this.runtime.def.data, out.name) ? out.name : undefined;
+    const sourceRefused = judgeSource(analysisId, { kind: 'table', name: out.name, table: out.name }, exact, declaredTables, takenAsAgent);
+    if (sourceRefused !== undefined) return this.gapLedger.file(this.gapCodeFor(analysisId, 'invalid', analysis), op, sourceRefused, out.name);
     if (!canNameSlot(commitId)) {
       // the slot grammar's own reserved marker, arriving on a replayed id: two acts'
       // tables could not be told apart in the providers map, so nothing is landed
@@ -5424,7 +5427,15 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async declareAnalysis(id: string, opts: DeclareAnalysisOptions = {}): Promise<AnalysisCommit> {
-    return this.withPublication('declareAnalysis', async (publication) => {
+    return this.declareWith(id, opts, undefined);
+  }
+
+  /**
+   * `declareAnalysis`, with the module `dispatch` already built from the act's
+   * `def` (`built`), so a declaration that came through `dispatch` is built once.
+   */
+  private declareWith(id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+    return this.withPublication('declareAnalysis', async (publication): Promise<AnalysisCommit> => {
       const identity = parseAgentCall(opts.agentCall, { optional: true });
       if (!identity.ok) {
         const slotKind = opts.def !== null && typeof opts.def === 'object' && 'kind' in opts.def ? opts.def.kind : undefined;
@@ -5432,120 +5443,149 @@ class InteractionSessionImpl implements InteractionSession {
         return { analysisId: id, kind, result: { ok: false, reason: 'guard-failed', detail: identity.detail }, gap: this.gapLedger.file('guard-failed', 'declareAnalysis', identity.detail, id) };
       }
       const agentCall = identity.identity;
-      // a declaration the act brings takes force only once the act's commit lands (see declaringFor)
-      if (opts.def === undefined) return this.runningDeclared(id, () => this.performAnalysis(id, opts, agentCall, publication, this.analysis(id), 'run'));
-      return this.declaringFor(id, opts, opts.def, (module, how, confirm) => this.performAnalysis(id, opts, agentCall, publication, module, how, confirm));
+      // THE ACTOR DECIDES THE PATH. An act no agent made is performed exactly as
+      // it always was; an agent's act is judged by the name rule (`./names/`)
+      return this.isAgentAct(opts)
+        ? this.agentAct(id, opts, agentCall, publication, built)
+        : this.otherAct(id, opts, agentCall, publication, built);
     });
   }
 
   /**
-   * THE ONE RULE for a commit that carries a declaration, live and on replay:
-   * the declaration it carries takes force, and its commit is who declared it —
+   * Is this act an agent's? Its actor exactly as its commit will name it. A
+   * cause the library cannot read is judged by the actor it claims: an agent's
+   * act then throws in its own words before anything is done
+   * (`agentAct`), and any other act throws where it always did.
+   */
+  private isAgentAct(opts: DeclareAnalysisOptions): boolean {
+    return (this.actorOf(opts) ?? opts.as ?? (opts.cause as { readonly requestedBy?: unknown } | undefined)?.requestedBy) === 'agent';
+  }
+
+  /** The act's actor as its commit will name it, or `undefined` for a cause the library cannot read (the act throws where it always did). */
+  private actorOf(opts: DeclareAnalysisOptions): Actor | undefined {
+    try {
+      return stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as).requestedBy;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** How a declaring act stands to the declaration in force under its id: a new one, the same record again, or an agent's record a non-agent act adopts. */
+  private declaringHow(id: string, module: RegisteredAnalysis, agent: boolean): Declaring {
+    if (!this.sameDeclaration(id, module)) return 'new';
+    return !agent && isAgentDeclarer(this.analysisDeclaredBy(id)) ? 'adopts' : 'same';
+  }
+
+  /**
+   * AN ACT NO AGENT MADE — performed as the build before the name rule
+   * performed it. A declaration it brings is registered at once, before the
+   * act runs, where every other act can see it, and stays registered however
+   * the act ends; no id and no name is held for it, and the name rule never
+   * refuses it. What the session adds is bookkeeping only: who declared what
+   * is in force (the act's commit, once it lands, if its declaration is still
+   * the one in force), and on its commit, `adopts` and `supersedes` when an
+   * agent's analysis is involved — absent otherwise.
+   */
+  private otherAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+    let how: Declaring | 'run' = 'run';
+    let module: RegisteredAnalysis | undefined;
+    if (opts.def) {
+      module = built ?? registerAnalysisSlot(id, opts.def, this.builtinContext());
+      how = this.declaringHow(id, module, false);
+      // the same record again changes nothing; a new one is nobody's act until its commit lands; an adopted one stays its agent's until then
+      if (how !== 'same') this.localAnalyses.set(id, module);
+      if (how === 'new') {
+        this.localDeclaredBy.set(id, null);
+        const actor = this.actorOf(opts);
+        if (actor !== undefined) this.declaringNow.set(id, { module, actor });
+      }
+    }
+    const analysis = module ?? this.analysis(id);
+    const declaration = this.declarationOf(id, analysis, opts);
+    return this.performAnalysis(id, opts, agentCall, publication, analysis, {
+      agent: false,
+      admit: (lands) => {
+        const decided = decideTaking(this.nameWorld(), declaration(how === 'new' || how === 'adopts' ? 'this act' : undefined), lands);
+        const supersedes = (decided as { readonly supersedes: readonly SupersededName[] }).supersedes;
+        // it adopts only if its declaration is still the one in force when its commit lands
+        return { supersedes, adopts: how === 'adopts' && this.localAnalyses.get(id) === module };
+      },
+      confirm: (commitId) => {
+        if (how !== 'run' && how !== 'same' && this.localAnalyses.get(id) === module) this.localDeclaredBy.set(id, commitId);
+      },
+      ended: () => {
+        if (module !== undefined && this.declaringNow.get(id)?.module === module) this.declaringNow.delete(id);
+      },
+    });
+  }
+
+  /**
+   * AN AGENT'S ACT — it yields. A declaration it brings is PRIVATE to the act
+   * until its commit: the act runs the module it was handed, and nothing is
+   * registered where another act could see it. It is judged before it runs
+   * (`decideTaking`: the id, the rows it chose, the names its record brings,
+   * its bound) and again at its own commit, against what is in force THEN; the
+   * judgement, the commit and the registration are one synchronous step. If a
+   * person's or the host's act took the id or a name meanwhile, it is refused
+   * in words; against another agent's act, the later commit stands. On any
+   * other way out — a refusal, a throw, an abort — nothing was registered.
+   */
+  private agentAct(id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+    // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
+    stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as);
+    const refuse = (kind: RegisteredAnalysis['kind'] | undefined, detail: string): AnalysisCommit => ({
+      analysisId: id,
+      kind: kind ?? this.analysis(id)?.kind ?? 'unknown',
+      result: { ok: false, reason: 'guard-failed', detail },
+      gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id),
+    });
+    let module: RegisteredAnalysis | undefined;
+    if (opts.def !== undefined) {
+      module = built ?? registerAnalysisSlot(id, opts.def, this.builtinContext());
+      const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
+      if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, tooLarge));
+    }
+    /** What the act runs: its own new declaration, or the one in force (a plain run, or the same record brought again). */
+    const inForce = this.analysis(id);
+    const how: Declaring | 'run' = module === undefined ? 'run' : this.declaringHow(id, module, true);
+    const analysis = how === 'new' ? module : inForce;
+    const declaration = this.declarationOf(id, analysis, opts);
+    const early = decideTaking(this.nameWorld(), declaration(how === 'new' ? 'this act' : undefined), []);
+    if ('refusal' in early) return Promise.resolve(refuse(analysis?.kind ?? module?.kind, early.refusal));
+    /** How the act stands at its commit: a new declaration may meanwhile have become the very record in force. */
+    let landing: Declaring | 'run' = how;
+    return this.performAnalysis(id, opts, agentCall, publication, analysis, {
+      agent: true,
+      rowsRead: (rows) => (opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length) : undefined),
+      admit: (lands) => {
+        if (how === 'new') landing = this.sameDeclaration(id, module!) ? 'same' : 'new';
+        // a run of the declaration in force lands only if it still is: its commit carries the record it ran
+        else if (this.analysis(id) !== inForce) return { refusal: `analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force` };
+        const decided = decideTaking(this.nameWorld(), declaration(landing === 'new' ? 'this act' : undefined), lands);
+        return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false };
+      },
+      confirm: (commitId) => {
+        if (landing !== 'new') return;
+        this.localAnalyses.set(id, module!);
+        this.localDeclaredBy.set(id, commitId);
+      },
+    });
+  }
+
+  /**
+   * THE ONE RULE for a commit that carries a declaration, on replay: the
+   * declaration it carries takes force, and its commit is who declared it —
    * unless it is the declaration already in force (the same record, carried
    * again by a plain run of it, or re-declared unchanged), whose declarer
-   * stands. So a plain run never changes who declared a name, a definition's
-   * own analysis stays the definition's, and a replay of the log, read in
-   * order, answers what the live session answered.
+   * stands, or the commit says it adopts an agent's declaration. So a plain
+   * run never changes who declared a name, a definition's own analysis stays
+   * the definition's, and a replay of the log, read in order, answers what
+   * the live session answered.
    */
   private adoptDeclaration(id: string, module: RegisteredAnalysis, commitId: string, adopts: boolean): void {
     if (!adopts && this.sameDeclaration(id, module)) return;
     this.localAnalyses.set(id, module);
     this.localDeclaredBy.set(id, commitId);
-  }
-
-  /**
-   * A plain run of an analysis whose commit carries its declaration holds the
-   * id like a declaring act does: its commit is a declaration on replay, so one
-   * landing after another act re-declared the id would carry a superseded
-   * record as the log's last word. A module (code) carries none and is not held.
-   */
-  private async runningDeclared(id: string, run: () => Promise<AnalysisCommit>): Promise<AnalysisCommit> {
-    const analysis = this.analysis(id);
-    if (analysis?.record === undefined) return run();
-    if (this.declaring.has(id)) {
-      const detail = inFlightRefusal(id);
-      return { analysisId: id, kind: analysis.kind, result: { ok: false, reason: 'guard-failed', detail }, gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id) };
-    }
-    this.declaring.add(id);
-    try {
-      return await run();
-    } finally {
-      this.declaring.delete(id);
-    }
-  }
-
-  /**
-   * THE ONE OWNER of a declaration an act brings. The record is the source of
-   * truth: the declaration takes force only when its act's commit lands.
-   *
-   * - ONE declaring act per id at a time. Acts are NOT serialised by the
-   *   session (a publication scope owns one invocation's records, and another
-   *   may start across its awaits), so a second declaring act on an id whose
-   *   first has not settled is refused at once, in words, registering nothing:
-   *   it was judged against a state that may not hold when it would land.
-   * - The ownership rule (`./declarationOwnership.ts`) is judged HERE, from the
-   *   act's own actor, while this act holds the id — so no other act can change
-   *   who declared it between the judgement and the commit.
-   * - Nothing is registered until the commit lands: the act runs the module it
-   *   was handed (`performAnalysis`), and `confirm` registers it and records
-   *   its declarer from that commit. A refusal, an early return, a throw or an
-   *   abort leaves the maps untouched, so there is nothing to restore — and a
-   *   plain run of the same id meanwhile reads the committed declaration.
-   */
-  private async declaringFor(
-    id: string,
-    opts: DeclareAnalysisOptions,
-    slot: AnalysisSlot,
-    act: (module: RegisteredAnalysis, how: Declaring, confirm: (commitId: string) => void) => Promise<AnalysisCommit>,
-  ): Promise<AnalysisCommit> {
-    const refuse = (module: RegisteredAnalysis | undefined, detail: string): AnalysisCommit => ({
-      analysisId: id,
-      kind: module?.kind ?? this.analysis(id)?.kind ?? 'unknown',
-      result: { ok: false, reason: 'guard-failed', detail },
-      gap: this.gapLedger.file('guard-failed', 'declareAnalysis', detail, id),
-    });
-    if (this.declaring.has(id)) return refuse(undefined, inFlightRefusal(id));
-    const module = registerAnalysisSlot(id, slot, this.builtinContext());
-    // the act's actor, exactly as its commit will name it (a cause the library cannot read throws here, in its own words)
-    const actor = stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as).requestedBy;
-    const declarer = this.analysisDeclaredBy(id);
-    // the declaration already in force, brought again, is that declaration — not a new one under its id
-    const how: Declaring = !this.sameDeclaration(id, module) ? 'new' : isAgentDeclarer(declarer) && actor !== 'agent' ? 'adopts' : 'same';
-    if (how === 'new') {
-      const verdict = judgeName({ kind: 'analysis', name: id }, declarer === undefined ? undefined : { by: 'analysis', analysisId: id, declarer, landed: true }, { analysisId: id, actor, declarer: 'this act' }, 'act');
-      if ('refusal' in verdict) return refuse(module, verdict.refusal);
-    }
-    this.declaring.add(id);
-    try {
-      return await act(module, how, (commitId) => this.adoptDeclaration(id, module, commitId, how === 'adopts'));
-    } finally {
-      this.declaring.delete(id);
-    }
-  }
-
-  /**
-   * The act itself, over the analysis now registered under `id`; `confirm` is
-   * told the commit that landed it. The names its output claims are held until
-   * it settles, however it settles (`claimNames`).
-   */
-  private async performAnalysis(
-    id: string,
-    opts: DeclareAnalysisOptions,
-    agentCall: AgentCallIdentity | undefined,
-    publication: PublicationScope,
-    analysis: RegisteredAnalysis | undefined,
-    how: Declaring | 'run',
-    confirm?: (commitId: string) => void,
-  ): Promise<AnalysisCommit> {
-    const held: string[] = [];
-    try {
-      return await this.performHeld(id, opts, agentCall, publication, analysis, how, confirm, held);
-    } finally {
-      for (const key of held) {
-        const landing = this.landing.get(key)!;
-        if (--landing.acts === 0) this.landing.delete(key);
-      }
-    }
   }
 
   /** Is `module` the declaration already in force under `id` — the same record, brought again? */
@@ -5555,33 +5595,55 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
-   * WHO TAKES the names an act lands, and WHO CHOSE each (`./declarationOwnership.ts`,
-   * whose `judgeName` decides with them). The act runs a declaration: its own new
-   * one (`new`: its commit becomes the declarer, and it chose every name), an
-   * agent's it adopts as its actor's (`adopts`), or the one in force (`same`,
-   * `run`), whose declarer stands. A name a declaration in force fixes is that
-   * declaration's choice — unless the act's own input moved it: the act read a
-   * table other than the one the declaration fixes (its record's `table`, else
-   * the session's default table), or handed it rows (`input`). Those are the only
-   * inputs of a run that can (`../session/README.md`, *Who chose a name*).
+   * WHO TAKES the names an act lands (`./names/decide.ts` · `Taking`), read at
+   * the moment it is asked: the act's actor, who declared what it runs (the
+   * declaration in force, or `'this act'`), the record, and the rows it chose
+   * — rows it handed the run, or the table it named.
    */
-  private takingOf(id: string, analysis: RegisteredAnalysis, how: Declaring | 'run', actor: Actor, opts: DeclareAnalysisOptions, read: string): { readonly taker: NameTaker; readonly chosenBy: (name: LandedName) => NameChooser } {
-    const declarer = how === 'new' || how === 'adopts' ? 'this act' : this.analysisDeclaredBy(id);
-    const record = analysis.record;
-    const fixed = (record !== undefined && 'table' in record ? record.table : undefined) ?? this.defaultTable;
-    const moved = how === 'new' || opts.input !== undefined || read !== fixed;
-    return { taker: { analysisId: id, actor, declarer }, chosenBy: () => (moved ? 'act' : 'declaration') };
+  private declarationOf(id: string, analysis: RegisteredAnalysis | undefined, opts: DeclareAnalysisOptions): (declarer: 'this act' | undefined) => Taking {
+    return (declarer) => ({
+      analysisId: id,
+      // asked when the act is judged: an unreadable cause has already thrown by then, where it always did
+      actor: stampCause(opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' }, 'analyze', opts.as).requestedBy,
+      declarer: declarer ?? this.analysisDeclaredBy(id),
+      record: analysis?.record,
+      declares: declarer === 'this act',
+      rows: { input: opts.input !== undefined, table: opts.table },
+    });
   }
 
-  private async performHeld(
+  /**
+   * The act itself, over the analysis it runs. `gate` is the name rule's part
+   * of it: `rowsRead` once its rows are read, `admit` synchronously before its
+   * commit (a refusal, or what its commit records), and `confirm` with the
+   * commit that landed. The names its commit lands are noted as being written
+   * until its writes settle, however they settle (`./names/ledger.ts`).
+   */
+  private async performAnalysis(
     id: string,
     opts: DeclareAnalysisOptions,
     agentCall: AgentCallIdentity | undefined,
     publication: PublicationScope,
     analysis: RegisteredAnalysis | undefined,
-    how: Declaring | 'run',
-    confirm: ((commitId: string) => void) | undefined,
-    held: string[],
+    gate: ActGate,
+  ): Promise<AnalysisCommit> {
+    const releases: (() => void)[] = [];
+    try {
+      return await this.performGated(id, opts, agentCall, publication, analysis, gate, releases);
+    } finally {
+      for (const release of releases) release();
+      gate.ended?.();
+    }
+  }
+
+  private async performGated(
+    id: string,
+    opts: DeclareAnalysisOptions,
+    agentCall: AgentCallIdentity | undefined,
+    publication: PublicationScope,
+    analysis: RegisteredAnalysis | undefined,
+    gate: ActGate,
+    releases: (() => void)[],
   ): Promise<AnalysisCommit> {
     if (!analysis) throw new Error(`vizfootprint: unknown analysis "${id}" — declare it in the def or pass { def }`);
 
@@ -5656,6 +5718,9 @@ class InteractionSessionImpl implements InteractionSession {
       input = resolved.rows;
       related = resolved.related;
     }
+    // what the rows bound, before the analysis runs (an agent's keyed column: one value per row at most)
+    const rowsRefusal = gate.rowsRead?.(input);
+    if (rowsRefusal !== undefined) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', rowsRefusal, id));
 
     const baseCause: Cause = opts.cause ?? { requestedBy: opts.as ?? this.defaultActor, computedBy: 'system' };
     const stamped = stampCause(baseCause, 'analyze', opts.as); // computedBy FORCED to 'system' (R1)
@@ -5719,10 +5784,9 @@ class InteractionSessionImpl implements InteractionSession {
           : output.as === 'table' && fills !== undefined
             ? [{ kind: 'table', name: fills, table: fills }]
             : [];
-    const taking = this.takingOf(id, analysis, how, stamped.requestedBy, opts, table);
-    const claim = this.claimNames(lands, taking.taker, taking.chosenBy);
-    if ('refusal' in claim) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', claim.refusal, id));
-    held.push(...claim.keys);
+    // THE NAME RULE'S LAST WORD, with no await between it and the commit (`./names/decide.ts`)
+    const admitted = gate.admit(lands);
+    if ('refusal' in admitted) return refused(this.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
 
     // the test produced a result and nothing refused it: spend the budget now, exactly once
     if (hypothesis !== undefined) {
@@ -5747,8 +5811,8 @@ class InteractionSessionImpl implements InteractionSession {
     // carries none, because a function cannot ride. See {@link AnalysisAct}.
     const declaration = {
       ...(analysis.record !== undefined ? { def: analysis.record } : {}),
-      ...(how === 'adopts' ? { adopts: true as const } : {}),
-      ...(claim.supersedes.length > 0 ? { supersedes: claim.supersedes } : {}),
+      ...(admitted.adopts ? { adopts: true as const } : {}),
+      ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
     };
     const dataStamp = this.dataStampFor(table);
     let landValue: unknown = { id, table, ...declaration } satisfies AnalysisAct;
@@ -5781,7 +5845,9 @@ class InteractionSessionImpl implements InteractionSession {
       cause: stamped,
     });
     // the act brought its own declaration: it takes force now that its commit landed, before anything is told
-    confirm?.(record.id);
+    gate.confirm(record.id);
+    // …and the names it lands are held from this commit on, while their values are written
+    if (lands.length > 0) releases.push(this.names.landing(id, lands));
     this.landed(record);
 
     // R11: a columns-channel output materializes back into the data space so it
@@ -5791,14 +5857,14 @@ class InteractionSessionImpl implements InteractionSession {
     let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
     let gap: AnalysisCommit['gap'];
     if (run.result.output.as === 'columns') {
-      const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis);
+      const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis, gate.agent);
       materialized = written.materialized;
       slots = written.slots;
       gap = written.gap;
     } else if (run.result.output.as === 'table' && aggregate !== undefined) {
       // …and a table-channel output lands the same way, one level out: an
       // aggregate re-enters the data space as an ordinary, readable table.
-      gap = this.writeTable(id, run.result.output, aggregate, table, record.id, 'declareAnalysis', analysis);
+      gap = this.writeTable(id, run.result.output, aggregate, table, record.id, 'declareAnalysis', analysis, gate.agent);
     } else if (run.result.output.as === 'table' && fills !== undefined) {
       // …or into the DECLARED table the def says this act fills, which re-enters
       // nothing: it was already a table, with its own columns, key and relations.

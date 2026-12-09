@@ -345,13 +345,14 @@ describe('dispatch — the analyze verb (existing tests only exercise its needs-
     const s = freshSession();
     const res = await s.dispatch(
       { verb: 'analyze', analysisId: 'correlation', cause: userCause(), input: SAMPLE_ROWS.slice(0, 12), correlationId: 'an-1' },
-      { as: 'agent' },
+      // the system's rows: an agent's act may hand rows only to an analysis an agent declared (./names/)
+      { as: 'system' },
     );
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.analysis!.result.ok).toBe(true);
       expect(res.analysis!.commit?.correlationId).toBe('an-1');
-      expect(res.analysis!.commit?.cause.requestedBy).toBe('agent');
+      expect(res.analysis!.commit?.cause.requestedBy).toBe('system');
     }
   });
 });

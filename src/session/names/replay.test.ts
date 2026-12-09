@@ -1,0 +1,67 @@
+/**
+ * WHAT A REPLAYED LOG MAY SAY ABOUT NAMES — only an `adopts` or a `supersedes`
+ * the log itself contradicts is refused.
+ */
+import { describe, expect, it } from 'vitest';
+import { ReplayNames, type ReplayedAct } from './replay.js';
+
+const formula = (name: string, value = 2) => ({ builtin: 'formula', expression: `cases * ${String(value)}`, name, table: 'cells', id: 'x' }) as never;
+const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, adopts: undefined, supersedes: undefined, ...over });
+
+describe('adopts', () => {
+  it('only a non-agent act, carrying the very record an agent declared', () => {
+    const names = new ReplayNames([]);
+    expect(names.step(act({ commitId: 's1', actor: 'agent', record: formula('c') }))).toBeUndefined();
+    expect(names.step(act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true }))).toBeUndefined();
+    // now the person's: adopting it again is adopting no agent's record
+    expect(names.step(act({ commitId: 's3', parent: 's2', record: formula('c'), adopts: true }))).toContain('an act adopts only the very record an agent\'s act declared');
+  });
+  it.each([
+    ['an agent adopts', { actor: 'agent', record: formula('c'), adopts: true }],
+    ['another record', { record: formula('c', 3), adopts: true }],
+    ['no record', { adopts: true }],
+    ['not `true`', { record: formula('c'), adopts: 'yes' }],
+  ] as const)('refused: %s', (_case, over) => {
+    const names = new ReplayNames([{ id: 'x', record: formula('c'), agent: true }]);
+    expect(names.step(act({ commitId: 's1', ...over }))).toMatch(/^says it adopts analysis "x", but /);
+  });
+  it('a definition the replaying session holds counts as in force', () => {
+    expect(new ReplayNames([{ id: 'x', record: formula('c'), agent: false }]).step(act({ commitId: 's1', record: formula('c'), adopts: true }))).toContain('adopts only');
+  });
+});
+
+describe('supersedes', () => {
+  const held = { kind: 'column', name: 'c', table: 'cells', heldBy: 'g' };
+  it('names an analysis the log shows holding the name there, as an agent\'s', () => {
+    const names = new ReplayNames([]);
+    expect(names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: formula('c') }))).toBeUndefined();
+    names.pass('s2', 's1');
+    expect(names.step(act({ commitId: 's3', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBeUndefined();
+    // p holds it now: a later run saying g held it says what did not happen
+    expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBe(
+      'says it displaced column "c" on table "cells" from analysis "g", which the log does not show holding it there, as an agent\'s, at that point',
+    );
+  });
+  it('a holder no agent declared, a holder on another branch, a name it never landed: refused', () => {
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'user', record: formula('c') }));
+    expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+    names.step(act({ commitId: 's3', analysisId: 'g', actor: 'agent', record: formula('d') }));
+    expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+    expect(names.step(act({ commitId: 's5', parent: null, analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+    expect(names.step(act({ commitId: 's6', parent: 'nowhere', analysisId: 'p', supersedes: [{ ...held, kind: 'table' }] }))).toContain('table "c"');
+  });
+  it('a holder whose record does not say its names may have landed it', () => {
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells' } as never }));
+    expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'cluster' }] }))).toBeUndefined();
+  });
+  it.each([
+    ['not a list', 'c'],
+    ['an entry that is not a name', [{ kind: 'row', name: 'c', table: 't', heldBy: 'g' }]],
+    ['an entry with no holder', [{ kind: 'column', name: 'c', table: 't' }]],
+    ['null', [null]],
+  ] as const)('refused: %s', (_case, supersedes) => {
+    expect(new ReplayNames([]).step(act({ commitId: 's1', supersedes }))).toMatch(/^carries a "supersedes"/);
+  });
+});

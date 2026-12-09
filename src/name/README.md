@@ -256,6 +256,6 @@ A refusal quotes caller text as JSON and escapes the remaining control and forma
 | `contentName.ts` | the three doors and the fold |
 | `binary.ts` | what is bytes, from any realm, by the engine's own getters |
 | `quote.ts` | caller text in a sentence, quoted, bounded, invisible characters escaped |
-| `visible.ts` | words a reader can see: at least one character that is not white space, a control, a format character, a mark alone or one a renderer may draw as nothing (asked of a picture's `alt` and `source`) |
+| `visible.ts` | words a reader can see: at least one character that is not white space, a control, a format character, a mark alone or one a renderer may draw as nothing (asked of a picture's `alt` and `source`); and a NAME a reader must tell apart — `nameProblem` (1 to 128 characters, no control, format, surrogate, line or paragraph separator character) and `readsAs` (NFKC, case folded, ignorable characters removed), asked of every name an agent's act introduces (`../session/names/`) |
 
 During an asynchronous dashboard build, the definition walk passes the bytes it named to the builder. The builder can then compare a resource that lands after another adapter has run with its original byte range.

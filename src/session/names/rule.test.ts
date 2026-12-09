@@ -1,22 +1,22 @@
 /**
- * WHO HOLDS A NAME — the rule alone, every row of it.
+ * WHO HOLDS A NAME — the rule for one name and one holder, every row of it.
  */
 import { describe, expect, it } from 'vitest';
-import { inFlightRefusal, judgeName, landingRefusal, namesDeclaredBy, type NameChooser, type NameHolder, type NameTaker, type SessionName } from './declarationOwnership.js';
-import type { AnalysisDeclarer } from './types.js';
+import { fixedTableOf, judgeName, namesDeclaredBy, namesIntroducedBy, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
+import type { AnalysisDeclarer } from '../types.js';
 
 const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
 const SYSTEM: AnalysisDeclarer = { by: 'act', actor: 'system', commitId: 's1' };
 const AGENT: AnalysisDeclarer = { by: 'act', actor: 'agent', commitId: 's1' };
 const held = (analysisId: string, declarer: AnalysisDeclarer | undefined, landed = true): NameHolder => ({ by: 'analysis', analysisId, declarer, landed });
-/** An act that brings its own declaration: every name it lands is its actor's choice. */
+/** An act that brings its own declaration. */
 const declaring = (analysisId: string, agent: boolean): NameTaker => ({ analysisId, actor: agent ? 'agent' : 'user', declarer: 'this act' });
-const refusalOf = (name: SessionName, holder: NameHolder | undefined, taker: NameTaker, chosenBy: NameChooser = 'act'): string | undefined => {
-  const verdict = judgeName(name, holder, taker, chosenBy);
+const refusalOf = (name: SessionName, holder: NameHolder | undefined, taker: NameTaker): string | undefined => {
+  const verdict = judgeName(name, holder, taker);
   return 'refusal' in verdict ? verdict.refusal : undefined;
 };
-const supersedes = (holder: NameHolder, taker: NameTaker, chosenBy: NameChooser = 'act'): boolean => {
-  const verdict = judgeName({ kind: 'column', name: 'x', table: 't' }, holder, taker, chosenBy);
+const supersedes = (holder: NameHolder, taker: NameTaker): boolean => {
+  const verdict = judgeName({ kind: 'column', name: 'x', table: 't' }, holder, taker);
   return 'supersedes' in verdict && verdict.supersedes;
 };
 
@@ -50,10 +50,12 @@ describe('judgeName — a column or a table', () => {
     ['nothing holds it', undefined, true, false],
     ["a person's analysis landed it, a person acts", held('p', PERSON), false, false],
     ["a person's analysis landed it, an agent acts", held('p', PERSON), true, true],
-    ["the definition's analysis is declared to write it, an agent acts", held('d', { by: 'definition' }, false), true, true],
+    ["the definition's analysis reserves it, an agent acts", held('d', { by: 'definition' }, false), true, true],
+    ["the definition's analysis reserves it, a person acts", held('d', { by: 'definition' }, false), false, false],
     ['the same analysis holds it, an agent re-lands it', held('mine', PERSON), true, false],
     ["an agent's analysis holds it, an agent acts", held('g', AGENT), true, false],
     ['the table carries it, a person acts', { by: 'source', as: 'valueOf' }, false, true],
+    ['the table carries it, an agent acts', { by: 'source', as: 'valueOf' }, true, true],
   ] as const)('%s', (_case, holder, agent, refused) => {
     expect(refusalOf(column, holder, declaring('mine', agent)) !== undefined).toBe(refused);
   });
@@ -73,56 +75,71 @@ describe('judgeName — a column or a table', () => {
     expect(refusalOf({ kind: 'table', name: '__proto__', table: '__proto__' }, { by: 'source', as: '__proto__' }, declaring('mine', false))).toBe(
       'analysis "mine" would land the derived table "__proto__" over the declared table "__proto__" — a computed table may not take a declared table\'s name',
     );
-  });
-});
-
-it('a taking that is not an agent\'s supersedes only an agent\'s name, and never its own or an id', () => {
-  expect(supersedes(held('g', AGENT), declaring('p', false))).toBe(true);
-  expect(supersedes(held('g', AGENT), declaring('g', false))).toBe(false);
-  expect(supersedes(held('g', AGENT), declaring('p', true))).toBe(false);
-  expect(supersedes(held('q', PERSON), declaring('p', false))).toBe(false);
-  expect(judgeName({ kind: 'analysis', name: 'g' }, held('g', AGENT), declaring('g', false), 'act')).toEqual({ supersedes: false });
-});
-
-describe('who chose the name decides whose authority the taking carries', () => {
-  const column = { kind: 'column', name: 'toString', table: 'cells' } as const;
-  const run = (actor: 'agent' | 'user' | 'system', declarer: AnalysisDeclarer | undefined): NameTaker => ({ analysisId: 'd', actor, declarer });
-  it.each([
-    ["an agent runs the definition's analysis as declared, over a person's name", run('agent', { by: 'definition' }), 'declaration', false],
-    ["an agent runs the definition's analysis on a table it chose, over a person's name", run('agent', { by: 'definition' }), 'act', true],
-    ["a person runs an agent's analysis as declared, over a person's name", run('user', AGENT), 'declaration', true],
-    ["a person runs an agent's analysis on a table the person chose, over a person's name", run('user', AGENT), 'act', false],
-    ['the system runs the host\'s analysis on a table it chose', run('system', { by: 'host' }), 'act', false],
-    ['an agent adopts nothing: its own new declaration is its own choice', { analysisId: 'd', actor: 'agent', declarer: 'this act' } as NameTaker, 'declaration', true],
-  ] as const)('%s', (_case, taker, chosenBy, refused) => {
-    expect(refusalOf(column, held('p', PERSON), taker, chosenBy) !== undefined).toBe(refused);
-  });
-
-  it('says so when the act chose where an agent\'s taking lands', () => {
-    expect(refusalOf(column, held('p', PERSON), run('agent', { by: 'definition' }), 'act')).toBe(
-      'analysis "d" would land column "toString" on table "cells", which analysis "p" holds, which a user\'s act declared (commit s1) — an agent\'s act chose where it lands, and may not take it; choose another name',
+    expect(refusalOf(column, { by: 'source', as: 'valueOf' }, declaring('mine', false))).toBe(
+      'analysis "mine" would write column "valueOf" over the declared source column "valueOf" of table "toString" — a computed column may not take a source column\'s name',
     );
   });
 });
 
-describe('namesDeclaredBy — what a record says its act will land', () => {
-  it.each([
-    [{ builtin: 'formula', expression: 'a + 1', name: 'valueOf' }, [{ kind: 'column', name: 'valueOf' }]],
-    [{ builtin: 'derive', name: 'toString', table: 'cells', column: { expr: { col: 'a' } } }, [{ kind: 'column', name: 'toString', table: 'cells' }]],
-    [{ builtin: 'keyedColumn', name: '__proto__', table: 'cells', values: [] }, [{ kind: 'column', name: '__proto__', table: 'cells' }]],
-    [{ builtin: 'clustering', column: 'a', k: 2, outColumn: 'constructor' }, [{ kind: 'column', name: 'constructor' }]],
-    [{ builtin: 'clustering', column: 'a', k: 2 }, []],
-    [{ builtin: 'layout', algo: 'stress', xColumn: 'px' }, [{ kind: 'column', name: 'px' }]],
-    [{ builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [] }, [{ kind: 'table', name: 'by_region' }]],
-    [{ builtin: 'groupBy', by: 'region', measure: 'cases' }, []],
-  ] as const)('%j', (record, names) => {
-    expect(namesDeclaredBy(record as never)).toEqual(names);
+describe('supersession is only what happened', () => {
+  it('a LANDED name an agent\'s analysis held is superseded by any other analysis, whoever its actor', () => {
+    expect(supersedes(held('g', AGENT), declaring('p', false))).toBe(true);
+    expect(supersedes(held('g', AGENT), declaring('p', true))).toBe(true);
+  });
+  it('never its own name, never a reserved one, never a name no agent declared, never an id', () => {
+    expect(supersedes(held('g', AGENT), declaring('g', false))).toBe(false);
+    expect(supersedes(held('g', AGENT, false), declaring('p', false))).toBe(false);
+    expect(supersedes(held('q', PERSON), declaring('p', false))).toBe(false);
+    expect(judgeName({ kind: 'analysis', name: 'g' }, held('g', AGENT), declaring('g', false))).toEqual({ supersedes: false });
   });
 });
 
-it('an act still running is named', () => {
-  expect(inFlightRefusal('__proto__')).toBe('analysis "__proto__": another declaration of that name is still being judged — nothing was done; try again once it settles');
-  expect(landingRefusal('b', { kind: 'column', name: 'toString', table: 'cells' }, 'a')).toBe(
-    'analysis "b" would land column "toString" on table "cells", which analysis "a" is landing in an act still running — nothing was done; try again once it settles',
-  );
+describe('whose authority a taking carries', () => {
+  const column = { kind: 'column', name: 'toString', table: 'cells' } as const;
+  const run = (actor: 'agent' | 'user' | 'system', declarer: AnalysisDeclarer | 'this act' | undefined): NameTaker => ({ analysisId: 'd', actor, declarer });
+  it.each([
+    ["an agent runs the definition's analysis as declared", run('agent', { by: 'definition' }), false],
+    ["an agent runs an agent's analysis", run('agent', AGENT), true],
+    ['an agent brings its own declaration', run('agent', 'this act'), true],
+    ["a person runs an agent's analysis", run('user', AGENT), false],
+    ['a person brings a declaration', run('user', 'this act'), false],
+    ["the system runs the host's analysis", run('system', { by: 'host' }), false],
+  ] as const)('%s', (_case, taker, asAgent) => {
+    expect(takesAsAgent(taker)).toBe(asAgent);
+    expect(refusalOf(column, held('p', PERSON), taker) !== undefined).toBe(asAgent);
+  });
+});
+
+describe('what a record says about its names and its table', () => {
+  it.each([
+    [{ builtin: 'formula', expression: 'a + 1', name: 'valueOf' }, [{ kind: 'column', name: 'valueOf', table: 'data' }]],
+    [{ builtin: 'derive', name: 'toString', table: 'cells', column: { expr: { col: 'a' } } }, [{ kind: 'column', name: 'toString', table: 'cells' }]],
+    [{ builtin: 'keyedColumn', name: '__proto__', table: 'cells', values: [] }, [{ kind: 'column', name: '__proto__', table: 'cells' }]],
+    [{ builtin: 'clustering', column: 'a', k: 2, outColumn: 'constructor' }, [{ kind: 'column', name: 'constructor', table: 'data' }]],
+    [{ builtin: 'clustering', column: 'a', k: 2 }, []],
+    [{ builtin: 'layout', algo: 'stress', xColumn: 'px' }, [{ kind: 'column', name: 'px', table: 'nodes' }]],
+    [{ builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [] }, [{ kind: 'table', name: 'by_region', table: 'by_region' }]],
+    [{ builtin: 'groupBy', by: 'region', measure: 'cases' }, []],
+  ] as const)('namesDeclaredBy %j', (record, names) => {
+    expect(namesDeclaredBy(record as never)).toEqual(names);
+  });
+
+  it('an aggregate introduces its measures as the columns of its table', () => {
+    expect(namesIntroducedBy({ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'x' }] } }] } as never)).toEqual([
+      { kind: 'table', name: 't', table: 't' },
+      { kind: 'column', name: 'total', table: 't' },
+    ]);
+  });
+
+  it.each([
+    [{ builtin: 'formula', expression: 'a', name: 'f' }, 'data', 'data'],
+    [{ builtin: 'bringOver', column: 'x', from: 'nodes' }, 'edges', 'edges'],
+    [{ builtin: 'layout', algo: 'stress' }, 'nodes', 'nodes'],
+    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] }, 'data', undefined],
+    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [], table: 'cells' }, 'cells', 'cells'],
+    [{ builtin: 'correlation', x: 'a', y: 'b' }, 'data', undefined],
+  ] as const)('%j lands on %s and fixes %s', (record, own, fixed) => {
+    expect(ownTableOf(record as never)).toBe(own);
+    expect(fixedTableOf(record as never)).toBe(fixed);
+  });
 });

@@ -1,0 +1,183 @@
+/**
+ * THE ONE DECIDING FUNCTION, over a world written by hand: the id, the rows an
+ * act chose, names that read alike, held against reserved, the source law, and
+ * the bookkeeping that holds a name from its commit on.
+ */
+import { describe, expect, it } from 'vitest';
+import { choseRows, decideTaking, holdersOf, judgeSource, type DeclarationInForce, type NameWorld, type Taking } from './decide.js';
+import { NameLedger } from './ledger.js';
+import { AGENT_DECLARATION_MAX_BYTES, declarationSizeRefusal, pairsRefusal } from './bounds.js';
+import type { AnalysisDeclarer } from '../types.js';
+import type { LandedName } from './rule.js';
+
+const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
+const AGENT: AnalysisDeclarer = { by: 'act', actor: 'agent', commitId: 's2' };
+const formula = (name: string, table = 'cells') => ({ builtin: 'formula', expression: 'cases * 2', name, table }) as never;
+
+/** A world: the declarations in force and the names landed, each `table → name → analysis`. */
+function world(declarations: DeclarationInForce[], landed: Record<string, Record<string, string>> = {}, ledger = new NameLedger()): NameWorld {
+  return {
+    declarations: () => declarations,
+    declarerOf: (id) => declarations.find((d) => d.id === id)?.declarer,
+    held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
+  };
+}
+const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined }, ...over });
+const column = (name: string, table = 'cells'): LandedName => ({ kind: 'column', name, table });
+const refusal = (decided: ReturnType<typeof decideTaking>): string | undefined => ('refusal' in decided ? decided.refusal : undefined);
+
+describe('the id an agent declares', () => {
+  const w = world([{ id: 'hosted', record: formula('h'), declarer: { by: 'definition' } }, { id: '__proto__', record: undefined, declarer: AGENT }]);
+  it('is a name: 1 to 128 characters, nothing a reader cannot see', () => {
+    expect(refusal(decideTaking(w, taking({ analysisId: '' }), []))).toBe('analysis "": the analysis id "" is empty');
+    expect(refusal(decideTaking(w, taking({ analysisId: 'a​b' }), []))).toBe('analysis "a​b": the analysis id "a\\u200bb" holds the character U+200B, which a reader cannot see or which breaks a line — a name holds none');
+    expect(refusal(decideTaking(w, taking({ analysisId: 'x'.repeat(129) }), []))).toContain('is 129 characters long — a name is at most 128');
+    expect(refusal(decideTaking(w, taking({ analysisId: '🙂'.repeat(128) }), []))).toBeUndefined();
+  });
+  it('may not read like another id, and the refusal names it and who declared it', () => {
+    expect(refusal(decideTaking(w, taking({ analysisId: 'Hosted' }), []))).toBe(
+      'analysis "Hosted" would bring analysis "Hosted", which reads like analysis "hosted", which is declared, which the dashboard\'s definition declares — a reader cannot tell the two apart; choose a name that reads differently',
+    );
+    expect(refusal(decideTaking(w, taking({ analysisId: 'ＨＯＳＴＥＤ' }), []))).toContain('reads like analysis "hosted"');
+    expect(refusal(decideTaking(w, taking({ analysisId: '__PROTO__' }), []))).toContain('reads like analysis "__proto__", which is declared, which a agent\'s act declared');
+  });
+  it('a person is never refused for an id', () => {
+    expect(decideTaking(w, taking({ analysisId: 'Hosted', actor: 'user' }), [])).toEqual({ supersedes: [] });
+    expect(decideTaking(w, taking({ analysisId: 'hosted', actor: 'user' }), [])).toEqual({ supersedes: [] });
+  });
+});
+
+describe('the rows an act chose', () => {
+  it('rows handed to the run, or a table other than the one the names land on', () => {
+    expect(choseRows(taking({ rows: { input: true, table: undefined } }))).toBe(true);
+    expect(choseRows(taking({ record: formula('d'), rows: { input: false, table: 'other' } }))).toBe(true);
+    expect(choseRows(taking({ record: formula('d'), rows: { input: false, table: 'cells' } }))).toBe(false);
+    // a formula with no table lands on `data`
+    expect(choseRows(taking({ record: { builtin: 'formula', expression: 'a', name: 'd' } as never, rows: { input: false, table: 'cells' } }))).toBe(true);
+    // an aggregate with no table is cut from the run's table: open
+    expect(choseRows(taking({ record: { builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] } as never, rows: { input: false, table: 'other' } }))).toBe(false);
+    // a module is judged by where its columns landed
+    expect(choseRows(taking({ rows: { input: false, table: 'other' } }))).toBe(false);
+    expect(choseRows(taking({ rows: { input: false, table: 'other' } }), [column('m', 'cells')])).toBe(true);
+    expect(choseRows(taking({ rows: { input: false, table: 'other' } }), [column('m', 'other')])).toBe(false);
+  });
+  it('an agent may choose them only for an analysis an agent declared', () => {
+    const w = world([]);
+    const run = (declarer: AnalysisDeclarer | 'this act', actor: 'agent' | 'user' = 'agent') =>
+      refusal(decideTaking(w, taking({ analysisId: 'd', actor, declarer, declares: declarer === 'this act', record: formula('d'), rows: { input: false, table: 'other' } }), []));
+    expect(run({ by: 'definition' })).toBe(
+      'analysis "d" was not declared by an agent\'s act (the dashboard\'s definition declares it): an agent runs that analysis as declared, or not at all — it named table "other", and the analysis lands its names on table "cells"',
+    );
+    expect(run({ by: 'host' })).toContain('(the host registered it)');
+    expect(run(PERSON)).toContain("(a user's act declared it (commit s1))");
+    expect(run(AGENT)).toBeUndefined();
+    expect(run('this act')).toBeUndefined();
+    expect(run({ by: 'definition' }, 'user')).toBeUndefined();
+    expect(refusal(decideTaking(w, taking({ analysisId: 'd', declarer: undefined, declares: false, rows: { input: true, table: undefined } }), []))).toContain(
+      '(this session does not know who declared it): an agent runs that analysis as declared, or not at all — it handed the run its own rows',
+    );
+  });
+});
+
+describe('held and reserved', () => {
+  const decls: DeclarationInForce[] = [
+    { id: 'p', record: formula('score'), declarer: PERSON },
+    { id: 'g', record: formula('risk'), declarer: AGENT },
+    { id: 'd', record: formula('dbl'), declarer: { by: 'definition' } },
+  ];
+  it('a name is held where it landed, and reserved only by a declaration no agent made', () => {
+    const w = world(decls, { cells: { score: 'p', risk: 'g' } });
+    expect(holdersOf(w, column('score'))).toEqual([
+      { by: 'analysis', analysisId: 'p', declarer: PERSON, landed: true },
+      { by: 'analysis', analysisId: 'p', declarer: PERSON, landed: false },
+    ]);
+    // an agent's declaration reserves nothing: only its landing holds
+    expect(holdersOf(w, column('risk'))).toEqual([{ by: 'analysis', analysisId: 'g', declarer: AGENT, landed: true }]);
+    expect(holdersOf(w, column('dbl'))).toEqual([{ by: 'analysis', analysisId: 'd', declarer: { by: 'definition' }, landed: false }]);
+    // on another table, nothing
+    expect(holdersOf(w, column('score', 'other'))).toEqual([]);
+  });
+  it('reserved blocks an agent; only held is superseded', () => {
+    const w = world(decls, { cells: { risk: 'g' } });
+    expect(refusal(decideTaking(w, taking(), [column('dbl')]))).toContain('which analysis "d" is declared to write');
+    expect(decideTaking(w, taking({ actor: 'user' }), [column('dbl')])).toEqual({ supersedes: [] });
+    expect(decideTaking(w, taking({ actor: 'user' }), [column('risk')])).toEqual({ supersedes: [{ ...column('risk'), heldBy: 'g' }] });
+    expect(decideTaking(w, taking(), [column('risk')])).toEqual({ supersedes: [{ ...column('risk'), heldBy: 'g' }] });
+    // the analysis that holds it re-lands it: nothing superseded
+    expect(decideTaking(w, taking({ analysisId: 'g', declarer: AGENT, declares: false }), [column('risk')])).toEqual({ supersedes: [] });
+  });
+  it('a name that reads like a held or a reserved one is refused to an agent, naming it and its holder', () => {
+    const w = world(decls, { cells: { score: 'p' } });
+    expect(refusal(decideTaking(w, taking(), [column('Score')]))).toBe(
+      'analysis "x" would bring column "Score" on table "cells", which reads like column "score" on table "cells", which analysis "p" holds, which a user\'s act declared (commit s1) — a reader cannot tell the two apart; choose a name that reads differently',
+    );
+    expect(refusal(decideTaking(w, taking(), [column('DBL')]))).toContain('which reads like column "dbl" on table "cells", which analysis "d" is declared to write');
+    // its own record's names are judged before it runs, with nothing landed yet
+    expect(refusal(decideTaking(w, taking({ record: formula('ＳＣＯＲＥ') }), []))).toContain('reads like column "score"');
+    expect(refusal(decideTaking(w, taking({ record: formula('s​core') }), []))).toContain('holds the character U+200B');
+    // on another table it is another name
+    expect(decideTaking(w, taking(), [column('Score', 'other')])).toEqual({ supersedes: [] });
+    // and a person is never refused for it
+    expect(decideTaking(w, taking({ actor: 'user' }), [column('Score')])).toEqual({ supersedes: [] });
+  });
+});
+
+describe('the source law', () => {
+  it('refuses every actor the table\'s own name, and an agent a name that reads like one', () => {
+    expect(judgeSource('a', column('region'), 'region', ['region'], false)).toBe(
+      'analysis "a" would write column "region" over the declared source column "region" of table "cells" — a computed column may not take a source column\'s name',
+    );
+    expect(judgeSource('a', column('Region'), undefined, ['region'], false)).toBeUndefined();
+    expect(judgeSource('a', column('Region'), undefined, ['region'], true)).toBe(
+      'analysis "a" would bring column "Region" on table "cells", which reads like the source column "region" of table "cells" — a reader cannot tell the two apart; choose a name that reads differently',
+    );
+    expect(judgeSource('a', { kind: 'table', name: 'Cells', table: 'Cells' }, undefined, ['cells'], true)).toContain('reads like the source table "cells"');
+    expect(judgeSource('a', column('fresh'), undefined, ['region'], true)).toBeUndefined();
+  });
+});
+
+describe('the ledger holds a name from its commit on', () => {
+  it('a name a committed act is still writing is held; released once, it is not', () => {
+    const ledger = new NameLedger();
+    const w = world([{ id: 'p', record: undefined, declarer: PERSON }], {}, ledger);
+    const release = ledger.landing('p', [column('score'), column('score')]);
+    const again = ledger.landing('p', [column('score')]);
+    const other = ledger.landing('q', [{ kind: 'table', name: 't', table: 't' }]);
+    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
+    expect(w.held('table', 'ignored').get('t')).toEqual(['q']);
+    expect(refusal(decideTaking(w, taking(), [column('score')]))).toContain('which analysis "p" holds');
+    release();
+    release();
+    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
+    again();
+    other();
+    expect(w.held('column', 'cells').size).toBe(0);
+    expect(w.held('table', 'x').size).toBe(0);
+  });
+  it('a name with a character that joined keys once is its own key', () => {
+    const ledger = new NameLedger();
+    ledger.landing('p', [column('a\u0000b', 'c')]);
+    expect(ledger.held('column', 'a', new Map()).size).toBe(0);
+    expect(ledger.held('column', 'c', new Map([['z', 'q']]))).toEqual(new Map([['z', ['q']], ['a\u0000b', ['p']]]));
+  });
+});
+
+describe('what bounds an agent\'s declaration', () => {
+  it('the whole record, in bytes as JSON', () => {
+    const pairs = (n: number) => ({ builtin: 'keyedColumn', name: 'k', table: 'cells', values: Array.from({ length: n }, (_, i) => [`k${String(i)}`, i]) }) as never;
+    expect(declarationSizeRefusal('k', pairs(10))).toBeUndefined();
+    expect(declarationSizeRefusal('k', pairs(300_000))).toMatch(/^analysis "k": an agent's declaration is at most 65536 bytes as JSON, and this one is \d+ — every run of it carries it again; declare less$/);
+    expect(AGENT_DECLARATION_MAX_BYTES).toBe(65_536);
+    // counted in UTF-8: a name of 4-byte characters counts 4 each
+    const wide = { builtin: 'formula', expression: 'a', name: '😀'.repeat(16_400) } as never;
+    expect(declarationSizeRefusal('w', wide)).toContain('and this one is 656');
+    expect(declarationSizeRefusal('w', { builtin: 'formula', expression: 'a', name: 'é'.repeat(33_000) } as never)).toContain('and this one is 660');
+  });
+  it('a keyed column brings at most one pair per row', () => {
+    const keyed = { builtin: 'keyedColumn', name: 'k', table: 'cells', values: [['a', 1], ['b', 2]] } as never;
+    expect(pairsRefusal('k', keyed, 2)).toBeUndefined();
+    expect(pairsRefusal('k', keyed, 1)).toBe('analysis "k": a keyed column has at most one value per row, and table "cells" has 1 row — this one brings 2 pairs');
+    expect(pairsRefusal('k', keyed, 0)).toContain('has 0 rows');
+    expect(pairsRefusal('k', formula('f'), 0)).toBeUndefined();
+  });
+});

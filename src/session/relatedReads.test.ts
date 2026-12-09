@@ -124,7 +124,7 @@ describe('a caller that brings its own rows still reads the tables the def decla
     const s = sessionOn(joined({ pull: pullAnalysis({ id: 'pull', weight: 'weight' }) }));
     const rows = await s.viewQuery({ columns: ['id'], limit: 20 });
     const input = rows.ok ? rows.rows : [];
-    const out = await s.declareAnalysis('pull', { input });
+    const out = await s.declareAnalysis('pull', { input, cause });
     expect(out.gap).toBeUndefined();
     expect(out.materialized).toEqual(['pull']);
     expect(await pullOn(s)).toEqual([5, 6, 1]); // the same answer, not three zeroes
@@ -133,7 +133,7 @@ describe('a caller that brings its own rows still reads the tables the def decla
   it('a backend that refuses a related table stops the act, even when the rows were brought in', async () => {
     const s = sessionOn(joined({ pull: pullAnalysis({ id: 'pull', weight: 'weight' }) }));
     providerOf(s, 'edges').evaluate = async () => reject('memory', 'evaluate', 'no-backend-connection', 'the edge store is offline');
-    const out = await s.declareAnalysis('pull', { input: [{ id: 'flu' }] });
+    const out = await s.declareAnalysis('pull', { input: [{ id: 'flu' }], cause });
     expect(out.commit).toBeUndefined();
     expect(out.gap).toMatchObject({ code: 'needs-backend-data', op: 'declareAnalysis', target: 'pull' });
     expect(out.gap!.detail).toBe('related table "edges": the edge store is offline');
