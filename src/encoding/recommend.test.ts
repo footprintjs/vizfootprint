@@ -28,9 +28,20 @@ const ABSENCE = { field: 'report_state', states: ['present', 'unavailable', 'unk
 const facet = (over: Partial<ColumnFacet> & { readonly field: string }): ColumnFacet => ({ type: 'string', ...over });
 
 describe('the policy is data', () => {
-  it('is seven rules, each with an id, a place and a sentence a person can read', () => {
-    expect(RANKING_POLICY.map((rule) => rule.id)).toEqual(['one-value-last', 'date-on-an-axis', 'measure-on-a-magnitude', 'named-for-the-channel', 'an-order-on-an-axis', 'dimension-on-a-category', 'an-identifier-last']);
-    expect(RANKING_POLICY.filter((rule) => rule.place === 'last').map((rule) => rule.id)).toEqual(['one-value-last', 'an-identifier-last']);
+  it('is nine rules, each with an id, a place and a sentence a person can read', () => {
+    expect(RANKING_POLICY.map((rule) => rule.id)).toEqual([
+      'one-value-last',
+      'nearly-all-different-last',
+      'a-note-last',
+      'date-on-an-axis',
+      'measure-on-a-magnitude',
+      'named-for-the-channel',
+      'an-order-on-an-axis',
+      'dimension-on-a-category',
+      'an-identifier-last',
+    ]);
+    expect(RANKING_POLICY.filter((rule) => rule.place === 'last').map((rule) => rule.id)).toEqual(['an-identifier-last']);
+    expect(RANKING_POLICY.filter((rule) => rule.place === 'end').map((rule) => rule.id)).toEqual(['one-value-last', 'nearly-all-different-last', 'a-note-last']);
     for (const rule of RANKING_POLICY) expect(rule.because).toContain('{column}');
   });
 
@@ -75,7 +86,7 @@ describe('the policy is data', () => {
 
   it('demotes an identifier below the columns no rule named, wherever one is allowed at all', () => {
     const placed = placeIn(facet({ field: 'jurisdiction', role: 'identifier' }), 'color');
-    expect(placed).toMatchObject({ rule: 'an-identifier-last', rank: 7 });
+    expect(placed).toMatchObject({ rule: 'an-identifier-last', rank: 9 });
     expect(placed.reason).toContain('one mark per row is a list rather than a chart');
   });
 

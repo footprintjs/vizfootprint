@@ -117,8 +117,10 @@ describe('the cells, drawn', () => {
   it('an AXIS says what it is bound to, and re-encoding it moves the marks and the caption together', async () => {
     const desk = mount(assembleDef(salesDraft()));
     await desk.view.refresh();
-    // the axis label says what the channel is bound to, and carries the affordance to change it
-    const axis = [...document.querySelectorAll('[role="button"]')].find((el) => el.textContent?.startsWith('region'))!;
+    // the axis label says what the channel is bound to, in the words declared for that column ("the region"), and
+    // carries the affordance to change it
+    const axis = [...document.querySelectorAll('[role="button"]')].find((el) => el.textContent?.startsWith('the region'))!;
+    expect(axis).toBeDefined();
     fireEvent.click(axis);
     fireEvent.click(await screen.findByRole('button', { name: /report_state/ }));
     await waitFor(() => {

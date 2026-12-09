@@ -6,6 +6,7 @@
  * fit; it never sees the refused ones.
  */
 import type { ColumnFacet } from '../data/types.js';
+import { requirementFor } from './requirements.js';
 import { refuses, validateBindings } from './validate.js';
 import type { Bindings, EncodingPorts, EncodingRules, EncodingSurface, Fit } from './types.js';
 
@@ -37,7 +38,9 @@ export function fitsFor(input: FitsInput): Readonly<Record<string, readonly Fit[
       return refuses(problems) ? { field: facet.field, ok: false, because: first!.explained ?? first!.sentence } : { field: facet.field, ok: true };
     });
     const ok = judged.filter((f) => f.ok);
-    const ranked = input.ports?.recommender !== undefined ? input.ports.recommender.rank(channel, ok, input.facets) : ok;
+    const requirement = requirementFor(input.view.chartKind, channel, input.rules?.channels);
+    const context = { chartKind: input.view.chartKind, ...(requirement === undefined ? {} : { requirement }) };
+    const ranked = input.ports?.recommender !== undefined ? input.ports.recommender.rank(channel, ok, input.facets, context) : ok;
     out[channel] = [...ranked, ...judged.filter((f) => !f.ok)];
   }
   return out;

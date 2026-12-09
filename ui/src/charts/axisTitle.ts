@@ -1,0 +1,29 @@
+/**
+ * THE WORDS A BUILT-IN CHART TITLES A CHANNEL WITH: the column's declared label
+ * and unit, "label (unit)", read off the column projection the chart is handed
+ * (`ColumnView`, carried from the facet the library built). The title's rule is
+ * the library's (`columnTitle`, which keeps an invisible label out); this only
+ * finds the column.
+ *
+ * A caller's own words (`xLabel`, `label`) still win: the caller chose them.
+ * With nothing declared the title is the field, exactly as before, and
+ * `declared` is false so the chart draws its axis title as it always did.
+ */
+import { columnTitle, titleIsDeclared } from 'vizfootprint/def';
+import type { ColumnView } from '../adapter/types.js';
+
+export interface AxisTitle {
+  /** The words to print. */
+  readonly text: string;
+  /** True when they carry a declared label or unit — the case in which a long title is cut to its axis. */
+  readonly declared: boolean;
+}
+
+/** The title for `field`: the caller's words when given, else the declared label and unit off `columns`, else the field. */
+export function axisTitleOf(field: string, columns: readonly ColumnView[] | undefined, given?: string): AxisTitle {
+  if (given !== undefined) return { text: given, declared: false };
+  const column = columns?.find((c) => c.field === field);
+  if (column === undefined) return { text: field, declared: false };
+  const titled = { field, ...(column.label === undefined ? {} : { label: column.label }), ...(column.unit === undefined ? {} : { unit: column.unit }) };
+  return { text: columnTitle(titled), declared: titleIsDeclared(titled) };
+}

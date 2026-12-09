@@ -189,7 +189,7 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
  * `sample` and `distinct` keep their own rule (a `NaN` is listed and counted),
  * unchanged.
  */
-function holdsValue(value: unknown): boolean {
+export function holdsValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'number') return !Number.isNaN(value);
   if (value instanceof Date) return !Number.isNaN(value.getTime());
@@ -202,7 +202,7 @@ function holdsValue(value: unknown): boolean {
  * the memory engine's own homogeneous-rows rule, so the description names the
  * columns the built table would have.
  */
-function readInput(input: string | readonly Row[], options: DescribeTableOptions): { rows: readonly Row[]; names: readonly string[] } {
+export function readInput(input: string | readonly Row[], options: Pick<DescribeTableOptions, 'delimiter'>): { rows: readonly Row[]; names: readonly string[] } {
   if (typeof input !== 'string') {
     return { rows: input, names: input.length > 0 ? Object.keys(input[0]!) : [] };
   }
