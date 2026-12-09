@@ -15,4 +15,6 @@ pointEmission('region', 'East');
 
 The [index](index.ts) lists the primitives exposed by the package. For a complete chart, see the [chart guide](../charts/README.md).
 
-[Brush geometry](brushAxis.tsx) places a single-axis drag in SVG coordinates and draws its band across the other axis. The scatter and the public horizontal brush use the same pointer completion rules.
+[Brush geometry](brushAxis.tsx) places a single-axis drag in SVG coordinates and draws its band across the other axis, or a box across both. The scatter and the public horizontal brush use the same pointer completion rules.
+
+[The range in force](rangeInForce.ts) reads a chart's own clause onto its scales: `spanOnAxis` turns two bounds into the band's two edges (the scale's images of the bounds, cut at the plot's edge and marked `continues` when the range goes on past it), and `inForceOn` picks the axis an interval's field is drawn on, or both for a cell. A range it cannot draw comes back as a sentence for the chart's accessible name. Hand the result to `useHorizontalBrush` as `held` and the brush keeps a drag only while it lasts.

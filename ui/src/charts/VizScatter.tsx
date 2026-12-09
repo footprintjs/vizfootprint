@@ -46,7 +46,8 @@ import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
-import { BrushBand } from '../primitives/brushAxis.js';
+import { BrushBand, BrushBox } from '../primitives/brushAxis.js';
+import { inForceOn } from '../primitives/rangeInForce.js';
 import { useAxisBrush } from '../primitives/brush.js';
 import { useBrightPredicate, dimClass } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
@@ -299,10 +300,19 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // held at an edge of the plot (`pointerValue`, the one owner of that rule)
   const axis = props.brushAxis ?? 'x';
   const vertical = axis === 'y';
+  // THE RANGE IN FORCE: this view's own clause (`selection`, under its own address), read onto the scales it
+  // draws (`inForceOn`, the one owner) — a band on x, a band on y, or a box for a cell on both fields. The
+  // band is a reading of the record at every render, so an act from anywhere is drawn, and a drag is drawn
+  // only while it lasts.
+  const inForce = inForceOn(selection, {
+    x: { scale: x, kind: xKind, field: xField, label: xLabel },
+    y: { scale: y, kind: yKind, field: yField, label: yLabel },
+  });
   const { svgRef, range, handlers } = useAxisBrush({
     axis, min: vertical ? pad.t : pad.l, max: vertical ? height - pad.b : width - pad.r, extent: vertical ? height : width,
     field: vertical ? yField : xField,
     snap: (lo, hi) => vertical ? [pointerValue(y, hi), pointerValue(y, lo)] : [pointerValue(x, lo), pointerValue(x, hi)],
+    held: (vertical ? inForce.y : inForce.x) ?? null,
     onEmit,
   });
 
@@ -453,7 +463,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={labels ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -490,9 +500,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
             x={caption.x} y={caption.y} textLength={caption.width} lengthAdjust="spacingAndGlyphs"
             style={{ pointerEvents: 'none' }} aria-hidden="true">{text}</text>
         ))}
-        {/* brush */}
-        <BrushBand axis={axis} range={range} crossStart={vertical ? pad.l : pad.t}
-          crossSpan={vertical ? width - pad.r - pad.l : height - pad.t - pad.b} />
+        {/* the brush: a drag while it lasts, else the range in force — a band on x, a band on y, or a box */}
+        {range !== null ? <BrushBand axis={axis} range={range} crossStart={vertical ? pad.l : pad.t} crossSpan={vertical ? width - pad.r - pad.l : height - pad.t - pad.b} />
+          : inForce.x !== undefined && inForce.y !== undefined ? <BrushBox x={inForce.x} y={inForce.y} held />
+          : inForce.x !== undefined ? <BrushBand axis="x" range={inForce.x} crossStart={pad.t} crossSpan={height - pad.t - pad.b} held />
+          : inForce.y !== undefined ? <BrushBand axis="y" range={inForce.y} crossStart={pad.l} crossSpan={width - pad.r - pad.l} held /> : null}
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
         {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}

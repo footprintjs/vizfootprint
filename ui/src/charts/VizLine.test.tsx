@@ -1029,7 +1029,7 @@ describe('VizLine — a run over NUMBERS emits numbers: the numeric brush', () =
     expect(onEmit.mock.calls[0]![0].encoding.kind).toBe('match');
   });
 
-  it('BYTE IDENTITY, THE DATE ARM: a run of dates handed its OWN live interval draws exactly the markup it draws with none — the read-back is the numeric arm’s alone', () => {
+  it('THE DATE ARM: a run of dates handed its OWN live interval outlines no point — the outline is the numeric arm’s alone — and draws only the range in force beside the markup it draws with none', () => {
     const dated = [
       { date: '2026-04-01', value: 1 },
       { date: '2026-04-08', value: 2 },
@@ -1040,6 +1040,9 @@ describe('VizLine — a run over NUMBERS emits numbers: the numeric brush', () =
     cleanup();
     const own = selectionForView([{ viewId: 'line', field: 'date', kind: 'interval', value: ['2026-04-01', '2026-04-08'] }], 'line');
     const withIt = render(<VizLine viewId="line" data={dated} width={520} selection={own} onEmit={vi.fn()} />);
+    const band = withIt.container.querySelector('rect.vzf-brush[data-brush="in-force"]')!;
+    expect(band).not.toBeNull();
+    band.remove();
     expect(withIt.container.innerHTML).toBe(withoutSelection);
   });
 

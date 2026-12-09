@@ -161,6 +161,8 @@ import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
+import { BrushBand } from '../primitives/brushAxis.js';
+import { inForceOn, type InForce } from '../primitives/rangeInForce.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
 import { selfSelectedInterval } from '../contract/selection.js';
@@ -888,7 +890,17 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // (`numericSpan`), and on a run of dates snap-to-data = the nearest DISTINCT
   // data date per endpoint, so the emitted bounds are actual column values (or
   // nothing). One `snap` slot, the kind picks the arm.
+  // THE RANGE IN FORCE on a run: the view's own interval on its x field (`inForceOn`, the one owner), placed
+  // as the points are — a date by its epoch, a number as itself — and said as the ticks say it. Read at every
+  // render, so an act from anywhere is drawn and a drag is drawn only while it lasts. A BAND holds a match, not
+  // a range: its outlined slots are its reading, and a drag over it is drawn only while it lasts.
+  const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
+    scale: x, kind: xKind, field: dateField, label: xLabel,
+    read: (b) => (kind === 'numbers' ? (typeof b === 'number' && Number.isFinite(b) ? b : null) : typeof b === 'string' ? epochOf(b) : null),
+    format: (b) => (kind === 'dates' && typeof b === 'string' ? formatDate(b) : String(b)),
+  } });
   const { svgRef, brush, handlers } = useHorizontalBrush({
+    held: inForce.x ?? null,
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
     plotLeft: pad.l,
     plotRight: width - pad.r,
@@ -1193,7 +1205,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         className={`vzf-chart vzf-line${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role={seriesField === undefined || !onEmit ? 'img' : 'group'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...handlers}
       >
@@ -1232,7 +1244,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
           seriesColor={seriesColor} actions={inlineActions} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
-        <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
+        {brush !== null ? <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
+          : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={height - top - pad.b} held />}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
         {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}

@@ -58,6 +58,8 @@ import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
+import { BrushBand } from '../primitives/brushAxis.js';
+import { inForceOn } from '../primitives/rangeInForce.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -268,9 +270,15 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     onEmit?.({ rawValue: [g.x0, g.x1] as unknown as [number, number], encoding: { kind: 'interval', field } });
   };
 
+  // THE RANGE IN FORCE, drawn from the view's own clause at every render (`inForceOn`, the one owner): an
+  // act from anywhere is drawn, a cleared or stepped-back one is not, and a drag is drawn only while it lasts.
+  // A bucket edge is a number or an ISO date; it is placed as the bins are (`edgePos`) and said as the ticks say it.
+  const inForce = inForceOn(selection, { x: { scale: x, kind: xKind, field, label, read: (b) => (typeof b === 'number' || typeof b === 'string' ? edgePos(b) : null), format: (b) => (typeof b === 'number' || typeof b === 'string' ? edgeLabel(b) : String(b)) } });
+
   // ONE gesture surface — the shared brush primitive; its sub-4px tap arm IS
   // the bar click (no competing per-bar click handlers, no double emissions)
   const { svgRef, brush, handlers } = useHorizontalBrush({
+    held: inForce.x ?? null,
     plotLeft: PAD.l,
     plotRight: width - PAD.r,
     width,
@@ -342,7 +350,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -415,8 +423,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
             </text>
           </g>
         ))}
-        {/* brush */}
-        <BrushOverlay brush={brush} y={top} height={plot} />
+        {/* the brush: a drag while it lasts, else the range in force */}
+        {brush !== null ? <BrushOverlay brush={brush} y={top} height={plot} /> : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={plot} held />}
         {/* the interactive x axis label — the re-encode affordance */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack

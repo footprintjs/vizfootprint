@@ -1090,6 +1090,12 @@
   stroke: var(--vzf-brand);
   stroke-width: 1;
 }
+/* a range in force that goes on past the plot: its cut end is dashed */
+:where(.vzf) .vzf-brush-cut {
+  stroke: var(--vzf-brand);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
 :where(.vzf) .vzf-barrect {
   transition: opacity 0.15s ease;
 }
