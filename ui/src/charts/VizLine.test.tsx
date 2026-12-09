@@ -29,6 +29,7 @@ import { noSlotValuesNote, ambiguousSlotNote } from '../primitives/slotValues.js
 import { selectionForView, clausePredicate } from '../contract/selection.js';
 import type { ColumnView } from '../adapter/types.js';
 import { withoutBrushEdges } from '../primitives/brushEdges.coverage.helpers.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(cleanup);
 
@@ -855,7 +856,7 @@ describe('VizLine — a band is a range too: the band brush (law 13)', () => {
     // which names no point to outline (`markClass` is a band's, and a run reads nothing from the prop)
     const selection = selectionForView([{ viewId: 'line', field: 'date', kind: 'match', value: { values: ['2026-04-01'] } }], 'line');
     const withIt = render(<VizLine viewId="line" data={dated} width={520} selection={selection} onEmit={vi.fn()} />);
-    expect(withIt.container.innerHTML).toBe(withoutSelection);
+    expect(idNames(withIt.container.innerHTML)).toBe(idNames(withoutSelection));
   });
 });
 

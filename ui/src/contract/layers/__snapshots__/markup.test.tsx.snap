@@ -32,7 +32,7 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a split line with its default legend' 1`] = `"88dfd24126a5143f825bb441523bd5590023f1e83e9e4c8256cac3522b2ece55 · 243 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a badge' 1`] = `"839debdf5320668a519ca7c1fc3a81a646e32ebb8495c57f96f8bfa34e52a14b · 3923 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a badge' 1`] = `"b577bc2f37a834b8764a256d580b7f940b2a092a9626ef215c1abef43466b210 · 3921 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'a stack with a warning as a list' 1`] = `"e330bed14d6b31400f3b3fe1dea1c824d93c24d80b756c6e29cb37ddf257f3cf · 3657 bytes"`;
 
@@ -104,7 +104,7 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a declared y' 1`] = `"2ba3d55d9ee86429dbec5818229b12d795b2f4266215409923a854d40f90a10a · 4031 bytes"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a badge' 1`] = `"038718ee6bc32f06712884bdfa0c9d5d26334fb4a2d2e9cb363283a05e9d3c3a · 3953 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a badge' 1`] = `"192185216948429f77bd455bc62a8edd4f14e262f7371b088d4c2da3db1299a1 · 3953 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'scatter alone, a warning as a list' 1`] = `"e54675b052d8428afd327765a82e135efb6a5b95c6818fa25a815c74809358ec · 3665 bytes"`;
 

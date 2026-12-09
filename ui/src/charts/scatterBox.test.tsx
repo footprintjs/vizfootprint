@@ -20,6 +20,7 @@ import { emptySelection, layeredRenderer, scatterRenderer, selectionForView, REN
 import type { RenderSelection } from '../contract/index.js';
 import { polyfillPointerEvent } from '../contract/pointerEvent.coverage.helpers.js';
 import { VizScatter } from './VizScatter.js';
+import { idNames } from '../primitives/idNames.js';
 
 polyfillPointerEvent();
 afterEach(cleanup);
@@ -144,7 +145,7 @@ describe('the default is today’s brush, byte for byte', () => {
     };
     const today = byMode(undefined);
     const now = byMode(mode);
-    expect(now.html).toBe(today.html);
+    expect(idNames(now.html)).toBe(idNames(today.html));
     expect(JSON.stringify(now.emitted)).toBe(JSON.stringify(today.emitted));
     expect(now.emitted).toHaveLength(1);
     expect(now.emitted[0]!.encoding).toEqual({ kind: 'interval', field: 'x' });

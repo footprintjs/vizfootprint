@@ -35,6 +35,7 @@ import { barRenderer, boxPlotRenderer, heatmapRenderer, histogramRenderer, layer
 import { bindRenderer } from './bind.js';
 import { emptySelection } from './selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderLayer, type RenderRow, type RenderState, type ResolvedChannel, type TitledColumn } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(() => {
   cleanup();
@@ -191,7 +192,7 @@ describe('absent means absent (rule 3)', () => {
     const withLabels = el.innerHTML;
     const plain = document.createElement('div');
     kind.renderer().mount(plain, HANDSHAKE).update({ rows: kind.rows('mass', 'len'), encodings: kind.encodings('mass', 'len'), selection: emptySelection('v'), hover: null, theme: {}, size: SIZE });
-    expect(withLabels).toBe(plain.innerHTML);
+    expect(idNames(withLabels)).toBe(idNames(plain.innerHTML));
   });
 });
 

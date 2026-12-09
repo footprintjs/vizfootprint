@@ -1,3 +1,4 @@
+import { idNames } from '../../../primitives/idNames.js';
 import { countWords } from '../laws.js';
 import type { Observation, Phase } from './observe.js';
 import type { Preflight } from './preflight.js';
@@ -127,7 +128,8 @@ function lifecycle(run: CaseRun): Verdict {
   return onScreen(run, (seen) => {
     const { record, markup } = seen;
     const failed: string[] = record.outside.map((write) => `it wrote ${write}, outside its <g>`);
-    if (markup !== undefined && markup[0] !== markup[1]) failed.push('an update to the next rows drew other markup than a fresh mount of them — redraw from the draw update is handed');
+    // an id is a name: a layer that takes ids per instance (React's `useId`) names them otherwise in a fresh mount
+    if (markup !== undefined && idNames(markup[0]) !== idNames(markup[1])) failed.push('an update to the next rows drew other markup than a fresh mount of them — redraw from the draw update is handed');
     const left = record.g!.childNodes.length;
     if (left > 0) failed.push(`unmount left ${countWords(left, 'one node', 'nodes')} in its <g>`);
     for (const listener of listenersLeft(record)) failed.push(`unmount left ${listener}`);

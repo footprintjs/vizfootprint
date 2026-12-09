@@ -31,9 +31,13 @@
  * markup is fingerprinted with them removed (`withoutBrushEdges`), so these pins still prove the rest; and
  * a root that holds those controls is a `group`, not an `img` (an image's children are presentational), so the scatter's and the line's fingerprints were taken again; with that one attribute put back to `img` they are the earlier ones.
  * The brush's own markup is pinned in `../../primitives/brushKeys.test.tsx`.
+ * An id is fingerprinted as a name (`idNames`): the warning badge names its list with React's `useId`, whose
+ * value is a count of every `useId` mounted before it, so the two badge pins were taken again with the
+ * name written `id-1`; with the name they held put back (`:ri:` and `:r1d:`) they are the earlier pins.
  */
 import { createHash } from 'node:crypto';
 import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
+import { idNames } from '../../primitives/idNames.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from '../../adapter/sessionView.js';
@@ -209,7 +213,7 @@ describe('the markup each door draws (fingerprints captured on main before the l
   it.each([...PLAIN, ...ALONE, ...STACKS, ...REFUSED].map(([name, drawn, holds]) => ({ name, drawn, holds })))('$name', ({ drawn, holds }) => {
     const { html } = drawn();
     if (holds !== undefined) expect(html).toContain(holds);
-    expect(fingerprint(html)).toMatchSnapshot();
+    expect(fingerprint(idNames(html))).toMatchSnapshot();
   });
 
   it.each(HELLOS.map(([name, drawn]) => ({ name, drawn })))('$name', ({ drawn }) => {
