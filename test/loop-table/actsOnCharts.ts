@@ -9,6 +9,7 @@ import { arrangementToLayoutValue, sheetLayoutViewId } from '../../ui/src/sheet/
 import { agentDrag, bar, dispatch, dragSizes, linked, need, onChart, openNetwork, pickSouth, said, twoSteps } from './hand.js';
 import type { Performance } from './measure.js';
 import { settle } from './screen.js';
+import { WINDOW_SETTLE_MS } from '../../ui/src/charts/window/index.js';
 import { DEFINITION, TABLE, openWorld } from './world.js';
 
 /** Where a drag of 20 to 40 on `sizes` is said: the chip of the selection it made. */
@@ -18,6 +19,10 @@ const DRAG_SHOWS = { 'selection chips': ['"sizes"', '[20,40]'] };
 let dragged: unknown = null;
 
 const scatter = (el: HTMLElement): Element => need(el.querySelector('svg.vzf-scatter'), 'scatter');
+
+/** The window one `+` leaves on `sizes`: the middle half of each axis's whole range. */
+const ZOOMED = { x: [12.175, 24.825], y: [4.45, 5.55] } as const;
+const ZOOMED_X = JSON.stringify(ZOOMED.x);
 
 export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   // ── picking marks ──
@@ -120,20 +125,20 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'price', range: dragged, intent: why }),
   },
   'zoom-pan': {
-    // a PERSON's zoom: the gesture a chart would take one by, a wheel over the plot (a drag is the brush's).
-    // No chart has a zoom gesture in this version — a window is set by a host or an agent, and the chart's reset only
-    // shows the whole range again — so the person's cells stay `no` until a gesture exists.
+    // a PERSON's zoom, by the keys: `+` on the plot's keyboard control halves the span about the middle of the plot.
+    // The chart draws it at once and records ONE act when the keys rest (`WINDOW_SETTLE_MS`), through `navigate`.
     person: async (_w, s) => {
-      const zoom = await onChart(s, 'sizes', (el) => {
-        const plot = need(el.querySelector('svg'), 'chart sizes');
-        fireEvent.wheel(plot, { deltaY: -120, clientX: 100, clientY: 100 });
+      await onChart(s, 'sizes', (el) => {
+        fireEvent.keyDown(need(el.querySelector('.vzf-window-keys'), 'the window\'s keyboard control'), { key: '+' });
       });
-      return `the chart has no zoom gesture: a wheel over it ${zoom.emissions.length === 0 ? 'emits nothing' : said(zoom)} and ${zoom.moved ? 'changes it' : 'changes nothing'}`;
+      await new Promise((resolve) => setTimeout(resolve, WINDOW_SETTLE_MS + 20));
+      await s.idle();
     },
     givesReason: true,
-    tells: ['[10,20]'],
-    holds: ['[10,20]'],
-    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', window: { x: [10, 20] }, intent: why }),
+    tells: [ZOOMED_X],
+    holds: [ZOOMED_X],
+    shows: { 'chart sizes': [] },
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', window: ZOOMED, intent: why }),
   },
   'zoom-pan-host': {
     person: async (w) => void (await w.store.navigate('sizes', { x: [10, 20] })),

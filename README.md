@@ -51,7 +51,7 @@ flowchart LR
 | Stage | Works today | Does not work yet |
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
-| Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom is recorded, but not yet made by hand. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
+| Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
 | Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
@@ -280,7 +280,7 @@ Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/s
 These are gaps between the idea above and the code today.
 
 - **A phrase in a story is not a link.** In the studio's story view, the citations of a passage are listed in a strip under the charts. Pressing a citation that the story can place moves the charts to the cited moment. Pointing at a phrase in the text does nothing.
-- **A chart cannot be zoomed by hand.** A view's window, the range of x and y it shows, is recorded (`navigate` with `window`) and drawn by `VizLine` and `VizScatter`, with a reset on the chart. An agent or a host sets it; no wheel or drag sets one yet. A `navigate` with no window is accepted and adds no commit.
+- **A line over dates cannot be zoomed by hand.** A view's window, the range of x and y it shows, is recorded (`navigate` with `window`) and drawn by `VizLine` and `VizScatter`, with a reset on the chart. A person zooms a scatter and a line over a run of numbers (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, a double-click, keys), one recorded act per gesture. On a line over dates an agent or a host sets the window. No other chart has one. A `navigate` with no window is accepted and adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
 - **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. [Table host wiring](ui/src/contract/arrangement/README.md)
 - **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
