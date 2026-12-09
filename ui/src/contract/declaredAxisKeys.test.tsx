@@ -48,6 +48,7 @@ import { viewFrameFor, type ViewFrameRequest } from '../adapter/frame.js';
 import { scatterRenderer } from './renderers.js';
 import { emptySelection } from './selection.js';
 import { RENDERER_PROTOCOL_VERSION, type RenderRow } from './types.js';
+import { idNames } from '../primitives/idNames.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -99,8 +100,8 @@ const PLAIN_ENTRY = { transform: 'linear' } as const;
 
 /** The entry reached the picture (it is on the folded span, not the baseline), and its word changed nothing more. */
 function survives(el: HTMLElement, own: HTMLElement, entry: HTMLElement): void {
-  expect(el.innerHTML).not.toBe(own.innerHTML);
-  expect(el.innerHTML).toBe(entry.innerHTML);
+  expect(idNames(el.innerHTML)).not.toBe(idNames(own.innerHTML));
+  expect(idNames(el.innerHTML)).toBe(idNames(entry.innerHTML));
 }
 
 /** One case per key: how it is declared, and what the picture must then show. */
@@ -114,7 +115,7 @@ const CASES: Readonly<Record<string, { readonly declare: unknown; readonly shows
     shows: (el, own) => {
       expect(yTicks(el)[0]).toBe('0');
       // the baseline's padded axis starts at zero too, so the tick alone proves nothing: this must be another picture
-      expect(el.innerHTML).not.toBe(own.innerHTML);
+      expect(idNames(el.innerHTML)).not.toBe(idNames(own.innerHTML));
       // the lowest point stands above the floor of an axis that starts at zero; on the folded span it stands on it
       const low = (root: HTMLElement): number => Math.max(...[...root.querySelectorAll('circle.vzf-dot')].map((c) => Number(c.getAttribute('cy'))));
       const floor = (root: HTMLElement): number => Math.max(...[...root.querySelectorAll('[data-axis-orient="left"] line')].flatMap((l) => [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))]));
@@ -201,7 +202,7 @@ describe('every axis key a plain view may declare reaches the picture', () => {
   it('declaring nothing, or an empty entry, is the chart on its own extent; any key puts the axis on the folded span', async () => {
     const own = (await drawn(undefined)).innerHTML;
     document.body.innerHTML = '';
-    expect((await drawn({})).innerHTML).toBe(own);
+    expect(idNames((await drawn({})).innerHTML)).toBe(idNames(own));
     document.body.innerHTML = '';
     const entry = await drawn(PLAIN_ENTRY);
     expect(refusal(entry)).toBe('');

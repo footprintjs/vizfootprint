@@ -44,6 +44,7 @@ import {
   type RenderLayer,
   type ResolvedChannel,
 } from '../../index.js';
+import { idNames } from '../../../primitives/idNames.js';
 
 type Frame = Readonly<Record<string, ResolvedChannel>>;
 const callbacks = (): RendererCallbacks => ({ emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() });
@@ -291,7 +292,7 @@ describe('a note the axis cannot place is not drawn, and is said as a warning na
     const noted = drawn(setting, [note as NoteDecl]);
     expect(warnings(noted.el)).toHaveLength(1);
     // the ticks, the guide and every mark are the frame's with no notes
-    expect(without(noted.el)).toBe(without(plain.el));
+    expect(idNames(without(noted.el))).toBe(idNames(without(plain.el)));
   });
 
   it.each([
@@ -304,7 +305,7 @@ describe('a note the axis cannot place is not drawn, and is said as a warning na
     const frame = { x: numbers([0, 10]), y: numbers([1, 3]) };
     const plain = mount(options, [counts, line], frame);
     const noted = mount(options, [counts, line], frame, [{ kind: 'text', at: { x: 50, y }, text: 'Far' }]);
-    expect(noted.el.querySelector('[data-layer="l"]')!.outerHTML === plain.el.querySelector('[data-layer="l"]')!.outerHTML).toBe(same);
+    expect(idNames(noted.el.querySelector('[data-layer="l"]')!.outerHTML) === idNames(plain.el.querySelector('[data-layer="l"]')!.outerHTML)).toBe(same);
     expect(warnings(noted.el)).toHaveLength(same ? 1 : 0);
   });
 
@@ -312,7 +313,7 @@ describe('a note the axis cannot place is not drawn, and is said as a warning na
     const frame = { x: numbers([2, 8], { bounds: [0, 100] }), y: numbers([0, 10]) };
     const plain = drawn(SETTINGS.linear, undefined, frame);
     const noted = drawn(SETTINGS.linear, [{ kind: 'text', at: { x: 120, y: 3 }, text: 'Far' }], frame);
-    expect(noted.el.querySelector('[data-layer="p"]')!.outerHTML).toBe(plain.el.querySelector('[data-layer="p"]')!.outerHTML);
+    expect(idNames(noted.el.querySelector('[data-layer="p"]')!.outerHTML)).toBe(idNames(plain.el.querySelector('[data-layer="p"]')!.outerHTML));
   });
 });
 
@@ -338,7 +339,7 @@ describe('law 4 — on an axis with no declared bounds, notes widen the shared s
   it('a value inside the data moves nothing', () => {
     const plain = drawn(SETTINGS.linear, undefined);
     const noted = drawn(SETTINGS.linear, [{ kind: 'text', at: { x: 5, y: 5 }, text: 'Inside' }]);
-    expect(noted.el.querySelector('[data-layer="p"]')!.outerHTML).toBe(plain.el.querySelector('[data-layer="p"]')!.outerHTML);
+    expect(idNames(noted.el.querySelector('[data-layer="p"]')!.outerHTML)).toBe(idNames(plain.el.querySelector('[data-layer="p"]')!.outerHTML));
   });
 });
 
@@ -421,7 +422,7 @@ describe('a frame with no notes draws what it drew before notes existed', () => 
   ] as const)('%s: byte-identical markup', (_case, notes) => {
     const before = drawn(SETTINGS.band, undefined);
     const after = drawn(SETTINGS.band, notes as never);
-    expect(after.el.innerHTML).toBe(before.el.innerHTML);
+    expect(idNames(after.el.innerHTML)).toBe(idNames(before.el.innerHTML));
     expect(notesLayerOf(after.el)).toBeNull();
   });
 });

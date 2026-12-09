@@ -19,6 +19,7 @@
  * | the ungrouped histogram, a selected bin of 0     | a bar of no height, stroke and all not drawn: no selection seen     | the same least-height outline on the baseline                                 |
  */
 import { createHash } from 'node:crypto';
+import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MIN_SELECTED_HEIGHT } from '../selectedBin.js';
@@ -143,7 +144,8 @@ describe('a grouped histogram with no selection', () => {
   ] as const)('draws the markup it drew before, through %s', (_door, draw, expected) => {
     const el = draw(ROWS, GROUPED, emptySelection('v'));
     expect(outlines(el)).toHaveLength(0);
-    expect(fingerprint(el.innerHTML)).toBe(expected);
+    // the keyboard brush edges, drawn since the keyboard path, are removed: the pin is the rest
+    expect(fingerprint(withoutBrushEdges(el))).toBe(expected);
   });
 });
 

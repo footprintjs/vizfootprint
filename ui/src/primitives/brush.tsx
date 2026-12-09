@@ -31,12 +31,29 @@
  *     `.vzf-axis-group` opens the encoding picker and must never start —
  *     or, on release, clear — a brush) all ride along.
  *
+ *   - THE BAND IS THE RANGE IN FORCE. A chart that hands the brush `held` (the
+ *     range its own clause holds, read onto its scale by `spanOnAxis`, or
+ *     `null` for none) draws a drag only while it lasts: on release the
+ *     emission lands and the chart draws what the record holds from then on,
+ *     so an act from anywhere else (an agent, a restored session, a step back
+ *     or forward, a clear) is drawn too, and a refused or snapped act shows
+ *     the record's range, not the drag's. Without `held` the last drag stays
+ *     drawn, as it always did;
+ *   - THE KEYBOARD PATH (`keys`, `./brushKeys.tsx`): the range's ends as a
+ *     multi-thumb slider, landed on Enter through the SAME completion a release
+ *     runs, so a key and a drag over the same positions emit the same bytes for
+ *     any drag long enough to count as one (a drag under 4 units is a tap; a
+ *     narrower range by keys still lands as a range). An end the keys did not
+ *     move keeps the bound the record holds (`held.bounds`), exactly.
+ *
  * `<BrushOverlay>` renders the live drag rectangle with the shared
  * `.vzf-brush` styling hook (theme-token fill, both palettes).
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { BrushBand, brushPosition, type BrushAxis, type BrushRange } from './brushAxis.js';
+import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
+import type { HeldRange } from './rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 
 /** The live drag rectangle, in viewBox units. */
@@ -86,6 +103,15 @@ export interface HorizontalBrushOptions {
   /** An admitted mark may consume a completed tap before the ordinary x tap. */
   onMarkTap?(downTarget: EventTarget): boolean;
   onEmit?(emission: ChartEmission): void;
+  /**
+   * The range in force on this axis, in viewBox units (the chart's own clause read onto its scale, or
+   * `null` for none). Given, `brush` is a drag or a key preview only, and the chart draws the record's
+   * range itself; absent, the last drag stays drawn, as before. With `bounds` (the record's own two
+   * bounds, low value first) the keys say those bounds and keep the one an act did not move.
+   */
+  readonly held?: HeldRange | null;
+  /** The keyboard path (`./brushKeys.tsx`); absent, the brush draws no edges and `edges` is null. */
+  readonly keys?: BrushKeyOptions;
 }
 
 /** The svg-level pointer handlers — spread them onto the chart's `<svg>`. */
@@ -102,6 +128,8 @@ export interface HorizontalBrush {
   /** The live drag rectangle, or null while idle — feed it to {@link BrushOverlay}. */
   readonly brush: BrushGeometry | null;
   readonly handlers: BrushHandlers;
+  /** The keyboard edges to draw inside the svg (after the marks), or null without `keys`. */
+  readonly edges: JSX.Element | null;
 }
 
 /** A snapped range as the R3 interval emission — or the same NOTHING a `null` snap has always meant. */
@@ -111,29 +139,72 @@ function intervalOf(rawValue: [number, number] | null, field: string): ChartEmis
 
 export function useHorizontalBrush(options: HorizontalBrushOptions): HorizontalBrush {
   const { plotLeft, plotRight, width } = options;
-  const { svgRef, handlers, range } = useAxisBrush({ ...options, axis: 'x', min: plotLeft, max: plotRight, extent: width });
+  const { svgRef, handlers, range, edges } = useAxisBrush({ ...options, axis: 'x', min: plotLeft, max: plotRight, extent: width });
   const brush = useMemo(() => range && { x: range.start, w: range.span }, [range]);
-  return { svgRef, handlers, brush };
+  return { svgRef, handlers, brush, edges };
 }
 
 type AxisBrushOptions = Omit<HorizontalBrushOptions, 'plotLeft' | 'plotRight' | 'width'> & {
   axis: BrushAxis; min: number; max: number; extent: number;
 };
 
-/** One pointer sequence measures one axis, in the units of its SVG viewBox. */
-export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTap, onMarkTap, onEmit }: AxisBrushOptions) {
+/** One measured axis of a brush: its plot bounds, the svg extent a pointer is rescaled by, and its keys. */
+export interface PlaneAxis {
+  readonly axis: BrushAxis;
+  readonly min: number;
+  readonly max: number;
+  readonly extent: number;
+  readonly held: HeldRange | null;
+  readonly keys?: BrushKeyOptions;
+}
+
+export interface PlaneOptions {
+  readonly axes: readonly PlaneAxis[];
+  /** True when the chart draws the range in force itself (`held` given): a landed drag is then not kept. */
+  readonly holding: boolean;
+  /** A change here drops a drag in progress (the axis it measured is gone). */
+  readonly reset: string;
+  /** A completed drag or a landed key range, one clamped `[lo, hi]` per axis: the emission, or null for nothing. */
+  complete(spans: readonly (readonly [number, number])[]): ChartEmission | null;
+  /**
+   * A release that moved under 4 units on some axis it measures: a click, or (on a box) a range with no
+   * extent on one side, which d3-brush also reads as no selection.
+   */
+  tap(px: readonly number[], downTarget: EventTarget): void;
+  /** Does a cancelled pointer release the drag (the horizontal brush's old rule) or drop it? */
+  readonly cancelReleases: boolean;
+  onEmit?(emission: ChartEmission): void;
+}
+
+/**
+ * One pointer sequence (and one keyboard path) over one or two axes, in the units of the SVG viewBox: one
+ * axis is d3-brush's `brushX` / `brushY`, two are its `brush` (a box). `preview` is one range per axis.
+ */
+export function usePlaneBrush({ axes, holding, reset, complete, tap, cancelReleases, onEmit }: PlaneOptions) {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ start: number; target: EventTarget } | null>(null);
-  const [range, setRange] = useState<BrushRange | null>(null);
+  const dragRef = useRef<{ start: readonly number[]; target: EventTarget } | null>(null);
+  const [live, setLive] = useState<readonly BrushRange[] | null>(null);
   useLayoutEffect(() => {
     dragRef.current = null;
-    setRange(null);
-  }, [axis]);
+    setLive(null);
+  }, [reset]);
 
-  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): number => {
-    const px = brushPosition(axis, ev, extent);
-    return Math.max(min, Math.min(max, px));
+  const land = (spans: readonly (readonly [number, number])[], kept: KeptEnds): void => {
+    const completed = complete(spans);
+    if (completed === null) return;
+    const emission = keepBounds(completed, axes, kept);
+    // without `held` the landed range stays drawn, as a landed drag always did
+    if (!holding) setLive(spans.map(([lo, hi]) => ({ start: lo, span: hi - lo })));
+    onEmit?.(emission);
   };
+  const keyAxes: readonly KeyAxis[] | null = axes.every((a) => a.keys !== undefined)
+    // the edges stand on the range in force; without `held`, on the range drawn (the last landed drag)
+    ? axes.map((a, at) => ({ ...a.keys!, axis: a.axis, min: a.min, max: a.max, held: holding ? a.held : live?.[at] ?? null }))
+    : null;
+  const keys = useBrushKeys(keyAxes, land);
+
+  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): readonly number[] =>
+    axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
 
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     // the axis labels live inside this svg — a click there opens the encoding
@@ -143,44 +214,77 @@ export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTa
     const px = pxFromEvent(ev);
     dragRef.current = { start: px, target: ev.target };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
-    setRange({ start: px, span: 0 });
+    keys.drop();
+    setLive(px.map((start) => ({ start, span: 0 })));
   };
   const onPointerMove = (ev: ReactPointerEvent<SVGSVGElement>): void => {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
     const px = pxFromEvent(ev);
-    setRange({ start: Math.min(dragRef.current.start, px), span: Math.abs(px - dragRef.current.start) });
+    setLive(px.map((p, at) => ({ start: Math.min(drag.start[at]!, p), span: Math.abs(p - drag.start[at]!) })));
   };
   const onPointerUp = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
     const px = pxFromEvent(ev);
-    if (Math.abs(px - drag.start) < 4) {
-      // a click, not a drag — the completion discipline's tap arm
-      setRange(null);
-      if (onMarkTap?.(drag.target)) return;
-      if (onTap) onTap(px);
-      else onEmit?.({ rawValue: null, encoding: { kind: 'interval', field } });
+    if (px.some((p, at) => Math.abs(p - drag.start[at]!) < 4)) {
+      // a click, not a drag (on a box: no extent on one side) — the completion discipline's tap arm
+      setLive(null);
+      tap(px, drag.target);
       return;
     }
-    const lo = Math.min(drag.start, px);
-    const hi = Math.max(drag.start, px);
-    // ONE completion, two arms: the interval this hook has always snapped, or — on a scale whose span is
-    // not an interval — whatever the chart's own `select` makes of the same clamped range (law 13)
-    const emission = select === undefined ? intervalOf(snap(lo, hi), field) : select(lo, hi);
-    if (emission === null) {
-      // nothing to snap to, or no slot covered — never fabricate a selection
-      setRange(null);
-      return;
-    }
-    onEmit?.(emission);
+    const spans = px.map((p, at): readonly [number, number] => [Math.min(drag.start[at]!, p), Math.max(drag.start[at]!, p)]);
+    const emission = complete(spans);
+    // nothing to snap to, or no slot covered — never fabricate a selection; and a chart that draws the
+    // range in force draws the record from here on, not the drag
+    if (emission === null || holding) setLive(null);
+    if (emission !== null) onEmit?.(emission);
   };
+  const drop = (): void => { dragRef.current = null; setLive(null); };
 
   return {
     svgRef,
-    range,
-    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: axis === 'y' || onMarkTap ? () => { dragRef.current = null; setRange(null); } : onPointerUp },
+    preview: keys.preview ?? live,
+    edges: keys.edges,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: cancelReleases ? onPointerUp : drop },
   };
+}
+
+/**
+ * An end the keys did not move keeps the bound the record holds, exactly — never the plot's edge it is
+ * drawn at, nor a value read back through the scale. The range sides of an interval and of a cell are in
+ * value order, low first, one per axis in the brush's axis order; any other emission holds no range.
+ */
+function keepBounds(emission: ChartEmission, axes: readonly PlaneAxis[], kept: KeptEnds): ChartEmission {
+  const side = (value: unknown, at: number): unknown => {
+    const bounds = axes[at]!.held?.bounds;
+    if (bounds === undefined || !Array.isArray(value)) return value;
+    return [kept[at]![0] ? bounds[0] : value[0], kept[at]![1] ? bounds[1] : value[1]];
+  };
+  if (emission.encoding.kind === 'interval') return { ...emission, rawValue: side(emission.rawValue, 0) } as ChartEmission;
+  if (emission.encoding.kind === 'cell' && Array.isArray(emission.rawValue)) return { ...emission, rawValue: emission.rawValue.map(side) } as ChartEmission;
+  return emission;
+}
+
+/** One pointer sequence measures one axis, in the units of its SVG viewBox. */
+export function useAxisBrush({ axis, min, max, extent, field, snap, select, onTap, onMarkTap, onEmit, held, keys }: AxisBrushOptions) {
+  const { svgRef, preview, edges, handlers } = usePlaneBrush({
+    axes: [{ axis, min, max, extent, held: held ?? null, ...(keys === undefined ? {} : { keys }) }],
+    holding: held !== undefined,
+    reset: axis,
+    // ONE completion, two arms: the interval this hook has always snapped, or — on a scale whose span is
+    // not an interval — whatever the chart's own `select` makes of the same clamped range (law 13)
+    complete: ([span]) => { const [lo, hi] = span!; return select === undefined ? intervalOf(snap(lo, hi), field) : select(lo, hi); },
+    tap: ([px], target) => {
+      if (onMarkTap?.(target)) return;
+      if (onTap) onTap(px!);
+      else onEmit?.({ rawValue: null, encoding: { kind: 'interval', field } });
+    },
+    cancelReleases: !(axis === 'y' || onMarkTap),
+    onEmit,
+  });
+  return { svgRef, range: preview === null ? null : preview[0]!, handlers, edges };
 }
 
 export interface BrushOverlayProps {

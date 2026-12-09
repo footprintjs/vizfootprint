@@ -338,6 +338,31 @@ describe('conformance — all eight first-party charts pass (the reference claim
     expect(report.gaps.map((g) => g.code)).toEqual(['navigate-unsupported', 'bring-into-view-unsupported']);
   });
 
+  it('VizScatter in box mode declares and lands a cell: a drag and the keys (one arrow and Enter) are declared emissions', async () => {
+    const report = await runFor(scatterRenderer({ brushAxis: 'xy' }), 'scatter', {
+      gesture: (el) => {
+        const svg = el.querySelector('svg.vzf-scatter')!;
+        fireEvent.pointerDown(svg, { clientX: 100, clientY: 80, pointerId: 1 });
+        fireEvent.pointerMove(svg, { clientX: 300, clientY: 200, pointerId: 1 });
+        fireEvent.pointerUp(svg, { clientX: 300, clientY: 200, pointerId: 1 });
+      },
+      // the cell arm by keys: the box the drag landed is in force, so its thumbs are there. This file fires
+      // events without React's `act`, so the preview is let render (two timer turns, as the kit settles) before Enter
+      cellGesture: async (el) => {
+        const thumb = el.querySelector<SVGElement>('svg.vzf-scatter [role="slider"]')!;
+        // outwards: "from" moves down a step whatever the box's width
+        fireEvent.keyDown(thumb, { key: 'ArrowLeft' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.keyDown(thumb, { key: 'Enter' });
+      },
+    });
+    expect(report.ok, explain(report)).toBe(true);
+    expect(report.steps.find((s) => s.step === 'gesture-emits')!.ok).toBe(true);
+    expect(report.steps.find((s) => s.step === 'cell')!.ok).toBe(true);
+    expect(report.emissions.map((e) => e.encoding.kind)).toEqual(['cell', 'cell']);
+  });
+
   it('VizLine (date-interval brush) — a RUN state delivers the interval, and says it does not deliver the band\u2019s match', async () => {
     // law 13: a line declares BOTH kinds at mount (its x may be a run or a band) and this state is a
     // RUN — so the plan names what this picture delivers, and the match arm skips honestly instead of

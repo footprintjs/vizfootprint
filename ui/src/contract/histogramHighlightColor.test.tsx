@@ -9,6 +9,7 @@
  */
 import { expect, it } from 'vitest';
 import { ABSENT, DOORS, draw, reset, resetAfterEach } from './highlightedPart.coverage.helpers.js';
+import { idNames } from '../primitives/idNames.js';
 
 resetAfterEach();
 
@@ -18,7 +19,7 @@ it.each(DOORS)('only the known highlighted portion takes the requested colour th
   const highlightColor = '#c35116';
   const clearMarkup = draw('histogram', door, clear).svg.outerHTML;
   reset();
-  expect(draw('histogram', door, clear, { highlightColor }).svg.outerHTML).toBe(clearMarkup);
+  expect(idNames(draw('histogram', door, clear, { highlightColor }).svg.outerHTML)).toBe(idNames(clearMarkup));
   reset();
 
   const ordinary = draw('histogram', door, marks);
@@ -32,5 +33,5 @@ it.each(DOORS)('only the known highlighted portion takes the requested colour th
   expect(parts.map(part => part.getAttribute('fill'))).toEqual([highlightColor, highlightColor]);
   // Restoring just the two fills must recover every bin, outline, label, hit target and hatch.
   for (const part of parts) part.setAttribute('fill', 'var(--vzf-brand)');
-  expect(svg.outerHTML).toBe(previous);
+  expect(idNames(svg.outerHTML)).toBe(idNames(previous));
 });

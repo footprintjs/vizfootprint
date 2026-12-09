@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactElement } from 'react';
 import type { YTarget } from 'vizfootprint/def';
 
-import { logTickLabel, placeable, roundAxisThatFits, type ScaleKind } from './scales.js';
+import { logTickLabel, placeable, roundAxisThatFits, type LabelEdges, type ScaleKind } from './scales.js';
 
 type FormatValue = (value: number) => string;
 
@@ -12,7 +12,17 @@ export function useFrameYFormat(): FormatValue | undefined {
 }
 
 export function yNumberFormat(domain: readonly [number, number], place: (v: number) => number, tickCount: number, kind?: ScaleKind): FormatValue {
-  return kind === 'log' ? logReferenceLabel : roundAxisThatFits(domain[0], domain[1], tickCount, place, 'height').format;
+  return axisNumberFormat(domain, place, tickCount, 'height', kind);
+}
+
+/**
+ * HOW A VALUE BETWEEN AN AXIS'S TICKS IS WRITTEN: in the ticks' own way (their unit — k, M, B, T — and
+ * their decimals), with as many more digits as the value needs to read back as itself, so two different
+ * values never read alike (`roundAxisThatFits · format`); on a logarithmic axis, its tick words or the
+ * value in full. The run is the one the axis's ticks were chosen from (same domain, count and edges).
+ */
+export function axisNumberFormat(domain: readonly [number, number], place: (v: number) => number, tickCount: number, along: 'width' | 'height', kind?: ScaleKind, edges?: LabelEdges): FormatValue {
+  return kind === 'log' ? logReferenceLabel : roundAxisThatFits(domain[0], domain[1], tickCount, place, along, edges).format;
 }
 
 /** Include only target endpoints that can be drawn on this inferred scale. */

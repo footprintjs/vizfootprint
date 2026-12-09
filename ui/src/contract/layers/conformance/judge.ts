@@ -1,3 +1,4 @@
+import { readIdNames } from '../../../primitives/idNames.js';
 import { countWords } from '../laws.js';
 import type { Observation, Phase } from './observe.js';
 import type { Preflight } from './preflight.js';
@@ -122,12 +123,28 @@ function hover(run: CaseRun): Verdict {
   });
 }
 
+/**
+ * An update's markup against a fresh mount's. The same markup, character for character, is the same drawing,
+ * whatever its ids are and wherever they are written. Markup that differs is read up to the names of its ids
+ * (`readIdNames`): an id is a name, and a layer that takes ids per instance (React's `useId`) names them
+ * otherwise in a second mount. Where the names cannot be told from values (a declared id written in a place
+ * it does not rename), the check refuses, which is a failure, in words.
+ */
+function sameDrawing(updated: string, fresh: string): string[] {
+  if (updated === fresh) return [];
+  const refusal = (sentence: string): string[] => [`its markup could not be compared with a fresh mount's up to the names of its ids: ${sentence}`];
+  const [a, b] = [readIdNames(updated), readIdNames(fresh)];
+  if ('refused' in a) return refusal(a.refused);
+  if ('refused' in b) return refusal(b.refused);
+  return a.markup === b.markup ? [] : ['an update to the next rows drew other markup than a fresh mount of them — redraw from the draw update is handed'];
+}
+
 /** Mount → update → unmount: drawn only inside its `<g>`, an update draws what a mount of the same rows draws, and nothing is left behind. */
 function lifecycle(run: CaseRun): Verdict {
   return onScreen(run, (seen) => {
     const { record, markup } = seen;
     const failed: string[] = record.outside.map((write) => `it wrote ${write}, outside its <g>`);
-    if (markup !== undefined && markup[0] !== markup[1]) failed.push('an update to the next rows drew other markup than a fresh mount of them — redraw from the draw update is handed');
+    if (markup !== undefined) failed.push(...sameDrawing(markup[0], markup[1]));
     const left = record.g!.childNodes.length;
     if (left > 0) failed.push(`unmount left ${countWords(left, 'one node', 'nodes')} in its <g>`);
     for (const listener of listenersLeft(record)) failed.push(`unmount left ${listener}`);
