@@ -7,11 +7,17 @@
  * (a refusal is a sentence at prepare), and nothing is kept: after any number
  * of hovers the commits, the gaps, `whats_here` and a checkpoint are those of a
  * session that never hovered (`hover.test.ts`, "THE LAW").
+ *
+ * A value is a text, a finite number or a boolean; one of a kind the column
+ * cannot hold is refused in the words a select of it is refused in (the
+ * session's `countMark`, one owner). The look names row ids for the host to
+ * light only when the field is the table's key AND the mark holds rows: a
+ * pointer at nothing lights nothing.
  */
+import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../../encoding/index.js';
 import type { InteractionSession, Overview } from '../../session/index.js';
 import type { VizPrepared, VizShowing, VizToolResult } from '../port.js';
 import { readyCall, refusedCall } from '../prepared.js';
-import { isScalarValue } from '../toolCall/shapes.js';
 import { addressesOf, columnsOf, gestureRefusal, nearestColumns, tableOf, unknownColumn, unknownView } from './names.js';
 
 export async function prepareHover(session: InteractionSession, args: Record<string, unknown>): Promise<VizPrepared> {
@@ -19,10 +25,10 @@ export async function prepareHover(session: InteractionSession, args: Record<str
   // the end of a pointing: nothing to read, nothing to show
   if (viewId === null) return readyCall('hover', () => ({ ok: true, hover: null }));
   const field = args['field'];
-  if (typeof viewId !== 'string' || typeof field !== 'string' || !('value' in args) || !isScalarValue(args['value'])) {
-    return refusedCall(gestureRefusal('PAYLOAD_INVALID', 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a number, true, false or null)'));
-  }
   const value = args['value'];
+  if (typeof viewId !== 'string' || typeof field !== 'string' || !isMarkValue(value)) {
+    return refusedCall(gestureRefusal('PAYLOAD_INVALID', 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a finite number, true or false)'));
+  }
   const overview = await session.overview();
   const known = addressesOf(overview);
   if (!known.some((k) => k.name === viewId)) return refusedCall(unknownView(viewId, known));
@@ -36,17 +42,32 @@ export async function prepareHover(session: InteractionSession, args: Record<str
         : `view ${JSON.stringify(viewId)} shows ${JSON.stringify(field)} on no channel now — it shows ${shown.map((f) => JSON.stringify(f)).join(', ')}`,
       nearestColumns(field, overview, table, shown)));
   }
-  const look: VizShowing = { kind: 'look', viewId, field, value, ...rowsNamed(overview, table, field, value) };
+  // a value the column cannot hold is refused at prepare, in the words a select of it is refused in (one owner)
+  const column = columnsOf(overview, table).find((c) => c.field === field)!;
+  const scale = frameScaleOf(column.type);
+  const unaddressable = unaddressableClause('point', value, scale);
+  if (unaddressable !== null) return refusedCall(gestureRefusal('UNADDRESSABLE_VALUE', unaddressableValueRefusal(`view "${viewId}"`, field, 'point', scale!, unaddressable.delivered)));
+  const look: VizShowing = { kind: 'look', viewId, field, value, ...(await rowsNamed(session, overview, viewId, table, field, value)) };
   return readyCall('hover', () => countOf(session, viewId, field, value), undefined, [look]);
 }
 
-/** The call names row ids only when its field is the table's declared key: then its value is one. */
-function rowsNamed(overview: Overview, table: string, field: string, value: unknown): { rows?: { table: string; ids: string[] } } {
-  return overview.keys[table] === field && (typeof value === 'string' || typeof value === 'number') ? { rows: { table, ids: [String(value)] } } : {};
+/** What a mark can be: the values `countMark` counts. */
+const isMarkValue = (value: unknown): value is string | number | boolean =>
+  typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
+
+/**
+ * The call names row ids only when its field is the table's declared key — then its value is one — and that row is
+ * there under the selections that reach the view: counted by the same read the land makes, which leaves no trace.
+ */
+async function rowsNamed(session: InteractionSession, overview: Overview, viewId: string, table: string, field: string, value: string | number | boolean): Promise<{ rows?: { table: string; ids: string[] } }> {
+  if (overview.keys[table] !== field || typeof value === 'boolean') return {};
+  const counted = await session.countMark({ viewId, field, value });
+  return counted.ok && 'rows' in counted && counted.rows > 0 ? { rows: { table, ids: [String(value)] } } : {};
 }
 
-async function countOf(session: InteractionSession, viewId: string, field: string, value: unknown): Promise<VizToolResult> {
+async function countOf(session: InteractionSession, viewId: string, field: string, value: string | number | boolean): Promise<VizToolResult> {
   const counted = await session.countMark({ viewId, field, value });
+  // judged at prepare against the same reading; a refusal here is the session's own, in its words
   if (!counted.ok) return gestureRefusal('UNREADABLE', counted.rejected);
   return { ...counted, field, value };
 }

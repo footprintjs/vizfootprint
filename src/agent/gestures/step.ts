@@ -8,6 +8,10 @@
  * session's `seek`, with the call's identity, so a commit id nothing answers
  * to files the gap `seek` files today. Nothing to step to is a sentence, at
  * prepare: nothing is asked of the session and nothing is filed.
+ *
+ * "back" and "forward" are relative: they are landed only at the position
+ * prepare read them at (`./position.ts`); a land after the session moved sends
+ * nothing (`POSITION_MOVED`). A commit id is absolute and lands as `seek` does.
  */
 import type { Actor } from '../../cause/index.js';
 import type { AgentCallIdentity } from '../../log/index.js';
@@ -15,6 +19,7 @@ import { stepBackTarget, stepForwardTarget, type InteractionSession } from '../.
 import type { VizPrepared } from '../port.js';
 import { readyCall, refusedCall } from '../prepared.js';
 import { gestureRefusal } from './names.js';
+import { inTurn, movedSince, positionOf } from './position.js';
 
 /** The steps that remain from a cursor: the commit a step back leads to, and the one a step forward leads to (null: none). */
 function remaining(session: InteractionSession, cursor: string | null) {
@@ -37,11 +42,14 @@ export function prepareStep(session: InteractionSession, source: Actor, args: Re
   const now = remaining(session, cursor);
   const target = direction === 'to' ? to : now[direction];
   if (target === null) {
-    return refusedCall({ ...gestureRefusal('NO_STEP', NO_STEP[direction as 'back' | 'forward'](cursor)), cursor, ...now });
+    return refusedCall({ ok: false, reason: 'NO_STEP', detail: NO_STEP[direction as 'back' | 'forward'](cursor), cursor, ...now });
   }
-  return readyCall('step', () => {
-    const moved = session.seek(target, source, agentCall !== undefined ? { agentCall } : {});
-    if (!moved.ok) return { ok: false, gap: moved.gap };
-    return { ok: true, cursor: moved.cursor, ...remaining(session, moved.cursor) };
-  }, undefined, [{ kind: 'step', to: target, direction }]);
+  const at = positionOf(session);
+  return readyCall('step', () => inTurn(session, () => {
+    const moved = direction === 'to' ? undefined : movedSince(session, at);
+    if (moved !== undefined) return moved;
+    const sought = session.seek(target, source, agentCall !== undefined ? { agentCall } : {});
+    if (!sought.ok) return { ok: false, gap: sought.gap };
+    return { ok: true, cursor: sought.cursor, ...remaining(session, sought.cursor) };
+  }), undefined, [{ kind: 'step', to: target, direction }]);
 }

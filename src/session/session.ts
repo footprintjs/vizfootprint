@@ -72,6 +72,7 @@ import { travelPositionKey } from './travelPosition.js';
 import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
 import { closestNames, withNearest } from './nearestNames.js';
+import { markQueryOf } from './markQuery.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -3231,14 +3232,32 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async countMark(query: MarkQuery): Promise<MarkCountResult> {
-    const reach = await this.viewClauses({ viewId: query.viewId });
+    // the caller's object is read as plain own data, each field once: a getter is not run, and a throw is a refusal
+    const asked = markQueryOf(query);
+    if ('rejected' in asked) return { ok: false, reason: asked.reason, rejected: asked.rejected };
+    const { viewId, field, value } = asked;
+    if (!this.holdsView(viewId)) {
+      const nearest = this.nearestViews(viewId);
+      return { ok: false, reason: 'unknown-view', rejected: `no declared view "${viewId}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const reach = await this.viewClauses({ viewId });
     if (!reach.ok) return { ok: false, reason: reach.reason, rejected: reach.rejected };
-    const { table, provider, version, clauses, filters } = reach;
-    const base = { ok: true as const, viewId: query.viewId, table };
+    const { table, provider, version, clauses, filters, columns } = reach;
+    // a column the table does not have is said, with the closest ones — never counted as a clause nothing answers
+    const column = 'rejected' in columns ? undefined : columns.find((c) => c.name === field);
+    if (!('rejected' in columns) && column === undefined) {
+      const nearest = this.nearestColumns(field, table, columns);
+      return { ok: false, reason: 'unknown-field', rejected: `no column "${field}" in table "${table}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    // a value the column cannot hold is refused in the words a select of it is refused in (one owner, `../encoding/frame.ts`)
+    const scale = column === undefined ? undefined : frameScaleOf(column.type);
+    const unaddressable = unaddressableClause('point', value, scale);
+    if (unaddressable !== null) return { ok: false, reason: 'unaddressable-value', rejected: unaddressableValueRefusal(`view "${viewId}"`, field, 'point', scale!, unaddressable.delivered) };
+    const base = { ok: true as const, viewId, table };
     // behind the head over replaced rows, a count would be today's rows under that position's clauses: said, never served
     const unread = this.position.unreadBy(table, clauses);
     if (unread.length > 0) return { ...base, notJudged: unread };
-    const mark: PredicateClause = { kind: 'match', field: query.field, values: [query.value] };
+    const mark: PredicateClause = { kind: 'match', field, values: [value] };
     const [rows, of] = await Promise.all([
       this.ask(table, provider, [...filters, mark], { mode: 'count' }),
       this.ask(table, provider, filters, { mode: 'count' }),
@@ -4019,9 +4038,13 @@ class InteractionSessionImpl implements InteractionSession {
    * included) as data. `cols` is the branch-scoped reading the guard just judged against.
    */
   private missingColumn(op: GapOp, field: string, table: string, cols: readonly ResolvedColumn[]): RefusalGap {
+    return withNearest(this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field), this.nearestColumns(field, table, cols));
+  }
+
+  /** The columns `whats_here` lists for a table (`columns[table]`, labels included) closest to `asked`. */
+  private nearestColumns(asked: string, table: string, cols: readonly ResolvedColumn[]): NearestColumn[] {
     const known = this.runtime.encoding.facetsOf(table, cols).map((f) => ({ name: f.field, ...(f.label !== undefined ? { label: f.label } : {}) }));
-    const nearest: NearestColumn[] = closestNames(field, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
-    return withNearest(this.gapLedger.file('needs-column', op, `no column "${field}" in table "${table}"`, field), nearest);
+    return closestNames(asked, known).map(({ name, label }) => ({ field: name, ...(label !== undefined ? { label } : {}) }));
   }
 
   private reject(verb: DispatchVerb, intent: DispatchResult['intent'], gap: RefusalGap, actor: Actor | undefined): DispatchResult {

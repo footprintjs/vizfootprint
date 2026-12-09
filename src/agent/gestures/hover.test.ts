@@ -29,7 +29,8 @@ describe('hover: what the mark holds now', () => {
     expect(await port.call('viz.hover', { viewId: 'bar', field: 'category', value: 'Party' })).toMatchObject({ rows: inRange.filter((r) => r['category'] === 'Party').length, of: inRange.length });
     expect(await port.call('viz.hover', { viewId: 'scatter', field: 'price', value: 60 })).toMatchObject({ rows: 0, of: 8 });
     expect(await port.call('viz.hover', { viewId: 'scatter', field: 'price', value: 63 })).toMatchObject({ rows: 1, of: 8 });
-    expect(await port.call('viz.hover', { viewId: 'bar', field: 'category', value: null })).toMatchObject({ rows: 0 });
+    // null is the clear of a selection, not a mark
+    expect(await port.call('viz.hover', { viewId: 'bar', field: 'category', value: null })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
   });
 
   it('shows a look at the mark; it names row ids only when its field is the table\'s key', async () => {
@@ -65,6 +66,9 @@ describe('hover: refusals are sentences, and file nothing', () => {
     ['no value', { viewId: 'bar', field: 'category' }, 'PAYLOAD_INVALID'],
     ['a value that is not one value', { viewId: 'bar', field: 'category', value: ['A'] }, 'PAYLOAD_INVALID'],
     ['a view that is not a string', { viewId: 5, field: 'category', value: 'A' }, 'PAYLOAD_INVALID'],
+    ['a null value', { viewId: 'bar', field: 'category', value: null }, 'PAYLOAD_INVALID'],
+    ['a number that is not finite', { viewId: 'scatter', field: 'price', value: Number.NaN }, 'PAYLOAD_INVALID'],
+    ['a record', { viewId: 'bar', field: 'category', value: { a: 1 } }, 'PAYLOAD_INVALID'],
     ['an unknown view', { viewId: 'barr', field: 'category', value: 'A' }, { ok: false, reason: 'UNKNOWN_VIEW', detail: 'no declared view "barr"', nearest: [{ viewId: 'bar', label: 'Category' }] }],
     ['an unknown column', { viewId: 'bar', field: 'categry', value: 'A' }, { ok: false, reason: 'UNKNOWN_COLUMN', detail: 'no column "categry" in table "data"', nearest: [{ field: 'category' }] }],
     ['a column the view does not show', { viewId: 'bar', field: 'price', value: 1 }, { ok: false, reason: 'NOT_SHOWN', detail: 'view "bar" shows "price" on no channel now — it shows "category"' }],
@@ -76,7 +80,7 @@ describe('hover: refusals are sentences, and file nothing', () => {
       const prepared = await hoverOf(s).prepare('viz.hover', args);
       expect(prepared.status).toBe('refused');
       const result = (prepared as { result: Record<string, unknown> }).result;
-      if (typeof want === 'string') expect(result).toEqual({ ok: false, reason: want, detail: 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a number, true, false or null)' });
+      if (typeof want === 'string') expect(result).toEqual({ ok: false, reason: want, detail: 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a finite number, true or false)' });
       else expect(result).toEqual(want);
       expect(s.gaps()).toEqual([]);
     });
@@ -96,14 +100,31 @@ describe('hover: refusals are sentences, and file nothing', () => {
     expect(await port.call('viz.hover', { viewId: 'net~nodes', field: 'gruop', value: 'viral' })).toEqual({ ok: false, reason: 'UNKNOWN_COLUMN', detail: 'no column "gruop" in table "nodes"', nearest: [{ field: 'group', label: 'kind of disease' }] });
   });
 
-  it('a value that is not a text or a number names no row id, even on the key', async () => {
+  it('the look names a row id only on the key, for a row that is there under the view\'s eyes; a pointer at nothing lights nothing', async () => {
     const def = makeDashboardDef();
     const k = buildDashboard({ ...def, data: { data: { ...def.data['data']!, key: 'id' } } }).createSession();
     await vizAsTools(k).call('viz.dispatch', { verb: 'reencode', viewId: 'bar', channel: 'x', field: 'id' });
     const port = hoverOf(k);
-    expect(await port.prepare('viz.hover', { viewId: 'bar', field: 'id', value: 7 })).toMatchObject({ shows: [{ rows: { table: 'data', ids: ['7'] } }] });
-    const yes = await port.prepare('viz.hover', { viewId: 'bar', field: 'id', value: true });
-    expect('rows' in (yes as unknown as { shows: object[] }).shows[0]!).toBe(false);
+    expect(await port.prepare('viz.hover', { viewId: 'bar', field: 'id', value: 'd2' })).toMatchObject({ shows: [{ rows: { table: 'data', ids: ['d2'] } }] });
+    // no such row: the land counts 0, and nothing is lit
+    const none = await port.prepare('viz.hover', { viewId: 'bar', field: 'id', value: 'zz' });
+    expect('rows' in (none as unknown as { shows: object[] }).shows[0]!).toBe(false);
+    expect(await port.call('viz.hover', { viewId: 'bar', field: 'id', value: 'zz' })).toMatchObject({ ok: true, rows: 0 });
+    // a row a selection reaching the view keeps out: counted 0, so not lit
+    await vizAsTools(k).call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [1000, 2000] });
+    const out = await port.prepare('viz.hover', { viewId: 'bar', field: 'id', value: 'd2' });
+    expect('rows' in (out as unknown as { shows: object[] }).shows[0]!).toBe(false);
+  });
+
+  it('a value of a kind the column cannot hold is refused in the words a select of it is refused in, and files nothing', async () => {
+    const s = fresh();
+    const plain = fresh();
+    for (const value of ['abc', true]) {
+      const said = await vizAsTools(plain).call('viz.dispatch', { verb: 'select', viewId: 'scatter', field: 'price', value });
+      const detail = (said as { gap: { detail: string } }).gap.detail;
+      expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter', field: 'price', value })).toEqual({ ok: false, reason: 'UNADDRESSABLE_VALUE', detail });
+    }
+    expect(s.gaps()).toEqual([]);
   });
 
   it('a count the session cannot read is UNREADABLE in its words; one it cannot judge says why', async () => {

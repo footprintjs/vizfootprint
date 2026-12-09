@@ -32,9 +32,11 @@ type Properties = Record<string, unknown>;
 interface Node {
   readonly properties: Properties;
   readonly closed: boolean;
+  /** Whether the node's `type` lists `null`: a closed object that does not is no place for `null`. */
+  readonly nullable: boolean;
 }
 
-const OPEN: Node = { properties: {}, closed: false };
+const OPEN: Node = { properties: {}, closed: false, nullable: true };
 
 function plainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -58,7 +60,9 @@ export function walked(schema: unknown): Node | undefined {
   if (!plainObject(schema)) return undefined;
   const properties = plainObject(schema['properties']) ? schema['properties'] : {};
   const closed = schema['additionalProperties'] === false && schema['patternProperties'] === undefined;
-  if (closed || Object.keys(properties).some((name) => walked(properties[name]) !== undefined)) return { properties, closed };
+  const type = schema['type'];
+  const nullable = type === 'null' || (Array.isArray(type) && type.includes('null'));
+  if (closed || Object.keys(properties).some((name) => walked(properties[name]) !== undefined)) return { properties, closed, nullable };
   return undefined;
 }
 
@@ -81,6 +85,9 @@ function hold(node: Node, value: Record<string, unknown>, at: readonly string[])
     if (property === undefined || !('value' in property)) return { refused: { why: 'unreadable', at, name } };
     let admitted: unknown = property.value;
     const below = Object.hasOwn(node.properties, name) ? walked(node.properties[name]) : undefined;
+    // A closed object does not admit `null` unless its `type` lists it: `null` is not "no argument"
+    // (that is leaving the name out), and a tool reading the object's names from it would throw.
+    if (below !== undefined && below.closed && !below.nullable && admitted === null) return { refused: { why: 'not-plain', at: [...at, name], received: 'null' } };
     // Below the top, only an object is held to listed names: a string or an array where the
     // schema wants an object is a wrong TYPE, which is the tool's own check to refuse.
     if (below !== undefined && admitted !== null && typeof admitted === 'object' && !Array.isArray(admitted)) {

@@ -22,7 +22,8 @@ describe('rows: bounded, and says how much it left out', () => {
   it('pages with offset; past the last row answers none and the honest count', async () => {
     const port = rowsOf(fresh());
     expect(await port.call('viz.rows', { table: 'data', limit: 5, offset: 37 })).toMatchObject({ shown: 3, of: 40, offset: 37, rows: SAMPLE_ROWS.slice(37) });
-    expect(await port.call('viz.rows', { table: 'data', offset: 99 })).toMatchObject({ ok: true, shown: 0, of: 40, rows: [] });
+    // the offset answered is the one asked, even past the end: the answer never reads as the first page
+    expect(await port.call('viz.rows', { table: 'data', offset: 99 })).toMatchObject({ ok: true, shown: 0, of: 40, offset: 99, rows: [] });
   });
 
   it(`the bound is ${ROWS_LIMIT}; a limit past it, a fraction or a negative offset is refused`, async () => {
@@ -52,6 +53,20 @@ describe('rows: bounded, and says how much it left out', () => {
     expect(await port.call('viz.rows', { viewId: 'scatter', limit: 1 })).toMatchObject({ of: SAMPLE_ROWS.filter((r) => r['category'] === 'Formal').length });
   });
 
+  it('says the selections the rows were read under, in the words whats_here uses; with none in force, none', async () => {
+    const s = fresh();
+    expect(await rowsOf(s).call('viz.rows', { table: 'data', limit: 1 })).toMatchObject({ ok: true, under: [] });
+    await vizAsTools(s).call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] });
+    await vizAsTools(s).call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' });
+    // `under` names each selection as whats_here does (view, kind, field, value), without the commit or the reach
+    const inForce = (await s.overview()).activeSelections.map(({ viewId, kind, field, value }) => ({ viewId, kind, field, value }));
+    const port = rowsOf(s);
+    // a view's rows: every selection that reaches it, its own left out
+    expect((await port.call('viz.rows', { viewId: 'bar', limit: 1 }))['under']).toEqual(inForce.filter((sel) => sel.viewId !== 'bar'));
+    // a table's rows: every selection in force
+    expect((await port.call('viz.rows', { table: 'data', limit: 1 }))['under']).toEqual(inForce);
+  });
+
   it('a layer reads its own table', async () => {
     const net = buildDashboard(makeNetworkDef()).createSession();
     expect(await rowsOf(net).call('viz.rows', { viewId: 'net~edges', limit: 1 })).toMatchObject({ ok: true, viewId: 'net~edges', table: 'edges', shown: 1, of: EDGES.length });
@@ -78,7 +93,11 @@ describe('rows: refusals', () => {
     ['a sort without an order', { table: 'data', sort: { field: 'price' } }, { ok: false, reason: 'PAYLOAD_INVALID', detail: 'rows.sort must be { field, order: "asc" | "desc" }' }],
     ['a sort with another order', { table: 'data', sort: { field: 'price', order: 'up' } }, { ok: false, reason: 'PAYLOAD_INVALID', detail: 'rows.sort must be { field, order: "asc" | "desc" }' }],
     ['an unknown view', { viewId: 'scater' }, { ok: false, reason: 'UNKNOWN_VIEW', detail: 'no declared view "scater"', nearest: [{ viewId: 'scatter', label: 'Price × rating' }] }],
-    ['an unknown table', { table: 'dat' }, { ok: false, reason: 'UNKNOWN_VIEW', detail: 'no table "dat" here — the tables are data' }],
+    ['an unknown table', { table: 'dat' }, { ok: false, reason: 'UNKNOWN_TABLE', detail: 'no table "dat" here — the tables are data', nearest: [{ table: 'data' }] }],
+    ['an unknown table nothing is close to', { table: 'zzzzzz' }, { ok: false, reason: 'UNKNOWN_TABLE', detail: 'no table "zzzzzz" here — the tables are data' }],
+    ['a sort that is null', { table: 'data', sort: null }, { ok: false, reason: 'PAYLOAD_INVALID', detail: 'viz.rows takes sort as a plain object and received null. The call was refused and nothing was changed.' }],
+    ['a sort that is a number', { table: 'data', sort: 5 }, { ok: false, reason: 'PAYLOAD_INVALID', detail: 'rows.sort must be { field, order: "asc" | "desc" }' }],
+    ['a sort that is a list', { table: 'data', sort: ['price', 'asc'] }, { ok: false, reason: 'PAYLOAD_INVALID', detail: 'rows.sort must be { field, order: "asc" | "desc" }' }],
     ['an unknown sort column', { viewId: 'bar', sort: { field: 'prise', order: 'asc' } }, { ok: false, reason: 'UNKNOWN_COLUMN', detail: 'no column "prise" in table "data"', nearest: [{ field: 'price' }] }],
   ];
   for (const [name, args, want] of CASES) {

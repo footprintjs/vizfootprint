@@ -6,12 +6,19 @@
  * BOUNDED, AND SAYS SO. At most `ROWS_LIMIT` rows per call; a text cell past
  * `ROWS_CELL_CHARACTERS` is cut and counted under `cut`. Every answer says
  * `rows`, `shown` and `of`, so a cut list never reads as the whole.
+ *
+ * SAYS WHAT IT WAS READ UNDER. `under` lists the selections that narrowed the
+ * rows, in the shape `whats_here` lists selections in force
+ * (`activeSelections`, the session's `selectionInfoOf`): `of` is the count
+ * under them, never the whole table unless `under` is empty. A page past the
+ * end answers the offset asked, `shown: 0` and the true `of`.
  */
-import type { InteractionSession } from '../../session/index.js';
+import type { InteractionSession, SelectionInfo, ViewQueryResult } from '../../session/index.js';
+import { selectionInfoOf } from '../../session/wire.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
 import { readyCall, refusedCall } from '../prepared.js';
 import { ROWS_CELL_CHARACTERS, ROWS_DEFAULT_LIMIT, ROWS_LIMIT } from './menu.js';
-import { addressesOf, columnsOf, gestureRefusal, tableOf, unknownColumn, unknownView } from './names.js';
+import { addressesOf, columnsOf, gestureRefusal, tableOf, unknownColumn, unknownTable, unknownView } from './names.js';
 
 const isCount = (v: unknown, least: number, most = Number.MAX_SAFE_INTEGER): v is number => Number.isInteger(v) && (v as number) >= least && (v as number) <= most;
 
@@ -35,9 +42,7 @@ export async function prepareRows(session: InteractionSession, args: Record<stri
     from = tableOf(overview, viewId);
   } else {
     from = table as string;
-    if (!(from in overview.columns)) {
-      return refusedCall(gestureRefusal('UNKNOWN_VIEW', `no table ${JSON.stringify(from)} here — the tables are ${Object.keys(overview.columns).join(', ')}`));
-    }
+    if (!(from in overview.columns)) return refusedCall(unknownTable(from, overview));
   }
   if (order !== undefined && !columnsOf(overview, from).some((c) => c.field === order.field)) return refusedCall(unknownColumn(order.field as string, overview, from));
   const query = {
@@ -66,8 +71,15 @@ async function windowOf(session: InteractionSession, table: string, query: Param
     rows,
     shown: rows.length,
     of: window.count,
-    offset: window.start,
+    // the offset asked: a page past the end is an empty page there, never the last page
+    offset: query.offset,
+    under: underOf(window),
     ...(cut > 0 ? { cut } : {}),
     ...(window.notJudged !== undefined ? { notJudged: window.notJudged } : {}),
   };
+}
+
+/** The selections that narrowed a window's rows: the clauses that filtered (judged on this table), as `whats_here` lists a selection. */
+function underOf(window: Extract<ViewQueryResult, { ok: true }>): SelectionInfo[] {
+  return window.clauses.filter((c) => c.response === 'filter' && c.narrowed === undefined).map((c) => selectionInfoOf(c.from, c.clause));
 }

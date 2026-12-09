@@ -1645,20 +1645,28 @@ export interface MarkQuery {
   /** The view (or `viewId~layerId` layer address) the mark is on. */
   readonly viewId: string;
   readonly field: string;
-  /** The mark's value, compared as a match of this one value (`null` is the missing value). */
-  readonly value: unknown;
+  /** The mark's value: a text, a finite number or a boolean, compared as a match of this one value. */
+  readonly value: string | number | boolean;
 }
+
+/**
+ * Why a mark was not counted — the window door's codes, and four of its own: `bad-query` (not a plain object of
+ * plain data), `not-a-value` (a value that is not a text, a finite number or a boolean), `unknown-field` (no such
+ * column, with `nearest`) and `unaddressable-value` (a value of a kind the column cannot hold, in the words a select
+ * of it is refused in). `unknown-view` carries `nearest` too.
+ */
+export type MarkCountRefusal = ViewQueryRefusal | 'bad-query' | 'not-a-value' | 'unknown-field' | 'unaddressable-value';
 
 /**
  * The count of one mark, or why there is none: `notJudged` behind the head over
  * rows that are not the rows the position saw (as a window says it), or
- * `count-refused` when the engine could not count. A view or table the window
- * door refuses is refused in its words.
+ * `count-refused` when the engine could not count. A refusal is a value, never
+ * a throw, and files nothing.
  */
 export type MarkCountResult =
   | { readonly ok: true; readonly viewId: string; readonly table: string; readonly rows: number; readonly of: number }
   | { readonly ok: true; readonly viewId: string; readonly table: string; readonly notJudged: readonly NotJudged[] | 'count-refused' }
-  | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly rejected: string };
+  | { readonly ok: false; readonly reason: MarkCountRefusal; readonly rejected: string; readonly nearest?: readonly NearestView[] | readonly NearestColumn[] };
 
 // ── The find port: where the next match is, in the order this view is in. ──
 

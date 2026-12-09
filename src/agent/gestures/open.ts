@@ -5,16 +5,20 @@
  * is in front), as one group. These are the notes the cockpit's own focus
  * gesture lands (`vizfootprint-ui`, `setLayout`), with the same words. Which
  * tab a host shows is the host's to decide (`onScreen`'s `reveal`).
+ *
+ * Which notes are needed is read at prepare. At the land (`./position.ts`):
+ * when the session moved since, nothing is sent (`POSITION_MOVED`); otherwise
+ * the group id is made then, from the session, and never reused.
  */
 import type { Actor, Cause } from '../../cause/index.js';
 import type { AgentCallIdentity } from '../../log/index.js';
 import type { DispatchAction, InteractionSession } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
+import { DASHBOARD_LAYOUT } from '../../def/index.js';
 import { readyCall, refusedCall } from '../prepared.js';
+import { statedIntent } from '../toolCall/action.js';
 import { gestureRefusal, named, nearestViews } from './names.js';
-
-/** The layout scope the cockpit's arrangement lands under, and the address of its notes. */
-export const DASHBOARD_LAYOUT = 'layout:dashboard';
+import { inTurn, movedSince } from './position.js';
 
 export async function prepareOpen(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizPrepared> {
   const viewId = args['viewId'];
@@ -25,17 +29,22 @@ export async function prepareOpen(session: InteractionSession, source: Actor, ar
     return refusedCall(gestureRefusal('UNKNOWN_VIEW', `no declared view ${JSON.stringify(viewId)}`, nearestViews(viewId, overview.views.map((v) => named(v.viewId, v.label)))));
   }
   const layout = overview.layouts['dashboard'] ?? {};
-  const intent = typeof args['intent'] === 'string' ? args['intent'] : undefined;
+  const intent = statedIntent(args);
   const cause = (words: string): Cause => ({ requestedBy: source, computedBy: source, intent: intent ?? words });
   const notes: DispatchAction[] = [];
   if (layout['preset'] !== 'focus') notes.push({ verb: 'navigate', viewId: DASHBOARD_LAYOUT, field: 'preset', value: 'focus', cause: cause('layout = focus') });
   if (layout['focus'] !== viewId) notes.push({ verb: 'navigate', viewId: DASHBOARD_LAYOUT, field: 'focus', value: viewId, cause: cause(`layout = focus on ${viewId}`) });
-  const group = correlationId ?? (notes.length > 1 ? `open#${session.log.records.length}` : undefined);
-  const acts = group === undefined ? notes : notes.map((n) => ({ ...n, correlationId: group }) as DispatchAction);
-  return readyCall('open', () => landNotes(session, source, viewId, acts, agentCall), undefined, acts.map((act) => ({ kind: 'act', act })));
+  const at = overview.asOf;
+  // what is shown is what lands, but for the group id, which only the land can know
+  return readyCall('open', () => inTurn(session, () => landNotes(session, source, viewId, notes, at, agentCall, correlationId)), undefined, notes.map((act) => ({ kind: 'act', act })));
 }
 
-async function landNotes(session: InteractionSession, source: Actor, viewId: string, acts: readonly DispatchAction[], agentCall: AgentCallIdentity | undefined): Promise<VizToolResult> {
+async function landNotes(session: InteractionSession, source: Actor, viewId: string, notes: readonly DispatchAction[], at: string, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizToolResult> {
+  const moved = movedSince(session, at);
+  if (moved !== undefined) return moved;
+  // a host's own turn label names the group when it gave one; else several notes are one group, its id made now
+  const group = correlationId ?? (notes.length > 1 ? `open#${session.log.records.length}` : undefined);
+  const acts = group === undefined ? notes : notes.map((n) => ({ ...n, correlationId: group }) as DispatchAction);
   const landed: string[] = [];
   for (const act of acts) {
     const r = await session.dispatch(act, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });

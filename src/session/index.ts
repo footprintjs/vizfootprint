@@ -47,6 +47,7 @@ export type {
   FindInViewResult,
   MarkQuery,
   MarkCountResult,
+  MarkCountRefusal,
   SaveSelectionSource,
   SaveSelectionResult,
   ApplySavedOptions,

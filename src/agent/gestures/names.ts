@@ -10,17 +10,46 @@ import { closestNames } from '../../session/nearestNames.js';
 import { layerAddress } from '../../def/index.js';
 
 /** Why a gesture tool refused a call. */
-export type VizGestureRefusalReason = 'PAYLOAD_INVALID' | 'UNKNOWN_VIEW' | 'UNKNOWN_COLUMN' | 'NOT_SHOWN' | 'NO_STEP' | 'UNREADABLE';
+export type VizGestureRefusalReason =
+  | 'PAYLOAD_INVALID'
+  | 'UNKNOWN_VIEW'
+  | 'UNKNOWN_TABLE'
+  | 'UNKNOWN_COLUMN'
+  | 'NOT_SHOWN'
+  | 'UNADDRESSABLE_VALUE'
+  | 'NO_STEP'
+  | 'POSITION_MOVED'
+  | 'UNREADABLE';
 
-/** A gesture tool's refusal: a reason to branch on, the sentence, and the closest real names when any is close. */
-export type VizGestureRefusal = {
-  readonly ok: false;
-  readonly reason: VizGestureRefusalReason;
-  readonly detail: string;
-  readonly nearest?: readonly NearestView[] | readonly NearestColumn[];
-};
+/** The closest real names a refusal lists: views, columns or tables. */
+export type GestureNearest = readonly NearestView[] | readonly NearestColumn[] | readonly NearestTable[];
 
-export function gestureRefusal(reason: VizGestureRefusalReason, detail: string, nearest?: readonly NearestView[] | readonly NearestColumn[]): VizGestureRefusal {
+/** A table a person may have meant. */
+export interface NearestTable {
+  readonly table: string;
+}
+
+/**
+ * A gesture tool's refusal: a reason to branch on, the sentence, and the closest real names when any is close.
+ * `NO_STEP` says, beside it, where the cursor is and which step back and forward remain (`null`: none).
+ */
+export type VizGestureRefusal =
+  | {
+      readonly ok: false;
+      readonly reason: Exclude<VizGestureRefusalReason, 'NO_STEP'>;
+      readonly detail: string;
+      readonly nearest?: GestureNearest;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'NO_STEP';
+      readonly detail: string;
+      readonly cursor: string | null;
+      readonly back: string | null;
+      readonly forward: string | null;
+    };
+
+export function gestureRefusal(reason: Exclude<VizGestureRefusalReason, 'NO_STEP'>, detail: string, nearest?: GestureNearest): VizGestureRefusal {
   return { ok: false, reason, detail, ...(nearest !== undefined && nearest.length > 0 ? { nearest } : {}) };
 }
 
@@ -66,6 +95,13 @@ export function tableOf(overview: Overview, address: string): string {
 /** An unknown view, refused with the closest addresses. */
 export function unknownView(viewId: string, known: readonly Named[]): VizGestureRefusal {
   return gestureRefusal('UNKNOWN_VIEW', `no declared view ${JSON.stringify(viewId)}`, nearestViews(viewId, known));
+}
+
+/** An unknown table, refused with the closest tables at the cursor. */
+export function unknownTable(table: string, overview: Overview): VizGestureRefusal {
+  const tables = Object.keys(overview.columns);
+  const nearest = closestNames(table, tables.map((name) => ({ name }))).map((k) => ({ table: k.name }));
+  return gestureRefusal('UNKNOWN_TABLE', `no table ${JSON.stringify(table)} here — the tables are ${tables.join(', ')}`, nearest);
 }
 
 /** An unknown column of a table, refused with the closest columns of that table. */

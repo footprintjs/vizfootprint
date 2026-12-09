@@ -38,11 +38,72 @@ describe('countMark', () => {
     expect(stateOf(s)).toBe(before);
   });
 
-  it('a view the window door refuses is refused in its words; a column the engine cannot count is count-refused', async () => {
+  // F8: every refusal is a value, never a throw; it files nothing and runs no caller code
+  const getterRan = { count: 0 };
+  const withGetter = Object.defineProperty({ viewId: 'C', field: 'region' }, 'value', { get: () => (getterRan.count += 1, 'North'), enumerable: true });
+  const throwing = new Proxy({}, { getOwnPropertyDescriptor: () => { throw new Error('caller code'); } });
+  const REFUSALS: readonly (readonly [string, unknown, Record<string, unknown>])[] = [
+    ['a null query', null, { ok: false, reason: 'bad-query' }],
+    ['a list', ['C', 'region', 'North'], { ok: false, reason: 'bad-query' }],
+    ['no value', { viewId: 'C', field: 'region' }, { ok: false, reason: 'bad-query' }],
+    ['a view that is not a text', { viewId: 3, field: 'region', value: 'North' }, { ok: false, reason: 'bad-query' }],
+    ['a value behind a getter (not run)', withGetter, { ok: false, reason: 'bad-query' }],
+    ['a Proxy whose trap throws', throwing, { ok: false, reason: 'bad-query' }],
+    ['a record value', { viewId: 'C', field: 'region', value: {} }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; a record is none' }],
+    ['a list value', { viewId: 'C', field: 'region', value: [1, 2] }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; a list is none' }],
+    ['NaN', { viewId: 'C', field: 'region', value: Number.NaN }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; NaN is none' }],
+    ['a null value', { viewId: 'C', field: 'region', value: null }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; null is none' }],
+    ['an undefined value', { viewId: 'C', field: 'region', value: undefined }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; undefined is none' }],
+    ['a function value', { viewId: 'C', field: 'region', value: () => 'West' }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; a function is none' }],
+    ['an infinite value', { viewId: 'C', field: 'region', value: Number.POSITIVE_INFINITY }, { ok: false, reason: 'not-a-value', rejected: 'a mark is one value — a text, a finite number or true/false; Infinity is none' }],
+    ['an unknown view, with the closest', { viewId: 'c', field: 'region', value: 'x' }, { ok: false, reason: 'unknown-view', rejected: 'no declared view "c"', nearest: [{ viewId: 'C' }] }],
+    ['an unknown view, nothing close', { viewId: 'nowhere', field: 'region', value: 'x' }, { ok: false, reason: 'unknown-view', rejected: 'no declared view "nowhere"' }],
+    ['an unknown field, with the closest', { viewId: 'C', field: 'regoin', value: 'x' }, { ok: false, reason: 'unknown-field', rejected: 'no column "regoin" in table "sales"', nearest: [{ field: 'region' }] }],
+    ['an unknown field, nothing close', { viewId: 'C', field: 'zzzzzz', value: 'x' }, { ok: false, reason: 'unknown-field', rejected: 'no column "zzzzzz" in table "sales"' }],
+  ];
+  for (const [name, query, want] of REFUSALS) {
+    it(`${name} is refused as a value, files nothing`, async () => {
+      const s = fresh();
+      const before = stateOf(s);
+      const answer = await s.countMark(query as never);
+      expect(answer).toMatchObject(want);
+      if (want['nearest'] === undefined) expect('nearest' in answer).toBe(false);
+      expect(stateOf(s)).toBe(before);
+    });
+  }
+
+  it('no getter of the caller\'s is run', async () => {
+    await fresh().countMark(withGetter as never);
+    expect(getterRan.count).toBe(0);
+  });
+
+  it('a value of a kind the column cannot hold is refused in the words a select of it is refused in', async () => {
     const s = fresh();
-    expect(await s.countMark({ viewId: 'nowhere', field: 'region', value: 'x' })).toMatchObject({ ok: false, reason: 'unknown-view' });
-    expect(await s.countMark({ viewId: 'C', field: 'no-such-column', value: 'x' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
+    const said = await buildDashboard(linkedDef()).createSession().dispatch({ verb: 'select', viewId: 'A', field: 'units', value: 'many', cause: person('pick') });
+    const detail = (said as { rejection: { detail: string } }).rejection.detail;
+    expect(await s.countMark({ viewId: 'A', field: 'units', value: 'many' })).toEqual({ ok: false, reason: 'unaddressable-value', rejected: detail });
     expect(s.gaps()).toEqual([]);
+  });
+
+  it('a view the window door refuses is refused in its words; a count the engine refuses is count-refused', async () => {
+    const s = fresh();
+    const internal = s as unknown as { viewClauses(q: unknown): Promise<unknown> };
+    vi.spyOn(internal, 'viewClauses').mockResolvedValueOnce({ ok: false, reason: 'frame', rejected: 'reads only through its layers' });
+    expect(await s.countMark({ viewId: 'C', field: 'region', value: 'x' })).toEqual({ ok: false, reason: 'frame', rejected: 'reads only through its layers' });
+    const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
+    vi.spyOn(asking, 'ask').mockResolvedValue({ ok: false, rejected: 'no' });
+    expect(await s.countMark({ viewId: 'C', field: 'region', value: 'x' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('a table whose columns cannot be listed: the field and the value are not judged by column, and the count is asked', async () => {
+    const s = fresh();
+    const internal = s as unknown as { viewClauses(q: unknown): Promise<Record<string, unknown>> };
+    const real = await internal.viewClauses({ viewId: 'C' });
+    vi.spyOn(internal, 'viewClauses').mockResolvedValueOnce({ ...real, columns: { rejected: 'the engine lists no columns' } });
+    const counted = await s.countMark({ viewId: 'C', field: 'region', value: 'West' });
+    expect(counted).toMatchObject({ ok: true, viewId: 'C', table: 'sales' });
+    expect(counted).toEqual(await s.countMark({ viewId: 'C', field: 'region', value: 'West' }));
   });
 
   it('a refresh while the counts were out is refused: they would be counts of rows that are gone', async () => {

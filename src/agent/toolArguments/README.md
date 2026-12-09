@@ -52,9 +52,16 @@ dropped in silence: the caller is told its argument had no effect.
   under a listed name is held to its own names, also when an open object stands
   between. Nothing is read under `oneOf`, `anyOf`, `allOf`, `not`, `items`,
   `$ref` or beside `patternProperties`: there "listed" is not one plain answer,
-  so the walker does not guess. No schema the agent port serves states a closed
-  object below its top level today. `places.test.mjs` fails when one does in a
-  place the walker does not reach.
+  so the walker does not guess. The default menu states no closed object below
+  its top level; the optional `viz.rows` gesture tool does (`sort`).
+  `places.test.mjs` fails when a served schema states one in a place the
+  walker does not reach.
+- **`null` is not a closed object.** Under a listed name whose schema is a
+  closed object, `null` is refused in words (`not-plain`, received `null`)
+  unless that schema's `type` lists `null`. Leaving the name out is how a call
+  gives no such argument; a tool reading the object's names from `null` would
+  throw. A number, a string or an array there is a wrong type, which the tool
+  refuses in its own words.
 - **Plain data comes out.** A tool gets a new object built from what was read
   here, so it meets no getter, no Proxy trap and no prototype. A getter under a
   listed name is refused without being run. `handedCopy.test.mjs` holds every

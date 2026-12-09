@@ -9,12 +9,17 @@
  *  - `shows`: frozen, equal to what lands, never with `act`.
  *  - Edit after prepare (generated): every field of the arguments and the context replaced by another call's
  *    changes nothing that lands.
+ *  - F1–F3: a land whose position moved since prepare is `POSITION_MOVED`, lands nothing and files nothing; the
+ *    group id is made at the land; a session that requires an offer is answered; two lands run in turn.
+ *  - F4, F9: arguments of the wrong shape are refusals; duplicate names throw; a non-text intent is no intent;
+ *    the dashboard layout identity has one owner.
  */
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools, vizToolDescriptors, vizToolNames } from '../index.js';
 import type { VizPrepared, VizShowing, VizToolCallContext, VizToolResult } from '../index.js';
 import { clearAllActions, stepBackTarget, stepForwardTarget, type DispatchAction, type InteractionSession } from '../../session/index.js';
+import { DASHBOARD_LAYOUT } from '../../def/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { GESTURE_TOOLS, gestureDescriptors, type VizGestureTool } from './menu.js';
 
@@ -65,11 +70,11 @@ describe('the menu', () => {
     const pinned = Object.fromEntries([...ALL.map((g) => [g, digest(vizToolDescriptors({ gestures: [g] }))]), ['all', digest(vizToolDescriptors({ gestures: ALL }))]]);
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "068c2421aecf0b68ee333c68744f2fe1fd45c16867985c44caf0beb56f3cc945",
+        "all": "c1c73776d215ae4bbc5999eefa279014e2ce2adfc7f0e6d9d7b177b7518db81e",
         "clear_all": "2eeec27bd14680217a9681791ca90eaf0f41a7cbd3bbe0479ade02ad81d08e71",
-        "hover": "723a82672bd3d029ca237286e6b70822474c3f026000a9a23d99922fdb5796a1",
+        "hover": "c7a3bf6078333abd76725faf773e52ce041a6d747f9db9c29d42b02e9a64b6ec",
         "open": "3bf6e13954a90e3141185802dc2db820cad8d68707171f08dc178c1a8b88ca88",
-        "rows": "c3b429f166d4fd3261bc0a8e98d9943652efa63d9f96d3ef47fd7dc32dc8688f",
+        "rows": "edb5ca2d0c1c7e81fc1baf7558c129c8344779e4893e6e9d54325ccd1319219c",
         "step": "5ecc4a7059ab536900e038b01f4074ff92605d4a3cda2724c21df5cf0f5f90cf",
       }
     `);
@@ -128,9 +133,7 @@ describe('step', () => {
     expect(ready(await port.prepare('viz.step', { to: 's2' })).shows).toEqual([{ kind: 'step', to: 's2', direction: 'to' }]);
     s.seek('s1');
     expect(ready(await port.prepare('viz.step', { to: 'forward' })).shows).toEqual([{ kind: 'step', to: 's2', direction: 'forward' }]);
-    // prepared at s1 to go forward, landed after a move to s2: it seeks the commit it showed
     const forward = ready(await port.prepare('viz.step', { to: 'forward' }));
-    s.seek('s2');
     expect(await forward.land()).toEqual({ ok: true, cursor: 's2', back: 's1', forward: null });
   });
 
@@ -196,7 +199,7 @@ describe('clear_all', () => {
     });
   });
 
-  it('shows each clear as an act, frozen, equal to what the session receives', async () => {
+  it('shows each clear as an act, frozen; the session receives each one, with the group id and the offer only the land can know', async () => {
     const s = fresh();
     await twoSelections(s);
     const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
@@ -204,7 +207,18 @@ describe('clear_all', () => {
     expect(Object.isFrozen((prepared.shows![0] as { act: object }).act)).toBe(true);
     const seen = vi.spyOn(s, 'dispatch');
     await prepared.land();
-    expect(seen.mock.calls.map((c) => c[0])).toEqual(prepared.shows!.map((item) => (item as Extract<VizShowing, { kind: 'act' }>).act));
+    expect(seen.mock.calls.map((c) => c[0])).toEqual(prepared.shows!.map((item, i) => ({ ...(item as Extract<VizShowing, { kind: 'act' }>).act, correlationId: 'clear-all#2', asOf: `o-s${2 + i}` })));
+  });
+
+  it('a clear on a view with no voice of its kind is sent with no offer: the session answers it in its own words', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const real = await s.overview();
+    vi.spyOn(s, 'overview').mockResolvedValueOnce({ ...real, offers: [] });
+    const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
+    const seen = vi.spyOn(s, 'dispatch');
+    expect(await prepared.land()).toMatchObject({ ok: true, cleared: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
+    expect(seen.mock.calls.map((c) => 'asOf' in c[0])).toEqual([false, false]);
   });
 
   it('twin sessions: the tool and `clearAllActions` dispatched directly leave the sessions alike', async () => {
@@ -215,7 +229,7 @@ describe('clear_all', () => {
     }
     await portOf(a).call('viz.clear_all', {}, { toolCallId: 'call-1', runId: 'run-1' });
     const cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'clear all' } as const;
-    for (const act of clearAllActions((await b.overview()).activeSelections, cause, `clear-all#${b.log.records.length}`)) {
+    for (const act of clearAllActions((await b.overview()).activeSelections, cause, () => `clear-all#${b.log.records.length}`)) {
       await b.dispatch(act, { as: 'agent', agentCall: { toolCallId: 'call-1', runId: 'run-1' } });
     }
     expect(stateOf(a)).toBe(stateOf(b));
@@ -269,6 +283,156 @@ describe('open', () => {
     ];
     for (const n of notes) await b.dispatch(n, { as: 'agent', agentCall: { toolCallId: 'call-1', runId: 'run-1' } });
     expect(stateOf(a)).toBe(stateOf(b));
+  });
+});
+
+describe('F1–F3: what was read from the position lands only at that position', () => {
+  const offered = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession({ requireOffer: true });
+  /** The two selections of `twoSelections`, each naming the offer of the position it lands at. */
+  async function twoOffered(s: InteractionSession): Promise<void> {
+    for (const act of [FORMAL, MID]) await vizAsTools(s).call('viz.dispatch', { ...act, asOf: (await s.overview()).asOf });
+  }
+  const moved = (from: string, to: string) => ({ ok: false, reason: 'POSITION_MOVED', detail: `the session moved since this call was prepared (from ${from} to ${to}), so nothing was done — prepare the call again` });
+
+  it('clear_all prepared twice, landed twice: the second is refused, lands nothing and files nothing — two clears, not four', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const port = portOf(s);
+    const [first, second] = [ready(await port.prepare('viz.clear_all', {})), ready(await port.prepare('viz.clear_all', {}))];
+    expect(await first.land()).toMatchObject({ ok: true, correlationId: 'clear-all#2' });
+    expect(await second.land()).toEqual(moved('o-s2', 'o-s4'));
+    expect(s.log.records).toHaveLength(4);
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('open prepared twice, landed twice: the second is refused, and its group id is never handed out', async () => {
+    const s = fresh();
+    const port = portOf(s);
+    const [first, second] = [ready(await port.prepare('viz.open', { viewId: 'bar' })), ready(await port.prepare('viz.open', { viewId: 'bar' }))];
+    expect(await first.land()).toEqual({ ok: true, front: 'bar', landed: ['s1', 's2'] });
+    expect(await second.land()).toEqual(moved('o-root', 'o-s2'));
+    expect(s.log.records.map((r) => r.correlationId)).toEqual(['open#0', 'open#0']);
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('a group id is made at the land, from the session, so two groups never share one', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    await portOf(s).call('viz.clear_all', {});
+    await twoSelections(s);
+    await portOf(s).call('viz.clear_all', {});
+    expect([...new Set(s.log.records.map((r) => r.correlationId).filter((id) => id !== undefined))]).toEqual(['clear-all#2', 'clear-all#6']);
+  });
+
+  it('a step back prepared, a newer act landed, then the land: refused, the cursor stays; a step to a named commit still lands', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const port = portOf(s);
+    const back = ready(await port.prepare('viz.step', { to: 'back' }));
+    const named = ready(await port.prepare('viz.step', { to: 's1' }));
+    await vizAsTools(s).call('viz.dispatch', CELL);
+    expect(await back.land()).toEqual(moved('o-s2', 'o-s3'));
+    expect(s.cursor()).toBe('s3');
+    expect(await named.land()).toMatchObject({ ok: true, cursor: 's1' });
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('a land that throws ends its turn: the next land on the session runs', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const port = portOf(s);
+    const thrown = new Error('the host went away');
+    const dispatch = vi.spyOn(s, 'dispatch').mockRejectedValueOnce(thrown);
+    await expect(port.call('viz.clear_all', {})).rejects.toBe(thrown);
+    dispatch.mockRestore();
+    expect(await port.call('viz.step', { to: 'back' })).toMatchObject({ ok: true });
+  });
+
+  it('a session that requires an offer: clear_all, open and step land, each step naming the offer of its own position, and file no gap', async () => {
+    const s = offered();
+    await twoOffered(s);
+    expect(s.log.records).toHaveLength(2);
+    const port = portOf(s);
+    expect(await port.call('viz.clear_all', {})).toMatchObject({ ok: true, cleared: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
+    expect(await port.call('viz.open', { viewId: 'bar' })).toMatchObject({ ok: true, front: 'bar' });
+    expect(await port.call('viz.step', { to: 'back' })).toMatchObject({ ok: true });
+    expect(s.gaps()).toEqual([]);
+    expect((await s.overview()).activeSelections).toHaveLength(0);
+  });
+
+  it('a session that requires an offer: a moved position is refused by the land, with no gap', async () => {
+    const s = offered();
+    await twoOffered(s);
+    const clear = ready(await portOf(s).prepare('viz.clear_all', {}));
+    await vizAsTools(s).call('viz.dispatch', { ...CELL, asOf: (await s.overview()).asOf });
+    expect(await clear.land()).toEqual(moved('o-s2', 'o-s3'));
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('two gesture calls started back to back run in turn: the later reads the moved position and is refused, so no clear of nothing lands', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const port = portOf(s);
+    const [a, b] = await Promise.all([port.call('viz.clear_all', {}), port.call('viz.clear_all', {})]);
+    expect(a).toMatchObject({ ok: true, correlationId: 'clear-all#2' });
+    expect(b).toMatchObject({ ok: false, reason: 'POSITION_MOVED' });
+    expect(s.log.records).toHaveLength(4);
+    const t = fresh();
+    await twoSelections(t);
+    // a plain act started beside it is not held by the turn; here it commits before clear_all reads the position,
+    // so clear_all clears what is in force where it read: the two first picks and the new cell, one clear each
+    const both = await Promise.all([portOf(t).call('viz.clear_all', {}), vizAsTools(t).call('viz.dispatch', CELL)]);
+    expect(both[1]).toMatchObject({ ok: true, commit: { id: 's3' } });
+    expect(both[0]).toEqual({ ok: true, correlationId: 'clear-all#3', cleared: [{ viewId: 'bar', commit: 's4' }, { viewId: 'scatter', commit: 's5' }] });
+    expect((await t.overview()).activeSelections).toEqual([]);
+    expect(t.gaps()).toEqual([]);
+  });
+});
+
+describe('F4, F9: arguments of the wrong shape are refusals; one owner for each rule', () => {
+  it('every gesture tool handed null, a number or a list for its arguments answers a refusal, never a throw', async () => {
+    const port = portOf(fresh());
+    for (const name of ALL) {
+      for (const args of [null, 5, ['x']]) {
+        const result = await port.call(`viz.${name}`, args as never);
+        expect(result, `${name} ${JSON.stringify(args)}`).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+      }
+    }
+  });
+
+  it('no tool of the default menu declares a closed object below its top level, so the null rule moves none of its answers', () => {
+    const closedBelow = vizToolDescriptors().flatMap((tool) => {
+      const properties = ((tool.inputSchema as { properties?: Record<string, { additionalProperties?: unknown }> }).properties) ?? {};
+      return Object.entries(properties).filter(([, p]) => p.additionalProperties === false).map(([name]) => `${tool.name}.${name}`);
+    });
+    expect(closedBelow).toEqual([]);
+    const withRows = vizToolDescriptors({ gestures: ['rows'] }).find((t) => t.name === 'viz.rows')!;
+    expect((withRows.inputSchema as { properties: Record<string, { additionalProperties?: unknown }> }).properties['sort']!.additionalProperties).toBe(false);
+  });
+
+  it('`viz.open` sends its notes to the one owner of the dashboard layout identity', async () => {
+    const prepared = ready(await portOf(fresh()).prepare('viz.open', { viewId: 'bar' }));
+    expect(DASHBOARD_LAYOUT).toBe('layout:dashboard');
+    expect(prepared.shows!.map((item) => ((item as Extract<VizShowing, { kind: 'act' }>).act as { viewId?: string }).viewId)).toEqual([DASHBOARD_LAYOUT, DASHBOARD_LAYOUT]);
+  });
+
+  it('a name given twice in `gestures` is a TypeError when the port is built', () => {
+    expect(() => vizAsTools(fresh(), { gestures: ['step', 'rows', 'step'] })).toThrow(new TypeError('gestures names "step" twice — name each gesture tool once'));
+  });
+
+  it('an intent that is not a text is no intent, as `viz.dispatch` reads it: the default words are stored', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    await portOf(s).call('viz.clear_all', { intent: 5 });
+    expect(s.log.records.slice(2).map((r) => r.cause.intent)).toEqual(['clear all', 'clear all']);
+    await portOf(s).call('viz.open', { viewId: 'bar', intent: { say: 'x' } });
+    expect(s.log.records.slice(4).map((r) => r.cause.intent)).toEqual(['layout = focus', 'layout = focus on bar']);
+    await vizAsTools(s).call('viz.dispatch', { ...FORMAL, intent: 5 });
+    expect(s.log.records.at(-1)!.cause.intent).toBe((await (async () => {
+      const t = fresh();
+      await vizAsTools(t).call('viz.dispatch', FORMAL);
+      return t.log.records[0]!.cause.intent;
+    })()));
   });
 });
 

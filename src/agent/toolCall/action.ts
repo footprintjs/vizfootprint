@@ -22,10 +22,15 @@ function refused(what: string, fault: string, rule: string): { error: string } {
   return { error: `${what} refused — ${fault}. ${rule}` };
 }
 
+/** The words a call gives for its act: its `intent` when that is a text; anything else is no words at all. The one rule every tool reads `intent` by. */
+export function statedIntent(args: Record<string, unknown>): string | undefined {
+  return typeof args['intent'] === 'string' ? args['intent'] : undefined;
+}
+
 export function actionBuilder(source: Actor) {
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
-    const intent = typeof args['intent'] === 'string' ? args['intent'] : undefined;
+    const intent = statedIntent(args);
     return { requestedBy: source, computedBy: source, ...(intent !== undefined ? { intent } : {}) };
   }
 

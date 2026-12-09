@@ -1102,6 +1102,13 @@ window does: a refresh in between is `version-moved`. An engine that refuses a
 count answers `notJudged: 'count-refused'`; a view not judged at the cursor
 answers its `notJudged` list. The agent's `hover` tool is built on it.
 
+It refuses, and never throws. The query is read as plain own data, each field
+once, and no getter is run (`markQuery.ts`): anything else is `bad-query`. The
+value must be a text, a finite number or true/false (`null`, `NaN`, a record
+or a list is `not-a-value`). An unknown view or field is refused with the
+closest names under `nearest`, and a value of the wrong type for the column is
+`unaddressable-value`, in the words `dispatch` files for the same value.
+
 ```ts
 await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
 // → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
@@ -1109,13 +1116,15 @@ await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
 
 ## Clearing every selection (`clearAllActions`)
 
-`clearAllActions(selections, cause, correlationId?)` builds one clear act per
+`clearAllActions(selections, cause, group?)` builds one clear act per
 selection, by the same per-kind rule a single clear uses (`clearAction` in
 `wire.ts`): a range clears with `range: null`, a point with `value: null`, a
 cell with `values: null`, a walk with `seed: null`. It lands nothing; the
-caller dispatches the list. Given a `correlationId`, every act carries it, so
-the clears read as one group in the log. The agent's `clear_all` tool is
-built on it.
+caller dispatches the list. `group` is a function asked once, only when there
+is more than one selection: every act carries the id it answers, so the clears
+read as one group in the log, and the id is made when the caller lands, not
+before. The agent's `clear_all` tool and the ui adapter's `clear`/`clearAll`
+are built on it.
 
 ## Export is a read that carries its address (`exportFromSession`, `exportWindows`)
 

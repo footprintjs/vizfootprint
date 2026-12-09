@@ -1189,7 +1189,14 @@ to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 
 A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
 hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
-order they are shown. A prepared call never carries both.
+order they are shown. A prepared call never carries both. Their `call` is
+prepare then land too, but `clear_all`, `open`, `rows` and `hover` read the
+session asynchronously at prepare (`overview()`; the session has no
+synchronous read of what they need), so their `call` waits for that read
+before it lands. A land of `clear_all`, `open` or a relative `step` runs after
+any earlier land of these tools on the same session, and answers
+`POSITION_MOVED` (nothing sent, nothing filed) when the session moved since
+its prepare.
 
 ## Reading committed scalar selections
 

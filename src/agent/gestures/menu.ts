@@ -47,7 +47,8 @@ const ROWS: VizTool = {
   description:
     'Read the rows a view holds under the selections that reach it (or a whole table, under every selection in force). ' +
     `A read: nothing lands. At most ${ROWS_LIMIT} rows per call (default ${ROWS_DEFAULT_LIMIT}); page with offset. The answer ` +
-    'says rows, shown and of, so a cut list never reads as the whole; a text cell longer than ' +
+    'says rows, shown and of, and lists under the selections the rows were read under, so a narrowed or cut list never ' +
+    'reads as the whole; a text cell longer than ' +
     `${ROWS_CELL_CHARACTERS} characters is cut and counted under cut.`,
   inputSchema: {
     type: 'object',
@@ -92,7 +93,7 @@ const HOVER: VizTool = {
     properties: {
       viewId: { type: ['string', 'null'], description: 'The view the mark is on; null ends the pointing.' },
       field: { type: 'string', description: 'A field the view shows on one of its channels.' },
-      value: { description: 'The value whose mark to point at.' },
+      value: { type: ['string', 'number', 'boolean'], description: 'The value whose mark to point at: a text, a number, true or false.' },
     },
     required: ['viewId'],
     additionalProperties: false,
@@ -105,7 +106,8 @@ const DESCRIPTORS: Readonly<Record<VizGestureTool, VizTool>> = { step: STEP, cle
 export function gestureDescriptors(asked: readonly VizGestureTool[] | undefined): readonly VizTool[] {
   if (asked === undefined) return [];
   if (!Array.isArray(asked)) throw new TypeError('gestures must be a list of tool names: ' + GESTURE_TOOLS.join(', '));
-  for (const name of asked) {
+  for (const [i, name] of asked.entries()) {
+    if (asked.indexOf(name) !== i) throw new TypeError(`gestures names ${JSON.stringify(String(name))} twice — name each gesture tool once`);
     if (!(GESTURE_TOOLS as readonly unknown[]).includes(name)) {
       throw new TypeError(`gestures names ${JSON.stringify(String(name))}, which is not a gesture tool — the gesture tools are ${GESTURE_TOOLS.join(', ')}`);
     }
