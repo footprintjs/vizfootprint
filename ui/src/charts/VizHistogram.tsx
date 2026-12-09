@@ -370,7 +370,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue, field } } : {}),
     ...(spans.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number', scale: linearScale(0, max, plotBottom, top) } } : {}),
     mark: (name) => {
-      if (name.by === 'category' || groupRead !== undefined) return { missing: 'not-answered' };
+      if (name.by === 'category' || name.by === 'cell' || groupRead !== undefined) return { missing: 'not-answered' };
       const matches = (g: { readonly x0: number | string; readonly rowIds?: readonly (string | undefined)[] }): boolean => (name.by === 'bin' ? g.x0 === name.x0 : namesRow(g.rowIds, name.id));
       return findMark(geoms, geoms.length, matches, (g) => rectBox(x(g.p0) + 1, y(g.count), Math.max(1, x(g.p1) - x(g.p0) - 2), countHeight(g.count)), () => given.some(matches));
     },

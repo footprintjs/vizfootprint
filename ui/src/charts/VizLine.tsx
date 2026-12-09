@@ -148,7 +148,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { circleBox, dateValue, findMark, namesRow, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -1196,6 +1196,12 @@ export function VizLine(props: VizLineProps): JSX.Element {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));
       return findMark(points, draw.marks, ({ p }) => namesRow(p.ids, name.id), ({ p, run }) => circleBox(place.x(p.at), place.y(p.mean), layer[run]!.marked(p) ? 3.5 : 0), () => data.some((p) => namesRow(p.rowIds, name.id)));
+    },
+    // dots overlap: a press lands on the last drawn dot that holds the point; where none does (a vertex with no dot), on the line itself
+    onTop: (name, at) => {
+      const dots = placed.flatMap((s, run) => s.points.map((p) => ({ p, run }))).slice(0, draw.marks).filter(({ p, run }) => layer[run]!.marked(p));
+      const on = dots[topmostAt(dots, at, ({ p }, q) => circleHolds(place.x(p.at), place.y(p.mean), 3.5, q))];
+      return on === undefined || namesRow(on.p.ids, (name as { readonly id: string }).id);
     },
   }));
   if (noPlot) return <DateOrderRefusal words={[dateWords]} />;

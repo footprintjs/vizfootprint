@@ -5,7 +5,8 @@
  * act's field, and the act lands at the press. Once the chart's x shows
  * another field, the same act has no place there: the pointer presses
  * nothing and lands it with the chart's own sentence. And a pick the bar chart
- * itself recorded on a number field is shown on the bar it was made on.
+ * itself recorded on a number field is shown on the bar it was made on, and a
+ * cell the heatmap recorded on the cell it was made on.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
@@ -13,6 +14,7 @@ import type { DispatchAction } from 'vizfootprint/session';
 import { locatePort } from '../contract/locate.js';
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizBar } from '../charts/VizBar.js';
+import { VizHeatmap } from '../charts/VizHeatmap.js';
 import { barData } from '../contract/barMark.js';
 import { createPointer, placementOf, type Shown } from './index.js';
 import { handFrames, recordingStage, runFrames } from './fakes.coverage.helpers.js';
@@ -121,5 +123,34 @@ describe('a pick the bar chart recorded on a boolean field', () => {
     expect(await playing).toMatchObject({ status: 'pressed', landed: true });
     const bar = view.container.querySelectorAll('rect.vzf-barrect')[index]!;
     expect(stage.drawn.pressed?.x).toBeCloseTo(Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2);
+  });
+});
+
+describe('a cell the heatmap recorded', () => {
+  it.each([[0, 'the first bucket, its top edge left out'], [3, 'the last bucket, its top edge kept']] as const)('cell %i (%s): the pointer presses the cell that was clicked', async (index, _words) => {
+    const port = locatePort();
+    const data = [{ x0: 0, x1: 50, y: 'Formal', count: 4 }, { x0: 50, x1: 100, y: 'Formal', count: 1 }, { x0: 0, x1: 50, y: 'Casual', count: 2 }];
+    const emitted: { readonly rawValue: unknown; readonly encoding: { readonly fields?: readonly [string, string] } }[] = [];
+    const view = render(<div data-chart="heat"><VizHeatmap viewId="heat" data={data} xField="price" yField="category" locate={port} onEmit={(e) => void emitted.push(e as (typeof emitted)[number])} /></div>);
+    const svg = view.container.querySelector('svg')!;
+    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h }) as DOMRect;
+    document.elementFromPoint = () => svg;
+
+    const clicked = view.container.querySelectorAll('rect.vzf-heatcell')[index]!;
+    fireEvent.click(clicked);
+    expect(emitted).toHaveLength(1);
+    const pick = { verb: 'select', viewId: 'heat', fields: emitted[0]!.encoding.fields, values: emitted[0]!.rawValue, cause: {} } as unknown as DispatchAction;
+    const answer = placementOf(pick, () => ({ locate: port, element: '[data-chart="heat"]', shows: { x: 'price', y: 'category' }, bands: ['y'] }));
+    expect(answer).toMatchObject({ placed: true, placement: { gesture: 'press', target: { question: { kind: 'mark', mark: { by: 'cell', xField: 'price', yField: 'category' } } } } });
+    if (!answer.placed) return;
+    const frames = handFrames();
+    const stage = recordingStage();
+    const playing = createPointer({ stage, frames, reducedMotion: () => false, speed: () => 'fast' }).play(answer.placement, () => undefined);
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'pressed', landed: true });
+    const n = (name: string): number => Number(clicked.getAttribute(name));
+    expect(stage.drawn.pressed?.x).toBeCloseTo(n('x') + n('width') / 2);
+    expect(stage.drawn.pressed?.y).toBeCloseTo(n('y') + n('height') / 2);
   });
 });
