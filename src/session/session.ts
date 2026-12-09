@@ -4850,9 +4850,7 @@ class InteractionSessionImpl implements InteractionSession {
       }
       const by = stampCause(cause, 'describe', as).requestedBy;
       const value: ProseProposal = { record: open.record, status: 'declined', proposal: decline.proposal, by, reason: decline.reason };
-      // an approval's position is judged again here, with nothing awaited before the commit
-      const moved = this.positionGuard('describe', viewId, approved?.asOf, intent, as);
-      if (moved !== null) return moved;
+      // nothing was awaited since the act door judged an approval's position, so that judgement still stands at this commit
       const commit = this.landProse(publication, viewId, `${slot}${PROPOSAL_LANE}`, value, cause, as, correlationId, agentCall, approved);
       this.foldProposal(viewId, slot, value, commit.id);
       const proposed = this.proposalsOf(viewId).find((p) => p.slot === slot)!;

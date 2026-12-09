@@ -323,6 +323,41 @@ describe('an approval that names the position its approver was shown', () => {
     }
   });
 
+  it('an accept reads the engine before its commit: an act that lands meanwhile leaves it refused, and nothing of it lands', async () => {
+    const s = dresses();
+    const proposed = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', proposal: true, record: { text: 'proposed', author: { kind: 'human' } }, cause } as DispatchAction);
+    const proposal = (proposed as { commit: { id: string } }).commit.id;
+    const asOf = (await s.overview()).asOf;
+    // a layout note's door is synchronous, so it lands while the accept still waits for the columns
+    const answers = await Promise.all([
+      s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', accept: proposal, cause } as DispatchAction, { approval: { ...yes, asOf } }),
+      s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus', cause }, { approval: { ...yes, asOf } }),
+    ]);
+    expect(answers.map((r) => r.ok), JSON.stringify(answers)).toEqual([false, true]);
+    const refused = answers[0]!;
+    if (!refused.ok) expect(refused.rejection.code).toBe('stale-offer');
+    expect(s.log.records.map((r) => r.kind)).toHaveLength(2);
+    // the proposal is still open: the accept left nothing
+    expect((await s.overview()).asOf).not.toBe(asOf);
+    expect(await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', accept: proposal, cause } as DispatchAction, { approval: yes })).toMatchObject({ ok: true });
+  });
+
+  it('a decline of a proposal awaits nothing between the door and its commit: of two shown at one position, the first lands', async () => {
+    const s = dresses();
+    const proposed = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', proposal: true, record: { text: 'proposed', author: { kind: 'human' } }, cause } as DispatchAction);
+    const proposal = (proposed as { commit: { id: string } }).commit.id;
+    const asOf = (await s.overview()).asOf;
+    const answers = await Promise.all([
+      s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', decline: { proposal, reason: 'not yet' }, cause } as DispatchAction, { approval: { ...yes, asOf } }),
+      s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus', cause }, { approval: { ...yes, asOf } }),
+    ]);
+    expect(answers.map((r) => r.ok), JSON.stringify(answers)).toEqual([true, false]);
+    const refused = answers[1]!;
+    if (!refused.ok) expect(refused.rejection.code).toBe('stale-offer');
+    expect(s.log.records).toHaveLength(2);
+    expect(s.log.records[1]!.approval).toEqual(yes);
+  });
+
   it('in a session that requires no offer, an approved act that names none is refused as it always was', async () => {
     const s = dresses();
     const asOf = (await s.overview()).asOf;
