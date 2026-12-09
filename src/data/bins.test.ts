@@ -8,6 +8,18 @@
 import { describe, it, expect } from 'vitest';
 import { binLocator, equalWidthBins, recountBins } from './bins.js';
 
+/** mulberry32: a seeded generator, so a failure names the seed that made it. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 describe('equalWidthBins — numeric domain', () => {
   it('divides [min, max] into equal-width buckets and counts right-open (last closed)', () => {
     const r = equalWidthBins([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], { buckets: 5 });
@@ -159,17 +171,6 @@ describe('binLocator — which bin a value falls in', () => {
     return null;
   }
 
-  /** mulberry32: a seeded generator, so a failure names the seed that made it. */
-  function seeded(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
 
   it('answers the rule for every value, edges and ties included, over 500 seeded number sets', () => {
     for (let seed = 1; seed <= 500; seed++) {
@@ -250,6 +251,23 @@ describe('equalWidthBins never throws on finite values', () => {
 
   it('an ordinary range keeps its exact edges', () => {
     expect(equalWidthBins([0, 1], { buckets: 3 }).bins.map((b) => b.x0)).toEqual([0, 1 / 3, 2 / 3]);
+  });
+
+  it('ordinary input keeps the plain form lo + (hi - lo) * i / n exactly, over 2000 seeded sets', () => {
+    // the two-ended form (lo * (1 - t) + hi * t) is only for a span that overflows: on ordinary
+    // input it rounds many interior edges differently, and every histogram would move
+    for (let seed = 1; seed <= 2000; seed++) {
+      const rand = seeded(seed);
+      const scale = [1, 100, 1e6][Math.floor(rand() * 3)]!;
+      const values = Array.from({ length: 2 + Math.floor(rand() * 30) }, () => Math.round((rand() - 0.3) * scale * 100) / 100);
+      const n = 1 + Math.floor(rand() * 20);
+      const lo = Math.min(...values);
+      const hi = Math.max(...values);
+      if (lo === hi) continue;
+      const bins = equalWidthBins(values, { buckets: n }).bins;
+      const edges = [...bins.map((b) => b.x0), bins.at(-1)!.x1];
+      expect(edges, `seed ${String(seed)}`).toEqual(Array.from({ length: n + 1 }, (_, i) => (i === n ? hi : lo + ((hi - lo) * i) / n)));
+    }
   });
 
   it('over extreme finite pairs, generated', () => {
