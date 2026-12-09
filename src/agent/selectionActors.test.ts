@@ -74,6 +74,25 @@ describe('opt-in selection actors', () => {
     });
   });
 
+  it('says who approved a selection in force, only when its commit holds an approval', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession();
+    const attributed = vizAsTools(session, { selectionActors: true });
+    const agent = { requestedBy: 'agent', computedBy: 'agent' } as const;
+    await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Work', cause: agent }, { as: 'agent', approval: { by: 'user', approver: 'reviewer-7' } });
+    await session.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 120], cause: agent }, { as: 'agent' });
+    const report = await attributed.call(here, selectionParts) as { activeSelections: Record<string, unknown>[] };
+    const [approved, plain] = report.activeSelections;
+    expect(approved).toMatchObject({ viewId: 'bar', requestedBy: 'agent', computedBy: 'agent', approvedBy: 'user' });
+    expect(plain).toMatchObject({ viewId: 'scatter', requestedBy: 'agent', computedBy: 'agent' });
+    expect(plain).not.toHaveProperty('approvedBy');
+    // the host's label for the approver is not served
+    expect(JSON.stringify(report)).not.toContain('reviewer-7');
+    // a port that did not opt in, and the session's plain overview, say nothing of it
+    expect(JSON.stringify(await vizAsTools(session).call(here, selectionParts))).not.toContain('approvedBy');
+    expect(JSON.stringify((await session.overview()).activeSelections)).not.toContain('approvedBy');
+    expect((await session.overview({ selectionActors: true })).activeSelections[0]).toMatchObject({ approvedBy: 'user' });
+  });
+
   it('leaves both actor fields absent when the original record cannot be found', async () => {
     const session = buildDashboard(makeDashboardDef()).createSession();
     await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Work', cause: { requestedBy: 'user', computedBy: 'user' } });

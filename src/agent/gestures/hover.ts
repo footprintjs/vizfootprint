@@ -17,13 +17,13 @@
 import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../../encoding/index.js';
 import type { InteractionSession, Overview } from '../../session/index.js';
 import type { VizPrepared, VizShowing, VizToolResult } from '../port.js';
-import { readyCall, refusedCall } from '../prepared.js';
+import { heldAt, readyCall, refusedCall } from '../prepared.js';
 import { addressesOf, columnsOf, gestureRefusal, nearestColumns, tableOf, unknownColumn, unknownView } from './names.js';
 
 export async function prepareHover(session: InteractionSession, args: Record<string, unknown>): Promise<VizPrepared> {
   const viewId = args['viewId'];
   // the end of a pointing: nothing to read, nothing to show
-  if (viewId === null) return readyCall('hover', () => ({ ok: true, hover: null }));
+  if (viewId === null) return readyCall('hover', () => ({ ok: true, hover: null }), heldAt(session));
   const field = args['field'];
   const value = args['value'];
   if (typeof viewId !== 'string' || typeof field !== 'string' || !isMarkValue(value)) {
@@ -48,7 +48,7 @@ export async function prepareHover(session: InteractionSession, args: Record<str
   const unaddressable = unaddressableClause('point', value, scale);
   if (unaddressable !== null) return refusedCall(gestureRefusal('UNADDRESSABLE_VALUE', unaddressableValueRefusal(`view "${viewId}"`, field, 'point', scale!, unaddressable.delivered)));
   const look: VizShowing = { kind: 'look', viewId, field, value, ...(await rowsNamed(session, overview, viewId, table, field, value)) };
-  return readyCall('hover', () => countOf(session, viewId, field, value), undefined, [look]);
+  return readyCall('hover', () => countOf(session, viewId, field, value), heldAt(session), undefined, [look]);
 }
 
 /** What a mark can be: the values `countMark` counts. */

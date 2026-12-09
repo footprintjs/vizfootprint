@@ -24,14 +24,15 @@
  */
 
 import type { Actor } from '../cause/index.js';
-import type { AgentCallIdentity } from '../log/index.js';
+import type { AgentCallIdentity, Approval } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { heldCopy } from './heldCopy.js';
-import { landPrepared, readyCall, refusedCall } from './prepared.js';
+import { heldAt, landPrepared, readyCall, refusedCall } from './prepared.js';
+import { positionMoved, positionOf } from './gestures/position.js';
 import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChanges.js';
-export type { VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
@@ -109,8 +110,21 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     return correlationId === undefined ? offered : { ...offered, correlationId } as DispatchAction;
   }
 
-  async function landDispatch(action: DispatchAction, agentCall?: AgentCallIdentity): Promise<VizServedDispatchResult> {
-    const result = await session.dispatch(action, { as: source, ...(agentCall !== undefined ? { agentCall } : {}) });
+  /**
+   * Land one act. With an approval (a host's `land({ approval })`), the act is sent with the position the call was
+   * prepared at: the SESSION judges it, at the door and again just before the commit, and a moved one is answered
+   * as the gesture tools answer it (`POSITION_MOVED`, `./gestures/position.ts`).
+   */
+  async function landDispatch(action: DispatchAction, agentCall: AgentCallIdentity | undefined, approval?: Approval, at?: string): Promise<VizToolResult> {
+    const result = await session.dispatch(action, {
+      as: source,
+      ...(agentCall !== undefined ? { agentCall } : {}),
+      ...(approval !== undefined ? { approval: { ...approval, asOf: at } } : {}),
+    });
+    if (approval !== undefined && !result.ok && result.rejection.code === 'stale-offer') {
+      const now = positionOf(session);
+      if (now !== at) return positionMoved(at!, now, 1, 1);
+    }
     return withDeclared(projectDispatch(result), acts);
   }
 
@@ -118,7 +132,9 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   function preparedDispatch(tool: string, args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, declared?: AnalyzeDeclaration): VizPrepared {
     const act = dispatchAct(args, correlationId, declared);
     if ('ok' in act) return refusedCall(act);
-    return readyCall(tool, () => landDispatch(act, agentCall), act);
+    // the one act a host may land with an approval, or decline: who asked it, and in which call
+    const held = heldAt(session, { by: source, ...(agentCall !== undefined ? { agentCall } : {}), acts: [act] });
+    return readyCall(tool, (approval) => landDispatch(act, agentCall, approval, held.at), held, act);
   }
 
   const callProposeChart = proposeChartCall(session, source);
@@ -176,7 +192,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     // it reads its grant and moves its marker when it lands
     if (historyDoor && historyDoor.tool.name === name) {
       const answer = historyDoor.prepare(sentArgs, sentContext);
-      return readyCall('selection_changes', () => JSON.parse(answer()) as VizToolResult);
+      return readyCall('selection_changes', () => JSON.parse(answer()) as VizToolResult, heldAt(session));
     }
     const heldArgs = heldCopy(sentArgs);
     const context = heldCopy(sentContext);
@@ -188,19 +204,19 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     });
     if (budgeted && route === 'whats_here') {
       // a read: the reader reads its grant before it says anything, refusals included, so all of it is the land
-      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, heldArgs, context, rejectIdentity));
+      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, heldArgs, context, rejectIdentity), heldAt(session));
     }
     const identity = parseAgentCall(context, { optional: true, hostContext: true });
     // the refusal files a gap, so it is the land's to file: prepare records nothing
-    if (!identity.ok) return readyCall(route ?? name, () => rejectIdentity(identity.detail));
+    if (!identity.ok) return readyCall(route ?? name, () => rejectIdentity(identity.detail), heldAt(session));
     const agentCall = identity.identity;
     // An acts page and a path-event page refuse in their own fixed words, as before; each is a read, so it is the land
     const sent = (heldArgs ?? {}) as Record<string, unknown>;
     if (route === 'whats_here' && opts?.acts) {
-      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, context) ?? admittedThen(name, heldArgs, callWhatsHere));
+      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, context) ?? admittedThen(name, heldArgs, callWhatsHere), heldAt(session));
     }
     if (route === 'paths' && pathPaging) {
-      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
+      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)), heldAt(session));
     }
     const admitted = admitArguments(name, heldArgs);
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
@@ -211,7 +227,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     if (gestureCall !== undefined) return gestureCall;
     switch (route) {
       case 'whats_here':
-        return readyCall(route, () => callWhatsHere(args));
+        return readyCall(route, () => callWhatsHere(args), heldAt(session));
       case 'dispatch':
         return preparedDispatch(route, args, agentCall, correlationId);
       case 'declare_analysis': {
@@ -232,7 +248,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
           // the port's own reader is asked at the land, as before: a live runtime may append frames meanwhile
           const agentEventLog = sentLog ?? opts?.agentEventLog?.();
           return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
-        });
+        }, heldAt(session));
       }
       case 'fork':
         return preparedDispatch(route, forkArguments(args), agentCall, correlationId);
@@ -240,19 +256,19 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         return preparedDispatch(route, bookmarkArguments(args), agentCall, correlationId);
       case 'paths':
         // a path's own changes (switch, rename, archive …) are no dispatch act, so this call hands no `act`
-        return readyCall(route, () => callPaths(session, source, args, agentCall, correlationId));
+        return readyCall(route, () => callPaths(session, source, args, agentCall, correlationId), heldAt(session));
       case 'compare': {
         const [a, b] = [args['a'], args['b']];
         if (typeof a !== 'string' || typeof b !== 'string') {
           return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'compare requires string a and b (path names or commit ids)' });
         }
-        return readyCall(route, async () => ({ ...(await session.compare(a, b)) }));
+        return readyCall(route, async () => ({ ...(await session.compare(a, b)) }), heldAt(session));
       }
       case 'chart_kinds':
-        return readyCall(route, () => readChartKinds(args['kind']));
+        return readyCall(route, () => readChartKinds(args['kind']), heldAt(session));
       case 'propose_chart':
         // a proposal lands through the session's own door, not as a dispatch act
-        return readyCall(route, () => callProposeChart(args, agentCall, correlationId));
+        return readyCall(route, () => callProposeChart(args, agentCall, correlationId), heldAt(session));
       default:
         return refusedCall({ ok: false, reason: 'UNKNOWN_TOOL', tools: staticTools.map((t) => t.name) });
     }

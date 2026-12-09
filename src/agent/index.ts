@@ -28,6 +28,9 @@ export type {
   VizToolsPort,
   VizPrepare,
   VizPrepared,
+  VizLandOptions,
+  VizDeclineOptions,
+  VizHeldRefusal,
   VizToolCallContext,
   VizToolsOptions,
   // the ACTS, typed: what a consumer reads a field off instead of guessing at a bag

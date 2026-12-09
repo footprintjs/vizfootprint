@@ -9,7 +9,7 @@ import { openOrderedHistory } from '../../session/orderedHistory/journal.js';
 import type { StreamIdentity } from '../../session/orderedHistory/types.js';
 import { dispatchApprovedPoint, readPointTip } from '../../session/pointApproval/native.js';
 import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolsPort } from '../port.js';
-import { landPrepared, readyCall, refusedCall } from '../prepared.js';
+import { heldAt, landPrepared, readyCall, refusedCall } from '../prepared.js';
 import { vizAsTools } from '../vizAsTools.js';
 import { runPointApplication } from './applyChart.js';
 import { admit } from '../toolArguments/admit.js';
@@ -175,9 +175,10 @@ export function openPointApproval(definition: DashboardDef, identity: StreamIden
     if (closed) return refusedCall(unavailable);
     // what is read is held: a later change to the caller's arguments or context changes nothing that lands
     const [args, context] = [heldCopy(sentArgs), heldCopy(sentContext)];
-    if (READS.has(name)) return readyCall(name.slice('viz.'.length), () => (closed ? unavailable : ordinary.call(name, args, context)));
+    if (READS.has(name)) return readyCall(name.slice('viz.'.length), () => (closed ? unavailable : ordinary.call(name, args, context)), heldAt(session));
     if (name !== 'viz.dispatch' || decisions.size >= MAX_DECISIONS) return refusedCall(unavailable);
-    return readyCall('dispatch', () => askFor(args, context));
+    // a dispatch here lands an ask, not an act: the yes and the no are this door's own (`answer`), so the call holds no act
+    return readyCall('dispatch', () => askFor(args, context), heldAt(session));
   }
 
   const agentPort: VizToolsPort & VizPrepare = Object.freeze({

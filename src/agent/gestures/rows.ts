@@ -16,7 +16,7 @@
 import type { InteractionSession, SelectionInfo, ViewQueryResult } from '../../session/index.js';
 import { selectionInfoOf } from '../../session/wire.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
-import { readyCall, refusedCall } from '../prepared.js';
+import { heldAt, readyCall, refusedCall } from '../prepared.js';
 import { ROWS_CELL_CHARACTERS, ROWS_DEFAULT_LIMIT, ROWS_LIMIT } from './menu.js';
 import { addressesOf, columnsOf, gestureRefusal, tableOf, unknownColumn, unknownTable, unknownView } from './names.js';
 
@@ -51,7 +51,7 @@ export async function prepareRows(session: InteractionSession, args: Record<stri
     limit: (limit as number | undefined) ?? ROWS_DEFAULT_LIMIT,
     offset: (offset as number | undefined) ?? 0,
   };
-  return readyCall('rows', () => windowOf(session, from, query));
+  return readyCall('rows', () => windowOf(session, from, query), heldAt(session));
 }
 
 async function windowOf(session: InteractionSession, table: string, query: Parameters<InteractionSession['viewQuery']>[0] & { limit: number; offset: number }): Promise<VizToolResult> {
