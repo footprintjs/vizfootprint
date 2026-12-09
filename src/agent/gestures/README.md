@@ -123,6 +123,9 @@ table's key and the value counts at least one row, the look carries the row
 id (`rows`), so a host can light that row elsewhere; a value that counts no
 row lights nothing. `{ viewId: null }` ends the pointing.
 
+This tool is the agent pointing. What the person points at is read the other
+way, by a port given `attention` (`../attention/README.md`).
+
 ## `shows`
 
 A tool that is not one dispatch hands its prepared call a list,

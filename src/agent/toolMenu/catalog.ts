@@ -7,6 +7,7 @@ import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATH
 import { DISPATCH_SCHEMA } from './dispatchSchema.js';
 import { gestureDescriptors, type VizGestureTool } from '../gestures/menu.js';
 import { withMeaningsDescriptions } from '../declaredActs/descriptions.js';
+import { withAttentionDescription } from '../attention/description.js';
 
 const baseDescriptors: readonly VizTool[] = [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
@@ -32,13 +33,17 @@ export interface VizDescriptorOptions {
   gestures?: readonly VizGestureTool[];
   /** Describe the part `meanings` and the `declared` a port given `meanings` serves. */
   meanings?: boolean;
+  /** Describe the `attention` a port given an `attention` reader carries on `whats_here`. */
+  attention?: boolean;
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings'>): readonly VizTool[] {
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention'>): readonly VizTool[] {
   const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
   const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
   // the meanings add words to the base tools' descriptions only; the gesture tools come after, untouched
-  const menu = options.meanings ? withMeaningsDescriptions(withKinds) : withKinds;
+  const meant = options.meanings ? withMeaningsDescriptions(withKinds) : withKinds;
+  // the pointer adds its words to `whats_here` only, after the meanings' sentence when both are asked for
+  const menu = options.attention ? withAttentionDescription(meant) : meant;
   const gestures = gestureDescriptors(options.gestures);
   // no gesture asked for: the very array, so a menu without them keeps its bytes
   return gestures.length === 0 ? menu : [...menu, ...gestures];
