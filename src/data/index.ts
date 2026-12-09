@@ -19,6 +19,7 @@ export { compareSortValues } from './compareSortValues.js';
 export type {
   CellClause,
   CellSide,
+  ExclusiveEnd,
   ColumnBetter,
   ColumnFacet,
   ColumnInfo,
@@ -47,6 +48,7 @@ export type {
   NeighbourhoodValueBody,
   PointClause,
   PredicateClause,
+  RangeEnd,
   RejectionReason,
   ResolvedEngine,
   RelandOptions,
@@ -113,7 +115,8 @@ export { quoteIdent } from './predicate.js';
 export { cellSideClause, clauseFromWire, neighbourhoodValueFromWire, pointValueFromWire } from './clauseFromWire.js';
 export type { WireClauseKind } from './clauseFromWire.js';
 
-export { binLocator, equalWidthBins, recountBins } from './bins.js';
+export { binLocator, binRange, equalWidthBins, recountBins } from './bins.js';
+export { endIssue, holdsExclusiveEnd, isExclusiveEnd, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
 export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 
 export { boxSummary } from './boxSummary.js';

@@ -65,6 +65,8 @@ import type {
   PointClause,
   PredicateClause,
 } from './types.js';
+// the door rule for one range end: a pair holding an end it refuses is not a range this reader can read
+import { endIssue } from './rangeEnd.js';
 
 /** The five selection kinds a commit's wire triple can carry. */
 export type WireClauseKind = 'point' | 'interval' | 'match' | 'cell' | 'neighbourhood';
@@ -149,8 +151,9 @@ export function clauseFromWire(
       // split — `undefined` cleared, `null` a real IS NULL, else equality — is what it reads as
       return { kind: 'point', field, value: pointValueFromWire(value) };
     case 'interval':
-      // a pair is the bounds verbatim (half-open and ISO-string bounds included); anything else is cleared
-      return { kind: 'interval', field, value: isPair(value) ? (value as IntervalBounds<number> | IntervalBounds<string>) : null };
+      // a pair of readable ends is the bounds verbatim (half-open, left-out and ISO-string ends included);
+      // anything else — a pair with an end the door would refuse among them — is cleared
+      return { kind: 'interval', field, value: isPair(value) && value.every((end) => endIssue(end) === null) ? (value as IntervalBounds<number> | IntervalBounds<string>) : null };
     case 'match': {
       // the list and its polarity ride INSIDE the value; a body without a list is not a list to test against
       const values = listOnBody(value, 'values');

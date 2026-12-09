@@ -1444,3 +1444,62 @@ describe('D24 invariant — an IN-list holds the same members in both engines: N
     });
   }
 });
+
+describe('D24 invariant — a range with an end that leaves its value out keeps the same rows in both engines', () => {
+  const TABLE = 'ranges';
+  // numbers ON the ends (20, 30), between them, outside them, a fraction near one, and day text on the ends
+  const RANGE_ROWS: Row[] = [
+    { id: 'a', v: 10, day: '2025-12-31' },
+    { id: 'b', v: 20, day: '2026-01-01' },
+    { id: 'c', v: 25, day: '2026-01-15' },
+    { id: 'd', v: 29.999, day: '2026-01-31' },
+    { id: 'e', v: 30, day: '2026-02-01' },
+    { id: 'f', v: 40, day: '2026-03-01' },
+  ];
+  const held = memoryProvider(RANGE_ROWS, { layout: 'row', tableName: TABLE });
+  let connection: LoadingConnection;
+  let live: DataProvider;
+
+  beforeAll(async () => {
+    const opened = await duckdbConnection()();
+    if (!canLoad(opened)) throw new Error('the shipped opener answered a connection that cannot land a table');
+    connection = opened;
+    await connection.load(TABLE, { kind: 'rows', rows: RANGE_ROWS });
+    live = wasmProvider({ sources: [TABLE], connection });
+  });
+
+  afterAll(async () => {
+    await connection?.close?.();
+  });
+
+  async function keptBy(engine: DataProvider, clause: PredicateClause): Promise<{ readonly sql: string; readonly ids: readonly unknown[] }> {
+    const res = answered(await engine.evaluate(TABLE, clause, { mode: 'rows', indices: true }), `${engine.engine} ${JSON.stringify(clause)}`);
+    return { sql: res.sql, ids: byIndex(res).map(([, row]) => row['id']) };
+  }
+
+  const on = (field: string, value: IntervalClause['value']): PredicateClause => ({ kind: 'interval', field, value });
+  const MATRIX: readonly { readonly clause: PredicateClause; readonly expected: readonly string[] }[] = [
+    { clause: on('v', [20, 30]), expected: ['b', 'c', 'd', 'e'] },
+    { clause: on('v', [20, { exclusive: 30 }]), expected: ['b', 'c', 'd'] },
+    { clause: on('v', [{ exclusive: 20 }, 30]), expected: ['c', 'd', 'e'] },
+    { clause: on('v', [{ exclusive: 20 }, { exclusive: 30 }]), expected: ['c', 'd'] },
+    { clause: on('v', [{ exclusive: 20 }, null]), expected: ['c', 'd', 'e', 'f'] },
+    { clause: on('v', [null, { exclusive: 20 }]), expected: ['a'] },
+    { clause: on('v', [{ exclusive: 29.999 }, 30]), expected: ['e'] },
+    { clause: on('v', [25, { exclusive: 25 }]), expected: [] },
+    { clause: on('v', [{ exclusive: 25 }, { exclusive: 25 }]), expected: [] },
+    { clause: on('day', ['2026-01-01', { exclusive: '2026-02-01' }]), expected: ['b', 'c', 'd'] },
+    { clause: on('day', [{ exclusive: '2026-01-01' }, '2026-02-01']), expected: ['c', 'd', 'e'] },
+    { clause: on('day', [null, { exclusive: '2026-01-01' }]), expected: ['a'] },
+    { clause: { kind: 'cell', fields: ['v', 'day'], value: [[20, { exclusive: 30 }], ['2026-01-15', null]] }, expected: ['c', 'd'] },
+  ];
+
+  for (const { clause, expected } of MATRIX) {
+    it(`${JSON.stringify(clause)}: the same descriptor, the same rows, from the database and from memory`, async () => {
+      const [real, fold] = await Promise.all([keptBy(live, clause), keptBy(held, clause)]);
+      expect(fold.sql).toBe(real.sql);
+      expect(fold.ids).toEqual(real.ids);
+      expect(fold.ids).toEqual(expected);
+    });
+  }
+});

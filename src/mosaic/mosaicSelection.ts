@@ -25,10 +25,10 @@
 
 import { MosaicClient, Selection, clauseInterval, clausePoint } from '@uwdata/mosaic-core';
 import type { ClauseMetadata, SelectionClause } from '@uwdata/mosaic-core';
-import { and, column, isIn, literal, not, or } from '@uwdata/mosaic-sql';
+import { and, column, gt, gte, isIn, literal, lt, lte, not, or } from '@uwdata/mosaic-sql';
 import type { ExprNode } from '@uwdata/mosaic-sql';
 import type { Cause } from '../cause/index.js';
-import { pointValueFromWire } from '../data/index.js';
+import { holdsExclusiveEnd, pointValueFromWire, readEnd } from '../data/index.js';
 import type { CellSide, MatchValue, NeighbourhoodValue } from '../data/index.js';
 import { judge, rejectionOf } from '../selection/judge.js';
 import {
@@ -111,8 +111,25 @@ interface FactoryOptions {
   clients: Set<MosaicClient>;
 }
 
+/**
+ * A range with an END THAT LEAVES ITS VALUE OUT. `clauseInterval` is always
+ * `isBetween` (both ends kept), so this is the real `and` over one real
+ * comparison per present end — `gte`/`gt` low, `lte`/`lt` high — each value
+ * through `literal`, so a date's text is a value and never a column. One end
+ * alone is the real `and` of one, which renders it unwrapped.
+ */
+function comparedEnds(field: string, bounds: readonly unknown[]): ExprNode {
+  const lo = readEnd(bounds[0]);
+  const hi = readEnd(bounds[1]);
+  return and(
+    ...(lo === null ? [] : [(lo.exclusive ? gt : gte)(column(field), literal(lo.value))]),
+    ...(hi === null ? [] : [(hi.exclusive ? lt : lte)(column(field), literal(hi.value))]),
+  );
+}
+
 /** One cell side through the real factory for its shape: an array side is `clauseInterval`, anything else `clausePoint`. */
 function cellSidePredicate(field: string, side: CellSide, opts: FactoryOptions): ExprNode {
+  if (Array.isArray(side) && holdsExclusiveEnd(side)) return comparedEnds(field, side);
   // WHY `as never`: Mosaic's .d.ts types the extent as `[number, number]`; the call is proven
   // non-throwing for every side shape the judge admits (src/data/predicate.test.ts)
   const built = Array.isArray(side) ? clauseInterval(field, side as never, opts) : clausePoint(field, side, opts);
@@ -171,6 +188,12 @@ function nativeOf(spec: CauseClauseSpec, cause: Cause, opts: FactoryOptions): Se
       clause = clausePoint(spec.field, pointValueFromWire(spec.value), opts);
       break;
     case 'interval':
+      // an end that leaves its value out has no `clauseInterval`: the real comparisons, and NO `scales`/`bin`
+      // meta, so Mosaic's pre-aggregation never answers this clause as the `BETWEEN` it is not
+      if (spec.value !== null && holdsExclusiveEnd(spec.value)) {
+        clause = { meta: { type: 'interval' }, ...opts, value: spec.value, predicate: comparedEnds(spec.field, spec.value) };
+        break;
+      }
       // WHY `as never`: Mosaic's .d.ts types the extent as `[number, number]`; the
       // call is proven non-throwing for every shape the spec accepts (predicate.test.ts)
       clause = clauseInterval(spec.field, spec.value as never, opts);

@@ -27,13 +27,18 @@
  *     both, `[x0, x1]`, so the maximum lands in a bin. This is d3-array's
  *     `bin` convention. The edges are each bin's `x0` and the last bin's `x1`;
  *     a value below the first or above the last falls in no bin;
- *   - KNOWN LIMIT — what a pressed or brushed bin SELECTS is not this rule.
- *     A chart lands a bin as the interval `[x0, x1]`, and the session keeps
- *     both ends, so a value on a bin's upper inside edge is selected by a
- *     press on that bin though the next bin counts it (rows `0, 5, 10` in two
- *     bins: the first counts 1 row and its press selects 2). The heatmap cell
- *     and the brush snap land the same closed interval. Closing it needs an
- *     interval with an open end in the session;
+ *   - WHAT A PRESSED OR BRUSHED BIN SELECTS is the same rule, as a range
+ *     ({@link binRange}, the one owner beside the count): every bin but the
+ *     last lands `[x0, { exclusive: x1 }]`, the last `[x0, x1]`, so a press
+ *     selects exactly the rows the bin counts. For dates this holds when the
+ *     column's text orders as its instants and is spelled as the edges are
+ *     (all `YYYY-MM-DD`, or all UTC instants as `toISOString()` writes them):
+ *     a bin COUNTS a date by its instant and a range SELECTS it by its text.
+ *     KNOWN LIMITS, pinned in `bins.test.ts`: a column mixing offsets or local
+ *     times; a UTC instant written without milliseconds; and a column of full
+ *     instants whose maximum is a UTC midnight (the last edge is then written
+ *     as the day, which its own full text sorts after). The heatmap cell still
+ *     lands the closed `[x0, x1]`;
  *   - unusable values (NaN, non-finite numbers, unparseable date strings)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);
@@ -42,8 +47,9 @@
  *     values outside the edges, or of the other domain's type, are skipped
  *     (the `matchesClause` no-cross-type-coercion rule).
  *
- * Pure functions, no state, no imports.
+ * Pure functions, no state; types only from `./types.ts`.
  */
+import type { ExclusiveEnd } from './types.js';
 
 /**
  * WHICH BIN A VALUE FALLS IN, decided once for a set of bins and asked per
@@ -52,7 +58,7 @@
  * {@link equalWidthBins} and {@link recountBins} count through it, and a host
  * that lists which rows each bin stands for asks the same function, so a
  * bin's listed rows equal its count. The rows a pressed or brushed bin
- * selects are not decided here (see the known limit in the header).
+ * selects are this rule as a range ({@link binRange}).
  *
  * A value falls in none when it is outside the edges, of the other domain's
  * type (a number in a date domain, a string in a number domain: no
@@ -78,6 +84,29 @@ export function binLocator(bins: Bins): (value: unknown) => number | null {
     }
     return lo;
   };
+}
+
+/**
+ * THE RANGE A PRESS ON BINS `first`..`last` SELECTS — the edge rule of
+ * {@link binLocator} written as a range, so the rows it selects are the rows
+ * those bins count: `[bins[first].x0, { exclusive: bins[last].x1 }]`, and the
+ * upper edge KEPT when `last` is the final bin (it holds the maximum). This is
+ * d3-array's `bin` rule as a selection; Vega-Lite selects a binned field the
+ * same way (`R-RE`, right-exclusive) but leaves the last bin's maximum out,
+ * which this does not. `bins` is the full list in edge order. An index that
+ * names no bin, or `last` before `first`, is refused.
+ */
+export function binRange(
+  bins: readonly Pick<Bin, 'x0' | 'x1'>[],
+  first: number,
+  last: number = first,
+): readonly [number | string, number | string | ExclusiveEnd<number | string>] {
+  const low = bins[first];
+  const high = bins[last];
+  if (low === undefined || high === undefined || last < first) {
+    throw new RangeError(`binRange: there are no bins ${first} to ${last} among ${bins.length}`);
+  }
+  return [low.x0, last === bins.length - 1 ? high.x1 : { exclusive: high.x1 }];
 }
 
 /** How many of `values` fall in each bin, by {@link binLocator}. */

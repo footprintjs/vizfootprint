@@ -146,7 +146,7 @@ export { stepBackTarget, stepForwardTarget } from './stepTargets.js';
 export { branchPathOf } from './branchPath.js';
 export type { StepNode } from './stepTargets.js';
 export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
-export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords } from './orderedHistory/sentence/commitWords.js';
+export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords } from './orderedHistory/sentence/commitWords.js';
 export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';
 export type { NativeLinkConsumer, NativeMatchConsumer, NativeUndoConsumer, ValueOmissionConsumer } from './orderedHistory/receivers.js';

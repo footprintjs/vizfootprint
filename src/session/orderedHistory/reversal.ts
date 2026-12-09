@@ -1,4 +1,5 @@
 import type { CauseSelectionSession, CommitRecord } from '../../log/index.js';
+import { sameRange } from '../../data/index.js';
 import { recordById } from '../../log/recordIndex.js';
 import type { OrderedHistory } from './journal.js';
 import { nativeEntries } from './nativeEntries.js';
@@ -29,8 +30,8 @@ function provesPair(log: CauseSelectionSession, rows: readonly Entry[], position
       end.parent !== start.id || end.value !== null || clear.value !== null ||
       start.viewId !== end.viewId || start.field !== end.field || !ordinary(start) || !ordinary(end) ||
       !matches(start, brush) || !matches(end, clear)) return false;
-  return Array.isArray(start.value) && Array.isArray(brush.value) &&
-    start.value[0] === brush.value[0] && start.value[1] === brush.value[1];
+  // structural: a delivered range is a fresh copy of the recorded one, the marker included
+  return sameRange(start.value, brush.value);
 }
 
 /** Called only for an authorized, unfiltered page, after ordinary admission. */

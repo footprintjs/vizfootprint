@@ -99,6 +99,36 @@ describe('ordered history reversal disclosure', () => {
     expect(plain[0]).toEqual(plain[1]);
   });
 
+  it('carries a range with an end that leaves its value out to the ordinary reader as recorded, and nets it with its clear', async () => {
+    const range = [60, { exclusive: 120 }];
+    const h = open();
+    expect((await brush(h.session, range)).ok).toBe(true);
+    expect((await brush(h.session, null)).ok).toBe(true);
+    const plain = bind(h, database());
+    const page = await plain.call(plain.issue());
+    expect(page.acts[0]).toMatchObject({ kind: 'filter', value: range });
+    expect(page.acts[0]).not.toHaveProperty('omitted');
+    const r = bind(h, database(), { disclose: true });
+    const ready = await r.call(r.issue());
+    expect(ready.acts).toMatchObject([{ kind: 'filter', value: range, nettedOut: true }, { kind: 'clear' }]);
+  });
+
+  it('does not net a range whose marker differs from the recorded one', async () => {
+    const h = open();
+    expect((await brush(h.session, [60, { exclusive: 120 }])).ok).toBe(true);
+    expect((await brush(h.session, null)).ok).toBe(true);
+    const log = h.session.log;
+    const r = bind(h, database(), { disclose: true });
+    const answer = await r.call(r.issue());
+    expect(answer.acts[0]).toHaveProperty('nettedOut');
+    // the same check, asked of a page whose brush carries the closed range instead
+    const { annotateReversals } = await import('./reversal.ts');
+    const asked = value => JSON.stringify({ acts: [{ ...answer.acts[0], nettedOut: undefined, value }, answer.acts[1]] });
+    expect(annotateReversals(h, 0, asked([60, { exclusive: 120 }]), log)).toContain('nettedOut');
+    expect(annotateReversals(h, 0, asked([60, 120]), log)).toBeUndefined();
+    expect(annotateReversals(h, 0, asked([{ exclusive: 60 }, { exclusive: 120 }]), log)).toBeUndefined();
+  });
+
   it.each(['replace', 'alternate', 'bookmark', 'same'])('leaves the %s case unmarked after a trusted restore', async mode => {
     const h = await restore(await pair(mode));
     const r = bind(h, database(), { disclose: true });

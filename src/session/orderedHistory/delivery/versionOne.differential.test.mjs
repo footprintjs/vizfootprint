@@ -196,3 +196,34 @@ describe.each(['native-match', 'native-undo', 'native-link', 'value-omission'])(
     expect([...seen].sort()).toEqual(['analysis', 'cell', 'clear', 'labelled', 'link', 'match', 'range', 'scalar', 'seek', 'too large', 'too large alone', 'walk']);
   });
 });
+
+/**
+ * A RANGE WITH AN END THAT LEAVES ITS VALUE OUT has no version-1 shape. A native receiver is refused it
+ * (`unsupported-value`) and keeps its place — asked again, it is refused the same act again, never handed the range
+ * with the marker stripped or closed; value omission names it omitted as `unsupported`.
+ */
+describe.each(['native-match', 'native-undo', 'native-link', 'value-omission'])('a %s receiver at version 1, handed a range that leaves an end out', (format) => {
+  it('is refused it, or told it is omitted, and never handed the range closed', async () => {
+    const history = current.openOrderedHistory(buildDashboard(dresses(groupByAnalysis)).createSession(), identity, format === 'native-undo' ? { nativeUndo: true } : undefined);
+    expect((await history.session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: user })).ok).toBe(true);
+    expect((await history.session.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, { exclusive: 90 }], cause: user })).ok).toBe(true);
+    const { reader, apply } = receiver(current, history, format);
+    const ready = () => { let state; do state = reader.qualify(); while (state === 'pending'); return state; };
+    expect(ready()).toBe('ready');
+    const first = reader.issue();
+    const page = JSON.parse(reader.page(first));
+    expect(page.acts[0]).toMatchObject({ id: 's1', value: 'Formal' });
+    if (format === 'value-omission') {
+      expect(page.acts[1]).toEqual({ id: 's2', kind: 'filter', valueOmitted: true, valueOmissionReason: 'unsupported' });
+      return;
+    }
+    expect(page.acts).toHaveLength(1);
+    apply(first, reader.page(first));
+    expect(reader.accept(first)).toBe('accepted');
+    for (let ask = 0; ask < 2; ask++) {
+      expect(ready()).toBe('ready');
+      const id = reader.issue();
+      expect(JSON.parse(reader.page(id))).toEqual({ status: 'unavailable', reason: 'unsupported-value' });
+    }
+  });
+});

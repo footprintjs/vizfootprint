@@ -2,11 +2,14 @@
  * CARRIERS: a recorded value read as what it is, or named as an issue.
  *
  * Flat values (a scalar, a list of scalars) are checked before they are
- * encoded, so a large input cannot make an unbounded wire draft. A cell and a
- * walk are read field by field from own data properties and built fresh, so
- * nothing else on the recorded objects rides along. Only the ordinary
- * projection carries a cell or a walk; a version-1 receiver never sees one.
+ * encoded, so a large input cannot make an unbounded wire draft. A cell, a
+ * walk and a range with an end that leaves its value out are read field by
+ * field from own data properties and built fresh, so nothing else on the
+ * recorded objects rides along. Only the ordinary projection carries them; a
+ * version-1 receiver never sees one (its flat reading refuses the marker, so
+ * it is never handed the range with the marker stripped).
  */
+import { isExclusiveEnd } from '../../../data/index.js';
 import { nativeEntries } from '../nativeEntries.js';
 import { recordById } from '../../../log/log.js';
 import type { OrderedHistory } from '../journal.js';
@@ -49,23 +52,51 @@ export const flat = (value: unknown): Carried => {
 /** An own data property, read once; a getter is never run. */
 const own = (value: object, key: string): PropertyDescriptor | undefined => Object.getOwnPropertyDescriptor(value, key);
 
+const isPair = (value: unknown): value is readonly [unknown, unknown] =>
+  Array.isArray(value) && value.length === 2 && Object.hasOwn(value, 0) && Object.hasOwn(value, 1);
+
+/** One range end as it may ride — a scalar or `null`, or `{ exclusive: scalar }` built fresh — or `undefined`. */
+function rangeEnd(item: unknown): { readonly end: unknown; readonly units: number } | undefined {
+  const value = isExclusiveEnd(item) ? item.exclusive : item;
+  if (!finiteScalar(value)) return undefined;
+  return { end: value === item ? value : { exclusive: value }, units: typeof value === 'string' ? value.length : 0 };
+}
+
+/** A range's two ends, built fresh, with the text they carry; or the issue. */
+function rangeEnds(value: unknown): { readonly ends: readonly unknown[]; readonly units: number } | { readonly issue: Issue } {
+  if (!isPair(value)) return { issue: 'unsupported-value' };
+  const lo = rangeEnd(value[0]);
+  const hi = rangeEnd(value[1]);
+  if (lo === undefined || hi === undefined) return { issue: 'unsupported-value' };
+  return { ends: [lo.end, hi.end], units: lo.units + hi.units };
+}
+
+/**
+ * A RANGE WITH AN END THAT LEAVES ITS VALUE OUT, as what it is: `[lo, hi]`,
+ * each end a scalar, `null`, or `{ exclusive: scalar }`. A range without one
+ * rides as the flat value it always was ({@link flat}).
+ */
+export function intervalValue(value: unknown): Carried {
+  const range = rangeEnds(value);
+  if ('issue' in range) return range;
+  return range.units > byteLimit ? { issue: 'too-large' } : { value: range.ends };
+}
+
 /**
  * A CELL'S VALUE as what it is: two sides, each a point (one scalar) or an
- * interval (`[lo, hi]`, either bound a scalar or `null` for half-open).
+ * interval (`[lo, hi]`, either end a scalar, `null` for half-open, or one that
+ * leaves its value out).
  */
 export function cellValue(value: unknown): Carried {
-  if (!Array.isArray(value) || value.length !== 2 || !Object.hasOwn(value, 0) || !Object.hasOwn(value, 1)) return { issue: 'unsupported-value' };
+  if (!isPair(value)) return { issue: 'unsupported-value' };
   let units = 0;
   const sides: unknown[] = [];
-  for (const side of [value[0], value[1]] as unknown[]) {
-    const items = Array.isArray(side) ? side : [side];
-    if (Array.isArray(side) && (side.length !== 2 || !Object.hasOwn(side, 0) || !Object.hasOwn(side, 1))) return { issue: 'unsupported-value' };
-    for (const item of items) {
-      if (!finiteScalar(item)) return { issue: 'unsupported-value' };
-      if (typeof item === 'string') units += item.length;
-    }
+  for (const side of value) {
+    const range = Array.isArray(side) ? rangeEnds(side) : finiteScalar(side) ? { ends: side, units: typeof side === 'string' ? side.length : 0 } : { issue: 'unsupported-value' as const };
+    if ('issue' in range) return range;
+    units += range.units;
     if (units > byteLimit) return { issue: 'too-large' };
-    sides.push(Array.isArray(side) ? [side[0], side[1]] : side);
+    sides.push(range.ends);
   }
   return { value: sides };
 }
