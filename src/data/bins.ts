@@ -37,8 +37,8 @@
  *     KNOWN LIMITS, pinned in `bins.test.ts`: a column mixing offsets or local
  *     times; a UTC instant written without milliseconds; and a column of full
  *     instants whose maximum is a UTC midnight (the last edge is then written
- *     as the day, which its own full text sorts after). The heatmap cell still
- *     lands the closed `[x0, x1]`;
+ *     as the day, which its own full text sorts after). A histogram's bar and
+ *     a heatmap cell's binned side both land it;
  *   - unusable values (NaN, non-finite numbers, unparseable date strings)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);

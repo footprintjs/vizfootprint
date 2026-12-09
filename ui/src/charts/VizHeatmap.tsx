@@ -21,9 +21,13 @@
  * would also need its own edge-stability story, so it waits for a real need.
  *
  * GESTURE (D30 — the compound cell): click a cell → ONE cell emission
- * `{ rawValue: [[x0, x1], y], encoding: { kind: 'cell', fields: [xField,
- * yField] } }` — one gesture, ONE commit ("price 100–150 AND category
- * Formal"); clicking the SELECTED cell again emits the CLEARED cell
+ * `{ rawValue: [[x0, { exclusive: x1 }], y], encoding: { kind: 'cell',
+ * fields: [xField, yField] } }` — one gesture, ONE commit ("price at least
+ * 100, less than 150 AND category Formal"). The x side is the bucket as the
+ * bins COUNT it (`binRange`, the library's one owner, d3-array's rule): a
+ * column leaves out its top edge, which the next column counts, and the last
+ * column keeps it, `[x0, x1]`, so a press selects exactly the rows its cell
+ * counts. Clicking the SELECTED cell again emits the CLEARED cell
  * (`rawValue: null`), releasing BOTH constraints — derived honestly from the
  * fold's own clause (`selfSelectedCell`), never local state. Cells are
  * keyboard-focusable; Enter/Space selects.
@@ -37,6 +41,7 @@
  * (`defaultCompat`), y to category/numeric columns (its own compat — a
  * boolean/unknown column has no honest row vocabulary).
  */
+import { binRange, sameRange, type CellSide } from 'vizfootprint/data';
 import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -161,14 +166,13 @@ function edgeLabel(edge: number | string): string {
 }
 
 /**
- * A bucket's edge pair, typed for the cell rail's homogeneous interval side.
+ * A bucket's edges, typed for the cell rail's homogeneous interval side.
  * Both edges come from ONE host `equalWidthBins` call, which never mixes
  * domains — a pathological mixed pair degrades to the string domain (where
  * the evaluator's no-coercion rule simply matches nothing), never a crash.
  */
-function edgePair(x0: number | string, x1: number | string): [number, number] | [string, string] {
-  if (typeof x0 === 'number' && typeof x1 === 'number') return [x0, x1];
-  return [String(x0), String(x1)];
+function edgesOf(c: { readonly x0: number | string; readonly x1: number | string }): { readonly x0: number | string; readonly x1: number | string } {
+  return typeof c.x0 === 'number' && typeof c.x1 === 'number' ? c : { x0: String(c.x0), x1: String(c.x1) };
 }
 
 /** One positionable x column (a bucket): its edges + axis positions. */
@@ -283,13 +287,21 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // cannot address — the labels name several values — is answered with the owner's own sentence.
   const ySlotRows = data.map((c) => ({ name: c.y, cell: c.yCell }));
   const pressedY = new Map(rows.map((y) => [y, slotPress(y, ySlotRows)] as const));
+  // WHAT A PRESS ON EACH COLUMN SELECTS on the x side: the bucket as the bins count it, through the
+  // library's one owner (`binRange`) over the columns this chart draws, in edge order — every column
+  // leaves out its top edge, the last keeps it (the histogram's press, one dimension up)
+  const bucketEdges = cols.map(edgesOf);
+  // `edgesOf` keeps both edges of a column of one kind, so the range is a side the cell rail holds
+  const xSide = (c: ColumnGeom): CellSide => binRange(bucketEdges, cols.indexOf(c)) as CellSide;
   // the view's OWN live cell, from the addressable fold — outline + toggle
   const own = selection ? selfSelectedCell(selection) : null;
-  // every row label in `rows` came from `data`, so the fold above has an answer for each one
+  // every row label in `rows` came from `data`, so the fold above has an answer for each one. The x
+  // side is a RANGE, compared end by end (`sameRange`: a carried copy of the pair is not the recorded
+  // object, and a left-out end must match a left-out end); the y side is one value.
   const isSelected = (c: ColumnGeom, y: string): boolean => {
     const press = pressedY.get(y)!;
     if (own === null || 'note' in press) return false;
-    return JSON.stringify(own.values) === JSON.stringify([[c.x0, c.x1], press.value]);
+    return sameRange(own.values[0], xSide(c)) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
   };
 
   const emitCell = (c: ColumnGeom, y: string): void => {
@@ -303,7 +315,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       announce(press.note);
       return;
     }
-    onEmit?.({ rawValue: [edgePair(c.x0, c.x1), press.value], encoding: { kind: 'cell', fields: [xField, yField] } });
+    onEmit?.({ rawValue: [xSide(c), press.value], encoding: { kind: 'cell', fields: [xField, yField] } });
   };
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);

@@ -147,18 +147,18 @@ describe('rendering — host cells on the shared ramp, honest absence', () => {
 });
 
 describe('the D30 cell gesture — one click, one compound emission', () => {
-  it('a cell click emits ONE cell emission carrying BOTH fields and the bucket interval', () => {
+  it('a cell click emits ONE cell emission carrying BOTH fields and the bucket as the bins count it: its top edge left out', () => {
     const { container, onEmit } = renderHeatmap();
     fireEvent.click(container.querySelector('[data-cell="0|Casual"]')!);
     expect(onEmit).toHaveBeenCalledTimes(1);
     expect(onEmit.mock.calls[0]![0]).toEqual({
-      rawValue: [[0, 50], 'Casual'],
+      rawValue: [[0, { exclusive: 50 }], 'Casual'],
       encoding: { kind: 'cell', fields: ['price', 'category'] },
     });
   });
 
   it('the selected cell (from the fold, not local state) wears the outline; clicking it AGAIN clears', () => {
-    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, 50], 'Casual']) });
+    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
     const selected = container.querySelector('[data-cell="0|Casual"]')!;
     expect(selected.getAttribute('class') ?? '').toContain('vzf-selected');
     expect(selected.getAttribute('aria-pressed')).toBe('true');
@@ -166,8 +166,28 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
     expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: null, encoding: { kind: 'cell', fields: ['price', 'category'] } });
   });
 
-  it('clicking a DIFFERENT cell while one is selected selects the new cell (last-wins, no clear)', () => {
+  it('the LAST column keeps its top edge, which it counts: [x0, x1], the same bytes as before', () => {
+    const { container, onEmit } = renderHeatmap();
+    fireEvent.click(container.querySelector('[data-cell="50|Casual"]')!);
+    expect(JSON.stringify(onEmit.mock.calls[0]![0])).toBe('{"rawValue":[[50,100],"Casual"],"encoding":{"kind":"cell","fields":["price","category"]}}');
+  });
+
+  it('a cell held as the old closed range is not the cell a press lands: it is not outlined, and a press lands the bucket, never a clear', () => {
     const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, 50], 'Casual']) });
+    const cell = container.querySelector('[data-cell="0|Casual"]')!;
+    expect(cell.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(cell);
+    expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+  });
+
+  it('the same x side on another row is not this cell', () => {
+    const { container } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
+    expect(container.querySelector('[data-cell="0|Formal"]')!.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  });
+
+  it('clicking a DIFFERENT cell while one is selected selects the new cell (last-wins, no clear)', () => {
+    const { container, onEmit } = renderHeatmap({ selection: ownSelection([[0, { exclusive: 50 }], 'Casual']) });
     fireEvent.click(container.querySelector('[data-cell="50|Formal"]')!);
     expect(onEmit.mock.calls[0]![0]).toEqual({
       rawValue: [[50, 100], 'Formal'],
@@ -192,7 +212,7 @@ describe('the D30 cell gesture — one click, one compound emission', () => {
     expect(cell.getAttribute('tabindex')).toBe('0');
     fireEvent.keyDown(cell, { key: 'Enter' });
     expect(onEmit.mock.calls[0]![0]).toEqual({
-      rawValue: [[0, 50], 'Formal'],
+      rawValue: [[0, { exclusive: 50 }], 'Formal'],
       encoding: { kind: 'cell', fields: ['price', 'category'] },
     });
   });
@@ -263,8 +283,8 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
     const onEmit = vi.fn<(e: ChartEmission) => void>();
     const { container } = render(<VizHeatmap viewId="heatmap" data={BOOLEAN_ROWS} xField="price" yField="inStock" onEmit={onEmit} />);
     fireEvent.click(container.querySelector('[data-cell="0|true"]')!);
-    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[0, 50], true], encoding: { kind: 'cell', fields: ['price', 'inStock'] } });
-    const keeps = clausePredicate('cell', 'price × inStock', [[0, 50], true], ['price', 'inStock']);
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [[0, { exclusive: 50 }], true], encoding: { kind: 'cell', fields: ['price', 'inStock'] } });
+    const keeps = clausePredicate('cell', 'price × inStock', [[0, { exclusive: 50 }], true], ['price', 'inStock']);
     expect(ROWS.filter(keeps)).toEqual([{ price: 10, inStock: true }]);
     // the clause it used to land keeps NOTHING
     expect(ROWS.filter(clausePredicate('cell', 'price × inStock', [[0, 50], 'true'], ['price', 'inStock']))).toEqual([]);
@@ -272,7 +292,7 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
 
   it('the OUTLINE and the click-again release read the same value — a landed cell holds the row\'s own, so a comparison against the label would never match the chart\'s own clause', () => {
     const onEmit = vi.fn<(e: ChartEmission) => void>();
-    const selection = selectionForView([{ viewId: 'heatmap', field: 'price × inStock', kind: 'cell', value: [[0, 50], true], fields: ['price', 'inStock'] }], 'heatmap');
+    const selection = selectionForView([{ viewId: 'heatmap', field: 'price × inStock', kind: 'cell', value: [[0, { exclusive: 50 }], true], fields: ['price', 'inStock'] }], 'heatmap');
     const { container } = render(<VizHeatmap viewId="heatmap" data={BOOLEAN_ROWS} xField="price" yField="inStock" selection={selection} onEmit={onEmit} />);
     expect(container.querySelectorAll('rect.vzf-heatcell.vzf-selected')).toHaveLength(1);
     fireEvent.click(container.querySelector('[data-cell="0|true"]')!);
@@ -303,6 +323,6 @@ describe('A SLOT IS A NAME FOR A VALUE — the y side of a cell is a BAND', () =
     const b = render(<VizHeatmap viewId="heatmap" data={CELLS} xField="price" yField="category" onEmit={withoutCell} />);
     fireEvent.click(b.container.querySelector('[data-cell="0|Casual"]')!);
     expect(JSON.stringify(withCell.mock.calls[0]![0])).toBe(JSON.stringify(withoutCell.mock.calls[0]![0]));
-    expect(withCell.mock.calls[0]![0]).toEqual({ rawValue: [[0, 50], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
+    expect(withCell.mock.calls[0]![0]).toEqual({ rawValue: [[0, { exclusive: 50 }], 'Casual'], encoding: { kind: 'cell', fields: ['price', 'category'] } });
   });
 });
