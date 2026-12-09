@@ -67,10 +67,10 @@ export const DECLARE_ANALYSIS_DESCRIPTION =
   'a degenerate fit returns an honest flag and spends no wealth. Call whats_here for analysis ids and ' +
   'their readiness. Pass def to declare the analysis as data first (a builtin record): it lands with your call identity ' +
   'like any other act, and a keyedColumn answers how your values met the rows (analysis.result.output.join). Your def takes only names ' +
-  'nobody else holds: an id, a column or a table held by an analysis the dashboard, the host or a person declared ' +
-  '(run or not), or one another act is still declaring or landing, is refused (gap guard-failed) — choose a new name; ' +
-  'a name an agent\'s analysis holds you may take. A declared analysis run as declared lands its names as its declarer\'s; ' +
-  'run on a table you choose, or handed rows, its names are your choice and meet the same rule.';
+  'nobody else holds or reads like: an id, a column or a table that an analysis declared by the dashboard, the host or a person ' +
+  'holds or will write is refused (gap guard-failed) — choose a new name; a name an agent\'s analysis holds you may take. Names are 1–128 visible ' +
+  'characters, and a def is at most 65,536 bytes as JSON. An analysis no agent declared runs as declared, or not at all: ' +
+  'any table but the default, or rows you hand it, is refused.';
 
 export const WHY_DESCRIPTION =
   'Ask why something is what it is: returns the MINIMAL cross-tier dependency set (declaring commit, ' +

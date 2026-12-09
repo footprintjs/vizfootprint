@@ -22,7 +22,7 @@ function world(declarations: DeclarationInForce[], landed: Record<string, Record
     held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
   };
 }
-const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined }, ...over });
+const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells' }, ...over });
 const column = (name: string, table = 'cells'): LandedName => ({ kind: 'column', name, table });
 const refusal = (decided: ReturnType<typeof decideTaking>): string | undefined => ('refusal' in decided ? decided.refusal : undefined);
 
@@ -48,32 +48,34 @@ describe('the id an agent declares', () => {
 });
 
 describe('the rows an act chose', () => {
-  it('rows handed to the run, or a table other than the one the names land on', () => {
-    expect(choseRows(taking({ rows: { input: true, table: undefined } }))).toBe(true);
-    expect(choseRows(taking({ record: formula('d'), rows: { input: false, table: 'other' } }))).toBe(true);
-    expect(choseRows(taking({ record: formula('d'), rows: { input: false, table: 'cells' } }))).toBe(false);
-    // a formula with no table lands on `data`
-    expect(choseRows(taking({ record: { builtin: 'formula', expression: 'a', name: 'd' } as never, rows: { input: false, table: 'cells' } }))).toBe(true);
-    // an aggregate with no table is cut from the run's table: open
-    expect(choseRows(taking({ record: { builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] } as never, rows: { input: false, table: 'other' } }))).toBe(false);
-    // a module is judged by where its columns landed
-    expect(choseRows(taking({ rows: { input: false, table: 'other' } }))).toBe(false);
-    expect(choseRows(taking({ rows: { input: false, table: 'other' } }), [column('m', 'cells')])).toBe(true);
-    expect(choseRows(taking({ rows: { input: false, table: 'other' } }), [column('m', 'other')])).toBe(false);
+  const rows = (table: string | undefined, input = false) => ({ input, table, defaultTable: 'cells' });
+  const AGGREGATE_OPEN = { builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] } as never;
+  it.each([
+    ['a formula naming its table', formula('d')],
+    ['a formula naming none (it lands on data)', { builtin: 'formula', expression: 'a', name: 'd' } as never],
+    ['an aggregate naming no table', AGGREGATE_OPEN],
+    ['a correlation', { builtin: 'correlation', x: 'a', y: 'b' } as never],
+    ['a module (no record)', undefined],
+  ])('%s: rows handed in, or any table but the default, are chosen; the default named aloud is not', (_label, record) => {
+    expect(choseRows(taking({ record, rows: rows(undefined, true) }))).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('other') }))).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('data') }))).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('cells') }))).toBe(false);
+    expect(choseRows(taking({ record, rows: rows(undefined) }))).toBe(false);
   });
   it('an agent may choose them only for an analysis an agent declared', () => {
     const w = world([]);
     const run = (declarer: AnalysisDeclarer | 'this act', actor: 'agent' | 'user' = 'agent') =>
-      refusal(decideTaking(w, taking({ analysisId: 'd', actor, declarer, declares: declarer === 'this act', record: formula('d'), rows: { input: false, table: 'other' } }), []));
+      refusal(decideTaking(w, taking({ analysisId: 'd', actor, declarer, declares: declarer === 'this act', record: formula('d'), rows: { input: false, table: 'other', defaultTable: 'cells' } }), []));
     expect(run({ by: 'definition' })).toBe(
-      'analysis "d" was not declared by an agent\'s act (the dashboard\'s definition declares it): an agent runs that analysis as declared, or not at all — it named table "other", and the analysis lands its names on table "cells"',
+      'analysis "d" was not declared by an agent\'s act (the dashboard\'s definition declares it): an agent runs that analysis as declared, or not at all — it named table "other", and a run that names no table reads table "cells"',
     );
     expect(run({ by: 'host' })).toContain('(the host registered it)');
     expect(run(PERSON)).toContain("(a user's act declared it (commit s1))");
     expect(run(AGENT)).toBeUndefined();
     expect(run('this act')).toBeUndefined();
     expect(run({ by: 'definition' }, 'user')).toBeUndefined();
-    expect(refusal(decideTaking(w, taking({ analysisId: 'd', declarer: undefined, declares: false, rows: { input: true, table: undefined } }), []))).toContain(
+    expect(refusal(decideTaking(w, taking({ analysisId: 'd', declarer: undefined, declares: false, rows: { input: true, table: undefined, defaultTable: 'cells' } }), []))).toContain(
       '(this session does not know who declared it): an agent runs that analysis as declared, or not at all — it handed the run its own rows',
     );
   });

@@ -184,31 +184,6 @@ export function ownTableOf(record: BuiltinAnalysisDecl): string {
 }
 
 /**
- * The table a record FIXES for its rows, or `undefined` where it leaves them
- * open. A builtin that lands columns lands them on its own table
- * ({@link ownTableOf}) whatever table the run reads, so that table is fixed. An
- * aggregate fixes the table its record names, and otherwise is cut from the
- * table the run reads; a group-by, a correlation, a regression and a rank read
- * the run's table and land no column — for those the run's table is where they
- * read and where anything they make lands, so naming one is not choosing rows.
- */
-export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
-  switch (record.builtin) {
-    case 'formula':
-    case 'derive':
-    case 'keyedColumn':
-    case 'clustering':
-    case 'layout':
-    case 'bringOver':
-      return ownTableOf(record);
-    case 'aggregate':
-      return record.table;
-    default:
-      return undefined;
-  }
-}
-
-/**
  * The names a declaration says its act will land, read from the record alone:
  * a formula's, a derive's or a keyed column's `name`; a clustering's
  * `outColumn` and a layout's `xColumn`/`yColumn` when the record names them —

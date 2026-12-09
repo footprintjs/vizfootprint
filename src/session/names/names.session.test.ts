@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, type DashboardDef } from '../../def/index.js';
+import { BUILTIN_ANALYSES, buildBuiltinAnalysis, buildDashboard, type DashboardDef } from '../../def/index.js';
 import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
 import type { DataRow } from '../../analysis/index.js';
@@ -203,11 +203,8 @@ describe('who holds a name — every row of the README\'s table', () => {
 describe('who chose the rows — every row of the README\'s table of runs', () => {
   const rows = readmeTable('| the run | the analysis was declared by | an agent | a person | the system |');
   const DBL = formula('dbl', 'cells');
-  /** An aggregate with no `table`: cut from the table the run reads. */
-  const OPEN = { builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } as const;
   const HANDED = [{ id: 'a', region: 'north', cases: 9999 }, { id: 'b', region: 'north', cases: 9999 }, { id: 'c', region: 'south', cases: 9999 }] as unknown as DataRow[];
-  const worldFor = (declaredBy: string, open: boolean): { def: DashboardDef; host?: (s: Session) => void; before?: (s: Session) => Promise<unknown> } => {
-    if (open) return { def: withAnalyses({ dbl: OPEN }) };
+  const worldFor = (declaredBy: string): { def: DashboardDef; host?: (s: Session) => void; before?: (s: Session) => Promise<unknown> } => {
     switch (declaredBy) {
       case 'the definition': return { def: withAnalyses({ dbl: DBL }) };
       case 'the host': return { def: DEF, host: (s) => s.registerAnalysis('dbl', DBL) };
@@ -216,21 +213,28 @@ describe('who chose the rows — every row of the README\'s table of runs', () =
     }
     throw new Error(`no world for the README row "${declaredBy}"`);
   };
+  const optionsFor = (run: string) => {
+    switch (run) {
+      case 'as declared': return {};
+      case 'on the default table, named': return { table: 'cells' };
+      case 'on another table': return { table: 'other' };
+      case 'with rows the act hands it': return { input: HANDED };
+    }
+    throw new Error(`no options for the README row "${run}"`);
+  };
 
   for (const [run, declaredBy, ...outcomes] of rows) {
     for (const [taker, outcome] of [[asAgent, outcomes[0]], [cause, outcomes[1]], [asSystem, outcomes[2]]] as const) {
       for (const live of [true, false]) {
         it(`${run!}, declared by ${declaredBy!}: ${taker.requestedBy} — ${outcome!} (${live ? 'live' : 'after a replay'})`, async () => {
-          const open = run!.endsWith('the declaration leaving it open');
-          const world = worldFor(declaredBy!, open);
+          const world = worldFor(declaredBy!);
           const made = buildDashboard(world.def).createSession();
           world.host?.(made);
           await world.before?.(made);
           const s = live ? made : await replayOf(made, world.def, world.host);
           const records = s.log.records.length;
           const declarer = s.analysisDeclaredBy('dbl');
-          const rowsChosen = run!.startsWith('with rows') ? { input: HANDED } : run!.startsWith('on a table') ? { table: 'other' } : {};
-          const res = await s.declareAnalysis('dbl', { cause: taker, ...rowsChosen });
+          const res = await s.declareAnalysis('dbl', { cause: taker, ...optionsFor(run!) });
           // a run never changes who declared what it ran
           expect(s.analysisDeclaredBy('dbl')).toEqual(declarer);
           if (outcome === 'refused') {
@@ -242,11 +246,123 @@ describe('who chose the rows — every row of the README\'s table of runs', () =
           }
           expect(res.commit).toBeDefined();
           expect(res.gap).toBeUndefined();
-          if (open) expect(s.tablesAt()).toContain('by_region');
-          else expect(res.materialized).toEqual(['dbl']);
+          expect(res.materialized).toEqual(['dbl']);
         });
       }
     }
+  }
+});
+
+describe('an agent\'s run of every kind of analysis — every row of the README\'s table of kinds', () => {
+  const rows = readmeTable("| the analysis | on another table | with rows the act hands it | on the default table, named | its own, on another table |");
+  const NODES = [{ id: 'n1' }, { id: 'n2' }, { id: 'n3' }];
+  const EDGES = [{ id: 'e1', source: 'n1', target: 'n2' }, { id: 'e2', source: 'n2', target: 'n3' }];
+  const schema = { source: { id: 'seed:cells', version: 'basis1' }, table: 'cells', grain: 'one row', columns: [
+    { name: 'id', type: 'string', role: 'identifier', meaning: 'the cell' },
+    { name: 'cases', type: 'number', role: 'measure', meaning: 'the count' },
+  ] };
+  /** One record per builtin kind, as the definition declares it. */
+  const RECORDS: Record<(typeof BUILTIN_ANALYSES)[number], Record<string, unknown>> = {
+    groupBy: { builtin: 'groupBy', by: 'region', measure: 'cases' },
+    correlation: { builtin: 'correlation', x: 'cases', y: 'population' },
+    regression: { builtin: 'regression', x: 'cases', y: 'population' },
+    clustering: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells' },
+    formula: { builtin: 'formula', expression: 'cases * 2', name: 'dbl', table: 'cells' },
+    layout: { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges' },
+    bringOver: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['id'] },
+    derive: { builtin: 'derive', table: 'cells', name: 'rate', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { col: 'population' }] } } },
+    aggregate: { builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
+    rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['id'], metric: 'cases', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
+    keyedColumn: { builtin: 'keyedColumn', table: 'cells', name: 'kv', values: [['a', 1]] },
+  };
+  const CELL_ROWS = [
+    { id: 'a', region: 'north', cases: 120, population: 1000 },
+    { id: 'b', region: 'north', cases: 30, population: 600 },
+    { id: 'c', region: 'south', cases: 45, population: 900 },
+  ];
+  const HANDED = CELL_ROWS.map((r) => ({ ...r, cases: r.cases + 1 })) as unknown as DataRow[];
+
+  /** The world for one row: the analysis under id `k`, every provider counting its calls. */
+  function worldOf(kind: string) {
+    const calls: string[] = [];
+    const counted = (table: string, rows: readonly Record<string, unknown>[]) => {
+      const provider = memoryProvider(rows.map((r) => ({ ...r })), { tableName: table });
+      return new Proxy(provider, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target) as unknown;
+          if (typeof value !== 'function') return value;
+          return (...args: unknown[]) => {
+            calls.push(`${table}.${String(key)}`);
+            return (value as (...a: unknown[]) => unknown).apply(target, args);
+          };
+        },
+      });
+    };
+    const isFill = kind === "a filled table's analysis";
+    const record = kind in RECORDS ? RECORDS[kind as keyof typeof RECORDS] : { builtin: 'groupBy', by: 'region', measure: 'cases' };
+    const def = {
+      data: {
+        cells: { rows: CELL_ROWS.map((r) => ({ ...r })), key: 'id' },
+        other: { rows: OTHER_ROWS.map((r) => ({ ...r })), key: 'id' },
+        nodes: { rows: NODES.map((r) => ({ ...r })), key: 'id' },
+        edges: { rows: EDGES.map((r) => ({ ...r })), key: 'id' },
+        ...(isFill ? { stats: { filledBy: 'k', columns: { region: { role: 'dimension' }, count: { role: 'measure' } } } } : {}),
+      },
+      actors: {},
+      analyses: kind === 'a module' ? {} : { k: record },
+      relations: [{ from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } }],
+      defaultTable: 'cells',
+    } as unknown as DashboardDef;
+    const providers = { cells: counted('cells', CELL_ROWS), other: counted('other', OTHER_ROWS as never), nodes: counted('nodes', NODES), edges: counted('edges', EDGES) };
+    const session = (): Session => {
+      const s = buildDashboard(def, { providers }).createSession();
+      if (kind === 'a module') s.registerAnalysis('k', buildBuiltinAnalysis(RECORDS.formula as never));
+      return s;
+    };
+    return { calls, session, record };
+  }
+  /** An answer as bytes, without what differs between two acts of one build: ids and clocks. */
+  const bytes = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (key === 'ts' || key === 'timestamp' || key === 'elapsedMs' ? undefined : value));
+
+  it('has a row for every builtin kind, a module and a filled table', () => {
+    expect(rows.map((row) => row[0])).toEqual([...BUILTIN_ANALYSES, 'a module', "a filled table's analysis"]);
+  });
+
+  for (const [kind, another, handed, named, own] of rows) {
+    it(`${kind!}: another table — ${another!}; rows handed in — ${handed!}`, async () => {
+      for (const [opts, outcome] of [[{ table: 'other' }, another], [{ input: HANDED }, handed]] as const) {
+        expect(outcome).toBe('refused, no row read');
+        const world = worldOf(kind!);
+        const s = world.session();
+        world.calls.length = 0;
+        const res = await s.declareAnalysis('k', { cause: asAgent, ...opts });
+        expect(world.calls).toEqual([]);
+        expect(res.commit).toBeUndefined();
+        expect(res.gap?.detail).toContain('an agent runs that analysis as declared, or not at all');
+        expect(s.log.records).toHaveLength(0);
+      }
+    });
+
+    it(`${kind!}: the default table named — ${named!}`, async () => {
+      expect(named).toBe('as with no table');
+      const plain = await worldOf(kind!).session().declareAnalysis('k', { cause: asAgent });
+      const s = worldOf(kind!).session();
+      const namedRun = await s.declareAnalysis('k', { cause: asAgent, table: 'cells' });
+      expect(namedRun.gap?.detail ?? '').not.toContain('as declared, or not at all');
+      expect(bytes(namedRun)).toBe(bytes(plain));
+    });
+
+    if (own === '—') continue;
+    it(`${kind!}: an agent\'s own declaration on another table — ${own!}`, async () => {
+      expect(own).toBe('not refused');
+      const world = worldOf(kind!);
+      const s = world.session();
+      const res = await s.declareAnalysis('mine', { def: world.record as never, cause: asAgent, table: 'other' });
+      expect(res.gap?.detail ?? '').not.toContain('as declared, or not at all');
+      // and a person over another table is never refused for its rows
+      const person = await world.session().declareAnalysis('k', { cause, table: 'other' });
+      expect(person.gap?.detail ?? '').not.toContain('as declared, or not at all');
+    });
   }
 });
 

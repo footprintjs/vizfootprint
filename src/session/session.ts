@@ -5608,7 +5608,7 @@ class InteractionSessionImpl implements InteractionSession {
       declarer: declarer ?? this.analysisDeclaredBy(id),
       record: analysis?.record,
       declares: declarer === 'this act',
-      rows: { input: opts.input !== undefined, table: opts.table },
+      rows: { input: opts.input !== undefined, table: opts.table, defaultTable: this.defaultTable },
     });
   }
 
@@ -5773,8 +5773,8 @@ class InteractionSessionImpl implements InteractionSession {
     if (!run.result.ok) {
       return { analysisId: id, kind: analysis.kind, result: run.result };
     }
-    // WHO HOLDS EACH NAME this act would land (`./declarationOwnership.ts`): judged on the names
-    // the run produced, before the commit, and held — with no await between — until the act settles
+    // the names this act would land (`./names/`): the run produced them; an agent's act is judged on
+    // them at its commit, and from its commit until its writes settle they are noted as being written
     const output = run.result.output;
     const lands: LandedName[] =
       output.as === 'columns'

@@ -10,8 +10,8 @@ generated from them are in the session's README, *Who holds a name*
 
 | file | one job |
 |---|---|
-| `rule.ts` | the rule for one name and one holder (`judgeName`), whose authority a taking carries (`takesAsAgent`), the names a record lands and the table it fixes (`namesDeclaredBy`, `ownTableOf`, `fixedTableOf`), and the sentences |
-| `decide.ts` | THE ONE DECIDING FUNCTION, `decideTaking`: an agent's id, the rows an act chose, every name it introduces (is it a name, does it read like another holder's), each name it lands against every holder — held and reserved — and what it supersedes; `judgeSource`, the source law the writers ask |
+| `rule.ts` | the rule for one name and one holder (`judgeName`), whose authority a taking carries (`takesAsAgent`), the names a record lands and the table they land on (`namesDeclaredBy`, `ownTableOf`), and the sentences |
+| `decide.ts` | THE ONE DECIDING FUNCTION, `decideTaking`: an agent's id, the rows an act chose (any table but the session's default, or rows handed in), every name it introduces (is it a name, does it read like another holder's), each name it lands against every holder — held and reserved — and what it supersedes; `judgeSource`, the source law the writers ask |
 | `ledger.ts` | the names a committed act is still writing, so a name is held from its commit on — bookkeeping only an agent's judgement reads |
 | `bounds.ts` | what an agent's declaration may hold: `AGENT_DECLARATION_MAX_BYTES` (65,536 bytes as JSON) and one keyed pair per row |
 | `replay.ts` | what a replayed log may say: an `adopts` or a `supersedes` the log itself contradicts refuses the replay; nothing else is judged again |

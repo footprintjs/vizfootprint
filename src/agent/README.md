@@ -81,50 +81,69 @@ declaration as data`); the session's own validator judges the record. The
 and reader bound to an analysis id, a column or a table shows what is under
 that name, so an agent that could put its own computation under a name the
 dashboard, the host or a person declared would show it where a person trusts
-the name. This door does not decide it: the SESSION does, with one rule for
-every name an act can land (`../session/declarationOwnership.ts`; the full
+the name. This door does not decide it: the SESSION does, in one function for
+every door an agent's act arrives through — this tool, the `dispatch` tool, a
+host that hands the session an act as an agent (`../session/names/`; the full
 table, one row per channel and case, is in `../session/README.md`, *Who holds
-a name*). A name is held by the DECLARER of the analysis that holds it — read
-from the record through `analysisDeclaredBy`, so it answers the same after a
-replay and on any branch — never by whoever ran it. So the rule holds for every
-door an agent's act arrives through: this tool, the `dispatch` tool, a host
-that hands the session an action as an agent. This door carries the session's
-refusal back in the session's words:
+a name*). Only an act whose actor is an agent is judged: a person's and the
+host's acts run exactly as they did before the rule. This door carries the
+session's refusal back in the session's words:
 `{ ok: false, verb: 'analyze', gap: { code: 'guard-failed', detail } }`.
 
-| the name (an id, a column, a derived table) is held by | an agent's declaration taking it |
+A name is HELD by the analysis whose act landed it, and RESERVED by a
+declaration in force that no agent made and that says its act will land it.
+Who declared an analysis is read from the record (`analysisDeclaredBy`), so it
+answers the same after a replay and on any branch — never by whoever ran it.
+
+| the name (an id, a column, a derived table) | an agent's declaration taking it |
 |---|---|
-| nothing | allowed |
-| the same analysis (its own name, re-landed) | allowed |
-| an analysis an agent's act declared, run or not | allowed: the agent's supersedes it |
-| an analysis the definition declares, run or not — by anyone | refused |
-| an analysis the host registered (`session.registerAnalysis`) | refused |
-| an analysis a person's act declared | refused |
+| held and reserved by nothing | takes it |
+| the same analysis's own name, landed again | takes it |
+| held by an analysis an agent's act declared | takes it, superseding it (recorded once, on the commit that displaced it) |
+| held or reserved by an analysis the definition declares, the host registered, or a person's act declared | refused |
+| reads like one of those (the same once folded: NFKC, case, characters nobody sees) | refused, reads alike |
 | the table itself (a source column, a declared table) | not landed, for every actor (the source law) |
 
-A refusal registers nothing and lands nothing; the analysis under that name
-answers exactly as before. A call without `def` (run a declared analysis) takes
-names with the authority of whoever CHOSE them: run as declared, they are the
-declaration's, so an agent running the definition's analysis lands its names
-as the definition's, exactly as before; run on a `table` the call chose, or
-handed `input` rows, they are the agent's choice and meet the table above. A
-`def` that is the very record already declared under that id is that
-declaration run again — not a refusal, and it changes nobody's declaration. Any act is refused, in words, while
-another act that declares under the same id, or lands the same name, is still
-running. A person's and the host's own declarations may take any name an
-agent's holds; their commit records which analysis held it before
-(`supersedes`). A person who declares an agent's very record again adopts
-it: it is the person's from then on (`adopts` on that act).
+A name an agent introduces — an id, a column, a measure, a table — is 1 to 128
+characters and holds no control, format, surrogate or line/paragraph
+separator character (`../name/visible.ts`).
+
+**An agent runs an analysis as declared, or not at all.** A call without
+`def` runs a declaration that is in force. If no agent's act declared it, the
+call runs it over the rows a run with no options reads, or not at all: `input`
+rows, or any `table` other than the session's default table, is refused before
+any row is read (`an agent runs that analysis as declared, or not at all`).
+Naming the default table is the same call as naming none. This holds for every
+kind — a module, an aggregate whose record names no table, an analysis that
+fills a declared table — because a run reads `table ?? defaultTable` whatever
+its record says (a record's own `table` says where its names land). An
+analysis an agent declared, the agent may run over any rows. A `def` that is
+the very record already declared under that id is that declaration run again
+— not a refusal, and it changes nobody's declaration.
+
+**An agent's declaration is private until its commit.** Nothing it brings is
+registered while its act runs; the act is judged before it runs and again at
+its commit, and the judgement, the commit and the registration are one
+synchronous step. An agent yields: if a person's or the host's act took the id
+or a name meanwhile, the agent's act is refused in words. Between two agents'
+acts, the later commit stands. A person's and the host's own declarations may
+take any name an agent's holds; their commit records which analysis held it
+before (`supersedes`). A person who declares an agent's very record again
+adopts it: it is the person's from then on (`adopts` on that act).
 
 **What bounds an agent's declaration.** Its NAMES pass the port's admission
 (`toolArguments/`): `declare_analysis` takes `analysisId`, `intent`, `def` and
 `table`, and nothing else. `def` is an open object there, so its value reaches
 the tool as it was sent; the session's validator then judges it whole before
-anything registers. The `receipt` is bounded (4,096 bytes as JSON, 16 levels,
-counted before it is expanded, `../def/receipt.ts`). The `(key → value)` pairs
-are the table's data, one per row, so the core sets no fixed cap on them: they
-are judged in one linear walk and joined in another. The door itself sets NO
-overall size bound on a call's arguments today — a host that serves this port
+anything registers. The whole record is at most `AGENT_DECLARATION_MAX_BYTES`
+— 65,536 bytes as JSON, the same ceiling this door sets on what a comparison
+may carry — and a keyed column brings at most one `(key → value)` pair per row
+of its table; both are refused in a sentence. The `receipt` is bounded too
+(4,096 bytes as JSON, 16 levels, counted before it is expanded,
+`../def/receipt.ts`). A person's and the host's declarations are not bounded
+by these. The cost they keep: every commit of a declared analysis carries its
+record, so a plain run of it carries the whole record again. The door sets no
+overall size bound on a call's other arguments — a host that serves this port
 to a model bounds the bytes it accepts in its own transport.
 
 ### Optional compact analysis output

@@ -2,7 +2,7 @@
  * WHO HOLDS A NAME — the rule for one name and one holder, every row of it.
  */
 import { describe, expect, it } from 'vitest';
-import { fixedTableOf, judgeName, namesDeclaredBy, namesIntroducedBy, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
+import { judgeName, namesDeclaredBy, namesIntroducedBy, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
 import type { AnalysisDeclarer } from '../types.js';
 
 const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
@@ -132,14 +132,13 @@ describe('what a record says about its names and its table', () => {
   });
 
   it.each([
-    [{ builtin: 'formula', expression: 'a', name: 'f' }, 'data', 'data'],
-    [{ builtin: 'bringOver', column: 'x', from: 'nodes' }, 'edges', 'edges'],
-    [{ builtin: 'layout', algo: 'stress' }, 'nodes', 'nodes'],
-    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] }, 'data', undefined],
-    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [], table: 'cells' }, 'cells', 'cells'],
-    [{ builtin: 'correlation', x: 'a', y: 'b' }, 'data', undefined],
-  ] as const)('%j lands on %s and fixes %s', (record, own, fixed) => {
+    [{ builtin: 'formula', expression: 'a', name: 'f' }, 'data'],
+    [{ builtin: 'bringOver', column: 'x', from: 'nodes' }, 'edges'],
+    [{ builtin: 'layout', algo: 'stress' }, 'nodes'],
+    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [] }, 'data'],
+    [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [], table: 'cells' }, 'cells'],
+    [{ builtin: 'correlation', x: 'a', y: 'b' }, 'data'],
+  ] as const)('%j lands its declared names on %s', (record, own) => {
     expect(ownTableOf(record as never)).toBe(own);
-    expect(fixedTableOf(record as never)).toBe(fixed);
   });
 });

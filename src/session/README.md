@@ -2126,21 +2126,22 @@ whoever ran it.
   written). A name an agent's act brought that reads like one of them does not
   land either.
 
-**Who chose the rows.** An act CHOOSES ITS ROWS when it hands the run rows
-(`input`), or names a `table` other than the one its names land on. Where a
-declaration leaves that open — an aggregate with no `table`; a group-by, a
-correlation, a regression or a rank, which land no column — the run's table
-is where it reads and where anything it makes lands, so naming it is not
-choosing rows. A builtin that lands columns lands them on its own table
-whatever table the run reads (a formula with no `table` lands on `data`), so
-for those the record fixes it; a module, which no record describes, is judged
-by the table its output landed on, at its commit. An agent's act may choose
-its rows only for an analysis an agent's act declared. For any other analysis
-it is refused, in words, before anything runs (at the commit, for a module):
-"an agent runs that analysis as declared, or not at all". The agent tool's
-`table` argument is the same `table`. No other parameter of a run sets or
-renames an output name; `cause`, `as`, `correlationId` and `agentCall` decide
-none.
+**Who chose the rows.** An agent's act that runs an analysis no agent
+declared runs it over the rows a run with no options reads, or not at all. A
+run reads `table ?? defaultTable` — the session's default table when it names
+none — whatever its record says: a record's own `table` says where its names
+LAND, not which rows a plain run reads. So an act CHOOSES ITS ROWS when it
+hands the run rows (`input`), or names any `table` other than the session's
+default; naming the default table out loud is the same act as naming none.
+This holds for every kind alike — a module, a builtin that lands no column, an
+aggregate whose record names no table, an analysis that fills a declared table
+— and is judged before any row is read. Such an act is refused in words: "an
+agent runs that analysis as declared, or not at all". An analysis an agent's
+act declared, an agent may run over any rows. An act that is not an agent's
+is never refused for its rows: for the declarer and for every act no agent
+made, the table stays open. The agent tool's `table` argument is the same
+`table`. No other parameter of a run sets or renames an output name; `cause`,
+`as`, `correlationId` and `agentCall` decide none.
 
 **What bounds an agent's declaration** (`./names/bounds.ts`). A record an
 agent's act brings is at most `AGENT_DECLARATION_MAX_BYTES` — 65,536 bytes as
@@ -2152,7 +2153,7 @@ bounded. A known cost, for every actor: a plain run of an analysis an act
 declared carries its whole record again on its commit, so a large declaration
 makes every later run of it as large.
 
-The tests are generated from the two tables below, live and after a replay
+The tests are generated from the three tables below, live and after a replay
 (`names/names.session.test.ts`), and a channel in `NAME_CHANNELS` with no row
 here fails them. First, an act that brings a declaration — under the id `x`
 for the id channel, and a declaration of its own that lands the name for the
@@ -2194,19 +2195,48 @@ others:
 | filled table | the definition, the same record again | that analysis | takes it, as the same declaration | takes it, as the same declaration |
 
 Second, a RUN of a declaration in force — a formula that lands `dbl` on
-`cells` (the aggregate row: one with no `table`, cut from the table the run
-reads) — by each actor, as declared or over rows the act chose:
+`cells`, the session's default table being `cells` — by each actor, as
+declared or over rows the act chose:
 
 | the run | the analysis was declared by | an agent | a person | the system |
 |---|---|---|---|---|
 | as declared | the definition | takes it | takes it | takes it |
-| on a table the run chose | the definition | refused | takes it | takes it |
+| on the default table, named | the definition | takes it | takes it | takes it |
+| on another table | the definition | refused | takes it | takes it |
 | with rows the act hands it | the definition | refused | takes it | takes it |
-| on a table the run chose | the host | refused | takes it | takes it |
-| on a table the run chose | a person's act | refused | takes it | takes it |
-| on a table the run chose | an agent's act | takes it | takes it | takes it |
+| on another table | the host | refused | takes it | takes it |
+| on another table | a person's act | refused | takes it | takes it |
+| on another table | an agent's act | takes it | takes it | takes it |
 | with rows the act hands it | an agent's act | takes it | takes it | takes it |
-| on a table the run chose, the declaration leaving it open | the definition | takes it | takes it | takes it |
+
+Third, an AGENT'S run of every kind of analysis (`BUILTIN_ANALYSES`, a module
+the host registered, and the analysis that fills a declared table): the
+definition's or the host's declaration over rows the act chose, the default
+table named, and an agent's own declaration of the same record on another
+table. A row per kind; a kind with no row here fails the tests:
+
+| the analysis | on another table | with rows the act hands it | on the default table, named | its own, on another table |
+|---|---|---|---|---|
+| groupBy | refused, no row read | refused, no row read | as with no table | not refused |
+| correlation | refused, no row read | refused, no row read | as with no table | not refused |
+| regression | refused, no row read | refused, no row read | as with no table | not refused |
+| clustering | refused, no row read | refused, no row read | as with no table | not refused |
+| formula | refused, no row read | refused, no row read | as with no table | not refused |
+| layout | refused, no row read | refused, no row read | as with no table | not refused |
+| bringOver | refused, no row read | refused, no row read | as with no table | not refused |
+| derive | refused, no row read | refused, no row read | as with no table | not refused |
+| aggregate | refused, no row read | refused, no row read | as with no table | not refused |
+| rank | refused, no row read | refused, no row read | as with no table | not refused |
+| keyedColumn | refused, no row read | refused, no row read | as with no table | not refused |
+| a module | refused, no row read | refused, no row read | as with no table | — |
+| a filled table's analysis | refused, no row read | refused, no row read | as with no table | — |
+
+*as with no table*: the act's answer and commit are the bytes a run with no
+options gives, apart from ids and clocks. *not refused*: the rule does not
+refuse it; what the analysis makes of those rows is its own answer. A module
+is not data an agent can declare, and the table a definition says an analysis
+fills is held by it, so those have no *its own* case. For a person and the
+system, nothing here changes (the differential test).
 
 *refused*: nothing is committed, and the gap (`guard-failed`) names the name
 and the analysis that holds it, or — for a run — the analysis and that an

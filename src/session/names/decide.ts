@@ -20,7 +20,6 @@ import {
   judgeName,
   namesDeclaredBy,
   namesIntroducedBy,
-  fixedTableOf,
   spoken,
   takesAsAgent,
   whose,
@@ -60,34 +59,39 @@ export interface Taking extends NameTaker {
   readonly declares: boolean;
   /**
    * The rows it runs over, as the act chose them: rows it handed the run
-   * (`input`), and the table it named (`table`, absent when it named none).
+   * (`input`), the table it named (`table`, absent when it named none), and
+   * the session's default table — what a run that names none reads.
    */
-  readonly rows: { readonly input: boolean; readonly table: string | undefined };
+  readonly rows: { readonly input: boolean; readonly table: string | undefined; readonly defaultTable: string };
 }
 
 /** The decision: the sentence that refuses the act, or the names it displaces from an agent's analysis. */
 export type TakingDecision = { readonly refusal: string } | { readonly supersedes: readonly SupersededName[] };
 
 /**
- * The table the act's names land on, where that is not the table the act
- * named: the record's fixed table ({@link fixedTableOf}); for a module, which
- * no record describes, the table of a column it landed — known only once it
- * ran (`landed`). `undefined` where the act's table is where they land.
+ * The table the act named, where a run with no options would read another —
+ * `undefined` where it named none or named the default table. A run reads
+ * `table ?? defaultTable` whatever its record says (the record's own `table`
+ * says where its names LAND, not which rows a plain run reads), so the default
+ * table is the one table that is not a choice: for every kind, a module
+ * included, and known before any row is read.
  */
-function elsewhere(taking: Taking, landed: readonly LandedName[]): string | undefined {
+function chosenTable(taking: Taking): string | undefined {
   const named = taking.rows.table;
-  if (named === undefined) return undefined;
-  const fixed = taking.record === undefined ? landed.find((name) => name.kind === 'column' && name.table !== named)?.table : fixedTableOf(taking.record);
-  return fixed !== undefined && fixed !== named ? fixed : undefined;
+  return named !== undefined && named !== taking.rows.defaultTable ? named : undefined;
 }
 
-/** Does the act choose its rows? It handed the run rows, or named a table other than the one its names land on (where the declaration leaves it open, the run's table is that table). */
-export function choseRows(taking: Taking, landed: readonly LandedName[] = []): boolean {
-  return taking.rows.input || elsewhere(taking, landed) !== undefined;
+/**
+ * Does the act choose its rows — run over rows other than the ones a run with
+ * no options reads? It handed the run rows, or named a table other than the
+ * session's default.
+ */
+export function choseRows(taking: Taking): boolean {
+  return taking.rows.input || chosenTable(taking) !== undefined;
 }
 
-function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined, landed: readonly LandedName[]): string {
-  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${taking.rows.table!}", and the analysis lands its names on table "${elsewhere(taking, landed)!}"`;
+function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined): string {
+  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${chosenTable(taking)!}", and a run that names no table reads table "${taking.rows.defaultTable}"`;
   const by =
     declarer === undefined ? 'this session does not know who declared it'
     : declarer.by === 'definition' ? "the dashboard's definition declares it"
@@ -164,7 +168,7 @@ export function decideTaking(world: NameWorld, taking: Taking, landed: readonly 
       }
     }
     // the rows: an analysis an agent did not declare runs as declared, or not at all
-    if (choseRows(taking, landed) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer === 'this act' ? undefined : taking.declarer, landed) };
+    if (choseRows(taking) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer === 'this act' ? undefined : taking.declarer) };
     if (takesAsAgent(taking)) {
       const introduced = [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record))];
       for (const name of introduced) {

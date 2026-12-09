@@ -121,6 +121,8 @@ export type { FdrStep, LedgerRowDifference } from '../fdr/index.js';
 export { formatPValue } from '../fdr/index.js';
 export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
 export { SAVED_ROWS_LIMIT } from './savedRows.js';
+// what an agent's declaration may hold, as JSON — the session refuses one past it, whichever door it came through
+export { AGENT_DECLARATION_MAX_BYTES } from './names/bounds.js';
 export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal } from './savedRows.js';
 
 // Export is a READ that carries its address (see `./export.ts`, and README.md's
