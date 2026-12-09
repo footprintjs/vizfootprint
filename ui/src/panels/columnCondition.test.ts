@@ -177,3 +177,14 @@ describe('typed text a refusal repeats is quoted, escaped and cut by the library
     expect(sentence.length).toBeLessThan(150);
   });
 });
+
+describe('the panels door', () => {
+  it('hands a host the words a comparison is offered under, by column type', async () => {
+    // a host that draws its own menu says a date's strict bounds as the form and the chip do; it must not write them again
+    const door = await import('./index.js');
+    expect(door.conditionWords).toBe(conditionWords);
+    expect(door.CONDITION_WORDS).toBe(CONDITION_WORDS);
+    expect([door.conditionWords('more-than', 'date'), door.conditionWords('less-than', 'date')]).toEqual(['after', 'before']);
+    expect([door.conditionWords('more-than', 'number'), door.conditionWords('less-than', 'number')]).toEqual(['more than', 'less than']);
+  });
+});
