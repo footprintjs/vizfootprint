@@ -156,8 +156,10 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('three layers on on
     const seen = await page.evaluate(([one, two, three]) => {
       const beneath = (figure: string, upper: string, lower: string) => {
         const start = document.querySelector(`${figure} [data-layer="${upper}"] .vzf-brush-start`)!;
-        const box = start.getBoundingClientRect();
         const bar = document.querySelector(`${figure} [data-layer="${lower}"] rect.vzf-barrect`)!;
+        // `elementFromPoint` answers only inside the viewport, and a figure further down the page is outside it
+        bar.scrollIntoView({ block: 'center' });
+        const box = start.getBoundingClientRect();
         const r = bar.getBoundingClientRect();
         const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
         return {
