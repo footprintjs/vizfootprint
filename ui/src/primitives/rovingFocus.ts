@@ -92,9 +92,10 @@ export function useRovingFocus(options: RovingFocusOptions): RovingFocus {
   const [remembered, setRemembered] = useState<{ readonly key: string | null; readonly index: number }>({ key: null, index: 0 });
   const elements = useRef(new Map<string, HTMLElement>());
   // the item holding focus now: set when focus lands on it, cleared when focus leaves it for
-  // somewhere else on the page. Removing a focused item may fire a blur (some browsers do, the
-  // standard does not), so a blur is read after it settles, and only an item still on the page
-  // counts as left by focus: a key still held here and gone from the list left WITH focus
+  // somewhere else on the page. A blur is read after it settles, and only an item still on the page
+  // counts as left by focus: a key still held here and gone from the list left WITH focus. (A blur
+  // a browser fires while React removes the node is not delivered at all: React's event system is
+  // off during its commit.)
   const focused = useRef<string | null>(null);
   const at = stopIndex(keys, remembered.key, remembered.index);
   const active = at < 0 ? null : keys[at]!;

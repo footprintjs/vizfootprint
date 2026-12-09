@@ -16,6 +16,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
 import { rovingTarget, useRovingFocus } from './rovingFocus.js';
 
 afterEach(cleanup);
@@ -195,7 +196,7 @@ describe('focus memory', () => {
     expect(document.activeElement).toBe(getByText('before'));
   });
 
-  it('a blur as the focused item is removed (as some browsers fire) still lets focus follow the stop', () => {
+  it('a blur delivered in the same turn as the removal, before the effect runs, still lets focus follow the stop', () => {
     const { container, rerender } = render(<List keys={KEYS} />);
     focusOn(item(container, 'c'));
     act(() => {
@@ -204,6 +205,42 @@ describe('focus memory', () => {
       rerender(<List keys={['a', 'b', 'd']} />);
     });
     expect(document.activeElement).toBe(item(container, 'd'));
+  });
+
+  it('a blur the removal itself fires (as some browsers do) does not stop focus following the stop', async () => {
+    // Outside act(), as a host's update runs, with the browser's removal blurring the focused node as
+    // it is taken off the page. React does not deliver events while it commits (react-dom 18 ·
+    // prepareForCommit turns its event system off), so this blur never reaches the item's onBlur.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const actEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    const removeChild = Node.prototype.removeChild;
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+    try {
+      root.render(<List keys={KEYS} />);
+      await settle();
+      item(host, 'c').focus();
+      await settle();
+      // the browser's removal: the focused node is blurred as it is taken off the page
+      Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+        if (child === document.activeElement) {
+          child.dispatchEvent(new FocusEvent('blur'));
+          child.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        }
+        return removeChild.call(this, child) as T;
+      };
+      root.render(<List keys={['a', 'b', 'd']} />);
+      await settle();
+      await settle();
+      expect(document.activeElement).toBe(item(host, 'd'));
+    } finally {
+      Node.prototype.removeChild = removeChild;
+      root.unmount();
+      host.remove();
+      env.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+    }
   });
 
   it('focusing a key the list does not hold does nothing', () => {
