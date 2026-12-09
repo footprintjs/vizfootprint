@@ -57,7 +57,7 @@ export type VizPrepared =
       readonly status: 'ready';
       /** The bare tool name (`dispatch`), whatever the namespace or name style. */
       readonly tool: string;
-      /** The one act landing hands the session, equal to what it receives; absent for a read and for a tool that lands no single act. */
+      /** The one act landing hands the session, equal to what it receives, as a deeply frozen copy; absent for a read and for a tool that lands no single act. */
       readonly act?: DispatchAction;
       /** Land the call and answer its result. A second call answers the first one's promise: the call never lands twice. */
       land(): Promise<VizToolResult>;
@@ -69,10 +69,23 @@ export interface VizToolsPort {
   readonly pathEventPaging?: { dispose(): void };
   /** The STATIC tool array — identical bytes for the life of the session. */
   tools(): VizTool[];
-  /** Read a call without landing it: a refusal, or what it would do and the `land` that does it. */
-  prepare(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared>;
-  /** Route a tool call by name: `prepare`, then `land` (or the refusal). Unknown names / verbs return a structured error result. */
+  /** Route a tool call by name. Unknown names / verbs return a structured error result. */
   call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult>;
+}
+
+/**
+ * A port that can read a call before it lands it. `vizAsTools` and the approval
+ * port offer it beside `VizToolsPort`; their `call` is `prepare`, then `land`.
+ */
+export interface VizPrepare {
+  /**
+   * Read a call; land nothing. A refusal that records nothing comes back
+   * `refused`; anything else is `ready`, and its `land` does all the call does.
+   * What was read is held here: a later change to `args`, to `context` or to the
+   * handed-out `act` changes nothing that lands (four reads that read no argument
+   * before their grant read them at the land: see the agent README).
+   */
+  prepare(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared>;
 }
 
 /** Host authorization for this live reader's complete ordinary overview and optional attribution. */

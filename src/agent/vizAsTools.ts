@@ -27,10 +27,11 @@ import type { Actor } from '../cause/index.js';
 import type { AgentCallIdentity } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
-import type { VizPortRefusal, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+import { heldCopy } from './heldCopy.js';
 import { landPrepared, readyCall, refusedCall } from './prepared.js';
 import { selectionHistoryTool, type SelectionHistoryTool } from './selectionChanges.js';
-export type { VizPortRefusal, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
+export type { VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
@@ -65,9 +66,9 @@ export type { VizDescriptorOptions } from './toolMenu/catalog.js';
 
 export { LENS_MEMO_DEPTH } from './overviewReader.js';
 
-export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & { readonly selectionHistory: SelectionHistoryTool };
-export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort;
-export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort {
+export function vizAsTools(session: InteractionSession, opts: VizToolsOptions & { selectionHistory: NonNullable<VizToolsOptions['selectionHistory']> }): VizToolsPort & VizPrepare & { readonly selectionHistory: SelectionHistoryTool };
+export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort & VizPrepare;
+export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions): VizToolsPort & VizPrepare {
   const projectAnalysisResult = analysisResultProjector(session.id, opts?.analysisResults);
   const selectionActors = opts?.selectionActors === true;
   const ns = opts?.namespace ?? 'viz';
@@ -154,13 +155,16 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
 
   /**
-   * Read a call; land nothing. Every effect a call had is in the `land` it returns. The one exception is a
-   * malformed execution identity: its refusal files a `guard-failed` gap here, as `call` always did, because a
-   * refused call has no land and its result names the gap it filed.
+   * Read a call; land nothing, and record nothing. Everything a call does is in the `land` it returns; a refusal
+   * that files a gap (a malformed execution identity) is `ready`, and its land files the gap and answers the
+   * refusal. What is read is held: the context and the arguments are copied from their own data (`heldCopy`)
+   * before they are read, so a later change to them changes nothing that lands. Four reads are the exception, by
+   * their own laws: the selection history, the budgeted `whats_here`, an acts page and a path-event page read no
+   * argument before their grant, so they read the caller's arguments at the land, as they always did.
    */
-  function prepareNow(name: string, rawArgs?: unknown, context?: VizToolCallContext): VizPrepared {
+  function prepareNow(name: string, sentArgs?: unknown, sentContext?: VizToolCallContext): VizPrepared {
     // the scalar selection history reads its own arguments and context, and moves its marker, when it lands
-    if (history && history.name === name) return readyCall('selection_changes', () => JSON.parse(history.read(rawArgs, context)) as VizToolResult);
+    if (history && history.name === name) return readyCall('selection_changes', () => JSON.parse(history.read(sentArgs, sentContext)) as VizToolResult);
     // Project ONLY native execution identity; model args cannot stamp it and
     // a richer runtime context cannot smuggle fields onto the saved record.
     const route = names.decode(name)?.slice(ns.length + 1);
@@ -169,20 +173,24 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     });
     if (budgeted && route === 'whats_here') {
       // a read: the reader reads its grant before it says anything, refusals included, so all of it is the land
-      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, rawArgs, context, rejectIdentity));
+      return readyCall(route, () => budgetedWhatsHere(budgeted.overview, sentArgs, sentContext, rejectIdentity));
     }
+    // what is read is held: a later change to the caller's arguments or context changes nothing that lands
+    const context = heldCopy(sentContext);
     const identity = parseAgentCall(context, { optional: true, hostContext: true });
-    if (!identity.ok) return refusedCall(rejectIdentity(identity.detail));
+    // the refusal files a gap, so it is the land's to file: prepare records nothing
+    if (!identity.ok) return readyCall(route ?? name, () => rejectIdentity(identity.detail));
     const agentCall = identity.identity;
     // An acts page and a path-event page refuse in their own fixed words, as before; each is a read, so it is the land
-    const sent = (rawArgs ?? {}) as Record<string, unknown>;
+    // (their page checks read the caller's own arguments at the land, before the grant, never earlier)
+    const sent = (sentArgs ?? {}) as Record<string, unknown>;
     if (route === 'whats_here' && opts?.acts) {
-      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, context) ?? admittedThen(name, rawArgs, callWhatsHere));
+      return readyCall(route, () => orderedActsPart(session, opts.acts, sent, sentContext) ?? admittedThen(name, sentArgs, callWhatsHere));
     }
     if (route === 'paths' && pathPaging) {
-      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, rawArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
+      return readyCall(route, () => pathPaging.pageIfRequested(sent) ?? admittedThen(name, sentArgs, (args) => callPaths(session, source, args, agentCall, context?.correlationId)));
     }
-    const admitted = admitArguments(name, rawArgs);
+    const admitted = admitArguments(name, heldCopy(sentArgs));
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
     const args = admitted.args;
     const correlationId = context?.correlationId;
@@ -204,8 +212,10 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       case 'why': {
         const target = coerceWhyTarget(args['target']);
         if ('error' in target) return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: target.error });
+        const sentLog = context?.agentEventLog;
         return readyCall(route, () => {
-          const agentEventLog = context?.agentEventLog ?? opts?.agentEventLog?.();
+          // the port's own reader is asked at the land, as before: a live runtime may append frames meanwhile
+          const agentEventLog = sentLog ?? opts?.agentEventLog?.();
           return { ...session.why(target, { ...(agentEventLog !== undefined ? { agentEventLog } : {}) }) };
         });
       }

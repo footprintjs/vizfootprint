@@ -16,7 +16,7 @@ const hold = () => {
   const settled = new Promise<void>(resolve => { release = resolve; });
   return { settled, release };
 };
-const open = (port: Pick<VizToolsPort, 'tools' | 'call'>, options: Partial<VizFrontendToolsOptions> = {}) => {
+const open = (port: VizToolsPort, options: Partial<VizFrontendToolsOptions> = {}) => {
   const tools: VizFrontendTool[] = [];
   const grant = newGrant();
   const registration = registerVizFrontendTools(port, {
@@ -26,8 +26,7 @@ const open = (port: Pick<VizToolsPort, 'tools' | 'call'>, options: Partial<VizFr
   });
   return { ...registration, tools, here: tools[0]!, paths: tools[1]! };
 };
-// a host's own port object with no `prepare`: the registration uses only `tools` and `call`
-const replyPort = (result: unknown): Pick<VizToolsPort, 'tools' | 'call'> => ({
+const replyPort = (result: unknown): VizToolsPort => ({
   tools: live().port.tools,
   async call() { return result as VizToolResult; },
 });
@@ -70,7 +69,7 @@ describe('browser read registration', () => {
       for (const mode of ['dotted', 'api-safe'] as const) {
         const source = { namespace, names: mode };
         const { port } = live(source);
-        const wrapped: Pick<VizToolsPort, 'tools' | 'call'> = {
+        const wrapped: VizToolsPort = {
           tools: port.tools,
           async call(name, args) {
             expect(this).toBe(wrapped);

@@ -26,6 +26,7 @@ export type {
   VizTool,
   VizToolResult,
   VizToolsPort,
+  VizPrepare,
   VizPrepared,
   VizToolCallContext,
   VizToolsOptions,

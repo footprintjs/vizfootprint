@@ -1,11 +1,11 @@
 /**
- * PREPARE, THEN LAND — the laws of `VizToolsPort.prepare`, each pinned here.
+ * PREPARE, THEN LAND — the laws of `VizPrepare.prepare`, each pinned here (the held copies and the oracle: `heldCall.test.ts`).
  *
  *  P1 one path: `call` is `prepare` then `land` (or the refusal). Every case of the table runs on two fresh
  *     sessions, one through `call` and one through `prepare` + `land`: the results and the sessions are equal.
  *  P2 prepare lands nothing: the log, cursor, head, bookmarks, paths, ledger and gap ledger are what they were, and
  *     no host reader (the acts reader, the selection history, the read-position grant) is asked. The one refusal
- *     that files a gap (a malformed execution identity) files it at `prepare`, as `call` did.
+ *     that files a gap (a malformed execution identity) is `ready` with no `act`: its land files the gap.
  *  P3 land once: a second `land()` answers the first one's promise.
  *  P4 `act` is the truth: present when landing hands the session one `DispatchAction`, equal to what it receives.
  *  P5 no promise: `ready` is not the session's yes; its refusal is the result of the land.
@@ -17,14 +17,14 @@ import { buildDashboard, vizAsTools, vizToolNames } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { openHistoryReader, openOrderedHistory, type ReaderState, type ReaderStore } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import type { VizPrepared, VizToolCallContext, VizToolResult, VizToolsPort } from './index.js';
+import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsPort } from './index.js';
 import { landPrepared } from './prepared.js';
 
 type Call = readonly [name: string, args?: unknown, context?: VizToolCallContext];
 
 interface Host {
   readonly session: InteractionSession;
-  readonly port: VizToolsPort;
+  readonly port: VizToolsPort & VizPrepare;
   /** Host readers a prepare must not ask: each counts its asks. */
   readonly asked: () => number;
   /** The context a call of this host carries, made fresh per host (an issued delivery id, for one). */
@@ -204,21 +204,35 @@ describe('P2 — `prepare` lands nothing', () => {
         const prepared = await host.port.prepare(call[0], call[1], contextOf(host, call));
         const after = stateOf(host.session);
         expect(host.asked()).toBe(asked);
-        if (prepared.status === 'refused' && prepared.result['gap'] !== undefined) {
-          // the one refusal that files a gap files it here, as `call` did: exactly the row its result names
-          expect(after).toEqual({ ...before, gaps: [...before.gaps, prepared.result['gap']] });
-        } else {
-          expect(after).toEqual(before);
-        }
+        expect(after).toEqual(before);
         await landPrepared(prepared);
       }
     });
   }
 
-  it('the gap a malformed identity files is the one `call` files, and it is filed once', async () => {
+  it('a malformed identity is `ready` with no act: its land files the gap `call` files, once, and answers the refusal', async () => {
     const session = fresh();
     const prepared = await vizAsTools(session).prepare('viz.dispatch', pick, { toolCallId: '' });
-    expect(prepared).toEqual({ status: 'refused', result: { ok: false, reason: 'PAYLOAD_INVALID', detail: 'agentCall must carry a non-empty toolCallId', gap: session.gaps()[0] } });
+    if (prepared.status !== 'ready') throw new Error('expected a ready call');
+    expect(prepared.tool).toBe('dispatch');
+    expect('act' in prepared).toBe(false);
+    expect(session.gaps()).toHaveLength(0);
+    const result = await prepared.land();
+    expect(result).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'agentCall must carry a non-empty toolCallId', gap: session.gaps()[0] });
+    await prepared.land();
+    expect(session.gaps()).toHaveLength(1);
+    const other = fresh();
+    expect(text(await vizAsTools(other).call('viz.dispatch', pick, { toolCallId: '' }))).toBe(text(result));
+  });
+
+  it('a malformed identity on a name the port does not serve: `ready`, its `tool` the name sent; its land files the gap `call` files', async () => {
+    const session = fresh();
+    const prepared = await vizAsTools(session).prepare('other.tool', {}, { toolCallId: '' });
+    if (prepared.status !== 'ready') throw new Error('expected a ready call');
+    expect(prepared.tool).toBe('other.tool');
+    expect(session.gaps()).toHaveLength(0);
+    const result = await prepared.land();
+    expect(text(result)).toBe(text(await vizAsTools(fresh()).call('other.tool', {}, { toolCallId: '' })));
     expect(session.gaps()).toHaveLength(1);
   });
 
@@ -227,8 +241,7 @@ describe('P2 — `prepare` lands nothing', () => {
     const port = vizAsTools(session);
     const before = stateOf(session);
     for (const call of CASES['plain']!) await port.prepare(call[0], call[1], call[2]);
-    expect(stateOf(session)).toEqual({ ...before, gaps: session.gaps() });
-    expect(session.gaps()).toHaveLength(1);
+    expect(stateOf(session)).toEqual(before);
   });
 });
 
@@ -292,11 +305,15 @@ describe('P4 — `act` is what the session receives; `tool` is the bare name', (
     });
   }
 
-  it('the `act` handed out is a copy: editing it does not change what lands', async () => {
+  it('the `act` handed out is a deeply frozen copy: it cannot be edited, and the prepared call cannot either', async () => {
     const session = fresh();
     const prepared = await vizAsTools(session).prepare('viz.dispatch', pick);
     if (prepared.status !== 'ready') throw new Error('expected a ready call');
-    (prepared.act as { range: unknown }).range = [0, 1];
+    expect(Object.isFrozen(prepared)).toBe(true);
+    expect(Object.isFrozen(prepared.act)).toBe(true);
+    expect(Object.isFrozen((prepared.act as { value: unknown }).value)).toBe(true);
+    expect(() => { (prepared.act as { value: unknown }).value = [0, 1]; }).toThrow(TypeError);
+    expect(() => { ((prepared.act as { value: number[] }).value).push(1); }).toThrow(TypeError);
     await prepared.land();
     expect(session.commits('anywhere')[0]).toMatchObject({ value: [60, 130] });
   });

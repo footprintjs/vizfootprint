@@ -1037,16 +1037,20 @@ menu-stability row in `bench/surface`.
 
 ## Prepare, then land
 
-`port.prepare(name, args, context)` reads a call and lands nothing. It answers
-`{ status: 'refused', result }`, the refusal `call` would return, or
+`vizAsTools` returns a `VizToolsPort & VizPrepare`: the port as before (`tools`,
+`call`) and, beside it, `prepare`. `VizToolsPort` itself is unchanged, so a host
+that builds its own port object, or hands one to `registerVizFrontendTools`
+(`vizfootprint/browser`), still needs only `tools` and `call`.
+
+`port.prepare(name, args, context)` reads a call and has no effect at all. It
+answers `{ status: 'refused', result }`, the refusal `call` would return, or
 `{ status: 'ready', tool, act?, land() }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
-`fork`, `bookmark`), and it equals what the session receives; it is a copy, so
-editing it changes nothing. A read, a `paths` change, a proposal and
-`selection_changes` have no `act`: their `land` performs them. `land()` runs
-once; a second call answers the first one's promise. Treat a status you do not
-know as "not landed".
+`fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
+change, a proposal and `selection_changes` have no `act`: their `land` performs
+them. `land()` runs once; a second call answers the first one's promise. Treat a
+status you do not know as "not landed".
 
 ```ts
 const prepared = await port.prepare('viz.dispatch', args, context);
@@ -1056,12 +1060,24 @@ if (prepared.status === 'ready') {
 }
 ```
 
+What `prepare` read is fixed at `prepare`. It takes one private copy of the
+arguments and the context, from their own data (`heldCopy.ts`: plain objects,
+arrays and dates are copied; a function, a symbol, a class instance or a `Map`
+is passed on as it is). The `act` handed out is a deeply frozen copy, and the
+prepared call is frozen too; `land` hands the session its own act built from the
+same copy. So nothing done to the arguments, the context or the `act` after
+`prepare` changes what lands. Four reads are the exception, by their own laws:
+the selection history, the budgeted `whats_here`, an acts page and a path-event
+page read no argument before their grant, so they read the arguments at the
+land, as they always did.
+
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
-so an act reaches the session within `call`, as before. Nothing lands at
-`prepare`: the log, cursor, bookmarks, paths, ledger and gap ledger stay as they
-were, and the selection history, the acts reader and the read-position grant are
-not asked. One refusal records something: a malformed execution identity files
-its `guard-failed` gap at `prepare`, because the refusal names the gap it filed.
+so an act reaches the session within `call`, and `call` answers every input as
+it did before. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
+ledger and gap ledger stay as they were, and the selection history, the acts
+reader and the read-position grant are not asked. A refusal that records
+something is `ready`, with no `act`: a malformed execution identity files its
+`guard-failed` gap at the land, and the land answers the refusal that names it.
 The budgeted `whats_here`, an acts page and a path-event page read their grant
 before they judge anything, so all of each, refusals included, happens at the
 land.
@@ -1073,10 +1089,8 @@ the session as it is then.
 
 The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request
-to a person. A host that builds its own `VizToolsPort` object adds `prepare`;
-`registerVizFrontendTools` (`vizfootprint/browser`) needs only `tools` and
-`call`. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on `prepare`:
-it shows each act where a person would make it, then lands it.
+to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
+`prepare`: it shows each act where a person would make it, then lands it.
 
 ## Reading committed scalar selections
 
@@ -1165,6 +1179,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Prepare, then land | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared` |
+| What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers from their own data, frozen on request; never throws |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say

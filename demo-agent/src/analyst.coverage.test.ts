@@ -19,9 +19,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { pauseHere } from 'agentfootprint';
 import { mock, type LLMRequest } from 'agentfootprint/providers';
-import { createAssistant, scriptedCleanupMock, type AssistantPort } from './analyst.js';
+import { createAssistant, scriptedCleanupMock } from './analyst.js';
 import { buildAnalystSurface } from './def.js';
-import { vizAsTools, vizToolNames, type VizToolCallContext, type VizToolResult } from 'vizfootprint/agent';
+import { vizAsTools, vizToolNames, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // demo-agent's own seeded copy (id/category/price/rating + date/region — see gen-data.mjs)
@@ -61,7 +61,7 @@ it('can read and finish a scripted turn when its port already serves provider-sa
   const { session } = buildAnalystSurface(CSV);
   const safe = vizAsTools(session, { names: 'api-safe', as: 'agent' });
   const calls: string[] = [];
-  const port: AssistantPort = {
+  const port: VizToolsPort = {
     tools: safe.tools,
     call: (name, args, context) => { calls.push(name); return safe.call(name, args, context); },
   };
@@ -78,7 +78,7 @@ describe('forwarded history menus', () => {
     const native = vizAsTools(session, { namespace, names, selectionHistory: () => undefined, as: 'agent' });
     const menu = native.tools();
     const forwarded: Array<{ name: string; context?: VizToolCallContext }> = [];
-    const port: AssistantPort = {
+    const port: VizToolsPort = {
       tools: () => menu,
       call: (name, args, context) => { forwarded.push({ name, context }); return native.call(name, args, context); },
     };
@@ -231,7 +231,7 @@ describe('send() — the isPaused arm (analyst.ts:147-149)', () => {
     // Same control-flow mechanism a real askHuman-shaped tool would use
     // (agentfootprint's documented `pauseHere()` — thrown inside a tool's
     // execute(), caught by the Agent's tool-call stage, forwarded as a pause).
-    const pausingPort: AssistantPort = {
+    const pausingPort: VizToolsPort = {
       tools: () => [{ name: 'viz.whats_here', description: 'test probe tool', inputSchema: { type: 'object', properties: {} } }],
       call: async (): Promise<VizToolResult> => {
         pauseHere({ question: 'approve this action?' });

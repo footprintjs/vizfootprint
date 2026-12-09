@@ -1,8 +1,7 @@
 # Browser read registration
 
 `vizfootprint/browser` registers two bounded reads on an existing `VizToolsPort`.
-It uses only the port's `tools` and `call`, so a host's own port object needs
-no `prepare` here. It captures the port method and native names. It serves fresh, compact data
+It captures the port method and native names. It serves fresh, compact data
 for live scalar point selections and path names. It has no runtime import from
 the full agent entry. The separate entry lets a browser host enroll an
 existing port without adding the native dispatcher or its dependencies to
