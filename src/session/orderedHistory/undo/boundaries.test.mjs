@@ -154,3 +154,11 @@ it('withholds a prefix missing a native record and refuses a malformed checkpoin
   const body = JSON.stringify(checkpoint);
   await assert.rejects(restoreOrderedHistory(create, identity, body, digest(body), optIn), /inconsistent/);
 });
+
+it('offers no undo proof for a range with an end that leaves its value out: the proof reads closed number pairs only', async () => {
+  const { numericRange, equalRange } = await import('./proof.js');
+  assert.equal(numericRange([20, 30]), true);
+  assert.equal(numericRange([20, { exclusive: 30 }]), false);
+  assert.equal(numericRange([{ exclusive: 20 }, 30]), false);
+  assert.equal(equalRange([20, { exclusive: 30 }], [20, { exclusive: 30 }]), false);
+});

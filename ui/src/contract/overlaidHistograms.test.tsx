@@ -137,7 +137,7 @@ describe.each([
   it('a press on a column by key selects the bin\'s interval', () => {
     const { el, voice } = draw(BINS);
     fireEvent.keyDown(columns(el)[1]!, { key: 'Enter' });
-    expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, 20], encoding: { kind: 'interval', field: 'value' } });
+    expect(voice.emit).toHaveBeenLastCalledWith({ rawValue: [10, { exclusive: 20 }], encoding: { kind: 'interval', field: 'value' } });
   });
 });
 
@@ -174,9 +174,17 @@ describe('overlaid histograms, the words and keys', () => {
     document.body.append(el);
     const m = histogramRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks: callbacks() });
     cleanups.push(() => m.unmount());
-    const selection: RenderState['selection'] = { ...emptySelection('v'), clauses: new Map([['v', { kind: 'interval' as const, field: 'value', value: [0, 10] as [number, number], predicate: () => true }]]) };
-    m.update({ rows: BINS.map((bin, i) => ({ ...bin, rowIds: [`r${String(i)}`] })), encodings: GROUPED, selection, hover: ['r4'], theme: {}, size: { width: 420, height: 320 } });
+    const at = (value: unknown): RenderState['selection'] => ({ ...emptySelection('v'), clauses: new Map([['v', { kind: 'interval' as const, field: 'value', value: value as [number, number], predicate: () => true }]]) });
+    const rows = BINS.map((bin, i) => ({ ...bin, rowIds: [`r${String(i)}`] }));
+    // a closed range in force is outlined, but a press on its bin lands [0, { exclusive: 10 }]: not pressed, offers to select
+    m.update({ rows, encodings: GROUPED, selection: at([0, 10]), hover: null, theme: {}, size: { width: 420, height: 320 } });
+    expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
+    expect(el.querySelectorAll('rect.vzf-hist-selected')).toHaveLength(1);
+    expect(columns(el)[0]!.querySelector('title')!.textContent).toMatch(/click to select$/);
+    // the range its press lands: pressed, and its press clears
+    m.update({ rows, encodings: GROUPED, selection: at([0, { exclusive: 10 }]), hover: ['r4'], theme: {}, size: { width: 420, height: 320 } });
     expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    expect(columns(el)[0]!.querySelector('title')!.textContent).toMatch(/click to clear$/);
     expect(columns(el)[0]!.getAttribute('class')).toBe('vzf-hist-hit');
     expect(el.querySelectorAll('rect.vzf-hist-selected')).toHaveLength(1);
     expect(columns(el).map((c) => c.getAttribute('data-hovered'))).toEqual([null, null, 'some']);

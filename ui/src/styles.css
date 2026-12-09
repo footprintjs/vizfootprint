@@ -1096,6 +1096,12 @@
   stroke-width: 2;
   stroke-dasharray: 3 3;
 }
+/* an end that leaves its value out: the number line's open circle on that edge */
+:where(.vzf) .vzf-brush-excluded {
+  fill: var(--vzf-surface);
+  stroke: var(--vzf-brand);
+  stroke-width: 1.5;
+}
 /* the keyboard controls of a brush: unseen until focused. They are never a pointer target, and that is
    not a rule here: each carries `pointer-events: none` inline (`brushKeys.tsx` · INERT), which no rule
    for a frame's upper layer can undo */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analysisLaneWords, asGiven, clearsOneColumn, commitValueWords, commitWords, isSelfDescribingKind, type CommitWordsInput } from './commitWords.js';
+import { analysisLaneWords, asGiven, clearsOneColumn, commitValueWords, commitWords, isSelfDescribingKind, rangeWords, type CommitWordsInput } from './commitWords.js';
 
 const c = (extra: Partial<CommitWordsInput>): CommitWordsInput => ({ viewId: 'bar', kind: 'point', field: 'category', value: 'Formal', ...extra });
 
@@ -26,6 +26,37 @@ describe('the words of one commit (the commit log chip reads these)', () => {
     ['words back to the declaration', c({ viewId: 'prose:scatter', field: 'title', value: null }), 'title = ∅'],
   ])('%s', (_, input, words) => {
     expect(commitWords(input)).toBe(words);
+  });
+
+  // THE RANGE WORDS TABLE, every row, numbers and dates — the one owner a chip, a sentence and a chart's range in force say
+  it.each([
+    [[20, 30], '20 – 30', ['2026-01-01', '2026-02-01'], '2026-01-01 – 2026-02-01'],
+    [[20, { exclusive: 30 }], 'at least 20, less than 30', ['2026-01-01', { exclusive: '2026-02-01' }], 'from 2026-01-01, before 2026-02-01'],
+    [[{ exclusive: 20 }, 30], 'more than 20, up to 30', [{ exclusive: '2026-01-01' }, '2026-02-01'], 'after 2026-01-01, up to 2026-02-01'],
+    [[{ exclusive: 20 }, { exclusive: 30 }], 'more than 20, less than 30', [{ exclusive: '2026-01-01' }, { exclusive: '2026-02-01' }], 'after 2026-01-01, before 2026-02-01'],
+    [[150, null], 'at least 150', ['2026-01-01', null], 'at least 2026-01-01'],
+    [[{ exclusive: 150 }, null], 'more than 150', [{ exclusive: '2026-01-01' }, null], 'after 2026-01-01'],
+    [[null, 150], 'up to 150', [null, '2026-05-31'], 'up to 2026-05-31'],
+    [[null, { exclusive: 150 }], 'less than 150', [null, { exclusive: '2026-05-31' }], 'before 2026-05-31'],
+  ])('the range %j reads "%s", and its date twin %j reads "%s"', (numbers, numberWords, dates, dateWords) => {
+    expect(commitValueWords({ kind: 'interval', value: numbers })).toBe(numberWords);
+    expect(commitValueWords({ kind: 'interval', value: dates })).toBe(dateWords);
+    expect(rangeWords(numbers, String)).toBe(numberWords);
+  });
+
+  it('a cell side that leaves an end out says it the same way', () => {
+    expect(commitWords(c({ kind: 'cell', fields: ['price', 'category'], value: [[100, { exclusive: 150 }], 'Formal'] }))).toBe('price at least 100, less than 150 and category = Formal');
+  });
+
+  it.each([
+    ['a marker with another key', [20, { exclusive: 30, x: 1 }]],
+    ['a marker holding null', [{ exclusive: null }, 30]],
+    ['a marker holding a boolean', [{ exclusive: true }, 30]],
+    ['a marker holding a record', [20, { exclusive: {} }]],
+    ['two absent ends', [null, null]],
+  ])('%s is a value these words cannot say', (_, value) => {
+    expect(commitValueWords({ kind: 'interval', value })).toBe('a value these words cannot say');
+    expect(rangeWords(value, String)).toBeUndefined();
   });
 
   // Changed in this release: these two said "category = ∅" and "price = (cleared)", an equality the act never

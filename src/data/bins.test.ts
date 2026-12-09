@@ -6,7 +6,9 @@
  * date-only column values).
  */
 import { describe, it, expect } from 'vitest';
-import { binLocator, equalWidthBins, recountBins } from './bins.js';
+import { binLocator, binRange, equalWidthBins, recountBins, type Bins } from './bins.js';
+import { clauseMatcher } from './predicate.js';
+import type { IntervalClause } from './types.js';
 
 /** mulberry32: a seeded generator, so a failure names the seed that made it. */
 function seeded(seed: number): () => number {
@@ -274,4 +276,112 @@ describe('equalWidthBins never throws on finite values', () => {
     const extremes = [-Number.MAX_VALUE, -1e308, -1e300, -1, -Number.MIN_VALUE, 0, Number.MIN_VALUE, 1, 1e300, 1e308, Number.MAX_VALUE];
     for (const a of extremes) for (const b of extremes) for (const buckets of [1, 2, 3, 4, 7, 12]) sound([a, b, a / 2 + b / 2], buckets);
   });
+});
+
+describe('binRange — a press on bins selects exactly the rows those bins count', () => {
+  type Press = (bins: Bins['bins'], first: number, last: number) => unknown;
+  const pressed: Press = (bins, first, last) => binRange(bins, first, last);
+  /** The press this replaced: the closed range `[x0, x1]` of the bins it covers. */
+  const closed: Press = (bins, first, last) => [bins[first]!.x0, bins[last]!.x1];
+
+  /** Numbers: integers that land on edges, repeats, one value alone, fractions, and the far ends of the doubles. */
+  const numbers = (rand: () => number): number[] => {
+    const pick = (): number => {
+      const r = rand();
+      if (r < 0.45) return Math.floor(rand() * 21) - 5;
+      if (r < 0.75) return Math.round(rand() * 100) / 10;
+      if (r < 0.8) return rand() < 0.5 ? -1e308 : 1e308;
+      return rand() * 50 - 20;
+    };
+    const values = Array.from({ length: 1 + Math.floor(rand() * 30) }, pick);
+    return rand() < 0.1 ? values.slice(0, 1) : values;
+  };
+  const DAY = 86_400_000;
+  const START = Date.UTC(2026, 0, 1);
+  /** Dates written as days, `YYYY-MM-DD`, repeats included. */
+  const days = (rand: () => number): string[] =>
+    Array.from({ length: 1 + Math.floor(rand() * 30) }, () => new Date(START + Math.floor(rand() * 60) * DAY).toISOString().slice(0, 10));
+  /** Dates written as UTC instants (`toISOString()`), repeats included. */
+  const instants = (rand: () => number): string[] => {
+    const pool = Array.from({ length: 1 + Math.floor(rand() * 30) }, () => new Date(START + Math.floor(rand() * 60 * DAY)).toISOString());
+    return pool.map((v) => (rand() < 0.3 ? pool[0]! : v));
+  };
+
+  /** The first case where `press` selects other rows than the bins count, over the seeds; null when none. */
+  function firstMiss(press: Press, values: (rand: () => number) => (number | string)[], seeds: number): string | null {
+    for (let seed = 1; seed <= seeds; seed++) {
+      const rand = seeded(seed);
+      const given = values(rand);
+      const bins = equalWidthBins(given, { buckets: 1 + Math.floor(rand() * 20) });
+      const at = binLocator(bins);
+      const n = bins.bins.length;
+      // every value, and every edge as a value of its own
+      const asked = [...given, ...bins.bins.flatMap((b) => [b.x0, b.x1])];
+      for (let first = 0; first < n; first++) {
+        for (const last of [first, first + Math.floor(rand() * (n - first))]) {
+          const test = clauseMatcher({ kind: 'interval', field: 'v', value: press(bins.bins, first, last) as IntervalClause['value'] });
+          for (const v of asked) {
+            const counted = at(v);
+            const inSpan = counted !== null && counted >= first && counted <= last;
+            if (test({ v }) !== inSpan) return `seed ${seed}: bins ${first}..${last} of ${n}, value ${String(v)} — selected ${String(!inSpan)}, counted ${String(inSpan)}`;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  it('numbers: for every bin and a span from it, over 500 seeded sets of 1 to 20 bins', () => {
+    expect(firstMiss(pressed, numbers, 500)).toBeNull();
+  });
+
+  it('dates written as days, and as UTC instants', () => {
+    expect(firstMiss(pressed, days, 300)).toBeNull();
+    expect(firstMiss(pressed, instants, 300)).toBeNull();
+  });
+
+  it('the closed press it replaced fails the same check, on the first seed that has an interior edge', () => {
+    expect(firstMiss(closed, numbers, 500)).toBe('seed 1: bins 0..0 of 9, value -8.888888888888889e+307 — selected true, counted false');
+  });
+
+  it('every bin but the last leaves its upper edge out; the last, and a single bin, keep it', () => {
+    const bins = equalWidthBins([0, 5, 10], { buckets: 2 }).bins;
+    expect(binRange(bins, 0)).toEqual([0, { exclusive: 5 }]);
+    expect(binRange(bins, 1)).toEqual([5, 10]);
+    expect(binRange(bins, 0, 1)).toEqual([0, 10]);
+    expect(binRange(equalWidthBins([7, 7]).bins, 0)).toEqual([7, 7]);
+    expect(binRange(equalWidthBins(['2026-01-01', '2026-01-03'], { buckets: 2 }).bins, 0)).toEqual(['2026-01-01', { exclusive: '2026-01-02' }]);
+  });
+
+  it('an index that names no bin, or a span that runs backwards, is refused', () => {
+    const bins = equalWidthBins([0, 5, 10], { buckets: 2 }).bins;
+    expect(() => binRange(bins, 2)).toThrow('binRange: there are no bins 2 to 2 among 2');
+    expect(() => binRange(bins, 1, 0)).toThrow(RangeError);
+    expect(() => binRange(bins, 0.5)).toThrow(RangeError);
+  });
+
+  it('KNOWN LIMIT: date text whose order is not its instants\' order — a bin counts by instant, a range selects by text', () => {
+    // `2026-04-01T23:00:00-05:00` is the instant 2026-04-02T04:00Z, so the bins count it in the upper bin; as text it
+    // sorts before `2026-04-02…`, so the upper bin's range does not select it. Bins are not changed here.
+    const given = ['2026-04-02T00:00:00.000Z', '2026-04-01T23:00:00-05:00', '2026-04-02T08:00:00.000Z'];
+    const bins = equalWidthBins(given, { buckets: 2 });
+    expect(bins.bins.map((b) => b.count)).toEqual([1, 2]);
+    const upper = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(bins.bins, 1) as IntervalClause['value'] });
+    expect(given.filter((v) => upper({ v }))).toEqual(['2026-04-02T08:00:00.000Z']);
+  });
+
+  it('KNOWN LIMIT: UTC text spelled otherwise than the edges are written — a maximum on midnight, or no milliseconds', () => {
+    // an edge is written as `toISOString()` writes it, or as the bare day on a UTC midnight. A maximum ON midnight
+    // makes the last edge `2026-01-03`, and its full text sorts after that day; an instant written without
+    // milliseconds (`…08:00:00Z`) sorts after the edge `…08:00:00.000Z` that is the same instant
+    const midnight = ['2026-01-01T00:00:00.000Z', '2026-01-03T00:00:00.000Z'];
+    const byDay = equalWidthBins(midnight, { buckets: 2 });
+    expect(byDay.bins.map((b) => [b.x0, b.x1, b.count])).toEqual([['2026-01-01', '2026-01-02', 1], ['2026-01-02', '2026-01-03', 1]]);
+    const last = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(byDay.bins, 1) as IntervalClause['value'] });
+    expect(midnight.filter((v) => last({ v }))).toEqual([]);
+    const short = ['2026-04-02T00:00:00Z', '2026-04-02T08:00:00Z'];
+    const top = clauseMatcher({ kind: 'interval', field: 'v', value: binRange(equalWidthBins(short, { buckets: 1 }).bins, 0) as IntervalClause['value'] });
+    expect(short.filter((v) => top({ v }))).toEqual(['2026-04-02T00:00:00Z']);
+  });
+
 });

@@ -16,10 +16,10 @@ const TEST = { kind: 'analysis', analysisId: 'correlation', field: 'pValue', val
 const TRANSFORM = { kind: 'analysis', analysisId: 'cluster', field: '__analysis__', value: 'done', commitId: 'c6' } as const;
 
 describe('entryLabel / entryDetail — plain language for each fold-entry kind', () => {
-  it('selections read as "field is value" / "field between lo and hi" / "filter cleared"', () => {
+  it('selections read as "field is value" / "field lo – hi" / "filter cleared"', () => {
     expect(entryLabel(SEL_POINT)).toBe('bar');
     expect(entryDetail(SEL_POINT)).toBe('category is Formal');
-    expect(entryDetail(SEL_RANGE)).toBe('price between 30 and 210');
+    expect(entryDetail(SEL_RANGE)).toBe('price 30 – 210');
     expect(entryDetail(SEL_CLEAR)).toBe('price filter cleared');
   });
 
@@ -65,10 +65,26 @@ describe('entryDetail — FILTER-1: half-open interval bounds read as "at least"
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: ['2026-05-01', null] } })).toBe('date at least 2026-05-01');
   });
 
-  it('a full [lo, hi] interval still reads "between lo and hi" (unchanged)', () => {
+  it('a full [lo, hi] interval reads "lo – hi", the words of every other reader', () => {
     expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'date', value: ['2026-05-01', '2026-05-31'] } })).toBe(
-      'date between 2026-05-01 and 2026-05-31',
+      'date 2026-05-01 – 2026-05-31',
     );
+  });
+});
+
+describe('entryDetail — a range is said by the library\'s one owner of range words', () => {
+  it('a pressed bar, an end that leaves its value out, and a cell side holding one', () => {
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'price', value: [20, { exclusive: 30 }] } })).toBe('price at least 20, less than 30');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'price', value: [{ exclusive: 150 }, null] } })).toBe('price more than 150');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'day', value: ['2026-01-01', { exclusive: '2026-02-01' }] } })).toBe('day from 2026-01-01, before 2026-02-01');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'cell', field: 'a × b', fields: ['a', 'b'], value: [[20, { exclusive: 30 }], 'q'] } })).toBe('a at least 20, less than 30 and b is q');
+  });
+
+  it('an end it cannot say is said end by end, never dumped', () => {
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [true, null] } })).toBe('f true – —');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [{ deep: 1 }, { exclusive: 2 }] } })).toBe('f a value – 2');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'interval', field: 'f', value: [null, null] } })).toBe('f — – —');
+    expect(entryDetail({ kind: 'selection', clause: { kind: 'cell', field: 'a × b', fields: ['a', 'b'], value: [[null, null], 'q'] } })).toBe('a — – — and b is q');
   });
 });
 
@@ -88,7 +104,7 @@ describe('mapCompareResult', () => {
       a: { ref: 'main', tip: 't1', rows: 12 },
       b: { ref: 'premium', tip: 't2', rows: null },
       ancestor: 'c0',
-      changed: [{ key: 'selection|scatter', kind: 'selection', label: 'scatter', a: 'price between 30 and 210', b: 'price between 120 and 220' }],
+      changed: [{ key: 'selection|scatter', kind: 'selection', label: 'scatter', a: 'price 30 – 210', b: 'price 120 – 220' }],
       onlyA: [{ key: 'analysis|correlation', kind: 'analysis', label: 'correlation', detail: 'test ran (p = 0.0040)' }],
       onlyB: [{ key: 'encoding|scatter|x', kind: 'encoding', label: 'scatter', detail: 'x axis shows price' }],
     });
@@ -113,7 +129,7 @@ describe('D30 — a cell selection entry in plain words', () => {
         viewId: 'heatmap',
         clause: { kind: 'cell', field: 'price × category', fields: ['price', 'category'], value: [[100, 150], 'Formal'] },
       }),
-    ).toBe('price between 100 and 150 and category is Formal');
+    ).toBe('price 100 – 150 and category is Formal');
     expect(
       entryDetail({
         kind: 'selection',

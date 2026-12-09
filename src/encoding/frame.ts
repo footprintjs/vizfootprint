@@ -35,6 +35,7 @@
  * endpoints), and the generic frame renderer.
  */
 import { cellOf, nameRecord } from '../data/rowRecord.js';
+import { readEnd } from '../data/rangeEnd.js';
 import type { ColumnType } from '../data/types.js';
 import type { YTarget } from '../def/yTarget.js';
 import type { ChannelResolution } from '../def/types.js';
@@ -510,7 +511,7 @@ export function intervalGestureRefusal(subject: string, chartKind: string, scale
  *
  * It is not a taste: it is the interval evaluator's own no-cross-type-coercion
  * law read backwards (`../data/predicate.ts` · `resolveIntervalSQL`'s memory
- * twin, and `vizfootprint-ui/contract/selection.ts` · `intervalPredicate`,
+ * twin, which `vizfootprint-ui/contract/selection.ts` compiles too,
  * which returns FALSE for every row whose value is not the same kind as the
  * bounds). A QUANTITATIVE axis holds numbers, so only numeric bounds can ever
  * keep a row; a CATEGORICAL axis holds strings; a TEMPORAL one is addressed by
@@ -551,7 +552,11 @@ export function intervalAddresses(scale: ResolvedDomain['scale'] | undefined, bo
   // a cleared interval, and any shape that is not a pair at all — another door's business, never this one's
   if (!Array.isArray(bounds)) return true;
   const kinds = INTERVAL_BOUND_KINDS.get(scale)!.kinds;
-  return (bounds as readonly unknown[]).every((side) => side === null || side === undefined || kinds.includes(typeof side));
+  // an end that leaves its value out is judged by the value it holds (`readEnd`, the one reader of an end)
+  return (bounds as readonly unknown[]).every((side) => {
+    const end = readEnd(side);
+    return end === null || kinds.includes(typeof end.value);
+  });
 }
 
 /**

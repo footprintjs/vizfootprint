@@ -191,6 +191,12 @@ describe('native newest-first preview', () => {
     expect(projectRecent(h, cut(h, { rows: { 1: { value: false, omission: false } } }), 1).body).toBe(unavailableRecent);
   });
 
+  it('names a range with an end that leaves its value out as omitted, never as the range closed', async () => {
+    const h = historyFixture();
+    await filter(h, [60, { exclusive: 90 }]);
+    expect(JSON.parse(projectRecent(h, cut(h), 1).body).acts[0]).toMatchObject({ kind: 'filter', value: { status: 'omitted' } });
+  });
+
   it('caps full UTF-8 envelopes through escapes without allocating the oversized token', async () => {
     const h = historyFixture();
     await select(h);

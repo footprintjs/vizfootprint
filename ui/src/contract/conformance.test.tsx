@@ -556,8 +556,11 @@ describe('conformance — all eight first-party charts pass (the reference claim
     const [emission] = report.emissions;
     expect(emission!.encoding).toEqual({ kind: 'interval', field: 'price' });
     // the interval is SNAPPED to bucket edges the HOST computed: equal width
-    // 22 over the fixture's price range [60, 280] (10 buckets)
-    const [lo, hi] = emission!.rawValue as [number, number];
+    // 22 over the fixture's price range [60, 280] (10 buckets); a bar short of the
+    // last leaves its top edge out, as the bar counts it
+    const [lo, top] = emission!.rawValue as [number, number | { exclusive: number }];
+    const hi = typeof top === 'number' ? top : top.exclusive;
+    if (hi < 280) expect(top).toEqual({ exclusive: hi });
     expect(lo).toBeLessThan(hi);
     expect((lo - 60) % 22).toBe(0);
     expect((hi - 60) % 22).toBe(0);

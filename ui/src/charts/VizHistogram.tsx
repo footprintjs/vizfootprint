@@ -18,19 +18,22 @@
  *
  * GESTURES (all through the shared brush primitive — one pointer surface, no
  * competing click handlers):
- *   - drag across buckets → ONE interval emission `[firstBucket.x0,
- *     lastBucket.x1]` — SNAPPED to bucket boundaries, so the filter names
- *     edges the host actually computed (the VizLine snap-to-data
- *     discipline); a drag over no bucket emits nothing (never fabricate);
+ *   - drag across buckets → ONE interval emission from the first bucket's
+ *     `x0` to the last one's `x1` — SNAPPED to bucket boundaries, so the
+ *     filter names edges the host actually computed (the VizLine
+ *     snap-to-data discipline); a drag over no bucket emits nothing (never
+ *     fabricate);
  *   - click a single bar (the brush primitive's sub-4px tap arm) → that
- *     bucket's interval `[x0, x1]`;
+ *     bucket's interval;
  *   - click the selected bucket AGAIN → the CLEARED interval (`rawValue:
  *     null`), releasing the filter — derived honestly from the fold's own
  *     clause (`selfSelectedInterval`), never from local state.
  * Buckets inside the view's own live interval wear the selection outline.
- * The emitted interval is edge-INCLUSIVE at both ends (the session's own
- * interval rule): a row exactly on a shared edge counts in the right-hand
- * bucket but is kept by a left-bucket selection ending there.
+ * The emitted interval is THE BIN RULE AS A RANGE (`pressedRange` → the
+ * library's `binRange`): `[x0, { exclusive: x1 }]`, and `[x0, x1]` when it
+ * ends at the last bucket — d3-array's `bin` rule, so a press selects
+ * exactly the rows the bars it covers count, and a row on a shared edge is
+ * kept by the right-hand bucket alone. The left-out end is drawn hollow.
  *
  * The x axis label is the re-encode affordance (contract mode asks the HOST);
  * the built-in picker rides `defaultCompat`, so the x channel honestly
@@ -53,13 +56,13 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
-import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
+import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { inForceOn, finiteBound } from '../primitives/rangeInForce.js';
+import { inForceOn, finiteBound, endValue } from '../primitives/rangeInForce.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -199,9 +202,10 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   }, [given, xKind, props.groupField, props.domain?.groups]);
   const { geoms, excluded, overlay } = placed;
   const groupRead = overlay?.read;
-  // THE BUCKETS a reader presses and the axis spans: one per pair of edges. Ungrouped they are the bins as
-  // given; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
-  const spans = groupRead === undefined ? geoms : sharedBins(geoms);
+  // THE BUCKETS a reader presses and the axis spans: one per pair of edges, IN EDGE ORDER, whatever order the
+  // host gave them in (which bucket is last decides whether a press keeps its top edge, `pressedRange`).
+  // Ungrouped they are the bins as given, sorted; grouped, the distinct edges of every group's bins (`./groups/steps.ts`)
+  const spans = groupRead === undefined ? inEdgeOrder(geoms) : sharedBins(geoms);
   // the frame's domain when a frame gave one, the buckets' own span otherwise (../primitives/scales.ts).
   // No bins at all under a LOGARITHMIC axis falls back to [0, 0] rather than the ordinary [0, 1]: every
   // surviving `geom`'s edges are already positive (`toGeoms` filtered them), so [0, 1] here could only
@@ -256,21 +260,30 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // a bound is placed as every chart places one: an ISO date by its epoch, a number only when it is finite
   // (`finiteBound`), so a clause that cannot be placed outlines no bin
   const placeBound = (bound: unknown): number | null => (typeof bound === 'string' ? edgePos(bound) : finiteBound(bound));
-  const ownLo = own ? placeBound(own[0]) : null;
-  const ownHi = own ? placeBound(own[1]) : null;
+  // an end that leaves its value out is placed at its value (`endValue`): the outline covers the bins inside the range
+  const ownLo = own ? placeBound(endValue(own[0])) : null;
+  const ownHi = own ? placeBound(endValue(own[1])) : null;
   const isSelected = (g: BinGeom): boolean => ownLo !== null && ownHi !== null && g.p0 >= ownLo && g.p1 <= ownHi;
 
   const clearedEmission = (): ChartEmission => ({ rawValue: null, encoding: { kind: 'interval', field } });
+  // a press on bucket `at` lands the bin rule as a range (`pressedRange`): `[x0, { exclusive: x1 }]`, the last
+  // bucket `[x0, x1]` — so the rows it selects are the rows the bar counts
+  // (every bucket a press reaches is one of `spans`: the bars drawn ungrouped, the shared buckets grouped, the tap's hit)
+  const pressOf = (g: BinGeom): readonly [unknown, unknown] => pressedRange(spans, spans.indexOf(g));
+  // THE ONE TEST of what a press on a bucket does: it clears when the range it lands is the range in force.
+  // The words ("click to clear") and `aria-pressed` say this; the outline (`isSelected`) is where the bar is drawn
+  const pressClears = (g: BinGeom): boolean => isRangeInForce(own, pressOf(g));
   const emitBin = (g: BinGeom): void => {
-    if (own && own[0] === g.x0 && own[1] === g.x1) {
+    const pressed = pressOf(g);
+    if (isRangeInForce(own, pressed)) {
       // clicking the selected bucket again CLEARS the interval — releasing the filter
       onEmit?.(clearedEmission());
       return;
     }
-    // date edges on the interval rail: src/selection/emission.ts's ChartEmission tuple is
+    // date edges and a left-out end on the interval rail: src/selection/emission.ts's ChartEmission tuple is
     // typed numerically (predates date intervals); src/data's IntervalClause
-    // types + evaluates [string, string] — the same documented cast VizLine carries.
-    onEmit?.({ rawValue: [g.x0, g.x1] as unknown as [number, number], encoding: { kind: 'interval', field } });
+    // types + evaluates both — the same documented cast VizLine carries.
+    onEmit?.({ rawValue: pressed as unknown as [number, number], encoding: { kind: 'interval', field } });
   };
 
   // THE RANGE IN FORCE, drawn from the view's own clause at every render (`inForceOn`, the one owner): an
@@ -319,13 +332,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     snap: (loPx, hiPx) => {
       const lo = x.invert(loPx);
       const hi = x.invert(hiPx);
-      const covered = spans.filter((g) => g.p1 > lo && g.p0 < hi);
+      const covered = spans.flatMap((g, i) => (g.p1 > lo && g.p0 < hi ? [i] : []));
       // a drag over no bucket has nothing to snap to — never fabricate
       if (covered.length === 0) return null;
-      const first = covered[0]!;
-      const last = covered[covered.length - 1]!;
-      // one interval spanning the covered buckets, snapped to their edges
-      return [first.x0, last.x1] as unknown as [number, number];
+      // one interval spanning the covered buckets, snapped to their edges by the bin rule
+      return pressedRange(spans, covered[0]!, covered[covered.length - 1]!) as unknown as [number, number];
     },
     onTap: (px) => {
       // the value under the pointer, and the axis's own end where the pointer was held at the plot's edge
@@ -391,13 +402,14 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {/* buckets: a full-height HIT area (keyboard + tooltip) + the count bar */}
         {groupRead !== undefined ? (
           <OverlaidBins read={groupRead} bins={spans} geoms={geoms} x={x} y={y} top={top} plot={plot} plotBottom={plotBottom} label={label} countLabel={countLabel}
-            isSelected={isSelected} hover={props.hover} voice={voice} colorOf={props.colorOf} onPress={emitBin} />
+            isSelected={isSelected} pressClears={pressClears} hover={props.hover} voice={voice} colorOf={props.colorOf} onPress={emitBin} />
         ) : geoms.map((g, i) => {
           const px0 = x(g.p0);
           const px1 = x(g.p1);
           const barY = y(g.count);
           const h = countHeight(g.count);
           const sel = isSelected(g);
+          const clears = pressClears(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
           const { share, label: shareLabel } = hl.parts[i]!;
           // the bin's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
@@ -437,12 +449,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 height={plot}
                 role="button"
                 tabIndex={0}
-                aria-pressed={sel}
+                aria-pressed={clears}
                 aria-label={`${label} ${range} (${said})${hoverSaid === undefined ? '' : ` — ${hoverSaid}`}`}
                 data-bucket={`${g.x0}`}
                 onKeyDown={keyActivates(() => emitBin(g))}
               >
-                <title>{`${range} · ${said}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${range} · ${said}${hoverSaid === undefined ? '' : ` · ${hoverSaid}`} · click to ${clears ? 'clear' : 'select'}`}</title>
               </rect>
             </g>
           );

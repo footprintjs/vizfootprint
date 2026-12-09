@@ -70,6 +70,14 @@ function shapes(a: RegisteredSource): CauseClauseSpec[] {
     { kind: 'match', source: a, field: 'category', value: { values: [null] }, cause: cause() },
     { kind: 'neighbourhood', source: a, fields: ['from', 'to'], value: { seed: 'Zika', derivation: 'ego', hops: 1, ids: ['Zika', 'Lyme'] }, cause: cause() },
     { kind: 'neighbourhood', source: a, fields: ['from', 'to'], value: { seed: 'Zika', derivation: 'ego', hops: 1, ids: [] }, cause: cause() },
+    // a range end that leaves its value out (last, so the odd renderings above keep their places)
+    { kind: 'interval', source: a, field: 'amount', value: [20, { exclusive: 30 }], cause: cause() },
+    { kind: 'interval', source: a, field: 'amount', value: [{ exclusive: 20 }, 30], cause: cause() },
+    { kind: 'interval', source: a, field: 'amount', value: [{ exclusive: 20 }, { exclusive: 30 }], cause: cause() },
+    { kind: 'interval', source: a, field: 'amount', value: [{ exclusive: 150 }, null], cause: cause() },
+    { kind: 'interval', source: a, field: 'amount', value: [null, { exclusive: 150 }], cause: cause() },
+    { kind: 'interval', source: a, field: 'date', value: ['2026-01-01', { exclusive: '2026-02-01' }], cause: cause() },
+    { kind: 'cell', source: a, fields: ['price', 'category'], value: [[100, { exclusive: 150 }], 'Formal'], cause: cause() },
   ];
 }
 
@@ -166,6 +174,25 @@ describe('mosaicSelection.clause — a REAL Mosaic clause beside our projection'
     expect(minted(port, halfOpenLo!).predicateSQL).toBe('("amount" BETWEEN 150 AND NULL)');
     expect(minted(port, halfOpenHi!).predicateSQL).toBe('("amount" BETWEEN NULL AND 150)');
     expect(minted(port, dated!).predicateSQL).toBe('("date" BETWEEN "2026-04-01" AND "2026-04-30")');
+  });
+
+  it('a range end that leaves its value out: the same byte as the built-in, and the session keeps the same rows', async () => {
+    const { port, a } = two();
+    expect(minted(port, { kind: 'interval', source: a, field: 'amount', value: [20, { exclusive: 30 }], cause: cause() }).predicateSQL).toBe('(("amount" >= 20) AND ("amount" < 30))');
+    expect(minted(port, { kind: 'interval', source: a, field: 'amount', value: [{ exclusive: 150 }, null], cause: cause() }).predicateSQL).toBe('("amount" > 150)');
+    expect(minted(port, { kind: 'interval', source: a, field: 'date', value: ['2026-01-01', { exclusive: '2026-02-01' }], cause: cause() }).predicateSQL).toBe(
+      `(("date" >= '2026-01-01') AND ("date" < '2026-02-01'))`,
+    );
+    const dash = buildDashboard(makeDashboardDef());
+    for (const range of [[60, { exclusive: 90 }], [{ exclusive: 60 }, 90], [{ exclusive: 60 }, { exclusive: 90 }], [{ exclusive: 60 }, null], [null, { exclusive: 60 }]] as const) {
+      const adapted = dash.createSession({ selection: mosaicSelection() });
+      const plain = dash.createSession();
+      for (const s of [adapted, plain]) expect((await s.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range, cause: cause() })).ok).toBe(true);
+      expect(adapted.log.records.at(-1)!.predicateSQL).toBe(plain.log.records.at(-1)!.predicateSQL);
+      const rows = await plain.selectedRows();
+      expect(rows.length, JSON.stringify(range)).toBeGreaterThan(0);
+      expect(await adapted.selectedRows(), JSON.stringify(range)).toEqual(rows);
+    }
   });
 
   it('the compound kinds are genuine factory output composed with the real and/or/not/literal', () => {

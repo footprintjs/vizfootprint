@@ -11,6 +11,7 @@ const cases = [
   { name: 'mixed offsets', values: ['2026-04-01T23:00:00-05:00','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['1','2'] },
   { name: 'same instant', values: ['2026-04-02T01:00:00Z','2026-04-01T20:00:00-05:00','2026-04-02T05:00:00Z'], range: ['2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','2'] },
   { name: 'uniform UTC', values: ['2026-04-02T00:00:00Z','2026-04-02T01:00:00Z','2026-04-02T05:00:00Z'], range: ['2026-04-02T00:00:00Z','2026-04-02T05:00:00Z'], ids: ['0','1','2'] },
+  { name: 'a month, its next first day left out', values: ['2026-01-01','2026-01-31','2026-02-01','2025-12-31'], range: ['2026-01-01',{exclusive:'2026-02-01'}], ids: ['0','1'] },
 ];
 describe.each([true,false])('original date text on memory and SQL (declared date: %s)', declared => {
   it.each(cases)('$name retains the same original rows on both engines', async test => {

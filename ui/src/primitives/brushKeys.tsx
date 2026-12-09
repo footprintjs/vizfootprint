@@ -35,8 +35,11 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { BrushAxis } from './brushAxis.js';
-import type { HeldRange } from './rangeInForce.js';
+import { endSaid, type HeldRange } from './rangeInForce.js';
 import { pointerValue, roundToAxis, type LinearScale, type ScaleKind } from './scales.js';
+
+/** A thumb's words, put in the words of the end it stands on. */
+const saidAs = (said: Said, words: (text: string) => string): Said => ({ now: said.now, text: words(said.text) });
 
 /** What a thumb says: a number for `aria-valuenow` and its words for `aria-valuetext`. */
 export interface Said {
@@ -279,10 +282,11 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     const px = line.px(clampTo(line, t));
     const h = line.axis.held;
     if (h === null || h.bounds === undefined) return line.axis.valueAt(px);
-    const recorded = h.bounds[k];
-    const said = recorded === null || recorded === undefined
+    // an end that leaves its value out is said at its value, in its own words ("less than 30", `endSaid`)
+    const end = endSaid(h.bounds[k], k);
+    const said = end === null
       ? { now: line.axis.valueAt(px).now, text: k === 0 ? 'no lower limit' : 'no upper limit' }
-      : line.axis.say?.(recorded) ?? line.axis.valueAt(px);
+      : saidAs(line.axis.say?.(end.value) ?? line.axis.valueAt(px), end.words);
     const where = h.outside === true ? '; the selected range lies outside the drawn axis' : Number.isFinite(t) ? '' : ', beyond the drawn axis';
     return { now: said.now, text: said.text + where };
   };

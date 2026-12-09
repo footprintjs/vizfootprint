@@ -1,4 +1,4 @@
-import type { BinGeom } from '../histogramBins.js';
+import { inEdgeOrder, type BinGeom } from '../histogramBins.js';
 
 /** The distinct bins of every group, in edge order: the buckets a reader presses, one per pair of edges. */
 export function sharedBins(geoms: readonly BinGeom[]): BinGeom[] {
@@ -7,7 +7,7 @@ export function sharedBins(geoms: readonly BinGeom[]): BinGeom[] {
     const key = `${String(g.p0)}|${String(g.p1)}`;
     if (!byEdges.has(key)) byEdges.set(key, g);
   }
-  return [...byEdges.values()].sort((a, b) => a.p0 - b.p0 || a.p1 - b.p1);
+  return inEdgeOrder([...byEdges.values()]);
 }
 
 /**

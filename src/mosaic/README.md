@@ -17,7 +17,7 @@ const session = buildDashboard(def).createSession({ selection: port });   // eve
 
 ## 2. The clause is Mosaic's; the port's clause is a projection beside it
 
-`clause(spec)` takes the shared judge's verdict (`src/selection/judge.ts` — the cause, the identities, the byte) and builds the real Mosaic clause (`clausePoint` / `clauseInterval`, the cell's `and`, the match's `or`/`not`/`literal`, the neighbourhood's `and` of two `isIn` lists over one literal id set) with the cause laid on its `meta` — Mosaic's pre-aggregation reads metadata by known fields only and never rejects an extra key — then projects it to OUR frozen `CauseClause`. `predicateSQL` is `String(clause.predicate)` off the native object (`null` when cleared), checked against the judge's byte at mint: the byte law is enforced in the code, not only in a test. The native clause and the projection are tied by identity in two `WeakMap`s; `update(clause)` pushes the native twin, and a clause minted by another port throws a typed `SelectionPortError` out of `update()` (operation `'update'`) or `skip()` (operation `'skip'`) — never a silent no-op, and the same throw the built-in makes.
+`clause(spec)` takes the shared judge's verdict (`src/selection/judge.ts` — the cause, the identities, the byte) and builds the real Mosaic clause (`clausePoint` / `clauseInterval`, the cell's `and`, the match's `or`/`not`/`literal`, the neighbourhood's `and` of two `isIn` lists over one literal id set; an interval with an end that leaves its value out is the real `and` of `gte`/`gt` and `lte`/`lt`, the same byte as the built-in's) with the cause laid on its `meta` — Mosaic's pre-aggregation reads metadata by known fields only and never rejects an extra key — then projects it to OUR frozen `CauseClause`. `predicateSQL` is `String(clause.predicate)` off the native object (`null` when cleared), checked against the judge's byte at mint: the byte law is enforced in the code, not only in a test. The native clause and the projection are tied by identity in two `WeakMap`s; `update(clause)` pushes the native twin, and a clause minted by another port throws a typed `SelectionPortError` out of `update()` (operation `'update'`) or `skip()` (operation `'skip'`) — never a silent no-op, and the same throw the built-in makes.
 
 ```ts
 const clause = port.clause({ kind: 'interval', source, field: 'amount', value: [150, null], cause });
@@ -28,6 +28,8 @@ if (!isRejection(clause)) {
   causeOf(port.native().selection.active!);    // the cause, read back off the native clause
 }
 ```
+
+The native clause's `value` carries the range as recorded, an end that leaves its value out included: `[20, { exclusive: 30 }]` for a pressed histogram bar, whose `meta` is `{ type: 'interval' }` with no `scales` or `bin`. A Mosaic client that reads `clause.value` as two numbers (an interval interactor redrawing its brush, say) must read the clause's `predicate` instead, or read each end with `readEnd` (`vizfootprint/data`).
 
 ## 3. One client per source, ever — the host's own, or the port's wrapper
 

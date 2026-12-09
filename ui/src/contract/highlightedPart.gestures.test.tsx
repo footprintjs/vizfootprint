@@ -56,7 +56,7 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
 
   it.each(DOORS)('histogram, %s: a tap on any element of a bin, Enter, Space and a drag emit the bin’s interval, as without a highlight', (door) => {
     const width = SIZE.width;
-    // bin i spans [2i, 2i+2] of [0, 6] across the plot (PAD 30 each side)
+    // bin i spans [2i, 2i+2) of [0, 6], the last closed, across the plot (PAD 30 each side)
     const centre = (i: number): number => 30 + ((2 * i + 1) / 6) * (width - 60);
     /** Every drawn element of a bin: the share's group is read as the elements in it. */
     const drawnIn = (g: Element): Element[] => [...g.children].flatMap((el) => (el.matches('.vzf-share') ? [...el.children] : [el]));
@@ -75,9 +75,9 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
       return drawn.emit.mock.calls.map((call) => call[0]);
     };
     const without = gestures(draw('histogram', door, plain));
-    const bin = { rawValue: [0, 2], encoding: { kind: 'interval', field: 't' } };
+    const bin = { rawValue: [0, { exclusive: 2 }], encoding: { kind: 'interval', field: 't' } };
     // three elements without a highlight (bar, label, hit column), then Enter, Space, and the drag across two bins
-    expect(without).toEqual([bin, bin, bin, bin, bin, { rawValue: [0, 4], encoding: { kind: 'interval', field: 't' } }]);
+    expect(without).toEqual([bin, bin, bin, bin, bin, { rawValue: [0, { exclusive: 4 }], encoding: { kind: 'interval', field: 't' } }]);
     reset();
     const drawn = draw('histogram', door, marks);
     const a = read('histogram', drawn.svg, 0);
@@ -95,6 +95,6 @@ describe('POINTER AND KEYBOARD — the single target main has, with the same emi
     drawn.emit.mockClear();
     fireEvent.pointerDown(b.hatch!, { clientX: centre(1), pointerId: 1 });
     fireEvent.pointerUp(b.hatch!, { clientX: centre(1), pointerId: 1 });
-    expect(drawn.emit.mock.calls.map((call) => call[0])).toEqual([{ rawValue: [2, 4], encoding: { kind: 'interval', field: 't' } }]);
+    expect(drawn.emit.mock.calls.map((call) => call[0])).toEqual([{ rawValue: [2, { exclusive: 4 }], encoding: { kind: 'interval', field: 't' } }]);
   });
 });

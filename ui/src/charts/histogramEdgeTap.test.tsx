@@ -12,6 +12,7 @@
  * |--------------------------------------------------|-----------------------------------------|------------------------------|
  * | in the right margin, the last bucket ends there  | cleared, on some charts (float luck)    | the last bucket, always      |
  * | in the left margin, the first bucket starts there| the first bucket; cleared on a few log charts | the first bucket, always |
+ * | the bucket, any bar but the last | closed [x0, x1] | [x0, { exclusive: x1 }]: its top edge is the next bar's |
  * | inside a bucket                                  | that bucket                             | that bucket                  |
  * | at an edge, on a domain wider than the buckets   | cleared: no bucket stands there         | cleared                      |
  * | right margin, ONE bucket with no width (at left) | cleared                                 | cleared (never a far bucket) |
@@ -68,7 +69,7 @@ describe('a tap at the edge of a histogram', () => {
       const props = log ? { domain: { transform: { x: 'log' as const } } } : {};
       const what = `${log ? 'log' : 'linear'} ${edges.join(' ')}`;
       expect(tap(bins, 420 + 10, props), `${what}: right margin`).toEqual([edges[2], edges[3]]);
-      expect(tap(bins, -10, props), `${what}: left margin`).toEqual([edges[0], edges[1]]);
+      expect(tap(bins, -10, props), `${what}: left margin`).toEqual([edges[0], { exclusive: edges[1] }]);
     }
   });
 
@@ -90,7 +91,7 @@ describe('a tap at the edge of a histogram', () => {
       { x0: '2024-01-21', x1: '2024-01-31', count: 1 },
     ] as unknown as HistogramBinDatum[];
     expect(tap(days, 420 + 10)).toEqual(['2024-01-21', '2024-01-31']);
-    expect(tap(days, -10)).toEqual(['2024-01-01', '2024-01-11']);
+    expect(tap(days, -10)).toEqual(['2024-01-01', { exclusive: '2024-01-11' }]);
   });
 
   it('a last bucket with no width, standing on the right edge, is the one a right-margin tap picks', () => {
@@ -102,7 +103,7 @@ describe('a tap at the edge of a histogram', () => {
     // (about 1 start in 600 behaves this way; a reviewer found this one)
     const start = 1.900235917753205;
     expect(10 ** Math.log10(start)).toBeLessThan(start);
-    expect(tap(binsOf([start, 19, 190]), -10, { domain: { transform: { x: 'log' } } })).toEqual([start, 19]);
+    expect(tap(binsOf([start, 19, 190]), -10, { domain: { transform: { x: 'log' } } })).toEqual([start, { exclusive: 19 }]);
   });
 
   it('a logarithmic histogram whose first bucket has no width: the left margin picks the bucket that starts there', () => {
@@ -127,7 +128,7 @@ describe('a tap at the edge of a histogram', () => {
 
   it('inside a bucket picks that bucket, as before', () => {
     // 0 … 30 across the plot, 30 … 390 px: 200 px is inside the second of three equal buckets
-    expect(tap(binsOf([0, 10, 20, 30]), 200)).toEqual([10, 20]);
+    expect(tap(binsOf([0, 10, 20, 30]), 200)).toEqual([10, { exclusive: 20 }]);
   });
 
   it('at an edge of a domain wider than the buckets there is no bucket: the tap clears, as before', () => {

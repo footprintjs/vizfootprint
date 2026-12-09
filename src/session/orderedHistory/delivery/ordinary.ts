@@ -5,13 +5,15 @@
  * A field the reader cannot carry — too large, or a kind of value it does not
  * decode — is left out and NAMED in `omitted` (`{ value: 'too-large' }`), so
  * the act is still delivered and the reader goes on. A cell and a walk ride as
- * what they are, with their pair of columns in `fields`; a commit made as one
+ * what they are, with their pair of columns in `fields`, and so does a range
+ * with an end that leaves its value out; a commit made as one
  * step of a larger request keeps the record's `correlationId`. A match body is
  * not decoded here: it is named as omitted, and a host that wants it opens a
  * `native-match` receiver or reads the act from `history.at()`.
  */
 import type { OrderedHistory } from '../journal.js';
-import { cellValue, flat, neighbourhoodValue, recordAt, type Act, type Carried, type Issue } from './carry.js';
+import { holdsExclusiveEnd } from '../../../data/index.js';
+import { cellValue, flat, intervalValue, neighbourhoodValue, recordAt, type Act, type Carried, type Issue } from './carry.js';
 import { encoder, tooLarge, unsupported } from './bodies.js';
 
 /** A recorded value, carried as what it is or named as an issue. */
@@ -24,7 +26,9 @@ function carryValue(history: OrderedHistory, position: number, act: Act, value: 
     if (record.kind === 'cell') return cellValue(value);
     return record.kind === 'neighbourhood' && !Array.isArray(value) ? neighbourhoodValue(value) : flat(value);
   }
-  return Array.isArray(value) ? flat(value) : { issue: 'unsupported-value' };
+  // a range with an end that leaves its value out rides as what it is; a range without one is flat, as it always was
+  if (Array.isArray(value)) return holdsExclusiveEnd(value) ? intervalValue(value) : flat(value);
+  return { issue: 'unsupported-value' };
 }
 
 /** The fields every delivered act keeps however large it is: where it was, what kind, and who. */

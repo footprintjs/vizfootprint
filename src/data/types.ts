@@ -241,17 +241,39 @@ export interface PointClause {
 }
 
 /**
- * One side of an interval, or `null` for "no bound on this side" — a
- * HALF-OPEN interval (e.g. field >= lo with no ceiling, or field <= hi with
- * no floor). This is this layer's own extension beyond what a real Mosaic
- * `clauseInterval` expresses (mirrors the `'match'` clause precedent above:
- * a genuinely useful addition, not a Mosaic-mirroring concern — see
- * `predicate.ts`'s `resolveIntervalSQL`). Both sides `null` is deliberately
- * UNREPRESENTABLE by this type — "no filter at all" is
+ * An end of a range that LEAVES ITS VALUE OUT: `{ exclusive: 30 }` as the
+ * high end is "less than 30", as the low end "more than 30". Exactly one own
+ * key, holding one non-null bound of the pair's kind (`./rangeEnd.ts` is the
+ * one reader and the one door rule). The word is the known one for a range
+ * end (Vega's "left-inclusive, right-exclusive", SQL's `<` against `<=`);
+ * "open" is not used, because this library already says "open" for an
+ * ABSENT end.
+ */
+export interface ExclusiveEnd<T> {
+  readonly exclusive: T;
+}
+
+/**
+ * One end of a range: a plain value (KEPT: the end holds its value — `>=` /
+ * `<=`), an {@link ExclusiveEnd} (LEFT OUT: `>` / `<`), or `null` (ABSENT: no
+ * bound on this side). One spelling per meaning, so a range written without a
+ * marker is the same bytes it always was.
+ */
+export type RangeEnd<T> = T | ExclusiveEnd<T> | null;
+
+/**
+ * The two ends of an interval, low first (see {@link RangeEnd}). `null` for
+ * "no bound on this side" is a HALF-OPEN interval (field >= lo with no
+ * ceiling, or field <= hi with no floor); an end may also leave its value out
+ * (`[20, { exclusive: 30 }]` is 20 ≤ x < 30, the rule a histogram counts a
+ * bin by). Both are this layer's own extension beyond what a real Mosaic
+ * `clauseInterval` expresses (mirrors the `'match'` clause precedent above —
+ * see `predicate.ts`'s `resolveIntervalSQL`). Both sides `null` is
+ * deliberately UNREPRESENTABLE by this type — "no filter at all" is
  * `IntervalClause.value === null` (the whole clause cleared), never a
  * `[null, null]` tuple.
  */
-export type IntervalBounds<T> = readonly [T, T] | readonly [T, null] | readonly [null, T];
+export type IntervalBounds<T> = readonly [T | ExclusiveEnd<T>, RangeEnd<T>] | readonly [null, T | ExclusiveEnd<T>];
 
 /**
  * `value === null` clears the interval (no predicate — matches everything),
@@ -259,8 +281,9 @@ export type IntervalBounds<T> = readonly [T, T] | readonly [T, null] | readonly 
  * (`SelectionClause.js:70-82`). `[lo, hi]` is inclusive on both ends
  * (`isBetween` → SQL `BETWEEN`), matching Mosaic exactly. A bound may itself
  * be `null` for a HALF-OPEN interval — `[150, null]` is "150 or more",
- * `[null, 150]` is "up to 150" — this layer's own extension (see
- * {@link IntervalBounds}); at least one side must be non-null.
+ * `[null, 150]` is "up to 150" — or leave its value out —
+ * `[{ exclusive: 150 }, null]` is "more than 150" — this layer's own
+ * extensions (see {@link IntervalBounds}); at least one side must be non-null.
  *
  * A string-bounded pair is a DATE interval: the bounds are ISO-8601 date
  * strings (the format a time-series chart's brush emits, or an agent's

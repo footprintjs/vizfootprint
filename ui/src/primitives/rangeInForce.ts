@@ -13,8 +13,15 @@
  *     terms: `'low'` is the axis's low-value end, whatever side of the plot it stands on);
  *   - OUTSIDE: the whole range lies past one end of the axis. Nothing is drawn; the chart says so in words;
  *   - UNPLACED / EMPTY: a bound this axis cannot read (a date on a number axis), or a low bound above the
- *     high one (a range that holds no value). Said in words, never drawn.
+ *     high one, or one value that an end leaves out (a range that holds no value). Said in words, never drawn.
+ *
+ * An end that LEAVES ITS VALUE OUT (`{ exclusive: v }`, the end a bar press lands on every bin but the last) is
+ * drawn at its value, the same pixels as a kept end, and named in `excludes` (in data terms), so the band draws
+ * that edge as a hollow end — the number line's open circle. The words are the library's one owner of range words
+ * (`vizfootprint/session` · `rangeWords`): "at least 20, less than 30".
  */
+import { clauseMatcher, readEnd, type IntervalClause, type ReadEnd } from 'vizfootprint/data';
+import { rangeWords } from 'vizfootprint/session';
 import { selfSelectedCell, selfSelectedRange } from '../contract/selection.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { LinearScale, ScaleKind } from './scales.js';
@@ -30,11 +37,13 @@ export interface RangeAxis {
 /** Which end of the axis a cut range goes on past, in data terms. */
 export type Continues = 'low' | 'high' | 'both';
 
-/** A range as drawn: its start and length in the svg's own units, and which end goes on past the plot. */
+/** A range as drawn: its start and length in the svg's own units, which end goes on past the plot, and which end leaves its value out. */
 export interface HeldSpan {
   readonly start: number;
   readonly span: number;
   readonly continues?: Continues;
+  /** The end (in data terms) that leaves its value out and is drawn at it, as a hollow end; absent when both ends keep theirs. */
+  readonly excludes?: Continues;
 }
 
 /**
@@ -64,9 +73,17 @@ const EPSILON = 1e-6;
  */
 export const finiteBound = (bound: unknown): number | null => (typeof bound === 'number' && Number.isFinite(bound) ? bound : null);
 
+/** Which ends leave their value out, in data terms. */
+function excludedEnds(lo: ReadEnd | null, hi: ReadEnd | null): Continues | undefined {
+  const low = lo?.exclusive === true;
+  const high = hi?.exclusive === true;
+  return low && high ? 'both' : low ? 'low' : high ? 'high' : undefined;
+}
+
 /**
  * Read a clause's `[lo, hi]` onto one axis. `null` (or a missing bound) is an open side: it runs to that
- * end of the axis and past it. On a logarithmic axis a bound at or below zero stands below the low end.
+ * end of the axis and past it. On a logarithmic axis a bound at or below zero stands below the low end. An end
+ * that leaves its value out stands at its value; a range whose two ends are one value it leaves out is empty.
  */
 export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis): SpanReading {
   const [r0, r1] = axis.scale.range;
@@ -74,17 +91,20 @@ export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis)
   const direction = r1 >= r0 ? 1 : -1;
   const length = Math.abs(r1 - r0);
   const read = axis.read ?? finiteBound;
-  const along = (bound: unknown, open: number): number | null => {
-    if (bound === null || bound === undefined) return open;
-    const value = read(bound);
+  const ends = [readEnd(bounds[0]), readEnd(bounds[1])] as const;
+  const values = ends.map((end) => (end === null ? null : read(end.value)));
+  const along = (at: 0 | 1, open: number): number | null => {
+    if (ends[at] === null) return open;
+    const value = values[at]!;
     if (value === null) return null;
     if (axis.kind === 'log' && !(value > 0)) return -Infinity;
     return (axis.scale(value) - r0) * direction;
   };
-  const lo = along(bounds[0], -Infinity);
-  const hi = along(bounds[1], Infinity);
+  const lo = along(0, -Infinity);
+  const hi = along(1, Infinity);
   if (lo === null || hi === null) return { missing: 'unplaced' };
-  if (lo > hi + EPSILON) return { missing: 'empty' };
+  const excludes = excludedEnds(ends[0], ends[1]);
+  if (lo > hi + EPSILON || (excludes !== undefined && values[0] !== null && values[0] === values[1])) return { missing: 'empty' };
   if (hi < -EPSILON) return { missing: 'outside', side: 'low' };
   if (lo > length + EPSILON) return { missing: 'outside', side: 'high' };
   const low = lo < -EPSILON;
@@ -93,7 +113,37 @@ export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis)
   const a = onAxis(lo);
   const b = onAxis(Math.max(hi, lo));
   const continues: Continues | undefined = low && high ? 'both' : low ? 'low' : high ? 'high' : undefined;
-  return { drawn: { start: Math.min(a, b), span: Math.abs(b - a), ...(continues === undefined ? {} : { continues }) } };
+  // a hollow end is drawn only where the range ends ON the plot: a cut end goes on past it
+  const hollow = excludes === undefined ? undefined : excludedEnds(low ? null : ends[0], high ? null : ends[1]);
+  return { drawn: { start: Math.min(a, b), span: Math.abs(b - a), ...(continues === undefined ? {} : { continues }), ...(hollow === undefined ? {} : { excludes: hollow }) } };
+}
+
+/**
+ * DOES THIS RANGE HOLD A POSITION? The library's own row test (`clauseMatcher`, one owner of "is this value in
+ * the range"), decided once per range: each end kept, left out or absent, and a bound that is not a number holds
+ * no number at all (no cross-type coercion). For a chart that outlines the marks inside its own range.
+ */
+export function positionTest(bounds: readonly [unknown, unknown]): (at: number) => boolean {
+  const test = clauseMatcher({ kind: 'interval', field: 'at', value: bounds as IntervalClause['value'] });
+  return (at) => test({ at });
+}
+
+/** A range end's value — the value inside `{ exclusive: v }` for an end that leaves it out — or `null` for an absent end. */
+export function endValue(end: unknown): unknown {
+  return readEnd(end)?.value ?? null;
+}
+
+/**
+ * ONE RECORDED END, AS A THUMB SAYS IT: the value a chart places and says, and the words around the chart's own
+ * words for it — none for a kept end, the end's own comparison for one that leaves its value out ("less than 30",
+ * "after 2026-01-01", by the one owner of range words). `null` for an absent end. `k` is the end: 0 low, 1 high.
+ */
+export function endSaid(recorded: unknown, k: 0 | 1): { readonly value: unknown; readonly words: (text: string) => string } | null {
+  const end = readEnd(recorded);
+  if (end === null) return null;
+  if (!end.exclusive) return { value: end.value, words: (text) => text };
+  const alone = k === 0 ? [recorded, null] : [null, recorded];
+  return { value: end.value, words: (text) => rangeWords(alone, () => text) ?? text };
 }
 
 /** The drawn span, or nothing. */
@@ -101,12 +151,16 @@ export function drawnSpan(reading: SpanReading | null): HeldSpan | null {
   return reading !== null && 'drawn' in reading ? reading.drawn : null;
 }
 
-/** How a range's two bounds are said: "10 to 20", "up to 20", "from 10". */
+/**
+ * How a range's two bounds are said — the library's one owner of range words (`rangeWords`): "10 – 20",
+ * "up to 20", "at least 10", "at least 10, less than 20". An end it cannot say (a value of no kind a range holds)
+ * is said by the chart's own format, end by end.
+ */
 function spanWords(bounds: readonly [unknown, unknown], format: (bound: unknown) => string): string {
-  const [lo, hi] = bounds;
-  if (lo === null || lo === undefined) return `up to ${format(hi)}`;
-  if (hi === null || hi === undefined) return `from ${format(lo)}`;
-  return `${format(lo)} to ${format(hi)}`;
+  const said = rangeWords(bounds, format);
+  if (said !== undefined) return said;
+  const [lo, hi] = [readEnd(bounds[0]), readEnd(bounds[1])];
+  return `${lo === null ? 'no lower limit' : format(lo.value)} – ${hi === null ? 'no upper limit' : format(hi.value)}`;
 }
 
 const WHY: Readonly<Record<'outside' | 'unplaced' | 'empty', string>> = {

@@ -41,14 +41,20 @@ describe('THE MARK’S OWN STATE is unchanged, and its outline is painted above 
     expect(b.order.indexOf('vzf-barrect')).toBeGreaterThan(b.order.indexOf('vzf-share-level'));
   });
 
-  it.each(DOORS)('histogram, %s: a bin the reader BRUSHED is pressed, outlined on top, and its tooltip offers to clear', (door) => {
-    const { svg } = draw('histogram', door, marks, { selection: own('interval', [0, 4]) });
+  it.each(DOORS)('histogram, %s: bins the reader BRUSHED are outlined on top; a bin is pressed, and offers to clear, only when its press would clear', (door) => {
+    const { svg } = draw('histogram', door, marks, { selection: own('interval', [0, { exclusive: 4 }]) });
     const [a, b, c] = [0, 1, 2].map((i) => read('histogram', svg, i)) as [ReturnType<typeof read>, ReturnType<typeof read>, ReturnType<typeof read>];
-    expect([a, b, c].map((bin) => bin.button.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    // a press on either bin lands that bin alone, so neither is pressed
+    expect([a, b, c].map((bin) => bin.button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     expect([a, b, c].map((bin) => bin.own.getAttribute('class'))).toEqual(['vzf-histbar vzf-selected', 'vzf-histbar vzf-selected', 'vzf-histbar']);
     expect(a.name).toBe('t 0–2 (0 of 4 rows highlighted)');
-    expect(b.tips).toEqual(['2–4 · 1 of 2 rows highlighted · click to clear']);
+    expect(b.tips).toEqual(['2–4 · 1 of 2 rows highlighted · click to select']);
     expect(b.order).toEqual(['vzf-share-context', 'vzf-share-part', 'vzf-share-level', 'vzf-histbar', 'vzf-barval', 'vzf-hist-hit']);
+    reset();
+    // the range a press on the second bin lands: that bin is pressed and its press clears
+    const pressed = read('histogram', draw('histogram', door, marks, { selection: own('interval', [2, { exclusive: 4 }]) }).svg, 1);
+    expect([pressed.button.getAttribute('aria-pressed'), pressed.own.getAttribute('class')]).toEqual(['true', 'vzf-histbar vzf-selected']);
+    expect(pressed.tips).toEqual(['2–4 · 1 of 2 rows highlighted · click to clear']);
   });
 });
 
@@ -60,7 +66,7 @@ describe('THE MARK’S OWN STATE is unchanged, and its outline is painted above 
  * | none                                                          | solid part, level line | the muted total   | the muted total, hatched |
  * | bar SELECTED (`vzf-selected`, pressed)                        | the same fill          | the same fill     | the same fill            |
  * | bar EXCLUDED (`vzf-excluded`, "— excluded")                   | the same fill          | the same fill     | the same fill            |
- * | bin BRUSHED (`vzf-selected`, pressed)                         | the same fill          | the same fill     | the same fill            |
+ * | bin PRESSED (`vzf-selected`, pressed: its press would clear)  | the same fill          | the same fill     | the same fill            |
  *
  * Across a row the outline is one markup; down a column the fill is one markup;
  * the three fills differ from each other in every row. A focused mark is a
@@ -76,7 +82,7 @@ describe('TWO CHANNELS — the outline says the reader’s own state, the fill s
     ],
     histogram: [
       ['none', undefined, 'vzf-histbar', 'false', ''],
-      ['brushed', picked('interval', [0, 2]), 'vzf-histbar vzf-selected', 'true', ''],
+      ['pressed', picked('interval', [0, { exclusive: 2 }]), 'vzf-histbar vzf-selected', 'true', ''],
     ],
   };
   const PARTS = [['known above 0', 1, '1 of 4 highlighted'], ['known zero', 0, '0 of 4 highlighted'], ['not known', 'n/a', '4, highlighted part not known']] as const;

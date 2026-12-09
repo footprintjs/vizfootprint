@@ -20,7 +20,7 @@
 import { describe, it, expect } from 'vitest';
 import { selfSelectedSet, brightPredicate, navigateDomain } from './selection.js';
 import type { LinkGraphView } from '../adapter/types.js';
-import { clauseFromWire, matchesClause } from 'vizfootprint/data';
+import { clauseFromWire, clauseMatcher, matchesClause } from 'vizfootprint/data';
 import {
   clausePredicate,
   emptySelection,
@@ -125,6 +125,47 @@ describe('clausePredicate = clauseFromWire, compiled (the delegation check)', ()
   it('a null point on the WIRE is CLEARED — one spelling, every kind; IS NULL survives inside a cell side', () => {
     expect(ROWS.every((r) => clausePredicate('point', 'note', null)(r))).toBe(true); // cleared, keep all
     expect(ROWS.map((r) => clausePredicate('cell', 'price × note', [[0, 300], null], ['price', 'note'])(r))).toEqual([true, false, true, false]);
+  });
+});
+
+/** mulberry32: a seeded generator, so a failure names the seed that made it. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('an interval clause, compiled, keeps exactly the rows the library\'s own test keeps — on generated rows and ranges', () => {
+  const DAYS = ['2026-01-01', '2026-01-15', '2026-02-01', '2026-03-01'];
+  it('over 300 seeded tables: numbers on the ends, NaN, dates, nulls, the other kind; every end kept, left out or absent', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const rand = seeded(seed);
+      const cell = (): unknown => {
+        const r = rand();
+        if (r < 0.5) return Math.floor(rand() * 6) * 10;
+        if (r < 0.65) return DAYS[Math.floor(rand() * DAYS.length)];
+        if (r < 0.75) return Number.NaN;
+        if (r < 0.85) return null;
+        return rand() * 60;
+      };
+      const rows = Array.from({ length: 1 + Math.floor(rand() * 20) }, (_, i) => ({ id: i, v: cell() }));
+      const dated = rand() < 0.3;
+      const bound = (): unknown => (dated ? DAYS[Math.floor(rand() * DAYS.length)] : Math.floor(rand() * 6) * 10);
+      const end = (): unknown => {
+        const r = rand();
+        return r < 0.2 ? null : r < 0.6 ? { exclusive: bound() } : bound();
+      };
+      let value = [end(), end()];
+      if (value[0] === null && value[1] === null) value = [bound(), null];
+      const compiled = clausePredicate('interval', 'v', value);
+      const interpreted = clauseMatcher(clauseFromWire('interval', 'v', value));
+      for (const row of rows) expect(compiled(row), `seed ${seed}: ${JSON.stringify(value)} on ${String(row.v)}`).toBe(interpreted(row));
+    }
   });
 });
 

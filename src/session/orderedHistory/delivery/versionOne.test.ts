@@ -9,6 +9,7 @@
  * | a match body on another kind, or with another key      | no             | no             |
  * | `omitted`, `fields` or `correlationId` on an act       | no             | no             |
  * | a cell (a list holding a list) or a walk (an object)   | no             | no             |
+ * | a range with an end that leaves its value out          | no             | no             |
  * | not JSON, no act list, an act that is not an object    | no             | no             |
  */
 import { describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ describe('versionOneHolds', () => {
     ['an act with a correlationId', page(select('A', { correlationId: 'turn-1' })), false, false],
     ['a cell', page(select([[1, 2], 'A'], {})), false, false],
     ['a walk', page(select({ seed: 'a', derivation: 'ego', hops: 1, ids: ['a'] })), false, false],
+    ['a range with an end that leaves its value out', page({ ...select([20, { exclusive: 30 }]), kind: 'filter' }), false, false],
     ['a body that is not JSON', '{', false, false],
     ['a body with no act list', JSON.stringify({ status: 'ready' }), false, false],
     ['a body that is not an object', '[]', false, false],

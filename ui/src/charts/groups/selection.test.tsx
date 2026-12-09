@@ -11,7 +11,7 @@
  * |--------------------------------------------------|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
  * | an interval selection over bins 15–65, two groups | each selected bin a full-height column: 8% ink fill, 2 px stroke    | an outline, no fill, round the bin's tallest group, under every group outline |
  * | the outline's place                              | the plot's full height                                              | where the ungrouped histogram's selected bar of that count stands, to the pixel |
- * | the bin's column (press, keyboard, words)        | wore `vzf-selected` and the paint                                   | `aria-pressed` alone, as on the ungrouped histogram; no paint                 |
+ * | the bin's column (press, keyboard, words)        | wore `vzf-selected` and the paint                                   | no paint; `aria-pressed` when its press would clear, as on the ungrouped one  |
  * | a selected bin whose groups all count 0          | a full-height painted column                                        | an outline of the least height (4 px) on the baseline: seen selected          |
  * | plain renderer and frame layer                   | the same column                                                     | the same outline through both doors                                           |
  * | a grouped histogram with no selection            | drawn                                                               | byte-identical (fingerprints captured on main a7ac975)                        |
@@ -74,7 +74,8 @@ describe.each([
 ] as const)('a selected bin of an overlaid histogram, through %s', (_door, draw) => {
   it('is outlined round its tallest group, one outline per selected bin, and no column is painted', () => {
     const el = draw(ROWS, GROUPED, interval(15, 65));
-    expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'true', 'true', 'true', 'true', 'false']);
+    // pressed says what a press does: a press on one of these bins lands that bin alone, so none is pressed
+    expect(columns(el).map((c) => c.getAttribute('aria-pressed'))).toEqual(Array(7).fill('false'));
     expect(columns(el).map((c) => c.getAttribute('class'))).toEqual(Array(7).fill('vzf-hist-hit'));
     expect(outlines(el)).toHaveLength(5);
     expect(outlines(el).every((r) => r.getAttribute('aria-hidden') === 'true')).toBe(true);
@@ -92,7 +93,8 @@ describe.each([
 
   it('stands on the baseline, inside its column, and no taller than it', () => {
     const el = draw(ROWS, GROUPED, interval(15, 65));
-    const pressed = columns(el).filter((c) => c.getAttribute('aria-pressed') === 'true');
+    // the outlined bins are the five inside the range, 15–65
+    const pressed = columns(el).slice(1, 6);
     expect(outlines(el)).toHaveLength(5);
     const bottom = (r: Element): number => Number(r.getAttribute('y')) + Number(r.getAttribute('height'));
     outlines(el).forEach((outline, i) => {

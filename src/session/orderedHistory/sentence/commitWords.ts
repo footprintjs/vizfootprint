@@ -12,7 +12,7 @@
  * chip prints it as it is (React escapes it); a sentence a model will read
  * escapes and cuts it with the one owner of caller text (`../../../prose/quoted.ts`).
  */
-import { isPairKind, neighbourhoodValueFromWire, type NeighbourhoodValueBody } from '../../../data/index.js';
+import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
@@ -68,22 +68,53 @@ export function isSelfDescribingKind(kind: string): boolean {
 /** Text that came from outside, through the strategy; the empty text as `""`, so a value never reads as nothing. */
 const textWords = (v: string, text: Text): string => (v === '' ? '""' : text(v));
 
-type Bound = number | string | null;
-const isBound = (v: unknown): v is Bound => v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
+/** A value a range end can be said by: a finite number or a string. */
+const isSayable = (v: unknown): v is number | string => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
 
 /** One interval bound: a number rounds to 2dp, a string (an ISO date) as given. */
 function boundWords(v: number | string, text: Text): string {
   return typeof v === 'number' ? String(round2(v)) : textWords(v, text);
 }
 
-/** An interval's plain words — the wire's pair of bounds, either one `null` (half-open) but not both; `undefined` for anything else. */
+/**
+ * THE WORDS OF A RANGE — the one owner, for a commit's chip and sentence and
+ * for a chart's range in force (`vizfootprint-ui/primitives/rangeInForce.ts`).
+ * Each end is kept, left out (`{ exclusive: v }`) or absent (`null`); `say`
+ * prints one end's value. A closed pair reads `20 – 30`; an end that leaves
+ * its value out reads by its own comparison — numbers "more than" / "less
+ * than", dates "after" / "before":
+ *
+ * | bounds | numbers | dates |
+ * |---|---|---|
+ * | `[a, b]` | `20 – 30` | `2026-01-01 – 2026-02-01` |
+ * | `[a, {exclusive: b}]` | `at least 20, less than 30` | `from 2026-01-01, before 2026-02-01` |
+ * | `[{exclusive: a}, b]` | `more than 20, up to 30` | `after 2026-01-01, up to 2026-02-01` |
+ * | both left out | `more than 20, less than 30` | `after 2026-01-01, before 2026-02-01` |
+ * | `[a, null]` | `at least 150` | `at least 2026-01-01` |
+ * | `[{exclusive: a}, null]` | `more than 150` | `after 2026-01-01` |
+ * | `[null, b]` | `up to 150` | `up to 2026-05-31` |
+ * | `[null, {exclusive: b}]` | `less than 150` | `before 2026-05-31` |
+ *
+ * A pair is dated when an end's value is a string. `undefined` for anything
+ * that is not a pair of such ends with at least one present — the caller says
+ * that in its own words.
+ */
+export function rangeWords(bounds: unknown, say: (value: number | string) => string): string | undefined {
+  if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
+  const lo = readEnd(bounds[0]);
+  const hi = readEnd(bounds[1]);
+  if ((lo === null && hi === null) || [lo, hi].some((end) => end !== null && !isSayable(end.value))) return undefined;
+  const dated = typeof lo?.value === 'string' || typeof hi?.value === 'string';
+  const said = (end: ReadEnd): string => say(end.value as number | string);
+  if (lo !== null && hi !== null && !lo.exclusive && !hi.exclusive) return `${said(lo)} – ${said(hi)}`;
+  const low = lo === null ? [] : [`${lo.exclusive ? (dated ? 'after' : 'more than') : dated && hi !== null ? 'from' : 'at least'} ${said(lo)}`];
+  const high = hi === null ? [] : [`${hi.exclusive ? (dated ? 'before' : 'less than') : 'up to'} ${said(hi)}`];
+  return [...low, ...high].join(', ');
+}
+
+/** An interval's plain words — {@link rangeWords} with each value said as a bound; `undefined` for anything else. */
 function intervalWords(v: unknown, text: Text): string | undefined {
-  if (!Array.isArray(v) || v.length !== 2) return undefined;
-  const [lo, hi] = v as unknown[];
-  if (!isBound(lo) || !isBound(hi)) return undefined;
-  if (lo === null) return hi === null ? undefined : `up to ${boundWords(hi, text)}`;
-  if (hi === null) return `at least ${boundWords(lo, text)}`;
-  return `${boundWords(lo, text)} – ${boundWords(hi, text)}`;
+  return rangeWords(v, (bound) => boundWords(bound, text));
 }
 
 /** One scalar in plain words: `∅` for the blank value, 2dp for a fractional number, the value itself otherwise; `undefined` for anything that is not a scalar. */
@@ -171,7 +202,8 @@ function valueWords(c: Readonly<Record<string, unknown>>, text: Text): string | 
 /**
  * A compact, safe rendering of a commit's VALUE (never a raw dump). An interval
  * bound may itself be `null` (half-open: "at least 150" / "up to 2026-05-31"),
- * never a made-up opposite bound. A CELL reads as its two sides joined with
+ * never a made-up opposite bound, or leave its value out ("less than 30") —
+ * {@link rangeWords}. A CELL reads as its two sides joined with
  * "and" — "price 100 – 150 and category = Formal". A value missing or malformed
  * for its kind reads {@link VALUE_NOT_SAID}; "(cleared)" is said only for a
  * `null` value on a clause kind that a `null` clears.

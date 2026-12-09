@@ -46,12 +46,14 @@
  * the resolved SQL text (the D24 invariant), even before those engines ship.
  */
 
-import type { CellClause, CellSide, IntervalBounds, IntervalClause, MatchClause, NeighbourhoodClause, PointClause, PredicateClause, Row } from './types.js';
+import type { CellClause, CellSide, IntervalClause, MatchClause, NeighbourhoodClause, PointClause, PredicateClause, Row } from './types.js';
 // the ONE display spelling of a neighbourhood's joint field — quoted in this module's refusals, never parsed
 import { neighbourhoodFieldLabel } from './types.js';
 // the ONE owner of "an array side is an interval" — the same lift the wire translation exports
 import { cellSideClause } from './clauseFromWire.js';
 import { cellReader } from './rowRecord.js';
+// the ONE reader of a range end — kept, left out, or absent
+import { endIssue, holdsExclusiveEnd, readEnd, type ReadEnd } from './rangeEnd.js';
 
 /** The JS string Mosaic itself produces for a cleared/inactive clause: `String(null)`. */
 const CLEARED_SQL = 'null';
@@ -220,16 +222,17 @@ export function notOnePlainValue(kind: 'point' | 'interval' | 'match' | 'cell' |
         ? null
         : `a point selects ONE plain value (a string, number, boolean or date) — got ${article(value)}; send several values as \`values\`, and a range as a filter`;
     case 'interval': {
-      const got = firstNot(value, isPlainValue);
-      return got === null ? null : `each bound of a range is one plain value or null — got ${got}`;
+      if (!Array.isArray(value)) return null;
+      const at = value.findIndex((end) => endIssue(end) !== null);
+      return at < 0 ? null : `${['the low end', 'the high end'][at] ?? `end ${at + 1}`} of the range: ${endIssue(value[at])} — got ${article(value[at])}`;
     }
     case 'match': {
       const got = firstNot((value as { values?: unknown } | undefined)?.values, isPlainValue);
       return got === null ? null : `each of the values is one plain value — got ${got}`;
     }
     case 'cell': {
-      const got = firstNot(value, (side) => isPlainValue(side) || isPairOf(side, isPlainValue));
-      return got === null ? null : `each side of a cell is one plain value or a [low, high] pair of them — got ${got}`;
+      const got = firstNot(value, (side) => isPlainValue(side) || isPairOf(side, (end) => endIssue(end) === null));
+      return got === null ? null : `each side of a cell is one plain value or a [low, high] pair of range ends — got ${got}`;
     }
     case 'neighbourhood': {
       // the question (the node it starts from, the node a path runs to) and the answer (the walked ids):
@@ -280,11 +283,32 @@ function resolvePointSQL(clause: PointClause, write: LiteralWriter): string {
  */
 function resolveIntervalSQL(clause: IntervalClause, write: LiteralWriter): string {
   if (clause.value === null) return CLEARED_SQL; // clauseInterval: value==null -> no predicate
-  const [lo, hi] = clause.value;
   const field = quoteIdent(clause.field);
+  // an end that leaves its value out: the comparisons Mosaic's own `and(gte|gt, lte|lt)` renders
+  if (holdsExclusiveEnd(clause.value)) return comparedEndsSQL(field, clause.value, write);
+  const [lo, hi] = clause.value;
   if (lo === null) return `(${field} <= ${write(hi)})`;
   if (hi === null) return `(${field} >= ${write(lo)})`;
   return `(${field} BETWEEN ${write(lo)} AND ${write(hi)})`;
+}
+
+/**
+ * A range WITH an end that leaves its value out, as one comparison per present
+ * end — kept `>=`/`<=`, left out `>`/`<` — joined the way mosaic-sql's own
+ * `and` joins them (`(("v" >= 20) AND ("v" < 30))`, measured on
+ * `@uwdata/mosaic-sql@0.28.1`), one alone unwrapped (`("v" > 150)`). A string
+ * end is a LITERAL here, never a column. The log's descriptor and the honest
+ * SQL render these pairs alike ({@link mosaicDescriptorSQL}), so only a pair
+ * without a marker keeps the two documented divergences above.
+ */
+function comparedEndsSQL(field: string, bounds: readonly unknown[], write: LiteralWriter): string {
+  const lo = readEnd(bounds[0]);
+  const hi = readEnd(bounds[1]);
+  const arms = [
+    ...(lo === null ? [] : [`(${field} ${lo.exclusive ? '>' : '>='} ${write(lo.value)})`]),
+    ...(hi === null ? [] : [`(${field} ${hi.exclusive ? '<' : '<='} ${write(hi.value)})`]),
+  ];
+  return arms.length === 1 ? arms[0]! : `(${arms.join(' AND ')})`;
 }
 
 /**
@@ -488,6 +512,9 @@ function mosaicIntervalSQL(field: string, value: unknown): string {
       `mosaicDescriptorSQL: an interval value must be a [lo, hi] pair — "${field}" got ${Object.prototype.toString.call(value)}`,
     );
   }
+  // no `clauseInterval` renders an end that leaves its value out: the Mosaic adapter builds the real
+  // `and(gte|gt, lte|lt)` over literals for it (`../mosaic/mosaicSelection.ts`), and this is that byte
+  if (holdsExclusiveEnd(value)) return comparedEndsSQL(quoteIdent(field), value, mosaicLiteralSQL);
   return `(${quoteIdent(field)} BETWEEN ${mosaicBoundSQL(value[0])} AND ${mosaicBoundSQL(value[1])})`;
 }
 
@@ -618,16 +645,26 @@ export function mosaicDescriptorSQL(
  * An interval's (non-null) bounds are either all numbers or all strings (see
  * `IntervalClause` in types.ts — the two never mix), and at least one side is
  * non-null (`IntervalBounds` forbids `[null, null]`), so checking EITHER
- * element for `'string'` decides the pair — whichever side is the null one
+ * end's value for `'string'` decides the pair — whichever side is the null one
  * carries no type information, but the other side always does. String bounds
  * are ISO-8601 dates: SQL `BETWEEN`/`>=`/`<=` over strings is lexicographic,
  * and for uniform ISO-8601 lexicographic IS chronological — the resolved SQL
  * and this in-process filter agree.
  */
-function isStringBounds(
-  value: IntervalBounds<number> | IntervalBounds<string>,
-): value is IntervalBounds<string> {
-  return typeof value[0] === 'string' || typeof value[1] === 'string';
+function isStringBounds(lo: ReadEnd | null, hi: ReadEnd | null): boolean {
+  return typeof lo?.value === 'string' || typeof hi?.value === 'string';
+}
+
+/**
+ * One end's test, decided once: absent tests nothing; kept is "not past it"
+ * (`!(v < lo)`, the form every end was tested by before the marker); left out
+ * is "strictly inside it" (`v > lo`).
+ */
+function endTest(end: ReadEnd | null, side: 'low' | 'high'): ((v: number | string) => boolean) | null {
+  if (end === null) return null;
+  const bound = end.value as number | string;
+  if (side === 'low') return end.exclusive ? (v) => v > bound : (v) => !(v < bound);
+  return end.exclusive ? (v) => v < bound : (v) => !(v > bound);
 }
 
 /**
@@ -726,7 +763,8 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *     `ids` array is read ONCE per array (the borrow law at `membershipOf`);
  *   - a HALF-OPEN interval (one bound `null`) only tests the side that is
  *     present — `[150, null]` matches every row `>= 150`, `[null, hi]` every
- *     row `<= hi` — never a fabricated opposite bound.
+ *     row `<= hi` — never a fabricated opposite bound; an end that leaves
+ *     its value out (`{ exclusive: v }`) tests `> v` / `< v` instead.
  */
 // every cell is read by the reading law (./rowRecord.ts): a name `Object.prototype` carries is a cell only when the row owns it
 export function matchesClause(row: Row, clause: PredicateClause | null): boolean {
@@ -756,23 +794,21 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
       const bounds = clause.value;
       if (bounds === null) return keepsEvery; // cleared
       const read = cellReader(clause.field);
-      if (isStringBounds(bounds)) {
-        const [lo, hi] = bounds;
+      const lo = readEnd(bounds[0]);
+      const hi = readEnd(bounds[1]);
+      const above = endTest(lo, 'low') ?? keepsEvery;
+      const below = endTest(hi, 'high') ?? keepsEvery;
+      if (isStringBounds(lo, hi)) {
         return (row) => {
           const v = read(row);
           if (typeof v !== 'string') return false; // no cross-type coercion
-          if (lo !== null && v < lo) return false;
-          if (hi !== null && v > hi) return false;
-          return true;
+          return above(v) && below(v);
         };
       }
-      const [lo, hi] = bounds;
       return (row) => {
         const v = read(row);
         if (typeof v !== 'number' || Number.isNaN(v)) return false;
-        if (lo !== null && v < lo) return false;
-        if (hi !== null && v > hi) return false;
-        return true;
+        return above(v) && below(v);
       };
     }
     case 'match': {

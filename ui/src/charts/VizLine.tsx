@@ -162,7 +162,7 @@ import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
-import { inForceOn, finiteBound, type InForce } from '../primitives/rangeInForce.js';
+import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
@@ -457,19 +457,6 @@ type XKind = 'band' | 'numbers' | 'dates';
 function xKindOf(band: readonly string[] | undefined, data: readonly LinePoint[]): XKind {
   if (band !== undefined) return 'band';
   return data.some(isNumericPoint) ? 'numbers' : 'dates';
-}
-
-/**
- * Is a position inside the view's own live interval? An OPEN side claims
- * everything on it; a bound that is not this axis's own quantity claims
- * NOTHING — the read door's no-cross-type-coercion law (`../contract/selection.ts`
- * · `intervalPredicate`), asked here so a string interval landed by someone
- * else cannot outline a numeric point it could never keep.
- */
-function inSpan(span: readonly [number | string | null, number | string | null], at: number): boolean {
-  const [lo, hi] = span;
-  if (typeof lo === 'string' || typeof hi === 'string') return false;
-  return (lo === null || at >= lo) && (hi === null || at <= hi);
 }
 
 /**
@@ -832,7 +819,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const outlineOf = useMemo(() => {
     if (band !== undefined) return set.values.length === 0 ? null : (mark: number): number => OUTLINES.indexOf(markClass(allMeans[mark]!.key, set));
     if (ownSpan === null) return null;
-    return (mark: number): number => (inSpan(ownSpan, allMeans[mark]!.at) ? 1 : 0);
+    // the range's own test (`positionTest`, the library's one owner of "is this value in the range"): an open
+    // side claims everything on it, an end left out claims nothing at its value, and a bound that is not this
+    // axis's own quantity claims NOTHING — so a string interval landed by someone else outlines no numeric point
+    const holds = positionTest(ownSpan);
+    return (mark: number): number => (holds(allMeans[mark]!.at) ? 1 : 0);
   }, [band, set, ownSpan, allMeans]);
   // A BAND DRAG IS A RUN OF SLOTS, NOT AN INTERVAL (law 13): the slots whose POINTS the drag crossed
   // (`slotsCovered`, the one owner), named in the BAND's order, landed as the match `VizBar` lands over the

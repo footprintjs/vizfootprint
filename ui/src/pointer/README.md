@@ -139,7 +139,7 @@ made it.
 
 | act | placement |
 |---|---|
-| `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field` |
+| `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field`; an end that leaves its value out (`{ exclusive: v }`) is dragged to its value, and the act lands as recorded |
 | `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`) |
 | `select` of one value of any kind on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`, the cell as text: `true` under `"true"`, `false` under `"false"`, the number `2` and the text `"2"` both under `"2"`), with its `field`. A `value: null` is the act's word for a clear, so it is the chip's press below; a match of `[null]` is the null cell, drawn under `"null"` |
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |

@@ -20,7 +20,7 @@
  * |----------------------------------------------|-------------------------------------------------------------------------|
  * | no selection in the picker                   | the host leaves the field off every row: ordinary charts                |
  * | the picker selects `picked`                  | `1 of 3`, `1 of 2`, `0 of 1`; bins `1 of 2`, `0 of 2`, `1 of 2`         |
- * | the reader then brushes bins 0–4 of the histogram | the bins are pressed AND keep their highlighted parts; the words stay true. The bars, which that brush FILTERS, say `1 of 3`, `0 of 1`, `0 of 1` |
+ * | the reader then brushes bins 0–4 of the histogram | the bins are outlined AND keep their highlighted parts; the words stay true. The bars, which that brush FILTERS, say `1 of 3`, `0 of 1`, `0` (r6, at 4, is the third bin's) |
  * | the picker's selection is cleared            | the field leaves the rows: the markup of the start, to the byte        |
  * | rows declared with column types, or untyped  | the same result                                                         |
  * | a value on an inner edge (r3 at 2, r6 at 4)  | counted in the bin it opens, in the total and in the part alike         |
@@ -172,7 +172,7 @@ describe.each([
     // a highlight dims nothing here and presses nothing: no mark carries a state of its own yet
     expect([...hist.el.querySelectorAll('.vzf-hist-hit')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
 
-    // 3 · the reader brushes bins 0–4 of the histogram ITSELF: pressed, outlined, and still 1 of 2 highlighted
+    // 3 · the reader brushes bins 0–4 of the histogram ITSELF: outlined, and still 1 of 2 highlighted
     const svg = hist.el.querySelector('svg.vzf-chart')!;
     const hits = hist.el.querySelectorAll('.vzf-hist-hit');
     const centre = (i: number): number => 30 + ((2 * i + 1) / 6) * (SIZE.width - 60); // bin i of three, across the plot
@@ -180,15 +180,17 @@ describe.each([
     fireEvent.pointerMove(svg, { clientX: centre(1), pointerId: 1 });
     fireEvent.pointerUp(svg, { clientX: centre(1), pointerId: 1 });
     await paint();
-    expect(store.getState().selections.map((s) => [s.viewId, s.field, s.kind, s.value])).toEqual([['picker', 'cohort', 'point', 'picked'], ['hist', 't', 'interval', [0, 4]]]);
-    expect([...hist.el.querySelectorAll('.vzf-hist-hit')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(store.getState().selections.map((s) => [s.viewId, s.field, s.kind, s.value])).toEqual([['picker', 'cohort', 'point', 'picked'], ['hist', 't', 'interval', [0, { exclusive: 4 }]]]);
+    // outlined, but not pressed: a press on either bin lands that bin alone
+    expect([...hist.el.querySelectorAll('.vzf-hist-hit')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     expect([...hist.el.querySelectorAll('.vzf-histbar')].map((b) => b.getAttribute('class'))).toEqual(['vzf-histbar vzf-selected', 'vzf-histbar vzf-selected', 'vzf-histbar']);
     expect(names(hist.el, '.vzf-hist-hit')).toEqual(['t 0–2 (1 of 2 rows highlighted)', 't 2–4 (0 of 2 rows highlighted)', 't 4–6 (1 of 2 rows highlighted)']);
     expect(labels(hist.el)).toEqual(['1 of 2', '0 of 2', '1 of 2']);
     // that brush reaches the bars as an ordinary FILTER (no link names the pair): r5, at 6, is dropped, so
-    // West's total falls to 1 and its highlighted part to 0 — a filter and a highlight read together
-    expect(labels(bars.el)).toEqual(['1 of 3', '0 of 1', '0 of 1']);
-    expect(names(bars.el, '.vzf-barrect')).toEqual(['select East (1 of 3 highlighted)', 'select West (0 of 1 highlighted)', 'select North (0 of 1 highlighted)']);
+    // West's total falls to 1 and its highlighted part to 0 — a filter and a highlight read together. r6, at 4,
+    // is dropped too: 4 opens the third bin, which counts it, so a brush over the first two leaves it out
+    expect(labels(bars.el)).toEqual(['1 of 3', '0 of 1', '0']);
+    expect(names(bars.el, '.vzf-barrect')).toEqual(['select East (1 of 3 highlighted)', 'select West (0 of 1 highlighted)', 'select North (0)']);
     expect(heights(bars.el, '.vzf-share-part')).toHaveLength(1);
 
     // 4 · both selections are cleared: the host leaves the field off again, and the first markup returns

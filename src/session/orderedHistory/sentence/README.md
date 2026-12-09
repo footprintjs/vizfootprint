@@ -23,7 +23,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | Act | Words |
 |---|---|
 | point select | `category = Formal` |
-| interval (filter) | `price = 100 – 150`, `price = at least 150` |
+| interval (filter) | `price = 100 – 150`, `price = at least 150`, `price = at least 20, less than 30`, `price = more than 150` (one owner, `rangeWords`) |
 | match | `category in {A, B}`, `category not in {A}` |
 | cell | `price 100 – 150 and category = Formal` |
 | neighbourhood | `a and its 2 neighbours (ego, 1 hop)` |
