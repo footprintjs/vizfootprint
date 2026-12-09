@@ -52,6 +52,7 @@ import { selfSelectedInterval } from '../contract/selection.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { edgePos, edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { keyActivates } from '../primitives/pointSelect.js';
@@ -164,7 +165,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // ONE binding for the x channel — the session's when it named one, this chart's
   // own `field` otherwise; label, accessible name and emit all use it.
   const field = boundField(encoding, 'x', props.field ?? 'value');
-  const label = props.label ?? field;
+  // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
+  const title = axisTitleOf(field, columns, props.label);
+  const label = title.text;
 
   // WHICH CURVE THE BIN AXIS IS DRAWN ON. Only x: this chart's y is a COUNT read as a length from a
   // baseline, and on a logarithmic axis a bar four times as long is not four times the value (the
@@ -388,7 +391,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {/* brush */}
         <BrushOverlay brush={brush} y={top} height={plot} />
         {/* the interactive x axis label — the re-encode affordance */}
-        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} />}
+        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never inside the plot or over an axis label. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />

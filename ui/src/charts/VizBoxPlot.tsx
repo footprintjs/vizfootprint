@@ -52,6 +52,7 @@ import type { RenderSelection } from '../contract/types.js';
 import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { togglePointEmission, keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -262,8 +263,11 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // and the emitted category field all use these.
   const xField = boundField(encoding, 'x', props.xField ?? 'category');
   const yField = boundField(encoding, 'y', props.yField ?? 'value');
-  const xLabel = props.xLabel ?? xField;
-  const yLabel = props.yLabel ?? yField;
+  // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
+  const xTitle = axisTitleOf(xField, columns, props.xLabel);
+  const yTitle = axisTitleOf(yField, columns, props.yLabel);
+  const xLabel = xTitle.text;
+  const yLabel = yTitle.text;
 
   const geoms = useMemo(() => toGeoms(data), [data]);
   // NO LOGARITHMIC AXIS AT ALL (protocol 1.6), on either channel — the same answer `VizBar` gives,
@@ -442,8 +446,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
           );
         })}
         {/* the two interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither */}
-        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
-        {axes && <AxisLabel x={14} y={(top + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} />}
+        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {axes && <AxisLabel x={14} y={(top + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: height - PAD.b - top } : {})} />}
         {/* the notes no warning collection holds: one stack in the top margin, never inside the plot */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 4} />
         <desc>{`view ${viewId}: click a box to select ${xLabel}; click it again to clear`}</desc>

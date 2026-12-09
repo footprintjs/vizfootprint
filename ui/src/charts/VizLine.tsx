@@ -155,6 +155,7 @@ import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TI
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -600,8 +601,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // field prop otherwise; label, accessible name, tooltip and emit all use these.
   const dateField = boundField(encoding, 'x', props.dateField ?? 'date');
   const valueField = boundField(encoding, 'y', props.valueField ?? 'value');
-  const xLabel = props.xLabel ?? dateField;
-  const yLabel = props.yLabel ?? valueField;
+  // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
+  const xTitle = axisTitleOf(dateField, columns, props.xLabel);
+  const yTitle = axisTitleOf(valueField, columns, props.yLabel);
+  const xLabel = xTitle.text;
+  const yLabel = yTitle.text;
   const formatDate = props.formatDate ?? dayOf;
 
   // WHICH X THIS CHART DRAWS — a band or a run — read off what it was handed (the frame's band order, or
@@ -1203,8 +1207,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down, above the date-order band and the legend: what a logarithm could
             not place, a zero guide refused in words (never a line clamped to an edge), a mean or position

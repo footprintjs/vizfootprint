@@ -373,6 +373,16 @@ describe('P0 seams — absence on the column facet, bookmark labels, poll guards
     expect(cols.find((c) => c.field === 'n')).toEqual({ field: 'n', type: 'number' });
   });
 
+  it('mapPollState carries a declared label and unit onto the ColumnView verbatim, and leaves off one that is not a string', () => {
+    const raw = {
+      records: [],
+      defaultTable: 'data',
+      columns: { data: [{ field: 'm', type: 'number', label: 'Mass', unit: 'kg' }, { field: 'n', type: 'number', label: 7, unit: null }] },
+    } as unknown as Parameters<typeof mapPollState>[0];
+    const cols = mapPollState(raw).columns['data']!;
+    expect(cols).toEqual([{ field: 'm', type: 'number', label: 'Mass', unit: 'kg' }, { field: 'n', type: 'number' }]);
+  });
+
   it('a bookmark commit is labelled "bookmark", not its wire field', () => {
     const raw = {
       records: [{ id: 'b0', parent: null, viewId: 'bookmark:0', kind: 'point', field: '__bookmark__', value: 'after cleanup', cause: { requestedBy: 'user', computedBy: 'user' } }],

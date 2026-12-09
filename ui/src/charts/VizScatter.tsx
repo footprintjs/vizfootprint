@@ -43,6 +43,7 @@ import type { RenderRow, RenderSelection } from '../contract/types.js';
 import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { BrushBand } from '../primitives/brushAxis.js';
 import { useAxisBrush } from '../primitives/brush.js';
@@ -201,8 +202,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // field prop otherwise; label, accessible name, tooltip and emit all use these.
   const xField = boundField(encoding, 'x', props.xField ?? 'x');
   const yField = boundField(encoding, 'y', props.yField ?? 'y');
-  const xLabel = props.xLabel ?? xField;
-  const yLabel = props.yLabel ?? yField;
+  // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
+  const xTitle = axisTitleOf(xField, columns, props.xLabel);
+  const yTitle = axisTitleOf(yField, columns, props.yLabel);
+  const xLabel = xTitle.text;
+  const yLabel = yTitle.text;
 
   // the self-excluded crossfilter fold — recomputed only when the selection changes
   const keep = useBrightPredicate(selection);
@@ -468,8 +472,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         <BrushBand axis={axis} range={range} crossStart={vertical ? pad.l : pad.t}
           crossSpan={vertical ? width - pad.r - pad.l : height - pad.t - pad.b} />
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down: what a logarithm could not place, a zero guide refused in words
             (never clamped to an edge), a value outside the span its axis was given. Never inside the plot

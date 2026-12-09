@@ -1161,12 +1161,20 @@ function mapLedgerBase(fdr: unknown): Omit<LedgerView, 'cursorTests' | 'honesty'
   };
 }
 function mapColumns(
-  columns: Readonly<Record<string, readonly { field: string; type: string; role?: string; absence?: readonly string[] }[]>> | undefined,
+  columns: Readonly<Record<string, readonly { field: string; type: string; role?: string; absence?: readonly string[]; label?: unknown; unit?: unknown }[]>> | undefined,
 ): Record<string, readonly ColumnView[]> {
   const out: Record<string, readonly ColumnView[]> = {};
   for (const [table, cols] of Object.entries(columns ?? {})) {
-    // The role and the absence declaration ride through untouched: the app must never re-spell either.
-    out[table] = cols.map((c) => ({ field: c.field, type: String(c.type), ...(c.role !== undefined ? { role: String(c.role) } : {}), ...(c.absence !== undefined ? { absence: c.absence } : {}) }));
+    // The role, the absence declaration, the label and the unit ride through untouched: the app must
+    // never re-spell any of them. A label or unit that is not a string is not one, and is left off.
+    out[table] = cols.map((c) => ({
+      field: c.field,
+      type: String(c.type),
+      ...(c.role !== undefined ? { role: String(c.role) } : {}),
+      ...(c.absence !== undefined ? { absence: c.absence } : {}),
+      ...(typeof c.label === 'string' ? { label: c.label } : {}),
+      ...(typeof c.unit === 'string' ? { unit: c.unit } : {}),
+    }));
   }
   return out;
 }

@@ -973,6 +973,22 @@ export function squeezedLength(label: string, room: number): number | undefined 
   return room > 0 && natural > room ? room : undefined;
 }
 
+/** Pixels one axis-title character occupies (`.vzf-axis-label`, the advance `AxisLabel` sizes its box by). */
+export const AXIS_LABEL_CHAR_PX = 7;
+
+/**
+ * Cut `text` to what `width` pixels hold at `charPx` a character: whole when it
+ * fits, otherwise its head and an ellipsis, never fewer than one character. The
+ * one cut every label of a chart takes — a slanted tick's (`../charts/tickFit.ts` · `fitTick`) and an
+ * axis title's (`AxisLabel`'s `room`) — with the whole text kept by the caller
+ * in a `<title>`.
+ */
+export function clipToWidth(text: string, width: number, charPx: number): { readonly text: string; readonly clipped: boolean } {
+  const max = Math.max(1, Math.floor(width / charPx));
+  if (text.length <= max) return { text, clipped: false };
+  return { text: `${text.slice(0, Math.max(1, max - 1))}…`, clipped: true };
+}
+
 /** The share of its own span a chart leaves empty at each end of an axis it sizes itself. */
 export const EXTENT_ROOM = 0.05;
 
