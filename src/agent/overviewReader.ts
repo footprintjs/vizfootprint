@@ -79,8 +79,8 @@ class OverviewMemo {
 
   fork(): OverviewMemo {
     const next = new OverviewMemo(this.exact, this.selectionActors);
+    // only an exact reader forks, and only an ordinary one keeps answers without the counts: `uncounted` is empty here
     for (const [key, bytes] of this.entries) next.entries.set(key, bytes);
-    for (const key of this.uncounted) next.uncounted.add(key);
     return next;
   }
 
