@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
 import { buildDashboard, layerAddress, type DashboardDef } from '../def/index.js';
 import type { RelationEdge } from '../def/types.js';
+import type { PositionRows } from './positionRows.js';
 import { readMomentRows, type MomentRowsReads } from './momentRows.js';
 import { SAVED_ROWS_LIMIT } from './savedRows.js';
 import type { InteractionSession, ViewQuery, ViewQueryResult } from './index.js';
@@ -153,6 +154,7 @@ function reads(over: Partial<MomentRowsReads> & { readonly answer?: (q: ViewQuer
     relations: () => [{ from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' }, kind: 'many-to-one' } as RelationEdge],
     places: () => [{ address: 'shelves', table: 'books' }],
     window: async (q) => answer?.(q) ?? (q.viewId === null ? win(['r0']) : win([], { count: 1 })),
+    standingAt: () => ({}),
     ...rest,
   };
 }
@@ -168,6 +170,22 @@ describe('rowsAt — what a step refuses rather than light rows it cannot vouch 
     ['too-many', reads({ places: () => [{ address: 'ledger~loans', table: 'loans' }], answer: (q) => (q.table === 'loans' ? win(['l0'], { count: SAVED_ROWS_LIMIT + 1 }) : undefined) }), `the selection in force at this step holds ${String(SAVED_ROWS_LIMIT + 1)} rows on table "loans", more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — go to that step to see them`],
   ] as const)('%s', async (reason, port, rejected) => {
     expect(await readMomentRows('s4', port)).toEqual({ ok: false, commitId: 's4', reason, rejected });
+  });
+
+  it.each([
+    ['data-replaced', 'the rows of "loans" were replaced since this step, so the rows it picked are not known'],
+    ['version-unknown', 'this step names no data version for "loans", so the rows it picked are not known'],
+    ['version-incomparable', 'the data version this step names for "loans" cannot be compared with today\'s, so the rows it picked are not known'],
+  ] as const)('a table whose rows then are not known now (%s): refused, on whichever table the read reaches', async (reason, rejected) => {
+    const port = reads({ places: () => [{ address: 'ledger~loans', table: 'loans' }], standingAt: (_, table): PositionRows => (table === 'loans' ? { reason } : {}) });
+    expect(await readMomentRows('s4', port)).toEqual({ ok: false, commitId: 's4', reason, rejected });
+  });
+
+  it('each window is asked where its table stood at the commit', async () => {
+    const asked: [string | null | undefined, unknown][] = [];
+    const port = reads({ standingAt: (commit, table) => (commit === 's4' && table === 'books' ? { extent: 8 } : {}) });
+    await readMomentRows('s4', { ...port, window: async (q, also, stood) => (asked.push([q.viewId, stood]), port.window(q, also, stood)) });
+    expect(asked).toEqual([[null, { extent: 8 }], ['shelves', { extent: 8 }]]);
   });
 
   it('a window that could not judge is said, as the saved read says it', async () => {

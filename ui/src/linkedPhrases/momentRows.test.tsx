@@ -9,6 +9,7 @@
  * | a bookmark | read at the commit the source's bookmarks name; a bookmark the source does not hold is refused `not-held`, in words |
  * | a source that lists no bookmarks | a bookmark is refused `not-read`, in words — never left reading |
  * | a commit and a bookmark naming it | one read |
+ * | a bookmark made, moved or forgotten at one `when` | looked up again on the next ask: the new commit's rows, or `not-held` |
  * | `when` changes | earlier answers dropped at once, each step asked again when a phrase asks; a late answer from the earlier `when` never read |
  * | a source that throws (an Error, or anything) | a refusal in its words (`engine`) |
  * | unmount before the answer | nothing set after |
@@ -65,6 +66,25 @@ describe('useMomentRows', () => {
     await settle();
     expect(JSON.parse(held.container.textContent!)).toEqual([{ ok: false, bookmarkId: 'b9', reason: 'not-held', rejected: 'no bookmark "b9" is held' }]);
     expect(JSON.parse(none.container.textContent!)).toEqual([{ ok: false, bookmarkId: 'b1', reason: 'not-read', rejected: 'this page reads no bookmarks, so the step bookmark "b1" names is not known' }]);
+  });
+
+  it('a bookmark made, moved or forgotten without a new `when`: the next ask reads the list as it is now', async () => {
+    let marks: { id: string; commitId: string }[] = [];
+    const s = source({ bookmarks: () => marks });
+    const view = render(<Probe source={s} when={1} read={[{ bookmark: 'b2' }]} />);
+    await settle();
+    expect(JSON.parse(view.container.textContent!)).toEqual([{ ok: false, bookmarkId: 'b2', reason: 'not-held', rejected: 'no bookmark "b2" is held' }]);
+    marks = [{ id: 'b2', commitId: 's3' }]; // made (or restored) after the first ask
+    view.rerender(<Probe source={s} when={1} read={[{ bookmark: 'b2' }]} />);
+    await settle();
+    expect(JSON.parse(view.container.textContent!)).toEqual([answer('s3', ['s3-row'])]);
+    marks = [{ id: 'b2', commitId: 's4' }]; // the same name, now at another commit
+    view.rerender(<Probe source={s} when={1} read={[{ bookmark: 'b2' }]} />);
+    await settle();
+    expect(JSON.parse(view.container.textContent!)).toEqual([answer('s4', ['s4-row'])]);
+    marks = []; // forgotten
+    view.rerender(<Probe source={s} when={1} read={[{ bookmark: 'b2' }]} />);
+    expect(JSON.parse(view.container.textContent!)).toEqual([{ ok: false, bookmarkId: 'b2', reason: 'not-held', rejected: 'no bookmark "b2" is held' }]);
   });
 
   it('a new `when` drops the earlier answers at once and asks again; a late answer from the earlier one is never read', async () => {

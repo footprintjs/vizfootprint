@@ -22,6 +22,7 @@ import type { MomentRowsResult, SavedRowsResult } from 'vizfootprint/session';
 import type { MomentRows } from './momentRows.js';
 import type { HoverState } from '../charts/hover/index.js';
 import { litRefs } from './litRefs.js';
+import type { CitedTarget } from './citedLinkProps.js';
 
 interface Ref {
   readonly span: readonly [number, number];
@@ -136,7 +137,8 @@ describe('litRefs, against the set-arithmetic oracle', () => {
 
   it('a ref that cites nothing is never lit, and asks no reader', () => {
     const asked: string[] = [];
-    const lit = litRefs([{ span: [0, 4] as const }], {
+    const nothing: CitedTarget = {};
+    const lit = litRefs([nothing], {
       hover: { table: 'books', ids: ['1'] },
       rowsOf: (id) => (asked.push(id), ANSWERS[id]),
       momentRowsOf: (ref) => (asked.push(ref.commit ?? ref.bookmark ?? '?'), momentRowsOf(ref)),

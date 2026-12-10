@@ -116,8 +116,13 @@ export interface SavedRowsPlace {
   readonly label?: string;
 }
 
+/** Where one table's rows are read: at this extent of it (absent: every row that has landed). */
+export interface RowsStanding {
+  readonly extent?: number;
+}
+
 /** What the rows read asks of the session — every answer one the session already gives its other reads. */
-export interface RowsReads {
+export interface RowsReads<R extends string = never> {
   /** The dashboard's default table. */
   readonly table: string;
   readonly holdsView: (viewId: string) => boolean;
@@ -131,8 +136,18 @@ export interface RowsReads {
   readonly relations: () => readonly RelationEdge[];
   /** Every address that draws rows. */
   readonly places: () => readonly SavedRowsPlace[];
-  /** The session's one window read, with these clauses ANDed on. */
-  readonly window: (query: ViewQuery, also: readonly PredicateClause[]) => Promise<ViewQueryResult>;
+  /**
+   * The session's one window read, with these clauses ANDed on. `stood`, for a moment's read: the rows its commit
+   * stood on — a read for nobody (`viewId: null`, the rows picked) is read at that extent, and a view's own window at
+   * the rows both then and now; absent, at the cursor.
+   */
+  readonly window: (query: ViewQuery, also: readonly PredicateClause[], stood?: RowsStanding) => Promise<ViewQueryResult>;
+  /**
+   * WHERE THE ROWS STOOD, for a moment: per table, the extent its commit read (`./positionRows.ts`), or why the rows
+   * of that table then cannot be known now — refused, never answered with today's rows. Absent: the rows are today's
+   * at the cursor, as a saved selection's are.
+   */
+  readonly standing?: (table: string) => RowsStanding | RowsRefused<R>;
 }
 
 /** What the saved-selection read asks of the session: the rows read's answers, and the store. */
@@ -170,8 +185,8 @@ function countBy(rows: readonly Row[], column: string): Map<unknown, number> {
 /** The rows a picture picks, as every reader of it answers them — without the picture's own name, which its reader adds. */
 export type RowsPicked = Omit<Extract<SavedRowsResult, { ok: true }>, 'ok' | 'savedId' | 'name'>;
 /** A rows read refused: its code and its sentence. */
-export interface RowsRefused {
-  readonly refused: RowsRefusal;
+export interface RowsRefused<R extends string = never> {
+  readonly refused: RowsRefusal | R;
   readonly rejected: string;
 }
 type Window = Extract<ViewQueryResult, { ok: true }>;
@@ -194,8 +209,8 @@ export async function readSavedRows(savedId: string, reads: SavedRowsReads): Pro
  * are both asked through it, so they share every refusal, the limit, the
  * per-view counts, the relations and `notJudged`.
  */
-export async function readRows(conditions: readonly RowsCondition[], words: RowsWords, reads: RowsReads): Promise<RowsPicked | RowsRefused> {
-  const refuse = (refused: RowsRefusal, rejected: string): RowsRefused => ({ refused, rejected });
+export async function readRows<R extends string = never>(conditions: readonly RowsCondition[], words: RowsWords, reads: RowsReads<R>): Promise<RowsPicked | RowsRefused<R>> {
+  const refuse = (refused: RowsRefusal, rejected: string): RowsRefused<R> => ({ refused, rejected });
   const { table } = reads;
   const clauses: PredicateClause[] = [];
   for (const c of conditions) {
@@ -213,27 +228,29 @@ export async function readRows(conditions: readonly RowsCondition[], words: Rows
     if (missing !== undefined) return refuse('column', `table "${table}" no longer has the column "${missing}"`);
   }
   const unjudged = new Map<string, NotJudged>();
-  /** One window, its refusal in the read's words, and what it could not judge kept. */
-  const read = async (query: ViewQuery, also: readonly PredicateClause[]): Promise<Window | RowsRefused> => {
-    const w = await reads.window(query, also);
+  /** One window over `on`, where its rows stood, its refusal in the read's words, and what it could not judge kept. */
+  const read = async (query: ViewQuery, also: readonly PredicateClause[], on: string): Promise<Window | RowsRefused<R>> => {
+    const stood = reads.standing?.(on);
+    if (stood !== undefined && 'refused' in stood) return stood;
+    const w = await reads.window(query, also, stood);
     if (!w.ok) return refuse(w.reason === 'version-moved' ? 'version-moved' : 'engine', w.rejected);
     for (const n of w.notJudged ?? []) unjudged.set(`${n.table}\u001f${n.reason}`, n);
     return w;
   };
-  const tooMany = (count: number, on: string): RowsRefused =>
+  const tooMany = (count: number, on: string): RowsRefused<R> =>
     refuse('too-many', `${words.subject} holds ${String(count)} rows${on === table ? '' : ` on table "${on}"`}, more than the ${String(SAVED_ROWS_LIMIT)} a pointer lights — ${words.see}`);
 
   const relations = reads.relations();
   const joining = (other: string): readonly RelationEdge[] => relations.filter((r) => (r.from.table === table && r.to.table === other) || (r.to.table === table && r.from.table === other));
   // the held rows carry the near column of every relation they may travel, read in the same window
   const near = [...new Set(relations.flatMap((r) => (r.from.table === table ? [r.from.column] : r.to.table === table ? [r.to.column] : [])))];
-  const held = await read({ table, viewId: null, columns: near, limit: SAVED_ROWS_LIMIT }, clauses);
+  const held = await read({ table, viewId: null, columns: near, limit: SAVED_ROWS_LIMIT }, clauses, table);
   if ('refused' in held) return held;
   if (held.count > SAVED_ROWS_LIMIT) return tooMany(held.count, table);
 
   const related: SavedRowsRelated[] = [];
   const here = new Set(reads.tablesHere());
-  const reachOf = async (other: string): Promise<Reach | RowsRefused> => {
+  const reachOf = async (other: string): Promise<Reach | RowsRefused<R>> => {
     if (other === table) return { clauses, held: held.rowIds.length, partly: new Set() };
     if (!here.has(other)) return { none: 'not-here' };
     const joins = joining(other);
@@ -243,12 +260,12 @@ export async function readRows(conditions: readonly RowsCondition[], words: Rows
     const via = r.from.table === table ? { near: r.from.column, far: r.to.column } : { near: r.to.column, far: r.from.column };
     const values = [...new Set(held.rows.map((row) => cellOf(row, via.near)))];
     const match: MatchClause = { kind: 'match', field: via.far, values };
-    const carried = await read({ table: other, viewId: null, columns: [via.far], limit: SAVED_ROWS_LIMIT }, [match]);
+    const carried = await read({ table: other, viewId: null, columns: [via.far], limit: SAVED_ROWS_LIMIT }, [match], other);
     if ('refused' in carried) return carried;
     if (carried.count > SAVED_ROWS_LIMIT) return tooMany(carried.count, other);
     // COVERAGE: a row here stands for every source row sharing its value. It is wholly in the picture only when the
     // picture holds every one of them — an aggregate's group of which it holds some is only partly in it.
-    const sharing = await read({ table, viewId: null, columns: [via.near], limit: SAVED_ROWS_LIMIT }, [{ kind: 'match', field: via.near, values }]);
+    const sharing = await read({ table, viewId: null, columns: [via.near], limit: SAVED_ROWS_LIMIT }, [{ kind: 'match', field: via.near, values }], table);
     if ('refused' in sharing) return sharing;
     if (sharing.count > SAVED_ROWS_LIMIT) {
       return refuse('too-many', `${words.subject} shares its "${via.near}" values with ${String(sharing.count)} rows of "${table}", more than the ${String(SAVED_ROWS_LIMIT)} read to tell which rows of "${other}" it fills — ${words.see}`);
@@ -278,7 +295,7 @@ export async function readRows(conditions: readonly RowsCondition[], words: Rows
     }
     // what THIS view draws: its own window — the clauses that reach it, its own left off — with the picture's ANDed on;
     // its rows are listed only when some rows of its table are partly in it, to count those it draws
-    const drawn = await read({ viewId: place.address, columns: [], limit: reach.partly.size > 0 ? SAVED_ROWS_LIMIT : 0 }, reach.clauses);
+    const drawn = await read({ viewId: place.address, columns: [], limit: reach.partly.size > 0 ? SAVED_ROWS_LIMIT : 0 }, reach.clauses, place.table);
     if ('refused' in drawn) return drawn;
     const partly = drawn.rowIds.filter((id) => reach.partly.has(id)).length;
     views.push({ ...named, reach: 'rows', held: reach.held, drawn: drawn.count, ...(partly > 0 ? { partly } : {}) });

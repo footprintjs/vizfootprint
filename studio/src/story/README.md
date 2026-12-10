@@ -140,8 +140,8 @@ Each cited phrase is the control its ref is, the same as in the strip (`cite.tsx
   with a tooltip saying why;
 - a phrase citing a **commit or a bookmark** the story landed is a click-to-seek button
   (`data-vzf-seek`): it moves the stage to that moment and takes the narrative with it; linked, pointing
-  at it or focusing it lights the rows the selection in force at that step picks (`rowsAt`, read over
-  today's rows), and the charts pointing at any of them mark it. A step with nothing selected lights
+  at it or focusing it lights the rows the selection in force at that step picked (`rowsAt`, as the rows
+  stood at that step), and the charts pointing at any of them mark it. A step with nothing selected lights
   nothing and its tooltip says so. The press stays a seek: it never pins;
 - a phrase whose ref the story **dropped** is a broken link: the author's words with the `storyDroppedNote` sentence drawn beside them (`data-vzf-link="broken"`), never a control.
 

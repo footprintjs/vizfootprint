@@ -12,10 +12,15 @@
  * WHEN TO ASK: a step is asked the first time a drawn phrase asks for it, once
  * per commit for each `when` the host says (the key the saved rows are asked
  * at: `savedRowsWhen`) — never per pointer move, and a host lists nothing: the
- * words that cite a step are what ask for it. The per-view words read today's
- * windows, which move with the cursor and the live selections, so an answer is
+ * words that cite a step are what ask for it. The per-view words read the
+ * windows at the cursor, which move with it and the live selections, so an answer is
  * kept only for the source and `when` it was read at. Answers from an earlier
  * `when` are never read.
+ *
+ * A BOOKMARK IS LOOKED UP EACH TIME. Which commit a bookmark names is read from
+ * the source's list on every ask, never kept: a bookmark made, restored or
+ * forgotten moves no `when`, so a kept lookup would go on saying what the list
+ * no longer says. Only the commit's rows are kept, by commit.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { MomentRowsResult } from 'vizfootprint/session';
@@ -29,12 +34,11 @@ import type { SavedRowsSource } from './savedRows.js';
  */
 export type MomentRows = MomentRowsResult | { readonly ok: false; readonly bookmarkId: string; readonly reason: 'not-held' | 'not-read'; readonly rejected: string };
 
-/** One round of asks: for one source at one `when`, the commits asked so far and the commit each bookmark names. */
+/** One round of asks: for one source at one `when`, the commits asked so far. */
 interface Round {
   readonly source: SavedRowsSource;
   readonly when: unknown;
   readonly asked: Set<string>;
-  readonly marks: Map<string, string | null>;
 }
 
 /** The answers held: the session's, by commit, for one source at one `when`. */
@@ -68,7 +72,7 @@ export function useMomentRows(source: SavedRowsSource | undefined, when: unknown
   const current = (): Round => {
     const r = round.current;
     if (r !== null && r.source === source && r.when === when) return r;
-    return (round.current = { source, when, asked: new Set(), marks: new Map() });
+    return (round.current = { source, when, asked: new Set() });
   };
   // an answer is only ever read for the source and `when` it was asked at
   const held = answers.source === source && answers.when === when ? answers.rows : undefined;
@@ -91,9 +95,7 @@ export function useMomentRows(source: SavedRowsSource | undefined, when: unknown
     if (ref.commit !== undefined) return read(ref.commit);
     const id = ref.bookmark!;
     if (source.bookmarks === undefined) return { ok: false, bookmarkId: id, reason: 'not-read', rejected: `this page reads no bookmarks, so the step bookmark "${id}" names is not known` };
-    const marks = current().marks;
-    if (!marks.has(id)) marks.set(id, source.bookmarks().find((b) => b.id === id)?.commitId ?? null);
-    const commit = marks.get(id) as string | null;
-    return commit === null ? { ok: false, bookmarkId: id, reason: 'not-held', rejected: `no bookmark "${id}" is held` } : read(commit);
+    const commit = source.bookmarks().find((b) => b.id === id)?.commitId;
+    return commit === undefined ? { ok: false, bookmarkId: id, reason: 'not-held', rejected: `no bookmark "${id}" is held` } : read(commit);
   };
 }

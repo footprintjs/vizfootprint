@@ -199,7 +199,7 @@ function handPort(fault: 'walk' | 'column-gone' | 'version-moved'): SavedRowsSou
   const saved = { id: 'p1', name: 'the picture', by: 'user', at: '2026-01-01T00:00:00Z', conditions: conditions.map(({ viewId, clause }) => (clause.kind === 'neighbourhood' ? { viewId, kind: 'neighbourhood', field: 'a ↔ b', fields: ['a', 'b'], value: { seed: 'x', derivation: 'ego', hops: 1, ids: ['x'] } } : { viewId, kind: 'point', field: clause.field, value: clause.value })) } as const;
   return {
     savedRows: (id): Promise<SavedRowsResult> => readSavedRows(id, { ...reads, saved: (asked) => (asked === 'p1' ? (saved as never) : undefined) }),
-    rowsAt: (commitId): Promise<MomentRowsResult> => readMomentRows(commitId, { ...reads, selectionsAt: (asked) => (asked === 's1' ? conditions : undefined) }),
+    rowsAt: (commitId): Promise<MomentRowsResult> => readMomentRows(commitId, { ...reads, selectionsAt: (asked) => (asked === 's1' ? conditions : undefined), standingAt: () => ({}) }),
     bookmarks: () => [{ id: 'b1', commitId: 's1' }],
   };
 }
