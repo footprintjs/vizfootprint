@@ -71,7 +71,7 @@ export const said = {
   declinedWithNoPlace: (): string => 'Declined: the act was not performed, and nothing landed.',
   notAnswered: (why: NoAnswer, target?: PointerTarget): string => `No yes or no came ${target !== undefined ? `for the act on ${targetWords(target)}` : 'for the act'}: ${NO_ANSWER[why]}. Nothing landed.`,
   cannotTellMoved: (target: PointerTarget): string => `${targetWords(target)} was highlighted, not pressed: the port hands no stale check, so it cannot tell whether the session moved since the call was prepared.`,
-  sessionNotChecked: (): string => 'The port hands no stale check, so whether the session moved since the call was prepared was not checked before the act was drawn.',
+  sessionNotChecked: (): string => 'The port hands no stale check, so whether the session moved since the call was prepared was not checked before the act landed.',
   yesRecordedNowhere: (): string => 'The yes is recorded nowhere: the port has no place for it (the call lands no commit, or its session has no door for one), so the call landed with no approval.',
 };
 
@@ -91,6 +91,7 @@ export const ASKED_DETAIL = {
   declinedNowhere: 'The call was declined, and the port has no place to record a no (it hands no `decline`, the call lands no commit, or its session has no door for one): nothing was changed, and the no was recorded nowhere.',
   sessionMoved: 'The session moved on after the call was prepared, so the approved act was not performed: nothing was changed, and the yes was recorded nowhere.',
   wrappedElsewhere: 'This call was handed out by another `onScreen`, whose pointer shows it and lands it: this one asks a person before a call lands, and cannot add its question to a call another pointer plays. Nothing was done; hand it the call as the port prepared it, or the tool name.',
+  askedTwice: 'This call already has an ask: the port this `onScreen` wraps asks a person before it lands. One call can have one ask, so nobody was asked and nothing was done: give `ask` to one `onScreen` only.',
   oneSource: 'This call is landed with the answer of the person it asks (`ask`), and that answer is its approval: an approval stated at `land` as well is refused. Nothing was done; land it with no approval.',
 } as const;
 

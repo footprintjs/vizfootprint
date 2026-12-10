@@ -298,8 +298,11 @@ one with `ask` refuses it (`status: 'refused'`, `PAYLOAD_INVALID`, in words),
 because it cannot add its question to a call another pointer plays. A call
 this `onScreen`'s own port prepares (by tool name, or through `call`) is
 wrapped as any other, even when that port is another `onScreen`: an asking
-`onScreen` over another asks for every call. Anything else is read as a tool
-name, as before. Hand it before you land it yourself.
+`onScreen` over one with no `ask` asks for every call. One call can have one
+ask: an `onScreen` with `ask` refuses, in words and before anyone is asked, a
+call whose inner port already asks (another asking `onScreen`, at any depth,
+with or without layers with no `ask` between). Give `ask` to one `onScreen`
+only. Anything else is read as a tool name, as before. Hand it before you land it yourself.
 
 ### A person's yes or no: `ask`
 
@@ -341,7 +344,7 @@ meanwhile: a later call waits, as it waits for a play.
 |---|---|---|---|
 | `{ approval: { by, approver? } }` | the press, after the answer | at the press, with that approval on every commit | the tool's result plus `shown` |
 | …and the port's `stale()` says the session moved (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
-| …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }`; a play that ends another way (moved or not seen on the page) keeps its end, and its `says` adds that the session was not checked, with the same `reason` |
+| …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }`; a play that ends another way (moved or not seen on the page), and an act with no place, keep their end, and their `says` adds that the session was not checked: with the same `reason`, unless the act had no place, whose reason stays |
 | …on a call the port has no place for a yes on (`NOTHING_TO_APPROVE`: it lands no commit, or its session has no door) | as its act is | yes, with no approval | `shown.says` adds that the yes is recorded nowhere |
 | `{ decline: { by, approver?, reason? } }` | no press: `Declined: …` at the place | NO | the port's `DECLINED` plus `shown: { status: 'declined' }` |
 | …on a port with no `decline`, or a call with no place for a no | the same | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'declined' }`, a `detail` that says the no was recorded nowhere |

@@ -128,11 +128,16 @@ const REVEAL_WITHIN = 5000;
  * a call another pointer plays).
  */
 const WRAPPED = new WeakSet<object>();
+/** Every prepared call that has an ask: one an `onScreen` with `ask` handed out, or one an `onScreen` wrapped over such a call. */
+const ASKING = new WeakSet<object>();
 
 /** An approval stated at `land` beside `ask`: one source of the yes. */
 const ONE_SOURCE: VizHeldRefusal = Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.oneSource });
 
 /** A held call another `onScreen` wrapped, handed to one with `ask`: refused, nothing done. */
+/** A call whose inner port already asks, reaching an `onScreen` with `ask`: refused before anyone is asked. */
+const ASKED_TWICE: VizPrepared = Object.freeze({ status: 'refused', result: Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.askedTwice }) });
+
 const WRAPPED_ELSEWHERE: VizPrepared = Object.freeze({ status: 'refused', result: Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.wrappedElsewhere }) });
 
 /** Whether `first` is a call the host already prepared (a `ready` or a `refused` one), not a tool name. */
@@ -336,13 +341,16 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       return ready.land();
     };
     const told = (says: string): string => (nowhere ? `${says} ${said.yesRecordedNowhere()}` : says);
+    const stale = ready.stale;
     if (placement === undefined) {
       const shown = shownWithNoPlace(noPlace!);
       const answer = await land();
-      return { ...answer, shown: { ...shown, says: told(shown.says) } };
+      // with no `stale`, a yes with no place says the session was not checked too; the reason it had no place stays
+      const unchecked = stale === undefined ? { ...(shown.reason === undefined ? { reason: 'cannot-tell-moved' as const } : {}), says: `${shown.says} ${said.sessionNotChecked()}` } : {};
+      const ended = { ...shown, ...unchecked };
+      return { ...answer, shown: { ...ended, says: told(ended.says) } };
     }
     const { target } = placement;
-    const stale = ready.stale;
     const played = await pointer.play(stale !== undefined ? placement : { ...placement, gesture: 'point' }, land, {
       ...(signal !== undefined ? { signal } : {}),
       landOn,
@@ -480,6 +488,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       const prepared = isHeld(first) ? first : await port.prepare(first, args, context);
       // a refusal (or a status this version does not know) is handed on as it is
       if (prepared.status !== 'ready') return prepared;
+      // one call has one ask: a call whose inner port already asks is refused before anyone is asked
+      if (ask !== undefined && ASKING.has(prepared)) return ASKED_TWICE;
       const asks = isAsked(prepared, prepared.act, prepared.shows);
       /** The one land this call was shown for: its answer, the approval it carried, and whether its play reached the port's own `land`. */
       let kept: { answer: Promise<VizToolResult>; readonly approval: StatedApproval; reached: boolean } | undefined;
@@ -519,12 +529,14 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       });
       mine.add(wrapped);
       WRAPPED.add(wrapped);
+      if (ask !== undefined || ASKING.has(prepared)) ASKING.add(wrapped);
       return wrapped;
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order
     call(name: string, args?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {
       return inTurn(async () => {
         const prepared = await port.prepare(name, args, context);
+        if (prepared.status === 'ready' && ask !== undefined && ASKING.has(prepared)) return (ASKED_TWICE as Extract<VizPrepared, { status: 'refused' }>).result;
         if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows);
         if (prepared.status === 'refused') return prepared.result;
         // a status this version does not know is not landed

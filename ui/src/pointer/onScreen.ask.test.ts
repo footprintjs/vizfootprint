@@ -540,6 +540,24 @@ describe('S3 — no press for an act that will not land', () => {
     expect(result['shown']).toEqual({ status: 'moved', says: said.moved(PICK_AT.target) });
   });
 
+  it('S8 — with no stale, a yes on an act with no place says the session was not checked; the reason it had no place stays', async () => {
+    const r = rig({ doors: { stale: false } });
+    const result = await r.port.call('viz.dispatch', NOTE);
+    const none = placementOf(NOTE as never, views) as { readonly words: string };
+    expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', reason: 'no-place-known', says: `${none.words} ${said.sessionNotChecked()}` } });
+    expect(commits(r.session).at(-1)).toMatchObject({ approval: { by: 'user' } });
+  });
+
+  it('S8 — with no stale, a yes on a call that shows nothing says so, with the reason cannot-tell-moved; and one with no place for the yes says both', async () => {
+    const log: string[] = [];
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
+    const staleless = (port: Port): Port => ({ ...port, prepare: async (...given: Parameters<Port['prepare']>) => { const { stale: _stale, ...rest } = (await port.prepare(...given)) as VizPrepared & { stale?: unknown }; return rest as VizPrepared; } }) as Port;
+    const yes = await onScreen(staleless(handPort(log, [], { tool: 'declare', approvable: true })), { pointer, views, ask: async () => YES }).call('viz.declare');
+    expect(yes).toEqual({ ok: true, shown: { status: 'no-place', reason: 'cannot-tell-moved', says: `${said.nothingShown()} ${said.sessionNotChecked()}` } });
+    const nowhere = await onScreen(staleless(handPort(log, [], { tool: 'declare', approvable: true, nothing: true })), { pointer, views, ask: async () => YES }).call('viz.declare');
+    expect(nowhere['shown']).toEqual({ status: 'no-place', reason: 'cannot-tell-moved', says: `${said.nothingShown()} ${said.sessionNotChecked()} ${said.yesRecordedNowhere()}` });
+  });
+
   it('a yes whose play ends outside landOn does not land', async () => {
     const r = rig({ landOn: ['pressed'] });
     const result = await r.port.call('viz.dispatch', PICK);
@@ -763,6 +781,55 @@ describe('S1 — a call the host already prepared', () => {
     expect(await yes.call('viz.dispatch', PICK)).toMatchObject({ ok: true });
     expect(commits(r.session)).toHaveLength(1);
     expect(commits(r.session).at(-1)).toMatchObject({ approval: YES.approval });
+  });
+
+  it.each(['prepare', 'call'] as const)('an asking onScreen over an asking one, two and three deep, through %s: refused in words before anyone is asked, nothing lands', async (door) => {
+    const r = rig();
+    const asked: string[] = [];
+    const asking = (inner: Port, name: string): OnScreenPort => onScreen(inner, { pointer: r.pointer, views, ask: async () => (asked.push(name), YES) });
+    const two = asking(r.port, 'second');
+    const three = asking(two, 'third');
+    for (const outer of [two, three]) {
+      if (door === 'prepare') expect(await outer.prepare('viz.dispatch', PICK)).toEqual({ status: 'refused', result: { ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.askedTwice } });
+      else expect(await outer.call('viz.dispatch', PICK)).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.askedTwice });
+    }
+    expect(r.asked).toHaveLength(0);
+    expect(asked).toEqual([]);
+    expect(commits(r.session)).toHaveLength(0);
+    // the inner one alone still asks and lands
+    expect(await r.port.call('viz.dispatch', PICK)).toMatchObject({ ok: true });
+  });
+
+  it.each(['prepare', 'call'] as const)('an ask inside a layer with no ask still counts: asking over no-ask over asking is refused through %s', async (door) => {
+    const r = rig();
+    const between = onScreen(r.port, { pointer: r.pointer, views });
+    const outer = onScreen(between, { pointer: r.pointer, views, ask: async () => YES });
+    const refused = door === 'prepare' ? ((await outer.prepare('viz.dispatch', PICK)) as { result: unknown }).result : await outer.call('viz.dispatch', PICK);
+    expect(refused).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.askedTwice });
+    expect(r.asked).toHaveLength(0);
+  });
+
+  it.each(['prepare', 'call'] as const)('one asking layer with no-ask layers anywhere asks once and lands, through %s', async (door) => {
+    const land = async (port: OnScreenPort): Promise<VizToolResult> => {
+      if (door === 'call') return port.call('viz.dispatch', PICK);
+      const prepared = await port.prepare('viz.dispatch', PICK);
+      if (prepared.status !== 'ready') throw new Error('expected ready');
+      return prepared.land();
+    };
+    // the ask at the bottom, with no-ask layers over it
+    const low = rig();
+    const plainOver = onScreen(onScreen(low.port, { pointer: low.pointer, views }), { pointer: low.pointer, views });
+    expect(await land(plainOver)).toMatchObject({ ok: true });
+    expect(low.asked).toHaveLength(1);
+    expect(commits(low.session).at(-1)).toMatchObject({ approval: YES.approval });
+    // the ask on top, over no-ask layers
+    const high = rig();
+    const asked: OnScreenAsking[] = [];
+    const plainUnder = onScreen(onScreen(high.inner, { pointer: high.pointer, views }), { pointer: high.pointer, views });
+    const top = onScreen(plainUnder, { pointer: high.pointer, views, ask: async (asking) => (asked.push(asking), YES) });
+    expect(await land(top)).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(1);
+    expect(commits(high.session).at(-1)).toMatchObject({ approval: YES.approval });
   });
 
   it('a call this onScreen handed out, held and handed back to it, is that same call', async () => {
