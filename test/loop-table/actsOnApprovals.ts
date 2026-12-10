@@ -59,7 +59,8 @@ async function answerOnScreen(world: World, answer: OnScreenAnswer): Promise<Ask
   if (shown.status !== 'ready') throw new Error('the call was refused before it could be held');
   const result = await shown.land();
   await world.store.refresh();
-  return { pointer, landedBeforeAnswer: commitsAtAsk.some((count) => count !== commitsBefore), landed: world.session.commits('anywhere').length - commitsBefore, result };
+  const landed = world.session.commits('anywhere').slice(commitsBefore);
+  return { pointer, landedBeforeAnswer: commitsAtAsk.some((count) => count !== commitsBefore), landed: landed.length, approvals: landed.map((commit) => commit.approval), answer, result };
 }
 
 export const APPROVAL_ACTS: Readonly<Record<string, Performance>> = {

@@ -591,6 +591,10 @@ export interface AskedOnScreen {
   readonly landedBeforeAnswer: boolean;
   /** Commits the call landed. */
   readonly landed: number;
+  /** The approval each commit the call landed carries, in order (`undefined` for none). */
+  readonly approvals: readonly unknown[];
+  /** The person's answer the row gives on the screen. */
+  readonly answer: { readonly approval: { readonly by: string; readonly approver?: string } } | { readonly decline: unknown };
   /** What the call answered. */
   readonly result: Readonly<Record<string, unknown>>;
 }
@@ -611,5 +615,10 @@ export function judgeAsked(asked: AskedOnScreen, before: Screen, person: Screen)
     return { is: 'yes', evidence: `${opening}; then no press, the pointer says it was declined, nothing lands, and ${parts}` };
   }
   if (!after.includes('press') || asked.landed === 0 || changed.length === 0) return { is: 'no', evidence: `after the yes: ${after.includes('press') ? 'a press' : 'no press'}, ${String(asked.landed)} commits, and ${parts}` };
-  return { is: 'yes', evidence: `${opening}; then the press, ${String(asked.landed)} commit, and ${parts}` };
+  // the row's claim: the commit carries the person's own yes, by `user`, under the approver the row names
+  const given = 'approval' in asked.answer ? asked.answer.approval : undefined;
+  const theirs = given !== undefined && given.by === 'user' ? JSON.stringify(given) : undefined;
+  const carried = asked.approvals.map((approval) => JSON.stringify(approval) ?? 'none');
+  if (theirs === undefined || carried.some((one) => one !== theirs)) return { is: 'no', evidence: `the commits landed do not carry the person's yes${theirs !== undefined ? ` ${theirs}` : ''}: they carry ${carried.join(', ')}` };
+  return { is: 'yes', evidence: `${opening}; then the press, ${String(asked.landed)} commit carrying the yes the person gave, ${theirs}, and ${parts}` };
 }
