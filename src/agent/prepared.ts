@@ -154,8 +154,9 @@ export function readyCall(tool: string, perform: (approval?: Approval) => VizToo
   return Object.freeze({
     status: 'ready',
     tool,
-    // whether `land({ approval })` and `decline` have a place on this call: the same answer they give, read before either
-    approvable: nothing === undefined,
+    // whether the call lands a commit (`held.asked`), so a person's yes or no is about something; on a session the
+    // library did not build the two doors still answer NOTHING_TO_APPROVE, but the call lands all the same
+    approvable: held.asked !== undefined,
     ...(act !== undefined ? { act: heldCopy(act, true) } : {}),
     // `act` and `shows` are never set together: a tool that lands one dispatch says so with `act`
     ...(act === undefined && shows !== undefined ? { shows: heldCopy(shows, true) } : {}),

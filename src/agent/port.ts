@@ -113,10 +113,11 @@ export type VizPrepared =
       /** The bare tool name (`dispatch`), whatever the namespace or name style. */
       readonly tool: string;
       /**
-       * Whether the call has a place for a person's yes or no: `true` when it lands a commit, so `land({ approval })`
-       * records the approval and `decline` records the no; `false` when both answer `NOTHING_TO_APPROVE` (a read, a
-       * step, a look, a fork, a bookmark, a navigate to a view, a call refused for its identity, a session the
-       * library did not build). The same answer those doors give, read before either is used. Every port the library
+       * Whether the call lands a commit, so a person's yes or no is about something: `false` exactly when its land
+       * lands none (a read, a step, a look, a fork, a bookmark, a navigate to a view, a call refused for its
+       * identity, a `clear_all` with nothing in force). When `true`, `land({ approval })` records the approval and
+       * `decline` records the no, on a session the library built; on another session both answer
+       * `NOTHING_TO_APPROVE` and the call still lands. Read before either door is used. Every port the library
        * builds sets it; optional in the type, as `stale` and `decline` are, for a call a host builds by hand.
        */
       readonly approvable?: boolean;

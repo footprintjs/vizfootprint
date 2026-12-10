@@ -340,7 +340,8 @@ describe('every tool on the menu is in one of two columns: its call lands a comm
     });
     const prepared = ready(await vizAsTools(foreign).prepare('viz.dispatch', FORMAL));
     const detail = 'nothing to approve: an approval or a decline is recorded for a call that lands a commit, and this session is not one the library built — land it with no approval';
-    expect(prepared.approvable).toBe(false);
+    // it lands a commit all the same, so a host that asks a person first must ask: approvable says what lands
+    expect(prepared.approvable).toBe(true);
     expect(await prepared.land({ approval: yes })).toEqual({ ok: false, reason: 'NOTHING_TO_APPROVE', detail });
     expect(prepared.decline({ by: 'user' })).toEqual({ ok: false, reason: 'NOTHING_TO_APPROVE', detail });
     expect(built.gaps()).toHaveLength(0);

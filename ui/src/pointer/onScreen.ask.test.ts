@@ -484,13 +484,21 @@ describe('an act with no place, and a call with nothing to approve', () => {
     expect(r.asked).toHaveLength(0);
   });
 
-  it('a call that lands no commit (a navigate to a view) is not asked: the port says so (approvable: false), and it lands as before', async () => {
+  it('a call that lands no commit but shows an act (a navigate to a view) is asked: a yes lands it with no approval, and says the yes is recorded nowhere', async () => {
     const r = rig();
     const result = await r.port.call('viz.dispatch', TO_VIEW);
     const none = placementOf(TO_VIEW as never, views) as { readonly words: string };
-    expect(r.asked).toHaveLength(0);
-    expect(r.log).toEqual(['land dispatch']);
-    expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', says: none.words } });
+    expect(r.asked).toHaveLength(1);
+    expect(r.log).toEqual(['ask', 'land dispatch approved by user', 'land dispatch']);
+    expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', says: `${none.words} ${said.yesRecordedNowhere()}` } });
+  });
+
+  it('a no on a call that lands no commit: nothing lands, and the no is recorded nowhere', async () => {
+    const r = rig({ answer: async () => NO });
+    const result = await r.port.call('viz.dispatch', TO_VIEW);
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.declinedNowhere, shown: { status: 'declined', says: said.declinedWithNoPlace() } });
+    expect(r.log).toEqual(['ask', 'decline']);
+    expect(r.session.gaps()).toHaveLength(0);
   });
 
   it('a yes on a call with nothing to approve, at a place: the press, one land with no approval, and the words', async () => {
@@ -529,15 +537,19 @@ describe('which calls are asked', () => {
     expect(r.log).toEqual(['land whats_here']);
   });
 
-  it('the port decides, not the shape: approvable false is not asked, true is, and a port that does not say is asked (when in doubt, ask)', async () => {
+  it('either decides: approvable false with only looks is not asked; approvable true, or a port that does not say, or a step shown, is', async () => {
     const look: VizShowing = { kind: 'look', viewId: 'bar', field: 'category', value: 'B' };
     const step: VizShowing = { kind: 'step', to: 'c1', direction: 'back' };
     const log: string[] = [];
     const asked: OnScreenAsking[] = [];
     const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
     const ask = async (asking: OnScreenAsking): Promise<OnScreenAnswer> => (asked.push(asking), YES);
-    await onScreen(handPort(log, [look, step], { tool: 'hover', approvable: false }), { pointer, views, ask }).call('viz.hover');
+    await onScreen(handPort(log, [look, look], { tool: 'hover', approvable: false }), { pointer, views, ask }).call('viz.hover');
     expect(asked).toHaveLength(0);
+    // the port says it lands nothing, and what it shows says it may: asked
+    await onScreen(handPort(log, [step], { tool: 'step', approvable: false }), { pointer, views, ask }).call('viz.step');
+    expect(asked.map((asking) => asking.tool)).toEqual(['step']);
+    asked.length = 0;
     await onScreen(handPort(log, undefined, { tool: 'declare', approvable: true }), { pointer, views, ask }).call('viz.declare');
     expect(asked.map((asking) => asking.tool)).toEqual(['declare']);
     const result = await onScreen(handPort(log, [look, step]), { pointer, views, ask }).call('viz.show');
@@ -545,7 +557,7 @@ describe('which calls are asked', () => {
     expect(asked[1]).toMatchObject({ tool: 'show', shows: [look, step] });
     expect(asked[1]!.act).toBeUndefined();
     expect(result).toMatchObject({ ok: true, shown: { status: 'shown', items: [{ status: 'shown' }, { status: 'shown' }] } });
-    expect(log.filter((line) => line.startsWith('land'))).toEqual(['land hover', 'land declare approved', 'land show approved']);
+    expect(log.filter((line) => line.startsWith('land'))).toEqual(['land hover', 'land step approved', 'land declare approved', 'land show approved']);
   });
 
   it('a call that shows nothing and lands a commit is asked with nothing drawn; the answer decides, whatever landOn says', async () => {
@@ -678,5 +690,68 @@ describe('the result is plain data', () => {
     const ends: VizToolResult[] = [];
     for (const answer of [async () => YES, async () => NO, async () => ({}) as OnScreenAnswer]) ends.push(await rig({ answer }).port.call('viz.dispatch', PICK));
     for (const end of ends) expect(JSON.parse(JSON.stringify(end))['shown']).toEqual(end['shown']);
+  });
+});
+
+describe('a list whose last item is a look, asked (a hand-built port that does not say approvable)', () => {
+  const step: VizShowing = { kind: 'step', to: 'c1', direction: 'back' };
+  const look: VizShowing = { kind: 'look', viewId: 'bar', field: 'category', value: 'B' };
+  const nowhere: VizShowing = { kind: 'look', viewId: 'nowhere', field: 'category', value: 'B' };
+  const lookAt = (): Placement => {
+    const answer = placementOf({ look: { viewId: 'bar', field: 'category', value: 'B' } }, views);
+    if (!answer.placed) throw new Error('expected a placement');
+    return answer.placement;
+  };
+  const make = (ask: OnScreenOptions['ask'], signal?: AbortSignal) => {
+    const log: string[] = [];
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
+    return { log, pointer, port: (shows: readonly VizShowing[]) => onScreen(handPort(log, shows), { pointer, views, ask, ...(signal !== undefined ? { signal: () => signal } : {}) }) };
+  };
+
+  it('a yes, with the host\'s signal given: the look is shown in a look\'s words, and the call lands', async () => {
+    const stop = new AbortController();
+    const r = make(async () => YES, stop.signal);
+    expect(await r.port([step, look]).call('viz.show')).toMatchObject({ ok: true, shown: { status: 'shown', says: said.shownInPlay(lookAt().target) } });
+  });
+
+  it('the host\'s stop while asked: the look\'s stop sentence', async () => {
+    const stop = new AbortController();
+    const r = make(() => (stop.abort(), new Promise(() => undefined)), stop.signal);
+    expect((await r.port([step, look]).call('viz.show'))['shown']).toMatchObject({ status: 'stopped', says: said.lookStopped(lookAt().target) });
+  });
+
+  it('another act while asked: the look\'s overtaken sentence', async () => {
+    const holder: { pointer?: Pointer } = {};
+    const r = make(() => (holder.pointer!.point(PICK_AT, 'mine'), new Promise(() => undefined)));
+    holder.pointer = r.pointer;
+    expect((await r.port([step, look]).call('viz.show'))['shown']).toMatchObject({ status: 'overtaken', says: said.lookOvertaken(lookAt().target) });
+  });
+
+  it('a look with no place, stopped while asked: the look\'s no-place stop sentence', async () => {
+    const stop = new AbortController();
+    const r = make(() => (stop.abort(), new Promise(() => undefined)), stop.signal);
+    expect((await r.port([step, nowhere]).call('viz.show'))['shown']).toMatchObject({ status: 'stopped', says: said.lookStoppedWithNoPlace() });
+  });
+});
+
+describe('the wait for an answer, alone (askFor)', () => {
+  it('an ask that throws before it answers is no answer, and a stop given already stopped answers stopped without asking', async () => {
+    const { askFor } = await import('./ask.js');
+    const stop = new AbortController();
+    expect(await askFor(() => { throw new Error('no'); }, { tool: 't', words: 'w' }, stop, Infinity)).toEqual({ kind: 'none', why: 'threw' });
+    expect(stop.signal.aborted).toBe(true);
+    const ask = vi.fn(async () => YES);
+    expect(await askFor(ask, { tool: 't', words: 'w' }, stop, Infinity)).toEqual({ kind: 'none', why: 'stopped' });
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('a rejection after the ask ended changes nothing: the first end stands', async () => {
+    const { askFor } = await import('./ask.js');
+    const stop = new AbortController();
+    let reject!: (error: Error) => void;
+    const waiting = askFor(() => new Promise((_, no) => (reject = no)), { tool: 't', words: 'w' }, stop, Infinity);
+    stop.abort();
+    reject(new Error('late'));
+    expect(await waiting).toEqual({ kind: 'none', why: 'stopped' });
   });
 });

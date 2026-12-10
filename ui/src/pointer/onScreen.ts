@@ -65,10 +65,11 @@ export interface OnScreenOptions {
    */
   readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null, actor: 'agent') => void;
   /**
-   * Ask a person before a call lands. Called once for every call that lands a commit, whatever it shows (the port's
-   * `approvable` is not `false`; a call a host built by hand that does not say is asked too), after the pointer has
-   * gone to the place and said the words (`asking.words`), the pointer held meanwhile; a call with no place on
-   * screen, or that shows nothing, is asked with nothing drawn. A call that lands no commit is not asked. Answer `{ approval: { by,
+   * Ask a person before a call lands. Called once for every call that may land something: one the port says lands a
+   * commit (`approvable` not `false`; a call a host built by hand that does not say is asked too), whatever it
+   * shows, and one that shows an act or an item that is not a look. Not asked only when both say nothing lands (a
+   * read, a look). Called after the pointer has gone to the place and said the words (`asking.words`), the pointer
+   * held meanwhile; a call with no place on screen, or that shows nothing, is asked with nothing drawn. Answer `{ approval: { by,
    * approver? } }` for a yes: the press is drawn and the call lands with that approval. Answer `{ decline: { by,
    * approver?, reason? } }` for a no: the port's `decline` records it, nothing is pressed and nothing lands. No
    * answer (`asking.signal` aborts, `askWithin` passes, `ask` throws, or the answer is neither shape): nothing lands
@@ -288,6 +289,11 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       return refusedWith({ status: 'declined', says }, ASKED_DETAIL.declinedNowhere);
     }
     const answer = ready.decline(decline);
+    // a call with no place for a no (it lands no commit, or its session has no door for one): nothing lands, and the no is recorded nowhere
+    if (answer['reason'] === 'NOTHING_TO_APPROVE') {
+      sayAtPlace(says);
+      return refusedWith({ status: 'declined', says }, ASKED_DETAIL.declinedNowhere);
+    }
     // a no the port could not read is no answer: nothing was recorded, and the call is still open
     if (answer['reason'] === 'PAYLOAD_INVALID') {
       const unread = said.notAnswered('unreadable', placement?.target);
@@ -302,7 +308,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
    * The yes: the press is drawn and the call lands with the approval, as the port's own reader read it. The press is
    * drawn only while the port says the call would still land where it was prepared (`stale`, asked just before it);
    * a port with no `stale` cannot say, so the place is highlighted, not pressed. A call with no place for a yes (the
-   * port's `NOTHING_TO_APPROVE`: it lands no commit) lands with none, and `says` tells that the yes is recorded nowhere.
+   * port's `NOTHING_TO_APPROVE`: it lands no commit, or its session has no door for one) lands with none, and `says`
+   * tells that the yes is recorded nowhere.
    */
   async function landTheYes(ready: Ready, approval: OnScreenApproval, placement: Placement | undefined, noPlace: Unplaced | undefined, signal: AbortSignal | undefined, look: boolean): Promise<VizToolResult> {
     let nowhere = false;
@@ -409,10 +416,11 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
 
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
   async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
-    // every call that lands a commit is asked, whatever it shows, as the port says (`approvable`); a call that lands
-    // nothing is not. A port that does not say (a call a host built by hand) is asked: when in doubt, ask
+    // a call is asked when EITHER says it may land something: the port (`approvable` is not `false`: a call a host
+    // built by hand that does not say is asked), or what it shows (an act, or an item that is not a look). It is not
+    // asked only when both say nothing lands: a read, a look
     const asked: Asked | undefined =
-      ask !== undefined && ready.approvable !== false
+      ask !== undefined && (ready.approvable !== false || act !== undefined || shows?.some((item) => item.kind !== 'look') === true)
         ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) }
         : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
