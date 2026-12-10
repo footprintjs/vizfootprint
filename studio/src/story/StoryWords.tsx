@@ -24,7 +24,8 @@
  *
  * Every cursor move asks the session for a saved phrase's rows again. While it
  * answers, the phrase stays the SAME button — `aria-disabled`, lighting
- * nothing and saying so (`./cite.tsx` · `READING`) — so focus never drops and a
+ * nothing and saying so (`vizfootprint-ui` · `ROWS_BEING_READ`, worded by the
+ * one link element, `citedLink`) — so focus never drops and a
  * Tab walk keeps its place. A PIN lasts while its section is the active beat
  * (`active`): staying on it keeps the pin (re-pinned to the new rows when they
  * arrive); scrolling to another section's beat ends this text's moment, which

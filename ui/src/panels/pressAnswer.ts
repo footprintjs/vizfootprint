@@ -8,8 +8,11 @@
  * answer back: a refusal's sentence is shown beside the words, as the session
  * said it, until the next press. A door that answers nothing (a host whose
  * handler returns nothing) is told nothing, as before. A door that throws, or
- * whose answer rejects, is said as {@link UNREACHED}: no answer came, and the
- * text claims nothing about what moved. A press never fails silently.
+ * whose answer rejects, is said as {@link PRESS_FAILED} — no more is known: the
+ * text claims nothing about what moved, nor about why — and the error itself is
+ * REPORTED to the host the platform's way (`reportError`, the same path an
+ * uncaught error takes; `console.error` where the host has none), so a failing
+ * door is never swallowed. A press never fails silently.
  *
  * Only the latest press is heard: an earlier press answered late never
  * replaces what the latest one said.
@@ -23,8 +26,15 @@ export function refusalOf(answer: unknown): string | undefined {
   return ok === false && typeof sentence === 'string' ? sentence : undefined;
 }
 
-/** What a press whose door threw, or rejected, says — no more than is known: no answer came. */
-export const UNREACHED = 'the press got no answer from the session';
+/** What a press whose door threw, or rejected, says — no more than is known. */
+export const PRESS_FAILED = 'the press failed';
+
+/** Hand a door's error to the host the platform's way: `reportError` (as an uncaught error would be), else `console.error`. */
+function report(error: unknown): void {
+  const host = (globalThis as { reportError?: unknown }).reportError;
+  if (typeof host === 'function') (host as (e: unknown) => void)(error);
+  else console.error(error);
+}
 
 const isThenable = (v: unknown): v is PromiseLike<unknown> => typeof (v as { then?: unknown } | null)?.then === 'function';
 
@@ -52,15 +62,19 @@ export function usePressAnswer(): PressAnswer {
           let answer: unknown;
           try {
             answer = door(id);
-          } catch {
-            tell(UNREACHED);
+          } catch (error) {
+            report(error);
+            tell(PRESS_FAILED);
             return undefined;
           }
           if (isThenable(answer)) {
             tell(undefined);
             answer.then(
               (a) => tell(refusalOf(a)),
-              () => tell(UNREACHED),
+              (error: unknown) => {
+                report(error);
+                tell(PRESS_FAILED);
+              },
             );
           } else tell(refusalOf(answer));
           return answer;

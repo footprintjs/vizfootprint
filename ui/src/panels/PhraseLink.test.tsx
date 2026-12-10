@@ -21,6 +21,7 @@
  * |11 | bookmark | none                            | at its commit   | numbered button               | button → onBookmark(id); never "here" (only a commit ref is)          |
  * |12 | bookmark | cites, at s3                    | at s3           | —                             | button, "(cites #s3)", NOT here: the check's `at` is not the ref's own commit |
  * |13 | bookmark | not-held                        | —               | —                             | plain words, "(cited bookmark "Start", not held)"                     |
+ * |13b| bookmark | off-branch, at s5               | —               | —                             | STILL a button → onBookmark(id) (a bookmark is a named position on any path), "(bookmark "Later" is on another path)" |
  * |14 | saved    | none                            | —               | numbered button               | button → onSaved(id), no `data-vzf-seek`, never "here"                |
  * |15 | saved    | cites (no position)             | —               | —                             | "(cites saved selection "coastal")"                                   |
  * |16 | any linked | —                             | —               | hover showed a tooltip        | hover/focus → onPoint(ref), leave/blur → onPoint(null); never onSeek  |
@@ -393,7 +394,8 @@ describe('what the record says, in words', () => {
     expect(screen.getByRole('button', { name: 'eight formal dresses (holds at #s2)' })).toBeTruthy();
     rerender(<ProseText text="eight formal dresses" refs={[{ span: [0, 20], commit: 's2', check: { status: 'differs', recorded: 9, at: 's2' } }]} />);
     expect(screen.getByRole('button', { name: 'eight formal dresses (record holds 9 at #s2)' })).toBeTruthy();
-    expect(container.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+    // the one status region is the press's (`./pressAnswer.ts`), empty until a press is refused: a changed check announces nothing
+    expect([...container.querySelectorAll('[aria-live], [role="status"], [role="alert"]')].map((el) => [el.getAttribute('data-vzf'), el.textContent])).toEqual([['press-refusal', '']]);
   });
 });
 
@@ -467,6 +469,21 @@ describe('"here": the cursor stands at the cited commit', () => {
     expect(saved.hasAttribute('data-vzf-seek'), 'applying a saved selection is an act').toBe(false);
     fireEvent.click(saved);
     expect(onSaved).toHaveBeenCalledWith('p1');
+  });
+
+  it('row 13b: a bookmark on another path stays a live seek, its name and the path said beside it', () => {
+    const onBookmark = vi.fn();
+    render(
+      <PhraseLink cited={{ span: [0, 1], bookmark: 'b2', named: 'Later', check: { status: 'off-branch', at: 's5' } }} cursor="s5" onBookmark={onBookmark}>
+        later
+      </PhraseLink>,
+    );
+    const button = screen.getByRole('button', { name: 'later (bookmark "Later" is on another path)' });
+    expect(button.hasAttribute('data-vzf-seek')).toBe(true);
+    expect(button.hasAttribute('aria-current')).toBe(false);
+    expect(button.getAttribute('data-check')).toBe('off-branch');
+    fireEvent.click(button);
+    expect(onBookmark).toHaveBeenCalledWith('b2');
   });
 });
 

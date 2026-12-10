@@ -48,8 +48,10 @@ describe('storyDroppedNote', () => {
     );
   });
 
-  it('an empty label is the ID alone — an anchor that showed no words gets none put in its mouth, and a row naming nothing says nothing', () => {
-    expect(storyDroppedNote([{ reason: 'not-held', bookmark: 'b9', label: '' }])).toBe('cited and not shown — this session no longer holds b9');
+  it('an empty label is the ID with its kind, never the bare id — an anchor that showed no words gets none put in its mouth, and a row naming nothing says nothing', () => {
+    expect(storyDroppedNote([{ reason: 'not-held', bookmark: 'b9', label: '' }])).toBe('cited and not shown — this session no longer holds bookmark b9');
+    expect(storyDroppedNote([{ reason: 'not-held', saved: 'p9' }])).toBe('cited and not shown — this session no longer holds saved selection p9');
+    expect(storyDroppedNote([{ reason: 'off-path', commit: '9', label: '' }])).toBe('cited and not shown — 9 is on another path'); // a commit's id is its public name
     expect(storyDroppedNote([{ reason: 'not-held' }])).toBe('cited and not shown — this session no longer holds ');
   });
 

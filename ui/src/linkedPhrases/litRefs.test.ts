@@ -3,14 +3,17 @@
  * oracle written apart: plain set arithmetic over the rows each selection
  * holds and the rows the hover holds, with no call into the hover owner.
  *
- * Generated: every hover over a small universe of rows on two tables, against
+ * Generated: every hover over a small universe of rows on two tables — each
+ * with every choice of its rows hovered only IN PART (`TableHover.partly`) —
+ * against
  * refs of every kind (commit, bookmark, saved held, saved refused, saved not
  * read yet), with and without a relation carrying a selection's rows to the
  * other table. The oracle's rule, from the README's law ("Marked by the one
  * rule"): a ref is lit when it cites a saved selection whose rows were read,
  * and the hover holds any of them ON THE HOVER'S TABLE — its own rows when the
  * hover is on its table, else the rows a relation carried there; `all` when
- * every one of them is held, else `some`. A commit or bookmark ref is never lit.
+ * every one of them is held WHOLLY (none of them only in part), else `some`. A
+ * commit or bookmark ref is never lit.
  */
 import { describe, expect, it } from 'vitest';
 import type { SavedRowsResult } from 'vizfootprint/session';
@@ -62,12 +65,14 @@ const REFS: readonly Ref[] = [
 function oracle(refs: readonly Ref[], hover: HoverState): { index: number; lit: 'all' | 'some'; hovered: number; rows: number }[] {
   if (hover === null) return [];
   const lit = new Set(hover.ids);
+  const inPart = new Set(hover.partly);
   const out: { index: number; lit: 'all' | 'some'; hovered: number; rows: number }[] = [];
   refs.forEach((ref, index) => {
     const there = ref.saved === undefined ? undefined : HOLDS[ref.saved]?.[hover.table];
     if (there === undefined || there.length === 0) return;
     const hit = there.filter((id) => lit.has(id)).length;
-    if (hit > 0) out.push({ index, lit: hit === there.length ? 'all' : 'some', hovered: hit, rows: there.length });
+    const partly = there.filter((id) => inPart.has(id)).length;
+    if (hit > 0) out.push({ index, lit: hit === there.length && partly === 0 ? 'all' : 'some', hovered: hit, rows: there.length });
   });
   return out;
 }
@@ -75,11 +80,18 @@ function oracle(refs: readonly Ref[], hover: HoverState): { index: number; lit: 
 /** Every subset of a list, in a fixed order. */
 const subsets = <T>(xs: readonly T[]): T[][] => xs.reduce<T[][]>((all, x) => [...all, ...all.map((s) => [...s, x])], [[]]);
 
-const HOVERS: HoverState[] = [null, ...subsets(['1', '2', '3', '4', '5']).filter((s) => s.length > 0).flatMap((ids) => [{ table: 'books', ids }, { table: 'loans', ids }])];
+/** Every hover: each non-empty set of rows on each table, with each subset of those rows hovered only in part (`partly` ⊆ `ids`, as `TableHover` says). */
+const HOVERS: HoverState[] = [
+  null,
+  ...subsets(['1', '2', '3', '4', '5'])
+    .filter((s) => s.length > 0)
+    .flatMap((ids) => subsets(ids).flatMap((partly) => ['books', 'loans'].map((table) => ({ table, ids, ...(partly.length > 0 ? { partly } : {}) })))),
+];
 
 describe('litRefs, against the set-arithmetic oracle', () => {
   it(`every hover over two tables (${String(HOVERS.length)} hovers) × ${String(REFS.length)} refs of every kind`, () => {
     let litSome = 0;
+    let someOnlyInPart = 0;
     for (const hover of HOVERS) {
       const got = litRefs(REFS, { hover, rowsOf: (id) => ANSWERS[id] }).map(({ ref, ...rest }) => {
         expect(ref).toBe(REFS[rest.index]);
@@ -87,8 +99,10 @@ describe('litRefs, against the set-arithmetic oracle', () => {
       });
       expect(got).toEqual(oracle(REFS, hover));
       litSome += got.length;
+      someOnlyInPart += got.filter((r) => r.lit === 'some' && r.hovered === r.rows).length;
     }
     expect(litSome).toBeGreaterThan(0); // the table is not vacuous
+    expect(someOnlyInPart).toBeGreaterThan(0); // and it reaches the case `partly` decides: every row reached, one only in part — `some`, never `all`
   });
 
   it('a page that reads no rows lights nothing, and so does no hover', () => {

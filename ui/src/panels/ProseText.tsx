@@ -182,10 +182,10 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
           </PhraseLink>
         ),
       )}
-      {answer.said === null ? null : (
+      {refs.length === 0 ? null : (
+        // there, empty, from the first draw whenever a phrase can be pressed: a live region inserted WITH its words is not announced
         <span className="vzf-press-refusal" data-vzf="press-refusal" role="status">
-          {' '}
-          {answer.said}
+          {answer.said === null ? null : ` ${answer.said}`}
         </span>
       )}
     </span>

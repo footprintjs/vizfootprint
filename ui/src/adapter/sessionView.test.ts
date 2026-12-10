@@ -1197,3 +1197,29 @@ describe('`narrowedFor` on a live selection rides through entry by entry, each o
     for (const sel of mapPollState(RAW).selections) expect('narrowedFor' in sel).toBe(false);
   });
 });
+
+describe('a cited bookmark or saved selection is named by the name the same read holds for it', () => {
+  const words = (refs: unknown[]) => [{ slot: 'caption', text: 'see the mark and the picture', status: 'current', changed: [], refs, record: { author: { kind: 'human' } } }];
+  const REFS = [
+    { span: [4, 12], bookmark: 'b1', label: 'old name' },
+    { span: [21, 28], saved: 'p1' },
+    { span: [0, 3], bookmark: 'b9', label: 'let go' },
+    { span: [0, 3], commit: '1' },
+  ];
+  const s = mapPollState({
+    ...RAW,
+    views: [{ ...RAW.views![0]!, prose: words(REFS) }],
+    dashboard: { prose: words(REFS) },
+    notes: [{ id: 'n1', prose: words(REFS) }],
+    bookmarks: [{ id: 'b1', label: 'Opening', commitId: '1', ts: 100, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' }],
+    saved: [{ id: 'p1', name: 'coastal', conditions: [], by: 'user', at: '2026-01-01T00:00:00.000Z' }],
+  } as RawPollState);
+  it.each([
+    ['a view', () => s.views[0]!.prose![0]!.refs],
+    ['the dashboard', () => s.dashboard!.prose[0]!.refs],
+    ['a note', () => s.notes![0]!.prose[0]!.refs],
+  ])('%s: held targets carry their name now; a target let go and a commit carry none', (_place, refsOf) => {
+    expect(refsOf()!.map((r) => r.named)).toEqual(['Opening', 'coastal', undefined, undefined]);
+    expect(refsOf()![0]!.label).toBe('old name'); // the name the ref carried is kept as served
+  });
+});

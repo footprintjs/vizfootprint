@@ -284,6 +284,12 @@ export interface ProseRefView {
   readonly bookmark?: string;
   /** The target's name as it read when the link was made, shown in the phrase's tooltip (a later rename may leave it stale). */
   readonly label?: string;
+  /**
+   * The name the session holds NOW for the bookmark or saved selection this ref cites, joined from the same read's
+   * own lists (`./proseRefs.ts` · `nameCitedTargets`). Absent for a commit ref, and when the session no longer holds
+   * the target — the words then fall back to {@link ProseRefView.label}.
+   */
+  readonly named?: string;
   /** A saved selection by its ID (`p1`, …) — a click applies the saved logic, it never seeks. */
   readonly saved?: string;
   /** The number the ref's words state about the commit it cites (src/prose `ProseClaim`), as stored — read so an edit can keep it. Absent when the ref carries none, or the stored one is not a claim's shape. */

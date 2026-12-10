@@ -1,16 +1,21 @@
 /**
- * THE CHECK OF EVERY REF in the records that carry a claim — or that hold a
- * ref which no longer reaches its target — derived at a read and never stored.
- * One pass in a fixed order; at most {@link CLAIMS_PER_READ} claims whose
- * position is held on the words' lineage are judged, and every claim past that
- * is served `not-checked` with the reason `limit` — never left out.
+ * THE CHECK OF EVERY REF in the records that carry a claim, derived at a read
+ * and never stored. One pass in a fixed order; at most {@link CLAIMS_PER_READ}
+ * claims whose position is held on the words' lineage are judged, and every
+ * claim past that is served `not-checked` with the reason `limit` — never
+ * left out. A commit on the words' lineage, or one that descends from its tip
+ * (words that cite where the session went next), is on their path; any other
+ * held commit is `off-branch`.
  *
- * A record with no claim is served as stored while every ref it holds reaches
- * a target held on its words' lineage. When one does not (a bookmark or a
- * saved selection let go, a commit on another path), the record is served with
- * a check on every ref, so a reader is told which link is broken instead of
- * pressing a link that goes nowhere — or somewhere else.
+ * A record with refs and NO claim is asked one question only ({@link
+ * ClaimChecker.held}): does the session still hold what each ref cites? It is
+ * served as stored while every target is held; when one is not (a bookmark or
+ * a saved selection let go, a commit the log does not hold), it is served with
+ * a check on every ref — `cites` or `not-held`, never `off-branch` — so a
+ * reader is told which link is broken. That answer is a lookup per ref: no
+ * fold, no lineage, nothing counted.
  */
+import type { CommitRecord } from '../../log/index.js';
 import { carriesClaim, storedClaimReadable, type ClaimCheck } from '../../prose/index.js';
 import { CountCache } from './cache.js';
 import { standAt } from './position.js';
@@ -35,6 +40,15 @@ export interface ClaimSubject {
   /** The record's text AS STORED: a claim's span is read in it by the door's digit rule. */
   readonly text: unknown;
   readonly lineage: ReadonlySet<string>;
+  /** The last commit of {@link ClaimSubject.lineage} (null when it is empty): a commit that descends from it is on the words' path too. */
+  readonly tip: string | null;
+}
+
+/** One record with refs and no claim: asked only whether the session still holds what each ref cites. */
+export interface CitingSubject {
+  readonly key: string;
+  /** The refs AS STORED, read as unknown data. */
+  readonly refs: readonly unknown[];
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -47,19 +61,30 @@ export const claimKey = (subject: string, slot: string): string => `${subject}\u
 export class ClaimChecker {
   readonly #cache = new CountCache();
 
-  /**
-   * The checks of every subject whose refs carry a claim, in the order given. A subject with none is left out,
-   * and served as stored, unless one of its refs no longer reaches its target (`not-held`, `off-branch`).
-   */
+  /** The checks of every subject whose refs carry a claim, in the order given; a subject with none is left out, and served as stored. */
   async check(subjects: readonly ClaimSubject[], port: ClaimPort): Promise<ReadonlyMap<string, readonly ClaimCheck[]>> {
     const out = new Map<string, readonly ClaimCheck[]>();
     let counted = 0;
     const admit = (): boolean => counted++ < CLAIMS_PER_READ;
     for (const subject of subjects) {
+      if (!carriesClaim(subject.refs)) continue;
       const checks: ClaimCheck[] = [];
       for (const ref of subject.refs) checks.push(await this.#checkRef(ref, subject, port, admit));
-      // with no claim, every check is a lookup (no count, nothing admitted): served only when a link is broken
-      if (carriesClaim(subject.refs) || checks.some((c) => c.status === 'not-held' || c.status === 'off-branch')) out.set(subject.key, checks);
+      out.set(subject.key, checks);
+    }
+    return out;
+  }
+
+  /**
+   * The checks of the records with no claim whose refs name something the session no longer holds — every ref of
+   * such a record, `cites` or `not-held`. A record whose every target is held is left out, and served as stored.
+   * Never a lineage, never `off-branch`: words with no claim say nothing about a path, only that they point somewhere.
+   */
+  held(subjects: readonly CitingSubject[], port: Pick<ClaimPort, 'commit' | 'bookmark' | 'savedHeld'>): ReadonlyMap<string, readonly ClaimCheck[]> {
+    const out = new Map<string, readonly ClaimCheck[]>();
+    for (const { key, refs } of subjects) {
+      const checks = refs.map((ref): ClaimCheck => (isObject(ref) ? heldCheck(ref, port) : { status: 'not-checked', reason: NOT_READ }));
+      if (checks.some((c) => c.status === 'not-held')) out.set(key, checks);
     }
     return out;
   }
@@ -74,14 +99,15 @@ export class ClaimChecker {
    * `claim-not-read` when it fails any part, before anything is read. A table
    * the dashboard does not hold is named as that.
    */
-  async #checkRef(ref: unknown, { text, lineage }: ClaimSubject, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
+  async #checkRef(ref: unknown, subject: ClaimSubject, port: ClaimPort, admit: () => boolean): Promise<ClaimCheck> {
     if (!isObject(ref)) return { status: 'not-checked', reason: NOT_READ };
-    if (ref.claim === undefined) return this.#cites(ref, lineage, port);
+    if (ref.claim === undefined) return cites(ref, subject, port);
+    const { text } = subject;
     if (!storedClaimReadable(ref, text)) return { status: 'not-checked', reason: NOT_READ };
     const commit = port.commit(ref.commit);
     if (commit === undefined) return { status: 'not-held' };
     const at = commit.id;
-    if (!lineage.has(at)) return { status: 'off-branch', at };
+    if (!onPath(commit, subject, port)) return { status: 'off-branch', at };
     const claim = ref.claim;
     // no table named: the dashboard's only table — with several, the claim does not say which (the door refuses it)
     const table = claim.table ?? (port.tables.length > 1 ? undefined : port.defaultTable);
@@ -106,13 +132,43 @@ export class ClaimChecker {
     }
     return { status: recorded === claim.value ? 'holds' : 'differs', recorded, at };
   }
+}
 
-  /** A ref with no claim, in a record that carries one: what it cites, and whether that is held on the words' lineage. */
-  #cites(ref: Record<string, unknown>, lineage: ReadonlySet<string>, port: ClaimPort): ClaimCheck {
-    if (ref.saved !== undefined) return port.savedHeld(ref.saved) ? { status: 'cites' } : { status: 'not-held' }; // a saved selection has no position
-    const id = ref.commit ?? port.bookmark(ref.bookmark); // the door admits exactly one target
-    const commit = id === undefined ? undefined : port.commit(id);
-    if (commit === undefined) return { status: 'not-held' };
-    return lineage.has(commit.id) ? { status: 'cites', at: commit.id } : { status: 'off-branch', at: commit.id };
+/** What a ref with no claim cites, when the session still holds it: the commit, or `null` for a held saved selection (it has no position). */
+function citedCommit(ref: Record<string, unknown>, port: Pick<ClaimPort, 'commit' | 'bookmark' | 'savedHeld'>): CommitRecord | null | undefined {
+  if (ref.saved !== undefined) return port.savedHeld(ref.saved) ? null : undefined;
+  const id = ref.commit ?? port.bookmark(ref.bookmark); // the door admits exactly one target
+  return id === undefined ? undefined : port.commit(id);
+}
+
+/** A ref in a record with no claim: held or not — nothing else is asked. */
+function heldCheck(ref: Record<string, unknown>, port: Pick<ClaimPort, 'commit' | 'bookmark' | 'savedHeld'>): ClaimCheck {
+  const commit = citedCommit(ref, port);
+  return commit === undefined ? { status: 'not-held' } : commit === null ? { status: 'cites' } : { status: 'cites', at: commit.id };
+}
+
+/** A ref with no claim, in a record that carries one: what it cites, and whether that is on the words' path. */
+function cites(ref: Record<string, unknown>, subject: ClaimSubject, port: ClaimPort): ClaimCheck {
+  const commit = citedCommit(ref, port);
+  if (commit === undefined) return { status: 'not-held' };
+  if (commit === null) return { status: 'cites' };
+  return onPath(commit, subject, port) ? { status: 'cites', at: commit.id } : { status: 'off-branch', at: commit.id };
+}
+
+/**
+ * Is the commit on the words' path: on their lineage, or a descendant of its
+ * tip (the words were written, or declared, before the session went there)?
+ * Walks parents from the commit to the first one on the lineage; a parent the
+ * log does not hold, or a cycle, ends the walk off the path.
+ */
+function onPath(commit: CommitRecord, { lineage, tip }: ClaimSubject, port: ClaimPort): boolean {
+  const seen = new Set<string>();
+  let at: CommitRecord | undefined = commit;
+  while (at !== undefined && !seen.has(at.id)) {
+    if (lineage.has(at.id)) return at === commit || at.id === tip;
+    if (at.parent === null) return tip === null;
+    seen.add(at.id);
+    at = port.commit(at.parent);
   }
+  return false;
 }

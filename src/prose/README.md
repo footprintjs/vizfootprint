@@ -113,15 +113,15 @@ The door (`validate.ts`, rules in `claimDoor.ts`) refuses, each in its own sente
 
 A person and an agent write a claim through the same door; the commit's cause says who.
 
-**The check** (`ClaimCheck`, served on `ProseStatus.refs[i].check`): when a record carries at least one claim, or holds a ref that no longer reaches its target (`not-held`, `off-branch`), EVERY ref of it is served with a check; a record with no claim whose refs all reach their targets is served exactly as stored, byte for byte.
+**The check** (`ClaimCheck`, served on `ProseStatus.refs[i].check`): when a record carries at least one claim, or holds a ref naming something the session no longer holds (`not-held`), EVERY ref of it is served with a check; a record with no claim whose every target is held is served exactly as stored, byte for byte. A record with no claim is never judged `off-branch`.
 
 | `status` | means |
 |---|---|
 | `holds` | the count was read from the record at `at` and equals `value`; `recorded` is that count |
 | `differs` | read, and not equal; `recorded` is what the record holds |
-| `cites` | a ref with no claim whose target is held (served when a sibling carries a claim or is broken) |
+| `cites` | a ref with no claim whose target is held (served when a sibling carries a claim or is not held) |
 | `not-held` | the cited commit, bookmark or saved selection is not held any more (a bookmark or a saved selection only on a ref with no claim) |
-| `off-branch` | the cited position is not on the lineage of the words |
+| `off-branch` | in a record that carries a claim: the cited position is neither on the lineage of the words nor a descendant of its tip |
 | `not-checked` | the count was not read at that position; `reason` says why (`NOT_CHECKED_REASONS`) |
 
 The data version subset of `NOT_CHECKED_REASONS` is exported as `DATA_VERSION_REASONS`. Position and readiness readers share that vocabulary.
