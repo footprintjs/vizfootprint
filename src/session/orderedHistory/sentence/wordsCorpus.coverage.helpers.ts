@@ -7,7 +7,7 @@
  *
  * Every clause kind and every namespace an act lands under, with text that is
  * plain, long (past the sentence's cut of 60), escaped (quotes, a backslash, a
- * line break) and non-Latin but left to right. Text with a right-to-left
+ * line break), non-Latin but left to right, and a byte order mark (U+FEFF). Text with a right-to-left
  * letter or a direction control is not here: its words change on purpose
  * (`./isolate.test.ts`).
  */
@@ -26,7 +26,8 @@ function random(seed: number) {
   return { next, pick };
 }
 
-const TEXT = ['Formal', 'North', 'a "b"', 'back\\slash', 'line\nbreak', 'Ünïcødé', '日本', 'x'.repeat(75), '', 'R&D <one>'];
+// U+FEFF, the byte order mark a CSV header may begin with, turns nothing and is said as it was
+const TEXT = ['Formal', 'North', 'a "b"', 'back\\slash', 'line\nbreak', 'Ünïcødé', '日本', 'x'.repeat(75), '', 'R&D <one>', '\uFEFFregion', 'North\uFEFF'];
 const VIEWS = ['bar', 'scatter', 'net~edges', 'map'];
 const NUMBERS = [0, 1, 12.345, -3, 150, 1e6];
 

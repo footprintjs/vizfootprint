@@ -103,7 +103,8 @@ export function declaredNamesWords(value: unknown, text: Text, shown: unknown): 
   // a record read as JSON: only a name that is text, and not empty, is said
   const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
   const said = (kind: 'column' | 'table'): string | undefined => {
-    const of = names.filter((declared) => declared.kind === kind).map((declared) => textWords(declared.name, text));
+    // a name the record gives twice (a layout whose two columns are one) is one name it lands, said once
+    const of = [...new Set(names.filter((declared) => declared.kind === kind).map((declared) => declared.name))].map((name) => textWords(name, text));
     return of.length === 0 ? undefined : `added ${kind}${of.length === 1 ? '' : 's'} ${listed(of, ', ', shown)}`;
   };
   const parts = [said('column'), said('table')].filter((part) => part !== undefined);

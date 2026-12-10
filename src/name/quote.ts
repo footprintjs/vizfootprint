@@ -37,10 +37,21 @@ const unitsAt = (text: string, index: number): number => (text.codePointAt(index
  * the text, with no copy of it.
  */
 export const quoteCharacters = (text: string, limit: number): string => {
+  const { shown, note } = cutCharacters(text, limit);
+  return `${escapeQuote(shown)}${note}`;
+};
+
+/**
+ * The cut {@link quoteCharacters} makes, apart from the escape: the first
+ * `limit` characters to show, and the note that says how long a cut text was
+ * (`''` when nothing was cut), for a caller that sets something between the
+ * escaped part and the note (an act's sentence closes a right-to-left text there).
+ */
+export const cutCharacters = (text: string, limit: number): { readonly shown: string; readonly note: string } => {
   let cut = 0;
   for (let shown = 0; cut < text.length && shown < limit; shown++) cut += unitsAt(text, cut);
-  if (cut >= text.length) return escapeQuote(text);
+  if (cut >= text.length) return { shown: text, note: '' };
   let characters = limit;
   for (let at = cut; at < text.length; characters++) at += unitsAt(text, at);
-  return `${escapeQuote(text.slice(0, cut))}${cutNote(characters)}`;
+  return { shown: text.slice(0, cut), note: cutNote(characters) };
 };

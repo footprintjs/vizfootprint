@@ -87,6 +87,8 @@ describe('an analysis is said by the names its declaration lands, as the names l
   it('a clustering, a layout and an aggregate: the column, the columns and the table', () => {
     expect(actWords(analysis('kmeans', { builtin: 'clustering', columns: ['x', 'y'], k: 3, outColumn: 'cluster' }))).toBe('added column cluster');
     expect(actWords(analysis('layout:force', { builtin: 'layout', xColumn: 'px', yColumn: 'py' }))).toBe('added columns px, py');
+    // a name the record gives twice is one name it lands, said once
+    expect(actWords(analysis('layout:same', { builtin: 'layout', xColumn: 'p', yColumn: 'p' }))).toBe('added column p');
     expect(actWords(analysis('agg', { builtin: 'aggregate', name: 'counts', by: ['region'], measures: [] }))).toBe('added table counts');
     expect(commitWords({ viewId: 'analysis:agg', kind: 'point', field: '__analysis__', value: { id: 'agg', table: 'data', def: { builtin: 'aggregate', name: 'counts' } } }))
       .toBe('added table counts');

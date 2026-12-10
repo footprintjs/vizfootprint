@@ -18,9 +18,8 @@
  * stated it, and the sentence says no more than that. An act with neither
  * reads as it always did.
  */
-import { quoted, unquoted } from '../../../prose/quoted.js';
 import { chartWords, commitBody, laneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
-import { appWords, SENTENCE_WORDS } from './text.js';
+import { appWords, sentenceId, sentenceName, SENTENCE_WORDS } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
@@ -71,7 +70,9 @@ const sentenceText = SENTENCE_WORDS;
 const text: Text = sentenceText.say;
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 /** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
-const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
+const step = sentenceId;
+/** A path's or a bookmark's name: quoted, escaped, cut and closed in an isolate when it could turn the words round. */
+const quoted = sentenceName;
 
 /** An actor as recorded: `user`, `agent`, `system`, or `an unknown actor`. */
 const actorName = (by: unknown): string => (by === 'user' || by === 'agent' || by === 'system' ? by : 'an unknown actor');

@@ -6,10 +6,12 @@
  * value's own override ends with the value. A piece the sentence cuts is
  * closed before its cut note. The generated part's oracle is the isolate
  * grammar itself: isolates never close more than they opened and end closed,
- * and every embedding or override a value brings sits inside an isolate.
+ * and every embedding or override, right-to-left letter and direction mark
+ * sits inside an isolate, in every output: chips, values and sentences,
+ * side acts, declines and the app's meanings included.
  */
 import { describe, expect, it } from 'vitest';
-import { actSentence } from './actSentence.js';
+import { actSentence, groupedSentences, type ActToSay } from './actSentence.js';
 import { commitValueWords, commitWords, type CommitWordsInput } from './commitWords.js';
 
 const FSI = '⁨';
@@ -61,6 +63,31 @@ describe('a right-to-left value is isolated', () => {
   });
 });
 
+describe('a side act\'s names, ids, a decline\'s reason and the app\'s meaning are closed too', () => {
+  const user = { by: 'user' } as const;
+
+  it('a path\'s and a bookmark\'s names, inside their quotation marks', () => {
+    expect(actSentence({ kind: 'bookmark', ...user, op: 'create', name: 'סימניה' })).toBe(`user: bookmarked "${bdi('סימניה')}"`);
+    expect(actSentence({ kind: 'rename-path', ...user, from: 'אב', name: 'גד' })).toBe(`user: renamed path "${bdi('אב')}" to "${bdi('גד')}"`);
+    expect(actSentence({ kind: 'switch-path', ...user, name: 'ענף 2', to: 's3' })).toBe(`user: switched to path "${bdi('ענף 2')}" at step s3`);
+    // a long name is cut and closed before its note; a name that is not text reads as before
+    expect(actSentence({ kind: 'archive', ...user, name: 'ש'.repeat(70) })).toBe(`user: archived path "${bdi('ש'.repeat(60))}" (the first 60 of 70 characters)`);
+    expect(actSentence({ kind: 'archive', ...user })).toBe('user: archived path none');
+  });
+
+  it('a step id and a refusal\'s parts', () => {
+    expect(actSentence({ kind: 'seek', ...user, to: 'צעד' })).toBe(`user: moved to step ${bdi('צעד')}`);
+    expect(actSentence({ kind: 'refused', ...user, op: 'seek', code: 'no-such-target', target: 'יעד' })).toBe(`user: was refused: seek (no-such-target) on ${bdi('יעד')}`);
+  });
+
+  it('a decline\'s reason and the app\'s meaning, inside their quotation marks', () => {
+    expect(actSentence({ kind: 'refused', by: 'agent', declinedBy: 'user', op: 'select', target: 'bar', reason: 'לא זה' }))
+      .toBe(`agent: was declined by user: select on bar, because "${bdi('לא זה')}"`);
+    const meanings = { of: () => ({ viewId: 'bar', kind: 'point', means: 'שומר רק את הצפון', from: 'app' }) };
+    expect(actSentence({ kind: 'select', ...user, viewId: 'bar', field: 'region', value: 'North' }, { meanings })).toContain(`"${bdi('שומר רק את הצפון')}"`);
+  });
+});
+
 /** A seeded source of numbers (mulberry32). */
 function random(seed: number) {
   let t = seed;
@@ -76,7 +103,14 @@ const PIECES = ['a', 'North', ' ', ',', '1', shalom, 'م', RLO, '‫', '‬', '�
 const OPENS = new Set(['⁦', '⁧', FSI]);
 const EMBEDS = new Set(['‪', '‫', '‭', RLO]);
 
-/** Isolates never close more than they opened and all end closed; every embedding or override sits inside one. */
+/** A right-to-left letter (the Hebrew and Arabic blocks and their presentation forms) or a mark that sets a direction (LRM, RLM, ALM): written out here, apart from the rule under test. */
+const TURNS_HERE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u200E\u200F\u061C]/u;
+
+/**
+ * Isolates never close more than they opened and all end closed; every
+ * embedding or override, every right-to-left letter and every direction mark
+ * sits inside one: no bare turn outside an isolate.
+ */
 function closed(words: string): boolean {
   let depth = 0;
   for (const character of words) {
@@ -84,7 +118,7 @@ function closed(words: string): boolean {
     else if (character === PDI) {
       depth -= 1;
       if (depth < 0) return false;
-    } else if (EMBEDS.has(character) && depth === 0) return false;
+    } else if ((EMBEDS.has(character) || TURNS_HERE.test(character)) && depth === 0) return false;
   }
   return depth === 0;
 }
@@ -106,6 +140,33 @@ describe('generated: any mix of right-to-left letters and direction controls sta
       for (const words of [commitWords(commit), commitWords(commit, undefined, { labels }), commitValueWords(commit)]) expect(closed(words), JSON.stringify(words)).toBe(true);
       const sentence = actSentence({ kind: 'select', by: 'user', viewId: commit.viewId, field: commit.field, value: commit.value, ...(commit.fields ? { fields: commit.fields } : {}) }, { labels });
       expect(closed(sentence), JSON.stringify(sentence)).toBe(true);
+    }
+  });
+
+  it('2,000 side acts, declines and meanings: every sentence, grouped or alone, holds no bare turn', () => {
+    const next = random(20261211);
+    const text = (): string => Array.from({ length: 1 + Math.floor(next() * 8) }, () => PIECES[Math.floor(next() * PIECES.length)]!).join('');
+    for (let i = 0; i < 2000; i++) {
+      const shapes: ActToSay[] = [
+        { kind: 'seek', by: 'agent', to: text() },
+        { kind: 'fork', by: 'user', to: text() },
+        { kind: 'switch-path', by: 'user', name: text(), to: text() },
+        { kind: 'new-path', by: 'user', name: text(), to: text() },
+        { kind: 'rename-path', by: 'user', from: text(), name: text() },
+        { kind: 'archive', by: 'system', name: text() },
+        { kind: 'restore', by: 'user', name: text() },
+        { kind: 'discard', by: 'user', name: text(), to: text(), kept: text() },
+        { kind: 'bookmark', by: 'user', op: ['create', 'rename', 'describe', 'forget', 'other'][i % 5], bookmark: text(), name: text() },
+        { kind: 'refused', by: 'agent', op: text(), code: text(), target: text() },
+        { kind: 'refused', by: 'agent', declinedBy: 'user', op: text(), target: text(), reason: text(), ...(next() < 0.5 ? { what: text() } : {}) },
+        { kind: 'select', by: 'user', viewId: 'bar', field: text(), value: text(), correlationId: 'g' },
+        { kind: text(), by: 'user', viewId: 'bar', field: text(), value: text() },
+      ];
+      const act = shapes[i % shapes.length]!;
+      const meanings = { of: () => ({ viewId: 'bar', kind: 'point', means: `${text()} ${'w'.repeat(Math.floor(next() * 400))}`, from: 'app' }) };
+      for (const sentence of [actSentence(act), actSentence(act, { meanings, labels: { bar: text() } }), ...groupedSentences([act, { ...act }], { meanings })]) {
+        expect(closed(sentence), JSON.stringify(sentence)).toBe(true);
+      }
     }
   });
 });

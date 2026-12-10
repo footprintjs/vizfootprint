@@ -24,9 +24,9 @@
  * value. Text with neither is said byte for byte as before. A cut piece is
  * closed before its cut note, so the note reads in the sentence's direction.
  */
-import { clipped, escapedText } from '../../../prose/quoted.js';
+import { clipped, escapedText, quoted } from '../../../prose/quoted.js';
 import { isolate } from '../../../name/isolate.js';
-import { quoteCharacters } from '../../../name/quote.js';
+import { cutCharacters } from '../../../name/quote.js';
 import { MEANING_MAX_CHARACTERS } from '../../../meaning/bounds.js';
 import type { Text } from './commitWords.js';
 
@@ -45,9 +45,12 @@ export interface Words {
  * counts them, in code points), then escaped once and quoted, with how long a
  * cut text was in the same unit (`../../../name/quote.ts` · `quoteCharacters`).
  * A host lookup that hands back a longer text still makes a bounded sentence.
+ * Like every other outside text, it is closed in an isolate when it could turn
+ * the words round, inside its quotation marks and before its cut note.
  */
 export function appWords(text: string): string {
-  return quoteCharacters(text, MEANING_MAX_CHARACTERS);
+  const { shown, note } = cutCharacters(text, MEANING_MAX_CHARACTERS);
+  return `"${isolate(escapedText(shown))}"${note}`;
 }
 
 /** `text`, cut by the one bound, through the strategy and closed in its isolate, then its cut note. */
@@ -64,6 +67,17 @@ export function wordsFor(strategy: Text): Words {
     name: (text) => cutThrough(strategy, text, '"'),
   };
 }
+
+/**
+ * One value a sentence names (a path's or a bookmark's name): text by
+ * {@link SENTENCE_WORDS}' `name` (quoted, escaped, cut and isolated: for text
+ * with no right-to-left letter or direction control, `quoted` byte for byte);
+ * anything else by `quoted`'s own words (`none`, `a value that is not a string`).
+ */
+export const sentenceName = (value: unknown): string => (typeof value === 'string' ? SENTENCE_WORDS.name(value) : quoted(value));
+
+/** A step id or other id a sentence says without quotation marks: text by {@link SENTENCE_WORDS}' `say`; anything else as {@link sentenceName}. */
+export const sentenceId = (value: unknown): string => (typeof value === 'string' ? SENTENCE_WORDS.say(value) : quoted(value));
 
 /**
  * The sentence's words (`./actSentence.ts`): every piece escaped and cut by
