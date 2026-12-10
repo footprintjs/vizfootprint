@@ -45,13 +45,18 @@ drift. So each chart asks this folder, and only draws what it is told.
   accessible name and tooltip only (a line's path in its title, and its series
   button in its name). A mark that is not hovered keeps the markup it always
   had, to the byte.
-- **An id is a string, and `1` is not `'1'`.** A hover key is a string by
-  contract. A row is compared the way a selection compares a row's key: the
-  cell as the row holds it, by SameValueZero (`vizfootprint/data` ·
-  `membershipOf`, where `"1"` is a member of no list holding `1`). So a string
-  cell is its own id and a number names no row here; spelling `1` as `'1'`
-  would make two rows one. A host whose key column holds numbers sends string
-  ids, such as the session's `rowIds`.
+- **An id is read once into its text, and `1` is `'1'`.** A hover key is text
+  by contract, and every row id is read by the library's one reading of a row
+  id (`vizfootprint/data` · `rowIdText`): text is its own id as written, a
+  finite number is its shortest round-trip decimal (`1` → `'1'`, `2.5` →
+  `'2.5'`), and any other cell names no row. The mark side (`rowIdOf`) and the
+  host's list (`hoverPort`) are read by it alike, so a host whose rows are
+  named by numbers links them across charts with no string ids of its own, and
+  the session's `rowIds` (which spell a numeric key the same way) light them.
+  `'01'` and `1` stay two rows: text is text, and no number is read out of it.
+  This is a row's NAME, not a selection's value: a `match` clause still keeps
+  rows by the cell as the row holds it (`membershipOf`, SameValueZero), because
+  a selection is a condition on a column that lands in the record.
 - **What a chart says.** The pointer entering a mark, or keyboard focus landing
   on a focusable one, says the mark's row ids. This is Vega-Lite's point
   selection on `pointerover` cleared on `pointerout`, with the WAI-ARIA rule
@@ -129,7 +134,7 @@ it draws such a row unhovered, never as wholly hovered.
 
 The table and the words ask the same rule. `VizTable` takes the same port as the
 charts (the table renderer hands it the host's hover, both ways): a row is a mark
-of one row, read by its string id, wholly or in part, and it says its id on
+of one row, read by its id (`rowIdOf`), wholly or in part, and it says its id on
 pointer and focus. The `Sheet` takes `hover` and reads
 it on its `table`: a row whose id is there wears the look and says `hovered` in
 its description (a row is one row, so it is all or nothing), and a grid with no

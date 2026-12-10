@@ -1,9 +1,14 @@
 import { cellOf } from '../data/rowRecord.js';
+import { rowIdText } from '../data/rowId.js';
 import type { Row } from '../data/types.js';
 
-/** The public native spelling for a cell used as a declared row key. */
+/**
+ * The public native spelling for a cell used as a declared row key. A text or finite-number key is the one
+ * reading of a row id (`rowIdText`), so the ids a window names its rows by are the ids a chart hovers and a
+ * table locates; any other key keeps its native spelling (`String`), as every record minted before holds it.
+ */
 export function keyedRowId(value: unknown): string {
-  return String(value);
+  return rowIdText(value) ?? String(value);
 }
 
 /**

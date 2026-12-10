@@ -10,6 +10,7 @@
  * | a control seen at its middle                 | found: its box, pressed at its middle; brought into view first only |
  * | covered / outside the window / no hit test / not in the page | `not-seen`, saying which                    |
  * | a chart's port answers no place               | `no-place`, the port's own sentence                        |
+ * | a chart's mark out of its own view            | `reveal` asked before the first ask only, never at `again`; a port without `reveal` still answers |
  * | a value's position                            | a box of no size there, pressed at the point               |
  * | a box, pressed                                | at its middle                                              |
  * | a drag along x / up y / across a box         | left → right at mid height; floor → top at mid width; corner to corner |
@@ -115,6 +116,29 @@ describe('a chart, through its locate port', () => {
     const question: LocateQuestion = { kind: 'value', channel: 'x', value: 3, field: 'price' };
     expect(whereOnPage()(chart(question, 'press', answering((q) => noPlace(q, 'other-field'))), 'first')).toEqual({ found: false, status: 'no-place', says: 'the x value 3 of "price" has no place on screen: the chart does not show that field there.' });
     expect(whereOnPage()(chart(question, 'press', locatePort()), 'first')).toMatchObject({ says: 'the x value 3 of "price" has no place on screen: no chart is answering this port.' });
+  });
+
+  it('the port\'s reveal step is asked on the first ask only, before the place is read; never on the ask again', () => {
+    const svg = element('<div id="chart"></div>');
+    hit(() => svg);
+    const steps: string[] = [];
+    const port = locatePort();
+    port.attach(
+      () => (steps.push('locate'), { found: true, kind: 'box', box: { left: 10, top: 20, width: 80, height: 60 } }),
+      (question) => void steps.push(`reveal ${JSON.stringify(question)}`),
+    );
+    const where = whereOnPage();
+    expect(where(chart(RANGE_X, 'press', port), 'first')).toMatchObject({ found: true });
+    expect(steps).toEqual([`reveal ${JSON.stringify(RANGE_X)}`, 'locate']);
+    expect(where(chart(RANGE_X, 'press', port), 'again')).toMatchObject({ found: true });
+    expect(steps).toEqual([`reveal ${JSON.stringify(RANGE_X)}`, 'locate', 'locate']);
+  });
+
+  it('a host\'s own port with no reveal step is read as it is', () => {
+    const svg = element('<div id="chart"></div>');
+    hit(() => svg);
+    const own = { locate: () => ({ found: true as const, kind: 'box' as const, box: { left: 10, top: 20, width: 80, height: 60 } }), attach: () => () => undefined };
+    expect(whereOnPage()(chart(RANGE_X, 'press', own), 'first')).toMatchObject({ found: true });
   });
 
   it('a value\'s position: a box of no size, the gesture at the point, whatever the gesture', () => {

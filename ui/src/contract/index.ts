@@ -67,7 +67,7 @@ export type { SelfSelectedCell, SelfSelectedSet, SelfSelectedNeighbourhood } fro
 // THE LOCATE PORT — a host asks a drawn chart where a value, a range, a box or a mark is on screen, in
 // viewport CSS pixels, and the chart answers from its own scales or says why there is no place
 export { locatePort, noPlace, questionWords, NO_PLACE_REASONS } from './locate.js';
-export type { LocateChannel, LocatePort, LocateQuestion, LocateValue, Locator, MarkName, NoPlaceReason, Place, ScreenBox, ScreenPoint } from './locate.js';
+export type { LocateChannel, LocatePort, LocateQuestion, LocateValue, Locator, MarkName, NoPlaceReason, Place, Revealer, ScreenBox, ScreenPoint } from './locate.js';
 
 // THE MARKS DOORS — a declared view's rows and the selection that reaches it, folded into what each
 // built-in kind draws: the marks, each listing its rows, and every row that draws nothing counted by

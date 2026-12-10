@@ -14,7 +14,7 @@
  * | line path, some of its rows hovered                         | widened only — the same as all           | widened AND long-dashed (`some`); its title says K of N    |
  * | line path, every row hovered                                | widened                                  | widened, solid (`all`); its title says all N               |
  * | line series button, hovered                                 | name unchanged                           | `Select series x — 2 of 4 rows hovered`                    |
- * | ids 1 (number) and '1' (string), hover ['1']                | both hovered (1 spelled '1')             | only the '1' row; the number row names no hover key       |
+ * | ids 1 (number) and '1' (string), hover ['1']                | only the '1' row (a later cut)           | both: one reading of a row id, `1` is `'1'`; `'01'` is not |
  * | VizLine used directly, a point listing no rows beside one    | `hovered`, solid (one id counted)        | `at least 1 of 2 rows hovered`, `some`                     |
  */
 import { readFileSync } from 'node:fs';
@@ -116,20 +116,25 @@ describe('a partly hovered line path looks and reads different from a fully hove
   });
 });
 
-describe('row ids 1 and "1" are two rows — a selection’s rule (the cell, SameValueZero)', () => {
-  it('a scatter: hover ["1"] reaches only the string row; the number row says nothing', () => {
-    const { el, callbacks } = draw(scatterRenderer(), [{ id: 1, t: 0, v: 1 }, { id: '1', t: 1, v: 2 }], { x: 't', y: 'v' }, ['1']);
+describe('row ids 1 and "1" are one row, and "01" another — one reading of a row id (`rowIdText`)', () => {
+  it('a scatter: hover ["1"] reaches the number row and the text row; "01" names neither', () => {
+    const { el, callbacks } = draw(scatterRenderer(), [{ id: 1, t: 0, v: 1 }, { id: '1', t: 1, v: 2 }, { id: '01', t: 2, v: 3 }], { x: 't', y: 'v' }, ['1']);
     const dots = el.querySelectorAll('circle.vzf-dot');
-    expect([...dots].map((d) => d.getAttribute('data-hovered'))).toEqual([null, 'all']);
+    expect([...dots].map((d) => d.getAttribute('data-hovered'))).toEqual(['all', 'all', null]);
     fireEvent.pointerEnter(dots[0]!);
-    fireEvent.pointerEnter(dots[1]!);
+    fireEvent.pointerEnter(dots[2]!);
+    expect(callbacks.hover.mock.calls).toEqual([[['1']], [['01']]]);
+  });
+
+  it('a bar listing [1, "1"]: hover ["1"] is all 2 rows, and it says "1" once', () => {
+    const { el, callbacks } = draw(barRenderer(), [{ region: 'East', count: 2, rowIds: [1, '1'] }], { category: 'region' }, ['1']);
+    expect(el.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toMatch(/ — all 2 rows hovered$/);
+    fireEvent.pointerEnter(el.querySelector('.vzf-barrect')!);
     expect(callbacks.hover.mock.calls).toEqual([[['1']]]);
   });
 
-  it('a bar listing [1, "1"]: hover ["1"] is 1 of 2, and it says only "1"', () => {
-    const { el, callbacks } = draw(barRenderer(), [{ region: 'East', count: 2, rowIds: [1, '1'] }], { category: 'region' }, ['1']);
-    expect(el.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toMatch(/ — 1 of 2 rows hovered$/);
-    fireEvent.pointerEnter(el.querySelector('.vzf-barrect')!);
-    expect(callbacks.hover.mock.calls).toEqual([[['1']]]);
+  it('a host whose hover lists the number 1 lights the row named 1', () => {
+    const { el } = draw(scatterRenderer(), [{ id: 1, t: 0, v: 1 }, { id: 2, t: 1, v: 2 }], { x: 't', y: 'v' }, [1] as unknown as string[]);
+    expect([...el.querySelectorAll('circle.vzf-dot')].map((d) => d.getAttribute('data-hovered'))).toEqual(['all', null]);
   });
 });

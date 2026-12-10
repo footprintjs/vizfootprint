@@ -336,10 +336,11 @@ That is Vega-Lite's point selection on `pointerover` / `pointerout`, with
 WAI-ARIA's rule that focus reveals what the pointer does. A point or a line
 reads a row's id from `idField` (default `'id'`); a bar or a bin is
 host-aggregated, so the host lists its rows on `rowIdsField` (default
-`'rowIds'`), the same way it sends the count. An id is a string, compared as a
-selection compares a row's key (the cell itself, SameValueZero), so `1` and
-`'1'` are two rows; a host whose key column holds numbers sends string ids,
-such as the session's `rowIds`:
+`'rowIds'`), the same way it sends the count. An id is read once into its
+text (`vizfootprint/data` · `rowIdText`): text as written, a finite number as
+its shortest decimal, anything else no row. So `1` and `'1'` are one row and
+`'01'` another, and a host whose key column holds numbers sends them as they
+are, or the session's `rowIds`:
 
 ```ts
 const rows = groups.map((g) => ({ region: g.region, count: g.rows.length, rowIds: g.rows.map((r) => r.id) }));
@@ -1694,7 +1695,7 @@ The reference and label leave pointer and keyboard controls available.
 | [marks/](marks/README.md) | One door per built-in kind (`barMarks`, `histogramMarks`, `pointMarks`, `lineMarks`, `tableMarks`): a view's rows, its channels and the selection that reaches it, folded into the marks the chart draws, each listing its rows, with every row that draws nothing counted by reason. Pure, no React. `barRows` and `histogramRows` hand the marks to `barRenderer` and `histogramRenderer` as their rows. |
 | [rowData.ts](rowData.ts) | What a renderer derives from its rows, kept for as long as the rows READ the same (`perRows`): on every update the cells the marks are drawn from are read again and compared with the last reading (one pass, nothing built), and the data is derived again only when a row, a cell or the order differs. So an update that changes only the hover or the selection hands the chart the same data and its marks are not built again, and rows a host changed where they stand (a push, a cell edit, a sort of the same array) are drawn as they now are. One reading is kept a mark. The point and line renderers use it. |
 | [layers/](layers/README.md) | The layer port: each mark kind of a frame as an adapter (`LayerAdapter`), the library's five on it (`defaultLayerAdapters`), the one React bridge, and the laws the frame enforces on every adapter. A frame draws with `layeredRenderer({ adapters })`, and draws a view's declared notes (`RenderState.notes`, protocol 2.1) above its layers ([layers/notes/](layers/notes/README.md)). |
-| [locate.ts](locate.ts) | The locate port: what a host may ask a drawn chart (a value, a range, a box, a mark: a row, a category, a bin or a cell), the place it answers in viewport CSS pixels, and the closed set of reasons for no place. `locatePort()` makes one; a chart attaches to it (`locate={port}`), and a renderer or layer adapter may attach to it too. No first-party renderer passes one on yet. See the [charts' side](../charts/locate/README.md). |
+| [locate.ts](locate.ts) | The locate port: what a host may ask a drawn chart (a value, a range, a box, a mark: a row, a category, a bin or a cell), the place it answers in viewport CSS pixels, and the closed set of reasons for no place. Asking is a pure read: it moves nothing; the port's separate `reveal(question)` step is the one that may scroll a chart's own view (a table's frame), and the pointer calls it before its first ask only. `locatePort()` makes one; a chart attaches to it (`locate={port}`), and a renderer or layer adapter may attach to it too. No first-party renderer passes one on yet. See the [charts' side](../charts/locate/README.md). |
 | [panZoom.ts](panZoom.ts), [windowProps.ts](windowProps.ts) | Which channels a renderer can draw a window on (`canPanZoom`, read by `bindRenderer`'s navigate guard and the conformance kit), and what a plain view hands its chart for its window (`RenderState.window`, `windowNote`, the reset through `callbacks.navigate`). |
 | [selection.ts](selection.ts), [yTarget.ts](yTarget.ts) | How selections reach a view, and when a declared y target can be drawn. |
 | [image/imageRenderer.ts](image/imageRenderer.ts) | The picture panel: one declared resource drawn as an image, with its required text alternative and credit line. See the [picture panel guide](image/README.md). |

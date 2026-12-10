@@ -5,9 +5,13 @@
  *
  * A chart given no port does nothing here: no answerer is attached, nothing is
  * kept, and its scales are never read for this.
+ *
+ * An answerer only reads. A chart with a view of its own to scroll (a table's
+ * frame) may also hand a revealer, the port's one step that moves anything
+ * (`../../contract/locate.ts` · `reveal`).
  */
 import { useLayoutEffect, useRef } from 'react';
-import { noPlace, type LocatePort, type LocateQuestion, type Locator, type Place } from '../../contract/locate.js';
+import { noPlace, type LocatePort, type LocateQuestion, type Locator, type Place, type Revealer } from '../../contract/locate.js';
 import { answerIn, type PlotGeometry } from './answer.js';
 import { screenMapOf, toPage, type MeasuredSvg } from './viewport.js';
 
@@ -18,19 +22,22 @@ import { screenMapOf, toPage, type MeasuredSvg } from './viewport.js';
  * hold it back (a transition that suspends keeps the old chart on the page).
  * So a question asked between a render and its commit is answered by the last
  * committed render, which is the one on the page. With no port nothing is
- * attached or kept.
+ * attached or kept. A `revealer`, when given, is taken the same way and
+ * attached beside the answerer.
  */
-export function useLocator(port: LocatePort | undefined, locator: Locator): void {
-  const committed = useRef<Locator | undefined>(undefined);
-  // no dependency list: every commit hands over the locator of the render it committed
+export function useLocator(port: LocatePort | undefined, locator: Locator, revealer?: Revealer): void {
+  const committed = useRef<{ readonly locator: Locator; readonly revealer: Revealer | undefined } | undefined>(undefined);
+  const reveals = revealer !== undefined;
+  // no dependency list: every commit hands over the locator (and revealer) of the render it committed
   useLayoutEffect(() => {
-    if (port !== undefined) committed.current = locator;
+    if (port !== undefined) committed.current = { locator, revealer };
   });
   useLayoutEffect(() => {
     if (port === undefined) return undefined;
     // the effect above ran first in this commit (React runs one component's effects in order), so the answerer always holds a locator
-    return port.attach((question) => committed.current!(question));
-  }, [port]);
+    const answer: Locator = (question) => committed.current!.locator(question);
+    return reveals ? port.attach(answer, (question) => committed.current!.revealer?.(question)) : port.attach(answer);
+  }, [port, reveals]);
 }
 
 /**

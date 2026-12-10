@@ -1,19 +1,21 @@
 /**
- * WHICH ROW A CELL NAMES, read off what the host sent. A hover key is a STRING
- * (`RendererCallbacks.hover`, `RenderState.hover`), and a row is compared the
- * way a selection compares a row's key: the cell as the row holds it, by
- * SameValueZero (`vizfootprint/data` · `membershipOf`, the set a `match` clause
- * keeps rows by — `"1"` is a member of no list holding `1`). So a string cell is
- * its own hover key, and a cell of any other type names no row here: spelling
- * the number `1` as `"1"` would make it the same row as a string `"1"`, which no
- * selection ever does. A host whose key column holds numbers sends the string
- * ids it hovers by on a field of their own (`idField`, `rowIdsField`) — the
- * session's `rowIds` are one such list.
+ * WHICH ROW A CELL NAMES, read off what the host sent, by the library's one
+ * reading of a row id (`vizfootprint/data` · `rowIdText`): text is its own id,
+ * a finite number is its shortest round-trip decimal (`1` → `'1'`), and any
+ * other cell names no row. So a host whose rows are named by numbers (a key
+ * column holding `1, 2, 3`) and a host or a session naming them `'1', '2',
+ * '3'` hover the same rows, and `'01'` is never the row `1`: text is text.
+ *
+ * This is the hover's row identity, not a selection's value: a `match` clause
+ * still keeps rows by the cell as the row holds it (`membershipOf`, where `"1"`
+ * is a member of no list holding `1`), because a selection is a condition on a
+ * column's values and lands in the record.
  */
+import { rowIdText } from 'vizfootprint/data';
 
-/** The hover key one cell carries — the cell itself when it is a string — or `undefined` when the cell names no row. */
+/** The hover key one cell carries, or `undefined` when the cell names no row (`rowIdText`). */
 export function rowIdOf(cell: unknown): string | undefined {
-  return typeof cell === 'string' ? cell : undefined;
+  return rowIdText(cell);
 }
 
 /**

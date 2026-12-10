@@ -259,7 +259,7 @@ describe('VizTable — the shared hover, in and out', () => {
     expect(say.mock.calls.at(-1)).toEqual([null]);
   });
 
-  it('a touch press says nothing, and a row whose id is not text names no row', () => {
+  it('a touch press says nothing; a row named by a number is the row its text names, and a row whose id is not text or a number names none', () => {
     const say = vi.fn();
     const touched = render(<VizTable data={ROWS} columns={COLUMNS} hover={hoverPort(null, say)} />);
     fireEvent.pointerDown(row(touched.container, 'd01'), { pointerType: 'touch' });
@@ -267,10 +267,15 @@ describe('VizTable — the shared hover, in and out', () => {
     fireEvent.pointerEnter(row(touched.container, 'd01'), { pointerType: 'touch' });
     expect(say).not.toHaveBeenCalled();
     touched.unmount();
-    const numbered = render(<VizTable data={[{ id: 7, price: 1 }]} columns={['price']} hover={hoverPort(['7'], say)} />);
-    expect(row(numbered.container, '7').hasAttribute('data-hovered')).toBe(false);
+    // one reading of a row id (`rowIdText`): the cell 7 is the row '7', both ways
+    const numbered = render(<VizTable data={[{ id: 7, price: 1 }, { id: true, price: 2 }]} columns={['price']} hover={hoverPort(['7', 'true'], say)} />);
+    expect(row(numbered.container, '7').getAttribute('data-hovered')).toBe('all');
     fireEvent.pointerEnter(row(numbered.container, '7'), { pointerType: 'mouse' });
-    expect(say).not.toHaveBeenCalled();
+    expect(say).toHaveBeenLastCalledWith(['7']);
+    say.mockClear();
+    expect(row(numbered.container, 'true').hasAttribute('data-hovered')).toBe(false);
+    fireEvent.pointerEnter(row(numbered.container, 'true'), { pointerType: 'mouse' });
+    expect(say.mock.calls.flat().some((ids) => Array.isArray(ids) && ids.includes('true'))).toBe(false);
   });
 
   it('without a port the table neither shows nor says a hover', () => {
