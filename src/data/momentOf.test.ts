@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { binLocator, binRange, equalWidthBins } from './bins.js';
 import { boxSummary } from './boxSummary.js';
 import { clauseMatcher } from './predicate.js';
-import { momentOf } from './rangeEnd.js';
+import { momentOf, momentOrder } from './rangeEnd.js';
 import type { IntervalClause, Row } from './types.js';
 import { temporal } from '../encoding/temporal.js';
 import { describeTable } from './describeTable.js';
@@ -102,6 +102,14 @@ describe('the moment a cell names', () => {
       if (byHand !== null) named++;
     }
     expect(named).toBeGreaterThan(100); // the generator reaches both answers
+  });
+
+  it('orders two cells as a range orders its ends, below a millisecond too, and answers null when either names no moment', () => {
+    expect(momentOrder('2020-01-01T00:00:00.0001Z', '2020-01-01T00:00:00.0009Z')).toBeLessThan(0);
+    expect(momentOrder('2020-01-01T00:00:00.0009Z', '2020-01-01T00:00:00.0001Z')).toBeGreaterThan(0);
+    expect(momentOrder('2020-01-05', '2020-01-05T00:00:00Z')).toBe(0);
+    expect(momentOrder('Jan 5 2020', '2020-01-05')).toBeNull();
+    expect(momentOrder('2020-01-05', null)).toBeNull();
   });
 
   it('a zone-less date-time is UTC: the process zone moves `Date.parse` (the old reading) and never this one', () => {
