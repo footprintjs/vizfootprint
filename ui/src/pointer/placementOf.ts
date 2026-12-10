@@ -20,6 +20,7 @@ import { DASHBOARD_LAYOUT, quote, rowIdText } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { windowRefusal, type WindowAxisKind } from '../charts/window/windowSpan.js';
 import { slotName } from '../primitives/slotValues.js';
+import { madeOnPanel, type ConditionPanelLookup } from './conditionPlace.js';
 import type { Placement } from './types.js';
 import { lookWords, withArticle } from './words.js';
 
@@ -88,7 +89,7 @@ export type ViewLookup = (viewId: string) => ViewOnScreen | undefined;
  * Why an act has no placement:
  * - `unknown-view` — the lookup knows no such view on screen.
  * - `field-not-shown` — the view shows the act's field on no channel now (and it is not its row field).
- * - `open-range` — the range is open at one end: there is no second edge to drag to.
+ * - `open-range` — the range is open at one end: there is no second edge to drag to (and no condition panel the host named for the view makes it, `ConditionPanelLookup`).
  * - `many-values` — the pick names several values, or all but some: there is no one place to press.
  * - `not-a-value` — the picked value is not a number or a text, so no chart places it (on a band every value is asked by the band's own slot rule, so a band never answers this).
  * - `no-place-known` — the library knows no place on screen where this kind of act is made.
@@ -305,8 +306,36 @@ function lookAt(look: LookAct['look'], views: ViewLookup): PlacementAnswer {
   return at.placed ? placed({ ...at.placement, gesture: 'point', words: lookWords(look.field, look.value) }) : at;
 }
 
-/** Where a recorded act is shown, or why it cannot be. */
-export function placementOf(act: RecordedAct, views: ViewLookup): PlacementAnswer {
+/**
+ * A condition on the view's condition panel: highlighted there (`point`), with the condition's words, never pressed.
+ * The panel's form shows the column, comparison and value a person last set, not the act's, so a press on its button
+ * would picture another act; the highlight says where the act is made and the words say what it is. The place is the
+ * panel holding a column option that makes exactly this record (`./conditionPlace.ts`), so a panel that does not
+ * offer it is no place on the page. The host's selector is wrapped in `:is()`, so a selector list (`#a, #b`) asks
+ * the same of each of its members.
+ */
+function onPanel(act: DispatchAction, panels: ConditionPanelLookup): PlacementAnswer | undefined {
+  const made = madeOnPanel(act);
+  const panel = made === undefined ? undefined : panels(made.viewId);
+  // an empty selector names no panel (and an empty `:is()` would match nothing, or throw)
+  if (made === undefined || panel === undefined || panel.trim() === '') return undefined;
+  const offers = made.ways.map((way) => `option[data-field=${cssString(made.field)}][data-type="${way.type}"][data-conditions~="${way.is}"]`).join(', ');
+  return placed({ target: { on: 'element', selector: `:is(${panel}):has(${offers})`, name: `the condition panel for ${quote(made.field)}` }, gesture: 'point', words: made.words });
+}
+
+/**
+ * Where a recorded act is shown, or why it cannot be. Given `panels`, a condition the view's chart has no place for
+ * (a range open at one end, several values, a column it does not draw, a view with no chart on screen) is shown on
+ * the view's condition panel when that panel makes exactly its record; every other answer is as without it.
+ */
+export function placementOf(act: RecordedAct, views: ViewLookup, panels?: ConditionPanelLookup): PlacementAnswer {
+  const onView = placementOnView(act, views);
+  if (onView.placed || panels === undefined || 'step' in act || 'seek' in act || 'look' in act) return onView;
+  return onPanel(act, panels) ?? onView;
+}
+
+/** Where a recorded act is shown on its view, or why it cannot be. */
+function placementOnView(act: RecordedAct, views: ViewLookup): PlacementAnswer {
   if ('step' in act) return press(`[data-step="${act.step}"]`);
   if ('seek' in act) return press(`[data-commit=${cssString(act.seek)}]`);
   if ('look' in act) return lookAt(act.look, views);

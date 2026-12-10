@@ -25,6 +25,8 @@ export type PointerTarget =
       readonly on: 'element';
       /** The control's stable hook, a CSS selector. */
       readonly selector: string;
+      /** How the pointer's sentences name it (`the condition panel for "score"`). Absent: by its selector, `the control "<selector>"`. */
+      readonly name?: string;
     };
 
 /** What the arrow does there: press the middle of the place, drag across it, or only point at it. */
