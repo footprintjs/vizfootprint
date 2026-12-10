@@ -1301,7 +1301,9 @@ replays it as the same act (`PlanRecipe` `clear-selections`).
 The words are one sentence: "cleared 3 selections: price, region, date"
 (`orderedHistory/sentence/clearAllWords.ts`, the list cut by `listed`), with
 one owner, `commitBody`: the chip, the value and the history sentence all read
-them there.
+them there. With the host's `labels`, each selection is followed by its view's
+chart label, so two views on one column read apart: "cleared 2 selections:
+category on "Sales", category on "Stock"".
 
 Logs written before this keep their bytes and their meaning: a clear-all then
 landed one ordinary clear per selection, under one `correlationId`, and those
@@ -1312,7 +1314,8 @@ AND `clears` (`isClearAll`), never on a prefix, so a view of another
 `selections:` name, or an older record on a host view named `selections:clear`
 (it has no `clears`), is an ordinary selection. The log admits `clears` on one
 shape only (`log/clears.ts` · `clearsCarrierProblem`: that id, kind point, field
-`*`, value `null`), at the write and on import.
+`*`, value `null`), at the write and on import, and only as a list of two or
+more selections that never names `selections:clear` itself.
 
 `clearAllActions(selections, cause, group?)` stays: one ordinary clear act per
 selection, by the per-kind rule a single clear uses (`clearAction` in

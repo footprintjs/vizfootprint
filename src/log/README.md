@@ -138,8 +138,10 @@ with the record, shape-checked on import and preserved by both replay doors.
 `correlationId` remains a turn/gesture grouping label, not exact call evidence.
 `clears` is optional too: on the one commit of a clear of several selections it
 names each selection the commit cleared (view, kind, field, a pair kind's two
-columns; `clears.ts` owns the judge and the frozen copy). The log validates it
-at the write and on import, keeps it on the record, replays it, and mints one
+columns; `clears.ts` owns the judge and the frozen copy). It names two or more
+selections (one is cleared by its ordinary clear), never the clear's own id
+`selections:clear`, and only that commit's shape carries it
+(`clearsCarrierProblem`). The log validates it at the write and on import, keeps it on the record, replays it, and mints one
 cleared clause per entry on the selection port, so every view hears its clear.
 Absent on every other record, so no older log changes a byte.
 Old records with no `agentCall` remain valid; replay never fabricates one.

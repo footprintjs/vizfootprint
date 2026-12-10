@@ -10,6 +10,7 @@
  * | a kind outside the five, a field not a text   | each named                                             |
  * | `fields` not two texts, a pair kind without   | each named                                             |
  * | the carrier: `selections:clear`, point, `*`, null | no problem; any other id, kind, field or value is named |
+ * | a list of one; an entry naming `selections:clear` | each named: one is an ordinary clear; the clear's own id holds no selection |
  */
 import { describe, expect, it } from 'vitest';
 import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, clearsCarrierProblem, clearsProblems, copyClears, type ClearedSelection } from './clears.js';
@@ -43,6 +44,11 @@ describe('clearsProblems', () => {
 
   it.each([[undefined], [null], ['all'], [[]], [{ 0: point, length: 1 }]])('%j is not a non-empty list', (raw) => {
     expect(clearsProblems(raw)).toEqual(['clears, if present, must be a non-empty list of the selections the commit cleared']);
+  });
+
+  it('a list of one is no clear of several; an entry naming the clear\'s own id is refused', () => {
+    expect(clearsProblems([point])).toEqual(['clears names one selection — a clear of several selections names two or more; one is cleared by its ordinary clear']);
+    expect(clearsProblems([point, { ...point, viewId: CLEAR_ALL_VIEW_ID }])).toEqual(['clears[1].viewId "selections:clear" is the clear\'s own id — it holds no selection to clear']);
   });
 
   it('names every problem of every entry, in reading order', () => {

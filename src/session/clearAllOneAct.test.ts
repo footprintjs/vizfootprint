@@ -227,6 +227,14 @@ describe('replay', () => {
     expect(groupedSentences(Array.from({ length: history.length }, (_, i) => history.at(i)!)).at(-1)).toBe('user: cleared 3 selections');
   });
 
+  it('a log whose clears name the clear\'s own id, or one selection only, is refused on the way in', () => {
+    const base = { id: 's1', parent: null, viewId: CLEAR_ALL_VIEW_ID, actorMeta: { actor: 'system' }, kind: 'point', field: '*', value: null, clientViewIds: [CLEAR_ALL_VIEW_ID], predicateSQL: 'null', cause, ts: 0 };
+    const itself = parseCommitLog([{ ...base, clears: [{ viewId: 'bar', kind: 'point', field: 'category' }, { viewId: CLEAR_ALL_VIEW_ID, kind: 'point', field: '*' }] }]);
+    expect(itself).toMatchObject({ ok: false, problems: [expect.stringContaining('clears[1].viewId "selections:clear" is the clear\'s own id — it holds no selection to clear')] });
+    const one = parseCommitLog([{ ...base, clears: [{ viewId: 'bar', kind: 'point', field: 'category' }] }]);
+    expect(one).toMatchObject({ ok: false, problems: [expect.stringContaining('clears names one selection — a clear of several selections names two or more')] });
+  });
+
   it('a log whose clears name a view twice, or nothing, is refused on the way in', () => {
     const base = { id: 's1', parent: null, viewId: CLEAR_ALL_VIEW_ID, actorMeta: { actor: 'system' }, kind: 'point', field: '*', value: null, clientViewIds: [CLEAR_ALL_VIEW_ID], predicateSQL: 'null', cause, ts: 0 };
     expect(parseCommitLog([{ ...base, clears: [] }])).toMatchObject({ ok: false, problems: [expect.stringContaining('clears, if present, must be a non-empty list')] });

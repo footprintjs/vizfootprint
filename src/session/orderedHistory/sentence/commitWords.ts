@@ -309,12 +309,14 @@ function endWords(viewId: string, words: Words, options: ReadOptions): string {
 /**
  * The words of a clear of several selections in one commit (`isClearAll`: the
  * one id AND `clears`, never the id alone): how many and which, the list cut by
- * the one list rule (`./clearAllWords.ts`); a list these words cannot read, by
- * nothing more than that it cleared. `undefined` for every other commit.
+ * the one list rule (`./clearAllWords.ts`), each followed by the chart the
+ * host labelled for its view ({@link chartWords}, the caller's `labels`); a
+ * list these words cannot read, by nothing more than that it cleared.
+ * `undefined` for every other commit.
  */
 function clearAllSaid(c: Readonly<Record<string, unknown>>, words: Words, options: ReadOptions): string | undefined {
   if (!isClearAll({ viewId: c.viewId as string, clears: c.clears as CommitRecord['clears'] })) return undefined;
-  return clearAllWords(c.clears, words.say, options.listed) ?? 'cleared selections';
+  return clearAllWords(c.clears, words.say, options.listed, (view) => chartWords(view, words, options)) ?? 'cleared selections';
 }
 
 /** A commit's value in words, or `undefined` when these words do not recognise it. */

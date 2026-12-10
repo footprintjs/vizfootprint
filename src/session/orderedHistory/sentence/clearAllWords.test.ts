@@ -9,6 +9,7 @@
  * | not a list, or an empty one         | no words (`undefined`)                              |
  * | the commit, through `commitWords` / `commitValueWords` / `actSentence` | these words, from the one owner (`commitBody`); never its value slot's `∅` |
  * | the id alone, no `clears`           | an ordinary selection's words                       |
+ * | the host's `labels`                 | each selection followed by its view's chart label, so two views on one column read apart |
  */
 import { describe, expect, it } from 'vitest';
 import { clearAllWords, clearedCount } from './clearAllWords.js';
@@ -55,5 +56,21 @@ describe('the commit of a clear of several selections has one owner of its words
   it('the id alone, with no `clears`, is an ordinary selection\'s record and reads as one', () => {
     expect(commitWords({ viewId: 'selections:clear', kind: 'point', field: 'category', value: 'Formal' })).toBe('category = Formal');
     expect(commitValueWords({ viewId: 'selections:clear', kind: 'point', value: 'Formal' })).toBe('Formal');
+  });
+});
+
+describe('with the host\'s labels, each selection names the chart it was cleared on', () => {
+  const twoOnOneColumn = { viewId: 'selections:clear', kind: 'point', field: '*', value: null, clears: [{ viewId: 'sales', kind: 'point', field: 'category' }, { viewId: 'stock', kind: 'point', field: 'category' }, entry('region')] } as const;
+  it('two views on one column read apart; a view the host did not label reads as before', () => {
+    const labels = { sales: 'Sales by category', stock: 'Stock by category' };
+    expect(commitWords(twoOnOneColumn, say, { labels })).toBe('cleared 3 selections: category on "Sales by category", category on "Stock by category", region');
+    expect(actSentence({ kind: 'clear', viewId: 'selections:clear', field: '*', value: null, clears: twoOnOneColumn.clears, by: 'user', computedBy: 'user' } as never, { labels, listed: 1 }))
+      .toBe('user: cleared 3 selections: category on "Sales by category", and 2 more');
+    expect(commitWords(twoOnOneColumn)).toBe('cleared 3 selections: category, category, region');
+  });
+
+  it('a label is a name: quoted, cut and closed in its isolate like every other label', () => {
+    const said = commitWords(twoOnOneColumn, say, { labels: { sales: 'מכירות' } });
+    expect(said).toBe('cleared 3 selections: category on "\u2068מכירות\u2069", category, region');
   });
 });

@@ -46,6 +46,8 @@ const CLEARED_KEYS: ReadonlySet<string> = new Set(['viewId', 'kind', 'field', 'f
 /** Everything wrong with a record's `clears`, in reading order. Empty = well-formed. */
 export function clearsProblems(raw: unknown): string[] {
   if (!Array.isArray(raw) || raw.length === 0) return ['clears, if present, must be a non-empty list of the selections the commit cleared'];
+  // one selection is cleared by its ordinary clear (the session routes it there), so a list of one is no clear of several
+  if (raw.length < 2) return ['clears names one selection — a clear of several selections names two or more; one is cleared by its ordinary clear'];
   const problems: string[] = [];
   const views = new Set<string>();
   raw.forEach((entry: unknown, i) => {
@@ -57,6 +59,7 @@ export function clearsProblems(raw: unknown): string[] {
     const e = entry as Record<string, unknown>;
     for (const key of Object.keys(e)) if (!CLEARED_KEYS.has(key)) problems.push(`${at} has an unknown key "${key}"`);
     if (typeof e.viewId !== 'string' || e.viewId.length === 0) problems.push(`${at}.viewId must be a non-empty string`);
+    else if (e.viewId === CLEAR_ALL_VIEW_ID) problems.push(`${at}.viewId "${CLEAR_ALL_VIEW_ID}" is the clear's own id — it holds no selection to clear`);
     else if (views.has(e.viewId)) problems.push(`${at}.viewId "${e.viewId}" is named twice — a view holds one selection`);
     else views.add(e.viewId);
     if (typeof e.kind !== 'string' || !CLEARED_KINDS.has(e.kind)) problems.push(`${at}.kind must be one of ${[...CLEARED_KINDS].join('|')}`);
