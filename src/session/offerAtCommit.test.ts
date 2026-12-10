@@ -49,10 +49,11 @@ describe('a named position is judged again at the commit', () => {
       expect(s.log.records).toHaveLength(1);
     });
 
-    it(`${door}: the same two acts naming no stamp both land, as before`, async () => {
+    it(`${door}: the same two acts naming no stamp are bound to the position they read: the second is refused`, async () => {
       const s = make();
       const answers = await Promise.all([a, b].map((act) => s.dispatch({ ...act, cause } as DispatchAction)));
-      expect(answers.map((r) => r.ok)).toEqual([true, true]);
+      expect(answers.map((r) => r.ok)).toEqual([true, false]);
+      expect(s.log.records).toHaveLength(1);
     });
   }
 });
@@ -91,11 +92,11 @@ describe('a window that names `asOf`', () => {
     expect(s.log.records).toHaveLength(1);
   });
 
-  it('the same two windows naming no stamp both land, as before', async () => {
+  it('the same two windows naming no stamp are bound to the position they read: the second is refused', async () => {
     const s = dresses();
     const answers = await Promise.all([s.dispatch(win([50, 60])), s.dispatch(win([60, 70]))]);
-    expect(answers.map((r) => r.ok)).toEqual([true, true]);
-    expect(s.log.records).toHaveLength(2);
+    expect(answers.map((r) => r.ok)).toEqual([true, false]);
+    expect(s.log.records).toHaveLength(1);
   });
 
   it('a stale stamp is refused at the door, and so is a reset that would land nothing', async () => {
