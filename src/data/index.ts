@@ -117,7 +117,7 @@ export { cellSideClause, clauseFromWire, neighbourhoodValueFromWire, pointValueF
 export type { WireClauseKind } from './clauseFromWire.js';
 
 export { binLocator, binRange, equalWidthBins, recountBins } from './bins.js';
-export { endIssue, holdsExclusiveEnd, isExclusiveEnd, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
+export { endIssue, holdsExclusiveEnd, isExclusiveEnd, momentOf, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
 export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 
 export { boxSummary } from './boxSummary.js';

@@ -796,8 +796,9 @@ export function frameLint(layers: readonly { readonly layerId: string }[]): read
  *
  * - QUANTITATIVE: `[min, max]` over the finite numbers, then the zero policy.
  * - TEMPORAL: `[earliest, latest]` over the dates in the cells, compared as
- *   INSTANTS (what `Date.parse` makes of each, the reading the charts place a
- *   date by) and answered in the cells' own spelling (`temporal`).
+ *   MOMENTS (`../data/rangeEnd.ts` · `momentOf`, the one reader of a date cell
+ *   a range and the charts read by) and answered in the cells' own spelling
+ *   (`temporal`).
  * - THE `group` CHANNEL: always a LIST of its groups, whatever the column's
  *   type — a group is a value a mark gives a sub-slot and a colour, never a
  *   position — each distinct value once, sorted (`./groupValues.ts`, the one

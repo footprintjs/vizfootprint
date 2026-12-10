@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useLayoutEffect, useSyncExternalStore } from 'react';
-import { excludedNote, outsideNotes, type OutsideAsk } from '../../primitives/scales.js';
+import { excludedNote, outsideNotes, undatedNote, type OutsideAsk } from '../../primitives/scales.js';
 import { noteLinesRoom, type NoteGroup } from './MarginNotes.js';
 import type { Publish, Warning } from './reports.js';
 
@@ -34,6 +34,8 @@ export function LayerWarnings({ texts }: { readonly texts: readonly string[] }) 
 export interface MarkNotes {
   /** How many values a logarithmic axis could not place (`excludedNote`). */
   readonly excluded?: number;
+  /** How many values a date axis could not place, because their text names no moment (`undatedNote`). */
+  readonly undated?: number;
   /** A zero guide refused in words (`zeroGuideNotes`). */
   readonly zero?: readonly string[];
   /** The crowded-marks sentence, with its leading separator (`crowdedMarksNote`). */
@@ -77,10 +79,11 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
    * names is laid out with the notices that size has.
    */
   const linesAt = (at: MarkNotes): NoteLines => {
-    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + axes.flatMap(outsideOf).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length + (at.draw ?? []).length;
+    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + ((at.undated ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + axes.flatMap(outsideOf).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length + (at.draw ?? []).length;
     return owner ? { room: 0, entries: lines } : { room: noteLinesRoom(lines), entries: 0 };
   };
   const excluded = notes.excluded ?? 0;
+  const undated = notes.undated ?? 0;
   const zero = notes.zero ?? [];
   const crowded = notes.crowded ?? '';
   const grouped = notes.groups ?? [];
@@ -89,22 +92,24 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
     const outside = axes.flatMap(outsideOf);
     const groups: NoteGroup[] = [
       { className: 'vzf-excluded-note', notes: excluded > 0 ? [strip(excludedNote(excluded))] : [] },
+      ...(undated === 0 ? [] : [{ className: 'vzf-undated-note', notes: [strip(undatedNote(undated))] }]),
       { className: 'vzf-zero-note', notes: zero },
       { className: 'vzf-outside-note', notes: outside },
       { className: 'vzf-crowded-note', notes: crowded ? [strip(crowded)] : [] },
       ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
       ...(draw.length === 0 ? [] : [{ className: 'vzf-draw-note', notes: draw }]),
     ];
-    return { excluded, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
+    return { excluded, undated, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
   const warnings: Warning[] = [
     ...(excluded > 0 ? [plain(strip(excludedNote(excluded)))] : []),
+    ...(undated > 0 ? [plain(strip(undatedNote(undated)))] : []),
     ...zero.map(plain),
     ...axes.flatMap(axis => outsideOf(axis).map(text => ({ text, key: JSON.stringify([text, axis.given]), span: axis.given!.join(', ') }))),
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
   warnings.push(...grouped.map(plain), ...draw.map(plain));
-  return { excluded: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
+  return { excluded: 0, undated: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
 }

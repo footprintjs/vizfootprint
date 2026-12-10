@@ -23,6 +23,7 @@
  * already owns the word range, so the word is window.
  */
 import { LAYOUT_VIEW_PREFIX } from '../branches/index.js';
+import { momentOf } from '../data/rangeEnd.js';
 
 /** The position channels a window can be on. */
 export const WINDOW_CHANNELS = Object.freeze(['x', 'y'] as const);
@@ -132,8 +133,9 @@ export function mergeWindow(stored: StoredWindow, set: Readonly<Partial<Record<W
 
 /**
  * Which kind of bounds a pair is: `'number'` for two finite numbers, low end
- * strictly first; `'date'` for two date strings `Date.parse` reads, earlier
- * instant first; `undefined` for anything else.
+ * strictly first; `'date'` for two date strings that name a moment by the one
+ * reader of a date cell (`../data/rangeEnd.ts` · `momentOf`, the rule a range
+ * reads its ends by), earlier moment first; `undefined` for anything else.
  */
 export function boundsKind(bounds: unknown): 'number' | 'date' | undefined {
   if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
@@ -142,8 +144,8 @@ export function boundsKind(bounds: unknown): 'number' | 'date' | undefined {
     return Number.isFinite(lo) && Number.isFinite(hi) && lo < hi ? 'number' : undefined;
   }
   if (typeof lo === 'string' && typeof hi === 'string') {
-    const [a, b] = [Date.parse(lo), Date.parse(hi)];
-    return Number.isFinite(a) && Number.isFinite(b) && a < b ? 'date' : undefined;
+    const [a, b] = [momentOf(lo), momentOf(hi)];
+    return a !== null && b !== null && a < b ? 'date' : undefined;
   }
   return undefined;
 }

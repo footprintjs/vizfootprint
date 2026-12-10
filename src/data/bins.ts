@@ -34,12 +34,12 @@
  *     INSTANT (a range by the one rule for its ends, `./rangeEnd.ts`), so a
  *     column mixing offsets, a UTC instant written without milliseconds and a
  *     maximum on a UTC midnight are selected as they are counted (pinned in
- *     `bins.test.ts`). The KNOWN LIMIT left: a bin reads a cell with
- *     `Date.parse`, a range with the documented ISO spellings only, so a cell
- *     only `Date.parse` reads is counted and never selected, and a date-time
- *     with no zone is counted in the host's zone and selected as UTC. A
- *     histogram's bar and a heatmap cell's binned side both land it;
- *   - unusable values (NaN, non-finite numbers, unparseable date strings)
+ *     `bins.test.ts`). A bin reads a cell by the same rule a range reads an
+ *     end (`./rangeEnd.ts` · `momentOf`): a date-time with no zone is UTC in
+ *     every zone, and text only a lenient parser reads (`Jan 5 2020`,
+ *     `2024-02-30`) is in no bin, as no range selects it. A histogram's bar
+ *     and a heatmap cell's binned side both land it;
+ *   - unusable values (NaN, non-finite numbers, text that names no moment)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);
  *   - `recountBins` refills FIXED edges with new counts — the crossfilter
@@ -49,6 +49,7 @@
  *
  * Pure functions, no state; types only from `./types.ts`.
  */
+import { momentOf } from './rangeEnd.js';
 import type { ExclusiveEnd } from './types.js';
 
 /**
@@ -63,7 +64,7 @@ import type { ExclusiveEnd } from './types.js';
  * A value falls in none when it is outside the edges, of the other domain's
  * type (a number in a date domain, a string in a number domain: no
  * cross-type coercion, the `matchesClause` rule), or unusable (NaN, a
- * non-finite number, an unparseable date). Any other kind of value (a
+ * non-finite number, text that names no moment). Any other kind of value (a
  * boolean, an object, `null`) falls in none too.
  */
 export function binLocator(bins: Bins): (value: unknown) => number | null {
@@ -142,12 +143,6 @@ export interface EqualWidthBinsOptions {
 
 const DAY_MS = 86_400_000;
 
-/** An ISO string's epoch, or null when unparseable. */
-function parseEpoch(value: string): number | null {
-  const epoch = Date.parse(value);
-  return Number.isNaN(epoch) ? null : epoch;
-}
-
 /**
  * An epoch back to an ISO edge string: day-precision when it lands exactly on
  * a UTC midnight (comparable with date-only column values), full ISO otherwise.
@@ -172,7 +167,7 @@ function usable(values: readonly (number | string)[]): UsableValues {
       if (Number.isFinite(v)) nums.push(v);
       continue;
     }
-    const epoch = parseEpoch(v);
+    const epoch = momentOf(v);
     if (epoch !== null) epochs.push(epoch);
   }
   if (nums.length > 0 && epochs.length > 0) {
@@ -260,5 +255,5 @@ function posOfEdge(domain: 'number' | 'date', edge: number | string): number {
 /** A value's numeric position under a domain, or null when it does not belong. */
 function posOf(domain: 'number' | 'date', value: number | string): number | null {
   if (domain === 'number') return typeof value === 'number' && Number.isFinite(value) ? value : null;
-  return typeof value === 'string' ? parseEpoch(value) : null;
+  return typeof value === 'string' ? momentOf(value) : null;
 }

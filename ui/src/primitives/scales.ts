@@ -1,3 +1,4 @@
+import { momentOf } from 'vizfootprint/data';
 import { roundTickFormat } from './roundTickFormat.js';
 /** A pure linear scale with an inverse (data ⇄ pixel), no chart-library dep. */
 export interface LinearScale {
@@ -68,21 +69,32 @@ export function ticks(lo: number, hi: number, n: number): number[] {
   return out;
 }
 
-// ── the shared date handling (ISO-8601 strings, lexicographic == chronological) ──
+// ── the shared date handling: one reader of a date cell, and the day in UTC ──
 
 /**
- * An ISO-8601 date string's epoch milliseconds, or null when unparseable —
- * a chart positions dates on a linear scale through this and SKIPS what it
+ * A date string's epoch milliseconds, or null when it names no moment — a
+ * chart positions dates on a linear scale through this and SKIPS what it
  * cannot place (never guessed; the VizLine/VizHistogram discipline).
+ *
+ * It is the library's ONE reader of a date cell (`momentOf`, the rule a range
+ * compares its ends by), so what a chart draws is what a range selects, in
+ * every zone: `2020-01-05` is 00:00 UTC that day, a date-time with no zone is
+ * UTC, and `Jan 5 2020`, `2026/01/04` or `2024-02-30` name no moment.
  */
 export function epochOf(iso: string): number | null {
-  const epoch = Date.parse(iso);
-  return Number.isNaN(epoch) ? null : epoch;
+  return momentOf(iso);
 }
 
-/** The date-part of an ISO string — tick labels stay short even for full timestamps. */
+/**
+ * The day a date string names, as `YYYY-MM-DD` in UTC — tick labels stay short
+ * even for full timestamps, and a day is the same day in every zone: the day of
+ * the moment the string names (`2020-01-05T23:00:00-05:00` is `2020-01-06`).
+ * Text that names no moment is answered as written, never trimmed into a day
+ * it does not name.
+ */
 export function dayOf(iso: string): string {
-  return iso.slice(0, 10);
+  const epoch = momentOf(iso);
+  return epoch === null ? iso : new Date(epoch).toISOString().slice(0, 10);
 }
 
 /** The largest epoch a `Date` can hold, either side of 1970 (ECMAScript's time range). */
@@ -1150,6 +1162,17 @@ export function logTickLabel(v: number): string {
 export function excludedNote(n: number): string {
   if (!(n > 0)) return '';
   return ` — ${n} ${n === 1 ? 'value is' : 'values are'} not drawn: a logarithmic axis has no place for zero or a negative number`;
+}
+
+/**
+ * The words for values a DATE axis cannot place, counted and never drawn as a guess: text that names no
+ * moment by the one reader of a date cell ({@link epochOf}), such as `Jan 5 2020` or `2024-02-30`. Said in
+ * the words a row door says the same row in (`cannot be placed as a date`, `../contract/marks/words.ts`), and
+ * in {@link excludedNote}'s shape. Empty when there are none.
+ */
+export function undatedNote(n: number): string {
+  if (!(n > 0)) return '';
+  return ` — ${n} ${n === 1 ? 'value is not drawn: it' : 'values are not drawn: they'} cannot be placed as a date (an ISO 8601 date such as 2020-01-05)`;
 }
 
 /** What {@link outsideNotes} is asked about one axis: its name for the sentence, the pair it was GIVEN, and the values it places. */

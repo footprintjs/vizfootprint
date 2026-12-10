@@ -189,8 +189,12 @@ describe('the pointer offers a drag exactly where the chart draws the window', (
   const act = (window: unknown): RecordedAct => ({ verb: 'navigate', viewId: 'v', window, cause: {} }) as unknown as RecordedAct;
   const DOTS: ScatterDatum[] = [{ id: 'a', x: 1, y: 10 }, { id: 'b', x: 50, y: 40 }, { id: 'c', x: 900, y: 80 }];
   const DAYS = [{ date: '2026-04-01', value: 10 }, { date: '2026-04-10', value: 40 }, { date: '2026-04-30', value: 15 }];
-  /** Bounds as an act may carry them: numbers of either sign, zero, dates, texts that are no date; in either order, or the same twice. */
-  const BOUNDS: readonly (number | string)[] = [-20, -1, 0, 0.5, 3, 40, 700, '2026-04-03', '2026-04-12', '2026-04-28', 'soon', '12'];
+  /**
+   * Bounds as an act may carry them: numbers of either sign, zero, dates (one a date-time with no zone, read
+   * as UTC), texts that are no date (`'12'`, which a lenient reader takes for a year, and `Apr 20 2026`, which
+   * one takes for a day in the machine's zone); in either order, or the same twice.
+   */
+  const BOUNDS: readonly (number | string)[] = [-20, -1, 0, 0.5, 3, 40, 700, '2026-04-03', '2026-04-12', '2026-04-20T12:00', '2026-04-28', 'soon', '12', 'Apr 20 2026'];
   /** The three charts, each with the axis its `ViewOnScreen` names. */
   const CHARTS = [
     { name: 'a scatter', zooms: { x: { kind: 'numbers' }, y: { kind: 'numbers' } }, draw: (window: object) => <VizScatter data={DOTS} xField="x" yField="y" window={window} /> },
@@ -215,8 +219,8 @@ describe('the pointer offers a drag exactly where the chart draws the window', (
       tally[drawn ? 'drawn' : 'refused']++;
       cleanup();
     }
-    // both answers were met, many times each
-    expect(tally.drawn).toBeGreaterThan(30);
+    // both answers were met, many times each (`'12'` and `Apr 20 2026` are no dates, so fewer pairs draw than numbers alone would)
+    expect(tally.drawn).toBeGreaterThan(20);
     expect(tally.refused).toBeGreaterThan(100);
   });
 });

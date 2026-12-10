@@ -171,6 +171,25 @@ export function instantOfValue(value: unknown): Instant | null {
 }
 
 /**
+ * THE MOMENT A CELL NAMES, as whole milliseconds since 1970-01-01 UTC, or
+ * `null` when it names none. The ONE reader of a date cell: a range compares
+ * by it ({@link instantOfValue}), and so does every chart that places, counts
+ * or bins a date, the fold of a date domain and the window judge. So what a
+ * chart draws, counts and selects is one reading, in every zone.
+ *
+ * It is {@link instantOfValue}, not a second rule: an ISO 8601 spelling
+ * (`2020-01-05` is 00:00 UTC that day; a date-time with no zone is UTC), or a
+ * real `Date` in the years 0001 to 9999. `Jan 5 2020`, `2026/01/04` and
+ * `2024-02-30` name no moment. Digits below a millisecond are dropped (the
+ * millisecond the moment falls in), because a chart's axis counts in
+ * milliseconds; a range still compares them exactly.
+ */
+export function momentOf(cell: unknown): number | null {
+  const at = instantOfValue(cell);
+  return at === null ? null : at.ms;
+}
+
+/**
  * The two ends of a pair that is plain data, read by the marker rule: each
  * `null` when absent, or the sentence (with what the end is instead) for the
  * first end no door could have written.

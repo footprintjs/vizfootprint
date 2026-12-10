@@ -50,14 +50,16 @@ describe('frameDomains — the union, per scale kind', () => {
     expect(fold(['2026-04-01T00:00:00Z', '2026-04-01'])).toMatchObject({ domain: ['2026-04-01T00:00:00Z', '2026-04-01T00:00:00Z'] });
   });
 
-  it('agrees with the chart at the edges where text order was not chronological even in one spelling', () => {
+  it('agrees with the chart and the range at the edges where a lenient reader would guess', () => {
     const fold = (cells: unknown[]): unknown => frameDomains([layer('a', 'line', { x: ['date', cells] })])['x'];
-    // a day that does not exist is rolled forward by the reader the charts use: 30 February is 2 March, the latest of these
-    expect(fold(['2026-02-28', '2026-02-30', '2026-03-01'])).toMatchObject({ domain: ['2026-02-28', '2026-02-30'] });
+    // a day that does not exist names no moment (a lenient reader rolled 30 February to 2 March, past the latest real day)
+    expect(fold(['2026-02-28', '2026-02-30', '2026-03-01'])).toMatchObject({ domain: ['2026-02-28', '2026-03-01'] });
     // a month 13 is no date at all
     expect(fold(['2026-01-01', '2026-13-01'])).toMatchObject({ domain: ['2026-01-01', '2026-01-01'] });
-    // years before zero sort backwards as text
-    expect(fold(['-000001-01-01', '-000003-01-01', '-000002-01-01'])).toMatchObject({ domain: ['-000003-01-01', '-000001-01-01'] });
+    // years before 0001 are outside every documented spelling: no range reads them, so no axis is folded from them
+    expect(fold(['-000001-01-01', '-000003-01-01', '-000002-01-01'])).toBeUndefined();
+    // text a lenient reader takes for a date, in the machine's zone, names none
+    expect(fold(['Jan 5 2020', '2020-01-03', '2026/01/04'])).toMatchObject({ domain: ['2020-01-03', '2020-01-03'] });
   });
 
   it('a string no date can be read from is an absence: it has no instant, and a chart cannot place it either', () => {

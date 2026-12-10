@@ -153,7 +153,7 @@ import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPiece
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, undatedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -251,7 +251,11 @@ export interface VizLineProps extends LineDotOptions {
   readonly yLabel?: string;
   /**
    * Display a dated x tick and point tooltip in the host's chosen time format.
-   * Default: the ISO date only. Use compact labels that fit the chart width.
+   * Default: the UTC day of the moment the date names (`dayOf`), the same day in
+   * every zone. Use compact labels that fit the chart width. The day in the
+   * string it is handed is a UTC day: a formatter that renders in the reader's
+   * own zone may show the day before or after (`2020-01-05T02:00:00Z` is
+   * 4 January in Los Angeles).
    * Formatting never changes positions, date identities or brush emissions;
    * category/band labels keep their literal names. It is handed a date as the
    * data or the record holds it, and nothing else: where the range in force
@@ -647,6 +651,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const xDomain = props.xDomain;
   // the navigate window: keep only the points inside it — drawn extent follows the window, the data stays whole.
   // A TIME window, so a band (no between to window) keeps every point.
+  // A DATE THIS AXIS CANNOT PLACE IS COUNTED AND SAID, never drawn as a guess: a dated point whose text names
+  // no moment by the one reader of a date cell (`runPositionOf` → `epochOf`), such as `Jan 5 2020`. Counted
+  // off every point the chart was given, window or not, so the picture never loses one quietly.
+  const undated = useMemo(() => (band === undefined && kind === 'dates' ? data.filter((p) => !isNumericPoint(p) && runPositionOf(p) === null).length : 0), [data, band, kind]);
   const scoped = useMemo(() => {
     if (xDomain === undefined || band !== undefined) return data;
     // A BOUND IS READ IN THE AXIS'S OWN QUANTITY — an epoch on a run of dates, the number itself on a
@@ -727,8 +735,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
   /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
-  const notesAt = (slotWidth: number) => ({ excluded, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
-  const { excluded: unheld, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
+  const notesAt = (slotWidth: number) => ({ excluded, undated, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
+  const { excluded: unheld, undated: unplaced, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -1265,7 +1273,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

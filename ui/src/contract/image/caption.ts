@@ -17,7 +17,7 @@
  * given (HTML's `<time datetime>`). So the line comes back as PIECES the panel
  * draws: words, the version, the read time.
  */
-import { quote } from 'vizfootprint/def';
+import { momentOf, quote } from 'vizfootprint/def';
 import { compareSourceVersions } from 'vizfootprint/source';
 import { notJudgedWords } from '../../panels/reasonWords.js';
 import type { RenderResource } from '../types.js';
@@ -39,23 +39,18 @@ export function readerDates(locales?: string | readonly string[], timeZone?: str
   return new Intl.DateTimeFormat(locales as string | string[] | undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short', ...(timeZone === undefined ? {} : { timeZone }) });
 }
 
-/** An instant written in ISO 8601 with its zone (`2026-12-06T16:51:10.646Z`, `…+05:30`): the only read time said in other words, since anything else names no one instant. */
-const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+/** A read time names one instant only with its zone written: `Z` or `±hh:mm` at its end. */
+const WITH_ZONE = /(?:Z|[+-]\d{2}:\d{2})$/;
 
 /**
- * The instant an ISO 8601 text with its zone names, or `undefined` when it names none. Every field must
- * be a real one (a 30 February or a 24:00 names no instant), because `Date.parse` would roll it over to
- * another day, and the words would then name a day the text does not.
+ * The instant an ISO 8601 date-time with its zone names, or `undefined` when it names none. Read by the
+ * library's one reader of a date cell (`momentOf`, the rule a range compares by), so a 30 February or a
+ * 24:00 names no instant (a lenient parser would roll it over to another day, and the words would then
+ * name a day the text does not). A read time said in the reader's zone must name its own, so one with no
+ * zone is said as given.
  */
 function isoInstant(text: string): number | undefined {
-  const m = ISO_INSTANT.exec(text);
-  if (m === null) return undefined;
-  const [y, mo, d, h, mi, s = 0, zh = 0, zm = 0] = m.slice(1).map((part) => (part === undefined ? undefined : Number(part))) as number[];
-  const day = new Date(0);
-  day.setUTCFullYear(y!, mo! - 1, d!);
-  day.setUTCHours(h!, mi!, s);
-  const real = day.getUTCFullYear() === y && day.getUTCMonth() === mo! - 1 && day.getUTCDate() === d && day.getUTCHours() === h && day.getUTCMinutes() === mi && day.getUTCSeconds() === s;
-  return real && zh <= 23 && zm <= 59 ? Date.parse(text) : undefined;
+  return WITH_ZONE.test(text) ? (momentOf(text) ?? undefined) : undefined;
 }
 
 /** The read time as a piece: in the reader's words when it is an ISO instant, as given otherwise (never guessed). */

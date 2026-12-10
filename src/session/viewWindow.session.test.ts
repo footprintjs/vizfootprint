@@ -118,7 +118,9 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
     ['lo not below hi', 'scatter', { x: [80, 60] }, 'needs its low end first'],
     ['equal bounds', 'scatter', { x: [60, 60] }, 'needs its low end first'],
     ['numbers on a date column', 'trend', { x: [1, 2] }, 'takes two dates'],
-    ['unreadable dates', 'trend', { x: ['soon', 'later'] }, 'takes two dates'],
+    ['unreadable dates', 'trend', { x: ['soon', 'later'] }, 'the low end of the x window is "soon", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
+    ['a date only a lenient reader takes', 'trend', { x: ['2020-01-01', 'Jan 5 2020'] }, 'the high end of the x window is "Jan 5 2020", which is not a date this library reads'],
+    ['a day its month does not have', 'trend', { x: ['2020-02-30', '2020-03-05'] }, 'the low end of the x window is "2020-02-30", which is not a date this library reads'],
     ['dates out of order', 'trend', { x: ['2020-02-01', '2020-01-01'] }, 'needs its earlier date first'],
   ];
   it.each(cases)('%s', async (_name, viewId, window, detail) => {

@@ -5,6 +5,7 @@ import type { MarkDraw } from './markDraw.js';
 import { lineCellIsNumber, lineNumberOf } from '../primitives/lineCell.js';
 import { perRows } from './rowData.js';
 import { cellOf, num } from './rowValues.js';
+import { dateTextOf } from './marks/walk.js';
 import { slotName } from '../primitives/slotValues.js';
 import { rowIdOf } from '../charts/hover/index.js';
 
@@ -29,7 +30,10 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'ca
     // `63`. A band over a STRING column hands a cell identical to its label, which is what makes that
     // band byte-identical to the chart before the value ever travelled.
     if (onBand) return { category: slotName(v), cell: v };
-    return onNumber(v) ? { at: lineNumberOf(v) } : { date: String(v), cell: v };
+    // a DATE is the text the line places it by (`dateTextOf`, the line door's own rule: a `Date` as its ISO
+    // instant, never `String(date)`, the machine's local words); a cell that names no moment keeps its own
+    // text, so the chart counts it among the values it cannot place as a date and says so
+    return onNumber(v) ? { at: lineNumberOf(v) } : { date: dateTextOf(v) ?? String(v), cell: v };
   };
   // one point a row, derived again only when the rows read differently (`perRows`): a host update that brings
   // the same rows (a hover, a selection) hands the chart the same data, so it keeps the marks it drew

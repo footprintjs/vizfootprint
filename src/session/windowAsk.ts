@@ -29,14 +29,16 @@
  *    box's extent is read from zero, so a window on the axis that extent is read
  *    on is refused; a line or a point chart may zoom;
  * 7. the bounds are of the column's kind — two finite numbers, or two date
- *    strings `Date.parse` reads (the instants a `filter` range takes) — and the
- *    low end comes strictly first.
+ *    strings that name a moment by the rule a `filter` range reads its ends by
+ *    (`../data/rangeEnd.ts` · `momentOf`; an end a range would refuse is
+ *    refused in the range's words) — and the low end comes strictly first.
  *
  * What this judge does NOT know: which channels the chart on screen can draw.
  * That is the renderer's (`canPanZoom`), and no route carries it to the session
  * today, so a window the session accepts is the range the view was ASKED to
  * show; a chart that cannot draw it says so on screen.
  */
+import { newRangeIssue } from '../data/rangeEnd.js';
 import type { ColumnType } from '../data/types.js';
 import { zeroAnchorsChannel } from '../encoding/index.js';
 import { Problems } from '../meaning/problems.js';
@@ -141,11 +143,22 @@ export function judgeWindowChannel(channel: WindowChannel, bounds: readonly [unk
       : { refusal: `the ${channel} window on "${field}" takes two finite numbers, low end first`, target: field };
   }
   if (type === 'date' && got !== 'date') {
-    return typeof lo === 'string' && typeof hi === 'string' && Number.isFinite(Date.parse(lo)) && Number.isFinite(Date.parse(hi))
-      ? { refusal: `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`, target: field }
-      : { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
+    if (typeof lo !== 'string' || typeof hi !== 'string') return { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
+    const unread = dateEndIssue(channel, lo, 0) ?? dateEndIssue(channel, hi, 1);
+    return { refusal: unread ?? `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`, target: field };
   }
   return { field, lo: lo as number | string, hi: hi as number | string };
+}
+
+/**
+ * One end of a date window as a range would judge it, in the range's own words
+ * (`../data/rangeEnd.ts` · `newRangeIssue`, asked of that end alone), or `null`
+ * when it names a moment. So a window and a `filter` refuse `"Jan 5 2020"` with
+ * one sentence.
+ */
+function dateEndIssue(channel: WindowChannel, end: string, at: 0 | 1): string | null {
+  const names = (side: 0 | 1): string => `the ${side === 0 ? 'low' : 'high'} end of the ${channel} window`;
+  return newRangeIssue(at === 0 ? [end, null] : [null, end], names);
 }
 
 /** Rules 3–6: can this channel of this view have a window at all? `undefined` when it can. */
