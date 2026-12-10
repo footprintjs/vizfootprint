@@ -1,0 +1,69 @@
+/**
+ * WHAT A PRESS ON A CITED PHRASE WAS ANSWERED — kept by the text, so a press
+ * that could not move says why, in words.
+ *
+ * A host's door answers a press: `view.seek(id)` and `view.applySaved(id)`
+ * resolve to `{ ok: true, … }` or `{ ok: false, sentence }` (the adapter's one
+ * shape for a door's answer). A text hands the press to the host and reads that
+ * answer back: a refusal's sentence is shown beside the words, as the session
+ * said it, until the next press. A door that answers nothing (a host whose
+ * handler returns nothing) is told nothing, as before. A door that throws, or
+ * whose answer rejects, is said as {@link UNREACHED}: no answer came, and the
+ * text claims nothing about what moved. A press never fails silently.
+ *
+ * Only the latest press is heard: an earlier press answered late never
+ * replaces what the latest one said.
+ */
+import { useRef, useState } from 'react';
+
+/** The sentence a door's answer refuses with, or `undefined` when it moved (or said nothing). */
+export function refusalOf(answer: unknown): string | undefined {
+  if (typeof answer !== 'object' || answer === null) return undefined;
+  const { ok, sentence } = answer as { readonly ok?: unknown; readonly sentence?: unknown };
+  return ok === false && typeof sentence === 'string' ? sentence : undefined;
+}
+
+/** What a press whose door threw, or rejected, says — no more than is known: no answer came. */
+export const UNREACHED = 'the press got no answer from the session';
+
+const isThenable = (v: unknown): v is PromiseLike<unknown> => typeof (v as { then?: unknown } | null)?.then === 'function';
+
+/** A press handler a text hands its phrases: told the id, answering whatever the host's door answers. */
+export type PressDoor = (id: string) => unknown;
+
+export interface PressAnswer {
+  /** The latest press's refusal, or `null`. */
+  readonly said: string | null;
+  /** The door, wrapped so its answer is heard; `undefined` stays `undefined` (that press is not offered). */
+  readonly hear: (door: PressDoor | undefined) => PressDoor | undefined;
+}
+
+export function usePressAnswer(): PressAnswer {
+  const [said, setSaid] = useState<string | null>(null);
+  const latest = useRef(0);
+  const hear = (door: PressDoor | undefined): PressDoor | undefined =>
+    door === undefined
+      ? undefined
+      : (id) => {
+          const press = ++latest.current;
+          const tell = (sentence: string | undefined): void => {
+            if (press === latest.current) setSaid(sentence ?? null);
+          };
+          let answer: unknown;
+          try {
+            answer = door(id);
+          } catch {
+            tell(UNREACHED);
+            return undefined;
+          }
+          if (isThenable(answer)) {
+            tell(undefined);
+            answer.then(
+              (a) => tell(refusalOf(a)),
+              () => tell(UNREACHED),
+            );
+          } else tell(refusalOf(answer));
+          return answer;
+        };
+  return { said, hear };
+}

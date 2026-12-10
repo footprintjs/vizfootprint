@@ -32,17 +32,22 @@ import type { PhraseLinking } from '../linkedPhrases/savedRows.js';
 import { PhraseLink } from './PhraseLink.js';
 import { phraseCheck } from './phraseCheck.js';
 import { usePointedRef } from './pointedRef.js';
+import { usePressAnswer } from './pressAnswer.js';
 
 export interface ProseTextProps {
   readonly text: string;
   readonly refs?: readonly ProseRefView[];
   /** Words for a commit's anchor (e.g. the commit's label and intent), by id. */
   readonly describeCommit?: (commitId: string) => string | undefined;
-  readonly onSeek?: (commitId: string) => void;
-  /** A ref to a saved selection, by its ID: APPLY the saved logic (an ordinary act) — never a seek. The host resolves the id. */
-  readonly onSaved?: (savedId: string) => void;
-  /** A ref to a bookmark, by its ID (`b1`, …) — never its name. The host resolves the id and goes to the moment. */
-  readonly onBookmark?: (bookmarkId: string) => void;
+  /**
+   * A ref to a commit: go there. What the door answers is read back: `{ ok: false, sentence }` (the answer of
+   * `view.seek`, `view.applySaved`) — or a door that throws — is shown beside the words until the next press.
+   */
+  readonly onSeek?: (commitId: string) => unknown;
+  /** A ref to a saved selection, by its ID: APPLY the saved logic (an ordinary act) — never a seek. The host resolves the id. Its answer is read as `onSeek`'s. */
+  readonly onSaved?: (savedId: string) => unknown;
+  /** A ref to a bookmark, by its ID (`b1`, …) — never its name. The host resolves the id and goes to the moment. Its answer is read as `onSeek`'s. */
+  readonly onBookmark?: (bookmarkId: string) => unknown;
   /**
    * The ONE ref this text points at, told on each change: the phrase under the pointer, else the focused one, else `null`
    * (`./pointedRef.ts`). Each `ProseText` reports its own phrases only. Never an act — the cursor does not move.
@@ -152,6 +157,11 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
   for (const piece of cutPieces) if (piece.ref !== undefined && phraseCheck(piece.ref).linked) linked.set(piece.index, piece.ref);
   const handlersFor = usePointedRef(linked, onPoint);
   const linkedPhrase = useLinkedPhrases(linking); // the text's one hover voice, asked before its phrases are drawn
+  // a press the host's door refused says why, beside the words, until the next press
+  const answer = usePressAnswer();
+  const seek = answer.hear(onSeek);
+  const bookmark = answer.hear(onBookmark);
+  const saved = answer.hear(onSaved);
   /** The words of one piece: cut by the marks when the caller asked for them, the characters themselves when it did not. */
   const marked = (from: number, to: number): JSX.Element | string =>
     map === null ? (
@@ -167,10 +177,16 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
         piece.ref === undefined ? (
           <span key={i}>{marked(piece.from, piece.to)}</span>
         ) : (
-          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={onSeek} onBookmark={onBookmark} onSaved={onSaved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined} linked={linked.has(piece.index) ? linkedPhrase(String(piece.index), piece.ref.saved) : undefined}>
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={seek} onBookmark={bookmark} onSaved={saved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined} linked={linked.has(piece.index) ? linkedPhrase(String(piece.index), piece.ref.saved) : undefined}>
             {marked(piece.from, piece.to)}
           </PhraseLink>
         ),
+      )}
+      {answer.said === null ? null : (
+        <span className="vzf-press-refusal" data-vzf="press-refusal" role="status">
+          {' '}
+          {answer.said}
+        </span>
       )}
     </span>
   );

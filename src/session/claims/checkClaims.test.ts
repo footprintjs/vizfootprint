@@ -21,6 +21,8 @@
  * | a stored claim whose span's digits disagree with its value (`8` claimed 3, Arabic-Indic `٣` claimed 8, `1.204` claimed 1204) | `not-checked`, `claim-not-read`, never `holds` or `differs` |
  * | a stored claim whose span is outside the text, or that names no target, or two | `not-checked`, `claim-not-read` |
  * | a bookmark ref with NO claim, in a record that carries one | `cites` at its commit when held, `not-held` when not |
+ * | a record with NO claim whose refs all reach their targets on its lineage | left out: served as stored |
+ * | a record with NO claim holding a ref let go, not held, or on another path | every ref served with its check (`cites`, `not-held`, `off-branch`); nothing counted |
  * | a stored claim on a table the dashboard does not hold, or with no table where there are several | `not-checked`, `table-missing` |
  */
 import { describe, expect, it } from 'vitest';
@@ -87,8 +89,39 @@ describe('the one engine read', () => {
     expect(CountCache.key('rows', 't', 's1', undefined, undefined)).not.toBe(CountCache.key('rows', 'u', 's1', undefined, undefined));
   });
 
-  it('a record with no claim is left out of the answer', async () => {
+  it('a record with no claim whose every ref reaches its target is left out of the answer', async () => {
     expect((await new ClaimChecker().check(subject([{ span: [0, 1], commit: 's1' }]), portWith([]))).size).toBe(0);
+  });
+});
+
+/**
+ * A record with NO claim is served as stored while every ref reaches a target held on its words' lineage; when one
+ * does not, every ref is served with its check — so a reader is shown which link is broken. Each row: the refs, and
+ * what is served (`undefined` = left out). The lineage is s1→s2; `s9` is held on another path; `gone` is not held;
+ * bookmark `b1` marks s2, `b9` marks s9, `bx` is let go; saved `p1` is held, `px` is let go.
+ */
+describe('a record with no claim, judged only for a broken link', () => {
+  const port = {
+    ...portWith([]),
+    commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string)),
+    bookmark: (id: unknown) => (id === 'b1' ? 's2' : id === 'b9' ? 's9' : undefined),
+    savedHeld: (id: unknown) => id === 'p1',
+  };
+  const HELD = [{ span: [0, 1], commit: 's1' }, { span: [0, 1], bookmark: 'b1' }, { span: [0, 1], saved: 'p1' }] as const;
+  const CITES = [{ status: 'cites', at: 's1' }, { status: 'cites', at: 's2' }, { status: 'cites' }];
+  it.each([
+    ['every ref held on the lineage', [...HELD], undefined],
+    ['a bookmark let go', [...HELD, { span: [0, 1], bookmark: 'bx' }], [...CITES, { status: 'not-held' }]],
+    ['a saved selection let go', [...HELD, { span: [0, 1], saved: 'px' }], [...CITES, { status: 'not-held' }]],
+    ['a commit not held', [...HELD, { span: [0, 1], commit: 'gone' }], [...CITES, { status: 'not-held' }]],
+    ['a commit on another path', [...HELD, { span: [0, 1], commit: 's9' }], [...CITES, { status: 'off-branch', at: 's9' }]],
+    ['a bookmark marking a commit on another path', [...HELD, { span: [0, 1], bookmark: 'b9' }], [...CITES, { status: 'off-branch', at: 's9' }]],
+    ['a stored ref that is not a record, beside a broken one', ['x', { span: [0, 1], saved: 'px' }], [{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-held' }]],
+    ['a stored ref that is not a record, alone', ['x'], undefined],
+  ] as const)('%s', async (_name, refs, served) => {
+    const checked = new ClaimChecker();
+    expect((await checked.check(subject(refs as unknown as ProseRef[]), port)).get(claimKey('note:n1', 'caption'))).toEqual(served);
+    expect(port.asked).toBe(0); // a ref with no claim is a lookup, never a count
   });
 });
 

@@ -25,7 +25,7 @@
  * is said with its sentence, lighting nothing.
  */
 import type { SavedRowsResult } from 'vizfootprint/session';
-import { hoverAttrs, type MarkHover, type TableHover } from '../charts/hover/index.js';
+import { hoverAttrs, hoverPort, markHover, rowsOn, type HoverState, type MarkHover, type TableHover } from '../charts/hover/index.js';
 import { dataReasonOf } from '../adapter/notJudged.js';
 import { REASON_WORDS } from '../panels/reasonWords.js';
 
@@ -49,6 +49,16 @@ export function phraseRows(savedId: string | undefined, answer: SavedRowsResult 
   const rows: TableHover = { table: answer.table, ids: answer.rowIds, ...(related.length > 0 ? { related } : {}) };
   const said = drawnWords(answer);
   return { kind: 'rows', rows, ...(said === undefined ? {} : { said }) };
+}
+
+/**
+ * How much of a phrase the dashboard's hover reaches: its rows read ON THE
+ * HOVER'S TABLE (its own, or the rows a relation carried there), by the hover
+ * owner's rule (`markHover`). The one rule both a drawn phrase's look
+ * (`useLinkedPhrases`) and a host's question (`litRefs`) answer with.
+ */
+export function phraseMark(rows: TableHover, hover: HoverState): MarkHover {
+  return markHover(hoverPort(hover?.ids ?? null, undefined, hover?.partly), rowsOn(rows, hover?.table)?.ids ?? []);
 }
 
 /**

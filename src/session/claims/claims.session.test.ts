@@ -7,7 +7,8 @@
  *
  * | # | ref kind | claim                | target state                                        | stored bytes        | check (after)                                  |
  * |---|----------|----------------------|-----------------------------------------------------|---------------------|------------------------------------------------|
- * | 1 | any      | none on the record   | any                                                 | as today            | none: the refs are served as stored (bytes test) |
+ * | 1 | any      | none on the record   | every target held on the words' lineage             | as today            | none: the refs are served as stored (bytes test) |
+ * | 1b| any      | none on the record   | one target let go, or on another path              | as today            | every ref: `cites` / `not-held` / `off-branch` — a broken link is said |
  * | 2 | commit   | none, a sibling has one | held on the words' lineage                       | as today            | `cites`, `at`                                  |
  * | 3 | commit   | rows 8               | held, count 8 there                                 | the ref + its claim | `holds`, `recorded: 8`, `at`                   |
  * | 4 | commit   | rows 9               | held, count 8 there                                 | the ref + its claim | `differs`, `recorded: 8`, `at`                 |
@@ -198,6 +199,37 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
     expect(refs[1]!.check).toEqual({ status: 'cites' });
     expect(dash.createSession().forgetSaved('formal').ok).toBe(true);
     expect((await s.overview()).notes[0]!.prose[0]!.refs[1]!.check).toEqual({ status: 'not-held' });
+  });
+});
+
+describe('row 1b: a record with no claim says which link is broken', () => {
+  it('served as stored while every ref reaches its target; a bookmark and a saved selection let go are not held, and the held refs say they cite', async () => {
+    const dash = buildDashboard(makeDashboardDef());
+    const s = dash.createSession();
+    const pick = await pickFormal(s);
+    const b = s.bookmark('formal');
+    const saved = s.saveSelection('formal', { viewId: 'bar' });
+    if (!b.ok || !saved.ok) throw new Error('bookmark, save');
+    const refs = await noteRefs(s, { text: 'formal, the mark, the picture', author: human, refs: [{ span: [0, 6], commit: pick }, { span: [8, 16], bookmark: b.bookmark.id }, { span: [18, 29], saved: saved.saved.id }] });
+    expect(refs.map((r) => r.check)).toEqual([undefined, undefined, undefined]);
+    // another session, standing where the note does not exist, lets both go
+    expect(dash.createSession().forgetBookmark('formal').ok).toBe(true);
+    const after = (await s.overview()).notes[0]!.prose[0]!.refs;
+    expect(after.map((r) => r.check)).toEqual([{ status: 'cites', at: pick }, { status: 'not-held' }, { status: 'cites' }]);
+    expect(dash.createSession().forgetSaved('formal').ok).toBe(true);
+    expect((await s.overview()).notes[0]!.prose[0]!.refs.map((r) => r.check)).toEqual([{ status: 'cites', at: pick }, { status: 'not-held' }, { status: 'not-held' }]);
+  });
+
+  it('a bookmark marking a commit on another path is off-branch (the door refuses a commit cited from another path)', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const pick = await pickFormal(s);
+    const party = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
+    const elsewhere = s.bookmark('party', party);
+    if (!elsewhere.ok) throw new Error('bookmark');
+    s.seek(pick);
+    await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause: person('a new branch') });
+    const refs = await noteRefs(s, { text: 'formal, see there', author: human, refs: [{ span: [0, 6], commit: pick }, { span: [12, 17], bookmark: elsewhere.bookmark.id }] });
+    expect(refs.map((r) => r.check)).toEqual([{ status: 'cites', at: pick }, { status: 'off-branch', at: party }]);
   });
 });
 

@@ -5266,8 +5266,9 @@ class InteractionSessionImpl implements InteractionSession {
    * The CHECK of every ref of every slot at the cursor whose record carries a
    * claim, keyed by `claimKey(subject, slot)` — derived here, at a read, never
    * stored (`./claims/README.md`). Reads counts at the cited positions; never
-   * moves the cursor and lands nothing. No claim at the cursor = an empty map
-   * and no work, so every record without one is served as it always was.
+   * moves the cursor and lands nothing. No ref at the cursor = an empty map
+   * and no work. A record without a claim is served as it always was unless one
+   * of its refs no longer reaches its target (`./claims/checkClaims.ts`).
    */
   private async claimChecksHere(): Promise<ReadonlyMap<string, readonly ClaimCheck[]>> {
     const subjects = claimSubjectsAt(this.log.records, this._cursor, this.activeProse);

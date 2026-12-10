@@ -60,16 +60,17 @@ export interface NoteCellProps {
   readonly fresh?: boolean;
   /** Cancel on a fresh note: the host drops the unsaved cell. */
   readonly onDiscard?: () => void;
-  readonly onSeek?: (commitId: string) => void;
+  /** A ref to a commit: go there. A refusal it answers (`{ ok: false, sentence }`, as `view.seek` does) is shown under the words (`ProseText`). */
+  readonly onSeek?: (commitId: string) => unknown;
   /** A ref to a bookmark, by its ID (`b1`, …) — never its name, so a renamed bookmark keeps working. The host resolves the id and goes to the moment. */
-  readonly onBookmark?: (bookmarkId: string) => void;
+  readonly onBookmark?: (bookmarkId: string) => unknown;
   /**
    * A ref to a saved selection, by its ID (`p1`, …) — never its name, so a
    * renamed picture keeps working. Clicking it APPLIES the saved logic (the
    * same act the panel's apply button performs, `view.applySaved(id)`); it
    * never seeks, because a picture is logic, not a moment.
    */
-  readonly onSaved?: (savedId: string) => void;
+  readonly onSaved?: (savedId: string) => unknown;
   readonly describeCommit?: (commitId: string) => string | undefined;
   /** The one ref the note's words point at, on each change (pointer, else focus, else `null` — `ProseText`'s rule). Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;

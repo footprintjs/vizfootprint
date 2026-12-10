@@ -1,6 +1,6 @@
 # claims — every read says whether the record holds a phrase's number
 
-A ref that cites a commit may carry a claim: the number its words state about that commit (`../../prose/README.md`, "Claims"). This folder is the reader: at every read it derives a `check` on each ref of every slot at the cursor whose record carries a claim. Nothing here is stored, nothing moves the cursor, and nothing lands a commit.
+A ref that cites a commit may carry a claim: the number its words state about that commit (`../../prose/README.md`, "Claims"). This folder is the reader: at every read it derives a `check` on each ref of every slot at the cursor whose record carries a claim, or holds a ref that no longer reaches its target. Nothing here is stored, nothing moves the cursor, and nothing lands a commit.
 
 **Why.** "Three big orders came from the South" was accepted and read as current while the record held 2. A ref said where the evidence was, not what was claimed, so nothing could compare the two. Now the words can state the number, and the library reads the record at the cited position and says whether it holds.
 
@@ -19,12 +19,12 @@ An agent reads the same `check` in `viz.whats_here` (in `views[].prose`, `dashbo
 |---|---|
 | `holds` | the count was read from the record at `at` and equals the claim's `value`; `recorded` is that count |
 | `differs` | read, and not equal; `recorded` is what the record holds |
-| `cites` | a ref with no claim, in a record that carries one, whose target is held |
+| `cites` | a ref with no claim, in a record that carries one or holds a broken ref, whose target is held |
 | `not-held` | the cited commit is not held any more; on a ref with no claim, the cited bookmark or saved selection |
 | `off-branch` | the cited position is not on the lineage of the words |
 | `not-checked` | the count was not read; `reason` is one word from `NOT_CHECKED_REASONS` |
 
-`at` is the commit the ref's position stands at: the commit itself, or, on a bookmark ref with no claim, the commit the bookmark marks. A saved selection has no position, so its check has no `at`; nor has a claim the door would not admit, which is judged before any position (below). A record with no claim gets no check at all and is served byte for byte as before.
+`at` is the commit the ref's position stands at: the commit itself, or, on a bookmark ref with no claim, the commit the bookmark marks. A saved selection has no position, so its check has no `at`; nor has a claim the door would not admit, which is judged before any position (below). A record with no claim whose refs all reach targets held on its words' lineage gets no check at all and is served byte for byte as before. **A broken link is said.** When a record with no claim holds a ref whose target is not held (a bookmark or a saved selection let go) or not on the lineage (a bookmark that marks a commit on another path), every ref of it is served with its check, so a reader is shown which link is broken (`checkClaims.ts` · `check`). Each such check is a lookup: nothing is counted and nothing uses the limit. To know it, a read folds the position whenever a record at the cursor cites anything, not only when one carries a claim.
 
 **A claim is made about a commit, never about a bookmark.** A bookmark is a name that can move: a replay into a fresh store mints `b1` again for another moment, `restoreBookmarks` can put one back under another id, and another session's store can point the id elsewhere. No record says which bookmark the words meant, so a claim on one could be read at a moment its words never cited. The door refuses it and names the commit the bookmark marks, to cite instead (`../../prose/claimDoor.ts`); a stored claim on a bookmark (another build, a hand-written log) is `not-checked` with `claim-not-read`, and the store is not asked. A bookmark ref with no claim is cited as before: `cites` at the commit it marks when held, `not-held` when not.
 

@@ -10,6 +10,9 @@ Pointing at a phrase lights the marks it is about on every chart, and pointing a
 | `phraseRows.ts` | what one phrase lights and what it says (`phraseRows`, `drawnWords`, `filteredWords`, `pointedWords`) |
 | `useLinkedPhrases.ts` | one text's hover voice, look and words (`useLinkedPhrases`) |
 | `attention.ts` | the hover as an agent port reads it: the reader of `VizToolsOptions.attention` (`attentionOf`) |
+| `litRefs.ts` | the charts → words direction as one read: which refs of some words cite what is lit now (`litRefs`) |
+| `citedLinkProps.ts` | a citation's ONE element: its tag, its attributes and its press, by what it does (`citedLink`, `citedLinkTag`) |
+| `CitedLink.tsx` | that element drawn around a place's words, with its sentence (`CitedLink`) |
 
 ## Where the hover is held
 
@@ -30,6 +33,37 @@ Before this folder no first-party host held a hover across a dashboard: each cha
 - **A phrase whose rows are read again stays drawn.** `useSavedRows` drops its answers when its `when` changes (the cursor moved), so for a moment the rows are not known. The phrase then answers `reading`: handlers that keep the pointer and focus it holds while saying nothing (`HoverVoice · pending`), so a phrase still focused or pointed at when its rows arrive is lit with them; no look, a pin whose press does nothing, and `aria-pressed` still true when the phrase holds this text's pin. A host keeps the same element mounted (focus does not drop), says so in words, and marks it `aria-disabled`. Within one moment the held focus or pointer is kept for the rows; when the text's moment ends (`active` true → false), the text lets its pin go and its voice forgets the pointer and focus it holds (`HoverVoice · forget`), so a phrase that kept focus after its moment ended (a mouse click leaves focus on it) is not lit again when later rows arrive; only a fresh pointer or focus lights it. The text whose moment begins forgets nothing: a focus a Tab put on its phrase, or a pointer resting on one, is lit when its rows arrive. The forget takes back a hover only while it is still the text's own (the dashboard's hover is what the text said): a chart that took the hover since keeps it. Its other take-backs (a leave, a blur, an undrawn phrase, an unmount) say `null` as every voice does, so a text lit by focus whose hover a chart replaced clears the chart's hover when that focus leaves — the hover owner's rule for any two voices, not a text's own. The rows of the moment left are never shown as current: a pin on the phrase is taken off the charts for the read and pinned again with the new rows when they arrive, unless another text pinned meanwhile. `PhraseLink` draws exactly what it drew before (`reading` adds no attribute).
 - **A page that reads no rows says so.** `usePhraseLinking` with no source hands `rowsOf: undefined`: nothing is read, so a saved phrase is never `reading`; `useLinkedPhrases` answers `undefined` for it and it is the words it always was. `rowsOf` is the one owner of that fact: a function reads (and answers `undefined` only while a read is pending), absent reads nothing.
 - **Hover is never recorded.** No commit, no act, no cursor move: the hover reaches the charts and the words and nothing else.
+
+## One element for every cited phrase
+
+A citation is drawn in four places: a note, a reply added as a note (`NoteCell` → `ProseText` → `PhraseLink`), a story's beat words (`StoryWords`) and its citation strip (`StoryCite`). Each place hands its own look (its classes) and words; `citedLink` decides the rest, so the places cannot drift. What a citation does is one word, `data-vzf-link`, that a stylesheet, a test and a host read:
+
+| `data-vzf-link` | cites | element | a press | pointing |
+|---|---|---|---|---|
+| `seek` | a commit or a bookmark | `<button>`, `data-vzf-seek` | moves the dashboard to the moment | lights nothing: a moment is not a set of rows |
+| `apply` | a saved selection, where a press may act (a note) | `<button>` | applies the selection | lights its rows, when linked |
+| `pin` | a saved selection, where the page is read only (a story) | toggle `<button>`, `aria-pressed` | keeps its rows lit; again or Escape lets go | lights its rows |
+| `broken` | a target the ref no longer reaches | `<span>`, the sentence beside the words | none | nothing |
+| `words` | a saved selection on a page that links nothing | `<span>`, a tooltip | none | nothing |
+
+Every control is a native `<button>` (WAI-ARIA: a button is reached by Tab and pressed by Enter or Space), with a visible focus. A phrase is underlined and a strip citation is a bordered chip, so the look is never colour alone. Each names its target as `data-ref-commit`, `data-ref-bookmark` or `data-ref-saved`. One component draws every kind, so a citation whose kind changes in place (the strip at the next beat) stays the same element and keeps its focus.
+
+**A broken link is never a silent dead button.** In a note, the session serves a check on every ref of a record that has a ref which no longer reaches its target (`../../../src/session/claims/README.md`): `not-held` (a bookmark or a saved selection let go) or `off-branch` (a bookmark that marks a commit on another path). The phrase is then its words and the sentence, `cited bookmark "Gone", not held`. In a story, a ref the post dropped is drawn the same way, with `storyDroppedNote`'s sentence.
+
+**A press that cannot move says why.** `ProseText` reads what the host's door answers. `{ ok: false, sentence }` (what `view.seek` and `view.applySaved` answer on a refusal) is shown beside the words as the session said it, until the next press. A door that throws or rejects is shown as `the press got no answer from the session`. The story stage prints its own refusals under the figure.
+
+## Which refs cite what is lit now
+
+The built-in texts draw the reverse direction as `data-hovered`. A host that draws its own words (a page built from `toStory`'s data, a reply panel, an export) asks the same question as data:
+
+```ts
+import { litRefs } from 'vizfootprint-ui';
+
+const lit = litRefs(section.refs ?? [], linking); // `linking` from `usePhraseLinking`, or { hover: hover.get(), rowsOf }
+// pointing at a bar that holds 2 of the 4 rows of "coastal" → [{ ref, index: 0, lit: 'some', hovered: 2, rows: 4 }]
+```
+
+It reads the dashboard's hover (the transient hover, else the pin) and the rows each cited saved selection holds, by the rule a drawn phrase is marked with (`phraseRows.ts` · `phraseMark`). Nothing is read from the screen. Only a saved-selection ref can be lit; one whose rows are not read yet, or were refused, is not.
 
 ## The hover, read by an agent
 
@@ -83,4 +117,5 @@ function Dashboard({ session, state, note, bars }) {
 - The rows are read from an in-process session (`InteractionSession · savedRows`). A polled source has no endpoint for them yet, so a host on one passes no source and its words link by click only.
 - A saved selection on a layer that reads another table, or holding a walk, lights nothing and says so; a walk is asked again only when applied.
 - A CHART's hover lights only its own table: carrying rows across a relation is the session's read, asked for a saved selection, not on every pointer move. Only a direct relation carries; a table joined by two relations, or reached only through a third table, lights nothing.
-- The dashboard's own words beside a chart (`desk.words`) are not linked yet; the notes, a story's beat words and its strip are.
+- The dashboard's own words beside a chart (`desk.words`) are not linked yet; the notes, a reply added as a note, a story's beat words and its strip are.
+- There is no ref to a range of steps: a phrase cites one commit, one bookmark or one saved selection.

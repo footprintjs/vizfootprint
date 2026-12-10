@@ -56,9 +56,9 @@
  * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { hoverAttrs, hoverPort, markHover, rowsOn, useHoverVoice } from '../charts/hover/index.js';
+import { hoverAttrs, hoverPort, markHover, useHoverVoice } from '../charts/hover/index.js';
 import type { FocusHover, PointerHover, TableHover } from '../charts/hover/index.js';
-import { phraseRows, pointedWords } from './phraseRows.js';
+import { phraseMark, phraseRows, pointedWords } from './phraseRows.js';
 import type { PhraseLinking } from './savedRows.js';
 
 /** What one linked phrase wears: the voice's handlers, the hover's look, and its words. */
@@ -187,8 +187,6 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
           linking.setHover(said.current);
         };
   const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
-  // the look reads the hover on ITS table: a phrase's rows there, its own or carried
-  const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);
   return (key, savedId) => {
     if (linking === undefined) return undefined;
     // a page that reads no rows (`rowsOf` absent): a saved phrase lights nothing, so it is the words it always was
@@ -204,7 +202,8 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
     spoken.current.set(keyOf(rows.rows.ids), rows.rows);
     drawn.current.set(key, rows.rows);
-    const h = markHover(look, rowsOn(rows.rows, hover?.table)?.ids ?? []);
+    // the look reads the hover on ITS table: a phrase's rows there, its own or carried
+    const h = phraseMark(rows.rows, hover);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
     // pinned on the dashboard by this phrase, or this phrase's pin waiting for these rows (pinned again just after this render)
     const pressed = (ours(linking.pinned) && linking.pinned!.key === key) || (mine.current?.waiting === true && mine.current.key === key);

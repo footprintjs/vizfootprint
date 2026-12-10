@@ -161,7 +161,7 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
 
   it('no linking: the citation is the name it was, unfocusable', async () => {
     await staged(false);
-    expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
+    expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" data-vzf-link="words" data-ref-saved="p1" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
   });
 
   it('a chart mark entered and left over the pin shows its own rows, then East returns, still pressed', async () => {
@@ -177,7 +177,7 @@ describe('the story strip links a saved selection\'s citation to the stage\'s ch
   it('a citation whose rows the session refused is no button: the name, its tooltip adding why', async () => {
     const refusing: SavedRowsSource = { savedRows: async (savedId) => ({ ok: false, savedId, reason: 'not-held', rejected: 'no saved selection "east" is held' }) };
     await staged(true, refusing);
-    expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step; pointing lights nothing: no saved selection &quot;east&quot; is held"><span class="vzf-story-cite-n">1</span>east</span>');
+    expect(cite().outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" data-vzf-link="words" data-ref-saved="p1" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step; pointing lights nothing: no saved selection &quot;east&quot; is held"><span class="vzf-story-cite-n">1</span>east</span>');
   });
 
   it('hovering, or pinning, on the stage lands no commit', async () => {

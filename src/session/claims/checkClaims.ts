@@ -1,9 +1,15 @@
 /**
- * THE CHECK OF EVERY REF in the records that carry a claim, derived at a read
- * and never stored. One pass in a fixed order; at most {@link CLAIMS_PER_READ}
- * claims whose position is held on the words' lineage are judged, and every
- * claim past that is served `not-checked` with the reason `limit` — never
- * left out.
+ * THE CHECK OF EVERY REF in the records that carry a claim — or that hold a
+ * ref which no longer reaches its target — derived at a read and never stored.
+ * One pass in a fixed order; at most {@link CLAIMS_PER_READ} claims whose
+ * position is held on the words' lineage are judged, and every claim past that
+ * is served `not-checked` with the reason `limit` — never left out.
+ *
+ * A record with no claim is served as stored while every ref it holds reaches
+ * a target held on its words' lineage. When one does not (a bookmark or a
+ * saved selection let go, a commit on another path), the record is served with
+ * a check on every ref, so a reader is told which link is broken instead of
+ * pressing a link that goes nowhere — or somewhere else.
  */
 import { carriesClaim, storedClaimReadable, type ClaimCheck } from '../../prose/index.js';
 import { CountCache } from './cache.js';
@@ -41,16 +47,19 @@ export const claimKey = (subject: string, slot: string): string => `${subject}\u
 export class ClaimChecker {
   readonly #cache = new CountCache();
 
-  /** The checks of every subject whose refs carry a claim, in the order given; a subject with none is left out, and served as stored. */
+  /**
+   * The checks of every subject whose refs carry a claim, in the order given. A subject with none is left out,
+   * and served as stored, unless one of its refs no longer reaches its target (`not-held`, `off-branch`).
+   */
   async check(subjects: readonly ClaimSubject[], port: ClaimPort): Promise<ReadonlyMap<string, readonly ClaimCheck[]>> {
     const out = new Map<string, readonly ClaimCheck[]>();
     let counted = 0;
     const admit = (): boolean => counted++ < CLAIMS_PER_READ;
     for (const subject of subjects) {
-      if (!carriesClaim(subject.refs)) continue;
       const checks: ClaimCheck[] = [];
       for (const ref of subject.refs) checks.push(await this.#checkRef(ref, subject, port, admit));
-      out.set(subject.key, checks);
+      // with no claim, every check is a lookup (no count, nothing admitted): served only when a link is broken
+      if (carriesClaim(subject.refs) || checks.some((c) => c.status === 'not-held' || c.status === 'off-branch')) out.set(subject.key, checks);
     }
     return out;
   }
