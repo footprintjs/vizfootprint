@@ -78,7 +78,7 @@ export { cellString } from './cellText.js';
 // column named `__proto__` or `constructor` is a column like any other
 // (./rowRecord.ts).
 export { cellOf, cellReader, cellWriter, copyRow, hasCell, isInheritedName, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
-// a row id read once into its text: a finite number's shortest decimal, text as written, anything else no id (hover, a table row, attention, the session's keyed id)
+// a row id read once into its text: text as written, a number no further than 2^53 - 1 from zero as its shortest decimal, a bigint as its decimal, anything else no id (hover, a table row, locate, attention, the session's keyed id and key join)
 export { rowIdText } from './rowId.js';
 
 // Complete field identities compiled to native column names; metadata only.

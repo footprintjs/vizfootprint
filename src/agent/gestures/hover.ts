@@ -14,6 +14,7 @@
  * light only when the field is the table's key AND the mark holds rows: a
  * pointer at nothing lights nothing.
  */
+import { rowIdText } from '../../data/rowId.js';
 import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../../encoding/index.js';
 import type { InteractionSession, Overview } from '../../session/index.js';
 import type { VizPrepared, VizShowing, VizToolResult } from '../port.js';
@@ -56,13 +57,16 @@ const isMarkValue = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
 
 /**
- * The call names row ids only when its field is the table's declared key — then its value is one — and that row is
- * there under the selections that reach the view: counted by the same read the land makes, which leaves no trace.
+ * The call names row ids only when its field is the table's declared key — then its value is one, read by the one
+ * reading of a row id (`rowIdText`), as the chart that lights it names its rows — and that row is there under the
+ * selections that reach the view: counted by the same read the land makes, which leaves no trace. A value that
+ * names no row (`true`, a number past 2^53 - 1 from zero) names no ids.
  */
 async function rowsNamed(session: InteractionSession, overview: Overview, viewId: string, table: string, field: string, value: string | number | boolean): Promise<{ rows?: { table: string; ids: string[] } }> {
-  if (overview.keys[table] !== field || typeof value === 'boolean') return {};
+  const id = rowIdText(value);
+  if (overview.keys[table] !== field || id === undefined) return {};
   const counted = await session.countMark({ viewId, field, value });
-  return counted.ok && 'rows' in counted && counted.rows > 0 ? { rows: { table, ids: [String(value)] } } : {};
+  return counted.ok && 'rows' in counted && counted.rows > 0 ? { rows: { table, ids: [id] } } : {};
 }
 
 async function countOf(session: InteractionSession, viewId: string, field: string, value: string | number | boolean): Promise<VizToolResult> {

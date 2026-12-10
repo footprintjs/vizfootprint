@@ -3,9 +3,12 @@ import { rowIdText } from '../data/rowId.js';
 import type { Row } from '../data/types.js';
 
 /**
- * The public native spelling for a cell used as a declared row key. A text or finite-number key is the one
- * reading of a row id (`rowIdText`), so the ids a window names its rows by are the ids a chart hovers and a
- * table locates; any other key keeps its native spelling (`String`), as every record minted before holds it.
+ * The public native spelling for a cell used as a declared row key. A key that names a row by the one reading of
+ * a row id (`rowIdText`: text, a number within 2^53 - 1 of zero, a bigint) is spelled by it, so the ids a window
+ * names its rows by are the ids a chart hovers and a table locates; any other key keeps its native spelling
+ * (`String`), as every record minted before holds it. The two spellings agree byte for byte wherever both apply,
+ * so no minted id moved when the reading changed. A number past 2^53 - 1 keeps its `String` spelling here, and no
+ * chart names a row by it.
  */
 export function keyedRowId(value: unknown): string {
   return rowIdText(value) ?? String(value);

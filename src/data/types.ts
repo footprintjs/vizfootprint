@@ -130,13 +130,14 @@ export interface ColumnMeaning {
   readonly unit?: string;
   /**
    * Which way the values are better ('lower' for an error, 'higher' for a
-   * score). Declared, never guessed. No built-in rule reads it; it travels to
-   * the facet so a host's own ranking can.
+   * score). Declared, never guessed. The default ranking never moves a column
+   * for it; it SAYS it, on every reason for the column
+   * (`../encoding/recommend.ts` · `READING_SENTENCES`).
    */
   readonly better?: ColumnBetter;
-  /** Where the values come from ('measured', 'predicted', 'derived'). Declared, never guessed; read only by a host's own ranking. */
+  /** Where the values come from ('measured', 'predicted', 'derived'). Declared, never guessed. The default ranking reads it on a scatter only: a prediction on x, a measurement on y (`../encoding/recommend.ts`). */
   readonly origin?: ColumnOrigin;
-  /** A group the column belongs to (the person's own word, echoed verbatim). Read only by a host's own ranking. */
+  /** A group the column belongs to (the person's own word, echoed verbatim) — a family of columns, not a column whose values repeat. The default ranking never reads it; a host's own ranking may. */
   readonly group?: string;
 }
 
