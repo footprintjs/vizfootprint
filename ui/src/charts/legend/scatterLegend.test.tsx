@@ -102,7 +102,8 @@ describe('the legend counts each group of the points it draws', () => {
     const data = points(TEAMS).map((d, i) => ({ ...d, x: [NaN, d.x, Infinity, d.x, d.x, d.x][i]!, y: [d.y, -Infinity, d.y, d.y, d.y, d.y][i]! }));
     const chart = show({ data });
     expect(chart.texts()).toEqual(['North · 1', 'East · 1', 'West · 1']);
-    expect(chart.view.container.querySelectorAll('circle.vzf-dot')).toHaveLength(6);
+    // CHANGED ON PURPOSE: a point at a position that is not a number is not drawn (it drew 6 circles, 3 at NaN)
+    expect(chart.view.container.querySelectorAll('circle.vzf-dot')).toHaveLength(3);
   });
 
   it('a point with no group, beside grouped ones, is a group of its own, named as a bar names a missing cell', () => {
