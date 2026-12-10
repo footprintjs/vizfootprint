@@ -906,13 +906,12 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     ]);
     view.dispose();
   });
-  it('clearAll clears every live selection, one commit each', async () => {
+  it('clearAll clears every live selection in one act: one post naming each view the screen shows', async () => {
     const { impl, posts } = fetchOf(STATE);
     const view = createSessionView(pollingSource({ fetchImpl: impl }));
     await view.refresh();
     await view.clearAll();
-    expect(posts.map((p) => p['viewId'])).toEqual(['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared']);
-    expect(posts.every((p) => p['intent'] === 'clear all')).toBe(true);
+    expect(posts).toEqual([{ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared'], intent: 'clear all' }]);
     view.dispose();
   });
   it('setPolarity flips a point (as a one-value set) or a match; an interval, a cell, a CLEARED clause and an unknown view are no-ops', async () => {

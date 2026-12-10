@@ -18,6 +18,7 @@
  * | E6 an act from a commit behind the head after rows arrived | — | the act's door folds for the new head (every landed row), not for the cursor |
  * | E7 one scan per reply: a door at the head counts at every stamp on its own lineage; a commit on another branch, stamped between two kept counts, is read synchronously | live (1b82af4): three values beside a count of two rows | the lineage reads exactly, as the replay; the other branch serves the earlier kept position's values AND count (the window), then after a door there the exact answer — never a mix; a later door at the head scans again and keeps the count that door made |
  * | E8 a brush on a formula column of a growing source; a refresh drops the formula, the formula is defined again (it selects nothing) | live (1b82af4): no values beside a count of 2 kept from the earlier scan | live: no values and 0 rows at every position — every count rebuilt from the scan its values come from. Pinned, NOT fixed: the replay folds the brush at its own commit's columns and serves it untravelled (`e48375f` on) |
+ * | E10 a brush, rows arrive, a pick on R~L, more rows, then ONE clear of both (`leave` edge); once as a clear, once as a clear that makes room (`replacedBy`) | — | a clear remembers the brush, so its fold reaches the clear-all's stamp (6); one that makes room forgets it, so it stops at its last live stamp (5) — the walk as the replay (white-box) |
  * | E9 a brush, rows arrive, a later commit, more rows, then a second brush on the same chart replaces the first | the walk's door for the second brush folded the first over the new head too | the first is folded exactly to its last in-force stamp (5), the second to its own (6) — the walk as the replay (white-box: `travelledByCommit`) |
  * | N1 a source table with two relations on two near columns | travels on both | travels on both (pinned: folding one near column fails it) |
  * | F1 a brush on a column a formula landed on the source, then a replay | equal | equal (pinned: a replay that folds before it re-performs the formula fails it) |
@@ -35,7 +36,7 @@ import { buildDashboard, buildDashboardAsync } from '../def/index.js';
 import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import { serializeLog } from '../log/index.js';
-import type { DispatchAction, InteractionSession } from './index.js';
+import { clearAllAction, type DispatchAction, type InteractionSession } from './index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 type Row = Record<string, unknown>;
@@ -326,6 +327,34 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
       // read over the grown rows) and serves it untravelled; the walk's door folded it at the head's (formula 2)
       expect(served(f), `replayed at ${at}`).toEqual([[[20, 40], undefined]]);
     }
+  });
+
+  it.each([
+    ['a clear remembers the brush for a `leave` edge: its fold reaches the clear-all\'s stamp', undefined, { scanned: 6, firsts: [1, 3, 4, 5], counts: [[4, 2], [5, 3], [6, 4]] }],
+    ['a clear that makes room (`replacedBy`) remembers nothing: the fold stops at the last stamp the brush was live at', 'room', { scanned: 5, firsts: [1, 3, 4], counts: [[4, 2], [5, 3]] }],
+  ])('E10 one clear of several selections on a growing table: %s — the replay as the walk (white-box)', async (_, replacedBy, expected) => {
+    const { carrier, land } = carrierOf({ sales: FIRST });
+    const d = growingDef();
+    const left = { ...d, links: [{ source: 'A', kind: 'interval', target: 'R~L', response: 'filter', onClear: 'leave' }] } as unknown as DashboardDef;
+    const dash = await buildDashboardAsync(left, { sources: [carrier] });
+    const s = dash.createSession();
+    const first = await act(s, brush([20, 40])); // stamped 4
+    land('sales', [...FIRST, MORE[0]!]);
+    await dash.refresh(['sales']);
+    await act(s, { verb: 'select', viewId: 'R~L', field: 'zone', value: 'Z1', cause }); // stamped 5: the brush still in force
+    await s.overview();
+    land('sales', [...FIRST, ...MORE]);
+    await dash.refresh(['sales']);
+    const all = await act(s, clearAllAction(replacedBy === undefined ? cause : { ...cause, replacedBy })); // stamped 6: ONE commit clears both
+    await s.overview();
+    expect(s.log.records.find((r) => r.id === all)).toMatchObject({ viewId: 'selections:clear', clears: [{ viewId: 'A' }, { viewId: 'R~L' }], extents: { sales: 6 } });
+    expect(s.log.records.find((r) => r.id === all)!.cause.replacedBy).toBe(replacedBy);
+    const f = (await buildDashboardAsync(left, { sources: [carrier] })).createSession();
+    expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
+    type Held = { travelledByCommit: Map<string, { near: Map<string, { grown?: unknown }> }> };
+    const grown = (x: InteractionSession, id: string) => [...(x as unknown as Held).travelledByCommit.get(id)!.near.values()].map((n) => n.grown);
+    expect(grown(f, first), 'the replay').toEqual([expected]);
+    expect(grown(s, first), 'the walk').toEqual([expected]);
   });
 });
 

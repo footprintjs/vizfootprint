@@ -217,7 +217,9 @@ export type PlanRecipe =
   /** The prose plane: re-land a slot's record, or null = back to the def's own words. */
   | { readonly apply: 'prose'; readonly viewId: string; readonly slot: string; readonly record: ProseValue | null }
   /** Layer 4: un-declare an edit — the edge falls back to the def's rule (`link` verb with response null). */
-  | { readonly apply: 'clear-link'; readonly link: LinkValue };
+  | { readonly apply: 'clear-link'; readonly link: LinkValue }
+  /** Clear the selections in force on these views as ONE act, one commit (`select` verb, its clear form): a recorded clear of several selections carried to another path. */
+  | { readonly apply: 'clear-selections'; readonly viewIds: readonly string[] };
 
 /**
  * A bring-over (cherry-pick) or undo (revert) plan. A CONFLICT names the

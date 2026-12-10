@@ -58,7 +58,9 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
     by:r.cause.requestedBy, computedBy:r.cause.computedBy,
     // who approved it, as the host stated it: there only when the record holds an approval, so every other act keeps its shape
     ...(r.approval !== undefined ? { approvedBy: r.approval.by } : {}),
-    ...(r.correlationId !== undefined ? { correlationId: r.correlationId } : {}) };
+    ...(r.correlationId !== undefined ? { correlationId: r.correlationId } : {}),
+    // a clear of several selections as one act names every selection it cleared; absent on every other act
+    ...(r.clears !== undefined ? { clears: r.clears } : {}) };
 }
 
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,

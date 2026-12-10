@@ -12,7 +12,7 @@
  * and a declined act's `declinedBy`, `reason` and `what`) are not handed out; nothing
  * is named in `omitted`. An act version 1 has no shape for is
  * refused with the same body and reason as then (`unsupported-value`,
- * `entry-too-large`).
+ * `entry-too-large`): a clear of several selections in one commit (`clears`) is one.
  */
 import type { OrderedHistory } from '../journal.js';
 import { linkNeedsProof, projectNativeLink } from '../link/projection.js';
@@ -29,6 +29,9 @@ function asReleased(given: Act): Act {
 }
 
 export function projectVersionOne(history: OrderedHistory, position: number, given: Act, matchEnabled: boolean, linkEnabled: boolean): Act | string {
+  // a clear of several selections in one commit has no version-1 shape: said without what it cleared it would read as a
+  // clear of one selection on a view that does not exist, so it is refused as any act version 1 cannot carry
+  if ('clears' in given) return unsupported;
   const act = asReleased(given);
   if (linkEnabled && linkNeedsProof(act)) {
     const link = projectNativeLink(history, position, act, byteLimit);
@@ -60,7 +63,7 @@ export function projectVersionOne(history: OrderedHistory, position: number, giv
 }
 
 /** What the ordinary reader carries and version 1 never did. */
-const LATER_KEYS: ReadonlySet<string> = new Set(['omitted', 'fields', 'correlationId', 'approvedBy', 'declinedBy', 'reason', 'what']);
+const LATER_KEYS: ReadonlySet<string> = new Set(['omitted', 'fields', 'correlationId', 'approvedBy', 'declinedBy', 'reason', 'what', 'clears']);
 
 const plainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

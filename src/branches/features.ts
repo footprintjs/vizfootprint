@@ -35,7 +35,9 @@ import {
   LAYOUT_VIEW_PREFIX,
   LINK_VIEW_PREFIX,
   PROSE_VIEW_PREFIX,
+  clearsOf,
   familyOf,
+  isClearAll,
   type CommitFamily,
 } from './fold.js';
 
@@ -248,7 +250,8 @@ function selectionKindsOf(records: readonly CommitRecord[]): readonly CommitReco
     const verb = verbOf(r);
     return verb === 'select' || verb === 'filter';
   });
-  return [...new Set(probes.map((r) => r.kind))].sort();
+  // a clear of several selections is the kinds it cleared, as each one's own clear would have been — never its own placeholder kind
+  return [...new Set(probes.flatMap((r) => (isClearAll(r) ? clearsOf(r).map((c) => c.kind) : [r.kind])))].sort();
 }
 
 /**

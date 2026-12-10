@@ -18,11 +18,12 @@
 import { isPairKind, neighbourhoodValueFromWire, readEnd, type NeighbourhoodValueBody, type ReadEnd } from '../../../data/index.js';
 import { DAY_START, lowAboveHigh, readStoredRange, saysItsMoment, type StoredRange } from '../../../data/rangeEnd.js';
 import { verbOf } from '../../../branches/features.js';
-import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../../../branches/fold.js';
+import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX, isClearAll } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { windowSentence } from './windowWords.js';
 import { listed } from '../../../prose/listed.js';
 import { addedColumnWords, declaredNamesWords } from './addedColumn.js';
+import { clearAllWords } from './clearAllWords.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { round2, scalarWords, textWords } from './scalar.js';
 import { wordsFor, type Words } from './text.js';
@@ -33,8 +34,12 @@ export type Text = (text: string) => string;
 /** Text exactly as it came: the chip's strategy, which React escapes when it draws. */
 export const asGiven: Text = (text) => text;
 
-/** What the words of one commit read: its clause kind, the column it names, its value, and the pair of a two-column kind. */
-export type CommitWordsInput = Pick<CommitRecord, 'viewId' | 'kind' | 'field' | 'value'> & { readonly fields?: readonly [string, string] };
+/**
+ * What the words of one commit read: its clause kind, the column it names, its
+ * value, the pair of a two-column kind, and what a clear of several selections
+ * cleared (`clears`, on that one commit only).
+ */
+export type CommitWordsInput = Pick<CommitRecord, 'viewId' | 'kind' | 'field' | 'value'> & { readonly fields?: readonly [string, string]; readonly clears?: CommitRecord['clears'] };
 
 /**
  * The general words for a value that is there but that these words do not
@@ -301,8 +306,24 @@ function endWords(viewId: string, words: Words, options: ReadOptions): string {
   return label === undefined ? words.say(viewId) : words.name(label);
 }
 
+/**
+ * The words of a clear of several selections in one commit (`isClearAll`: the
+ * one id AND `clears`, never the id alone): how many and which, the list cut by
+ * the one list rule (`./clearAllWords.ts`), each followed by the chart the
+ * host labelled for its view ({@link chartWords}, the caller's `labels`); a
+ * list these words cannot read, by nothing more than that it cleared.
+ * `undefined` for every other commit.
+ */
+function clearAllSaid(c: Readonly<Record<string, unknown>>, words: Words, options: ReadOptions): string | undefined {
+  if (!isClearAll({ viewId: c.viewId as string, clears: c.clears as CommitRecord['clears'] })) return undefined;
+  return clearAllWords(c.clears, words.say, options.listed, (view) => chartWords(view, words, options)) ?? 'cleared selections';
+}
+
 /** A commit's value in words, or `undefined` when these words do not recognise it. */
 function valueWords(c: Readonly<Record<string, unknown>>, words: Words, options: ReadOptions): string | undefined {
+  // its value slot holds the clear shape only; what it cleared is its value
+  const all = clearAllSaid(c, words, options);
+  if (all !== undefined) return all;
   const { kind, value } = c;
   const text = words.say;
   if (kind === 'cell') {
@@ -333,9 +354,11 @@ function valueWords(c: Readonly<Record<string, unknown>>, words: Words, options:
  * {@link rangeWords}. A CELL reads as its two sides joined with
  * "and" — "price 100 – 150 and category = Formal". A value missing or malformed
  * for its kind reads {@link VALUE_NOT_SAID}; "(cleared)" is said only for a
- * `null` value on a clause kind that a `null` clears.
+ * `null` value on a clause kind that a `null` clears. A clear of several
+ * selections in one commit (given its `viewId` and `clears`) reads what it
+ * cleared, never its value slot's clear shape.
  */
-export function commitValueWords(c: Pick<CommitWordsInput, 'kind' | 'value' | 'fields'>, text: Text = asGiven, options?: WordsOptions): string {
+export function commitValueWords(c: Pick<CommitWordsInput, 'kind' | 'value' | 'fields'> & Partial<Pick<CommitWordsInput, 'viewId' | 'clears'>>, text: Text = asGiven, options?: WordsOptions): string {
   return valueWords(fieldsOf(c), strategy(text), readOptions(options)) ?? VALUE_NOT_SAID;
 }
 
@@ -372,6 +395,8 @@ export function clearsOneColumn(c: Pick<CommitWordsInput, 'viewId' | 'kind' | 'v
 /**
  * THE WORDS OF ONE COMMIT, as its chip in the commit log reads them:
  *
+ * - a clear of several selections in one commit: how many and which
+ *   ("cleared 3 selections: price, region, date", `./clearAllWords.ts`);
  * - an analysis that adds one named column: the column and what its record
  *   holds about how it was made ("added column rate from cases, population",
  *   `./addedColumn.ts`);
@@ -405,6 +430,8 @@ export function chartWords(viewId: string, words: Words, options: ReadOptions): 
 
 /** {@link commitWords} without the chart's label: the words of the commit itself. */
 export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: string, words: Words, options: ReadOptions): string {
+  const all = clearAllSaid(commit, words, options);
+  if (all !== undefined) return all;
   const say = words.say;
   const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
   if (lane !== undefined) {

@@ -14,7 +14,8 @@
  * | not JSON, no act list, an act that is not an object    | no             | no             |
  */
 import { describe, expect, it } from 'vitest';
-import { versionOneHolds } from './versionOne.js';
+import { projectVersionOne, versionOneHolds } from './versionOne.js';
+import { unsupported } from './bodies.js';
 
 const page = (...acts: unknown[]) => JSON.stringify({ status: 'ready', delivery: 'd', boundary: 'done', acts });
 const select = (value: unknown, extra: object = {}) => ({ id: 's1', at: 's1', kind: 'select', viewId: 'bar', field: 'category', value, by: 'user', computedBy: 'user', ...extra });
@@ -44,5 +45,12 @@ describe('versionOneHolds', () => {
   ])('%s', (_name, body, forMatch, forOther) => {
     expect(versionOneHolds(body, true)).toBe(forMatch);
     expect(versionOneHolds(body, false)).toBe(forOther);
+  });
+});
+
+describe('projectVersionOne — a clear of several selections', () => {
+  it('has no version-1 shape, so it is refused as any act version 1 cannot carry', () => {
+    const act = { id: 's3', at: 's3', kind: 'clear', viewId: 'selections:clear', field: '*', value: null, by: 'user', computedBy: 'user', clears: [{ viewId: 'bar', kind: 'point', field: 'category' }] };
+    expect(projectVersionOne(undefined as never, 0, act as never, true, true)).toBe(unsupported);
   });
 });

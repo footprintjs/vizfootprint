@@ -1157,9 +1157,11 @@ stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
 `asOf` too, and is judged the same way: a layout note's door is synchronous,
 and a navigate with a `window` reads the engine first, so it is judged again
 before its commit. A session that requires an offer never requires one of a
-navigate. The agent's `clear_all` and
+navigate. The agent's `clear_all` (one act) and
 `open` send each step with the position it expects, so the session is the one
-that refuses a step the record moved under.
+that refuses a step the record moved under. A clear of several selections is
+judged at its position BEFORE it reads what is in force there: a clear read
+elsewhere clears nothing, and is refused whole.
 
 ## An act is bound to the position it read
 
@@ -1257,11 +1259,11 @@ through a symbol door (`declineAct`), which no tool argument and no public
 method reaches. It files one gap with the code `declined`, whose sentence says
 who declined, the host's label for them, what was declined when it was not
 one act (the tool and its steps: `declined by user ("reviewer-7") —
-clear_all, 2 steps: "not now"`) and the reason in quotes, and it
+open, 2 steps: "not now"`) and the reason in quotes, and it
 writes one `refused` act in the ordered journal when a host opened one
 (`orderedHistory/README.md`). That act holds the same words for what was
 declined (`what`), and its sentence says them: `agent: was declined by user:
-clear_all, 2 steps, because "not now"`. The reason is cut at 300 characters. The gap
+open, 2 steps, because "not now"`. The reason is cut at 300 characters. The gap
 row is the host's to read: the agent's port gives a count of gaps, never
 their sentences (`../agent/README.md`).
 `GAP_CODES` holds `declined`, so the ledger's per-code counts
@@ -1270,17 +1272,55 @@ their sentences (`../agent/README.md`).
 `overview({ selectionActors: true })` adds `approvedBy` to an active
 selection whose landing commit holds an approval. It is absent otherwise.
 
-## Clearing every selection (`clearAllActions`)
+## Clearing every selection: one act, one commit (`clearAllAction`)
 
-`clearAllActions(selections, cause, group?)` builds one clear act per
-selection, by the same per-kind rule a single clear uses (`clearAction` in
-`wire.ts`): a range clears with `range: null`, a point with `value: null`, a
-cell with `values: null`, a walk with `seed: null`. It lands nothing; the
-caller dispatches the list. `group` is a function asked once, only when there
-is more than one selection: every act carries the id it answers, so the clears
-read as one group in the log, and the id is made when the caller lands, not
-before. The agent's `clear_all` tool and the ui adapter's `clear`/`clearAll`
-are built on it.
+"Clear all" is ONE act, so it is ONE commit, or nothing. `clearAllAction(cause,
+clear = 'all')` builds it: the clear form of `select`,
+`{ verb: 'select', viewId: 'selections:clear', clear: 'all' | viewIds, cause }`
+(`clearAll.ts`). The verb list stays at eight; the form is told apart by its
+`clear` key, as the cell form is by `fields`. The session reads it once
+(`readClearAsk`), against what is in force HERE:
+
+| in force (of what it names) | what lands |
+|---|---|
+| none | refused, `guard-failed`: "nothing to clear — no selection is in force here" |
+| one | the ordinary clear of that one, byte for byte what a single clear lands |
+| two or more | ONE commit under `selections:clear` (field `*`, value `null`, kind `point`) whose `clears` names each selection — its view, kind, field, and a pair kind's two columns — in the order the overview lists them |
+
+The commit is judged once (`asOf`, an approval's position, the move guard)
+and lands whole or not at all. The log mints one cleared clause per entry on
+the selection port, so each view and each mounted adapter hears its clear; a
+listener that throws is filed ONCE for the commit (`onSelectionUpdateFailed`,
+the first error), never once per view. A fold reads it as a clear of every view it names
+(`branches/fold.ts` · `keysOf`, `foldStateAt`; the session's `rebuildFold`),
+so one step back (`stepBackTarget`, the screens' undo) has every selection back
+at once. `undo(id)` of it is refused (`not-undoable`, in words naming that
+step): undo cannot put several selections back in one act yet. A bring-over
+replays it as the same act (`PlanRecipe` `clear-selections`).
+
+The words are one sentence: "cleared 3 selections: price, region, date"
+(`orderedHistory/sentence/clearAllWords.ts`, the list cut by `listed`), with
+one owner, `commitBody`: the chip, the value and the history sentence all read
+them there. With the host's `labels`, each selection is followed by its view's
+chart label, so two views on one column read apart: "cleared 2 selections:
+category on "Sales", category on "Stock"".
+
+Logs written before this keep their bytes and their meaning: a clear-all then
+landed one ordinary clear per selection, under one `correlationId`, and those
+still replay and fold exactly as they did, and are still said together
+("cleared 3 selections"). Only the exact view id `selections:clear` is
+reserved: a definition that names it is refused. Every reader keys on the id
+AND `clears` (`isClearAll`), never on a prefix, so a view of another
+`selections:` name, or an older record on a host view named `selections:clear`
+(it has no `clears`), is an ordinary selection. The log admits `clears` on one
+shape only (`log/clears.ts` · `clearsCarrierProblem`: that id, kind point, field
+`*`, value `null`), at the write and on import, and only as a list of two or
+more selections that never names `selections:clear` itself.
+
+`clearAllActions(selections, cause, group?)` stays: one ordinary clear act per
+selection, by the per-kind rule a single clear uses (`clearAction` in
+`wire.ts`). The ui adapter's `clear` uses it for one view, and `clear_all` and
+`clearAll` use it when one selection is in force.
 
 ## Export is a read that carries its address (`exportFromSession`, `exportWindows`)
 

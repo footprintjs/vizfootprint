@@ -158,7 +158,11 @@ export { openHistoryReader, openValueOmissionReader } from './orderedHistory/rea
 export { actSentence, actWords, whoWords, groupedSentences, OMISSION_REASONS } from './orderedHistory/sentence/actSentence.js';
 // which step back and forward lead to — the one rule, handed to `seek`; the screen's adapter calls it
 export { stepBackTarget, stepForwardTarget } from './stepTargets.js';
-export { clearAllActions } from './clearAll.js';
+export { clearAllActions, clearAllAction } from './clearAll.js';
+// a clear of several selections lands ONE commit under this identity, naming what it cleared (`CommitRecord.clears`)
+export { CLEAR_ALL_VIEW_ID, isClearAll } from '../branches/fold.js';
+// …and its words: "cleared 3 selections: price, region, date"
+export { clearAllWords } from './orderedHistory/sentence/clearAllWords.js';
 export type { ClearableSelection } from './clearAll.js';
 // the root→position chain over parent pointers (cycle-guarded): the one walk the rule and the screen's branch map use
 export { branchPathOf } from './branchPath.js';
