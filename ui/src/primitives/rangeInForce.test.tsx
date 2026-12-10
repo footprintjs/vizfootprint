@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { linearScale, scaleFor } from './scales.js';
-import { drawnSpan, endSaid, endValue, inForceOn, positionTest, rangeNote, spanOnAxis, undrawnRangeNote, type DrawnAxis } from './rangeInForce.js';
+import { drawnSpan, endSaid, endValue, endsOnAxis, inForceOn, positionTest, rangeNote, spanOnAxis, undrawnRangeNote, type DrawnAxis } from './rangeInForce.js';
 import { BrushBand, BrushBox } from './brushAxis.js';
 import { selectionForView } from '../contract/selection.js';
 
@@ -149,10 +149,13 @@ describe('inForceOn — the chart’s own clause, as it draws it', () => {
     expect(inForceOn(own({ field: 'units × weight', fields: ['units', 'weight'], kind: 'cell', value: [[1, 2], [3, 4]] }), axes, title).notes).toEqual(['the selected range is on units and Weight (kg), which no axis here draws']);
   });
   it('the keys read the range in force with its bounds, drawn or wholly past one end', () => {
-    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [25, 75] }), axes).held).toEqual({ x: { start: 150, span: 200, bounds: [25, 75] } });
+    // `ends`: where each bound stands, past the plot too (the scale's image of the bound, never cut)
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [25, 75] }), axes).held).toEqual({ x: { start: 150, span: 200, bounds: [25, 75], ends: [150, 350] } });
     // past the high end of x (drawn left to right): at its right edge; past the high end of y (drawn bottom-up): at its top
-    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [200, 300] }), axes).held).toEqual({ x: { start: X.scale.range[1], span: 0, continues: 'high', bounds: [200, 300], outside: true } });
-    expect(inForceOn(own({ field: 'price', kind: 'interval', value: [-9, -8] }), axes).held).toEqual({ y: { start: Y.scale.range[0], span: 0, continues: 'low', bounds: [-9, -8], outside: true } });
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [200, 300] }), axes).held).toEqual({ x: { start: X.scale.range[1], span: 0, continues: 'high', bounds: [200, 300], outside: true, ends: [850, 1250] } });
+    expect(inForceOn(own({ field: 'price', kind: 'interval', value: [-9, -8] }), axes).held).toEqual({ y: { start: Y.scale.range[0], span: 0, continues: 'low', bounds: [-9, -8], outside: true, ends: [552, 524] } });
+    // an open end has no place, so it has no position; a cut end keeps its true one
+    expect(inForceOn(own({ field: 'units', kind: 'interval', value: [null, 150] }), axes).held!.x!.ends).toEqual([null, 650]);
     // a box with a side outside is not drawn, but the keys hold both sides
     const box = inForceOn(own({ field: 'units × price', fields: ['units', 'price'], kind: 'cell', value: [[25, 75], [20, 30]] }), axes);
     expect(box.x).toBeUndefined();
@@ -199,6 +202,43 @@ describe('the band and the box as drawn', () => {
     cleanup();
     const preview = render(<svg><BrushBox x={{ start: 10, span: 40 }} y={{ start: 20, span: 30 }} /></svg>);
     expect(preview.container.querySelector('rect.vzf-brush')!.hasAttribute('data-brush')).toBe(false);
+  });
+});
+
+describe('a range wholly past one end of the plot, as drawn: the marker at that end', () => {
+  it('a band: one dashed line on the end it lies past, in force or a preview, with words for a pointer', () => {
+    const held = render(<svg><BrushBand axis="x" range={{ start: 450, span: 0, continues: 'high', outside: true }} crossStart={5} crossSpan={50} held /></svg>);
+    const mark = held.container.querySelector('.vzf-brush-beyond')!;
+    expect([mark.getAttribute('x1'), mark.getAttribute('y1'), mark.getAttribute('y2'), mark.getAttribute('data-continues'), mark.getAttribute('data-brush')]).toEqual(['450', '5', '55', 'high', 'beyond']);
+    expect(mark.querySelector('title')!.textContent).toBe('the selected range continues past this end of the drawn axis');
+    // it is no band: a reader of the band in force finds none
+    expect(held.container.querySelector('.vzf-brush')).toBeNull();
+    cleanup();
+    const preview = render(<svg><BrushBand axis="y" range={{ start: 300, span: 0, continues: 'low', outside: true }} crossStart={5} crossSpan={50} /></svg>);
+    const line = preview.container.querySelector('.vzf-brush-beyond')!;
+    expect([line.getAttribute('y1'), line.getAttribute('x1'), line.getAttribute('x2'), line.hasAttribute('data-brush')]).toEqual(['300', '5', '55', false]);
+  });
+  it('a box with a side past the plot draws no box, only that side’s marker, across the other side (or a short one at a corner)', () => {
+    const { container } = render(<svg><BrushBox x={{ start: 10, span: 40 }} y={{ start: 20, span: 0, continues: 'high', outside: true }} held /></svg>);
+    expect(container.querySelector('rect.vzf-brush')).toBeNull();
+    const y = container.querySelector('.vzf-brush-beyond')!;
+    expect([y.getAttribute('x1'), y.getAttribute('x2'), y.getAttribute('y1')]).toEqual(['10', '50', '20']);
+    cleanup();
+    const corner = render(<svg><BrushBox x={{ start: 450, span: 0, continues: 'high', outside: true }} y={{ start: 20, span: 0, continues: 'high', outside: true }} /></svg>);
+    expect([...corner.container.querySelectorAll('.vzf-brush-beyond')].map((m) => [m.getAttribute('x1'), m.getAttribute('x2'), m.getAttribute('y1'), m.getAttribute('y2')])).toEqual([['450', '450', '20', '26'], ['450', '456', '20', '20']]);
+    cleanup();
+    const xOnly = render(<svg><BrushBox x={{ start: 450, span: 0, continues: 'high', outside: true }} y={{ start: 20, span: 30 }} /></svg>);
+    expect(xOnly.container.querySelectorAll('.vzf-brush-beyond')).toHaveLength(1);
+  });
+});
+
+describe('endsOnAxis — where each bound stands, past the plot too', () => {
+  it('the scale’s image of each bound, uncut; no place for an open end, an end a logarithm cannot place, or one the axis cannot read', () => {
+    expect(endsOnAxis([-50, 150], X)).toEqual([-150, 650]);
+    expect(endsOnAxis([null, { exclusive: 50 }], X)).toEqual([null, 250]);
+    const log = { scale: scaleFor('log')(1, 100, 0, 200), kind: 'log' as const };
+    expect(endsOnAxis([0, 10], log)).toEqual([null, 100]);
+    expect(endsOnAxis(['a', 10], X)).toEqual([null, 90]);
   });
 });
 

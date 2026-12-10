@@ -290,12 +290,12 @@ describe('what did not move', () => {
     expect(x).toEqual(['4.0', '4.5', '5.0', '5.5', '6.0']);
   });
 
-  it('one value at zero on a logarithmic axis is not drawn, is counted, and the axis is the placeholder decade', () => {
+  it('one value at zero on a logarithmic axis is not drawn, is counted, and the placeholder decade is not ticked', () => {
     const { container } = render(<VizScatter data={[{ id: 'a', x: 0, y: 1 }]} domain={LOG('x')} width={520} />);
     expect(container.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
     expect(container.querySelector('text.vzf-excluded-note')!.textContent).toMatch(/^1 value is not drawn/);
+    // CHANGED ON PURPOSE (an empty chart invents no scale): the placeholder decade is no longer ticked
     const x = [...container.querySelectorAll('[data-axis-orient="bottom"] text.vzf-tick')].map((t) => t.textContent);
-    expect(x[0]).toBe('1');
-    expect(x.at(-1)).toBe('10');
+    expect(x).toEqual([]);
   });
 });

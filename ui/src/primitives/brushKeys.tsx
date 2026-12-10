@@ -14,14 +14,25 @@
  *   …"). Enter or Space on it starts a preview at the axis's ends and moves to the first thumb.
  * - The arrow keys move a thumb one step, Page Up / Page Down (or Shift with an arrow) ten, Home and End to
  *   its limits. A step is the chart's own: the values its completion snaps to (`stops` — a histogram's
- *   bucket edges, a line's dates, a band's slots), else one hundredth of the drawn axis. A thumb past the
- *   plot comes into it at the plot's edge on its first move inwards.
+ *   bucket edges, a line's dates, a band's slots), else one hundredth of the drawn axis.
+ * - AN END PAST THE DRAWN AXIS (the axis is a window, or the data changed) is still a thumb and a tab stop.
+ *   Its handle stands at the plot's edge, the marker that the range goes on past it, and it says its bound
+ *   and "beyond the drawn axis". The arrow keys move it from WHERE IT IS, by the same step rule, in data
+ *   units: a hundredth of the drawn axis's span either way, or to the next stop in that direction (none lies
+ *   past the plot, so outwards it then stays). It is never cut to the plot: an end moved but still past it
+ *   lands the value its thumb says. Only an end with no place at all (an open end, or one a logarithm cannot
+ *   place) comes in at the plot's edge on its first move inwards. Once on the plot, an end stays on it, as a
+ *   drag does.
+ * - Delete or Backspace on a thumb clears the range in force: the act a tap on the plot lands, through the
+ *   chart's own clear. It needs a chart that says how it clears (`clear`); a preview of nothing in force has
+ *   nothing to clear.
  * - Moving a thumb is a PREVIEW and records nothing; the group says so in its name. Enter lands the preview
  *   as ONE act through the chart's own completion (the one a release runs), and an end the person did not
  *   move keeps the bound the record holds, exactly. A preview equal to the range in force lands nothing,
  *   so does a preview just started where no end has been moved (Enter, Enter shapes no range, on one axis or
- *   a box), and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
- *   or leaving the brush, puts the range in force back.
+ *   a box), and so does a range of no width (a drag that short is a tap, which clears; a key never clears). A
+ *   range the completion makes nothing of (one that covers no value or no bucket) lands nothing and the preview
+ *   stays; the chart says why in the live region. Escape, or leaving the brush, puts the range in force back.
  * - The instructions are hidden text the thumbs point at (`aria-describedby`); its id is React's `useId`,
  *   so it is unique among everything one copy of React draws on a page (two charts over one field, or two
  *   layers of one frame, never share it). Two copies of React on one page each count from the start and can
@@ -34,8 +45,8 @@
  */
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { BrushAxis } from './brushAxis.js';
-import { endSaid, type HeldRange } from './rangeInForce.js';
+import type { BandRange, BrushAxis } from './brushAxis.js';
+import { endSaid, type Continues, type HeldRange } from './rangeInForce.js';
 import { pointerValue, roundToAxis, type LinearScale, type ScaleKind } from './scales.js';
 
 /** A thumb's words, put in the words of the end it stands on. */
@@ -45,6 +56,12 @@ const saidAs = (said: Said, words: (text: string) => string): Said => ({ now: sa
 export interface Said {
   readonly now: number;
   readonly text: string;
+  /**
+   * The bound the record would hold for this position, in the record's own type: the data's own key at a stop
+   * (a date as the data writes it, a bucket's edge as its bin holds it). Landed for an end moved past the drawn
+   * axis, where the chart's completion cannot read it. Absent: `now`, a number, is the bound.
+   */
+  readonly bound?: unknown;
 }
 
 /** What a chart tells the keyboard path of one axis. */
@@ -75,12 +92,19 @@ export interface KeyAxis extends BrushKeyOptions {
   readonly held: HeldRange | null;
 }
 
-/** Which ends of each axis's landed range were not moved, low value first: those keep the record's bound. */
-export type KeptEnds = readonly (readonly [boolean, boolean])[];
+/**
+ * How each end of a landed range is landed, low value first: `true`, not moved, keeps the record's bound;
+ * `false` takes the value the chart's completion reads at its position; `{ value }` is an end moved but
+ * still past the drawn axis, landed at the bound its thumb says (`Said.bound`, else its number), since the
+ * completion reads only the plot.
+ */
+export type LandedEnd = boolean | { readonly value: unknown };
+/** How the ends of each axis's landed range are landed, one pair per axis. */
+export type KeptEnds = readonly (readonly [LandedEnd, LandedEnd])[];
 
 export interface BrushKeys {
-  /** The ranges the keys preview, one per axis (svg units), or null when they preview nothing. */
-  readonly preview: readonly { readonly start: number; readonly span: number }[] | null;
+  /** The ranges the keys preview, one per axis (svg units, cut at the plot, with the ends that go on past it), or null when they preview nothing. */
+  readonly preview: readonly BandRange[] | null;
   /** The controls to draw inside the chart's svg; null when the chart gave no keyboard options. */
   readonly edges: JSX.Element | null;
   /** Drop the preview (a pointer took over). */
@@ -94,6 +118,8 @@ export const BIG_STEP = 10;
 /** The width of a thumb's focus handle, in svg units. */
 const HANDLE = 6;
 const NEAR = 1e-9;
+/** What a thumb past the drawn axis adds to its words. */
+const BEYOND = ', beyond the drawn axis';
 
 type Span = readonly [number, number];
 /** An end of a preview: a position moved to (measured from the axis's low-value end), or the record's own bound. */
@@ -107,7 +133,10 @@ interface Line {
   /** The positions a thumb rests on, ascending, or none. */
   readonly stops: readonly number[];
   px(t: number): number;
-  /** The range in force, by data end: a position, or ±Infinity for an end past the plot. Null: none. */
+  /**
+   * The range in force, by data end: where each bound stands along the axis's line, past the plot too
+   * (below 0 or above `length`), or ±Infinity for an end with no place on it (an open end). Null: none.
+   */
   readonly held: Span | null;
 }
 
@@ -118,7 +147,11 @@ function lineOf(axis: KeyAxis): Line {
   const stops = (axis.stops ?? []).map(along).sort((a, b) => a - b);
   const h = axis.held;
   let held: Span | null = null;
-  if (h !== null) {
+  if (h?.ends !== undefined) {
+    // where each bound stands, past the plot too: a key moves it from there in data units (an open end has no place)
+    held = [h.ends[0] === null ? -Infinity : along(h.ends[0]), h.ends[1] === null ? Infinity : along(h.ends[1])].sort((p, q) => p - q) as unknown as Span;
+  } else if (h !== null) {
+    // a range a host placed without its bounds' positions: an end past the plot has no place but its side
     const [a, b] = [along(h.start), along(h.start + h.span)].sort((p, q) => p - q) as [number, number];
     const low = h.outside === true || h.continues === 'low' || h.continues === 'both';
     const high = h.outside === true || h.continues === 'high' || h.continues === 'both';
@@ -131,6 +164,8 @@ function lineOf(axis: KeyAxis): Line {
 }
 
 const clampTo = (line: Line, t: number): number => Math.min(line.length, Math.max(0, t));
+/** Does this position stand on the drawn axis? */
+const onPlot = (line: Line, t: number): boolean => t >= -NEAR && t <= line.length + NEAR;
 /** The lowest and highest place a thumb rests on: the first and last stop, or the axis's two ends. */
 const lowest = (line: Line): number => line.stops[0] ?? 0;
 const highest = (line: Line): number => line.stops[line.stops.length - 1] ?? line.length;
@@ -145,8 +180,17 @@ function stepped(line: Line, t: number, toward: number, count: number): number {
 }
 
 /**
- * What a thumb on a number axis says: the value under it as the brush records it (`pointerValue` — the
- * axis's own end at the plot's edge), shown to the precision of ONE KEY STEP (a hundredth of the drawn
+ * THE VALUE AT A THUMB'S POSITION on a number scale: on the plot, the value a pointer there records
+ * (`pointerValue` — the axis's own end at its edge); past the plot (an end of a range in force past the drawn
+ * axis), the scale's own inverse there, never the axis's end.
+ */
+export function valueAtThumb(scale: LinearScale, px: number): number {
+  const [r0, r1] = scale.range;
+  return px < Math.min(r0, r1) || px > Math.max(r0, r1) ? scale.invert(px) : pointerValue(scale, px);
+}
+
+/**
+ * What a thumb on a number axis says: the value under it ({@link valueAtThumb}), shown to the precision of ONE KEY STEP (a hundredth of the drawn
  * axis), so the words never hide a move: on a linear axis rounded to the step's own decimal place (d3-format's
  * `precisionFixed(step)`: the place of the step's leading digit), on a logarithmic one to the significant
  * digits that tell this step from the next (`roundToAxis`); and written by the axis's own format (`format`,
@@ -156,7 +200,7 @@ export function valueOnScale(scale: LinearScale, kind?: ScaleKind, format: (valu
   const [r0, r1] = scale.range;
   const stepPx = Math.abs(r1 - r0) / STEPS_ACROSS;
   return (px) => {
-    const value = pointerValue(scale, px);
+    const value = valueAtThumb(scale, px);
     const step = Math.abs(scale.invert(px + stepPx) - scale.invert(px));
     const now = kind === 'log'
       ? roundToAxis(value, 0, 'log', step)
@@ -173,11 +217,12 @@ function toPlace(value: number, place: number): number {
 }
 
 const MOVE_HELP = 'Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.';
+const CLEAR_HELP = ' Delete clears the range in force.';
 const START_HELP = 'Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.';
 /** A keyboard control is never a pointer target: inline, so no stylesheet rule can undo it (see the header). */
 const INERT = { pointerEvents: 'none' } as const;
 
-export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => void): BrushKeys {
+export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => boolean, clear?: () => void): BrushKeys {
   // a preview belongs to the axes it was made on and to whether each held a range: when either changes, it is gone
   const [made, setMade] = useState<{ readonly on: string; readonly ends: readonly Ends[] } | null>(null);
   const id = useId();
@@ -208,10 +253,14 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     const line = lines[at]!;
     const ends = shown![at]!;
     const [t0, t1] = where(at, ends);
-    let next = to(k === 0 ? t0 : t1);
-    if (Number.isFinite(next)) next = clampTo(line, next);
-    // an end never passes the other (its limits follow the other thumb)
-    next = k === 0 ? Math.min(next, t1) : Math.max(next, t0);
+    const from = k === 0 ? t0 : t1;
+    let next = to(from);
+    // an end on the plot stays on it, as a drag does; an end past it moves in data units and is never cut to it
+    if (Number.isFinite(next) && onPlot(line, from)) next = clampTo(line, next);
+    // an end never passes the other (its limits follow the other thumb): it stops at the other on the plot, and
+    // where the other lies past the plot it stays where it is, since a value past the axis is no place to stop at
+    const other = k === 0 ? t1 : t0;
+    if (k === 0 ? next > other : next < other) next = onPlot(line, other) ? other : from;
     // an end that stays past the plot (only a kept one can), or comes back onto its own bound, is the record's bound again
     const back = line.held !== null && Math.abs(next - line.held[k]!) < NEAR;
     const end: End = !Number.isFinite(next) || back ? 'kept' : next;
@@ -236,6 +285,12 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
         if (draft === null) return; // nothing previewed: the key is the host's
         setDraft(null);
         break;
+      case 'Delete': case 'Backspace':
+        // the range in force is cleared by the chart's own clear, the act a tap lands; a preview of nothing in force has nothing to clear
+        if (clear === undefined || !inForce) return;
+        setDraft(null);
+        clear();
+        break;
       case 'Enter': {
         if (draft === null) return;
         // a preview where no end has moved from where the start button put it is no range the person shaped: nothing lands, the preview stays
@@ -243,15 +298,25 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
         const spans = draft.map((ends, i) => where(i, ends));
         // a range of no width selects nothing a drag could make: nothing is landed, and the preview stays to be widened
         if (spans.some(([t0, t1]) => Number.isFinite(t0) && Number.isFinite(t1) && t1 - t0 < NEAR)) break;
-        setDraft(null);
-        land(
+        // the chart's completion decides; when it lands nothing (a range that covers no value, no bucket), it
+        // says why in the live region, and the preview stays to be moved
+        const landed = land(
           spans.map(([t0, t1], i): Span => {
             const line = lines[i]!;
             const [a, b] = [line.px(clampTo(line, t0)), line.px(clampTo(line, t1))];
             return [Math.min(a, b), Math.max(a, b)];
           }),
-          draft.map((ends) => [ends[0] === 'kept', ends[1] === 'kept'] as const),
+          draft.map((ends, i) => ends.map((end): LandedEnd => {
+            if (end === 'kept') return true;
+            const line = lines[i]!;
+            // an end moved but still past the plot lands the bound its thumb says, in the record's own type (the
+            // data's key at a stop, never a number read back from a pixel): the completion reads only the plot
+            if (onPlot(line, end)) return false;
+            const said = line.axis.valueAt(line.px(end));
+            return { value: 'bound' in said ? said.bound : said.now };
+          }) as unknown as readonly [LandedEnd, LandedEnd]),
         );
+        if (landed) setDraft(null);
         break;
       }
       default: return;
@@ -287,7 +352,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     const said = end === null
       ? { now: line.axis.valueAt(px).now, text: k === 0 ? 'no lower limit' : 'no upper limit' }
       : saidAs(line.axis.say?.(end.value) ?? line.axis.valueAt(px), end.words);
-    const where = h.outside === true ? '; the selected range lies outside the drawn axis' : Number.isFinite(t) ? '' : ', beyond the drawn axis';
+    const where = h.outside === true ? '; the selected range lies outside the drawn axis' : onPlot(line, t) ? '' : BEYOND;
     return { now: said.now, text: said.text + where };
   };
 
@@ -310,7 +375,9 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     : lines.flatMap((line, at) => {
       const ends = shown[at]!;
       const span = where(at, ends);
-      const said = ([0, 1] as const).map((k) => (ends[k] === 'kept' ? bound(line, k, span[k]) : line.axis.valueAt(line.px(span[k]))));
+      // an end moved and still past the plot says the value it stands at, and that it lies beyond the drawn axis
+      const moved = (t: number): Said => { const at = line.axis.valueAt(line.px(t)); return onPlot(line, t) ? at : { now: at.now, text: at.text + BEYOND }; };
+      const said = ([0, 1] as const).map((k) => (ends[k] === 'kept' ? bound(line, k, span[k]) : moved(span[k])));
       const low = line.axis.valueAt(line.px(lowest(line))).now;
       const high = line.axis.valueAt(line.px(highest(line))).now;
       const vertical = line.axis.axis === 'y';
@@ -344,7 +411,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
 
   const element = (
     <g className="vzf-brush-keys" role="group" aria-label={`${name}: ${state}`} ref={group} onFocus={onFocus} onBlur={onBlur}>
-      <text id={helpId} className="vzf-brush-help" display="none">{shown === null ? START_HELP : MOVE_HELP}</text>
+      <text id={helpId} className="vzf-brush-help" display="none">{shown === null ? START_HELP : inForce && clear !== undefined ? MOVE_HELP + CLEAR_HELP : MOVE_HELP}</text>
       {controls}
     </g>
   );
@@ -352,7 +419,12 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
     const line = lines[i]!;
     const [t0, t1] = where(i, ends);
     const [a, b] = [line.px(clampTo(line, t0)), line.px(clampTo(line, t1))];
-    return { start: Math.min(a, b), span: Math.abs(b - a) };
+    // an end past the plot is drawn as going on past it, and a range wholly past one end as the marker at that end
+    const low = t0 < -NEAR;
+    const high = t1 > line.length + NEAR;
+    const continues: Continues | undefined = low && high ? 'both' : low ? 'low' : high ? 'high' : undefined;
+    const outside = t1 < -NEAR || t0 > line.length + NEAR;
+    return { start: Math.min(a, b), span: Math.abs(b - a), ...(continues === undefined ? {} : { continues }), ...(outside ? { outside: true as const } : {}) };
   });
   return { preview, edges: element, drop };
 }

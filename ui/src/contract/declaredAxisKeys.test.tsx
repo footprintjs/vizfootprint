@@ -188,7 +188,8 @@ describe('a declared key reaches the picture when the fold has no span for its a
     const el = document.createElement('div');
     document.body.appendChild(el);
     scatterRenderer().mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'dots', callbacks: { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() } }).update({ rows: (answer.ok ? answer.rows : []).map((row) => ({ ...row })) as RenderRow[], encodings, selection: emptySelection('dots'), hover: null, theme: {}, size: { width: 400, height: 300 }, frame });
-    expect(yTicks(el)).toEqual(['1', '10']);
+    // CHANGED ON PURPOSE: nothing is drawn, so no tick is made up (it drew the default 1 and 10); the warning says the axis is logarithmic
+    expect(yTicks(el)).toEqual([]);
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
     expect(el.querySelector('ul.vzf-frame-warnings li')!.textContent).toBe('dots — 3 values are not drawn: a logarithmic axis has no place for zero or a negative number');
   });
