@@ -246,11 +246,12 @@ const targetsOf = (file: Source, files: readonly Source[]): string[] => importsO
 const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/scales\.ts$|react$)/;
 
 /**
- * And from the definition door, exactly two names, each the library's one owner of a rule a sentence or a
- * place must obey: `quote` (outside text in a sentence) and `momentOf` (the moment a date cell names). Named imports only.
+ * And from the definition door, exactly three names, each the library's one owner of a rule a sentence or a
+ * place must obey: `quote` (outside text in a sentence), `momentOf` (the moment a date cell names) and `rowIdText`
+ * (the text a cell names a row by, so a row asked by the number 7 is the row the hover names '7'). Named imports only.
  */
-const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'momentOf']);
-/** The pointer takes those two and one more: `DASHBOARD_LAYOUT`, the one address of the arrangement notes it places. */
+const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'momentOf', 'rowIdText']);
+/** The pointer takes those three and one more: `DASHBOARD_LAYOUT`, the one address of the arrangement notes it places. */
 const POINTER_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set([...LOCATE_MAY_TAKE_FROM_DEF, 'DASHBOARD_LAYOUT']);
 const DEF = 'vizfootprint/def';
 
@@ -272,6 +273,17 @@ function defOverreach(file: Source, may: ReadonlySet<string> = LOCATE_MAY_TAKE_F
   return found;
 }
 
+/** The names a file takes from the definition door by named import, each by the name the door gives it. */
+function namedFromDef(file: Source): string[] {
+  const names: string[] = [];
+  walk(file.tree, (node) => {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || node.moduleSpecifier.text !== DEF) return;
+    const bindings = node.importClause?.namedBindings;
+    if (bindings !== undefined && ts.isNamedImports(bindings)) for (const n of bindings.elements) names.push((n.propertyName ?? n.name).text);
+  });
+  return names;
+}
+
 describe('rule 4 — the charts answer "where", the page answers "seen"', () => {
   it('no chart imports the on-screen folder, by value or by type', () => {
     const charts = FILES.filter((f) => f.name.startsWith('charts/'));
@@ -285,21 +297,21 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     expect(page.flatMap((f) => targetsOf(f, FILES).filter((t) => !t.startsWith('onScreen/')))).toEqual([]);
   });
 
-  it("the locate port's chart side and the port itself reach only the port, the scales, React and two named rules of the definition door", () => {
+  it("the locate port's chart side and the port itself reach only the port, the scales, React and three named rules of the definition door", () => {
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || f.name === 'contract/locate.ts');
     expect(locate.length).toBeGreaterThan(1);
     expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF).map((t) => `${f.name} → ${t}`))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
-    // both names are in use, so neither stands on the list for nothing
-    const taken = locate.flatMap((f) => importsOf(f).filter((i) => i.from === DEF).map(() => f.name));
-    expect(taken.length).toBeGreaterThanOrEqual(2);
+    // every name is in use, so none stands on the list for nothing
+    const taken = new Set(locate.flatMap((f) => namedFromDef(f)));
+    expect([...LOCATE_MAY_TAKE_FROM_DEF].filter((name) => !taken.has(name))).toEqual([]);
   });
 
-  it('the definition-door check sees every name and form past the two allowed', () => {
+  it('the definition-door check sees every name and form past the three allowed', () => {
     const file = parse(
       'charts/locate/x.ts',
       [
-        "import { quote, momentOf as moment } from 'vizfootprint/def';",
+        "import { quote, momentOf as moment, rowIdText } from 'vizfootprint/def';",
         "import { buildDashboard } from 'vizfootprint/def';",
         "import * as def from 'vizfootprint/def';",
         "import def2 from 'vizfootprint/def';",
@@ -330,8 +342,8 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
  * band is asked by the band's own spelling), the one rule that says which window an axis draws
  * (`charts/window/windowSpan.ts` · `windowRefusal`, so no drag is offered for a window the chart refuses; the file
- * holds that rule alone and reads the session as types only, and the one reader of a date cell), the two named rules of the definition door the locate port may take
- * (`quote`, `momentOf`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
+ * holds that rule alone and reads the session as types only, and the one reader of a date cell), the three named rules of the definition door the locate port may take
+ * (`quote`, `momentOf`, `rowIdText`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
  * (`onScreen` wraps a port it is handed; it never makes one). From the agent's door it takes one value besides:
  * `readLandOptions`, the port's one reader of what a host states at `land`, so a statement `onScreen` lands for is
  * read by the same rule, in the same words, as the port reads it. A host that wires `onScreen` has already loaded
@@ -380,7 +392,7 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the axis\'s window rule, two named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the axis\'s window rule, three named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);
