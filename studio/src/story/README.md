@@ -35,7 +35,8 @@ interface StoryFigure {
 |---|---|
 | `sessionAsStoryFigure.ts` | a session as a `StoryFigure` — the stage's clock (replay, jump, citation moves). No React, no StoryDeck |
 | `StoryStage.tsx` | the join: StoryDeck's lens + that figure + the charts and the strip, drawn once into the figure's element (a portal, so they keep the host's context) |
-| `StoryWords.tsx` | a beat's words in the flow, drawn by the stage when they cite anything: each cited phrase the control its ref is |
+| `StoryWords.tsx` | a beat's words in the flow, drawn by the stage when they cite anything: each cited phrase the control its ref is (`CitedWords`, the one way the stage draws cited words) |
+| `StoryNotes.tsx` | the notes told at a beat, drawn by the stage when any of them cites anything: each note a quote, its cited phrases drawn by `CitedWords` |
 | `cite.tsx` | the strip's numbered citation (`StoryCite`) and the words a citation says; both it and the beat's words draw through the library's one citation element (`vizfootprint-ui` · `CitedLink`, the same one a note's phrase is), so a kind change at one place keeps the element and its focus |
 | `StoryPage.tsx` | the one-file page: the stage and the cockpit over one session, with a door between |
 
@@ -151,6 +152,22 @@ The words are one text, so one hover voice, apart from the strip's. `**bold**` a
 their marks, cut as `ProseText` cuts them (`marksBetween`). The words are drawn into an element the
 section's body carries ahead of its steps (`data-vzf="story-words"`), through a portal, so they keep
 the host's context.
+
+## The notes told at a beat
+
+A note's cited phrases are links too, drawn the same way as the beat's words (`CitedWords`, so the
+same `CitedLink` and the same behaviour): pointing at a saved selection's phrase lights its rows and
+the charts mark it back; a press pins them; a phrase citing a moment the story landed moves the
+stage there; a dropped one is a broken link with its reason. When any note of a section cites
+anything, the stage takes that section's notes out of the Markdown
+(`storyBody(post.bookmarks, drawn, notesDrawn)`) and draws them all, in order, into an element after
+the steps (`data-vzf="story-notes"`). Each note is one `blockquote` (`data-vzf="story-note"`,
+`data-note`): its title in bold, its words, and `— <byline>`. A note's refs count in its OWN words
+(`StoryNote.refs`, by slot). Every word is React text, and the section marker exists only in the
+Markdown, so nothing in a note can leave its quote or forge a section. The notes at one beat are one
+text, so one hover voice; its moment is its section being the active beat. A section whose notes
+cite nothing is printed as Markdown, as before. `StoryPage` links the saved selections the notes cite
+as well as the words'.
 
 **A pin is released when its section stops being the active beat.** Until then it stays until it is
 pressed again or Escape; scrolling within the same section's beat keeps it, and scrolling to another

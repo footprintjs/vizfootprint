@@ -7,8 +7,8 @@
  * `studio/src/story/README.md`), as a plain table.
  *
  * Places: a note (`NoteCell`), a reply added as a note (`NoteCell`, the
- * analyst's words), a story's beat words (`StoryWords`) and its citation strip
- * (`StoryCite`). Ref kinds: a commit, a bookmark, a saved selection, and a
+ * analyst's words), a story's beat words (`StoryWords`), a note told in a story
+ * (`StoryNotes`) and the story's citation strip (`StoryCite`). Ref kinds: a commit, a bookmark, a saved selection, and a
  * BROKEN ref (a bookmark no longer held: in a note the session's check says
  * `not-held`; in a story the post drops it). There is no ref to a range of
  * steps: the record has no such ref.
@@ -36,12 +36,13 @@ import { storyDroppedNote, type StoryBookmark, type StoryDroppedRef, type StoryR
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
 import { StoryCite } from './cite.js';
 import { StoryWords } from './StoryWords.js';
+import { StoryNotes } from './StoryNotes.js';
 
 polyfillPointerEvent();
 afterEach(cleanup);
 
 const KINDS = ['commit', 'bookmark', 'saved', 'broken'] as const;
-const PLACES = ['note', 'reply', 'story', 'strip'] as const;
+const PLACES = ['note', 'reply', 'story', 'storyNote', 'strip'] as const;
 type Kind = (typeof KINDS)[number];
 type Place = (typeof PLACES)[number];
 
@@ -100,6 +101,11 @@ function Place({ place, hover, spies }: { readonly place: Place; readonly hover:
     const section = { key: SECTION, label: 'Bookmark 1', heading: 'Start', slides: [SECTION], refs: LANDED_REFS, dropped: [STORY_REFS.broken] } as unknown as StorySection;
     return <StoryWords bookmark={bookmark} section={section} onGoToRef={spies.onGoToRef} linking={linking} active />;
   }
+  if (place === 'storyNote') {
+    // a note told in a story: its refs count in its own words, landed by the same rule as the beat's
+    const note = { id: 'n1', words: { caption: TEXT }, author: { kind: 'human' as const, by: 'Sam' }, byline: 'by Sam', written: 's2', refs: LANDED_REFS, dropped: [STORY_REFS.broken] };
+    return <StoryNotes notes={[note]} onGoToRef={spies.onGoToRef} linking={linking} active />;
+  }
   return <StripCites linking={linking} spies={spies} />;
 }
 
@@ -143,7 +149,7 @@ interface Expect {
   /** The sentence drawn beside the words: why a broken ref reaches nothing, or the check a note's ref was served. */
   readonly sentence?: string;
 }
-const READ_ONLY = (p: Place): boolean => p === 'story' || p === 'strip';
+const READ_ONLY = (p: Place): boolean => p === 'story' || p === 'storyNote' || p === 'strip';
 function oracle(kind: Kind, place: Place): Expect | null {
   const look = place === 'strip' ? 'vzf-story-cite' : 'vzf-phrase';
   if (kind === 'broken') {
@@ -243,6 +249,7 @@ describe('a stale ref is drawn broken, with its sentence', () => {
     ['a note', 'note', 'cited bookmark "Gone", not held'],
     ['a reply added as a note', 'reply', 'cited bookmark "Gone", not held'],
     ['a story’s words', 'story', storyDroppedNote([STORY_REFS.broken])!],
+    ['a note told in a story', 'storyNote', storyDroppedNote([STORY_REFS.broken])!],
   ] as const)('in %s: the words stay, the sentence is beside them, and nothing presses', async (_name, place, sentence) => {
     const { container, spies } = await stage(place);
     const el = elementOf(container, 'broken')!;

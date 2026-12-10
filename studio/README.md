@@ -122,7 +122,7 @@ carries StoryDeck, and a host that never tells a story never loads it.
 | the selection chips, the saved pictures, the ✕ on a live cell | — |
 | the charts band, the layout presets, drag-to-reorder, the ✎ on every cell | `charts` — the cells themselves |
 | the editor drawer | extra `aside` tabs, if you have an analyst or a debugger |
-| notes, their mentions and their anchors | — |
+| notes, their mentions and their anchors, drawn after the charts in the band | `notes(desk, own)` — the note cells the band draws (`() => []` when your own notebook lists them) |
 | the dashboard's ONE hover (`desk.hover`, `desk.setHover`), rows on a named table — hand each chart its port as `desk.hoverPortOf(viewId)`, which reads the hover on that view's table | `hover` — only if you share one beyond the desk |
 | notes' phrases linked to the charts, both ways | `savedRows` — your session (`session.savedRows`); without it the words link by click only |
 | the commit log and the branch map | — |
@@ -130,13 +130,13 @@ carries StoryDeck, and a host that never tells a story never loads it.
 | the silences panel | `silences` — the groups, and what your vocabulary means |
 | the agent-proposals panel | `proposals` — the rows and the door that asks for them |
 | the Data workbook, and the Sheet's columns off the session | `data.sheet` — where your rows come from |
-| the Story tab: the post, the stage, the pinned figure | `story.figure` — which cells the figure shows |
+| the Story tab: the post (its bookmarks and its notes), the stage, the pinned figure | `story.figure` — which cells the figure shows |
 | the notice line | `notice` — anything your own doors said went wrong |
 | the ☰ menu: edit, save, paths, present, text | `menu(desk, own)` — your items, and the order |
 | the report chips | `reports(desk, own)` — your panels, and the order |
 | — | `front` — the landing page, if you have one |
 
-`menu` and `reports` are **combinators** rather than lists appended at one end.
+`menu`, `reports` and `notes` are **combinators** rather than lists appended at one end.
 The order of a chip strip is a design decision and belongs to whoever drew the
 dashboard; and a host that drops one of the desk's panels should have to do it
 out loud rather than by leaving a flag off.

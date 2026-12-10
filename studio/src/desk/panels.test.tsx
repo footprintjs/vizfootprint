@@ -388,4 +388,16 @@ describe('the story tab', () => {
     // ONE frame: the figure shows the cell the story named, not the whole band
     expect(body.querySelectorAll('.vzf-chart-frame').length).toBe(1);
   });
+
+  it('a note is a beat too: notes alone make a story, and the badge counts them', async () => {
+    const { session, view } = openLibrary();
+    const picked = await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause: { ...cause, intent: 'pick poetry' } });
+    await view.describe('note:n1', 'caption', { text: 'poetry leads', author: { kind: 'human', by: 'Ada' }, refs: [{ span: [0, 6], commit: picked.ok ? picked.commit!.id : '' }] });
+    await view.refresh();
+    render(<Desk view={view} charts={twoCells} story={{ figure: ['years'] }} />);
+    expect(screen.getByRole('button', { name: /Story 1/ })).toBeTruthy();
+    const body = await openReport('Story');
+    expect(body.textContent).toContain('poetry leads');
+    expect(body.textContent).toContain('by Ada');
+  });
 });
