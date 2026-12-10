@@ -22,7 +22,7 @@ import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX, isClearAll } from '../../../bra
 import type { CommitRecord } from '../../../log/index.js';
 import { windowSentence } from './windowWords.js';
 import { listed } from '../../../prose/listed.js';
-import { addedColumnWords } from './addedColumn.js';
+import { addedColumnWords, declaredNamesWords } from './addedColumn.js';
 import { clearAllWords } from './clearAllWords.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { round2, scalarWords, textWords } from './scalar.js';
@@ -370,8 +370,8 @@ export function analysisLaneWords(field: string, viewId: string, text: Text = as
   return laneWords(field, viewId, strategy(text).say);
 }
 
-/** {@link analysisLaneWords} with a strategy already bounded. */
-function laneWords(field: string, viewId: string, say: Text): string | undefined {
+/** {@link analysisLaneWords} with the words' own `say` (`./text.ts`): the strategy already applied, each piece isolated once. */
+export function laneWords(field: string, viewId: string, say: Text): string | undefined {
   const lane = field === ANALYSIS_FIELD ? 'analysis' : field === 'pValue' ? 'test' : undefined;
   if (lane === undefined) return undefined;
   return typeof viewId === 'string' && viewId.startsWith(ANALYSIS_VIEW_PREFIX) ? `${lane} ${say(viewId.slice(ANALYSIS_VIEW_PREFIX.length))}` : lane;
@@ -398,6 +398,8 @@ export function clearsOneColumn(c: Pick<CommitWordsInput, 'viewId' | 'kind' | 'v
  * - an analysis that adds one named column: the column and what its record
  *   holds about how it was made ("added column rate from cases, population",
  *   `./addedColumn.ts`);
+ * - an analysis whose declaration lands other names: those names, as the
+ *   names ledger reads them ("added table counts", "added columns px, py");
  * - any other analysis lane: which analysis ("analysis rate", "test lift");
  * - a two-column kind: its own words ("price 100 – 150 and category = Formal");
  * - a cleared one-column selection: "price (cleared)";
@@ -430,7 +432,11 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
   if (all !== undefined) return all;
   const say = words.say;
   const lane = typeof commit.field === 'string' ? laneWords(commit.field, viewId, say) : undefined;
-  if (lane !== undefined) return (commit.field === ANALYSIS_FIELD ? addedColumnWords(commit.value, words.bounded, options.listed) : undefined) ?? lane;
+  if (lane !== undefined) {
+    if (commit.field !== ANALYSIS_FIELD) return lane;
+    // an analysis is said by what its declaration lands, as the names ledger reads it; by its id only when the record names nothing
+    return addedColumnWords(commit.value, words.bounded, options.listed) ?? declaredNamesWords(commit.value, words.bounded, options.listed) ?? lane;
+  }
   // a view's window: what the view was asked to show, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
   const shown = windowSentence(commit, say, (view) => {
     const label = options.chartLabelOf(view);

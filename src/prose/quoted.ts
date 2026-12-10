@@ -22,5 +22,13 @@ export function quoted(value: unknown): string {
   return typeof value === 'string' ? escaped(value) + cutNote(value) : 'a value that is not a string';
 }
 
+/**
+ * Text escaped as {@link unquoted} escapes it, without quotation marks and
+ * NOT cut: for a caller that cuts with {@link clipped} itself and sets
+ * something between the escaped part and the note (an act's sentence closes a
+ * right-to-left value before the note, `../session/orderedHistory/sentence/text.ts`).
+ */
+export const escapedText = (text: string): string => escapeQuote(text).slice(1, -1);
+
 /** A name printed without quotation marks, escaped and cut the same way. */
-export const unquoted = (text: string): string => escaped(text).slice(1, -1) + cutNote(text);
+export const unquoted = (text: string): string => escapedText(text.slice(0, QUOTED_CHARACTERS)) + cutNote(text);

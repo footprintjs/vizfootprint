@@ -146,4 +146,6 @@ See the build order on the Interaction Grammar page.
 
 ## A list in a sentence
 
+`./quoted.ts` also exports `escapedText`, the escape `unquoted` uses without the cut, for a caller that cuts with `clipped` itself and sets something between the escaped part and the cut note (an act's sentence closes a right-to-left value there).
+
 `./listed.ts` is the one rule for shortening a list in words: the first five items (or as many as the caller says), then the exact count of the rest, "a, b, c, d, e, and 35 more". Agent replies (`../agent/quoted.ts`) and the sentence of an act (`../session/orderedHistory/sentence/`) both write lists through it.
