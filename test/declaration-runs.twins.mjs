@@ -238,12 +238,12 @@ const POOL = [
 
 /** The four cases a review proved against the first build of the rule, each its own fixed interleaving. */
 export const NAMED = {
-  'overlapping runs of one record analysis both land': [
+  'overlapping runs of one record analysis: the first to commit lands, the others are refused as moved': [
     ['a person declares the derive "kv"', (s) => s.declareAnalysis('kv', { def: rate('kv'), cause: by('user') })],
     ['the system declares the same record', (s) => s.declareAnalysis('kv', { def: rate('kv'), cause: by('system') })],
     ['a person runs it', (s) => s.declareAnalysis('kv', { cause: by('user') })],
   ],
-  'two person analyses landing one column at once both land': [
+  'two person analyses landing one column at once: the first to commit lands, the other is refused as moved': [
     ['a person declares "p1" writing "score"', (s) => s.declareAnalysis('p1', { def: rate('score'), cause: by('user') })],
     ['a person declares "p2" writing "score"', (s) => s.declareAnalysis('p2', { def: share('score'), cause: by('user') })],
   ],

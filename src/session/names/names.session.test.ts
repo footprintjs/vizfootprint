@@ -554,30 +554,106 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'host' });
   });
 
-  it('agent against agent: no refusal, and the later commit stands', async () => {
+  it('agent against agent: no name refusal, and the later commit stands', async () => {
+    const { s } = gatedColumns();
+    const a = await s.declareAnalysis('mine', { def: keyed('first', 1), cause: asAgent });
+    const b = await s.declareAnalysis('mine', { def: keyed('second', 2), cause: asAgent });
+    expect([a.commit, b.commit].every((c) => c !== undefined)).toBe(true);
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: b.commit!.id });
+    expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+  });
+
+  it('agent against agent at one position: the first to commit stands, the other is refused as moved', async () => {
     const { s, hold } = gatedColumns();
     const open = hold();
     const first = s.declareAnalysis('mine', { def: keyed('first', 1), cause: asAgent });
     const second = s.declareAnalysis('mine', { def: keyed('second', 2), cause: asAgent });
     open();
-    const [a, b] = await Promise.all([first, second]);
-    expect([a.commit, b.commit].every((c) => c !== undefined)).toBe(true);
-    const later = [a, b].map((r) => r.commit!).sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1))).at(-1)!;
-    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: later.id });
+    const answers = await Promise.all([first, second]);
+    const landed = answers.filter((r) => r.commit !== undefined);
+    expect(landed).toHaveLength(1);
+    expect(answers.find((r) => r.commit === undefined)?.gap).toMatchObject({ code: 'stale-offer', op: 'declareAnalysis' });
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: landed[0]!.commit!.id });
     expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
   });
 
-  it('two agents bringing the very same record at once: the first declares it, the second lands as that declaration run again', async () => {
-    const { s, hold } = gatedColumns();
-    const open = hold();
-    const first = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
-    const second = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
-    open();
-    const [a, b] = await Promise.all([first, second]);
-    const [earlier, later] = [a.commit!, b.commit!].sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1)));
+  it('two agents bringing the very same record one after the other: the first declares it, the second lands as that declaration run again', async () => {
+    const { s } = gatedColumns();
+    const a = await s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
+    const b = await s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
+    const [earlier, later] = [a.commit!, b.commit!];
     expect(later).toBeDefined();
     expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: earlier!.id });
     expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+  });
+
+  it('a person brings the very record an agent\'s act brings, while it runs: the agent\'s commit lands and declares it, live as on replay, and the person\'s, read at the same position, is refused as moved', async () => {
+    const { s, hold } = gatedColumns();
+    const open = hold();
+    const agent = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
+    const person = s.declareAnalysis('mine', { def: keyed('same', 1), cause });
+    open();
+    const [a, p] = await Promise.all([agent, person]);
+    expect(a.commit).toBeDefined();
+    expect(p.commit).toBeUndefined();
+    expect(p.gap).toMatchObject({ code: 'stale-offer', op: 'declareAnalysis' });
+    // the agent's commit is the first LANDED act that declares the record, so it is who declared it — live as on replay
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: a.commit!.id });
+    const replayed = await replayOf(s, DEF);
+    expect(replayed.analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+    expect(replayed.log.records.map((r) => [r.id, r.value])).toEqual(s.log.records.map((r) => [r.id, r.value]));
+  });
+
+  /** A person's declaration of "mine" refused as moved: its registration stays, unlanded; the session stands at s1. */
+  async function personsDeclarationMovedUnder(): Promise<ReturnType<typeof gatedColumns>> {
+    const world = gatedColumns();
+    const { s, hold } = world;
+    const s1 = (await s.declareAnalysis('a', { def: keyed('first', 1), cause })).commit!.id;
+    await s.declareAnalysis('b', { def: keyed('second', 2), cause });
+    const open = hold();
+    const person = s.declareAnalysis('mine', { def: keyed('same', 1), cause });
+    s.seek(s1);
+    open();
+    expect((await person).gap).toMatchObject({ code: 'stale-offer', op: 'declareAnalysis' });
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'unlanded', actor: 'user', ended: true });
+    return world;
+  }
+
+  it.each([['an agent', asAgent], ['the person', cause]] as const)('a person\'s declaration refused as moved stays registered; a plain run of it by %s then lands, and is who declared it, live as on replay', async (_who, by) => {
+    const { s } = await personsDeclarationMovedUnder();
+    const run = await s.declareAnalysis('mine', { cause: by });
+    expect(run.commit).toBeDefined();
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: by.requestedBy, commitId: run.commit!.id });
+    const replayed = await replayOf(s, DEF);
+    expect(replayed.analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+  });
+
+  it('a refused def stays registered (its run refused it); a plain run of it that lands is who declared it, live as on replay', async () => {
+    const s = buildDashboard(DEF).createSession();
+    const flat = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, region: 'flat', cases: i * 3, population: 100 })) as unknown as DataRow[];
+    const refused = await s.declareAnalysis('pair', { def: { builtin: 'correlation', x: 'cases', y: 'population' } as never, input: flat, cause });
+    expect(refused.commit).toBeUndefined();
+    expect(s.analysisDeclaredBy('pair')).toEqual({ by: 'unlanded', actor: 'user', ended: true });
+    const varied = flat.map((row, i) => ({ ...row, population: 10 + ((i * 7) % 5) * 13 + i })) as unknown as DataRow[];
+    const run = await s.declareAnalysis('pair', { input: varied, cause });
+    expect(run.commit).toBeDefined();
+    expect(s.analysisDeclaredBy('pair')).toEqual({ by: 'act', actor: 'user', commitId: run.commit!.id });
+    const replayed = await replayOf(s, DEF);
+    expect(replayed.analysisDeclaredBy('pair')).toEqual(s.analysisDeclaredBy('pair'));
+  });
+
+  it('a plain run that ran another record than the one an unlanded act brought meanwhile is not its declarer', async () => {
+    const { s, hold } = gatedColumns();
+    await s.declareAnalysis('mine', { def: keyed('first', 1), cause });
+    const open = hold();
+    const run = s.declareAnalysis('mine', { cause }); // runs "first"
+    const other = s.declareAnalysis('mine', { def: keyed('second', 2), cause: asSystem }); // registered at once, read at the same position
+    open();
+    const [r, o] = await Promise.all([run, other]);
+    expect(r.commit).toBeDefined();
+    expect(o.gap).toMatchObject({ code: 'stale-offer' });
+    // the record in force is the unlanded act's; the run's commit carries "first", so it does not declare "second"
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'unlanded', actor: 'system', ended: true });
   });
 
   it('an agent\'s run of a declaration that was declared again while it ran is refused: its commit would carry a record no longer in force', async () => {
@@ -614,6 +690,34 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     open();
     expect((await person).materialized).toEqual(['score']);
     expect(s.hasAnalysis('g')).toBe(false);
+  });
+
+  it('an agent\'s act after the commit of the same analysis, while that commit\'s column is still being written over the one it landed before: the name is held once, by that analysis', async () => {
+    const provider = memoryProvider([...ROWS], { tableName: 'cells' });
+    const write = provider.materializeColumn.bind(provider);
+    let reached!: () => void;
+    const arrived = new Promise<void>((resolve) => (reached = resolve));
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let calls = 0;
+    provider.materializeColumn = async (...args) => {
+      calls += 1;
+      if (calls === 2) {
+        reached();
+        await gate;
+      }
+      return write(...args);
+    };
+    const s = buildDashboard(DEF, { providers: { cells: provider } }).createSession();
+    expect((await s.declareAnalysis('mine', { def: keyed('score', 1), cause: asAgent })).materialized).toEqual(['score']);
+    const earlier = s.declareAnalysis('mine', { cause: asAgent });
+    await arrived;
+    // the earlier act's commit has landed and its column is still being written: the same analysis runs again
+    const later = await s.declareAnalysis('mine', { cause: asAgent });
+    open();
+    expect((await earlier).materialized).toEqual(['score']);
+    expect(later.commit).toBeDefined();
+    expect(later.commit!.parent).toBe((await earlier).commit!.id);
   });
 });
 

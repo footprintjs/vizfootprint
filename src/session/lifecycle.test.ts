@@ -48,7 +48,7 @@ async function mainLine(s: Session): Promise<{ aId: string; bId: string }> {
  * the shape a replay's own third-party work really has (it worked when the step
  * was authored; it blows up when the step is re-run somewhere else).
  */
-function throwsOnReplay(message: string, how: 'error' | 'bare' = 'error'): AnalysisModule<void, ScalarOutput> {
+function throwsOnReplay(message: string, how: 'error' | 'bare' = 'error', meanwhile?: () => void): AnalysisModule<void, ScalarOutput> {
   let runs = 0;
   const def: AnalysisDef<void, ScalarOutput> = {
     id: 'flaky',
@@ -65,6 +65,7 @@ function throwsOnReplay(message: string, how: 'error' | 'bare' = 'error'): Analy
     def,
     run: async () => {
       if (++runs > 1) {
+        meanwhile?.();
         if (how === 'bare') throw message; // eslint-disable-line no-throw-literal
         throw new Error(message);
       }
@@ -488,6 +489,26 @@ describe('TL-1 adoptPath — merge by replay, in order, honestly', () => {
     expect(res).toMatchObject({ applied: 1, skipped: 1 });
     // R14: the throw is filed, never dropped
     expect(s.gaps().at(-1)).toMatchObject({ code: 'guard-failed', op: 'adoptPath', target: res.steps[0]!.commitId });
+  });
+
+  it('a step whose replay throws while the history moved: the next step is not sent, and says nothing landed', async () => {
+    const s = freshSession();
+    const { aId, bId } = await mainLine(s);
+    s.seek(aId);
+    s.registerAnalysis('flaky', throwsOnReplay('analysis blew up', 'error', () => s.seek(aId)));
+    await s.declareAnalysis('flaky', { cause: userCause('party lane') });
+    await s.dispatch({ verb: 'annotate', target: 'scatter', note: 'and a note after it', cause: userCause() });
+    s.switchPath('main');
+    const commits = s.log.records.length;
+
+    const res = await s.adoptPath('party-lane');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.steps.map((step) => [step.applied, step.skippedReason])).toEqual([
+      [false, 'replaying this step threw: analysis blew up'],
+      [false, `the history moved while this act ran: it read the session at o-${bId}, and the session now stands at o-${aId}, so nothing landed — run it again`],
+    ]);
+    expect(s.log.records).toHaveLength(commits);
   });
 
   it('a non-Error throw is reported honestly too (never "[object Object]" with no message)', async () => {
