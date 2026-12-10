@@ -11,7 +11,7 @@
  * |---|---|
  * | an axis title (`AxisLabel`, a layered frame's merged title) | `[data-vzf="axis-title"][data-field="<field>"]` |
  * | a colour legend (`LegendBand`) | `[data-vzf="legend"][data-field="<field>"]` |
- * | a table's column header | `[data-vzf="column-header"][data-field="<field>"]` |
+ * | a table's or the Sheet's column header | `[data-vzf="column-header"][data-field="<field>"]` |
  * | a map's region field label | `[data-vzf="field-title"][data-field="<field>"]` |
  *
  * Each is asked inside the view's own element, and carries the field, so a
@@ -22,7 +22,10 @@
  * a field on `x` or `y` is its axis title; the colour field its legend; one
  * of its `headers` its header; its category field (a map's regions) its field
  * label. A column it names nowhere has no place there (`field-not-shown`),
- * and the words list the columns it does name.
+ * and the words list the columns it does name. A column whose name holds NUL
+ * has none either (`no-place-known`): CSS reads NUL as U+FFFD, so no selector
+ * names it. `colorField` names a legend the chart draws: a scatter of one
+ * colour group draws none, and the page then answers no place.
  */
 import { quote } from 'vizfootprint/def';
 import type { Placement } from './types.js';
@@ -79,6 +82,8 @@ export function looksAtPlace(look: LooksAtAct['looksAt'], views: ViewLookup, css
   if (view === undefined) return { placed: false, reason: 'unknown-view', words: `No placement: no view ${quote(look.viewId)} is on screen.` };
   if (look.field === undefined) return pointAt(view.element, `the view ${quote(look.viewId)}`, viewLookWords(look.viewId));
   const field = look.field;
+  // a NUL is no character a selector can name: CSS reads it as U+FFFD, so the hook would never be found
+  if (field.includes('\u0000')) return { placed: false, reason: 'no-place-known', words: `No placement: the column ${quote(field)} holds a NUL character, which no selector on the page can name, so a look at the column has no place.` };
   const places = placesOf(view);
   const at = places.find((p) => p.field === field);
   if (at === undefined) return { placed: false, reason: 'field-not-shown', words: `No placement: ${nameNowhere(look.viewId, field, places.map((p) => p.field))}.` };

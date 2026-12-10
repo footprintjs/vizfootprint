@@ -1154,13 +1154,18 @@ await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
 
 `countRows({ viewId, field? })` answers how many rows a view holds under the
 selections that reach it (`of`), and how many of them hold a value in `field`
-(`rows`: the rows whose cell is not null or missing). With no `field`, `rows`
-is `of`: the whole view. The answer has the shape `countMark` gives:
-`{ ok: true, viewId, table, rows, of }`. It is a read with the same law: the
-private `viewClauses` helper, two engine counts (without and with an `IS NULL`
-point clause on the field; a view look asks once), the version checked after
-them (`version-moved`), `notJudged` when the engine refuses a count or the view
-is not judged at the cursor. The agent's `hover` tool uses it for a look at a
+(`rows`). A cell holds a value by the library's one rule,
+`describeTable.ts · holdsValue`: null, a missing cell, `NaN` and an invalid
+Date hold none. With no `field`, `rows` is `of`: the whole view. The answer has
+the shape `countMark` gives: `{ ok: true, viewId, table, rows, of }`. It is a
+read with the same law: the private `viewClauses` helper, the version checked
+after the engine answers (`version-moved`), `notJudged` when the engine refuses
+or the view is not judged at the cursor. A whole view is one engine count. A
+column is that one column read back under the same clauses and judged cell by
+cell, because no clause can say "NaN" and an engine's own NULL test differs
+(the memory engine keeps a `NaN`; a SQL engine lands it as NULL). An engine
+that hands back fewer rows than it counted (a cap) is `count-refused`, never a
+count of part of the rows. The agent's `hover` tool uses it for a look at a
 whole column or a whole view.
 
 It refuses, and never throws. The query is read as plain own data, and no

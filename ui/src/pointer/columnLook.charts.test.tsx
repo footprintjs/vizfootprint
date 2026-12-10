@@ -37,7 +37,8 @@ import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { VizTable } from '../charts/VizTable.js';
 import { VizMap, type GeoFeature } from '../charts/VizMap.js';
 import { VizNetwork } from '../charts/VizNetwork.js';
-import { placementOf, type ViewOnScreen } from './index.js';
+import { placementOf, whereOnPage, type ViewOnScreen } from './index.js';
+import { said } from './words.js';
 import { COLUMN_PLACES, placesOf } from './columnLook.js';
 
 afterEach(cleanup);
@@ -121,6 +122,15 @@ describe('each built-in chart draws the hooks a look at a column asks for', () =
     const { container } = render(<div id="s"><VizScatter xField="price" yField="rating" xLabel="Cost" data={[{ id: 'a', x: 1, y: 2 }]} /></div>);
     expect(container.querySelector('#s [data-vzf="axis-title"][data-field="price"]')!.textContent).toContain('Cost');
     expect(container.querySelector('#s [data-vzf="axis-title"][data-field="rating"]')!.textContent).toContain('rating');
+  });
+
+  it('a scatter of one colour group draws no legend: the host\'s `colorField` still asks for one, and the page answers no place, never a pointer at nothing', () => {
+    const { container } = render(<div id="one"><VizScatter xField="price" yField="rating" colorField="team" data={[{ id: 'a', x: 1, y: 2, category: 'red' }, { id: 'b', x: 2, y: 3, category: 'red' }]} /></div>);
+    expect(hooksOn(container)).toEqual(['axis-title:price', 'axis-title:rating']);
+    const answer = placementOf({ looksAt: { viewId: 'v', field: 'team' } }, () => ({ locate: port, element: '#one', shows: { x: 'price', y: 'rating' }, colorField: 'team' }));
+    if (!answer.placed) throw new Error('expected a placement');
+    expect(whereOnPage(container)(answer.placement, 'first')).toEqual({ found: false, status: 'no-place', says: said.noElement(answer.placement.target as never) });
+    expect(said.noElement(answer.placement.target as never)).toBe('the legend of "team" has no place on screen: no element matches it.');
   });
 
   it('a chart with no axes draws no axis hook: the guide that draws the title owns the hook', () => {

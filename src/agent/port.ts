@@ -221,7 +221,7 @@ export interface VizToolsOptions {
   /**
    * Offer the tools for what a person does with one gesture, each named as it is on the menu: `step` (back,
    * forward, or to a commit), `clear_all`, `rows`, `open` (bring a view to the front) and `hover` (point at a mark,
-   * a read). The menu lists them after every other tool, in that order, whatever the order here.
+   * a whole column or a whole view, a read). The menu lists them after every other tool, in that order, whatever the order here.
    */
   gestures?: readonly VizGestureTool[];
   /** Cap compact UTF-8 overview replies. Requires a current scoped readPosition grant. */

@@ -2,7 +2,8 @@
 
 Five optional tools that let an agent do what a person does with the desk's
 controls: step through the record, clear every selection, read the rows
-behind a view, bring a view to the front, and point at a mark. A host asks for
+behind a view, bring a view to the front, and point at a mark, a whole column
+or a whole view. A host asks for
 them by name when it builds the port. A port built without `gestures` serves
 the same menu, byte for byte, as before.
 
@@ -109,7 +110,7 @@ A refusal is `{ ok: false, reason, detail, nearest? }`. The reasons are
 | `UNKNOWN_VIEW` | no such view; `nearest` lists the closest names |
 | `UNKNOWN_TABLE` | `rows` names no such table; `nearest` lists the closest tables |
 | `UNKNOWN_COLUMN` | a field that is no column of the view's table; `nearest` lists the closest |
-| `NOT_SHOWN` | `hover` at a mark names a column the view draws on no channel now (a look at a whole column admits any column of the table) |
+| `NOT_SHOWN` | `hover` at a mark names a column the view draws on no channel now (a look at a whole column admits any column of the table); a look at a frame (a view that reads only through its layers) is refused at prepare, `nearest` listing its layer addresses |
 | `UNADDRESSABLE_VALUE` | `hover` names a value of the wrong type for its column; the sentence is the one `viz.dispatch` files for the same value |
 | `POSITION_MOVED` | the session moved since the call was prepared or since its last step; `left` steps were not sent, and `cleared`/`landed` list what this call's own steps landed |
 | `NO_STEP` | there is no step back or forward from the cursor; the answer carries `cursor`, `back` and `forward` |
@@ -147,7 +148,9 @@ the look holds (`rows`):
 A look at a column admits any column of the view's table: the session does
 not know which columns a chart draws (a table shows columns no channel names),
 so the screen says where the column is, or that it is drawn nowhere. Neither a
-column look nor a view look names a row, so they light none.
+column look nor a view look names a row, so they light none. A frame reads no
+rows at its own address, so a look at it (whole, or at a column) is refused at
+prepare, before anything is shown, naming the layers to point at instead.
 
 None of them adds a commit, no cursor move, no gap and no
 ordered-history entry. `hover.test.ts` ("THE LAW") pins it on twin sessions,

@@ -205,6 +205,16 @@ describe('hover: a look at a whole column or a whole view', () => {
     expect(s.gaps()).toEqual([]);
   });
 
+  it('a frame (a view that reads only through its layers) is refused at prepare, naming the layers: nothing shown, nothing landed', async () => {
+    const net = buildDashboard(makeNetworkDef()).createSession();
+    const FRAME = { ok: false, reason: 'NOT_SHOWN', detail: 'view "net" reads only through its layers, so it has no rows of its own to point at — point at one of them: net~nodes, net~edges', nearest: [{ viewId: 'net~nodes' }, { viewId: 'net~edges' }] };
+    for (const args of [{ viewId: 'net' }, { viewId: 'net', field: 'group' }, { viewId: 'net', field: 'nope' }]) {
+      const prepared = await hoverOf(net).prepare('viz.hover', args);
+      expect(prepared).toEqual({ status: 'refused', result: FRAME });
+    }
+    expect(net.gaps()).toEqual([]);
+  });
+
   it('a count the session cannot read at the land is UNREADABLE in its words; one it cannot judge says why', async () => {
     const s = fresh();
     const prepared = await hoverOf(s).prepare('viz.hover', { viewId: 'scatter', field: 'price' });

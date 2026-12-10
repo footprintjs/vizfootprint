@@ -18,6 +18,8 @@
  * pointer at nothing lights nothing.
  */
 import { rowIdText } from '../../data/rowId.js';
+import { layerAddress } from '../../def/index.js';
+import { readsOwnTable } from '../../def/layers.js';
 import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../../encoding/index.js';
 import type { InteractionSession, Overview } from '../../session/index.js';
 import type { VizLooksAt, VizPrepared, VizShowing, VizToolResult } from '../port.js';
@@ -69,14 +71,30 @@ async function prepareMarkLook(session: InteractionSession, overview: Overview, 
  * and the counts are true of it under the selections that reach the view whether a chart draws it or not.
  */
 function prepareWholeLook(session: InteractionSession, overview: Overview, viewId: string, table: string, field: string | undefined): VizPrepared {
+  // a FRAME reads no rows at its own address (../../def/README.md law 6a, `readsOwnTable`, the one owner): counted there
+  // it would be the default table's rows, which it never draws, and the session refuses that read at the land. So it
+  // is refused here, before anything is shown, naming the layers that do read
+  const frame = framedLayers(overview, viewId);
+  if (frame !== undefined) {
+    return refusedCall(gestureRefusal('NOT_SHOWN', `view ${JSON.stringify(viewId)} reads only through its layers, so it has no rows of its own to point at — point at one of them: ${frame.join(', ')}`,
+      frame.map((address) => ({ viewId: address }))));
+  }
   if (field !== undefined && !columnsOf(overview, table).some((c) => c.field === field)) return refusedCall(unknownColumn(field, overview, table));
   const looksAt: VizLooksAt = field === undefined ? { viewId } : { viewId, field };
   return readyCall('hover', () => rowsOf(session, viewId, field), heldAt(session), undefined, undefined, looksAt);
 }
 
+/** The layer addresses a view reads through when it reads no rows at its own address (a frame); `undefined` for any other address. */
+function framedLayers(overview: Overview, viewId: string): readonly string[] | undefined {
+  const view = overview.views.find((v) => v.viewId === viewId);
+  if (view === undefined || readsOwnTable({ layers: view.layers, initial: overview.encodings[viewId] })) return undefined;
+  return view.layers!.map((l) => layerAddress(viewId, l.layerId));
+}
+
 async function rowsOf(session: InteractionSession, viewId: string, field: string | undefined): Promise<VizToolResult> {
   const counted = await session.countRows(field === undefined ? { viewId } : { viewId, field });
-  // judged at prepare against the same reading; a refusal here is the session's own, in its words
+  // the view, the column and a frame were judged at prepare; a refusal here is the session's own (a refresh while the
+  // rows were counted), in its words
   if (!counted.ok) return gestureRefusal('UNREADABLE', counted.rejected);
   return field === undefined ? counted : { ...counted, field };
 }

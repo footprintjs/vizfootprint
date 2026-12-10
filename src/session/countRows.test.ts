@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { mulberry32 } from '../fdr/rng.js';
+import { holdsValue } from '../data/describeTable.js';
 import { buildDashboard } from '../def/index.js';
 import { keep, linkedDef, person, regionIs, SALES, type SaleRow } from './rowCount.fixture.js';
 import type { InteractionSession } from './index.js';
@@ -54,6 +55,42 @@ describe('countRows', () => {
       const ranged = HOLED.filter((r) => (r['units'] as number) >= lo && (r['units'] as number) <= hi);
       expect(await s.countRows({ viewId: 'B', field: 'price' })).toEqual({ ok: true, viewId: 'B', table: 'sales', rows: ranged.filter(holds).length, of: ranged.length });
     }
+  });
+
+  it('"holds a value" is the library\'s one rule (`holdsValue`): NaN and an invalid Date hold none', async () => {
+    const rows = SALES.map((r, i) => ({ ...r, note: [Number.NaN, 1, null, undefined][i % 4] })).map((r, i) => (i % 4 === 3 ? (({ note: _, ...rest }) => rest)(r) : r));
+    // NaN, 1, null, no cell in turn: only the 1 holds a value
+    expect(await fresh(rows).countRows({ viewId: 'C', field: 'note' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: 3, of: 12 });
+    const dates = SALES.map((r, i) => ({ ...r, note: i % 2 === 0 ? new Date('nonsense') : new Date(0) }));
+    expect(await fresh(dates).countRows({ viewId: 'C', field: 'note' })).toMatchObject({ rows: 6, of: 12 });
+  });
+
+  it('agrees with `holdsValue` over any cells (generated, seeded)', async () => {
+    const random = mulberry32(20261211);
+    const CELLS: readonly unknown[] = [null, undefined, Number.NaN, new Date('nope'), new Date(0), 0, 1, -1, Number.POSITIVE_INFINITY, '', 'x', false, true];
+    for (let run = 0; run < 25; run++) {
+      // the first row always names the column (the memory engine reads its columns off the first row); later rows may leave it out
+      const rows = SALES.map((r, i) => (i > 0 && random() < 0.15 ? r : { ...r, note: CELLS[Math.floor(random() * CELLS.length)] }));
+      const region = ['North', 'South', undefined][Math.floor(random() * 3)];
+      const s = fresh(rows);
+      if (region !== undefined) await s.dispatch(pickB(region));
+      const kept = rows.filter((r) => region === undefined || r.region === region);
+      expect(await s.countRows({ viewId: 'C', field: 'note' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: kept.filter((r) => holdsValue((r as Record<string, unknown>)['note'])).length, of: kept.length });
+    }
+  });
+
+  it('an engine that hands back fewer rows than it counted is not judged: never a count of part of the rows', async () => {
+    const s = fresh();
+    const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
+    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 12, rows: [{ price: 1 }] });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
+  });
+
+  it('an engine that holds a NaN as NULL (a SQL engine after landing) is read by the same rule: the cells it hands back', async () => {
+    const s = fresh();
+    const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
+    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 4, rows: [{ price: null }, { price: 1 }, { price: Number.NaN }, {}] });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: 1, of: 4 });
   });
 
   it('is a read: the record is what it was, however often it is asked', async () => {

@@ -12,6 +12,8 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 import { Sheet, canvasMetrics, cellText, findFrom, findWords, narrowedSaid, travelledSaid, nextSort, noSortWords, rowAtScroll, scrollForRow, statusWords, POSITIONAL_REFUSAL, SHEET_BORDERS, SHEET_CANNOT_FIND, SHEET_CANVAS_MAX, SHEET_COLUMN_WIDTH, SHEET_ENGINE_CANNOT_SORT, SHEET_ROW_HEIGHT, SHEET_STATUS_HEIGHT } from './index.js';
 import type { SheetProps } from './index.js';
+import { placementOf } from '../pointer/index.js';
+import { locatePort } from '../contract/locate.js';
 import type { SortSpec } from 'vizfootprint/data';
 import type { SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetRefusal, SheetWindow, SheetWindowRequest } from './types.js';
 
@@ -187,6 +189,20 @@ describe('the pure rules', () => {
 });
 
 describe('<Sheet> — the window on screen', () => {
+  it('each column header carries the hook a look at the whole column is pointed at (`[data-vzf="column-header"][data-field]`)', async () => {
+    const { data } = fakeData({ count: 8 });
+    const { container } = render(<div id="sheet-view"><Sheet data={data} table="cells" viewId="sheet" height={HEIGHT} version="v1" cursor="c1" /></div>);
+    await waitFor(() => expect(rowsIn(container)).toHaveLength(8));
+    const view = { locate: locatePort(), element: '#sheet-view', shows: {}, headers: ['jurisdiction', 'cases'] };
+    for (const field of ['jurisdiction', 'cases']) {
+      const answer = placementOf({ looksAt: { viewId: 'sheet', field } }, () => view);
+      if (!answer.placed || answer.placement.target.on !== 'element') throw new Error('expected an element placement');
+      const found = container.querySelectorAll(answer.placement.target.selector);
+      expect(found).toHaveLength(1);
+      expect(found[0]!.getAttribute('role')).toBe('columnheader');
+    }
+  });
+
   it('renders the window the engine answered, with the key the WINDOW named brought to the front, and each column\'s type and role', async () => {
     const { data, asked } = fakeData({ count: 8 });
     const { container } = render(<Sheet data={data} table="cells" viewId="sheet" height={HEIGHT} version="v1" cursor="c1" className="x" />);

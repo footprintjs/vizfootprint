@@ -71,6 +71,7 @@ import { judgeAnalysisReads, neighbourhoodEndpoints, relationEdgeId } from '../d
 import { walkNeighbourhood, walkRefusal } from './neighbourhood.js';
 import { isPValue, isTestAnalogCommit, ledgerRowDifferences, ledgerRowToRecord, loggedTests, TEST_ANALOG_FIELD, type FdrStep, type HypothesisRecord, type LoggedTest, type TestAct, type UnreadableTest } from '../fdr/index.js';
 import { gateChartSpec } from '../renderer/index.js';
+import { holdsValue } from '../data/describeTable.js';
 import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, cellOf, copyRow, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
@@ -3584,15 +3585,17 @@ class InteractionSessionImpl implements InteractionSession {
     const base = { ok: true as const, viewId, table };
     const unread = this.position.unreadBy(table, clauses);
     if (unread.length > 0) return { ...base, notJudged: unread };
-    // the rows that hold no value are the IS NULL point (`PointClause` with `null`), the one null rule every engine answers alike
-    const empty: PredicateClause | undefined = field === undefined ? undefined : { kind: 'point', field, value: null };
-    const [of, missing] = await Promise.all([
-      this.ask(table, provider, filters, { mode: 'count' }),
-      empty === undefined ? undefined : this.ask(table, provider, [...filters, empty], { mode: 'count' }),
-    ]);
+    // a whole view is one engine count. A column's cells are read back, that one column only, and judged by the
+    // library's one rule of a cell that holds a value (`holdsValue`: null, a missing cell, NaN and an invalid Date
+    // hold none): no clause says "NaN", and an engine's own NULL test would leave a NaN in the memory engine counted
+    const read = await this.ask(table, provider, filters, field === undefined ? { mode: 'count' } : { mode: 'rows', columns: [field] });
     if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the rows were counted — ask again` };
-    if (isRejection(of) || (missing !== undefined && isRejection(missing))) return { ...base, notJudged: 'count-refused' };
-    return { ...base, rows: missing === undefined ? of.count : of.count - missing.count, of: of.count };
+    if (isRejection(read)) return { ...base, notJudged: 'count-refused' };
+    if (field === undefined) return { ...base, rows: read.count, of: read.count };
+    // an engine that handed back fewer rows than it counted (a cap) is not judged: never a count of part of the rows
+    const cells = read.rows ?? [];
+    if (cells.length !== read.count) return { ...base, notJudged: 'count-refused' };
+    return { ...base, rows: cells.filter((row) => holdsValue(cellOf(row, field))).length, of: read.count };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {
