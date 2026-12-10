@@ -58,6 +58,7 @@
 import { tableSortProps } from './arrangement/tableSort.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
+import { DrawnRowsContext, rowReporter } from './drawnRows.js';
 import { paintReceiptRef } from './paintReceipt.js';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -143,7 +144,7 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
           flushSync(() => {
             root.render(
               <div ref={paintReceiptRef(el)} className="vzf" style={state.theme as CSSProperties}>
-                {spec.render(state, handshake)}
+                <DrawnRowsContext.Provider value={rowReporter(el)}>{spec.render(state, handshake)}</DrawnRowsContext.Provider>
               </div>,
             );
           });

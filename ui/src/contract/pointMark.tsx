@@ -5,6 +5,7 @@ import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNote
 import type { MarkDraw } from './markDraw.js';
 import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
+import { coercedCoordinate } from './scatterRows.js';
 import { cellOf, num } from './rowValues.js';
 import { windowProps } from './windowProps.js';
 import { slotName } from '../primitives/slotValues.js';
@@ -37,18 +38,22 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   // the same rows (a hover, a selection) hands the chart the same data, so it keeps the points it drew
   const fields = [idField, x, y, ...(color === undefined ? [] : [color]), ...(options.labelField === undefined ? [] : [options.labelField])];
   const reading = JSON.stringify([idField, x, y, color ?? null, options.labelField ?? null]);
-  const data = perRows({ owner: d.callbacks, mark: `point ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r, i) => ({
-    id: String(cellOf(r, idField) ?? i),
-    x: num(cellOf(r, x)),
-    y: num(cellOf(r, y)),
-    // a group is named as a bar names its slot (`slotName`): a missing cell is the group "null" or "undefined"
-    category: color !== undefined ? slotName(cellOf(r, color)) : undefined,
-    // the colour cell as the row holds it: what a legend press lands (`VizScatter` · `categoryValue`)
-    ...(color === undefined ? {} : { categoryValue: cellOf(r, color) }),
-    row: r,
-    // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
-    rowIds: [rowIdOf(cellOf(r, idField))],
-  })));
+  const data = perRows({ owner: d.callbacks, mark: `point ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r, i) => {
+    const id = String(cellOf(r, idField) ?? i);
+    const rawX = cellOf(r, x);
+    const rawY = cellOf(r, y);
+    return {
+      id, x: num(rawX), y: num(rawY),
+      ...(typeof rawX === 'number' && typeof rawY === 'number' ? {} : { [coercedCoordinate]: true as const }),
+      // a group is named as a bar names its slot (`slotName`): a missing cell is the group "null" or "undefined"
+      category: color !== undefined ? slotName(cellOf(r, color)) : undefined,
+      // the colour cell as the row holds it: what a legend press lands (`VizScatter` · `categoryValue`)
+      ...(color === undefined ? {} : { categoryValue: cellOf(r, color) }),
+      row: r,
+      // the row's own id, never the index fallback above: an index is no row id a host holds (`../charts/hover`)
+      rowIds: [rowIdOf(cellOf(r, idField))],
+    };
+  }));
   // WHAT A SELECTION DIMS IS DECIDED AGAIN ON EVERY HOST UPDATE. A clause is judged against the row itself,
   // under a field the points may not be drawn from, so a cell edited where it stands is not in the reading
   // above. A selection that is a new object makes the chart ask each row again (`VizScatter` · `keep`); the

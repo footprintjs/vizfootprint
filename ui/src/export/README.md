@@ -1,4 +1,4 @@
-# Export one stock chart as SVG or PNG
+# Export one stock chart
 
 Bind the stock renderer to a dedicated mount with `bindChartExport` from `vizfootprint-ui`. For each exportable update, the host supplies the authorized drawing state and its matching provenance together. The renderer issues a handle after that update commits a supported drawing. Use the handle with the same bound view to save the file.
 
@@ -26,7 +26,7 @@ The metadata holds the dashboard revision, view ID, commit (null at the root), s
 
 Stock margin notices, date-order and legend warnings, and frame warning entries appear once beneath the plot. Mark titles, partial-hover marks and warning contributor names travel with it. Supply disclosures painted outside the mount through `provenance.warnings`. Set `caption: false` to hide the provenance line while keeping the metadata and visible warnings.
 
-This entry accepts a single mounted stock SVG plot made from static shapes, text and local definitions. It copies computed chart paint and uses the available local fonts. It refuses unsupported elements and unresolved paint references. Hosts can open and print the standalone SVG without a chart stylesheet or network request. Sheet-row CSV/TSV uses the existing `exportRows` entry.
+This entry accepts a single mounted stock SVG plot made from static shapes, text and local definitions. It copies computed chart paint and uses the available local fonts. It refuses unsupported elements and unresolved paint references. Hosts can open and print the standalone SVG without a chart stylesheet or network request. For sheet-row CSV/TSV, use `exportFromSession` from `vizfootprint/session`. For the rows of an enrolled numeric scatter, see [chart CSV](csv/README.md).
 
 Start at `index.ts` for binding and `binding.ts` for paint lifetime. `file.ts` combines the detached drawing with the record. `staticSvg.ts` and `appearance.ts` copy the plotted marks, `footer.ts` lays out the caption and warnings, and `read.ts` reads the file without mounting it.
 

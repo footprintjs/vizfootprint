@@ -19,7 +19,7 @@ function mount(inside: string, box = '0 0 320 200') {
   document.body.append(el);
   return el;
 }
-const save = (element: Element, caption = true) => captureDrawing(element, hostBasis(basis.viewId, basis))(caption);
+const save = (element: Element, caption = true) => captureDrawing(element, hostBasis(basis.viewId, basis)).svg(caption);
 const parse = (file: string) => new DOMParser().parseFromString(file, 'image/svg+xml');
 
 it('retains separate layer warnings, a partial hover, a historical count gap and versioned resource even with the caption off', () => {
@@ -29,7 +29,7 @@ it('retains separate layer warnings, a partial hover, a historical count gap and
     resources: { map: { version: 'map-edition', format: 'bytes' as const, via: 'inline' as const, bytes: 9, retrievedAt: '', at: 'location never exported' } } };
   const warnings = ['East — 2 outside', 'West — 3 outside', 'rows: not judged (data-replaced)', 'Host warning <&>'];
   const input = { ...basis, overview, warnings: [warnings[3]!] };
-  const file = captureDrawing(element, hostBasis(input.viewId, input))(false);
+  const file = captureDrawing(element, hostBasis(input.viewId, input)).svg(false);
   const doc = parse(file);
   expect([...doc.documentElement.children].filter((n) => n.localName === 'text').map((n) => n.textContent)).toEqual(warnings);
   expect(doc.querySelector('circle title')?.textContent).toBe('one of two rows hovered');
@@ -37,7 +37,7 @@ it('retains separate layer warnings, a partial hover, a historical count gap and
   expect(record).toMatchObject({ commit: null, resources: { map: 'map-edition' }, warnings });
   expect(new Date(record.exportedAt).toISOString()).toBe(record.exportedAt);
   expect(file).not.toContain('location never exported');
-  expect(parse(captureDrawing(element, hostBasis(input.viewId, input))(true)).querySelector('svg > text')?.textContent).toContain(basis.revision);
+  expect(parse(captureDrawing(element, hostBasis(input.viewId, input)).svg(true)).querySelector('svg > text')?.textContent).toContain(basis.revision);
 });
 
 it('keeps a nonzero viewBox origin, a plot-local paint definition and the measured aspect ratio', () => {

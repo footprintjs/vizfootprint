@@ -92,7 +92,7 @@ it('releases a mount on disposal during an update and on failed admission', () =
 it('checks mount and handle again after caller options and file serialization', () => {
   const a = open(), old = a.update();
   expect(() => Reflect.apply(exportView, null, [{}, { paint: old, format: 'svg' }])).toThrow('paint');
-  expect(() => Reflect.apply(exportView, null, [a.chart, { paint: old, format: 'csv' }])).toThrow('SVG');
+  expect(() => Reflect.apply(exportView, null, [a.chart, { paint: old, format: 'pdf' }])).toThrow('SVG');
   expect(() => exportView(a.chart, { paint: old, format: 'svg', get caption() {
     a.update(); return true;
   } })).toThrow('paint');

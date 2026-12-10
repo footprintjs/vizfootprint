@@ -11,15 +11,17 @@ export function captureDrawing(element: Element, basis: Omit<ChartExportRecord, 
   const { drawing, width, height } = staticPlot(element, doc, notices.nodes);
   if (drawing.getAttribute('aria-busy') === 'true') throw new Error('The chart is still drawing.');
   const warnings = [...notices.words, ...basis.warnings];
-  return (caption: boolean) => {
+  const record = () => ({ ...basis, warnings, exportedAt: new Date().toISOString() });
+  const svg = (caption: boolean) => {
     const root = doc.createElementNS(SVG, 'svg');
     const metadata = doc.createElementNS(SVG, 'metadata');
-    const record = { ...basis, warnings, exportedAt: new Date().toISOString() };
+    const metadataRecord = record();
     metadata.setAttribute('data-format', recordKind);
     metadata.setAttribute('data-version', '1');
-    metadata.textContent = JSON.stringify(record);
+    metadata.textContent = JSON.stringify(metadataRecord);
     root.append(metadata, drawing);
-    appendFooter(root, record, width, height, caption);
+    appendFooter(root, metadataRecord, width, height, caption);
     return new XMLSerializer().serializeToString(root);
   };
+  return { record, svg };
 }

@@ -1,4 +1,5 @@
 import type { BoundRenderer } from '../contract/bind.js';
+import { admitCsv, csvUnavailable, type ChartCsvAccess } from './csv/access.js';
 import type { RenderState } from '../contract/types.js';
 import { withPaintReceipt } from '../contract/paintReceipt.js';
 import { captureDrawing } from './file.js';
@@ -8,7 +9,7 @@ import { observeMount } from './unchangedMount.js';
 
 const paintBrand = Symbol('completed chart paint');
 export interface ChartPaint { readonly [paintBrand]: true }
-export interface ChartExportFrame { readonly state: RenderState; readonly provenance: ChartProvenance }
+export interface ChartExportFrame { readonly state: RenderState; readonly provenance: ChartProvenance; readonly csv?: ChartCsvAccess }
 export interface ExportRenderer extends BoundRenderer {
   updateForExport(frame: ChartExportFrame): ChartPaint;
 }
@@ -16,28 +17,37 @@ export interface ChartExportOptions { readonly paint: ChartPaint; readonly forma
 
 export interface ChartPngExportOptions { readonly paint: ChartPaint; readonly format: 'png'; readonly scale: number; readonly caption?: boolean }
 
-type DrawPaint = (caption: boolean) => { svg: string; check(): void };
+export interface ChartCsvExportOptions { readonly paint: ChartPaint; readonly format: 'csv' }
+
+interface DrawPaint {
+  image(caption: boolean): { svg: string; check(): void };
+  csv(): string;
+}
 const readers = new WeakMap<ExportRenderer, (options: Pick<ChartExportOptions, 'paint'>) => DrawPaint | undefined>();
 const unavailable = () => new Error('This renderer has no current matching chart paint.');
 
 export function exportView(view: ExportRenderer, options: ChartPngExportOptions): Promise<Blob>;
-export function exportView(view: ExportRenderer, options: ChartExportOptions): string;
-export function exportView(view: ExportRenderer, options: ChartExportOptions | ChartPngExportOptions): string | Promise<Blob> {
+export function exportView(view: ExportRenderer, options: ChartExportOptions | ChartCsvExportOptions): string;
+export function exportView(view: ExportRenderer, options: ChartExportOptions | ChartPngExportOptions | ChartCsvExportOptions): string | Promise<Blob> {
   // Pin the original handle before any format, scale or caption getter can replace it.
   const draw = readers.get(view)?.(options);
-  const capture = () => {
-    if (!draw) throw unavailable();
-    return draw(options.caption !== false);
-  };
   const format = options.format;
-  if (format === 'png') return rasterize(capture, options.scale);
-  if (format !== 'svg') throw new Error('This chart export supports SVG and PNG.');
-  return capture().svg;
+  if (format === 'png') return rasterize(() => {
+    if (!draw) throw unavailable();
+    return draw.image(options.caption !== false);
+  }, options.scale);
+  if (format === 'csv') {
+    if (!draw) throw unavailable();
+    return draw.csv();
+  }
+  if (format !== 'svg') throw new Error('This chart export supports SVG, PNG and CSV.');
+  if (!draw) throw unavailable();
+  return draw.image(options.caption !== false).svg;
 }
 
 /** The bound view stays private. Both update paths retire the previous paint before any caller reads. */
 export function exportBinding(bound: BoundRenderer, element: Element, release: () => void): ExportRenderer {
-  let current: { handle: ChartPaint; draw: ReturnType<typeof captureDrawing>; mount: ReturnType<typeof observeMount> } | undefined;
+  let current: { handle: ChartPaint; draw: ReturnType<typeof captureDrawing>; mount: ReturnType<typeof observeMount>; csv: (() => string) | undefined } | undefined;
   let generation = 0;
   let updating = false;
   let disposed = false;
@@ -74,22 +84,26 @@ export function exportBinding(bound: BoundRenderer, element: Element, release: (
         const before = observeMount(element);
         let basis: ReturnType<typeof hostBasis>;
         let state: RenderState;
+        let access: ReturnType<typeof admitCsv>;
         try {
           basis = hostBasis(bound.viewId, frame.provenance);
           state = frame.state;
+          access = admitCsv(frame.csv, basis);
           before.assertUnchanged();
           check();
         } finally { before.disconnect(); }
-        const result = withPaintReceipt(element, () => bound.update(state));
+        const push = () => withPaintReceipt(element, () => bound.update(state));
+        const result = access ? access.observe(element, push) : push();
         if (!result.ok) throw new Error(result.gap.detail);
         check();
         const mount = observeMount(element);
         try {
           const draw = captureDrawing(element, basis);
+          const csv = access?.writer(draw.record);
           mount.assertUnchanged();
           check();
           const handle: ChartPaint = Object.freeze({ [paintBrand]: true as const });
-          current = { handle, draw, mount };
+          current = { handle, draw, mount, csv };
           return handle;
         } catch (error) {
           mount.disconnect();
@@ -111,11 +125,20 @@ export function exportBinding(bound: BoundRenderer, element: Element, release: (
       if (current !== paint) throw unavailable();
       paint.mount.assertUnchanged();
     };
-    return caption => {
-      check();
-      const svg = paint.draw(caption);
-      check();
-      return { svg, check };
+    return {
+      image(caption) {
+        check();
+        const svg = paint.draw.svg(caption);
+        check();
+        return { svg, check };
+      },
+      csv() {
+        check();
+        if (!paint.csv) throw csvUnavailable();
+        const file = paint.csv();
+        check();
+        return file;
+      },
     };
   });
   return view;

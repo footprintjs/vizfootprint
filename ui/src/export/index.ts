@@ -3,8 +3,10 @@ import { exportBinding } from './binding.js';
 import { stockRenderer, type StockFactory } from './stock.js';
 
 export { exportView } from './binding.js';
+export { readChartCsv } from './csv/file.js';
+export type { ChartCsvAccess } from './csv/access.js';
 export { readViewExport } from './read.js';
-export type { ChartPaint, ChartExportOptions, ChartPngExportOptions, ChartExportFrame, ExportRenderer } from './binding.js';
+export type { ChartPaint, ChartExportOptions, ChartPngExportOptions, ChartCsvExportOptions, ChartExportFrame, ExportRenderer } from './binding.js';
 export type { ChartExportRecord, ChartProvenance } from './provenance.js';
 
 const mounts = new WeakSet<Element>();

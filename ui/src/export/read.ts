@@ -1,3 +1,4 @@
+import { csvPrefix, readChartCsv } from './csv/file.js';
 import type { ChartExportRecord } from './provenance.js';
 import { parseChartRecord, recordKind } from './record.js';
 import { readPngRecord, type ChartPngRecord } from './png/metadata.js';
@@ -17,6 +18,7 @@ export function svgRecord(root: Element): ChartExportRecord {
 export function readViewExport(bytes: Uint8Array): ChartPngRecord;
 export function readViewExport(svg: string): ChartExportRecord;
 export function readViewExport(file: string | Uint8Array): ChartExportRecord {
+  if (typeof file === 'string' && file.startsWith(csvPrefix)) return readChartCsv(file).record;
   return typeof file === 'string'
     ? svgRecord(new DOMParser().parseFromString(file, 'image/svg+xml').documentElement)
     : readPngRecord(file);
