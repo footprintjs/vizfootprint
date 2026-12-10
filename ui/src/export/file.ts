@@ -1,5 +1,5 @@
 import { appendFooter } from './footer.js';
-import { recordKind } from './read.js';
+import { recordKind } from './record.js';
 import { staticPlot, SVG } from './staticSvg.js';
 import { chartWarnings } from './warnings.js';
 import type { ChartExportRecord } from './provenance.js';

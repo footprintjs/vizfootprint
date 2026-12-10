@@ -76,6 +76,6 @@ export * from './workbook/index.js';
 // "can it be seen there?" — one DOM function of (element, point), the page's question beside the charts' locate port
 export * from './onScreen/index.js';
 
-// Standalone SVG of one mounted chart and the provenance carried inside that file.
+// Single-chart SVG and PNG export and readback of host-supplied provenance.
 export { bindChartExport, exportView, readViewExport } from './export/index.js';
-export type { ChartExportRecord, ChartProvenance, ChartExportFrame, ChartPaint, ChartExportOptions, ExportRenderer } from './export/index.js';
+export type { ChartExportRecord, ChartPngRecord, ChartProvenance, ChartExportFrame, ChartPaint, ChartExportOptions, ChartPngExportOptions, ExportRenderer } from './export/index.js';

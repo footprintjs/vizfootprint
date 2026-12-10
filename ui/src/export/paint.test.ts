@@ -92,7 +92,7 @@ it('releases a mount on disposal during an update and on failed admission', () =
 it('checks mount and handle again after caller options and file serialization', () => {
   const a = open(), old = a.update();
   expect(() => Reflect.apply(exportView, null, [{}, { paint: old, format: 'svg' }])).toThrow('paint');
-  expect(() => Reflect.apply(exportView, null, [a.chart, { paint: old, format: 'png' }])).toThrow('SVG');
+  expect(() => Reflect.apply(exportView, null, [a.chart, { paint: old, format: 'csv' }])).toThrow('SVG');
   expect(() => exportView(a.chart, { paint: old, format: 'svg', get caption() {
     a.update(); return true;
   } })).toThrow('paint');
@@ -127,4 +127,12 @@ it('copies host disclosures before returning the handle and refuses host objects
     provenance: { ...provenance, warnings: [{ toJSON }] } }])).toThrow('text values');
   expect(toJSON).not.toHaveBeenCalled();
   expect(() => a.file(paint)).toThrow('paint');
+});
+
+it('keeps the starting paint pinned when the format getter updates the view and substitutes a new handle', () => {
+  const a = open();
+  let paint = a.update();
+  const options = { get format(): 'svg' { paint = a.update(); return 'svg'; }, get paint() { return paint; } };
+  expect(() => exportView(a.chart, options)).toThrow('matching chart paint');
+  expect(a.file(paint)).toContain('Host provenance');
 });

@@ -34,7 +34,9 @@ validator use the received bytes. Inline table text uses the text door, while
 structured table payloads use the value door. Inline resources name text or the
 visible bytes under the resource kind. Offer stamps carry the cursor directly. The architecture test checks that only
 this folder implements the content digest. The checkpoint writer retains its
-existing platform digest for its own stored bytes.
+existing platform digest for its own stored bytes. The PNG codec uses CRC-32 to
+write and check its standard chunk checksums. The guard checks those two private
+uses separately from content naming.
 
 ## The name
 

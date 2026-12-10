@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A host can export a completed single stock chart paint as PNG at a stated scale. The bitmap includes its visible warnings. The saved bytes disclose the same host-attributed provenance even with the caption hidden. [Chart export](ui/src/export/README.md)
+
 - A frame can opt into `errorBarLayer` to draw supplied lower and upper bounds on shared axes. Each vertical error bar names its observation and endpoints. See [vertical error bars](ui/src/contract/layers/errorBars/README.md).
 
 ## 5.2.0 — 2026-12-10
