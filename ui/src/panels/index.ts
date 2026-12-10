@@ -12,8 +12,9 @@ export type { SelectionChipsProps } from './SelectionChips.js';
 // a person's condition on any column, landed as the emission a chart would land for it
 export { ColumnFilter } from './ColumnFilter.js';
 export type { ColumnFilterProps, ColumnFilterOutcome } from './ColumnFilter.js';
+// the condition's rule is the core's (`vizfootprint/session`); these are its own functions, re-exported
 export { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, conditionWords } from './columnCondition.js';
-export type { AskedCondition, ConditionAnswer, ConditionOperator } from './columnCondition.js';
+export type { AskedCondition, ConditionAnswer, ConditionColumn, ConditionOperator } from './columnCondition.js';
 export { ProseText, pieces, marks, marksBetween, runs } from './ProseText.js';
 export type { ProseTextProps, Mark, Run } from './ProseText.js';
 export { PhraseLink } from './PhraseLink.js';

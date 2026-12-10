@@ -1,19 +1,19 @@
 /**
- * The rules behind `<ColumnFilter>`: what each declared type is offered, the
- * emission each comparison is, and the sentences that refuse a value before
- * anything lands.
+ * The condition on a column (the rule behind the screen's `<ColumnFilter>` and
+ * an agent's own condition): what each declared type is offered, the emission
+ * each comparison is, and the sentences that refuse a value before anything
+ * lands.
  */
 import { describe, expect, it } from 'vitest';
-import { quote } from 'vizfootprint/def';
-import { rangeWords } from 'vizfootprint/session';
-import type { ColumnView } from '../adapter/types.js';
-import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
+import { quote } from '../name/quote.js';
+import { rangeWords } from './orderedHistory/sentence/commitWords.js';
+import { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionColumn, type ConditionOperator } from './columnCondition.js';
 
-const PRICE: ColumnView = { field: 'price', type: 'number', label: 'Price', unit: 'USD' };
-const DAY: ColumnView = { field: 'day', type: 'date' };
-const KIND: ColumnView = { field: 'kind', type: 'string', label: 'Kind' };
-const SOLD: ColumnView = { field: 'sold', type: 'boolean' };
-const ODD: ColumnView = { field: 'constructor', type: 'string' };
+const PRICE: ConditionColumn = { field: 'price', type: 'number', label: 'Price', unit: 'USD' };
+const DAY: ConditionColumn = { field: 'day', type: 'date' };
+const KIND: ConditionColumn = { field: 'kind', type: 'string', label: 'Kind' };
+const SOLD: ConditionColumn = { field: 'sold', type: 'boolean' };
+const ODD: ConditionColumn = { field: 'constructor', type: 'string' };
 
 describe('what a column is offered', () => {
   it.each([
@@ -54,7 +54,7 @@ describe('what a column is offered', () => {
 });
 
 describe('the emission each comparison is', () => {
-  const emit = (column: ColumnView, is: ConditionOperator, text: string, to?: string) => conditionEmission({ column, is, text, ...(to === undefined ? {} : { to }) });
+  const emit = (column: ConditionColumn, is: ConditionOperator, text: string, to?: string) => conditionEmission({ column, is, text, ...(to === undefined ? {} : { to }) });
   it.each([
     [PRICE, 'at-least', '150', undefined, { rawValue: [150, null], encoding: { kind: 'interval', field: 'price' } }],
     [PRICE, 'at-most', ' 1e2 ', undefined, { rawValue: [null, 100], encoding: { kind: 'interval', field: 'price' } }],
@@ -85,7 +85,7 @@ describe('the emission each comparison is', () => {
 });
 
 describe('between keeps both ends unless it is asked to leave one out', () => {
-  const between = (column: ColumnView, text: string, to: string, ends: { leavesOutLow?: boolean; leavesOutHigh?: boolean } = {}) => conditionEmission({ column, is: 'between', text, to, ...ends });
+  const between = (column: ConditionColumn, text: string, to: string, ends: { leavesOutLow?: boolean; leavesOutHigh?: boolean } = {}) => conditionEmission({ column, is: 'between', text, to, ...ends });
   it.each([
     [PRICE, '20', '30', { leavesOutHigh: true }, [20, { exclusive: 30 }]],
     [PRICE, '20', '30', { leavesOutLow: true }, [{ exclusive: 20 }, 30]],
@@ -178,12 +178,13 @@ describe('typed text a refusal repeats is quoted, escaped and cut by the library
   });
 });
 
-describe('the panels door', () => {
+describe('the session door', () => {
   it('hands a host the words a comparison is offered under, by column type', async () => {
     // a host that draws its own menu says a date's strict bounds as the form and the chip do; it must not write them again
     const door = await import('./index.js');
     expect(door.conditionWords).toBe(conditionWords);
     expect(door.CONDITION_WORDS).toBe(CONDITION_WORDS);
+    expect([door.conditionEmission, door.conditionsFor, door.conditionColumnName]).toEqual([conditionEmission, conditionsFor, conditionColumnName]);
     expect([door.conditionWords('more-than', 'date'), door.conditionWords('less-than', 'date')]).toEqual(['after', 'before']);
     expect([door.conditionWords('more-than', 'number'), door.conditionWords('less-than', 'number')]).toEqual(['more than', 'less than']);
   });

@@ -40,7 +40,8 @@ describe('barMarks — a bar per category, counting the kept rows', () => {
       if (r['kind'] == null) continue;
       const k = String(r['kind']);
       if (!ids.has(k)) (order.push(k), ids.set(k, []));
-      ids.get(k)!.push(typeof r['id'] === 'string' ? r['id'] : undefined);
+      // a row id: text as written, a finite number as its text (the row 6 is the row '6')
+      ids.get(k)!.push(typeof r['id'] === 'string' ? r['id'] : typeof r['id'] === 'number' ? `${r['id']}` : undefined);
     }
     expect(out.marks).toEqual(order.map((k) => ({ category: k, cell: k, count: ids.get(k)!.length, rowIds: ids.get(k) })));
     expect(out.drawn).toBe(5);
@@ -238,7 +239,7 @@ describe('tableMarks — the kept rows', () => {
   it('every kept row is a mark; a filtered one is counted', () => {
     const selection = selectionForView([{ viewId: 'other', field: 'kind', kind: 'point', value: 'dog' }], 'table');
     const out = tableMarks({ rows: ROWS, encodings: {}, selection });
-    expect(out.marks).toEqual([{ row: ROWS[1], rowIds: ['b'] }, { row: ROWS[5], rowIds: [undefined] }]);
+    expect(out.marks).toEqual([{ row: ROWS[1], rowIds: ['b'] }, { row: ROWS[5], rowIds: ['6'] }]);
     expect(out.undrawn).toEqual({ ...NONE, filtered: 4 });
   });
 });

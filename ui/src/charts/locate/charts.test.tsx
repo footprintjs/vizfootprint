@@ -12,7 +12,7 @@
  * | line      | numbers, dates, band, log y      | every point by a row id; dots off    |
  * | histogram | linear, log, dated edges         | every bin by `x0` and by a row id    |
  * | bar       | band x, linear counts            | every bar by category and row id; grouped |
- * | table     | none                             | every row by its id                  |
+ * | table     | none                             | every row by its id: its first cell in view |
  * | heatmap   | number or date x, band of rows y | every cell by its bucket and its row |
  * | box plot  | band x, number or date y         | every box by its category            |
  * | network   | none                             | every node by its id                 |
@@ -267,20 +267,72 @@ describe('bar', () => {
 describe('table', () => {
   const data = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
 
-  it('a row is the box of its row element, in the order drawn; a table has no scale', () => {
+  /**
+   * Lay the table out by hand: its scroll frame at (10, 20), 200 × `height` px of client area, a sticky header of
+   * 24 px, rows of 30 px and cells of the widths given, the frame scrolled `scrollLeft` px sideways and by its own
+   * `scrollTop` down (read each time a box is asked, so a scroll the answer makes moves the rows).
+   */
+  function layTable(container: HTMLElement, widths: readonly number[], scrollLeft = 0, height = 100): HTMLElement {
+    const frame = container.querySelector<HTMLElement>('.vzf-table-scroll')!;
+    frame.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height }) as DOMRect;
+    for (const [name, value] of [['clientLeft', 0], ['clientTop', 0], ['clientWidth', 200], ['clientHeight', height]] as const) Object.defineProperty(frame, name, { value, configurable: true });
+    const total = widths.reduce((a, b) => a + b, 0);
+    container.querySelector('thead')!.getBoundingClientRect = () => ({ left: 10 - scrollLeft, top: 20, width: total, height: 24 }) as DOMRect;
+    [...container.querySelectorAll('tbody tr')].forEach((tr, i) => {
+      const top = (): number => 20 + 24 + i * 30 - frame.scrollTop;
+      tr.getBoundingClientRect = () => ({ left: 10 - scrollLeft, top: top(), width: total, height: 30 }) as DOMRect;
+      [...tr.querySelectorAll('td')].forEach((td, j) => {
+        const left = 10 - scrollLeft + widths.slice(0, j).reduce((a, b) => a + b, 0);
+        td.getBoundingClientRect = () => ({ left, top: top(), width: widths[j]!, height: 30 }) as DOMRect;
+      });
+    });
+    return frame;
+  }
+
+  it('a row is its first cell in view, in the order drawn; a table has no scale', () => {
     const port = locatePort();
     const { container } = render(<VizTable data={data} columns={['id', 'n']} sort={{ field: 'n', dir: 'desc' }} locate={port} />);
-    const rows = [...container.querySelectorAll('tbody tr')];
-    rows.forEach((tr, i) => { tr.getBoundingClientRect = () => ({ left: 10, top: 20 + i * 30, width: 200, height: 30 }) as DOMRect; });
-    // sorted descending: the first drawn row is `b`
-    expect(row(port, 'b')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 20, width: 200, height: 30 } });
-    expect(row(port, 'a')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 50, width: 200, height: 30 } });
+    layTable(container, [80, 80]);
+    // sorted descending: the first drawn row is `b`, just under the header
+    expect(row(port, 'b')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 44, width: 80, height: 30 } });
+    expect(row(port, 'a')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 74, width: 80, height: 30 } });
     expect(row(port, 'z')).toMatchObject({ reason: 'no-mark' });
     expect(port.locate({ kind: 'value', channel: 'x', value: 1 })).toMatchObject({ reason: 'no-scale' });
     expect(port.locate({ kind: 'mark', mark: { by: 'category', category: 'a' } })).toMatchObject({ reason: 'not-answered' });
   });
 
-  it('a row that takes no room is not laid out; an empty table holds no row', () => {
+  it('in a wide table scrolled sideways the place is the first cell the frame shows, cut to it, never the row\'s middle', () => {
+    const port = locatePort();
+    const { container } = render(<VizTable data={data} columns={['id', 'n']} locate={port} />);
+    // the row is 600 px wide in a frame of 200, scrolled 350 px right: the first cell (0–300) is out of sight, the second (300–600) shows 250–600
+    layTable(container, [300, 300], 350);
+    expect(row(port, 'a')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 44, width: 200, height: 30 } });
+  });
+
+  it('a row below the frame is scrolled into it vertically, and only vertically', () => {
+    const port = locatePort();
+    const many = Array.from({ length: 6 }, (_, i) => ({ id: `r${i}`, n: i }));
+    const { container } = render(<VizTable data={many} columns={['id', 'n']} sort={null} locate={port} />);
+    const frame = layTable(container, [80, 80], 0, 100);
+    // r4 stands at 44 + 120 = 164..194 with the view ending at 120: the frame scrolls 74 px down, and it ends at the view's foot
+    expect(row(port, 'r4')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 90, width: 80, height: 30 } });
+    expect(frame.scrollTop).toBe(74);
+    // r0 is now under the header: the frame scrolls back up to show it below the header
+    expect(row(port, 'r0')).toEqual({ found: true, kind: 'box', box: { left: 10, top: 44, width: 80, height: 30 } });
+    expect(frame.scrollTop).toBe(0);
+  });
+
+  it('a row is found by the one reading of a row id: the number 7 is the row "7"', () => {
+    const port = locatePort();
+    const { container } = render(<VizTable data={[{ id: 7, n: 1 }, { id: true, n: 2 }]} columns={['n']} locate={port} />);
+    layTable(container, [80]);
+    expect(row(port, '7')).toMatchObject({ found: true });
+    // a cell that is not text or a finite number names no row
+    expect(row(port, 'true')).toMatchObject({ reason: 'no-mark' });
+    expect(port.locate({ kind: 'mark', mark: { by: 'row', id: Number.NaN as unknown as string } })).toMatchObject({ reason: 'no-mark' });
+  });
+
+  it('a frame with no room is not laid out; an empty table holds no row', () => {
     const port = locatePort();
     const view = render(<VizTable data={data} columns={['id']} locate={port} />);
     expect(row(port, 'a')).toMatchObject({ reason: 'not-laid-out' });

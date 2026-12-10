@@ -15,6 +15,7 @@ charts' side of it.
 |---|---|
 | `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark), and `drawnBox` says a box with a side that is not finite is not drawn |
 | `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it names a moment by the library's one reader of a date cell (`momentOf`, the rule a range compares its ends by and the charts place their rows by) |
+| `inView.ts` | where a table row is, as a part of it a person can see (`rowInView`): the frame's view below its sticky header, the row scrolled into it vertically (never sideways), and its first cell the view shows, cut to the view; `not-laid-out` when the frame has no room, `not-drawn` when no cell of the row can be shown |
 | `viewport.ts` | from SVG units to viewport CSS pixels: the element's screen matrix (`getScreenCTM`) where there is one, otherwise its box, `viewBox` and `preserveAspectRatio` by the SVG rule; an element of no size has no map |
 | `press.ts` | where a press at a box's middle lands: inside the plot (`insidePlot`), on the mark drawn last there (`topmostAt`), and the hit tests of a rect, a circle and even-odd rings; `boundsOf` bounds any number of points by a loop |
 | `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port and answers from its last COMMITTED render; `usePlotLocator` is the same for a chart drawn in SVG |
@@ -108,6 +109,16 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
     dot, a heatmap bucket drawn under a later one, a box plot box under the next box in a slot narrower than a box, a
     network node under a later node, a map region whose middle is a lake, the
     sea or a neighbour.
+- **A table row is a cell a person can see.** A row in a wide table is wider
+  than its frame, so the row's whole box has a middle that may be scrolled out
+  sideways: a pointer shown there, or a press there, lands where nobody sees it.
+  The table answers a part of the row in view (`inView.ts`): the frame scrolls
+  the row into its view vertically if it is above, below or under the sticky
+  header (the least move, as `scrollIntoView({ block: 'nearest' })` makes; the
+  page and the sideways scroll are never moved), and the place is the row's
+  first cell the frame shows, cut to the frame. A frame with no room is
+  `not-laid-out`; a row none of whose cells can be shown is `not-drawn`. This
+  is the one answer that moves something: the frame's own vertical scroll.
 - **A legend entry is where a press on it acts** (`../legend`). A chart whose
   legend takes a press (a scatter with `selectGroups`) hands its geometry a
   `legend` (`LegendGeometry`: the colour field, each entry's box, the drawing's
@@ -142,7 +153,7 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
 | line | band, number (linear or log), or date (an ISO date that exists, or an epoch) | number (linear or log) | a point, by a row id it is taken over: its dot, or the vertex itself (a box of no size) where no dot is drawn |
 | histogram | number (linear or log), or date edges; none when it holds no bin | count; none when it holds no bin | a bin, by `x0` or a row id; an overlaid (grouped) histogram answers no bin |
 | bar | band of categories | count | a bar, by category or a row id (in a grouped band, the one bar whose datum names the row); a grouped band, asked by category, is the box round its drawn bars |
-| table | none | none | a row, by its id field's value: the row element's own box |
+| table | none | none | a row, by its id (read as the hover reads it: `1` is the row `'1'`): a part of the row in view, its first cell the frame shows, cut to the frame, after the frame scrolls the row into view vertically (`rowInView`) |
 | heatmap | number (linear or log), or date edges; none when it holds no bucket | band of rows; none when it holds no row | a cell, by its bucket `[x0, x1]` and its row: the rect drawn for it, an empty cell too (a press there acts) |
 | box plot | band of categories; none when it holds no box | number or date; none when it holds no box | a box, by its category: the rect from its first quartile to its third |
 | network | none | none | a node, by its id (`{ by: 'row' }`): its circle |

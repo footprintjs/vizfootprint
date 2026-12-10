@@ -5,7 +5,8 @@
  *
  * An agent can set a condition on any column; a person used to be able to
  * select only through a chart that draws the column. This control closes that:
- * the condition is the `ChartEmission` a chart would emit (`./columnCondition.ts`),
+ * the condition is the `ChartEmission` a chart would emit (the core's rule,
+ * `vizfootprint/session` · `conditionEmission`, taken through `./columnCondition.ts`),
  * handed to `onEmit`, which a host wires to `view.emit(address, emission)` —
  * the door every chart lands through. The session holds it as the selection of
  * that address, as it holds an agent's act on a declared view that draws no

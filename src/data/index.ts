@@ -78,6 +78,8 @@ export { cellString } from './cellText.js';
 // column named `__proto__` or `constructor` is a column like any other
 // (./rowRecord.ts).
 export { cellOf, cellReader, cellWriter, copyRow, hasCell, isInheritedName, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
+// a row id read once into its text: a finite number's shortest decimal, text as written, anything else no id (hover, a table row, attention, the session's keyed id)
+export { rowIdText } from './rowId.js';
 
 // Complete field identities compiled to native column names; metadata only.
 export { createFieldNamespace, FieldNamespaceError, FIELD_NAMESPACE_PREFIX } from './fieldNamespace.js';
@@ -117,6 +119,9 @@ export { cellSideClause, clauseFromWire, neighbourhoodValueFromWire, pointValueF
 export type { WireClauseKind } from './clauseFromWire.js';
 
 export { binLocator, binRange, equalWidthBins, recountBins } from './bins.js';
+// a column's cells binned whole: the domain they decide, the edges, and why a cell is in no bin (one rule for a chart and a headless host)
+export { binCells } from './binCells.js';
+export type { BinCellsOptions, CellBins, UnbinnedReason } from './binCells.js';
 export { endIssue, holdsExclusiveEnd, isExclusiveEnd, momentOf, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
 export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 

@@ -60,7 +60,7 @@ import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
-import { useLocator } from './locate/index.js';
+import { rowInView, useLocator } from './locate/index.js';
 import { noPlace, type LocatePort } from '../contract/locate.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, rowIdOf, useHoverVoice, type HoverPort } from './hover/index.js';
@@ -103,10 +103,11 @@ export interface VizTableProps {
   /**
    * The shared hover, as the charts take it (`hoverPort(keys, say, partly)`, `./hover`): rows by id, in
    * and out. A row whose id is hovered wears the hover look; pointing at a row, or focusing it, says
-   * its id. Only a string id cell names a row (`rowIdOf`). Absent: the table neither shows nor says a hover.
+   * its id. A row's id is its id cell read once (`rowIdOf`: text as written, a finite number as its shortest decimal,
+   * so `1` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
    */
   readonly hover?: HoverPort;
-  /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id field's value), the table answers with the row's box. A table has no scale, so a value, a range or a box has no place in it. */
+  /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows, the row scrolled into the frame vertically first). A table has no scale, so a value, a range or a box has no place in it. */
   readonly locate?: LocatePort;
   readonly width?: number;
   readonly height?: number;
@@ -145,18 +146,24 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
-  // WHERE IS A ROW ON SCREEN (`./locate`): the row element the table drew for it, measured when the host asks.
-  // Whether it is scrolled into sight is the host's question (`../onScreen`), not the table's.
+  // WHERE IS A ROW ON SCREEN (`./locate`): a part of the row a person can see — its first cell the frame shows,
+  // cut to the frame, after the frame scrolls the row into view vertically (`rowInView`); never the whole row,
+  // whose middle a wide table scrolls out sideways. The row is named by the one reading of a row id (`rowIdOf`),
+  // as the hover names it. Whether the frame itself is in the window is the host's question (`../onScreen`).
+  const frame = useRef<HTMLDivElement | null>(null);
+  const header = useRef<HTMLTableSectionElement | null>(null);
   const body = useRef<HTMLTableSectionElement | null>(null);
   useLocator(props.locate, (question) => {
     if (question.kind !== 'mark') return noPlace(question, 'no-scale');
     const { mark } = question;
     if (mark.by !== 'row') return noPlace(question, 'not-answered');
-    const at = sorted.findIndex((row) => String(cellOf(row, idField)) === mark.id);
+    const id = rowIdOf(mark.id);
+    const at = id === undefined ? -1 : sorted.findIndex((row) => rowIdOf(cellOf(row, idField)) === id);
     const element = at < 0 ? undefined : body.current?.rows[at];
     if (element === undefined) return noPlace(question, 'no-mark');
-    const { left, top, width: w, height: h } = element.getBoundingClientRect();
-    return w > 0 && h > 0 ? { found: true, kind: 'box', box: { left, top, width: w, height: h } } : noPlace(question, 'not-laid-out');
+    // a drawn row is inside the frame and below the header, so both are on the page with it
+    const place = rowInView({ frame: frame.current!, header: header.current, row: element });
+    return place.found ? { found: true, kind: 'box', box: place.box } : noPlace(question, place.reason);
   });
 
 
@@ -237,7 +244,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
               {visibleCount} of {data.length} rows match the current selection
             </div>
           )}
-          <div className="vzf-table-scroll" style={{ maxHeight: height }}>
+          <div ref={frame} className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
               aria-describedby={sortNotice ? sortNoticeId : undefined}
@@ -245,7 +252,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                 ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
                 : `view ${viewId}: rows — click a row to select`)}
             >
-              <thead>
+              <thead ref={header}>
                 <tr>
                   {columns.map((field) => (
                     <th
@@ -282,7 +289,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   const id = String(key);
                   const isSelected = inSet(id, set);
                   const isKept = keep ? keep(row) : true;
-                  // the hover owner's one question, for a mark of one row; a row id is a string cell (`rowIdOf`)
+                  // the hover owner's one question, for a mark of one row; a row id is its id cell read once (`rowIdOf`)
                   const h = markHover(props.hover, [rowIdOf(key)]);
                   const said = hoverWords(h);
                   const roving = rows.itemProps(id);

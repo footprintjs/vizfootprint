@@ -7,8 +7,9 @@
  * | question                         | answer                                                                                 |
  * |----------------------------------|----------------------------------------------------------------------------------------|
  * | a mark whose rows are other marks' rows (a series) | the sum of its hovered parts' answers is the one rule's answer over all its rows |
- * | which cell is a row id           | a string, as it is; nothing else — `1` is never `'1'` (a selection's SameValueZero)     |
- * | which rows an aggregate lists    | one entry per listed row, in the order sent; a non-string entry is a row with no id     |
+ * | which cell is a row id           | text as it is; a finite number as its shortest decimal (`1` is `'1'`, `'01'` is not); nothing else |
+ * | which rows an aggregate lists    | one entry per listed row, in the order sent; an entry that names no row is a row with no id |
+ * | the host's ids                   | each read once by the same rule: the number `1` hovers the row `'1'`; an entry naming no row is left out |
  * | the host sent `null` or `[]`     | nothing is hovered                                                                     |
  * | a mark's hovered count           | its ROWS whose id the host hovers — two rows sharing an id are two                      |
  * | a mark's row count               | the larger of the rows listed and the count it was drawn from — a count only when it is a whole number ≥ 0 (not NaN, Infinity, 2.5, -3) |
@@ -25,9 +26,13 @@ describe('row ids', () => {
   it.each([
     ['r1', 'r1'],
     ['', ''],
-    // a number is never spelled into a string id: 1 and '1' stay two rows
-    [1, undefined],
+    ['01', '01'],
+    // a finite number is its shortest decimal (`rowIdText`): 1 and '1' are one row, '01' another
+    [1, '1'],
+    [-0, '0'],
+    [2.5, '2.5'],
     [Number.NaN, undefined],
+    [Infinity, undefined],
     [true, undefined],
     [null, undefined],
     [undefined, undefined],
@@ -37,8 +42,8 @@ describe('row ids', () => {
   });
 
   it.each([
-    [['r1', 'r2', 'r1', 3, null], ['r1', 'r2', 'r1', undefined, undefined]],
-    [[1, '1'], [undefined, '1']],
+    [['r1', 'r2', 'r1', 3, null], ['r1', 'r2', 'r1', '3', undefined]],
+    [[1, '1'], ['1', '1']],
     [[], []],
     ['r1', []],
     [undefined, []],
@@ -56,6 +61,17 @@ describe('is this mark hovered', () => {
   it.each([[null], [[]]] as const)('the host sent %j: nothing is hovered', (keys) => {
     expect(hoverPort(keys).hovered).toBeNull();
     expect(markHover(hoverPort(keys), ['r1'])).toEqual({ ids: ['r1'], hovered: 0, rows: 1, listed: true });
+  });
+
+  it("the host's ids are read once by the row-id rule: a number hovers its text's row, an entry that names no row is left out", () => {
+    const keys = [1, '01', Number.NaN, null, { id: 'r1' }] as unknown as readonly string[];
+    expect([...hoverPort(keys, undefined, [2.5] as unknown as readonly string[]).hovered!]).toEqual(['1', '01']);
+    expect([...hoverPort(keys, undefined, [2.5] as unknown as readonly string[]).partly!]).toEqual(['2.5']);
+    expect(markHover(hoverPort(keys), [rowIdOf(1), rowIdOf('1'), rowIdOf(1.0), rowIdOf('1.0')])).toEqual({ ids: ['1', '1.0'], hovered: 3, rows: 4, listed: true });
+    // nothing named a row: nothing is hovered, and no part is
+    const none = hoverPort([Number.NaN, true] as unknown as readonly string[], undefined, [null] as unknown as readonly string[]);
+    expect(none.hovered).toBeNull();
+    expect(none.partly).toBeUndefined();
   });
 
   it('a port carries its voice only when it was given one', () => {

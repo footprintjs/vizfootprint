@@ -50,7 +50,10 @@ true`): whole, narrowed by `of`, and a `since` delta alike.
 | something it could not read | `{ unread, note }`, see below |
 
 - The host's `ids` is every row the pointer touches on that table. `rows`
-  counts the distinct ids read. The same id twice is one row.
+  counts the distinct ids read. The same id twice is one row. An id is read
+  once by the library's one reading of a row id (`vizfootprint/data` ·
+  `rowIdText`): text as written, a finite number as its shortest decimal, so
+  `1` and `'1'` are one row (listed as `'1'`) and `'01'` is another.
 - `ids` lists at most `ATTENTION_IDS_LISTED` (20) of them, the first ones. An
   id longer than `ATTENTION_ID_CHARACTERS` (200 UTF-16 code units) is counted
   and not listed.
@@ -125,7 +128,7 @@ The call never fails because of the pointer. When it could not be read,
 | `unread` | when |
 |---|---|
 | `reader-threw` | the host's function threw. What it threw is not read. |
-| `malformed` | the answer is not `{ hover?: { table, ids, partly? } }` as plain data with string ids: another type, another name, a getter, a hole, an id that is not a string, a Proxy hook that throws. |
+| `malformed` | the answer is not `{ hover?: { table, ids, partly? } }` as plain data with ids of text or finite numbers: another type, another name, a getter, a hole, an id that names no row (`NaN`, an infinity, `true`, `null`, an object), a Proxy hook that throws. |
 | `unknown-table` | `table` is not a table the session holds at the cursor (`session.tablesAt()`). |
 | `over-budget` | only on a port with `overviewMaxBytes`: the part did not fit the reply's byte budget. |
 

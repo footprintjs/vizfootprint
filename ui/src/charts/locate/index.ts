@@ -7,3 +7,5 @@ export { screenBoxOf, screenMapOf, toPage } from './viewport.js';
 export type { MeasuredSvg, ScreenMap } from './viewport.js';
 export { locateInPlot, useLocator, usePlotLocator } from './useLocate.js';
 export { dateValue } from './dateValue.js';
+export { rowInView } from './inView.js';
+export type { Measured, MeasuredRow, RowInView, RowLayout, ScrollFrame } from './inView.js';

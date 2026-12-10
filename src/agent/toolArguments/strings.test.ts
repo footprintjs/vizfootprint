@@ -3,7 +3,7 @@
  * call; the hooks of a hostile list are counted, and none runs.
  */
 import { describe, expect, it } from 'vitest';
-import { admitStrings } from './strings.js';
+import { admitIds, admitStrings } from './strings.js';
 
 describe('a list of texts', () => {
   it.each([
@@ -81,5 +81,21 @@ describe('a list of texts', () => {
     revoked.revoke();
     expect(admitStrings(throwing, 5)).toEqual({ refused: 'not-data' });
     expect(admitStrings(revoked.proxy, 5)).toEqual({ refused: 'not-data' });
+  });
+});
+
+describe('a list of row ids', () => {
+  it('text is read as written and a finite number as its shortest decimal (`rowIdText`), by the same bounded read', () => {
+    expect(admitIds(['a', '01', 1, -0, 2.5, 1e21], 10)).toEqual({ strings: ['a', '01', '1', '0', '2.5', '1e+21'], whole: true });
+    expect(admitIds([1, 2, 3], 2)).toEqual({ strings: ['1', '2'], whole: false });
+    expect(admitIds('1', 5)).toEqual({ refused: 'not-a-list' });
+    // eslint-disable-next-line no-sparse-arrays
+    expect(admitIds([1, , 3], 5)).toEqual({ refused: 'not-data' });
+  });
+
+  it.each([
+    ['not a number', [Number.NaN]], ['an infinity', [1, -Infinity]], ['true', [true]], ['null', [null]], ['an object', [{ id: 1 }]], ['a bigint', [1n]],
+  ] as [string, unknown[]][])('an entry that is %s names no row and refuses the list', (_name, value) => {
+    expect(admitIds(value, 5)).toEqual({ refused: 'not-an-id' });
   });
 });

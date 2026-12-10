@@ -330,10 +330,11 @@ That is Vega-Lite's point selection on `pointerover` / `pointerout`, with
 WAI-ARIA's rule that focus reveals what the pointer does. A point or a line
 reads a row's id from `idField` (default `'id'`); a bar or a bin is
 host-aggregated, so the host lists its rows on `rowIdsField` (default
-`'rowIds'`), the same way it sends the count. An id is a string, compared as a
-selection compares a row's key (the cell itself, SameValueZero), so `1` and
-`'1'` are two rows; a host whose key column holds numbers sends string ids,
-such as the session's `rowIds`:
+`'rowIds'`), the same way it sends the count. An id is read once into its
+text (`vizfootprint/data` · `rowIdText`): text as written, a finite number as
+its shortest decimal, anything else no row. So `1` and `'1'` are one row and
+`'01'` another, and a host whose key column holds numbers sends them as they
+are, or the session's `rowIds`:
 
 ```ts
 const rows = groups.map((g) => ({ region: g.region, count: g.rows.length, rowIds: g.rows.map((r) => r.id) }));
