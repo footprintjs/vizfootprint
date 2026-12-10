@@ -82,3 +82,20 @@ it('repeated motion leaves the live words alone, including when the target canno
   expect(live.isConnected).toBe(false);
   pointer.dispose();
 });
+
+it('a stopped multi-item call shows no first step, and disposing an active caption clears it', async () => {
+  const stage = domStage();
+  const pointer = createPointer({stage,frames:null,where:() => found});
+  const draw = vi.fn();
+  const port = onScreen({
+    tools: () => [], call: async () => ({ok:true}),
+    prepare: async () => ({status:'ready', tool:'show', shows:[
+      {kind:'step',to:'a',direction:'forward'}, {kind:'step',to:'b',direction:'forward'},
+    ], land: async () => ({ok:true})}),
+  }, {pointer, views, signal: () => AbortSignal.abort(), captions:draw});
+  expect((await port.call('viz.show')).shown).toMatchObject({status:'stopped'});
+  expect(draw).not.toHaveBeenCalled();
+  pointer.caption!({phase:'showing',words:'Reading'});
+  pointer.dispose();
+  expect(document.querySelector('[role=status]')).toBeNull();
+});

@@ -211,7 +211,7 @@ where the record's own words say it (`vizfootprint/session` · `rangeWords`,
 which the chip, the commit log and the panel's condition in force use): on a
 kept high end, on a low end that leaves its value out, and once for two kept
 ends that are one day. "At least" and "before" a day, and a day's UTC day,
-mean what they say and add nothing. The pointer reads the session as types
+mean what they say and add nothing. Placement reads the session as types
 only, so the rule is written in `conditionPlace.ts`, and a generated test
 holds it equal to `rangeWords` over every pair of day ends:
 
