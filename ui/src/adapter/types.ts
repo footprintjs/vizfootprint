@@ -15,7 +15,7 @@
 import type { Actor } from 'vizfootprint/cause';
 // the frame's DECLARATION shape — the library's own, never a twin (the frame door folds it)
 import type { ChannelResolution, NoteDecl } from 'vizfootprint/def';
-import type { ViewWindow } from 'vizfootprint/session';
+import type { ViewSort, ViewWindow } from 'vizfootprint/session';
 import type { CheckStatus, DATA_VERSION_REASONS, NotCheckedReason, ProseClaim } from 'vizfootprint/prose';
 // the cockpit's arrangement codec — ONE owner of what `layout:dashboard.order` carries
 import { cellOrderFromLayoutValue } from '../layout/arrangement.js';
@@ -172,6 +172,14 @@ export interface ViewView {
   readonly window?: ViewWindow;
   /** Why a recorded window is not applied (`views[].windowNote`). Absent otherwise. */
   readonly windowNote?: string;
+  /**
+   * THE SORT: the order the view is asked to show its rows in, first key first (`views[].sort`), set by a
+   * person's header click or an agent's `navigate`; it filters nothing. A host hands it to the renderer on
+   * `RenderState.sort`. Absent when the rows are in the table's own order, and on an older wire.
+   */
+  readonly sort?: ViewSort;
+  /** Why a recorded sort is not applied (`views[].sortNote`). Absent otherwise. */
+  readonly sortNote?: string;
   /** Which point/interval/cell/match SELECTION kinds this view can emit (R3 capability). */
   readonly selectionKinds: readonly ('point' | 'interval' | 'cell' | 'match' | 'neighbourhood')[];
   readonly canProbe: boolean;

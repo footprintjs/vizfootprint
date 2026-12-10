@@ -130,6 +130,7 @@ describe('every act that reads before its commit is bound to the position it rea
     ['words on a view', (s) => s.dispatch({ verb: 'describe', viewId: 'scatter', slot: 'caption', record: { text: 'the words', author: { kind: 'human' } }, cause } as DispatchAction), refusedDispatch],
     ['proposed words', (s) => s.dispatch({ verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'proposed words', author: { kind: 'human' } }, cause } as DispatchAction), refusedDispatch],
     ['a window', (s) => s.dispatch({ verb: 'navigate', viewId: 'scatter', window: { x: [60, 70] }, cause } as DispatchAction), refusedDispatch],
+    ['a sort', (s) => s.dispatch({ verb: 'navigate', viewId: 'scatter', sort: [{ field: 'price', dir: 'desc' }], cause }), refusedDispatch],
     ['an analysis that writes a column', (s) => s.declareAnalysis('clustering', { cause }), (answer) => (answer as { gap: unknown }).gap],
     ['a test that spends the budget', (s) => s.declareAnalysis('correlation', { cause }), (answer) => (answer as { gap: unknown }).gap],
     ['an analysis through the act door', (s) => s.dispatch({ verb: 'analyze', analysisId: 'clustering', cause }), refusedDispatch],

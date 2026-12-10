@@ -90,6 +90,8 @@ import { mapServedRefs } from './proseRefs.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import { windowAskOf, windowOf } from './viewWindow.js';
+import { sortIntentOf, sortOf } from './viewSort.js';
+import type { SortAsk } from 'vizfootprint/session';
 import { guardReasonOf, notJudgedOf } from './notJudged.js';
 import type { NavigateViewState } from '../contract/types.js';
 // the sheet's arrangement grammar has ONE owner (`../sheet/README.md`); this door
@@ -559,6 +561,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       mounted: o.mounted ?? true,
       ...rowCountOf(o), // the rows this chart keeps under the filters that reach it (`./linkedView.ts`)
       ...windowOf(o), // the range of x / y it is asked to show, kept only as the session serves it (`./viewWindow.ts`)
+      ...sortOf(o), // the order it is asked to show its rows in, kept only as the session serves it (`./viewSort.ts`)
       encoding: o.encodings ?? {},
       ...(o.fits !== undefined ? { fits: mapFits(o.fits) } : {}),
       ...(o.effective !== undefined ? { effective: mapEffective(o.effective) } : {}),
@@ -1558,6 +1561,12 @@ export interface SessionView {
    */
   navigate(viewId: string, viewState?: NavigateViewState): Promise<DescribeOutcome>;
   /**
+   * Ask a view to show its rows in this order, first key first (`[]` = the table's own order again) — one
+   * recorded act through `navigate` with `sort`, served back on `views[].sort`. It filters nothing; undo, a
+   * step back and a replay restore the order before it. The words default to the session's words for the order.
+   */
+  setSort(viewId: string, sort: SortAsk, intent?: string): Promise<DescribeOutcome>;
+  /**
    * LY-1: set the cockpit arrangement — preset (Flow / Grid / Focus), cell
    * order, or the focused chart. Wraps the SAME `navigate` dispatch verb under
    * the `layout:dashboard` identity (recorded, deliberately non-filtering; the
@@ -2053,6 +2062,12 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       // a view state is the whole window the view is asked to show next: recorded as the view's window, filtering nothing (`./viewWindow.ts`)
       const window = windowAskOf(viewState);
       return dispatch({ verb: 'navigate', viewId, window, cause: cause(intent) }, { verb: 'navigate', viewId, window, intent });
+    },
+
+    async setSort(viewId, sort, intent) {
+      // the whole order rides as asked: the session's sort door reads it once and judges it (`vizfootprint/session` · sortAsk)
+      const words = intent ?? sortIntentOf(viewId, sort);
+      return dispatch({ verb: 'navigate', viewId, sort, cause: cause(words) }, { verb: 'navigate', viewId, sort, intent: words });
     },
 
     async setLayoutNote(note) {

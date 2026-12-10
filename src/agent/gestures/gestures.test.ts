@@ -56,7 +56,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('the menu', () => {
   it('a port that asks for no gesture keeps the bytes it had', () => {
-    expect(digest(vizToolDescriptors())).toBe('521b50650d1ccd94d5ae0a379e9ce422d4cf2a4e6ba82da2ea9f59b3ef67278e');
+    expect(digest(vizToolDescriptors())).toBe('94ce7134511d47d109c7dafb4462195edb5058308f8071b9a13ab373400d8b96');
     expect(vizToolDescriptors({ gestures: [] })).toEqual(vizToolDescriptors());
     expect(vizAsTools(fresh(), { gestures: [] }).tools()).toEqual(vizToolDescriptors());
   });
@@ -71,12 +71,12 @@ describe('the menu', () => {
     const pinned = Object.fromEntries([...ALL.map((g) => [g, digest(vizToolDescriptors({ gestures: [g] }))]), ['all', digest(vizToolDescriptors({ gestures: ALL }))]]);
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "e0371405ef18789caa3b98f039bc472724d5f0204f26e785b38922043feb4c49",
-        "clear_all": "69bdb8b0b2eb25f0583d6283047eefa6cdbb4a2982571b6223ee7fa0d0707da9",
-        "hover": "dc7da56a7a245fab8c5cf36c3f01f59a01523a5a93482073891e5d87f29feb61",
-        "open": "2776a6c560ac4ea46df7bab720789ab6cea8095c4e5843ab18a19494efbfa023",
-        "rows": "b0c5c2eeda1458ed0f563572fb81adedd62f1824d336ccee1753c207010ce226",
-        "step": "7a4f0fb37d199dc8501844f546c5a1b2f555e713d391a6bc7da1b1e6d40cdd8b",
+        "all": "92cac5b2a63c8edf4d5b47d0648bd16ee4c8cca9f9887b5bbc7d451750edac1b",
+        "clear_all": "749ec6a02629ae2b5cc6b7ff3ebbc55bc178362499a11ca1657e3c7757931ed3",
+        "hover": "c38f91f84722440830a7728f2ff7cf6d25f2a5da6d81ca56153433cc026df04f",
+        "open": "3072d55ed36eba51d41369fc7bb42301400ae5143f1928f7021aa3bfbe1a9e93",
+        "rows": "a3a0a927363d59666e58b15afc0c0ade358ae293eee62fc36c50abaeacee9f56",
+        "step": "42cd9600e868b889bc48243abcbe2cd41565ca625f6f6d07a3c5c7ac370dd07a",
       }
     `);
     for (const g of ALL) expect(vizAsTools(fresh(), { gestures: [g] }).tools()).toEqual(vizToolDescriptors({ gestures: [g] }));
@@ -86,10 +86,10 @@ describe('the menu', () => {
     const off = vizToolDescriptors();
     const meanings = vizToolDescriptors({ meanings: true });
     const both = vizToolDescriptors({ gestures: ALL, meanings: true });
-    expect(digest(off)).toBe('521b50650d1ccd94d5ae0a379e9ce422d4cf2a4e6ba82da2ea9f59b3ef67278e');
-    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('e0371405ef18789caa3b98f039bc472724d5f0204f26e785b38922043feb4c49');
-    expect(digest(meanings)).toBe('2a666fe3f45730e9217d31d2eadfcb9c9c8933f31f7e9dbf490ae17533745626');
-    expect(digest(both)).toBe('38f192c729d41f4d4099a271ea7cac9b1b268b1352017eda54ee3d07a5ad4519');
+    expect(digest(off)).toBe('94ce7134511d47d109c7dafb4462195edb5058308f8071b9a13ab373400d8b96');
+    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('92cac5b2a63c8edf4d5b47d0648bd16ee4c8cca9f9887b5bbc7d451750edac1b');
+    expect(digest(meanings)).toBe('1f5d59a3d007f3a99530b9131470e5c298bb93483a718238b961e234765206d7');
+    expect(digest(both)).toBe('6651fc1b9f86e039e66580521d31a4292081f729db1dcd585ee3e9301e514b6b');
     expect(both).toEqual([...meanings, ...vizToolDescriptors({ gestures: ALL }).slice(off.length)]);
   });
 

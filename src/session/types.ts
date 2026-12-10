@@ -24,6 +24,7 @@ import type { EncodingProblem, Fit, RuleLine, RuleScope } from '../encoding/inde
 import type { ProseRecord, ProseSlot, ProseStatus, ProposalStatus } from '../prose/index.js';
 import type { DataReason } from './positionRows.js';
 import type { ViewWindow, WindowAsk } from './viewWindow.js';
+import type { SortAsk, ViewSort } from './viewSort.js';
 import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedClause, SavedSelection, Bookmark, RelationEdge } from '../def/types.js';
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { NoteDecl } from '../def/notes.js';
@@ -396,9 +397,15 @@ export type DispatchAction =
    *     on `ViewInfo.window`; a reset of channels that hold no window lands
    *     nothing. Without `window` the act is the first shape. The plain
    *     layout door refuses the `window:` scope: a window has one door.
+   *   • a declared view WITH `sort` (the order it is asked to show its rows
+   *     in, first key first; `[]` is the table's own order again): ONE commit
+   *     lands as the view's layout note (`./viewSort.ts`), filters nothing,
+   *     and is served back on `ViewInfo.sort`; clearing a view with no sort
+   *     lands nothing. The plain layout door refuses the `sort:` scope, and
+   *     one navigate asks for a window or a sort, never both.
    */
   /** `asOf`, when named, is judged as a select's is: the navigate lands only at that position (never required). */
-  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly window?: WindowAsk; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
+  | { readonly verb: 'navigate'; readonly viewId: string; readonly field?: string; readonly value?: string; readonly window?: WindowAsk; readonly sort?: SortAsk; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
   | {
       readonly verb: 'analyze';
       readonly analysisId: string;
@@ -1176,6 +1183,18 @@ export interface ViewInfo {
   readonly window?: ViewWindow;
   /** Why a recorded window is not applied: it cannot be read, its channel shows another column now, or the window's rules refuse it. Absent otherwise. */
   readonly windowNote?: string;
+  /**
+   * THE SORT: the order the view was ASKED to show its rows in, first key
+   * first (each a column, `dir`, and where missing values go), set by a
+   * `navigate` with `sort` and folded at the cursor like a layout (undo, seek
+   * and a branch each restore their own). It filters nothing. Absent when the
+   * rows are in the table's own order. Served only while every key names a
+   * column of the view's table (`./sortAsk.ts` · `sortOfView`); the session
+   * does not know whether the chart on screen orders rows (a table does).
+   */
+  readonly sort?: ViewSort;
+  /** Why a recorded sort is not applied: it cannot be read, or a column it names is gone. Absent otherwise. */
+  readonly sortNote?: string;
 }
 
 /** One layer of a view as the overview projects it: its address parts, its table, its encoding surface and the plane's verdicts for it. */

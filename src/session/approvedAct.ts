@@ -58,8 +58,8 @@ export const NO_COMMIT_TO_APPROVE = (what: string): string =>
  */
 export function commitFree(action: DispatchAction): string | undefined {
   if (action.verb === 'fork' || action.verb === 'bookmark') return `a ${action.verb}`;
-  // a navigate lands a commit only as a layout note or as a window (`session.ts · doNavigate`)
-  if (action.verb === 'navigate' && action.window === undefined && !(typeof action.viewId === 'string' && action.viewId.startsWith(LAYOUT_VIEW_PREFIX))) return 'a navigate to a view';
+  // a navigate lands a commit only as a layout note, a window or a sort (`session.ts · doNavigate`)
+  if (action.verb === 'navigate' && action.window === undefined && action.sort === undefined && !(typeof action.viewId === 'string' && action.viewId.startsWith(LAYOUT_VIEW_PREFIX))) return 'a navigate to a view';
   return undefined;
 }
 

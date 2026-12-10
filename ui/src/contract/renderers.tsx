@@ -560,7 +560,7 @@ export function tableRenderer(options: TableRendererOptions): Renderer {
         <VizTable
           viewId={handshake.viewId}
           data={state.rows as readonly TableRow[]}
-          {...tableSortProps(state.arrangement, handshake.callbacks.onArrange)}
+          {...tableSortProps(state.arrangement, handshake.callbacks.onArrange, state)}
           settledSortRequests={state.settledSortRequests}
           columns={options.columns}
           idField={options.idField}

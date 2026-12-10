@@ -911,7 +911,7 @@ describe('no argument of any tool, and nothing in the host context, can state an
     expect(answer).toEqual({
       ok: false,
       reason: 'PAYLOAD_INVALID',
-      detail: `viz.dispatch does not take the argument "${field}". It takes only: verb, viewId, field, value, seed, walk, values, exclude, range, window, target, source, kind, channels, response, mapping, asOf, onClear, fold, note, analysisId, fromCommitId, label, channel, slot, record, proposal, bindings, fields, intent. The call was refused and nothing was changed.`,
+      detail: `viz.dispatch does not take the argument "${field}". It takes only: verb, viewId, field, value, seed, walk, values, exclude, range, window, sort, target, source, kind, channels, response, mapping, asOf, onClear, fold, note, analysisId, fromCommitId, label, channel, slot, record, proposal, bindings, fields, intent. The call was refused and nothing was changed.`,
     });
     expect(s.log.records).toEqual([]);
     expect(s.gaps()).toEqual([]);

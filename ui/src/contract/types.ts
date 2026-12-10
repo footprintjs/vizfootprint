@@ -56,7 +56,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 // there is one shape and it cannot drift (the `ChartEmission` precedent above).
 // Through `/def` — the door that re-exports the encoding plane (PACKAGING.md, Law 1).
 import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
-import type { ViewWindow } from 'vizfootprint/session';
+import type { ViewSort, ViewWindow } from 'vizfootprint/session';
 
 /**
  * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
@@ -712,6 +712,16 @@ export interface RenderState {
   readonly window?: ViewWindow;
   /** Why a recorded window is not applied (`ViewInfo.windowNote`, the adapter's `ViewView.windowNote`): the chart says it. Absent otherwise. */
   readonly windowNote?: string;
+  /**
+   * THE VIEW'S SORT: the order it is asked to show its rows in, first key first (`ViewInfo.sort`, served by the
+   * session at the cursor; the adapter's `ViewView.sort`). It filters nothing. The table draws it whole (the
+   * next key breaks the ties of the one before), puts `aria-sort` on the first key's header, and says an order
+   * of several keys in words. A host that supplies it owns the order: give `null` for the table's own order
+   * (a view with no `sort` served), and leave it out to let the table use `arrangement` or its own header state.
+   */
+  readonly sort?: ViewSort | null;
+  /** Why a recorded sort is not applied (`ViewInfo.sortNote`, the adapter's `ViewView.sortNote`): the table says it. Absent otherwise. */
+  readonly sortNote?: string;
   /**
    * Protocol 2.3: WHAT A PERSON DECLARED FOR THE FIELDS THIS VIEW DRAWS — one
    * entry per field its `encodings` name that has a declared label or unit,

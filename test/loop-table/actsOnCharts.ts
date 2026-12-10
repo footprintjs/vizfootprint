@@ -148,6 +148,13 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     shows: { 'chart sizes': [] },
     agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'sizes', window: { x: [10, 20] }, intent: why }),
   },
+  'view-sort': {
+    person: async (w) => void (await w.store.setSort('products', [{ field: 'units', dir: 'desc', absent: 'last' }])),
+    givesReason: true,
+    tells: ['units'],
+    shows: { 'chart products': [] },
+    agent: (w, why) => dispatch(w, { verb: 'navigate', viewId: 'products', sort: [{ field: 'units', dir: 'desc', absent: 'last' }], intent: why }),
+  },
   'legend-click': {
     person: async (_w, s) => {
       const click = await onChart(s, 'grid', (el) => fireEvent.click(need(el.querySelector('.vzf-heat-legend rect'), 'legend swatch')));

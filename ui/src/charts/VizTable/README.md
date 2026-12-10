@@ -8,6 +8,10 @@ A header uses the memory provider’s cell order. For example, after switching a
 
 A saved sort may refer to a hidden column. The table still sorts if any supplied row carries that field, even when individual values are blank. An ID-only projection that omits the saved field from every row keeps its supplied order and explains why.
 
+## A recorded order of several keys
+
+`sort` takes one key or the whole order, first key first (`{ field, dir, absent? }[]`, TanStack Table's sorting state in the library's names). The next key breaks the ties of the one before; equal rows keep source order. `aria-sort` is on the first key's header only (WAI-ARIA: one sorted header at a time), every keyed header draws its arrow, and a line above the table says the whole order in the session's words (`rows sorted by kind, lowest first, missing last, then by price, …`), named in the table's accessible description. One key draws no such line, as before. A key no row carries leaves the rows in source order and says why: a sort is applied whole or not at all. A header click asks for that one column.
+
 ## One tab stop
 
 The table is one stop in the tab order, the WAI-ARIA grid's roving `tabindex` ([`useRovingFocus`](../../primitives/rovingFocus.ts)). The rows are one list and a sortable header is a second: Up and Down, Home and End, and Page Up and Page Down move between rows; Up from the first row reaches the header, where Left, Right, Home and End move and Down returns to the first row. Enter and Space select a row and sort a column, as before. The row or header cell that last held focus keeps the stop, by its key, so a re-sort keeps it on the same row and a row that leaves hands it to the row now at its place. If that row held focus as it left, focus moves to the row that takes the stop (the Authoring Practices' rule); focus outside the table is never taken. Every row is still drawn, and exactly one row is the stop whatever the rows are.

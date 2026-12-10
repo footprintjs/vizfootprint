@@ -5,19 +5,36 @@ export type SortDirection = 'asc' | 'desc';
 export interface TableSortState {
   readonly field: string;
   readonly dir: SortDirection;
+  /** Where missing values go. Left out, they go last. */
+  readonly absent?: 'first' | 'last';
 }
 
+/** What a host supplies: one key, the whole order first key first (TanStack Table's sorting state, in the library's names), or null for source order. */
+export type TableSortOrder = TableSortState | readonly TableSortState[] | null;
+
+/** One header request: one key, or null. */
 type Sort = TableSortState | null;
+/** An order the rows are drawn in: at least one key, or null. */
+type Order = readonly TableSortState[] | null;
 type Request = { sort: Sort; ordinal: number };
 
-function sameOrder(a: Sort, b: Sort) {
-  return a?.field === b?.field && a?.dir === b?.dir;
+/** A supplied order as a list: one key is a list of one, and an empty list is source order. */
+export function orderOf(saved: TableSortOrder): Order {
+  if (saved === null) return null;
+  if (!Array.isArray(saved)) return [saved as TableSortState];
+  return saved.length === 0 ? null : saved;
+}
+
+/** Does the drawn order answer this request? A request is one key, so an order of several keys answers none. */
+function answers(request: Sort, order: Order) {
+  if (request === null || order === null) return request === order;
+  return order.length === 1 && order[0]!.field === request.field && order[0]!.dir === request.dir;
 }
 
 /** Rows draw the host's order. Header gestures also account for requests made since that draw. */
-export function useTableSort(saved: Sort | undefined, onChange?: (next: Sort) => void, settledSortRequests?: number) {
+export function useTableSort(saved: TableSortOrder | undefined, onChange?: (next: Sort) => void, settledSortRequests?: number) {
   const [local, setLocal] = useState<Sort>(null);
-  const sort = saved === undefined ? local : saved;
+  const sort: Order = saved === undefined ? orderOf(local) : orderOf(saved);
   const pending = useRef<Request[]>([]);
   const issued = useRef(0);
 
@@ -34,16 +51,17 @@ export function useTableSort(saved: Sort | undefined, onChange?: (next: Sort) =>
       pending.current = requests.filter(request => request.ordinal > settledSortRequests);
       return;
     }
-    if (sameOrder(requests[requests.length - 1]!.sort, sort)) {
+    if (answers(requests[requests.length - 1]!.sort, sort)) {
       requests.length = 0;
       return;
     }
-    const accepted = requests.findIndex(request => sameOrder(request.sort, sort));
+    const accepted = requests.findIndex(request => answers(request.sort, sort));
     requests.splice(0, accepted < 0 ? requests.length : accepted + 1);
   });
 
   function cycle(field: string) {
-    const previous = pending.current.length ? pending.current[pending.current.length - 1]!.sort : sort;
+    // a header cycles the FIRST key: none -> ascending -> descending -> none, and the click asks for that one key
+    const previous = pending.current.length ? pending.current[pending.current.length - 1]!.sort : sort?.[0] ?? null;
     const dir = previous?.field === field ? previous.dir : undefined;
     const next: Sort = dir === 'desc' ? null : { field, dir: dir === 'asc' ? 'desc' : 'asc' };
     if (saved === undefined) {

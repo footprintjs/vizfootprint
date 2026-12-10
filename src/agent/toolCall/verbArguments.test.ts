@@ -37,7 +37,7 @@ const TABLE: Record<(typeof DISPATCH_VERBS)[number], { reads: string[]; forms: A
   },
   filter: { reads: ['viewId', 'field', 'range'], forms: [{ viewId: 'bar', field: 'price', range: [100, null] }] },
   annotate: { reads: ['target', 'note'], forms: [{ target: 'bar', note: 'a note' }] },
-  navigate: { reads: ['viewId', 'field', 'value', 'window'], forms: [{ viewId: 'bar', field: 'preset', value: 'focus' }, { viewId: 'bar', window: { x: [1, 2] } }] },
+  navigate: { reads: ['viewId', 'field', 'value', 'window', 'sort'], forms: [{ viewId: 'bar', field: 'preset', value: 'focus' }, { viewId: 'bar', window: { x: [1, 2] } }, { viewId: 'bar', sort: [{ field: 'price', dir: 'desc' }] }] },
   analyze: { reads: ['analysisId'], forms: [{ analysisId: 'a1' }] },
   fork: { reads: ['fromCommitId'], forms: [{ fromCommitId: 'c1' }] },
   bookmark: { reads: ['label'], forms: [{ label: 'before the filter' }] },

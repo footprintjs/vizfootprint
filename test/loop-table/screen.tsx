@@ -139,6 +139,9 @@ async function renderStateOf(world: World, state: SessionViewState, viewId: stri
     // the range the view shows, as the session serves it (a host hands it on; the chart draws it)
     ...(view?.window !== undefined ? { window: view.window } : {}),
     ...(view?.windowNote !== undefined ? { windowNote: view.windowNote } : {}),
+    // the order the view is asked to show its rows in, as the session serves it (the table draws it over its arrangement)
+    ...(kind === 'table' && view?.sort !== undefined && { sort: view.sort }),
+    ...(kind === 'table' && view?.sortNote !== undefined && { sortNote: view.sortNote }),
   };
 }
 
