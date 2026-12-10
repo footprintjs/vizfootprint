@@ -539,14 +539,15 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
       bySeries.set(p.series, buckets);
     }
     const key = keyOf(p);
-    const b = buckets.get(key);
-    if (b) {
-      b.sum += p.value;
-      b.n += 1;
-      b.ids.push(...(p.rowIds ?? []));
-    } else {
-      buckets.set(key, { sum: p.value, n: 1, ids: [...(p.rowIds ?? [])] });
-    }
+    const b = buckets.get(key) ?? { sum: 0, n: 0, ids: [] };
+    buckets.set(key, b);
+    // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
+    // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
+    // position stays, with no mean where it holds no other value, so the line breaks there (d3's `line.defined`)
+    if (!Number.isFinite(p.value)) continue;
+    b.sum += p.value;
+    b.n += 1;
+    b.ids.push(...(p.rowIds ?? []));
   }
   return bySeries;
 }
@@ -559,7 +560,7 @@ function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): 
       .filter((pos) => buckets.has(pos.key))
       .map((pos) => {
         const b = buckets.get(pos.key)!;
-        return { key: pos.key, at: pos.at, mean: b.sum / b.n, n: b.n, ids: b.ids };
+        return { key: pos.key, at: pos.at, mean: b.n === 0 ? Number.NaN : b.sum / b.n, n: b.n, ids: b.ids };
       }),
   }));
 }
@@ -674,6 +675,17 @@ export function VizLine(props: VizLineProps): JSX.Element {
       else if (kind === 'dates' && runPositionOf(p) === null) counts.undated++;
     }
     return counts;
+  }, [data, band, kind]);
+  // …and a point whose x IS placed but whose VALUE is missing or not a finite number draws nothing either: counted
+  // off every point given, as the x's are, and said in ONE sentence in the doors' words with one noun ("rows")
+  const valueWords = useMemo(() => {
+    const counts = { filtered: 0, noValue: 0, notANumber: 0, outside: 0 };
+    for (const p of data) {
+      if (band === undefined && !isNumericPoint(p) && !isBandPoint(p) && (('cell' in p && (p.cell === null || p.cell === undefined)) || (kind === 'dates' && runPositionOf(p) === null))) continue;
+      if (p.value === null || p.value === undefined) counts.noValue++;
+      else if (!Number.isFinite(p.value)) counts.notANumber++;
+    }
+    return undrawnWords(counts, { takes: 'number' });
   }, [data, band, kind]);
   const scoped = useMemo(() => {
     if (xDomain === undefined || band !== undefined) return data;
@@ -1305,16 +1317,16 @@ export function VizLine(props: VizLineProps): JSX.Element {
   };
   const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
-  // WHY IT IS EMPTY, when no point is painted: the host's count, what the chart could not place (already in
-  // the name), or the means that are not a number, in the doors' words
-  const unpainted = allMeans.length - painted;
+  // the chart's own counts, said in its name while it draws a point and in its one empty sentence when it draws none
+  const ownCounts = excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + (valueWords === undefined ? '' : ` — ${valueWords}`);
+  // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
     given: data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number or date',
     said: [excludedNote(unheld), noValueNote(missing), undatedNote(unplaced)],
-    ...(unpainted === 0 ? {} : { unsaid: undrawnWords({ filtered: 0, noValue: 0, notANumber: unpainted, outside: 0 }, { takes: 'number' }) }),
+    ...(valueWords === undefined ? {} : { unsaid: valueWords }),
   });
 
   return (
@@ -1326,7 +1338,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced)) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

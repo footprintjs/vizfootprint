@@ -63,16 +63,16 @@ const CASES: readonly Case[] = [
     name: 'a scatter whose cells are missing or not numbers, counted apart',
     draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 2, y: undefined as unknown as number }, { id: 'c', x: Number.NaN, y: 1 }]} />,
     ticks: [],
-    says: 'scatter of y against x — nothing is drawn: 2 points are not drawn: they have no value to draw; 1 row draws nothing: 1 holds a value that cannot be placed as a number',
-    shows: 'nothing is drawn: 2 points are not drawn: they have no value to draw; 1 row draws nothing: 1 holds a value that cannot be placed as a number',
+    says: 'scatter of y against x — nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
+    shows: 'nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
     titles: ['x', 'y'],
   },
   {
     name: 'a scatter on a logarithm whose cells are missing: no value, never "zero or a negative number"',
     draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 0, y: 1 }]} domain={{ transform: { x: 'log' } }} />,
     ticks: [],
-    says: 'scatter of y against x — nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 point is not drawn: it has no value to draw',
-    shows: 'nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 point is not drawn: it has no value to draw',
+    says: 'scatter of y against x — nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 row draws nothing: 1 has no value to draw',
+    shows: 'nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 row draws nothing: 1 has no value to draw',
     titles: ['x', 'y'],
   },
   {
@@ -205,20 +205,31 @@ describe('a mark at a position that is not a number is never drawn, and is count
     // the two bands stay, as a band with no bar does
     expect([...svg.querySelectorAll('.vzf-tick')].map((t) => t.textContent).filter((t) => /^[abc]$/.test(t!))).toEqual(['a', 'b', 'c']);
   });
-  it('a scatter: no circle at a position that is not a number; the missing and the unplaceable said apart', () => {
+  it('a scatter: no circle at a position that is not a number; the missing and the unplaceable counted apart, in one sentence with one noun', () => {
     const { container } = render(<VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: Number.NaN, y: 2 }, { id: 'c', x: 3, y: 4 }, { id: 'd', x: 5, y: 6 }]} />);
     const svg = container.querySelector('svg')!;
     expect(svg.querySelectorAll('circle.vzf-dot')).toHaveLength(2);
     expect(nan(svg)).toEqual([]);
-    expect(svg.getAttribute('aria-label')).toBe('scatter of y against x — 1 point is not drawn: it has no value to draw — 1 row draws nothing: 1 holds a value that cannot be placed as a number');
+    expect(svg.getAttribute('aria-label')).toBe('scatter of y against x — 2 rows draw nothing: 1 has no value to draw, 1 holds a value that cannot be placed as a number');
   });
-  it('a line: a mean that is not a number breaks the path and has no dot (d3’s `line.defined`)', () => {
-    const { container } = render(<VizLine data={[{ at: 1, value: 3 }, { at: 2, value: Number.NaN }, { at: 3, value: 4 }, { at: 4, value: 5 }]} dots="all" />);
+  it.each([
+    ['not a number', Number.NaN, '1 row draws nothing: 1 holds a value that cannot be placed as a number'],
+    ['missing', null, '1 row draws nothing: 1 has no value to draw'],
+  ] as const)('a line: a value %s breaks the path, has no dot, and is counted while the line draws (d3’s `line.defined`)', (_how, value, words) => {
+    const { container } = render(<VizLine data={[{ at: 1, value: 1 }, { at: 2, value: value as unknown as number }, { at: 3, value: 3 }, { at: 4, value: 4 }]} dots="all" />);
     const svg = container.querySelector('svg')!;
     expect(nan(svg)).toEqual([]);
     expect(svg.querySelectorAll('circle.vzf-line-dot')).toHaveLength(3);
     const d = [...svg.querySelectorAll('path.vzf-line-path')].map((p) => p.getAttribute('d')!).join(' ');
     expect(d.match(/M/g)).toHaveLength(2);
+    expect(svg.getAttribute('aria-label')).toBe(`value over date — ${words}`);
+  });
+  it('a line: a missing value is no part of a mean (never averaged in as 0), and every kind is counted in one sentence', () => {
+    const { container } = render(<VizLine data={[{ at: 1, value: 4 }, { at: 1, value: null as unknown as number }, { at: 2, value: Number.NaN }, { at: 2, value: 6 }, { at: 3, value: Number.POSITIVE_INFINITY }]} dots="all" />);
+    const svg = container.querySelector('svg')!;
+    // the means are 4 and 6, the third position holds none
+    expect([...svg.querySelectorAll('circle.vzf-line-dot title')].map((t) => t.textContent!.match(/mean value (\S+)/)![1])).toEqual(['4', '6']);
+    expect(svg.getAttribute('aria-label')).toBe('value over date — 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number');
   });
 });
 

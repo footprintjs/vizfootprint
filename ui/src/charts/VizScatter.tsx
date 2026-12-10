@@ -47,7 +47,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
 import { selectedElsewhere } from '../contract/selection.js';
-import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
@@ -386,8 +386,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   ], [drawable, givenX0, givenX1, givenY0, givenY1, xKind, yKind, declaredX, declaredY]);
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
-  const notes = { excluded, noValue: unpaintedCounts.noValue, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
-  const { excluded: unheld, noValue: missing, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  const notes = { excluded, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
+  const { excluded: unheld, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   // THE LEGEND (`./legend`, the band the line's key is drawn with too): each colour group, its points, and under a selection made
@@ -703,18 +703,19 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE RANGE IN FORCE AS DRAWN: its band (or box), or, for a side wholly past the drawn axis, the marker at that end
   const shownX = inForce.x ?? inForce.held?.x;
   const shownY = inForce.y ?? inForce.held?.y;
-  // the points whose coordinate is not a number, in the doors' words (the name says them whether or not a point is drawn)
-  const notANumber = undrawnWords({ filtered: 0, noValue: 0, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
+  // the rows whose coordinate has no value or is not a number: ONE sentence, the doors' own, with one noun
+  // ("rows"), said in the name whether or not a point is drawn
+  const rowWords = undrawnWords({ filtered: 0, noValue: unpaintedCounts.noValue, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
   // the chart's own counts, said in its name while it draws a point and in its one empty sentence when it draws none
-  const ownCounts = excludedNote(unheld) + noValueNote(missing) + (notANumber === undefined ? '' : ` — ${notANumber}`);
+  const ownCounts = excludedNote(unheld) + (rowWords === undefined ? '' : ` — ${rowWords}`);
   // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
     given: data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number',
-    said: [excludedNote(unheld), noValueNote(missing)],
-    ...(notANumber === undefined ? {} : { unsaid: notANumber }),
+    said: [excludedNote(unheld)],
+    ...(rowWords === undefined ? {} : { unsaid: rowWords }),
   });
 
   return (
