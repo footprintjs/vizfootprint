@@ -32,8 +32,8 @@ describe('origin: the observed-against-predicted plot, on a scatter only', () =>
   it('alone, it proposes the prediction on x and the measurement on y, and says why', () => {
     const first = proposeCharts({ columns, kinds: [SCATTER] }).proposals[0]!;
     expect(first.channels).toEqual({ x: 'fitted', y: 'observed' });
-    expect(first.reasons['x']).toContain('"fitted" is declared predicted, and a scatter puts what was predicted on x');
-    expect(first.reasons['y']).toContain('"observed" is declared measured, and a scatter puts what was measured on y');
+    expect(first.reasons['x']).toContain('"fitted" is declared predicted, and the observed-against-predicted convention puts a prediction on x');
+    expect(first.reasons['y']).toContain('"observed" is declared measured, and the observed-against-predicted convention puts a measurement on y');
     // the same table with nothing declared: the table's order decides
     const plain = columns.map(({ origin: _origin, ...rest }) => rest);
     expect(proposeCharts({ columns: plain, kinds: [SCATTER] }).proposals[0]!.channels).toEqual({ x: 'dose', y: 'observed' });
@@ -132,7 +132,7 @@ describe('the three together', () => {
     expect(x.map((fit) => fit.field)).toEqual(['fitted2', 'dose', 'observed', 'fitted']);
     expect(x[3]!.reason).toBe(
       [
-        '"fitted" is declared predicted, and a scatter puts what was predicted on x so what was measured is read against it on y — the observed-against-predicted plot',
+        '"fitted" is declared predicted, and the observed-against-predicted convention puts a prediction on x so a measurement can be read against it on y',
         'only 5 of 40 rows have a value, fewer than half, so "fitted" is offered after every column that covers the rows',
         reading('higher', 'fitted'),
       ].join('; '),

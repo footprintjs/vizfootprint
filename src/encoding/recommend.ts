@@ -339,14 +339,14 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
     channels: ['x'],
     when: (facet, _channel, context) => facet.origin === 'predicted' && pairsObservedWithPredicted(context),
     place: 'first',
-    because: '"{column}" is declared {origin}, and a scatter puts what was predicted on x so what was measured is read against it on y — the observed-against-predicted plot',
+    because: '"{column}" is declared {origin}, and the observed-against-predicted convention puts a prediction on x so a measurement can be read against it on y',
   },
   {
     id: 'a-measurement-on-y',
     channels: ['y'],
     when: (facet, _channel, context) => facet.origin === 'measured' && pairsObservedWithPredicted(context),
     place: 'first',
-    because: '"{column}" is declared {origin}, and a scatter puts what was measured on y, read against what was predicted on x — the observed-against-predicted plot',
+    because: '"{column}" is declared {origin}, and the observed-against-predicted convention puts a measurement on y so it can be read against a prediction on x',
   },
   {
     id: 'measure-on-a-magnitude',

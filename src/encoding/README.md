@@ -154,8 +154,8 @@ Two things are shapes, not strategies: a facet is declared on the column (a per-
 | # | rule | speaks about | names | and says |
 |---|---|---|---|---|
 | 5 | `date-on-an-axis` | `x`, `y` | a `date` column | *"week" is a date and x is an ordered axis — time is the thing an axis reads best* |
-| 6 | `a-prediction-on-x` | `x` of a scatter (`scatter`, `point`) | `origin: 'predicted'` | *"fitted" is declared predicted, and a scatter puts what was predicted on x so what was measured is read against it on y — the observed-against-predicted plot* |
-| 7 | `a-measurement-on-y` | `y` of a scatter | `origin: 'measured'` | *"observed" is declared measured, and a scatter puts what was measured on y, read against what was predicted on x — …* |
+| 6 | `a-prediction-on-x` | `x` of a scatter (`scatter`, `point`) | `origin: 'predicted'` | *"fitted" is declared predicted, and the observed-against-predicted convention puts a prediction on x so a measurement can be read against it on y* |
+| 7 | `a-measurement-on-y` | `y` of a scatter | `origin: 'measured'` | *"observed" is declared measured, and the observed-against-predicted convention puts a measurement on y so it can be read against a prediction on x* |
 | 8 | `measure-on-a-magnitude` | any magnitude channel | role `measure` | *"cases" is a declared measure, and y carries a magnitude* |
 | 9 | `named-for-the-channel` | every channel | a name in the channel's own vocabulary (`CHANNEL_NAMES`) | *"jurisdiction" is named for the region channel — somebody called it that…* |
 | 10 | `an-order-on-an-axis` | `x`, `y` | a `continuous` column that is not a declared `dimension` | *"sales" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one* |
