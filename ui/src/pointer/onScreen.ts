@@ -69,10 +69,11 @@ export interface OnScreenOptions {
    * commit (`approvable` not `false`; a call a host built by hand that does not say is asked too), whatever it
    * shows, and one that shows an act or an item that is not a look. Not asked only when both say nothing lands (a
    * read, a look). Called after the pointer has gone to the place and said the words (`asking.words`), the pointer
-   * held meanwhile; a call with no place on screen, or that shows nothing, is asked with nothing drawn. Answer `{ approval: { by,
-   * approver? } }` for a yes: the press is drawn and the call lands with that approval. Answer `{ decline: { by,
-   * approver?, reason? } }` for a no: the port's `decline` records it, nothing is pressed and nothing lands. No
-   * answer (`asking.signal` aborts, `askWithin` passes, `ask` throws, or the answer is neither shape): nothing lands
+   * held meanwhile; a call with no place on screen, or that shows nothing, is asked with nothing drawn, the pointer
+   * held all the same. Answer `{ approval: { by: 'user', approver? } }` for a yes: the press is drawn and the call
+   * lands with that approval. Answer `{ decline: { by: 'user', approver?, reason? } }` for a no: the port's `decline`
+   * records it, nothing is pressed and nothing lands. No answer (`asking.signal` aborts, `askWithin` passes, `ask`
+   * throws, the answer is neither shape, or it is not `by: 'user'`: the answer here is the person's): nothing lands
    * and nothing is recorded. The library draws no dialog: this is the host's own.
    */
   readonly ask?: (asking: OnScreenAsking) => Promise<OnScreenAnswer>;
@@ -95,7 +96,10 @@ export interface ShownOnScreen {
   /** The pointer's end, or, for a call that was asked (`ask`), `declined` or `not-answered`. */
   readonly status: PlayStatus | AskStatus;
   readonly says: string;
-  /** Why the act had no placement; or `cannot-tell-moved`: a yes was highlighted, not pressed, because the port hands no `stale` to tell whether the session moved. */
+  /**
+   * Why the act had no placement; or `cannot-tell-moved`: a yes landed on a port that hands no `stale`, so whether the
+   * session moved was not checked before it was drawn (where the play would press, it only highlighted).
+   */
   readonly reason?: NoPlacementReason | 'cannot-tell-moved';
   readonly items?: readonly ShownOnScreen[];
 }
@@ -117,11 +121,19 @@ type Unplaced = { readonly placed: false; readonly reason?: NoPlacementReason; r
 /** How long a reveal is awaited by default, in ms. */
 const REVEAL_WITHIN = 5000;
 
-/** Every prepared call an `onScreen` handed out: shown when it lands, so another `onScreen` hands it back as it is. */
-const SHOWN = new WeakSet<object>();
+/**
+ * Every prepared call any `onScreen` handed out, played by that one's pointer when it lands. Each `onScreen` keeps its
+ * own as well: one handed back to the `onScreen` that wrapped it is that call; one another `onScreen` wrapped is
+ * handed back as it is by an `onScreen` with no `ask`, and refused by one with an `ask` (it cannot add its question to
+ * a call another pointer plays).
+ */
+const WRAPPED = new WeakSet<object>();
 
 /** An approval stated at `land` beside `ask`: one source of the yes. */
 const ONE_SOURCE: VizHeldRefusal = Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.oneSource });
+
+/** A held call another `onScreen` wrapped, handed to one with `ask`: refused, nothing done. */
+const WRAPPED_ELSEWHERE: VizPrepared = Object.freeze({ status: 'refused', result: Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.wrappedElsewhere }) });
 
 /** Whether `first` is a call the host already prepared (a `ready` or a `refused` one), not a tool name. */
 const isHeld = (first: unknown): first is VizPrepared =>
@@ -201,6 +213,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const askWithin = options.askWithin ?? Infinity;
   const inTurn = oneAtATime();
+  /** The calls this `onScreen` handed out. */
+  const mine = new WeakSet<object>();
 
   /** Bring a view on screen first, best effort: `true` when the call was stopped meanwhile. A call already stopped is not revealed. */
   const revealed = async (viewId: string | undefined, signal: AbortSignal | undefined): Promise<boolean> =>
@@ -242,6 +256,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     const noPlace: Unplaced | undefined = place.placed ? undefined : place;
     const stoppedHere = (): VizToolResult =>
       notLanded(placement !== undefined ? { status: 'stopped', says: look ? said.lookStopped(placement.target) : said.stopped(placement.target) } : { status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() }, look);
+    const overtakenHere = (): VizToolResult =>
+      notLanded(placement !== undefined ? { status: 'overtaken', says: look ? said.lookOvertaken(placement.target) : said.overtaken(placement.target) } : { status: 'overtaken', says: look ? said.lookOvertakenWithNoPlace() : said.overtakenWithNoPlace() }, look);
     if (noPlace !== undefined) {
       if (signal?.aborted === true) return stoppedHere();
       // an act with no place lands only when `landOn` holds `no-place`: one that could not land is not asked about
@@ -254,21 +270,21 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       const words = placement !== undefined ? said.asking(placement.target) : said.askingWithNoPlace();
       let answering: Promise<ReadAnswer> | undefined;
       const question = (): Promise<ReadAnswer> => (answering ??= askFor(ask!, { ...asked, words }, stop, askWithin));
-      let waited: WaitResult | undefined;
-      if (placement !== undefined) {
-        waited = await pointer.wait(placement, words, { ...(signal !== undefined ? { signal } : {}), until: question });
-        if (waited.status === 'stopped' || waited.status === 'overtaken') {
-          // the ask is not wanted any more: its signal aborts, and nothing lands
-          stop.abort();
-          return waited.status === 'stopped' ? stoppedHere() : notLanded({ status: 'overtaken', says: look ? said.lookOvertaken(placement.target) : said.overtaken(placement.target) }, look);
-        }
+      // the pointer is held for the whole ask, with a place or none: a stop, a dispose or another act ends the wait,
+      // and with it the ask
+      const waited: WaitResult = await pointer.wait(placement ?? null, words, { ...(signal !== undefined ? { signal } : {}), until: question });
+      if (waited.status === 'stopped' || waited.status === 'overtaken') {
+        // the ask is not wanted any more: its signal aborts, and nothing lands
+        stop.abort();
+        return waited.status === 'stopped' ? stoppedHere() : overtakenHere();
       }
       const read = await question();
       // what the pointer says of the answer is drawn only where it waits: at a place it found, still its own
       const sayAtPlace = (says: string): void => {
-        if (waited?.status === 'waiting') pointer.point(placement!, says);
+        if (waited.status === 'waiting') pointer.point(placement!, says);
       };
       if (read.kind === 'none') {
+        /* v8 ignore next -- the ask is stopped only with the wait that holds it (the host's stop reaches both at once, a dispose or another act ends the wait first), and the wait then answers `stopped` above */
         if (read.why === 'stopped') return stoppedHere();
         const says = said.notAnswered(read.why, placement?.target);
         sayAtPlace(says);
@@ -334,9 +350,13 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     });
     if (played.status === 'moved' && played.says === said.sessionMoved(target)) return refusedWith({ status: 'moved', says: played.says }, ASKED_DETAIL.sessionMoved);
     const says = look ? lookSays(played.says, target) : played.says;
+    if (!played.landed) return notLanded({ status: played.status, says }, look);
+    // with no `stale`, every yes that landed says the session was not checked before the act was drawn
     const shown: AtAnEnd =
-      stale === undefined && played.status === 'shown' ? { status: 'shown', reason: 'cannot-tell-moved', says: said.cannotTellMoved(target) } : { status: played.status, says };
-    return played.landed ? { ...(played.answer as VizToolResult), shown: { ...shown, says: told(shown.says) } } : notLanded(shown, look);
+      stale !== undefined ? { status: played.status, says }
+      : played.status === 'shown' ? { status: 'shown', reason: 'cannot-tell-moved', says: said.cannotTellMoved(target) }
+      : { status: played.status, reason: 'cannot-tell-moved', says: `${says} ${said.sessionNotChecked()}` };
+    return { ...(played.answer as VizToolResult), shown: { ...shown, says: told(shown.says) } };
   }
 
   /** Whether the host's other charts are lit for a look's rows, so every later path that does not light them turns them off. */
@@ -414,15 +434,17 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     return each(result);
   }
 
+  /**
+   * Whether a call is asked: with `ask`, when EITHER says it may land something: the port (`approvable` is not
+   * `false`: a call a host built by hand that does not say is asked), or what it shows (an act, or an item that is
+   * not a look). It is not asked only when both say nothing lands: a read, a look.
+   */
+  const isAsked = (ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): boolean =>
+    ask !== undefined && (ready.approvable !== false || act !== undefined || shows?.some((item) => item.kind !== 'look') === true);
+
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
   async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
-    // a call is asked when EITHER says it may land something: the port (`approvable` is not `false`: a call a host
-    // built by hand that does not say is asked), or what it shows (an act, or an item that is not a look). It is not
-    // asked only when both say nothing lands: a read, a look
-    const asked: Asked | undefined =
-      ask !== undefined && (ready.approvable !== false || act !== undefined || shows?.some((item) => item.kind !== 'look') === true)
-        ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) }
-        : undefined;
+    const asked: Asked | undefined = isAsked(ready, act, shows) ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) } : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
     // a call that shows nothing (a proposed chart, an adopt) is asked with nothing drawn
     if (asked !== undefined && (shows === undefined || shows.length === 0)) return askThenLand(ready, { placed: false, words: said.nothingShown(), lands: true }, asked, options.signal?.(), false);
@@ -447,10 +469,18 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     ...(port.pathEventPaging !== undefined ? { pathEventPaging: port.pathEventPaging } : {}),
     tools: () => port.tools(),
     async prepare(first: string | VizPrepared, args?: unknown, context?: VizToolCallContext): Promise<VizPrepared> {
-      // a call the host already prepared on the port is wrapped as it is: never prepared again, the session never asked twice
+      if (isHeld(first)) {
+        // a call this `onScreen` handed out is that call: handed back as it is
+        if (mine.has(first)) return first;
+        // one another `onScreen` handed out is played by that one's pointer: this one cannot add its question to it
+        if (WRAPPED.has(first)) return ask !== undefined ? WRAPPED_ELSEWHERE : first;
+      }
+      // a call the host already prepared on the port is wrapped as it is: never prepared again, the session never
+      // asked twice. A call this one's own port prepared is wrapped as any other, even one another `onScreen` handed it
       const prepared = isHeld(first) ? first : await port.prepare(first, args, context);
-      // a refusal (or a status this version does not know) is handed on as it is, and so is a call an `onScreen` already shows
-      if (prepared.status !== 'ready' || SHOWN.has(prepared)) return prepared;
+      // a refusal (or a status this version does not know) is handed on as it is
+      if (prepared.status !== 'ready') return prepared;
+      const asks = isAsked(prepared, prepared.act, prepared.shows);
       /** The one land this call was shown for: its answer, the approval it carried, and whether its play reached the port's own `land`. */
       let kept: { answer: Promise<VizToolResult>; readonly approval: StatedApproval; reached: boolean } | undefined;
       const { act, shows } = prepared;
@@ -464,8 +494,9 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
           // a statement the port cannot read is its refusal, before anything is shown. It is not kept: the call can
           // still be landed, and it is then shown once
           if (!stated.ok) return Promise.resolve(stated.refusal);
-          // with `ask`, the person's answer is the one source of the yes: an approval stated here too is refused, and nothing is shown
-          if (ask !== undefined && stated.approval !== undefined) return Promise.resolve(ONE_SOURCE);
+          // a call that is asked lands with the person's answer, the one source of the yes: an approval stated here too
+          // is refused, and nothing is shown. A call that is not asked hands it to the port, as with no `ask`
+          if (asks && stated.approval !== undefined) return Promise.resolve(ONE_SOURCE);
           const first = kept;
           if (first !== undefined) {
             // a repeat of the same call: the kept answer
@@ -486,7 +517,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
           return mine.answer;
         },
       });
-      SHOWN.add(wrapped);
+      mine.add(wrapped);
+      WRAPPED.add(wrapped);
       return wrapped;
     },
     // `call` is the same prepare and land, its turn taken when it arrives, so calls made together land in their order

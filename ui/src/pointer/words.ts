@@ -46,15 +46,21 @@ export const said = {
   stoppedRevealing: (viewId: string): string => `Stopped while the view ${quote(viewId)} was brought on screen: nothing was shown, and nothing landed.`,
   overtaken: (target: PointerTarget): string => `Another act took the pointer over before the act on ${targetWords(target)} landed: nothing landed.`,
   disposed: (target: PointerTarget): string => `The pointer is disposed: nothing was shown for ${targetWords(target)}, and nothing landed.`,
+  disposedWithNoPlace: (): string => 'The pointer is disposed: nothing was shown, and nothing landed.',
   waiting: (target: PointerTarget): string => `${targetWords(target)}: waiting there, not pressed.`,
   waitStopped: (target: PointerTarget): string => `Stopped on the way to ${targetWords(target)}: nothing more was drawn.`,
   waitOvertaken: (target: PointerTarget): string => `Another act took the pointer over on the way to ${targetWords(target)}: nothing more was drawn.`,
+  waitingWithNoPlace: (): string => 'Waiting with nothing drawn: there is no place to go to.',
+  waitStoppedWithNoPlace: (): string => 'Stopped while waiting with nothing drawn.',
+  waitOvertakenWithNoPlace: (): string => 'Another act took the pointer over while it waited with nothing drawn.',
   shown: (target: PointerTarget): string => `${targetWords(target)} is highlighted at its place on screen.`,
   pointStopped: (target: PointerTarget): string => `Stopped before ${targetWords(target)} was highlighted: nothing more was drawn.`,
   pointOvertaken: (target: PointerTarget): string => `Another act took the pointer over before ${targetWords(target)} was highlighted: nothing more was drawn.`,
   lookStopped: (target: PointerTarget): string => `Stopped before the look at ${targetWords(target)} was shown: nothing was shown.`,
   lookOvertaken: (target: PointerTarget): string => `Another act took the pointer over before the look at ${targetWords(target)} was shown: nothing was shown.`,
   lookStoppedWithNoPlace: (): string => 'Stopped before the look was shown: it had no place on screen, and nothing was shown.',
+  overtakenWithNoPlace: (): string => 'Another act took the pointer over before the act landed: it had no place on screen, and nothing landed.',
+  lookOvertakenWithNoPlace: (): string => 'Another act took the pointer over before the look was shown: it had no place on screen, and nothing was shown.',
   notReached: (): string => 'Not shown: the call ended before this item.',
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
   sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
@@ -65,16 +71,18 @@ export const said = {
   declinedWithNoPlace: (): string => 'Declined: the act was not performed, and nothing landed.',
   notAnswered: (why: NoAnswer, target?: PointerTarget): string => `No yes or no came ${target !== undefined ? `for the act on ${targetWords(target)}` : 'for the act'}: ${NO_ANSWER[why]}. Nothing landed.`,
   cannotTellMoved: (target: PointerTarget): string => `${targetWords(target)} was highlighted, not pressed: the port hands no stale check, so it cannot tell whether the session moved since the call was prepared.`,
+  sessionNotChecked: (): string => 'The port hands no stale check, so whether the session moved since the call was prepared was not checked before the act was drawn.',
   yesRecordedNowhere: (): string => 'The yes is recorded nowhere: the port has no place for it (the call lands no commit, or its session has no door for one), so the call landed with no approval.',
 };
 
-/** Why no yes or no came for an asked call: the time to answer passed, the host's `ask` threw, or it answered neither shape. */
-export type NoAnswer = 'time' | 'threw' | 'unreadable';
+/** Why no yes or no came for an asked call: the time to answer passed, the host's `ask` threw, it answered neither shape, or it answered for someone other than the person. */
+export type NoAnswer = 'time' | 'threw' | 'unreadable' | 'not-the-person';
 
 const NO_ANSWER: Readonly<Record<NoAnswer, string>> = {
   time: 'the time to answer passed',
   threw: 'the question failed with an error',
   unreadable: 'the answer was neither a yes nor a no that could be read',
+  'not-the-person': "the answer was not the person's (a yes or a no given here is by `user`)",
 };
 
 /** Why a call that was asked did not land, for the `detail` of its `NOT_LANDED` result: each says what was changed and what was recorded. */
@@ -82,6 +90,7 @@ export const ASKED_DETAIL = {
   notAnswered: 'No yes or no was given for this call, so it was not landed: nothing was changed, and nothing was recorded.',
   declinedNowhere: 'The call was declined, and the port has no place to record a no (it hands no `decline`, the call lands no commit, or its session has no door for one): nothing was changed, and the no was recorded nowhere.',
   sessionMoved: 'The session moved on after the call was prepared, so the approved act was not performed: nothing was changed, and the yes was recorded nowhere.',
+  wrappedElsewhere: 'This call was handed out by another `onScreen`, whose pointer shows it and lands it: this one asks a person before a call lands, and cannot add its question to a call another pointer plays. Nothing was done; hand it the call as the port prepared it, or the tool name.',
   oneSource: 'This call is landed with the answer of the person it asks (`ask`), and that answer is its approval: an approval stated at `land` as well is refused. Nothing was done; land it with no approval.',
 } as const;
 

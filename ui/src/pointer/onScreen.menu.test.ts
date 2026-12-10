@@ -10,8 +10,12 @@
  * | lands none, and shows an act or a step          | yes   | the plain land; `says` adds the yes is recorded nowhere | nothing moves, nothing recorded; `NOT_LANDED`, `declinedNowhere` |
  * | lands none, and shows nothing or only looks     | no    | (not asked) the plain land, no approval      | (not asked)                                  |
  * | lands a commit on a session the library did not build | yes | it lands, with no approval, and says so | nothing moves, nothing recorded              |
+ *
+ * And for every row: a dispose while the person is asked (no place on screen) ends the ask, its signal aborted,
+ * nothing moved, and the next call goes on; an answer that is not the person's (`by: 'agent'`) is no answer; a call
+ * that is not asked takes `land({ approval })` to the port as an `onScreen` with no `ask` does.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { declineAct } from '../../../src/session/approvedAct.js';
 // the session is built from the same source files the rows' helpers drive, so both hold one library
 import { buildDashboard } from '../../../src/agent/index.js';
@@ -40,7 +44,7 @@ const foreign = (built: InteractionSession): InteractionSession =>
   });
 
 /** The row's session, made ready, and the port over it shown by `onScreen` with an `ask` that notes what had moved when it was asked. */
-async function made(row: MenuCase, answer: OnScreenAnswer, wrap: (s: InteractionSession) => InteractionSession = (s) => s) {
+async function made(row: MenuCase, answer: OnScreenAnswer | 'never' | 'no ask', wrap: (s: InteractionSession) => InteractionSession = (s) => s) {
   const session: InteractionSession = buildDashboard(makeDashboardDef()).createSession();
   await row.setup?.(session);
   const before = session.log.records.length;
@@ -51,16 +55,20 @@ async function made(row: MenuCase, answer: OnScreenAnswer, wrap: (s: Interaction
   const port = onScreen(portOf(wrap(session)), {
     pointer,
     views: () => undefined,
-    ask: async (asking) => {
-      asked.push({ asking, movedBefore: standing(session) !== still });
-      return answer;
-    },
+    ...(answer === 'no ask'
+      ? {}
+      : {
+          ask: async (asking: OnScreenAsking): Promise<OnScreenAnswer> => {
+            asked.push({ asking, movedBefore: standing(session) !== still });
+            return answer === 'never' ? new Promise<OnScreenAnswer>(() => undefined) : answer;
+          },
+        }),
   });
   const prepared = await port.prepare(row.tool, row.args, { toolCallId: 'call-7' });
   if (prepared.status !== 'ready') throw new Error(`expected a ready call: ${row.what}`);
   // what the call shows says it may land something: an act, or an item that is not a look
   const shows = prepared.act !== undefined || prepared.shows?.some((item) => item.kind !== 'look') === true;
-  return { session, before, still, asked, prepared, shows };
+  return { session, before, still, asked, prepared, shows, pointer, port };
 }
 
 describe('every tool on the menu, through onScreen with ask', () => {
@@ -107,6 +115,49 @@ describe('every tool on the menu, through onScreen with ask', () => {
     }
     expect([...kinds].sort()).toEqual(['commit', 'none', 'shows']);
   });
+});
+
+describe('every tool on the menu: a dispose, an answer not the person\'s, a land that states an approval', () => {
+  for (const row of MENU) {
+    it(`${row.what}: a dispose while the person is asked ends the ask: its signal aborts, nothing moves, and the next call goes on`, async () => {
+      const { session, still, asked, prepared, shows, pointer, port } = await made(row, 'never');
+      if (row.lands === 0 && !shows) return;
+      const landing = prepared.land();
+      await vi.waitFor(() => expect(asked).toHaveLength(1));
+      pointer.dispose();
+      expect(await landing).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
+      expect(asked[0]!.asking.signal.aborted).toBe(true);
+      expect(standing(session)).toBe(still);
+      // the line is let go: a read after it answers
+      expect(await port.call('viz.whats_here', {})).not.toHaveProperty('reason', 'NOT_LANDED');
+    });
+
+    it(`${row.what}: a yes or a no that is not the person's is no answer: nothing moves, nothing recorded`, async () => {
+      for (const answer of [{ approval: { by: 'agent' } }, { decline: { by: 'agent', reason: 'not now' } }] as const) {
+        const { session, still, asked, prepared, shows } = await made(row, answer as OnScreenAnswer);
+        const result = await prepared.land();
+        if (row.lands === 0 && !shows) continue;
+        expect(asked).toHaveLength(1);
+        expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.notAnswered, shown: { status: 'not-answered' } });
+        expect(String((result['shown'] as { says: string }).says)).toContain("the answer was not the person's");
+        expect(standing(session)).toBe(still);
+      }
+    });
+
+    it(`${row.what}: land({ approval }) is refused as one source only when the call is asked; otherwise it reaches the port as with no ask`, async () => {
+      const asking = await made(row, YES);
+      const plain = await made(row, 'no ask');
+      const approval = { approval: { by: 'user', approver: 'the analyst' } } as const;
+      const result = await asking.prepared.land(approval);
+      if (row.lands > 0 || asking.shows) {
+        expect(result).toEqual({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.oneSource });
+        return;
+      }
+      expect(asking.asked).toHaveLength(0);
+      expect(result).toEqual(await plain.prepared.land(approval));
+      expect(standing(asking.session)).toBe(standing(plain.session));
+    });
+  }
 });
 
 describe('a session the library did not build: approvable still says what lands', () => {

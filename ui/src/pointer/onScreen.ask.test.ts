@@ -231,7 +231,8 @@ describe('a no', () => {
   });
 
   it('a no the port cannot read is no answer: the port\'s PAYLOAD_INVALID, nothing recorded, and the call can still be landed', async () => {
-    let answer: OnScreenAnswer = { decline: { by: 'nobody' } } as unknown as OnScreenAnswer;
+    // the person's no, with a label the port cannot take (1 to 256 characters)
+    let answer: OnScreenAnswer = { decline: { by: 'user', approver: '' } };
     const r = rig({ answer: async () => answer });
     const prepared = await r.port.prepare('viz.dispatch', PICK);
     if (prepared.status !== 'ready') throw new Error('expected ready');
@@ -242,6 +243,34 @@ describe('a no', () => {
     answer = YES;
     // the kept answer is the one this land had; the port's call is still open, landed through the port's own door
     expect(await prepared.land()).toBe(result);
+  });
+});
+
+describe('an answer that is not the person\'s', () => {
+  it.each([
+    ['a yes by the agent', { approval: { by: 'agent' } }],
+    ['a yes by the system, with a label', { approval: { by: 'system', approver: 'the analyst' } }],
+    ['a no by the agent', { decline: { by: 'agent', reason: 'not B' } }],
+  ] as const)('%s is no answer: nothing lands, nothing is recorded, and the pointer says whose it was not', async (_, answer) => {
+    const r = rig({ answer: async () => answer as unknown as OnScreenAnswer });
+    const result = await r.port.call('viz.dispatch', PICK);
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.notAnswered, shown: { status: 'not-answered', says: said.notAnswered('not-the-person', PICK_AT.target) } });
+    expect(commits(r.session)).toHaveLength(0);
+    expect(r.session.gaps()).toHaveLength(0);
+    expect(r.log.filter((line) => line.startsWith('land') || line === 'decline')).toEqual([]);
+  });
+
+  it('a no is handed to the port as a plain copy of its own data: what was checked is what the port reads', async () => {
+    let reads = 0;
+    const no = { decline: { get by() { reads += 1; return reads === 1 ? 'user' : 'agent'; } } };
+    expect(readAnswer(no)).toEqual({ kind: 'none', why: 'unreadable' });
+    const copied = readAnswer({ decline: { by: 'user', reason: 'not B', [Symbol('x')]: 1 } });
+    expect(copied).toEqual({ kind: 'no', decline: { by: 'user', reason: 'not B' } });
+    expect(Object.isFrozen((copied as { decline: object }).decline)).toBe(true);
+    const hidden = Object.defineProperty({ by: 'user' }, 'reason', { value: 'unseen', enumerable: false });
+    expect(readAnswer({ decline: hidden })).toEqual({ kind: 'no', decline: { by: 'user' } });
+    const hostile = new Proxy({}, { ownKeys: () => { throw new Error('no keys'); } });
+    expect(readAnswer({ decline: hostile })).toEqual({ kind: 'none', why: 'unreadable' });
   });
 });
 
@@ -385,6 +414,58 @@ describe('the ask ended from outside: the host\'s stop, a dispose, another act',
     expect(r.asked).toHaveLength(0);
   });
 
+  it.each([
+    ['an act with no place', NOTE, said.stoppedWithNoPlace()],
+    ['an act whose place the page cannot find', PICK, said.stopped(PICK_AT.target)],
+  ] as const)('a dispose while %s is asked: the ask\'s signal aborts, nothing lands, and the line is let go', async (_, act, says) => {
+    const r = rig({ answer: () => new Promise<OnScreenAnswer>(() => undefined), where: () => (act === PICK ? { found: false, status: 'not-seen', says: 'covered' } : FOUND) });
+    const call = r.port.call('viz.dispatch', act);
+    await vi.waitFor(() => expect(r.asked).toHaveLength(1));
+    r.pointer.dispose();
+    expect((await call)['shown']).toEqual({ status: 'stopped', says });
+    expect(r.asked[0]!.signal.aborted).toBe(true);
+    expect(commits(r.session)).toHaveLength(0);
+    // the next call is not held behind it: a disposed pointer ends it at once
+    expect((await r.port.call('viz.dispatch', OTHER_PICK))['shown']).toMatchObject({ status: 'stopped' });
+  });
+
+  it('another act while an act with no place is asked overtakes it: nothing lands, in the no-place sentence', async () => {
+    const r = rig({ answer: () => new Promise<OnScreenAnswer>(() => undefined) });
+    const call = r.port.call('viz.dispatch', NOTE);
+    await vi.waitFor(() => expect(r.asked).toHaveLength(1));
+    r.pointer.point(placed(OTHER_PICK), 'the person points');
+    expect((await call)['shown']).toEqual({ status: 'overtaken', says: said.overtakenWithNoPlace() });
+    expect(r.asked[0]!.signal.aborted).toBe(true);
+    expect(commits(r.session)).toHaveLength(0);
+  });
+
+  it('a call that shows nothing, asked: a dispose ends the ask too', async () => {
+    const log: string[] = [];
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
+    const asked: OnScreenAsking[] = [];
+    const port = onScreen(handPort(log, [], { tool: 'declare', approvable: true }), { pointer, views, ask: (asking) => (asked.push(asking), new Promise<OnScreenAnswer>(() => undefined)) });
+    const call = port.call('viz.declare');
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    pointer.dispose();
+    expect(await call).toMatchObject({ ok: false, reason: 'NOT_LANDED', shown: { status: 'stopped' } });
+    expect(asked[0]!.signal.aborted).toBe(true);
+    expect(log.filter((line) => line.startsWith('land'))).toEqual([]);
+  });
+
+  it('another act while a look whose rows cannot be lit is asked overtakes it: nothing lands, in a look\'s no-place sentence', async () => {
+    const lit: VizShowing = { kind: 'look', viewId: 'scatter', field: 'price', value: 56, rows: { table: 'data', ids: ['d2'] } };
+    const log: string[] = [];
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
+    const asked: OnScreenAsking[] = [];
+    const port = onScreen(handPort(log, [lit]), { pointer, views, ask: (asking) => (asked.push(asking), new Promise<OnScreenAnswer>(() => undefined)), hover: () => { throw new Error('no hover'); } });
+    const call = port.call('viz.show');
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    pointer.point(placed(OTHER_PICK), 'the person points');
+    expect((await call)['shown']).toEqual({ status: 'overtaken', says: said.lookOvertakenWithNoPlace() });
+    expect(asked[0]!.signal.aborted).toBe(true);
+    expect(log.filter((line) => line.startsWith('land'))).toEqual([]);
+  });
+
   it('a stop while an act with no place is asked: nothing lands, in the no-place sentence', async () => {
     const stop = new AbortController();
     const r = rig({ signal: () => stop.signal, answer: () => new Promise<OnScreenAnswer>(() => undefined) });
@@ -439,10 +520,24 @@ describe('S3 — no press for an act that will not land', () => {
     expect(commits(r.session).at(-1)).toMatchObject({ approval: { by: 'user' } });
   });
 
-  it('S8 — with no stale, a play that ends elsewhere keeps its own end (here: moved on the page, landed by landOn)', async () => {
+  it('S8 — with no stale, a play that ends elsewhere keeps its own end (here: moved on the page, landed by landOn), and still says the session was not checked', async () => {
     const r = rig({ glide: true, doors: { stale: false }, where: (ask) => (ask === 'first' ? FOUND : { ...FOUND, from: { x: 90, y: 90 }, to: { x: 90, y: 90 } }) });
     const result = await settled(r.frames, r.port.call('viz.dispatch', PICK));
-    expect(result).toMatchObject({ ok: true, shown: { status: 'moved', says: said.moved(PICK_AT.target) } });
+    expect(result).toMatchObject({ ok: true, shown: { status: 'moved', reason: 'cannot-tell-moved', says: `${said.moved(PICK_AT.target)} ${said.sessionNotChecked()}` } });
+  });
+
+  it.each([
+    ['not seen', (): Spot => ({ found: false, status: 'not-seen', says: 'covered' }), 'not-seen', 'covered'],
+    ['no place found', (): Spot => ({ found: false, status: 'no-place', says: 'none' }), 'no-place', 'none'],
+  ] as const)('S8 — with no stale, a yes that lands %s says the session was not checked', async (_, where, status, says) => {
+    const r = rig({ doors: { stale: false }, where });
+    expect(await r.port.call('viz.dispatch', PICK)).toMatchObject({ ok: true, shown: { status, reason: 'cannot-tell-moved', says: `${says} ${said.sessionNotChecked()}` } });
+  });
+
+  it('with stale on the port, a yes that lands moved on the page says nothing of the session: it was checked', async () => {
+    const r = rig({ glide: true, where: (ask) => (ask === 'first' ? FOUND : { ...FOUND, from: { x: 90, y: 90 }, to: { x: 90, y: 90 } }) });
+    const result = await settled(r.frames, r.port.call('viz.dispatch', PICK));
+    expect(result['shown']).toEqual({ status: 'moved', says: said.moved(PICK_AT.target) });
   });
 
   it('a yes whose play ends outside landOn does not land', async () => {
@@ -459,7 +554,7 @@ describe('an act with no place, and a call with nothing to approve', () => {
     const result = await r.port.call('viz.dispatch', NOTE);
     const none = placementOf(NOTE as never, views) as { readonly words: string };
     expect(r.asked[0]!.words).toBe(said.askingWithNoPlace());
-    expect(r.log).toEqual(['ask', 'land dispatch approved by user']);
+    expect(r.log).toEqual(['clear', 'ask', 'land dispatch approved by user']);
     expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', reason: 'no-place-known', says: none.words } });
     expect(commits(r.session).at(-1)).toMatchObject({ approval: { by: 'user' } });
   });
@@ -468,14 +563,14 @@ describe('an act with no place, and a call with nothing to approve', () => {
     const r = rig({ answer: async () => NO });
     const result = await r.port.call('viz.dispatch', NOTE);
     expect(result).toMatchObject({ reason: 'DECLINED', shown: { status: 'declined', says: said.declinedWithNoPlace() } });
-    expect(r.log).toEqual(['ask', 'decline']);
+    expect(r.log).toEqual(['clear', 'ask', 'decline']);
     expect(declinedGaps(r.session)).toHaveLength(1);
   });
 
   it('no answer for an act with no place: nothing is drawn, and the sentence names no place', async () => {
     const r = rig({ answer: async () => 'maybe' as unknown as OnScreenAnswer });
     expect((await r.port.call('viz.dispatch', NOTE))['shown']).toEqual({ status: 'not-answered', says: said.notAnswered('unreadable') });
-    expect(r.log).toEqual(['ask']);
+    expect(r.log).toEqual(['clear', 'ask']);
   });
 
   it('an act with no place that could not land (landOn leaves no-place out) is not asked', async () => {
@@ -489,7 +584,7 @@ describe('an act with no place, and a call with nothing to approve', () => {
     const result = await r.port.call('viz.dispatch', TO_VIEW);
     const none = placementOf(TO_VIEW as never, views) as { readonly words: string };
     expect(r.asked).toHaveLength(1);
-    expect(r.log).toEqual(['ask', 'land dispatch approved by user', 'land dispatch']);
+    expect(r.log).toEqual(['clear', 'ask', 'land dispatch approved by user', 'land dispatch']);
     expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', says: `${none.words} ${said.yesRecordedNowhere()}` } });
   });
 
@@ -497,7 +592,7 @@ describe('an act with no place, and a call with nothing to approve', () => {
     const r = rig({ answer: async () => NO });
     const result = await r.port.call('viz.dispatch', TO_VIEW);
     expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.declinedNowhere, shown: { status: 'declined', says: said.declinedWithNoPlace() } });
-    expect(r.log).toEqual(['ask', 'decline']);
+    expect(r.log).toEqual(['clear', 'ask', 'decline']);
     expect(r.session.gaps()).toHaveLength(0);
   });
 
@@ -567,7 +662,7 @@ describe('which calls are asked', () => {
     expect(yes).toEqual({ ok: true, shown: { status: 'no-place', says: said.nothingShown() } });
     const no = await onScreen(handPort(log, undefined, { tool: 'declare', approvable: true }), { pointer, views, ask: async () => NO }).call('viz.declare');
     expect(no).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.declinedNowhere, shown: { status: 'declined', says: said.declinedWithNoPlace() } });
-    expect(log).toEqual(['land declare approved']);
+    expect(log).toEqual(['clear', 'land declare approved', 'clear']);
   });
 
   it('a list whose last look cannot be lit is asked as an item with no place', async () => {
@@ -625,12 +720,55 @@ describe('S1 — a call the host already prepared', () => {
     expect(commits(r.session)).toHaveLength(1);
   });
 
-  it('a call an onScreen already shows is handed back as it is, by this one or another', async () => {
+  it('a call an onScreen with no ask handed out is refused in words by one with ask: nothing is asked, drawn or landed', async () => {
+    const r = rig();
+    const plain = onScreen(r.inner, { pointer: r.pointer, views });
+    const held = await plain.prepare('viz.dispatch', PICK);
+    const refused = await r.port.prepare(held);
+    expect(refused).toEqual({ status: 'refused', result: { ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.wrappedElsewhere } });
+    expect(r.asked).toHaveLength(0);
+    expect(commits(r.session)).toHaveLength(0);
+    // the call is still the other one's: it lands there, as it would have
+    if (held.status !== 'ready') throw new Error('expected ready');
+    expect(await held.land()).toMatchObject({ ok: true });
+    expect(r.asked).toHaveLength(0);
+  });
+
+  it('a call an asking onScreen handed out is handed back as it is by one with no ask, and still asks when it lands', async () => {
+    const r = rig({ answer: async () => NO });
+    const shown = await r.port.prepare('viz.dispatch', PICK);
+    const plain = onScreen(r.inner, { pointer: r.pointer, views });
+    const back = await plain.prepare(shown);
+    expect(back).toBe(shown);
+    if (back.status !== 'ready') throw new Error('expected ready');
+    expect(await back.land()).toMatchObject({ reason: 'DECLINED' });
+    expect(r.asked).toHaveLength(1);
+    expect(commits(r.session)).toHaveLength(0);
+  });
+
+  it('an asking onScreen over another onScreen asks for every call, through prepare and through call', async () => {
+    const r = rig({ answer: async () => NO });
+    const inner = onScreen(r.inner, { pointer: r.pointer, views });
+    const asked: OnScreenAsking[] = [];
+    const outer = onScreen(inner, { pointer: r.pointer, views, ask: async (asking) => (asked.push(asking), NO) });
+    const prepared = await outer.prepare('viz.dispatch', PICK);
+    if (prepared.status !== 'ready') throw new Error('expected ready');
+    expect(await prepared.land()).toMatchObject({ ok: false, reason: 'DECLINED' });
+    expect(asked).toHaveLength(1);
+    expect(await outer.call('viz.dispatch', OTHER_PICK)).toMatchObject({ ok: false, reason: 'DECLINED' });
+    expect(asked).toHaveLength(2);
+    expect(commits(r.session)).toHaveLength(0);
+    // a yes through both lands once, with the person's approval
+    const yes = onScreen(inner, { pointer: r.pointer, views, ask: async () => YES });
+    expect(await yes.call('viz.dispatch', PICK)).toMatchObject({ ok: true });
+    expect(commits(r.session)).toHaveLength(1);
+    expect(commits(r.session).at(-1)).toMatchObject({ approval: YES.approval });
+  });
+
+  it('a call this onScreen handed out, held and handed back to it, is that same call', async () => {
     const r = rig();
     const shown = await r.port.prepare('viz.dispatch', PICK);
     expect(await r.port.prepare(shown)).toBe(shown);
-    const other = onScreen(r.inner, { pointer: r.pointer, views });
-    expect(await other.prepare(shown)).toBe(shown);
   });
 
   it('a refused call is handed back as it is; anything else is read as a tool name, as before', async () => {

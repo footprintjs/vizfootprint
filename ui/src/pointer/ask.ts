@@ -7,6 +7,8 @@
  * the port's own reader (`readLandOptions`), so a yes the port could not read
  * is no yes; a no is an own `decline`, handed to the port's `decline` as it is
  * (the port reads it). Both, neither, a getter, or anything else is no answer.
+ * The answer is the person's: a yes or a no that is not `by: 'user'` is no
+ * answer either, so nothing is landed or recorded in another actor's name.
  *
  * The wait always settles: it is raced against its signal (the host's stop,
  * or the pointer taken over) and against its time limit. The library draws no
@@ -48,6 +50,19 @@ export type ReadAnswer =
 export const LONGEST_TIMER = 2 ** 31 - 1;
 
 const UNREADABLE: ReadAnswer = { kind: 'none', why: 'unreadable' };
+const NOT_THE_PERSON: ReadAnswer = { kind: 'none', why: 'not-the-person' };
+
+/** A no as plain data: a frozen copy of its own enumerable data properties, so what is checked is what the port reads; `undefined` when one is a getter. */
+function plainCopy(value: object): Readonly<Record<string, unknown>> | undefined {
+  const copy: Record<string, unknown> = {};
+  for (const key of Reflect.ownKeys(value)) {
+    const own = Object.getOwnPropertyDescriptor(value, key)!;
+    if (own.enumerable !== true || typeof key !== 'string') continue;
+    if (!('value' in own)) return undefined;
+    copy[key] = own.value;
+  }
+  return Object.freeze(copy);
+}
 
 /** Read an answer once, as plain data: only own data properties are looked at, and no getter runs. */
 export function readAnswer(raw: unknown): ReadAnswer {
@@ -64,10 +79,20 @@ export function readAnswer(raw: unknown): ReadAnswer {
   if ((yes === undefined) === (no === undefined)) return UNREADABLE;
   const given = (yes ?? no)!;
   if (!('value' in given)) return UNREADABLE;
-  if (no !== undefined) return given.value !== null && typeof given.value === 'object' ? { kind: 'no', decline: given.value as VizDeclineOptions } : UNREADABLE;
+  if (no !== undefined) {
+    let decline: Readonly<Record<string, unknown>> | undefined;
+    try {
+      decline = given.value !== null && typeof given.value === 'object' ? plainCopy(given.value as object) : undefined;
+    } catch {
+      return UNREADABLE;
+    }
+    if (decline === undefined) return UNREADABLE;
+    return decline['by'] === 'user' ? { kind: 'no', decline: decline as unknown as VizDeclineOptions } : NOT_THE_PERSON;
+  }
   // the port's own reader: a yes it could not take is no yes
   const stated = readLandOptions({ approval: given.value });
-  return stated.ok && stated.approval !== undefined ? { kind: 'yes', approval: stated.approval } : UNREADABLE;
+  if (!stated.ok || stated.approval === undefined) return UNREADABLE;
+  return stated.approval.by === 'user' ? { kind: 'yes', approval: stated.approval } : NOT_THE_PERSON;
 }
 
 /**

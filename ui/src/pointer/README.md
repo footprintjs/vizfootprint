@@ -122,8 +122,13 @@ called again, and the stage is cleared; if it never settles, neither does
   it holds the pointer once the words are said, until that promise settles
   (answered or rejected: `waiting`, the arrow and words stay); another act
   meanwhile ends it `overtaken`, and a clear, a dispose or the signal end it
-  `stopped`. `until` is called once, at the place: never with no place, never
-  once the wait has ended. A throw from that call ends the wait with that error.
+  `stopped`. `until` is called once, where the wait ended up: at the place, or
+  at a place it could not find (the sentence drawn, `no-place` or `not-seen`
+  once it settles), never once the wait has ended. A throw from that call ends
+  the wait with that error. `wait(null, words, options?)` is a wait with no
+  place: nothing is drawn or told and it answers `no-place`, but with `until`
+  the pointer is held all the same, so a stop, `clear()`, `dispose()` or another
+  act still ends it.
 - **A play that would no longer land**: `play(placement, land, { stale })`
   asks `stale()` just before the act is drawn as done (the press, the drag's
   end, the highlight with no gesture). True: nothing is pressed or highlighted
@@ -286,9 +291,15 @@ it again only for a repeat of that same call.
 **A call the host already prepared.** `prepare` also takes a `VizPrepared`
 the host holds from the port (`port.prepare(held)`): it is wrapped as it is,
 never prepared again, and the session is not asked a second time. A refused
-call is handed back as it is, and so is a call an `onScreen` already shows
-(this one or another), so a call is never shown twice. Anything else is read
-as a tool name, as before. Hand it before you land it yourself.
+call is handed back as it is, and so is a call this `onScreen` handed out. A
+call ANOTHER `onScreen` handed out is played by that one's pointer: an
+`onScreen` with no `ask` hands it back as it is, so it is never shown twice;
+one with `ask` refuses it (`status: 'refused'`, `PAYLOAD_INVALID`, in words),
+because it cannot add its question to a call another pointer plays. A call
+this `onScreen`'s own port prepares (by tool name, or through `call`) is
+wrapped as any other, even when that port is another `onScreen`: an asking
+`onScreen` over another asks for every call. Anything else is read as a tool
+name, as before. Hand it before you land it yourself.
 
 ### A person's yes or no: `ask`
 
@@ -330,25 +341,37 @@ meanwhile: a later call waits, as it waits for a play.
 |---|---|---|---|
 | `{ approval: { by, approver? } }` | the press, after the answer | at the press, with that approval on every commit | the tool's result plus `shown` |
 | …and the port's `stale()` says the session moved (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
-| …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }` |
+| …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }`; a play that ends another way (moved or not seen on the page) keeps its end, and its `says` adds that the session was not checked, with the same `reason` |
 | …on a call the port has no place for a yes on (`NOTHING_TO_APPROVE`: it lands no commit, or its session has no door) | as its act is | yes, with no approval | `shown.says` adds that the yes is recorded nowhere |
 | `{ decline: { by, approver?, reason? } }` | no press: `Declined: …` at the place | NO | the port's `DECLINED` plus `shown: { status: 'declined' }` |
 | …on a port with no `decline`, or a call with no place for a no | the same | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'declined' }`, a `detail` that says the no was recorded nowhere |
-| …that the port cannot read | `No yes or no came …` | NO; nothing recorded | the port's `PAYLOAD_INVALID` plus `shown: { status: 'not-answered' }`; the call is still open in the port |
+| …that the port cannot read | `No yes or no came …` | NO; nothing recorded | the port's `PAYLOAD_INVALID` plus `shown: { status: 'not-answered' }`; the wrapper keeps this answer (below), and the port's call is neither landed nor declined |
+| a yes or a no that is not `by: 'user'` | `No yes or no came …: the answer was not the person's …` | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'not-answered' }`: through `ask` the answer is the person's |
 | no answer: `askWithin` passed, `ask` threw or rejected, or the answer is neither shape | `No yes or no came …` | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'not-answered' }`; `asking.signal` aborts |
-| the host's stop, a `dispose()`, or another act on the pointer while asked | nothing more | NO | `NOT_LANDED`, `stopped` or `overtaken`; `asking.signal` aborts |
+| the host's stop, a `dispose()`, or another act on the pointer while asked, with a place or none | nothing more | NO | `NOT_LANDED`, `stopped` or `overtaken`; `asking.signal` aborts, and the line is let go |
+
+The pointer is held for the whole ask (`wait`, with `until`), whether the act
+has a place, has one the page cannot find, or has none (`wait(null, …)`): so
+every ask ends with the call's stop, a dispose or another act.
 
 The answer is read once, as plain data: an own `approval` or an own `decline`,
 never both, never behind a getter. A yes is read by the port's own reader
 (`readLandOptions`), so a yes the port could not take is no answer; a no is
 handed to the port's `decline`, which reads it. An answer that comes after the
-ask ended is not read. `askWithin` follows the reveal's timer rule: past
+ask ended is not read. Through `ask` the answer is the person's: an `approval`
+or a `decline` whose `by` is not `'user'` is no answer, so nothing is landed or
+recorded in another actor's name. A no is handed to the port as a frozen copy
+of its own data, so what was checked is what the port reads. `askWithin` follows the reveal's timer rule: past
 2^31 − 1 ms it is waited with no timer, NaN or less than 0 is no wait.
 
 **One source of the yes.** With `ask`, the person's answer is the approval. A
-`land({ approval })` on a call this port wraps is refused (`PAYLOAD_INVALID`,
-in words), nothing is shown, and the call stays open: land it with no options.
-`land()` asks the person, once; a repeat answers the kept answer.
+`land({ approval })` on a call that is asked is refused (`PAYLOAD_INVALID`, in
+words), nothing is shown, and the call can still be landed: land it with no
+options. A call that is not asked (a read, a look) takes the options to the
+port as with no `ask`. `land()` asks the person once; a repeat answers the kept
+answer, whatever it was. So a call that got no answer (or a no the port could
+not read) is not asked again: its `land()` answers that answer again. Prepare
+the call again to ask again.
 
 With no `ask`, nothing above happens: every call is shown and landed as
 before, byte for byte.
