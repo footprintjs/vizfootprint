@@ -37,6 +37,8 @@
  * it has come until its last point is in.
  */
 import type { TitledColumn } from 'vizfootprint/def';
+import { useDrawnRows } from '../contract/drawnRows.js';
+import { scatterRows } from '../contract/scatterRows.js';
 import { useCallback, useMemo, useRef } from 'react';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
@@ -638,6 +640,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(cramped === undefined ? plan : null, build, drawEnd, { ...props.draw, scope: svgRef });
   drawnMarks.current = draw.marks;
+  useDrawnRows(() => scatterRows(paintedRows, [xLabel, yLabel],
+    draw.status === 'whole' && props.colorField === undefined && labelField === undefined
+    && windowX === undefined && windowY === undefined && props.domain?.x === undefined && props.domain?.y === undefined));
   // A PRESS ON AN ENTRY is the act a press on that category's bar makes (`VizBar` · `emit`): the value the group
   // names (`slotPress`, the one owner; a group standing for `7` and `"7"` lands nothing and says why), read
   // against the view's own set on the colour field (`clickEmission`: the selected entry clears it)
