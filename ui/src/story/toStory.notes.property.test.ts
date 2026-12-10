@@ -4,10 +4,16 @@
  *
  * Each case is a main path of selects, bookmarks, note writes and note slots
  * taken away, with a side path forking off it. Bookmarks name positions on
- * either path, and some are let go after they were named. Note refs cite a
- * commit on the main path, one on the side path, one the log does not hold, a
+ * either path (sometimes the position the last one named), and some are let go
+ * after they were named. Note refs cite a commit on the main path, the act of
+ * naming a bookmark, one on the side path, one the log does not hold, a
  * bookmark on the main path, one on the side path, one let go, a saved
  * selection held, one gone, or nothing.
+ *
+ * The oracle's rule, from the story's README: a note is told where its links
+ * point, the latest of them — a bookmark it names, or whose naming act it cites,
+ * is that bookmark's beat; any other commit is its position — else where the
+ * note was last written, a slot taken away included.
  *
  * The oracle below is written apart from `toStory`: it walks the main path
  * once, keeping each note's slots by hand, and then says for every note still
@@ -55,6 +61,7 @@ function makeCase(seed: number): Case {
   const side: string[] = [];
   const held: BookmarkView[] = [];
   const named: { id: string; at: string }[] = []; // every bookmark ever named, held or let go
+  const namingActs: string[] = []; // the commits that named them
   let bookmarkNo = 0;
   const raw = (id: string, parent: string | null, viewId: string, field: string, value: unknown): Raw =>
     ({ id, parent, viewId, kind: 'point', field, value, cause: { requestedBy: 'user', intent: `act ${id}` } }) as Raw;
@@ -68,6 +75,7 @@ function makeCase(seed: number): Case {
     if (choice === 4) return { span, bookmark: 'gone' };
     if (choice === 5) return { span, saved: 'p1' };
     if (choice === 6) return { span, saved: 'p9' };
+    if (choice === 7 && namingActs.length > 0 && r() < 0.5) return { span, commit: pick(namingActs) }; // the act of naming a bookmark
     return { span, commit: main.length > 0 ? main[main.length - 1]! : 'zz' };
   };
   const length = 3 + Math.floor(r() * 22);
@@ -77,10 +85,12 @@ function makeCase(seed: number): Case {
     const parent = i === 0 ? null : `m${i - 1}`;
     const roll = r();
     if (i > 0 && roll < 0.15) {
-      const target = r() < 0.75 || side.length === 0 ? pick(main) : pick(side);
+      // sometimes a second bookmark names the moment the last one named
+      const target = named.length > 0 && r() < 0.2 ? named[named.length - 1]!.at : r() < 0.75 || side.length === 0 ? pick(main) : pick(side);
       const bookmark = `bk${bookmarkNo}`;
       records.push(raw(id, parent, `bookmark:${bookmarkNo}`, '__bookmark__', bookmark));
       named.push({ id: bookmark, at: target });
+      namingActs.push(id);
       if (r() < 0.8) held.push({ id: bookmark, label: bookmark, commitId: id, at: target, ts: i, by: 'user', madeAt: '2026-01-01T00:00:00.000Z' });
       bookmarkNo += 1;
     } else if (roll < 0.5) {
@@ -118,19 +128,20 @@ function makeCase(seed: number): Case {
 
 interface Expected {
   readonly id: string;
-  /** Index on the main path of the moment it is told at. */
-  readonly moment: number;
+  /** The beat that tells it. */
+  readonly beat: BeatId;
   readonly refs: readonly Ref[];
 }
 
 /** Which beat tells a position: the held bookmark (first by when it was named) whose position it is, else the notes' own. */
 type BeatId = { readonly bookmarkCommit: string } | { readonly notesAt: string };
 
-function oracle(c: Case): { readonly notes: readonly Expected[]; readonly beatFor: (index: number) => BeatId; readonly landingOf: (ref: Ref) => { readonly section: BeatId | null } | { readonly reason: string } } {
+function oracle(c: Case): { readonly notes: readonly Expected[]; readonly landingOf: (ref: Ref) => { readonly section: BeatId | null } | { readonly reason: string } } {
   const index = new Map(c.main.map((id, i) => [id, i]));
   const byId = new Map(c.raw.records.map((x) => [x.id, x]));
-  // the notes, slot by slot, walking the main path once
+  // the notes, slot by slot, walking the main path once; a slot taken away is a write too
   const slots = new Map<string, Map<string, { at: number; refs: readonly Ref[] }>>();
+  const lastWrite = new Map<string, number>();
   const firstSeen: string[] = [];
   c.main.forEach((id, i) => {
     const x = byId.get(id)!;
@@ -141,30 +152,43 @@ function oracle(c: Case): { readonly notes: readonly Expected[]; readonly beatFo
     if (x.value === null) mine.delete(x.field);
     else mine.set(x.field, { at: i, refs: ((x.value as { refs?: Ref[] }).refs ?? []) });
     slots.set(note, mine);
+    lastWrite.set(note, i);
   });
   const heldOnMain = c.held.filter((b) => index.has(b.at as string)).sort((a, b) => index.get(a.at as string)! - index.get(b.at as string)! || a.ts - b.ts);
-  const positionOfBookmark = (ref: string): number | undefined => {
-    const b = c.held.find((x) => x.id === ref);
-    return b === undefined ? undefined : index.get(b.at as string);
+  const beatAt = (p: number): BeatId => {
+    const bookmark = heldOnMain.find((b) => index.get(b.at as string) === p);
+    return bookmark !== undefined ? { bookmarkCommit: bookmark.commitId as string } : { notesAt: c.main[p]! };
+  };
+  // a place on the spine, ordered by its position, then by the bookmark's order among those held on the main path
+  type Place = { readonly p: number; readonly order: number; readonly beat: BeatId };
+  const ofHeld = (b: BookmarkView): Place => ({ p: index.get(b.at as string)!, order: heldOnMain.indexOf(b), beat: { bookmarkCommit: b.commitId as string } });
+  const atPosition = (p: number): Place => {
+    const first = heldOnMain.find((b) => index.get(b.at as string) === p);
+    return first !== undefined ? ofHeld(first) : { p, order: -1, beat: { notesAt: c.main[p]! } };
+  };
+  // where ONE ref points: a held bookmark on the main path it names, or whose naming act it cites, is that bookmark's
+  // beat; any other commit on the main path is its position; anything else points nowhere on this path
+  const pointsAt = (ref: Ref): Place | undefined => {
+    if (ref.bookmark !== undefined) {
+      const b = heldOnMain.find((x) => x.id === ref.bookmark);
+      return b === undefined ? undefined : ofHeld(b);
+    }
+    if (ref.commit === undefined) return undefined;
+    const namedBy = heldOnMain.find((x) => x.commitId === ref.commit);
+    if (namedBy !== undefined) return ofHeld(namedBy);
+    const p = index.get(ref.commit);
+    return p === undefined ? undefined : atPosition(p);
   };
   const notes: Expected[] = [];
   for (const id of firstSeen) {
     const mine = slots.get(id)!;
     if (mine.size === 0) continue;
     const refs = [...mine.values()].flatMap((s) => s.refs);
-    let cited = -1;
-    for (const ref of refs) {
-      const at = ref.commit !== undefined ? index.get(ref.commit) : ref.bookmark !== undefined ? positionOfBookmark(ref.bookmark) : undefined;
-      if (at !== undefined) cited = Math.max(cited, at);
-    }
-    notes.push({ id, moment: cited >= 0 ? cited : Math.max(...[...mine.values()].map((s) => s.at)), refs });
+    const places = refs.flatMap((ref) => pointsAt(ref) ?? []).sort((a, b) => b.p - a.p || b.order - a.order);
+    notes.push({ id, beat: (places[0] ?? atPosition(lastWrite.get(id)!)).beat, refs });
   }
-  const beats = [...new Set([...heldOnMain.map((b) => index.get(b.at as string)!), ...notes.map((n) => n.moment)])].sort((a, b) => a - b);
-  const beatAt = (p: number): BeatId => {
-    const bookmark = heldOnMain.find((b) => index.get(b.at as string) === p);
-    return bookmark !== undefined ? { bookmarkCommit: bookmark.commitId as string } : { notesAt: c.main[p]! };
-  };
-  const beatFor = (p: number): BeatId => beatAt(p);
+  const ownBeats = notes.flatMap((n) => ('notesAt' in n.beat ? [index.get(n.beat.notesAt)!] : []));
+  const beats = [...new Set([...heldOnMain.map((b) => index.get(b.at as string)!), ...ownBeats])].sort((a, b) => a - b);
   const landingOf = (ref: Ref): { readonly section: BeatId | null } | { readonly reason: string } => {
     if (ref.saved !== undefined) return ref.saved === 'p1' ? { section: null } : { reason: 'not-held' };
     if (ref.bookmark !== undefined) {
@@ -180,7 +204,7 @@ function oracle(c: Case): { readonly notes: readonly Expected[]; readonly beatFo
     const told = beats.find((b) => b >= p);
     return told === undefined ? { reason: 'untold' } : { section: beatAt(told) };
   };
-  return { notes, beatFor, landingOf };
+  return { notes, landingOf };
 }
 
 function sectionOf(post: StoryPost, beat: BeatId): StoryBookmark {
@@ -194,13 +218,13 @@ describe('toStory — where each note is told, against an oracle written apart',
     it(`seed ${seed}`, () => {
       const c = makeCase(seed);
       const post = toStory(mapPollState(c.raw));
-      const { notes, beatFor, landingOf } = oracle(c);
+      const { notes, landingOf } = oracle(c);
       // every note standing at the tip is told exactly once, and nothing else is
       const told = post.bookmarks.flatMap((b) => (b.notes ?? []).map((n) => n.id));
       expect([...told].sort()).toEqual(notes.map((n) => n.id).sort());
       expect(post.meta.noteCount).toBe(notes.length > 0 ? notes.length : undefined);
       for (const n of notes) {
-        const beat = sectionOf(post, beatFor(n.moment));
+        const beat = sectionOf(post, n.beat);
         expect(beat.notes!.map((x) => x.id), `note ${n.id}`).toContain(n.id);
         const storyNote = beat.notes!.find((x) => x.id === n.id)!;
         // every ref lands where the oracle says, or is dropped with its reason

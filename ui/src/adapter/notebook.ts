@@ -35,7 +35,10 @@ export type FoldedCommit = Pick<CommitView, 'id' | 'parent' | 'viewId' | 'kind' 
 export interface LineageNote {
   readonly id: string;
   readonly words: readonly NoteWordsView[];
-  /** The later of its slots' commits on the lineage. */
+  /**
+   * The last commit on the lineage that wrote one of its slots — a slot taken
+   * away (`null`) included, because that changed what the note says.
+   */
   readonly at: string;
 }
 
@@ -65,11 +68,14 @@ export function notesAt(records: readonly FoldedCommit[], tip: string | null): r
   // the fold reads id, parent, viewId, kind, field, value, fields and clears — all here; the rest of a stored record it never touches
   const fold = foldStateAt(records as unknown as readonly CommitRecord[], tip);
   const lineage = pathToRoot(records, tip);
-  const position = new Map(lineage.map((c, i) => [c.id, i] as const));
-  // each note's place in the list: the first commit on the lineage that wrote it, whatever was written after
+  // each note's place in the list: the first commit on the lineage that wrote it, whatever was written after;
+  // and the last commit that wrote one of its slots, a slot taken away included
   const first = new Map<string, number>();
+  const last = new Map<string, string>();
   lineage.forEach((c, i) => {
-    if (c.viewId.startsWith(NOTE_LANE) && !first.has(c.viewId)) first.set(c.viewId, i);
+    if (!c.viewId.startsWith(NOTE_LANE)) return;
+    if (!first.has(c.viewId)) first.set(c.viewId, i);
+    if ((NOTE_SLOTS as readonly string[]).includes(c.field)) last.set(c.viewId, c.id);
   });
   const slots = new Map<string, Map<string, NoteWordsView>>();
   for (const entry of fold.values()) {
@@ -84,15 +90,69 @@ export function notesAt(records: readonly FoldedCommit[], tip: string | null): r
   const order = (id: string): number => first.get(NOTE_LANE + id)!;
   return [...slots].sort(([a], [b]) => order(a) - order(b)).map(([id, note]) => {
     const words = NOTE_SLOTS.flatMap((slot) => (note.has(slot) ? [note.get(slot)!] : []));
-    const at = words.reduce((last, w) => (position.get(w.commitId)! > position.get(last)! ? w.commitId : last), words[0]!.commitId);
-    return { id, words, at };
+    return { id, words, at: last.get(NOTE_LANE + id)! };
   });
 }
 
 /** The notebook: every note on the head's lineage, each marked when the step in view (the cursor) does not hold the words listed. */
 export function notebookOf(records: readonly FoldedCommit[], head: string | null, cursor: string | null): readonly NotebookNote[] {
-  const notes = notesAt(records, head);
+  return marked(notesAt(records, head), records, cursor);
+}
+
+function marked(notes: readonly LineageNote[], records: readonly FoldedCommit[], cursor: string | null): readonly NotebookNote[] {
   if (notes.length === 0) return [];
   const inView = new Set(pathToRoot(records, cursor).map((c) => c.id));
   return notes.map((n) => ({ ...n, afterCursor: !inView.has(n.at) }));
+}
+
+/** A notebook reader: `notebookOf`'s answer for a log, a head and a cursor. */
+export type NotebookReader = (records: readonly FoldedCommit[], head: string | null, cursor: string | null) => readonly NotebookNote[];
+
+/**
+ * THE NOTEBOOK, REMEMBERED — `notebookOf` for ONE source's state builds, folded
+ * again only when what it reads changed.
+ *
+ * A view builds its state on every poll and every act, and the whole log rides
+ * each build; the notes change far less often. What the answer reads: the
+ * lineage (every commit's `id` and `parent`), which commits are a note's
+ * (`viewId`), and a note commit's slot, kind and record — the fold keys a note's
+ * words by its own lane alone — then the head, and the cursor for `afterCursor`.
+ * When those are equal the fold is not run: same head and cursor answer the
+ * same array; another cursor only re-marks the notes. A comparison is one pass
+ * over the log's ids with no fold, and a note record is compared as JSON (a
+ * record is plain data).
+ */
+export function rememberedNotebook(fold: (records: readonly FoldedCommit[], tip: string | null) => readonly LineageNote[] = notesAt): NotebookReader {
+  let seen: { readonly records: readonly FoldedCommit[]; readonly notes: readonly string[]; readonly head: string | null } | undefined;
+  let told: readonly LineageNote[] = [];
+  let markedAt: { readonly cursor: string | null } | undefined;
+  let book: readonly NotebookNote[] = [];
+  return (records, head, cursor) => {
+    const notes = noteRecords(records);
+    if (seen === undefined || seen.head !== head || !sameLog(seen, records, notes)) {
+      told = fold(records, head);
+      markedAt = undefined;
+    }
+    seen = { records, notes, head };
+    if (markedAt === undefined || markedAt.cursor !== cursor) {
+      book = marked(told, records, cursor);
+      markedAt = { cursor };
+    }
+    return book;
+  };
+}
+
+/** A note commit's slot, kind and record, as JSON — what the fold reads of it — in log order. */
+function noteRecords(records: readonly FoldedCommit[]): string[] {
+  return records.flatMap((c) => (c.viewId.startsWith(NOTE_LANE) ? [JSON.stringify([c.field, c.kind, c.value ?? null, c.fields ?? null])] : []));
+}
+
+function sameLog(seen: { readonly records: readonly FoldedCommit[]; readonly notes: readonly string[] }, records: readonly FoldedCommit[], notes: readonly string[]): boolean {
+  if (seen.records.length !== records.length || seen.notes.length !== notes.length) return false;
+  for (let i = 0; i < records.length; i++) {
+    const a = seen.records[i]!;
+    const b = records[i]!;
+    if (a.id !== b.id || a.parent !== b.parent || a.viewId !== b.viewId) return false;
+  }
+  return notes.every((n, i) => n === seen.notes[i]);
 }

@@ -8,11 +8,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mapPollState } from '../adapter/sessionView.js';
 import { toStory } from './index.js';
 import { CASES } from './withoutNotes.fixture.js';
 
-const BEFORE = JSON.parse(readFileSync(new URL('./storyWithoutNotes.fixture.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const BEFORE = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'storyWithoutNotes.fixture.json'), 'utf8')) as Record<string, unknown>;
 
 describe('toStory — with no notes told, the 5.5.0 post byte for byte', () => {
   it('pins every case it was written with', () => {

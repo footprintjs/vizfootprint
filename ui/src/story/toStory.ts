@@ -43,12 +43,12 @@
 import { BOOKMARK_VIEW_PREFIX, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { DASHBOARD_PROSE_ID, PROSE_SLOTS } from 'vizfootprint/prose';
 import type { ProseSlot } from 'vizfootprint/prose';
-import type { BookmarkView, CommitView, ProseRefView, SessionViewState } from '../adapter/types.js';
+import type { BookmarkView, CommitView, NoteWordsView, ProseRefView, SessionViewState } from '../adapter/types.js';
 import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
-import { noteAuthorName, noteByline, type NoteAuthor } from '../notes/byline.js';
-import { bookmarkByRef, bookmarkRefTarget, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
+import { noteAuthorName, noteByline, sameAuthor, slotsByline, type NoteAuthor } from '../notes/byline.js';
+import { bookmarkByRef, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
 
 /** The dashboard's words at one bookmark — the slots a `describe` on `'dashboard'` may set, as plain text. */
 export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;
@@ -112,7 +112,12 @@ export interface StoryNote {
   readonly words: StoryWords;
   /** Who wrote the words (the caption's author, else the title's): a person, or the analyst with the model the record names. */
   readonly author: NoteAuthor;
-  /** That author in words — the line the body prints under the note (`noteByline`). */
+  /** Who wrote the title, present only when it is not `author`: the byline then says each. */
+  readonly titleAuthor?: NoteAuthor;
+  /**
+   * The authors in words — the line the body prints under the note: `noteByline(author)`, or, when the title has
+   * another author, each said (`title by Ada; words by the analyst (model m-7)`).
+   */
   readonly byline: string;
   /** The commit that wrote the words told. */
   readonly written: string;
@@ -292,7 +297,7 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   const lineage = pathToRoot(state.commits, tip); // root-first
   const position = new Map(lineage.map((c, i) => [c.id, i] as const));
   const bookmarks = tip === null ? [] : orderedBookmarks(state.bookmarks, state.commits, tip);
-  const told = options.notes === false ? [] : notesAt(state.commits, tip);
+  const told = options.notes === false ? [] : notesAt(state.commits, tip).flatMap(tellable);
   const beats = beatsOf(bookmarks, told, position, state.bookmarks);
   const declared = options.declared ?? {};
   const drafts: StoryBookmark[] = [];
@@ -375,38 +380,66 @@ interface Beat {
 
 /**
  * THE BEATS, in lineage order. Every bookmark is a beat, as before. A note is
- * told at the LAST moment on the lineage its refs cite — a cited commit, or the
- * position a cited bookmark names — because by then the record holds everything
- * its words rest on; a note that cites no moment on this lineage (no ref, or
- * refs off it, or only saved selections, which stand at no moment) is told at
- * the moment it was written. A note at a bookmark's moment joins the first
- * bookmark's beat there; the notes at any other moment make one beat of their own.
+ * told where its links point, at the LAST of them on the lineage, because by
+ * then the record holds everything its words rest on:
+ *  - a cited bookmark told here is that bookmark's beat;
+ *  - a cited commit that is the ACT of naming a bookmark told here belongs to
+ *    that bookmark's beat, as its link does (`spot`);
+ *  - any other cited commit on the lineage is its moment: the first bookmark's
+ *    beat at that moment, else the notes' own beat there.
+ * The last is the latest by position on the lineage, and at one position by the
+ * order of the bookmarks there. A note that cites no moment on this lineage (no
+ * ref, refs off it, or only saved selections, which stand at no moment) is told
+ * at the moment it was last written. The notes at a moment no bookmark names
+ * make one beat of their own.
  */
 function beatsOf(bookmarks: readonly BookmarkView[], notes: readonly LineageNote[], position: ReadonlyMap<string, number>, held: readonly BookmarkView[]): readonly Beat[] {
   const beats: Beat[] = bookmarks.map((bookmark) => ({ at: position.get(bookmarkTarget(bookmark) as string)!, bookmark, notes: [] }));
+  const ofBookmark = new Map(beats.map((beat) => [beat.bookmark!, beat] as const));
+  const naming = new Map(beats.flatMap((beat) => (beat.bookmark!.commitId === null ? [] : [[beat.bookmark!.commitId, beat] as const])));
+  /** Where a position is told: the first bookmark's beat there, else (undefined) a notes' own beat. */
+  const at = (p: number): Beat | number => beats.find((b) => b.bookmark !== undefined && b.at === p) ?? p;
+  /** A place's order: its position, then the bookmark's order there (a notes' own beat is alone at its position). */
+  const rank = (place: Beat | number): readonly [number, number] => (typeof place === 'number' ? [place, -1] : [place.at, beats.indexOf(place)]);
+  const later = (a: Beat | number, b: Beat | number): boolean => rank(a)[0] > rank(b)[0] || (rank(a)[0] === rank(b)[0] && rank(a)[1] > rank(b)[1]);
   for (const note of notes) {
-    const at = momentOf(note, position, held);
-    let beat = beats.find((b) => b.at === at); // a bookmark's beat first: the notes' own beats are pushed after them
+    let place: Beat | number | undefined;
+    for (const words of note.words) {
+      for (const ref of words.refs ?? []) {
+        const cited = placeOf(ref, { position, held, ofBookmark, naming, at });
+        if (cited !== undefined && (place === undefined || later(cited, place))) place = cited;
+      }
+    }
+    place ??= at(position.get(note.at)!);
+    let beat = typeof place === 'number' ? beats.find((b) => b.bookmark === undefined && b.at === place) : place;
     if (beat === undefined) {
-      beat = { at, notes: [] };
+      beat = { at: place as number, notes: [] };
       beats.push(beat);
     }
     beat.notes.push(note);
   }
-  return beats.sort((a, b) => a.at - b.at); // stable: bookmarks at one position keep their order
+  return beats.sort((a, b) => a.at - b.at); // stable: bookmarks at one position keep their order, ahead of the notes' own beats
 }
 
-/** Where on the lineage a note is told: the last moment its refs cite there, else the moment it was written. */
-function momentOf(note: LineageNote, position: ReadonlyMap<string, number>, held: readonly BookmarkView[]): number {
-  let cited = -1;
-  for (const words of note.words) {
-    for (const ref of words.refs ?? []) {
-      const target = ref.commit ?? (ref.bookmark !== undefined ? bookmarkRefTarget(held, ref.bookmark) : null); // the one resolver every bookmark anchor uses
-      const at = target === null ? undefined : position.get(target);
-      if (at !== undefined && at > cited) cited = at;
-    }
+interface Places {
+  readonly position: ReadonlyMap<string, number>;
+  readonly held: readonly BookmarkView[];
+  readonly ofBookmark: ReadonlyMap<BookmarkView, Beat>;
+  readonly naming: ReadonlyMap<string, Beat>;
+  readonly at: (p: number) => Beat | number;
+}
+
+/** Where ONE ref points on the spine: a bookmark's beat, a position, or nowhere on this lineage. */
+function placeOf(ref: ProseRefView, places: Places): Beat | number | undefined {
+  if (ref.commit !== undefined) {
+    const named = places.naming.get(ref.commit); // the act of naming a bookmark belongs to that bookmark's beat
+    if (named !== undefined) return named;
+    const p = places.position.get(ref.commit);
+    return p === undefined ? undefined : places.at(p);
   }
-  return cited >= 0 ? cited : position.get(note.at)!;
+  if (ref.bookmark === undefined) return undefined; // a saved picture stands at no moment
+  const found = bookmarkByRef(places.held, ref.bookmark); // the ONE ref→record lookup, as `land` uses
+  return found === undefined ? undefined : places.ofBookmark.get(found);
 }
 
 /**
@@ -418,10 +451,19 @@ function notesHeading(notes: readonly LineageNote[]): string {
   if (titles.length > 0) return titles.join(' · ');
   const authors = notes.map(authorOf);
   if (authors.length === 1) return `A note by ${noteAuthorName(authors[0]!)}`;
-  // a person who gave no name is not known to be the same person twice: two such notes are by people who gave no name
-  const unnamed = authors.filter((a) => a.kind === 'human' && a.by === undefined).length;
-  const names = [...new Set(authors.map((a) => (unnamed > 1 && a.kind === 'human' && a.by === undefined ? 'people who gave no name' : noteAuthorName(a))))];
-  return `Notes by ${names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`}`;
+  // a person who gave no name is not known to be one person, nor two: several such notes are counted by nobody
+  const nameless = (a: NoteAuthor): boolean => a.kind === 'human' && a.by === undefined;
+  const unnamed = authors.filter(nameless).length > 1;
+  const names = [...new Set(authors.filter((a) => !(unnamed && nameless(a))).map(noteAuthorName))];
+  if (names.length === 0) return 'Notes whose authors gave no name';
+  const by = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+  return unnamed ? `Notes by ${by}, and others whose authors gave no name` : `Notes by ${by}`;
+}
+
+/** A note as the story can tell it: a blank title is no title, and a note with no words left is not told. */
+function tellable(note: LineageNote): LineageNote[] {
+  const words = note.words.filter((w) => !(w.slot === 'title' && w.text.trim() === ''));
+  return words.length === 0 ? [] : [words.length === note.words.length ? note : { ...note, words }];
 }
 
 /** One note as the story tells it: its words, its author in words, and its refs landed on the spine by the one rule. */
@@ -433,12 +475,28 @@ function storyNote(note: LineageNote, spine: Spine): StoryNote {
     if (w.refs !== undefined) refs[w.slot] = w.refs;
   }
   const author = authorOf(note);
-  return { id: note.id, words, author, byline: noteByline(author), written: note.at, ...landAll(refs, NOTE_SLOTS, spine) };
+  // a title someone else wrote is credited to them: each slot's author said, never the words' author for both
+  const title = note.words.find((w) => w.slot === 'title');
+  const titleAuthor = title === undefined || words.caption === undefined ? undefined : authorFields(title.author);
+  const split = titleAuthor !== undefined && !sameAuthor(titleAuthor, author);
+  return {
+    id: note.id,
+    words,
+    author,
+    ...(split ? { titleAuthor } : {}),
+    byline: split ? slotsByline(titleAuthor, author) : noteByline(author),
+    written: note.at,
+    ...landAll(refs, NOTE_SLOTS, spine),
+  };
 }
 
 /** Who wrote a note: the caption's author, else the first slot's — the record's own fields, nothing added. */
 function authorOf(note: LineageNote): NoteAuthor {
-  const by = (note.words.find((w) => w.slot === 'caption') ?? note.words[0]!).author;
+  return authorFields((note.words.find((w) => w.slot === 'caption') ?? note.words[0]!).author);
+}
+
+/** The author fields a byline reads, nothing added. */
+function authorFields(by: NoteWordsView['author']): NoteAuthor {
   return { kind: by.kind, ...(by.by !== undefined ? { by: by.by } : {}), ...(by.model !== undefined ? { model: by.model } : {}) };
 }
 
@@ -582,7 +640,11 @@ function sectionMd(bookmark: StoryBookmark, withWords: boolean, withNotes: boole
   return lines.join('\n');
 }
 
-/** One note as a Markdown quote: its title in bold, its words (Markdown, as a caption's are), and its byline — every line quoted, so nothing in it leaves the quote. */
+/**
+ * One note as a Markdown quote: its title in bold, its words (Markdown, as a caption's are), and its byline — every
+ * line quoted, so nothing in it leaves the quote. A line ends wherever the renderer ends one: CommonMark's line
+ * endings are LF, CR and CRLF (markdown-it's `normalize`), so a lone CR is a line break here too.
+ */
 function noteMd(note: StoryNote): string[] {
   const body: string[] = [];
   if (note.words.title !== undefined) body.push(`**${note.words.title}**`, '');
@@ -590,9 +652,12 @@ function noteMd(note: StoryNote): string[] {
   body.push(`— ${note.byline}`);
   return body
     .join('\n')
-    .split('\n')
+    .split(LINE_ENDING)
     .map((line) => (line.length === 0 ? '>' : `> ${noMarkers(line)}`));
 }
+
+/** Every line ending CommonMark accepts (markdown-it normalizes exactly these to LF before it parses). */
+const LINE_ENDING = /\r\n?|\n/;
 
 /** storydeck splits the body on `<!--section:key-->` BEFORE rendering — words that carry the opener are kept as words. */
 function noMarkers(text: string): string {

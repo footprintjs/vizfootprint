@@ -3,7 +3,7 @@
  * the same words, and a byline never invents a name the record does not hold.
  */
 import { describe, expect, it } from 'vitest';
-import { analystTag, modelTag, noteAuthorName, noteByline } from './index.js';
+import { analystTag, modelTag, noteAuthorName, noteByline, sameAuthor, slotsByline } from './index.js';
 import type { NoteAuthor } from './index.js';
 
 describe('noteByline', () => {
@@ -43,5 +43,12 @@ describe('noteAuthorName', () => {
     [{ kind: 'derived' }, 'the library'],
   ])('%o → %s', (author, name) => {
     expect(noteAuthorName(author)).toBe(name);
+  });
+});
+
+describe('slotsByline and sameAuthor', () => {
+  it('a note whose title and words have different authors says each; authors are the same by kind, name and model', () => {
+    expect(slotsByline({ kind: 'human', by: 'Ada' }, { kind: 'agent', model: 'm-1' })).toBe('title by Ada; words by the analyst (model m-1)');
+    expect([sameAuthor({ kind: 'human', by: 'A' }, { kind: 'human', by: 'A' }), sameAuthor({ kind: 'human', by: 'A' }, { kind: 'human' }), sameAuthor({ kind: 'agent', model: 'x' }, { kind: 'agent', model: 'y' }), sameAuthor({ kind: 'agent' }, { kind: 'humanEdited' })]).toEqual([true, false, false, false]);
   });
 });

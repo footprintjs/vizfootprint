@@ -56,3 +56,17 @@ export function noteAuthorName(author: NoteAuthor): string {
   const named = author.model === undefined ? who : `${who} (model ${author.model})`;
   return author.kind === 'humanEdited' ? `${named}, edited${author.by === undefined ? '' : ` by ${author.by}`}` : named;
 }
+
+/** Whether two authors are the same as a byline says them: the same kind, name and model. */
+export function sameAuthor(a: NoteAuthor, b: NoteAuthor): boolean {
+  return a.kind === b.kind && a.by === b.by && a.model === b.model;
+}
+
+/**
+ * The byline of a note whose title and words have different authors: each
+ * said, so neither is credited with the other's words —
+ * `title by Ada; words by the analyst (model m-1)`.
+ */
+export function slotsByline(title: NoteAuthor, words: NoteAuthor): string {
+  return `title by ${noteAuthorName(title)}; words by ${noteAuthorName(words)}`;
+}

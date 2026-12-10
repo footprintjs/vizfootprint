@@ -157,14 +157,14 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(together.sections).toEqual([{ key: 'note-1-second', label: 'Notes', heading: 'Second', slides: ['note-1-second'] }]);
     expect(together.bookmarks[0]!.notes!.map((n) => n.id)).toEqual(['a', 'b']);
     const untitled = toStory(mapPollState(logOf(shared.records.slice(0, 3))));
-    // two people who gave no name are not known to be one person
-    expect(untitled.sections[0]).toMatchObject({ label: 'Notes', heading: 'Notes by people who gave no name' });
+    // authors who gave no name are not known to be one person, nor two
+    expect(untitled.sections[0]).toMatchObject({ label: 'Notes', heading: 'Notes whose authors gave no name' });
 
     const twice = logOf(
       [rec('1', null, 'bar', 'category', 'A', 'pick a'), rec('2', '1', 'bookmark:0', '__bookmark__', 'First'), rec('3', '2', 'bookmark:1', '__bookmark__', 'Second'), noteRec('4', '3', 'a', 'caption', { text: 'at one', author: { kind: 'human' }, refs: [{ span: [0, 2], commit: '1' }] })],
       [
         { id: 'b1', label: 'First', commitId: '2', at: '1', ts: 2, by: 'user', madeAt: '2026-01-01T00:00:00.000Z' },
-        { id: 'b2', label: 'Second', commitId: '3', at: '1', ts: 3, by: 'user', madeAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'b2', label: 'Second', commitId: '3', at: '1', ts: 3, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' },
       ],
     );
     const joined = toStory(mapPollState(twice));
@@ -177,6 +177,70 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(titled.bodyMd).toContain('> **Just a title**\n>\n> — by the analyst\n');
     const symbols = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'a', 'title', { text: '★★', author: { kind: 'human' } })])));
     expect(symbols.sections[0]).toMatchObject({ key: 'note-1-untitled', heading: '★★' }); // a title with nothing a key can spell keys as untitled
+  });
+
+  it('a note is told where its links point: the act of naming a bookmark belongs to that bookmark’s beat', () => {
+    const records = [
+      rec('1', null, 'bar', 'category', 'A', 'pick a'),
+      rec('2', '1', 'bar', 'category', 'B', 'pick b'),
+      rec('3', '2', 'bookmark:0', '__bookmark__', 'Start'),
+      rec('4', '3', 'bar', 'category', 'C', 'pick c'),
+      noteRec('5', '4', 'n', 'caption', { text: 'named', author: { kind: 'human' }, refs: [{ span: [0, 5], commit: '3' }] }),
+    ];
+    const b1 = { id: 'b1', label: 'Start', commitId: '3', at: '2', ts: 3, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' };
+    const told = toStory(mapPollState(logOf(records, [b1])));
+    expect(told.bookmarks.map((b) => [b.key, b.notes?.map((n) => n.id)])).toEqual([['bookmark-1-start', ['n']]]);
+    expect(told.bookmarks[0]!.notes![0]!.refs![0]!.at).toEqual({ section: 'bookmark-1-start' }); // its link lands there too
+    // two bookmarks at one moment: a note that names the second is told in the second's beat
+    const b2 = { id: 'b2', label: 'Again', commitId: '4', at: '2', ts: 4, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' };
+    const second = [...records.slice(0, 3), rec('4', '3', 'bookmark:1', '__bookmark__', 'Again'), noteRec('5', '4', 'n', 'caption', { text: 'again', author: { kind: 'human' }, refs: [{ span: [0, 5], bookmark: 'b2' }] })];
+    expect(toStory(mapPollState(logOf(second, [b1, b2]))).bookmarks.map((b) => [b.label, b.notes?.map((n) => n.id)])).toEqual([['Start', undefined], ['Again', ['n']]]);
+  });
+
+  it('a slot taken away moves where an uncited note is told, and the commit that wrote it', () => {
+    const told = toStory(
+      mapPollState(
+        logOf([
+          rec('1', null, 'bar', 'category', 'A', 'pick a'),
+          noteRec('2', '1', 'n', 'title', { text: 'T', author: { kind: 'human' } }),
+          noteRec('3', '2', 'n', 'caption', { text: 'words', author: { kind: 'human' } }),
+          rec('4', '3', 'bar', 'category', 'B', 'pick b'),
+          noteRec('5', '4', 'n', 'title', null),
+        ]),
+      ),
+    );
+    expect(told.bookmarks.map((b) => [b.at, b.notes?.map((n) => [n.id, n.written, n.words])])).toEqual([['5', [['n', '5', { caption: 'words' }]]]]);
+  });
+
+  it('a title another author wrote is credited to them: the byline says each slot’s author', () => {
+    const split = toStory(
+      mapPollState(
+        logOf([
+          rec('1', null, 'bar', 'category', 'A', 'pick a'),
+          noteRec('2', '1', 'n', 'title', { text: 'T', author: { kind: 'human', by: 'A' } }),
+          noteRec('3', '2', 'n', 'caption', { text: 'words', author: { kind: 'agent', model: 'm' } }, 'agent'),
+        ]),
+      ),
+    ).bookmarks[0]!.notes![0]!;
+    expect([split.author, split.titleAuthor, split.byline]).toEqual([{ kind: 'agent', model: 'm' }, { kind: 'human', by: 'A' }, 'title by A; words by the analyst (model m)']);
+    // the same author for both: one byline, no `titleAuthor`
+    const same = toStory(
+      mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'n', 'title', { text: 'T', author: { kind: 'human', by: 'A' } }), noteRec('3', '2', 'n', 'caption', { text: 'words', author: { kind: 'human', by: 'A' } })])),
+    ).bookmarks[0]!.notes![0]!;
+    expect([same.byline, 'titleAuthor' in same]).toEqual(['by A', false]);
+  });
+
+  it('a blank title is no title: not a heading, not a line of the quote', () => {
+    const blank = (title: string) =>
+      toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'n', 'title', { text: title, author: { kind: 'human', by: 'Sam' } }), noteRec('3', '2', 'n', 'caption', { text: 'words', author: { kind: 'human', by: 'Sam' } })])));
+    for (const title of ['', '   ', '\n\t']) {
+      const post = blank(title);
+      expect([post.sections[0]!.heading, post.bookmarks[0]!.notes![0]!.words]).toEqual(['A note by Sam', { caption: 'words' }]);
+      expect(post.bodyMd).not.toContain('****');
+    }
+    // a note whose only words are a blank title has nothing to tell
+    const only = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'n', 'title', { text: ' ', author: { kind: 'human' } })])));
+    expect([only.sections.length, only.meta.noteCount]).toEqual([0, undefined]);
   });
 
   it('a beat whose notes have no title is headed by who wrote them, from the record’s author', () => {
@@ -200,7 +264,8 @@ describe('toStory — the notes are told beside the moment they describe', () =>
       [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'human', by: 'Sam' } }], 'Notes by Sam'],
       [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'agent', model: 'm-7' } }], 'Notes by Sam and the analyst (model m-7)'],
       [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'human' } }, { id: 'c', author: { kind: 'derived' } }], 'Notes by Sam, a person and the library'],
-      [[{ id: 'a', author: { kind: 'human' } }, { id: 'b', author: { kind: 'human', by: 'Ada' } }, { id: 'c', author: { kind: 'human' } }], 'Notes by people who gave no name and Ada'],
+      [[{ id: 'a', author: { kind: 'human' } }, { id: 'b', author: { kind: 'human', by: 'Ada' } }, { id: 'c', author: { kind: 'human' } }], 'Notes by Ada, and others whose authors gave no name'],
+      [[{ id: 'a', author: { kind: 'human' } }, { id: 'b', author: { kind: 'human' } }], 'Notes whose authors gave no name'],
     ];
     for (const [notes, heading] of cases) expect(at(...notes)).toEqual([heading]);
   });
@@ -216,8 +281,11 @@ describe('toStory — the notes are told beside the moment they describe', () =>
       ),
     );
     const quoted = hostile.bodyMd.split('\n').slice(hostile.bodyMd.split('\n').indexOf('> **Two'));
-    expect(quoted).toEqual(['> **Two', '> lines**', '>', '> line one', '> <\\!--section:forged-->', '> # a heading', '>', '> — by Eve', '> <\\!--section:also-->', '']);
+    expect(quoted).toEqual(['> **Two', '> lines**', '>', '> line one', '> <\\!--section:forged-->', '> # a heading', '>', '> — title by a person; words by Eve', '> <\\!--section:also-->', '']);
     expect(hostile.bodyMd.match(/^<!--section:/gm)).toHaveLength(1);
+    // every line ending CommonMark accepts ends a quoted line: a lone CR and CRLF too
+    const ends = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'a', 'caption', { text: 'ok\r# Forged heading\r\n- forged item', author: { kind: 'human', by: 'Eve\r# by' } })])));
+    expect(ends.bodyMd.split('\n').slice(ends.bodyMd.split('\n').indexOf('> ok'))).toEqual(['> ok', '> # Forged heading', '> - forged item', '>', '> — by Eve', '> # by', '']);
   });
 
   it('`notes: false` tells the bookmarks alone', () => {
