@@ -76,5 +76,5 @@ export * from './workbook/index.js';
 export * from './onScreen/index.js';
 
 // Standalone SVG of one mounted chart and the provenance carried inside that file.
-export { exportView, readViewExport } from './export/index.js';
-export type { ChartExportRecord, ChartExportView } from './export/index.js';
+export { bindChartExport, exportView, readViewExport } from './export/index.js';
+export type { ChartExportRecord, ChartProvenance, ChartExportFrame, ChartPaint, ChartExportOptions, ExportRenderer } from './export/index.js';

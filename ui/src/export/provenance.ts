@@ -1,8 +1,7 @@
 import type { Overview } from 'vizfootprint/session';
 
-/** The dedicated mount and the public snapshot the host used to paint it. */
-export interface ChartExportView {
-  readonly element: Element;
+/** Host-supplied provenance for the frame in this update. */
+export interface ChartProvenance {
   readonly viewId: string;
   readonly revision: string;
   readonly overview: Pick<Overview, 'views' | 'time' | 'sources' | 'resources'>;
@@ -11,6 +10,7 @@ export interface ChartExportView {
 }
 
 export interface ChartExportRecord {
+  readonly provenanceSource: 'host';
   readonly viewId: string;
   readonly revision: string;
   readonly commit: string | null;
@@ -20,18 +20,26 @@ export interface ChartExportRecord {
   readonly warnings: readonly string[];
 }
 
-function versions(readings: Readonly<Record<string, { readonly version: string }>>) {
-  return Object.fromEntries(Object.entries(readings).map(([name, reading]) => [name, reading.version]));
+// Copy primitive values at admission so later export cannot call back into a host object.
+function text(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Chart provenance requires text values.');
+  return value;
 }
 
-export function recordAtPaint(view: ChartExportView, notices: readonly string[]): ChartExportRecord {
-  const { overview, viewId, revision } = view;
-  if (!revision || !overview.views.some((entry) => entry.viewId === viewId)) {
+function versions(readings: Readonly<Record<string, { readonly version: string }>>) {
+  return Object.fromEntries(Object.entries(readings).map(([name, reading]) => [name, text(reading.version)]));
+}
+
+export function hostBasis(viewId: string, view: ChartProvenance): Omit<ChartExportRecord, 'exportedAt'> {
+  const { overview } = view;
+  const revision = text(view.revision);
+  if (view.viewId !== viewId || !revision || !overview.views.some((entry) => entry.viewId === viewId)) {
     throw new Error('Chart export requires a dashboard revision and a view in the painted overview.');
   }
-  const warnings = [...notices];
+  const warnings: string[] = [];
   for (const gap of overview.time.notJudged ?? []) warnings.push(`${gap.table}: not judged (${gap.reason})`);
-  return { viewId, revision, commit: overview.time.cursor,
+  const cursor = overview.time.cursor;
+  return { provenanceSource: 'host', viewId, revision, commit: cursor === null ? null : text(cursor),
     sources: versions(overview.sources), resources: versions(overview.resources ?? {}),
-    exportedAt: new Date().toISOString(), warnings: [...warnings, ...(view.warnings ?? [])] };
+    warnings: [...warnings, ...Array.from(view.warnings ?? [], text)] };
 }

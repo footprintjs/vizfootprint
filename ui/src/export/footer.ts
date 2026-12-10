@@ -4,11 +4,12 @@ import type { ChartExportRecord } from './provenance.js';
 /** The plot keeps its own viewport. The caption gets a single line, long warnings wrap below it. */
 export function appendFooter(root: Element, record: ChartExportRecord, width: number, height: number, caption: boolean) {
   const lines: string[] = [];
-  const description = `${record.viewId} · revision ${record.revision} · commit ${record.commit ?? 'root'} · ${record.exportedAt}`;
+  const description = `Host provenance · ${record.viewId} · revision ${record.revision} · commit ${record.commit ?? 'root'} · ${record.exportedAt}`;
   // Fixed-pitch text and textLength give each line a known advance even in a different viewer.
-  const columns = Math.max(1, Math.floor((width - 16) / 8));
+  const pageWidth = caption ? Math.max(width, 16 + 8 * 'Host provenance…'.length) : width;
+  const columns = Math.max(1, Math.floor((pageWidth - 16) / 8));
   if (caption) {
-    const brief = `Revision ${record.revision.slice(0, 12)} · commit ${record.commit?.slice(0, 12) ?? 'root'} · ${record.exportedAt.slice(0, 10)}`;
+    const brief = `Host provenance · revision ${record.revision.slice(0, 12)} · commit ${record.commit?.slice(0, 12) ?? 'root'} · ${record.exportedAt.slice(0, 10)}`;
     const letters = Array.from(brief);
     lines.push(letters.length <= columns ? brief : letters.slice(0, columns - 1).join('') + '…');
   }
@@ -37,7 +38,7 @@ export function appendFooter(root: Element, record: ChartExportRecord, width: nu
     root.append(text);
   }
   const pageHeight = height + lines.length * 17 + (lines.length ? 4 : 0);
-  root.setAttribute('width', String(width));
+  root.setAttribute('width', String(pageWidth));
   root.setAttribute('height', String(pageHeight));
-  root.setAttribute('viewBox', `0 0 ${width} ${pageHeight}`);
+  root.setAttribute('viewBox', `0 0 ${pageWidth} ${pageHeight}`);
 }

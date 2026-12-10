@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { beforeAll, afterEach, expect, it } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
-import { exportView, readViewExport, type ChartExportView } from '../index.js';
+import { readViewExport, type ChartProvenance } from '../index.js';
+import { captureDrawing } from './file.js';
+import { hostBasis } from './provenance.js';
 
-let basis: Omit<ChartExportView, 'element'>;
+let basis: ChartProvenance;
 beforeAll(async () => {
   const session = buildDashboard({ defaultTable: 'rows', actors: { chart: { actor: 'user' } },
     data: { rows: { rows: [{ value: 8 }] } } }).createSession();
@@ -17,7 +19,7 @@ function mount(inside: string, box = '0 0 320 200') {
   document.body.append(el);
   return el;
 }
-const save = (element: Element, caption = true) => exportView({ ...basis, element }, { format: 'svg', caption });
+const save = (element: Element, caption = true) => captureDrawing(element, hostBasis(basis.viewId, basis))(caption);
 const parse = (file: string) => new DOMParser().parseFromString(file, 'image/svg+xml');
 
 it('retains separate layer warnings, a partial hover, a historical count gap and versioned resource even with the caption off', () => {
@@ -26,8 +28,8 @@ it('retains separate layer warnings, a partial hover, a historical count gap and
   const overview = { ...basis.overview, time: { ...basis.overview.time, notJudged: [{ table: 'rows', reason: 'data-replaced' as const }] },
     resources: { map: { version: 'map-edition', format: 'bytes' as const, via: 'inline' as const, bytes: 9, retrievedAt: '', at: 'location never exported' } } };
   const warnings = ['East — 2 outside', 'West — 3 outside', 'rows: not judged (data-replaced)', 'Host warning <&>'];
-  const input = { ...basis, overview, element, warnings: [warnings[3]!] };
-  const file = exportView(input, { format: 'svg', caption: false });
+  const input = { ...basis, overview, warnings: [warnings[3]!] };
+  const file = captureDrawing(element, hostBasis(input.viewId, input))(false);
   const doc = parse(file);
   expect([...doc.documentElement.children].filter((n) => n.localName === 'text').map((n) => n.textContent)).toEqual(warnings);
   expect(doc.querySelector('circle title')?.textContent).toBe('one of two rows hovered');
@@ -35,7 +37,7 @@ it('retains separate layer warnings, a partial hover, a historical count gap and
   expect(record).toMatchObject({ commit: null, resources: { map: 'map-edition' }, warnings });
   expect(new Date(record.exportedAt).toISOString()).toBe(record.exportedAt);
   expect(file).not.toContain('location never exported');
-  expect(parse(exportView(input, { format: 'svg' })).querySelector('svg > text')?.textContent).toContain(basis.revision);
+  expect(parse(captureDrawing(element, hostBasis(input.viewId, input))(true)).querySelector('svg > text')?.textContent).toContain(basis.revision);
 });
 
 it('keeps a nonzero viewBox origin, a plot-local paint definition and the measured aspect ratio', () => {
@@ -83,23 +85,28 @@ it('refuses absent, detached and multiple plots; nested SVG belongs to its paren
   expect(() => save(element)).toThrow('one mounted SVG');
 });
 
-it('refuses an unknown view, missing revision, missing viewBox and unsupported format from a JavaScript caller', () => {
+it('refuses an unknown view, missing revision, and missing viewBox', () => {
   const element = mount('');
-  expect(() => exportView({ ...basis, element, viewId: 'absent' }, { format: 'svg' })).toThrow('painted overview');
-  expect(() => exportView({ ...basis, element, revision: '' }, { format: 'svg' })).toThrow('revision');
+  expect(() => hostBasis('absent', { ...basis, viewId: 'absent' })).toThrow('painted overview');
+  expect(() => hostBasis(basis.viewId, { ...basis, revision: '' })).toThrow('revision');
   element.querySelector('svg')!.removeAttribute('viewBox');
   expect(() => save(element)).toThrow('viewBox');
-  expect(() => Reflect.apply(exportView, null, [{ ...basis, element }, { format: 'png' }])).toThrow('supports SVG');
 });
 
 it('keeps the full caption in a single title on a wide chart and beside the shortened narrow caption', () => {
   for (const width of [960, 120]) {
     const el = mount('', `0 0 ${width} 80`);
     const root = parse(save(el)).documentElement;
-    expect(root.getAttribute('width')).toBe(String(width));
+    expect(root.getAttribute('width')).toBe(String(Math.max(width, 144)));
     const line = root.querySelector('text')!;
-    expect(line.firstChild?.textContent).toMatch(/^Revision/);
+    expect(line.firstChild?.textContent).toMatch(/^Host provenance/);
     expect(line.querySelector('title')?.textContent).toContain(basis.revision);
     expect(line.firstChild?.textContent?.endsWith('…')).toBe(width === 120);
   }
+});
+
+it('refuses a drawing marked as still in progress', () => {
+  const element = mount('<circle/>');
+  element.querySelector('svg')!.setAttribute('aria-busy', 'true');
+  expect(() => save(element)).toThrow('still drawing');
 });

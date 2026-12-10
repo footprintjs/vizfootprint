@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A host can export one mounted SVG chart with its painted marks, warning text and readable dashboard revision, cursor, source versions and export time. See [chart export](ui/src/export/README.md).
+- A host can bind a stock SVG renderer for export and save a completed paint with its marks and warnings. The file, default caption and reader identify the host as the source of its dashboard revision, cursor and versions. A newer update or disposal retires the paint handle. See [chart export](ui/src/export/README.md).
 
 ## 5.0.0 — 2026-12-10
 

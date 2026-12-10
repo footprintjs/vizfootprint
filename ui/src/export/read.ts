@@ -18,7 +18,7 @@ export function readViewExport(svg: string): ChartExportRecord {
   }
   if (records[0]!.getAttribute('data-version') !== '1') throw new Error('Unknown chart export record version.');
   const record = JSON.parse(records[0]!.textContent!) as Partial<ChartExportRecord> | null;
-  if (!record || typeof record.viewId !== 'string' || !record.viewId
+  if (!record || record.provenanceSource !== 'host' || typeof record.viewId !== 'string' || !record.viewId
     || typeof record.revision !== 'string' || !record.revision
     || !(typeof record.commit === 'string' || record.commit === null)
     || !versionMap(record.sources) || !versionMap(record.resources)

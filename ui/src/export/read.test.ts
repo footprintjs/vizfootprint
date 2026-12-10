@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { readViewExport } from '../index.js';
 
 const ns = 'http://www.w3.org/2000/svg';
-const record = { viewId: 'plot', revision: 'revision', commit: null, sources: {}, resources: {},
+const record = { provenanceSource: 'host', viewId: 'plot', revision: 'revision', commit: null, sources: {}, resources: {},
   exportedAt: '2026-04-01T12:00:00.000Z', warnings: [] };
 const entry = (data: unknown) => `<metadata data-format="vizfootprint/chart-export" data-version="1">${JSON.stringify(data)}</metadata>`;
 const svg = (inside: string) => `<svg xmlns="${ns}">${inside}</svg>`;
@@ -17,7 +17,7 @@ it.each([
   expect(() => readViewExport(file)).toThrow('one chart export record');
 });
 
-it.each([null, { ...record, viewId: 1 }, { ...record, viewId: '' }, { ...record, revision: 1 }, { ...record, revision: '' },
+it.each([null, { ...record, provenanceSource: 'session' }, { ...record, viewId: 1 }, { ...record, viewId: '' }, { ...record, revision: 1 }, { ...record, revision: '' },
   { ...record, commit: false }, { ...record, sources: { table: 3 } }, { ...record, sources: [] },
   { ...record, resources: null }, { ...record, resources: 0 }, { ...record, exportedAt: 0 },
   { ...record, exportedAt: 'not a date' }, { ...record, warnings: null }, { ...record, warnings: [1] }])(

@@ -25,9 +25,11 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('opens a styled scatter i
     await saved.goto('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
     expect(await saved.locator('circle').first().evaluate((dot) => getComputedStyle(dot).fill)).toBe('rgb(7, 82, 109)');
     expect(await saved.locator('circle').first().evaluate((dot) => getComputedStyle(dot).getPropertyValue('r'))).toBe('7px');
-    expect(await saved.locator('svg > text').allTextContents()).toContain(warning);
+    const footer = await saved.locator(':root > text').allTextContents();
+    expect(footer[0]).toContain('Host provenance');
+    expect(footer.slice(1).join('')).toBe(warning);
     const record = await host.evaluate((file) => chart.readViewExport(file), svg);
-    expect(record).toMatchObject({ commit: null, warnings: [warning], sources: { points: version } });
+    expect(record).toMatchObject({ provenanceSource: 'host', commit: null, warnings: [warning], sources: { points: version } });
     expect(requests).toEqual([]);
   } finally { await browser.close(); }
 });

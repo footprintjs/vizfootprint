@@ -1,34 +1,26 @@
-import { observeMount } from './unchangedMount.js';
-import { chartWarnings } from './warnings.js';
-import { appendFooter } from './footer.js';
-import { recordAtPaint, type ChartExportView } from './provenance.js';
-import { recordKind } from './read.js';
-import { staticPlot, SVG } from './staticSvg.js';
+import { bindRenderer, type BindOptions } from '../contract/bind.js';
+import { exportBinding } from './binding.js';
+import { stockRenderer, type StockFactory } from './stock.js';
 
+export { exportView } from './binding.js';
 export { readViewExport } from './read.js';
-export type { ChartExportRecord, ChartExportView } from './provenance.js';
+export type { ChartPaint, ChartExportOptions, ChartExportFrame, ExportRenderer } from './binding.js';
+export type { ChartExportRecord, ChartProvenance } from './provenance.js';
 
-/** Export the host's last completed paint of one stock SVG view. This is a read. */
-export function exportView(view: ChartExportView, options: { readonly format: 'svg'; readonly caption?: boolean }): string {
-  const element = view.element;
-  const paint = observeMount(element);
+const mounts = new WeakSet<Element>();
+
+/** This binding owns all updates of a stock chart in its dedicated mount until unmount. */
+export function bindChartExport<F extends StockFactory>(factory: F, element: Element, options: BindOptions, ...args: Parameters<F>) {
+  if (mounts.has(element)) throw new Error('This element already has an exportable chart.');
+  mounts.add(element);
+  const release = () => { mounts.delete(element); };
   try {
-    if (options.format !== 'svg') throw new Error('This chart export supports SVG.');
-    const notices = chartWarnings(element);
-    const record = recordAtPaint(view, notices.words);
-    const doc = element.ownerDocument.implementation.createDocument(SVG, 'svg', null);
-    const root = doc.documentElement;
-    const { drawing, width, height } = staticPlot(element, doc, notices.nodes);
-    const metadata = doc.createElementNS(SVG, 'metadata');
-    metadata.setAttribute('data-format', recordKind);
-    metadata.setAttribute('data-version', '1');
-    metadata.textContent = JSON.stringify(record);
-    root.append(metadata, drawing);
-    appendFooter(root, record, width, height, options.caption !== false);
-    const file = new XMLSerializer().serializeToString(doc);
-    paint.assertUnchanged();
-    return file;
-  } finally {
-    paint.disconnect();
+    const bound = bindRenderer(stockRenderer(factory, args), element, { ...options });
+    if (bound.ok) return { ok: true as const, view: exportBinding(bound.view, element, release) };
+    release();
+    return bound;
+  } catch (error) {
+    release();
+    throw error;
   }
 }
