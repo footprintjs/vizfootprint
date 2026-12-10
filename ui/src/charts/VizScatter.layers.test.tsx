@@ -166,7 +166,8 @@ describe('VizScatter layers — one pass', () => {
   it('draws no point for no rows, and one for one', () => {
     const none = show({ data: [] });
     expect(none.dots()).toHaveLength(0);
-    expect(none.svg().getAttribute('aria-label')).toBe('scatter of y against x');
+    // CHANGED ON PURPOSE (an empty chart says why)
+    expect(none.svg().getAttribute('aria-label')).toBe('scatter of y against x — nothing is drawn: no rows');
     expect(none.svg().hasAttribute('aria-busy')).toBe(false);
     cleanup();
     const one = show({ data: points(1).data, hover: hoverPort(['p0']) });
