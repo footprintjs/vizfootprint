@@ -585,6 +585,21 @@ describe('an act with no place, and a call with nothing to approve', () => {
     expect(declinedGaps(r.session)).toHaveLength(1);
   });
 
+  it('the session moved while an act with no place was asked: not landed, nothing recorded, as a placed act is not pressed (S3)', async () => {
+    const r = rig({
+      answer: async (_, session) => {
+        await personActs(session);
+        return YES;
+      },
+    });
+    const result = await r.port.call('viz.dispatch', NOTE);
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved', says: said.sessionMovedWithNoPlace() } });
+    expect(r.log).toEqual(['clear', 'ask']);
+    // the person's own act is the one commit, and the session filed nothing for the call
+    expect(commits(r.session)).toHaveLength(1);
+    expect(r.session.gaps()).toHaveLength(0);
+  });
+
   it('no answer for an act with no place: nothing is drawn, and the sentence names no place', async () => {
     const r = rig({ answer: async () => 'maybe' as unknown as OnScreenAnswer });
     expect((await r.port.call('viz.dispatch', NOTE))['shown']).toEqual({ status: 'not-answered', says: said.notAnswered('unreadable') });

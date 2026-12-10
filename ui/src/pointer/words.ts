@@ -64,6 +64,7 @@ export const said = {
   notReached: (): string => 'Not shown: the call ended before this item.',
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
   sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
+  sessionMovedWithNoPlace: (): string => 'The session moved on before the act was performed: it had no place on screen, and nothing landed.',
   asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
   askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',
   nothingShown: (): string => 'This call shows nothing on screen: it was asked with nothing drawn.',
