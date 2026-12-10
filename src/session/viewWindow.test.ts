@@ -7,9 +7,11 @@
  * | any window written by `encodeWindow`         | `parseWindow` gives it back (generated)  |
  * | the same window, keys in another order       | the same bytes                           |
  * | a string the codec did not write             | `undefined`, never a guessed range       |
+ * | a channel of the right shape the judge refuses | read back: judged alone, never costing the other channel |
+ * | bounds of a right shape                      | `boundsIssue`: the door's words, a date end in the range's |
  */
 import { describe, expect, it } from 'vitest';
-import { boundsKind, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope, type StoredChannel, type StoredWindow } from './viewWindow.js';
+import { boundsIssue, boundsShape, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope, type StoredChannel, type StoredWindow } from './viewWindow.js';
 
 /** mulberry32: a small seeded generator. */
 function rng(seed: number): () => number {
@@ -67,26 +69,55 @@ describe('encodeWindow / parseWindow', () => {
     ['an entry that is not an object', '{"x":[0,1]}'],
     ['an entry with an extra key', '{"x":{"field":"a","lo":0,"hi":1,"z":2}}'],
     ['an empty field', '{"x":{"field":"","lo":0,"hi":1}}'],
-    ['lo not below hi', '{"x":{"field":"a","lo":1,"hi":1}}'],
     ['mixed bound kinds', '{"x":{"field":"a","lo":0,"hi":"2020-01-01"}}'],
-    ['unreadable dates', '{"x":{"field":"a","lo":"soon","hi":"later"}}'],
+    ['a date end that is not a string', '{"x":{"field":"a","lo":"2020-01-01","hi":true}}'],
   ])('refuses %s', (_name, text) => {
     expect(parseWindow(text)).toBeUndefined();
   });
+
+  // CHANGED ON PURPOSE (one bad channel never costs the other): these were refused whole, which dropped a valid y
+  // window beside them; the codec now reads shape only, and the judge refuses the bad channel alone
+  it.each([
+    ['lo not below hi', '{"x":{"field":"a","lo":1,"hi":1},"y":{"field":"b","lo":1,"hi":5}}'],
+    ['an end no range reads', '{"x":{"field":"a","lo":"2020-01-01","hi":"2020-02-30"},"y":{"field":"b","lo":1,"hi":5}}'],
+    ['unreadable dates', '{"x":{"field":"a","lo":"soon","hi":"later"},"y":{"field":"b","lo":1,"hi":5}}'],
+  ])('reads %s back for the judge, keeping the other channel', (_name, text) => {
+    expect(parseWindow(text)?.y).toEqual({ field: 'b', lo: 1, hi: 5 });
+    expect(parseWindow(text)?.x).toBeDefined();
+  });
 });
 
-describe('boundsKind', () => {
+describe('boundsShape', () => {
   it.each([
     [[0, 1], 'number'],
+    [[1, 0], 'number'],
     [['2020-01-01', '2021-01-01'], 'date'],
-    [[1, 0], undefined],
+    [['soon', 'later'], 'date'],
     [[0, Infinity], undefined],
     [[NaN, 1], undefined],
-    [['2021-01-01', '2020-01-01'], undefined],
+    [[0, '2020-01-01'], undefined],
     [[0, 1, 2], undefined],
     ['0,1', undefined],
   ])('%j is %s', (bounds, kind) => {
-    expect(boundsKind(bounds)).toBe(kind);
+    expect(boundsShape(bounds)).toBe(kind);
+  });
+});
+
+describe('boundsIssue', () => {
+  const EXAMPLE = 'write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"';
+  it.each<[string, number | string, number | string, string | null]>([
+    ['two numbers in order', 0, 1, null],
+    ['two numbers out of order', 1, 0, 'the x window needs its low end first: [1, 0] is not lo < hi'],
+    ['equal numbers', 1, 1, 'the x window needs its low end first: [1, 1] is not lo < hi'],
+    ['two dates in order', '2020-01-01', '2021-01-01', null],
+    ['two dates out of order', '2021-01-01', '2020-01-01', 'the x window needs its earlier date first: ["2021-01-01", "2020-01-01"] is not lo < hi'],
+    ['a low end no range reads', 'Jan 5 2020', '2021-01-01', `the low end of the x window is "Jan 5 2020", which is not a date this library reads — ${EXAMPLE}`],
+    ['a high end no range reads', '2020-01-01', '2020-02-30', `the high end of the x window is "2020-02-30", which is not a date this library reads — ${EXAMPLE}`],
+    // the range rule's exact order: these two share one millisecond, and a range takes them in this order
+    ['two ends below one millisecond apart', '2020-01-01T00:00:00.0001Z', '2020-01-01T00:00:00.0009Z', null],
+    ['the same two, swapped', '2020-01-01T00:00:00.0009Z', '2020-01-01T00:00:00.0001Z', 'the x window needs its earlier date first: ["2020-01-01T00:00:00.0009Z", "2020-01-01T00:00:00.0001Z"] is not lo < hi'],
+  ])('%s', (_name, lo, hi, words) => {
+    expect(boundsIssue('x', lo, hi)).toBe(words);
   });
 });
 

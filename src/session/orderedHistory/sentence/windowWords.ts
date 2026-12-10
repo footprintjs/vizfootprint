@@ -10,6 +10,7 @@
  * | `{ x }`                       | `asked scatter to show x (price) from 60 to 80; nothing is filtered`         |
  * | `{ x, y }`                    | `asked scatter to show x (price) from 60 to 80 and y (rating) from 2 to 3; nothing is filtered` |
  * | `{}`                          | `asked scatter to show its whole range again; nothing is filtered`          |
+ * | `{ x }` with bounds no view takes | `asked trend to show x (day) from 2020-01-01 to 2020-02-30 (not applied: the high end of the x window is "2020-02-30", which is not a date this library reads — …); nothing is filtered` |
  * | a value these words cannot read | `a window on scatter (a value these words cannot say)`                    |
  *
  * A CHART (`windowShownWords`, said by `vizfootprint-ui`'s charts) says the
@@ -25,7 +26,7 @@
  * {@link Text} strategy, like every other commit's words.
  */
 import { LAYOUT_VIEW_PREFIX } from '../../../branches/fold.js';
-import { WINDOW_CHANNELS, WINDOW_FIELD, parseWindow, windowScope, type WindowChannel } from '../../viewWindow.js';
+import { WINDOW_CHANNELS, WINDOW_FIELD, boundsIssue, parseWindow, windowScope, type WindowChannel } from '../../viewWindow.js';
 import type { Text } from './commitWords.js';
 
 /** Text exactly as it came (the chip's strategy; `./commitWords.ts` · `asGiven`, spelled here so the two files do not import each other's values). */
@@ -179,7 +180,9 @@ export function windowSentence(
     const entry = stored[channel];
     if (entry === undefined) return [];
     const [from, to] = windowBoundWords(entry.lo, entry.hi, say);
-    return [`${channel} (${say(entry.field)}) from ${from} to ${to}`];
+    // bounds no view can take (a hand-landed value) are named in the window door's words, the range's for a date end
+    const issue = boundsIssue(channel, entry.lo, entry.hi);
+    return [`${channel} (${say(entry.field)}) from ${from} to ${to}${issue === null ? '' : ` (not applied: ${say(issue)})`}`];
   });
   if (shown.length === 0) return `asked ${named} to show its whole range again; nothing is filtered`;
   return `asked ${named} to show ${shown.join(' and ')}; nothing is filtered`;

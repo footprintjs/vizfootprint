@@ -74,6 +74,8 @@ export type { NoteDecl, NoteValue, NotePoint, TextNote, ArrowNote, RegionNote } 
 export { quote } from '../name/quote.js';
 // The one reader of what a date is (../derive/dates.ts): an ISO date that exists, or null — so a chart asked to place `2024-02-30` refuses it as the derive grammar does, instead of placing 1 March.
 export { epochDayOf } from '../derive/index.js';
+// The one reader of a date cell's moment (../data/rangeEnd.ts): the rule a range compares by, so a chart places, counts and selects a date by one reading in every zone.
+export { momentOf } from '../data/rangeEnd.js';
 export { validateLayers, validateFrame, layerSurfaceOf, layerSurfacesOf, AXIS_KEYS } from './layers.js';
 export type { LayerSurface } from './layers.js';
 // The long-form series contract (F3): `{t, entity, metric, value}` in, rows +

@@ -12,12 +12,18 @@ import { dateOrderConflictOf } from '../def/index.js';
 const mixed = ['2026-04-01T23:00:00-05:00', '2026-04-02T01:00:00Z', '2026-04-02T05:00:00Z'];
 const fold = (values: readonly unknown[]) => frameDomains([{layerId:'series', chartKind:'line', channels:{x:{type:'date',values}}}]).x;
 const witness = (values: readonly unknown[]) => (fold(values) as {dateOrder?:unknown} | undefined)?.dateOrder;
+/** The moment each edge cell names, written out by hand by the library's one reader of a date cell (`momentOf`): a day its month lacks, a year before 0001 and a non-ISO text name none; a zone-less date-time is UTC. */
+const MOMENTS = new Map<string, number>([
+  [mixed[0]!, Date.UTC(2026, 3, 2, 4)], [mixed[1]!, Date.UTC(2026, 3, 2, 1)], [mixed[2]!, Date.UTC(2026, 3, 2, 5)],
+  ['2026-04-01T20:00:00-05:00', Date.UTC(2026, 3, 2, 1)], ['2026-03-02', Date.UTC(2026, 2, 2)], ['2026-03-01', Date.UTC(2026, 2, 1)],
+  ['2026-03-08T02:30:00', Date.UTC(2026, 2, 8, 2, 30)], ['2026-03-08T03:00:00', Date.UTC(2026, 2, 8, 3)], ['2026-01-01', Date.UTC(2026, 0, 1)],
+]);
 function oracle(cells: readonly unknown[]) {
-  const values = cells.filter((cell):cell is string => typeof cell === 'string' && Number.isFinite(Date.parse(cell)));
+  const values = cells.filter((cell):cell is string => typeof cell === 'string' && MOMENTS.has(cell));
   const seen = new Set<number>();
   for(let i=0;i<values.length;i++) for(let j=i+1;j<values.length;j++) {
     const a=values[i]!,b=values[j]!;
-    if((a<b?-1:a>b?1:0)!==Math.sign(Date.parse(a)-Date.parse(b))) {seen.add(i);seen.add(j);}
+    if((a<b?-1:a>b?1:0)!==Math.sign(MOMENTS.get(a)!-MOMENTS.get(b)!)) {seen.add(i);seen.add(j);}
   }
   return seen.size === 0 ? undefined : {compared:values.length,conflicted:seen.size};
 }

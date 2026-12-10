@@ -488,8 +488,19 @@ it never moves a point, changes a date's identity or what a brush emits, and a
 formatter's output is rendered as text, never as markup. The formatter is
 handed a date as the data or the record holds it; where the chart says its
 range in force and a date with no time is one moment, the moment follows the
-formatter's words (`up to 31 May 00:00 UTC`). Category labels keep
-their literal names. The frame's merged time axis still spells the default,
+formatter's words (`up to 31 May 00:00 UTC`). The day in that string is a UTC
+day: a formatter that renders in the reader's own zone may show the day before
+or after (`2020-01-05T02:00:00Z` is 4 January in Los Angeles). The default
+label is the UTC day of the moment the date names (`dayOf`), so a day is the
+same day in every zone. Category labels keep
+their literal names.
+
+A dated point is placed by the library's one reader of a date cell
+(`momentOf`, the rule a range compares its ends by): a date-time with no zone
+is UTC, and text that names no moment (`Jan 5 2020`, `2026/01/04`,
+`2024-02-30`) is not drawn. The line counts such points and says so, in its
+warnings and its accessible name: `1 value is not drawn: it cannot be placed
+as a date (an ISO 8601 date such as 2020-01-05)`. The frame's merged time axis still spells the default,
 so a host's format does not yet reach a layered line.
 
 ![the time series](gallery/screenshots/gallery-line.png)

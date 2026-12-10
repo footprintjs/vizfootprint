@@ -7,7 +7,7 @@
  * `__proto__` is a column like any other, and a row that lacks it has no value
  * there rather than an inherited one.
  */
-import { cellReader } from 'vizfootprint/data';
+import { cellReader, momentOf } from 'vizfootprint/data';
 import { keepPredicate } from '../selection.js';
 import { rowIdOf } from '../../charts/hover/rowIds.js';
 import { dateValue } from '../../charts/locate/dateValue.js';
@@ -27,19 +27,20 @@ export const isNoValue = (cell: unknown): boolean => cell === null || cell === u
 export const isFiniteNumber = (cell: unknown): cell is number => typeof cell === 'number' && Number.isFinite(cell);
 
 /**
- * A date, the only text a date position takes: an ISO date that exists, read by the library's one
- * reader of what a date is, and placed at the instant the charts place it by (`dateValue`, the locate
- * port's own rule: `epochDayOf`, then `epochOf`). `'5'`, `'2026-02-30'` and `'hello 5'` are not dates.
+ * A date, the only text a date position takes: text that names a moment by the library's one reader
+ * of a date cell, the rule a range compares by (`dateValue`, the locate port's own rule: `momentOf`).
+ * `'5'`, `'2026-02-30'`, `'Jan 5 2020'` and `'hello 5'` are not dates.
  */
 export const isDateCell = (cell: unknown): cell is string => typeof cell === 'string' && dateValue(cell) !== null;
 
 /**
  * A cell as the text a date position places, the one rule the histogram and the line doors share: a
- * valid `Date` is its ISO instant (`toISOString`), an ISO date that exists (`isDateCell`) is itself,
- * and anything else, an invalid `Date` included, is `null`.
+ * `Date` that names a moment is its ISO instant (`toISOString`), a date string that names one
+ * (`isDateCell`) is itself, and anything else, an invalid `Date` or one outside the years 0001 to 9999
+ * included, is `null`.
  */
 export function dateTextOf(cell: unknown): string | null {
-  if (cell instanceof Date) return Number.isNaN(cell.getTime()) ? null : cell.toISOString();
+  if (cell instanceof Date) return momentOf(cell) === null ? null : cell.toISOString();
   return isDateCell(cell) ? cell : null;
 }
 

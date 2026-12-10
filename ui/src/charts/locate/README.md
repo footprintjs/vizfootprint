@@ -14,7 +14,7 @@ charts' side of it.
 | file | owns |
 |---|---|
 | `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark), and `drawnBox` says a box with a side that is not finite is not drawn |
-| `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it is an ISO date that exists (`epochDayOf`, the library's one reader of what a date is), at the instant the chart's own reader gives (`epochOf`) |
+| `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it names a moment by the library's one reader of a date cell (`momentOf`, the rule a range compares its ends by and the charts place their rows by) |
 | `viewport.ts` | from SVG units to viewport CSS pixels: the element's screen matrix (`getScreenCTM`) where there is one, otherwise its box, `viewBox` and `preserveAspectRatio` by the SVG rule; an element of no size has no map |
 | `press.ts` | where a press at a box's middle lands: inside the plot (`insidePlot`), on the mark drawn last there (`topmostAt`), and the hit tests of a rect, a circle and even-odd rings; `boundsOf` bounds any number of points by a loop |
 | `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port and answers from its last COMMITTED render; `usePlotLocator` is the same for a chart drawn in SVG |
@@ -126,9 +126,10 @@ reason of eleven (`NoPlaceReason`) and a sentence naming what is missing:
   bin and no edge, so both its channels answer `no-scale` (unless a frame
   declared the domain).
 - **A date is placed only when it is a date.** On a date axis, `2024-02-30`,
-  `March 3, 2024` and `2024` are `not-placeable`: the chart's own reader
-  (`Date.parse`) would roll the first to 1 March and read the others wherever
-  the engine reads them.
+  `March 3, 2024` and `2024` are `not-placeable`: they name no moment by the
+  library's one reader of a date cell (`momentOf`), which the charts place
+  their rows by. A lenient parser would roll the first to 1 March and read the
+  others wherever the engine reads them.
 - **Outside text is quoted by the library's one rule** (`quote`,
   `vizfootprint/def`): in a sentence, invisible and direction characters are
   escaped and a long id is cut at 40 characters with its length said.
@@ -185,7 +186,7 @@ Through the renderer contract no first-party renderer passes a port on yet.
   not covered by another element: ask `seenAt(element, point)`
   ([`../../onScreen`](../../onScreen/README.md)). No chart imports that folder,
   and this folder imports nothing but the port, the scales, React and two named
-  rules of the definition door, `quote` and `epochDayOf`
+  rules of the definition door, `quote` and `momentOf`
   (`../../layers.test.ts`, rule 4).
 
 ## Desk controls a host may point at

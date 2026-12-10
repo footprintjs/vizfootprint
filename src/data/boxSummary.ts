@@ -39,16 +39,22 @@
  * midnight (comparable with date-only column values, the bins.ts rule),
  * full ISO otherwise. Mixing numbers and dates in one call is an error (like
  * `equalWidthBins`: summarize one column at a time). Unusable values (NaN,
- * non-finite numbers, unparseable date strings) are skipped, never guessed.
+ * non-finite numbers, text that names no moment) are skipped, never guessed.
+ * A date string is read by the one rule a range reads an end by
+ * (`./rangeEnd.ts` · `momentOf`): a date-time with no zone is UTC in every
+ * zone, and `Jan 5 2020` or `2024-02-30` is no date.
  *
  * EMPTY INPUT: no usable values → `null` (an honest "nothing to summarize" —
  * unlike `equalWidthBins`'s empty-array-of-buckets, ONE summary can't degrade
  * to an empty list, so the absent case is typed as absent, not zeroed-out).
  *
- * Pure functions, no state, no imports (the bins.ts discipline — this module
- * duplicates the tiny epoch⇄edge conversion rather than importing bins.ts,
- * so the two summarizers stay independently reasoned about).
+ * Pure functions, no state, one import: the date reader (the bins.ts
+ * discipline — this module duplicates the tiny epoch⇄edge conversion rather
+ * than importing bins.ts, so the two summarizers stay independently reasoned
+ * about).
  */
+
+import { momentOf } from './rangeEnd.js';
 
 /** One distribution's box-plot summary: quartiles, whiskers, and outliers. */
 export interface BoxSummary {
@@ -63,7 +69,7 @@ export interface BoxSummary {
   readonly whiskerHi: number | string;
   /** Values outside the fence, ascending. */
   readonly outliers: readonly (number | string)[];
-  /** How many usable values (NaN/unparseable ones already skipped) this summary covers. */
+  /** How many usable values (NaN and text that names no moment already skipped) this summary covers. */
   readonly count: number;
 }
 
@@ -73,12 +79,6 @@ export interface BoxSummaryOptions {
 }
 
 const DAY_MS = 86_400_000;
-
-/** An ISO string's epoch, or null when unparseable. */
-function parseEpoch(value: string): number | null {
-  const epoch = Date.parse(value);
-  return Number.isNaN(epoch) ? null : epoch;
-}
 
 /**
  * An epoch back to an ISO edge string: day-precision when it lands exactly on
@@ -104,7 +104,7 @@ function usable(values: readonly (number | string)[]): UsableValues {
       if (Number.isFinite(v)) nums.push(v);
       continue;
     }
-    const epoch = parseEpoch(v);
+    const epoch = momentOf(v);
     if (epoch !== null) epochs.push(epoch);
   }
   if (nums.length > 0 && epochs.length > 0) {

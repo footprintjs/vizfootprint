@@ -225,7 +225,7 @@ describe('a target is never smaller than a finger, and a hit area is NOT a mark 
     // reason it missed. `.vzf-barval` already carried the rule and its comment said why; these two did
     // not, and the excluded note had the same exposure for as long as it has existed.
     const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
-    for (const cls of ['vzf-crowded-note', 'vzf-excluded-note', 'vzf-barval']) {
+    for (const cls of ['vzf-crowded-note', 'vzf-excluded-note', 'vzf-undated-note', 'vzf-barval']) {
       const rule = new RegExp(`\\.${cls} \\{[^}]*pointer-events: none;`).exec(css);
       expect(rule, `.${cls} is drawn inside the plot and must let a press through`).not.toBeNull();
     }

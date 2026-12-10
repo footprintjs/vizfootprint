@@ -23,6 +23,7 @@
  * already owns the word range, so the word is window.
  */
 import { LAYOUT_VIEW_PREFIX } from '../branches/index.js';
+import { momentOrder, newRangeIssue } from '../data/rangeEnd.js';
 
 /** The position channels a window can be on. */
 export const WINDOW_CHANNELS = Object.freeze(['x', 'y'] as const);
@@ -106,8 +107,8 @@ export function parseWindow(text: string): StoredWindow | undefined {
     if (!isPlainObject(entry) || Object.keys(entry).length !== 3) return undefined;
     const { field, lo, hi } = entry as Record<string, unknown>;
     if (typeof field !== 'string' || field.length === 0) return undefined;
-    const bounds = [lo, hi];
-    if (boundsKind(bounds) === undefined) return undefined;
+    // shape only: each channel's bounds are judged on their own (`./windowAsk.ts` · `judgeWindowChannel`)
+    if (boundsShape([lo, hi]) === undefined) return undefined;
     out[key] = { field, lo: lo as number | string, hi: hi as number | string };
   }
   return out;
@@ -131,21 +132,35 @@ export function mergeWindow(stored: StoredWindow, set: Readonly<Partial<Record<W
 }
 
 /**
- * Which kind of bounds a pair is: `'number'` for two finite numbers, low end
- * strictly first; `'date'` for two date strings `Date.parse` reads, earlier
- * instant first; `undefined` for anything else.
+ * The SHAPE of a pair of bounds: `'number'` for two finite numbers, `'date'`
+ * for two strings, `undefined` for anything else. Shape only — whether the
+ * strings name moments and the low end comes first is {@link boundsIssue}'s,
+ * asked per channel, so one bad channel never costs a stored window its other.
  */
-export function boundsKind(bounds: unknown): 'number' | 'date' | undefined {
+export function boundsShape(bounds: unknown): 'number' | 'date' | undefined {
   if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
   const [lo, hi] = bounds as unknown[];
+  if (typeof lo === 'number' && typeof hi === 'number') return Number.isFinite(lo) && Number.isFinite(hi) ? 'number' : undefined;
+  return typeof lo === 'string' && typeof hi === 'string' ? 'date' : undefined;
+}
+
+/**
+ * What is wrong with bounds of a right shape ({@link boundsShape}), in words,
+ * or `null` when the channel can take them. Two numbers: the low end strictly
+ * first. Two dates: each end names a moment by the rule a `filter` range reads
+ * its ends by — an end it refuses is refused in the range's own words
+ * (`../data/rangeEnd.ts` · `newRangeIssue`) — and the low end strictly first
+ * by that rule's exact order (`momentOrder`, digits below a millisecond and
+ * all). The window door and the history sentence both say these words.
+ */
+export function boundsIssue(channel: WindowChannel, lo: number | string, hi: number | string): string | null {
   if (typeof lo === 'number' && typeof hi === 'number') {
-    return Number.isFinite(lo) && Number.isFinite(hi) && lo < hi ? 'number' : undefined;
+    return lo < hi ? null : `the ${channel} window needs its low end first: [${lo}, ${hi}] is not lo < hi`;
   }
-  if (typeof lo === 'string' && typeof hi === 'string') {
-    const [a, b] = [Date.parse(lo), Date.parse(hi)];
-    return Number.isFinite(a) && Number.isFinite(b) && a < b ? 'date' : undefined;
-  }
-  return undefined;
+  const names = (at: 0 | 1): string => `the ${at === 0 ? 'low' : 'high'} end of the ${channel} window`;
+  const unread = newRangeIssue([lo, null], names) ?? newRangeIssue([null, hi], names);
+  if (unread !== null) return unread;
+  return momentOrder(lo, hi)! < 0 ? null : `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`;
 }
 
 export function isWindowChannel(key: string): key is WindowChannel {
