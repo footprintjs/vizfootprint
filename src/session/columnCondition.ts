@@ -61,10 +61,11 @@
  * literal (the rule the CSV reader types a column by); a true/false column
  * reads exactly `true` or `false`; a date bound is exactly `YYYY-MM-DD`, a day
  * that exists (`epochDayOf`, the library's calendar rule) and names a moment
- * (`momentOf`: year 0001 on, so year 0000 is refused, never compared as text),
- * with no time and no offset. A number literal that would land as another
- * number is refused, naming it: a non-zero text that reads 0 (`1e-400`), and a
- * whole number past `Number.MAX_SAFE_INTEGER`. The items of one of land once
+ * (`momentOf`: year 0001 on, so year 0000 is refused in its own words, never
+ * compared as text), with no time and no offset. A number literal that would
+ * land as another number is refused, naming it: a non-zero text that reads 0
+ * (`1e-400`), and a whole number no number holds exactly, decided by reading the
+ * text exactly whatever its spelling (`9007199254740993`, `9.007199254740993e15`). The items of one of land once
  * each, by value, in the order first typed. Those three are read after trimming the spaces around them. A text
  * value is exactly what was typed, spaces included, so a cell holding spaces
  * can be selected; only the items of `one of` are trimmed around each comma. The value is then judged by the library's
@@ -194,19 +195,60 @@ function numberOf(text: string): number | null {
   return text.trim() !== '' && Number.isFinite(n) ? n + 0 : null;
 }
 
-/** A whole number typed in digits: decimal, or the hex, binary and octal literals the CSV reader reads too. */
-const WHOLE = /^[+-]?(?:\d+|0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+)$/;
+/** The hex, binary and octal literals the CSV reader reads too: always whole, and `BigInt` reads them exactly. */
+const RADIX = /^0[xXbBoO]/;
+
+/** Every other number literal `Number` reads as finite: a sign, digits with an optional fraction, an optional exponent. */
+const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
 
 /**
- * Why a number literal would land as another number, or `null` when it lands as typed (ordinary decimal
- * rounding, as `0.1`, is the number the text names to every reader). Two literals change silently: text with a
+ * The whole number a literal names, exactly, or `null` when it names a fraction (its digits, after the exponent
+ * is applied, leave a part that is not zero). Read by the text, never through a double: `9007199254740993.0`,
+ * `9.007199254740993e15` and `9007199254740993e0` all name 9007199254740993.
+ */
+function exactWhole(typed: string): bigint | null {
+  if (RADIX.test(typed)) return BigInt(typed);
+  // `numberOf` read it as a finite number, so it is one of DECIMAL's spellings
+  const [, sign, int, fraction = '', exponent = '0'] = DECIMAL.exec(typed)!;
+  const digits = `${int}${fraction}`;
+  const shift = Number(exponent) - fraction.length;
+  let whole: bigint;
+  if (shift >= 0) {
+    whole = BigInt(digits) * 10n ** BigInt(shift);
+  } else {
+    // asked only past the safe range, so the whole part has digits: `cut` is past the first of them
+    const cut = digits.length + shift;
+    if (/[1-9]/.test(digits.slice(cut))) return null;
+    whole = BigInt(digits.slice(0, cut));
+  }
+  return sign === '-' ? -whole : whole;
+}
+
+/**
+ * Why a number literal would land as another number, or `null` when it lands as typed (ordinary rounding of a
+ * fraction, as `0.1`, is the number the text names to every reader). Two literals change silently: text with a
  * digit other than 0 before its exponent that reads 0 (`1e-400`), and a whole number past
- * `Number.MAX_SAFE_INTEGER`, where neighbours share one value (`9007199254740993` reads `9007199254740992`).
+ * `Number.MAX_SAFE_INTEGER` that no number holds exactly (`9007199254740993` reads `9007199254740992`). The
+ * second is decided by exactness, whatever the spelling: `1e20` and `100000000000000000000` are held exactly
+ * and land.
  */
 function changedNumber(typed: string, n: number): string | null {
   if (n === 0 && /[1-9]/.test(typed.replace(/[eE][+-]?\d+$/, ''))) return 'is too close to 0 to be held as a number (it reads as 0)';
-  if (WHOLE.test(typed) && Math.abs(n) > Number.MAX_SAFE_INTEGER) return `is a whole number too large to be held exactly (past ${Number.MAX_SAFE_INTEGER})`;
-  return null;
+  if (Math.abs(n) <= Number.MAX_SAFE_INTEGER) return null;
+  // past the safe range every number is whole, so BigInt(n) is exactly the number that would land
+  const whole = exactWhole(typed);
+  if (whole === null || whole === BigInt(n)) return null;
+  return `is a whole number a number cannot hold exactly (it would read as ${wholeWords(BigInt(n))})`;
+}
+
+/** At most this many digits of a whole number are said; a longer one is cut, and its length said. */
+const SAID_DIGITS = 24;
+
+/** A whole number's exact digits, cut past {@link SAID_DIGITS} so a sentence stays short (`1e300` has 301). */
+function wholeWords(whole: bigint): string {
+  const sign = whole < 0n ? '-' : '';
+  const digits = (whole < 0n ? -whole : whole).toString();
+  return digits.length <= SAID_DIGITS ? `${sign}${digits}` : `${sign}${digits.slice(0, SAID_DIGITS)}… (${digits.length} digits)`;
 }
 
 /** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
@@ -236,9 +278,10 @@ function valueOf(text: string, column: ConditionColumn, is: ConditionOperator, l
       if (typed === 'false') return { value: false };
       return { sentence: `${quote(typed)} is neither true nor false, the two values ${name} holds` };
     case 'date':
+      if (!DAY_ONLY.test(typed) || epochDayOf(typed) === null) return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot ${use}` };
       // a day that exists AND names a moment (year 0001 on), so the session compares it as a moment, never as text
-      if (DAY_ONLY.test(typed) && epochDayOf(typed) !== null && momentOf(typed) !== null) return { value: typed };
-      return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot ${use}` };
+      if (momentOf(typed) === null) return { sentence: `${quote(typed)} is before 0001-01-01, the first day a moment can name, so it cannot ${use}` };
+      return { value: typed };
     default:
       return { value: typed };
   }

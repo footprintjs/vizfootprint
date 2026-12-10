@@ -76,7 +76,17 @@ describe('a number compares by value', () => {
     ['equal', '0.1', { rawValue: 0.1, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '0e5', { rawValue: 0, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '9007199254740991', { rawValue: 9007199254740991, encoding: { kind: 'point', field: 'price' } }],
-    ['equal', '1e300', { rawValue: 1e300, encoding: { kind: 'point', field: 'price' } }],
+    // past the safe range, a whole number a number holds exactly lands, whatever its spelling
+    ['equal', '1e20', { rawValue: 1e20, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '100000000000000000000', { rawValue: 1e20, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '-9007199254740992', { rawValue: -9007199254740992, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '9007199254740992.000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0x1fffffffffffff', { rawValue: 9007199254740991, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0x20000000000000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0o400000000000000000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
+    // a fraction past the safe range is rounded as any fraction is: the number the text names to every reader
+    ['equal', '9007199254740993.5', { rawValue: 9007199254740994, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '1.5e16', { rawValue: 15000000000000000, encoding: { kind: 'point', field: 'price' } }],
   ] as const)('%s %j', (is, text, emission) => {
     expect(emit(PRICE, is, text)).toEqual({ ok: true, emission });
   });
@@ -219,19 +229,28 @@ describe('refused before anything lands, in a sentence naming the value', () => 
     [DAY, 'equal', '2026-02-30', '"2026-02-30" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
     [DAY, 'equal', '2026-01-05T10:00Z', '"2026-01-05T10:00Z" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
     [DAY, 'equal', '01/05/2026', '"01/05/2026" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
-    // year 0000 names no moment, so it would be compared as text: refused, as a day and as a bound
-    [DAY, 'equal', '0000-01-01', '"0000-01-01" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
-    [DAY, 'equal', '0000-12-31', '"0000-12-31" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
-    [DAY, 'at-least', '0000-06-01', '"0000-06-01" is not a day written YYYY-MM-DD that exists, so it cannot bound Day'],
-    [DAY, 'between', '0000-01-01', '2026-01-01', '"0000-01-01" is not a day written YYYY-MM-DD that exists, so it cannot bound Day'],
+    // year 0000 is a day, but it names no moment, so it would be compared as text: refused in its own words, as a day and as a bound
+    [DAY, 'equal', '0000-01-01', '"0000-01-01" is before 0001-01-01, the first day a moment can name, so it cannot be compared with Day'],
+    [DAY, 'equal', '0000-12-31', '"0000-12-31" is before 0001-01-01, the first day a moment can name, so it cannot be compared with Day'],
+    [DAY, 'at-least', '0000-06-01', '"0000-06-01" is before 0001-01-01, the first day a moment can name, so it cannot bound Day'],
+    [DAY, 'between', '0000-01-01', '2026-01-01', '"0000-01-01" is before 0001-01-01, the first day a moment can name, so it cannot bound Day'],
     // the last day a date names has no day after it to bound it by
     [DAY, 'equal', '9999-12-31', 'the day after "9999-12-31" cannot be named, so that day cannot be bounded on Day'],
     // a number literal that would land as another number is refused, naming it
     [PRICE, 'equal', '1e-400', '"1e-400" is too close to 0 to be held as a number (it reads as 0), so it cannot be compared with Price (USD)'],
     [PRICE, 'at-least', '-2.5e-999', '"-2.5e-999" is too close to 0 to be held as a number (it reads as 0), so it cannot bound Price (USD)'],
-    [PRICE, 'equal', '9007199254740993', '"9007199254740993" is a whole number too large to be held exactly (past 9007199254740991), so it cannot be compared with Price (USD)'],
-    [PRICE, 'less-than', '-9007199254740992', '"-9007199254740992" is a whole number too large to be held exactly (past 9007199254740991), so it cannot bound Price (USD)'],
-    [PRICE, 'equal', '0x20000000000001', '"0x20000000000001" is a whole number too large to be held exactly (past 9007199254740991), so it cannot be compared with Price (USD)'],
+    // a whole number no number holds exactly is refused, decided by exactness, whatever its spelling
+    [PRICE, 'equal', '9007199254740993', '"9007199254740993" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    [PRICE, 'equal', '9007199254740993.0', '"9007199254740993.0" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    [PRICE, 'equal', '9.007199254740993e15', '"9.007199254740993e15" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    [PRICE, 'at-most', '9007199254740993e0', '"9007199254740993e0" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot bound Price (USD)'],
+    [PRICE, 'less-than', '-9007199254740993', '"-9007199254740993" is a whole number a number cannot hold exactly (it would read as -9007199254740992), so it cannot bound Price (USD)'],
+    [PRICE, 'equal', '90071992547409930000e-4', '"90071992547409930000e-4" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    // decided by exactness: 10^23 and 10^300 are whole numbers no double holds exactly (1e20 is held, and lands)
+    [PRICE, 'equal', '1e23', '"1e23" is a whole number a number cannot hold exactly (it would read as 99999999999999991611392), so it cannot be compared with Price (USD)'],
+    [PRICE, 'equal', '1e300', '"1e300" is a whole number a number cannot hold exactly (it would read as 100000000000000005250476… (301 digits)), so it cannot be compared with Price (USD)'],
+    [PRICE, 'equal', '0x20000000000001', '"0x20000000000001" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    [PRICE, 'equal', '0b100000000000000000000000000000000000000000000000000001', '"0b10000000000000000000000000000000000000"… (56 characters) is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
     [PRICE, 'one-of', '1, 1e-400', '"1e-400" is too close to 0 to be held as a number (it reads as 0), so it cannot be compared with Price (USD) (one of takes values separated by commas)'],
     // a date is not offered a list or a day left out: a match would compare its text
     [DAY, 'not-equal', '2026-01-05', 'Day is not offered “not equal to”: its type is date'],
