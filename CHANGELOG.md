@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.1.0 — 2026-12-10
 
 - A host can bind a stock SVG renderer for export and save a completed paint with its marks and warnings. The file, default caption and reader identify the host as the source of its dashboard revision, cursor and versions. A newer update or disposal retires the paint handle. See [chart export](ui/src/export/README.md).
 - Single-table point views can declare a facet field and use `mountFacetGrid` to draw up to 16 named panels with shared or independent numeric axes. A brush in any panel selects through the original view. The same session’s permitted, complete unfiltered read can retain empty panels after filtering. Otherwise the grid identifies membership as incomplete.
