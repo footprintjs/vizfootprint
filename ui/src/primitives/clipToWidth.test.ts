@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { columnTitle } from 'vizfootprint/def';
 import { charactersOf, clipToWidth } from './scales.js';
 
 // A family emoji: three people joined by zero-width joiners, one character a reader sees.
@@ -44,5 +45,67 @@ describe('charactersOf', () => {
     expect(parts).toEqual(['a', '\u{1F44D}', '\u{1F3FD}', 'e', '́']);
     expect(parts.every((part) => !/^[\uD800-\uDFFF]$/.test(part))).toBe(true);
     expect(clipToWidth(`${THUMB}${THUMB}`, 20, 10)).toEqual({ text: '\u{1F44D}…', clipped: true });
+  });
+});
+
+/**
+ * Direction isolates (U+2066 to U+2069) draw as nothing and take no room, and a cut never leaves an
+ * isolate open: an opener without its pop would swallow the ellipsis and whatever is drawn after the
+ * words. Checked at EVERY room, 1 to past the whole title, against an independent oracle that reads the
+ * answer by UAX #9's matching rule (BD9) and counts only what a reader sees.
+ */
+describe('clipToWidth and direction isolates', () => {
+  const FSI = String.fromCharCode(0x2068);
+  const RLI = String.fromCharCode(0x2067);
+  const PDI = String.fromCharCode(0x2069);
+  const isMark = (c: string): boolean => c === FSI || c === RLI || c === PDI || c === String.fromCharCode(0x2066);
+  const seen = (text: string): string => [...text].filter((c) => !isMark(c)).join('');
+  /** BD9: true when every isolate opener in `text` is matched by a later pop. */
+  const allClosed = (text: string): boolean => {
+    const chars = [...text];
+    return chars.every((c, at) => {
+      if (!isMark(c) || c === PDI) return true;
+      let depth = 0;
+      for (const d of chars.slice(at + 1)) {
+        if (d === PDI) {
+          if (depth === 0) return true;
+          depth -= 1;
+        } else if (isMark(d)) depth += 1;
+      }
+      return false;
+    });
+  };
+  const TITLE = columnTitle({ field: 'w', label: 'الوزن الصافي', unit: 'كغ' });
+
+  it('the title under test is an isolated right-to-left label and unit', () => {
+    expect(TITLE).toBe(`${FSI}الوزن الصافي${PDI} (${FSI}كغ${PDI})`);
+  });
+
+  it('at every room, a cut counts only what a reader sees and closes every isolate it opened', () => {
+    const visible = seen(TITLE);
+    for (let room = 1; room <= visible.length + 2; room += 1) {
+      const cut = clipToWidth(TITLE, room * 10, 10);
+      if (visible.length <= room) {
+        expect(cut, `room ${String(room)}`).toEqual({ text: TITLE, clipped: false });
+        continue;
+      }
+      expect(cut.clipped, `room ${String(room)}`).toBe(true);
+      expect(cut.text.endsWith('…'), `room ${String(room)}`).toBe(true);
+      const head = seen(cut.text).slice(0, -1);
+      expect(head.length, `room ${String(room)}`).toBe(Math.max(1, room - 1));
+      expect(visible.startsWith(head), `room ${String(room)}`).toBe(true);
+      expect(allClosed(cut.text), `room ${String(room)}: ${JSON.stringify(cut.text)}`).toBe(true);
+      // the ellipsis is outside every isolate: nothing opened before it is still open at it
+      expect(allClosed(cut.text.slice(0, -1)), `room ${String(room)}`).toBe(true);
+    }
+  });
+
+  it('isolates take no room: a title that fits without them fits with them', () => {
+    expect(clipToWidth(`${FSI}abc${PDI}`, 30, 10)).toEqual({ text: `${FSI}abc${PDI}`, clipped: false });
+  });
+
+  it('a cut inside a nested isolate closes both; a stray pop is kept and closes nothing of the head', () => {
+    expect(clipToWidth(`${FSI}ab${RLI}cdef${PDI}${PDI}`, 40, 10)).toEqual({ text: `${FSI}ab${RLI}c${PDI}${PDI}…`, clipped: true });
+    expect(clipToWidth(`${PDI}abcdef`, 30, 10)).toEqual({ text: `${PDI}ab…`, clipped: true });
   });
 });

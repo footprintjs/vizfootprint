@@ -11,7 +11,16 @@
  * parsed. A word is used only when a reader can SEE it (`../name/visible.ts`,
  * the one owner of that rule): a label of only spaces or invisible characters
  * is no words, and the field's name stands in for it.
+ *
+ * This is the ONE place a label and its unit are joined, so each part is
+ * isolated here (`../name/isolate.ts`, UAX #9's isolates): a right-to-left
+ * word or a hidden direction control in the label cannot turn the unit round
+ * or move it, nor the text a title is set into (a sentence, an accessible
+ * name). Every chart, every renderer and the Vega-Lite bridge print this
+ * title, so all of them get it. A part with no right-to-left letter and no
+ * direction control is not touched: a plain title is the same bytes as before.
  */
+import { isolate } from '../name/isolate.js';
 import { visible } from '../name/visible.js';
 
 /** What a title is made from: the column's name, and what was declared about it. */
@@ -23,8 +32,8 @@ export interface TitledColumn {
 
 /** The title a chart prints for a column: "label (unit)", "label", "field (unit)" or the field. */
 export function columnTitle(column: TitledColumn): string {
-  const name = visible(column.label) ? column.label : column.field;
-  return visible(column.unit) ? `${name} (${column.unit})` : name;
+  const name = isolate(visible(column.label) ? column.label : column.field);
+  return visible(column.unit) ? `${name} (${isolate(column.unit)})` : name;
 }
 
 /** True when the title carries words a person declared, not only the field's own name. */
