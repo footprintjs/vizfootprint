@@ -65,9 +65,10 @@ export interface OnScreenOptions {
    */
   readonly hover?: (state: { readonly table: string; readonly ids: readonly string[] } | null, actor: 'agent') => void;
   /**
-   * Ask a person before an act lands. Called once per call that would change something (one with an `act`, or a
-   * `shows` list with an item that is not a look), after the pointer has gone to the place and said the words
-   * (`asking.words`), the pointer held meanwhile; an act with no place is asked too. Answer `{ approval: { by,
+   * Ask a person before a call lands. Called once for every call that lands a commit, whatever it shows (the port's
+   * `approvable` is not `false`; a call a host built by hand that does not say is asked too), after the pointer has
+   * gone to the place and said the words (`asking.words`), the pointer held meanwhile; a call with no place on
+   * screen, or that shows nothing, is asked with nothing drawn. A call that lands no commit is not asked. Answer `{ approval: { by,
    * approver? } }` for a yes: the press is drawn and the call lands with that approval. Answer `{ decline: { by,
    * approver?, reason? } }` for a no: the port's `decline` records it, nothing is pressed and nothing lands. No
    * answer (`asking.signal` aborts, `askWithin` passes, `ask` throws, or the answer is neither shape): nothing lands
@@ -106,8 +107,11 @@ type AtAnEnd = ShownOnScreen & { readonly status: PlayStatus };
 /** A call that is asked before it lands: what the host's `ask` is told will land. */
 type Asked = Omit<OnScreenAsking, 'words' | 'signal'>;
 
-/** An item with no place, as an act `placementOf` could not place or a look whose rows the host could not light. */
-type Unplaced = { readonly placed: false; readonly reason?: NoPlacementReason; readonly words: string };
+/**
+ * An item with no place: an act `placementOf` could not place, a look whose rows the host could not light, or a call
+ * that shows nothing at all (`lands`: it lands whatever `landOn` says, as such a call always has).
+ */
+type Unplaced = { readonly placed: false; readonly reason?: NoPlacementReason; readonly words: string; readonly lands?: true };
 
 /** How long a reveal is awaited by default, in ms. */
 const REVEAL_WITHIN = 5000;
@@ -234,13 +238,13 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
    */
   async function askThenLand(ready: Ready, place: PlacementAnswer | Unplaced, asked: Asked, signal: AbortSignal | undefined, look: boolean): Promise<VizToolResult> {
     const placement = place.placed ? place.placement : undefined;
-    const noPlace = place.placed ? undefined : place;
+    const noPlace: Unplaced | undefined = place.placed ? undefined : place;
     const stoppedHere = (): VizToolResult =>
       notLanded(placement !== undefined ? { status: 'stopped', says: look ? said.lookStopped(placement.target) : said.stopped(placement.target) } : { status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() }, look);
     if (noPlace !== undefined) {
       if (signal?.aborted === true) return stoppedHere();
       // an act with no place lands only when `landOn` holds `no-place`: one that could not land is not asked about
-      if (!landOn.includes('no-place')) return notLanded(shownWithNoPlace(noPlace), look);
+      if (noPlace.lands !== true && !landOn.includes('no-place')) return notLanded(shownWithNoPlace(noPlace), look);
     }
     const stop = new AbortController();
     const onStop = (): void => stop.abort();
@@ -405,12 +409,15 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
 
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
   async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
-    // a call is asked about when it would change something: an act, or a list with an item that is not a look (a look selects nothing)
+    // every call that lands a commit is asked, whatever it shows, as the port says (`approvable`); a call that lands
+    // nothing is not. A port that does not say (a call a host built by hand) is asked: when in doubt, ask
     const asked: Asked | undefined =
-      ask !== undefined && (act !== undefined || shows?.some((item) => item.kind !== 'look') === true)
+      ask !== undefined && ready.approvable !== false
         ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) }
         : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
+    // a call that shows nothing (a declared analysis, a proposed chart, an adopt) is asked with nothing drawn
+    if (asked !== undefined && (shows === undefined || shows.length === 0)) return askThenLand(ready, { placed: false, words: said.nothingShown(), lands: true }, asked, options.signal?.(), false);
     if (shows === undefined || shows.length === 0) {
       // the end of a pointing turns the host's lit rows off
       if (ready.tool === 'hover') unlight();

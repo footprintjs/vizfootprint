@@ -25,27 +25,22 @@ import { actSentence, openHistoryReader, openOrderedHistory, type InteractionSes
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { declineAct } from '../session/approvedAct.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import type { VizGestureTool } from './gestures/menu.js';
+import { aside, CHART, FORMAL, GESTURES, MENU, MID, person, portOf, twoInForce, type MenuCase } from './heldMenu.coverage.helpers.js';
 
 /** A ready call as the library's own port hands it: both of the host's doors are there. */
 type Ready = Extract<VizPrepared, { status: 'ready' }> & Required<Pick<Extract<VizPrepared, { status: 'ready' }>, 'stale' | 'decline'>>;
 const fresh = (options?: Parameters<ReturnType<typeof buildDashboard>['createSession']>[0]): InteractionSession => buildDashboard(makeDashboardDef()).createSession(options);
-const GESTURES: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
-const portOf = (session: InteractionSession) => vizAsTools(session, { gestures: GESTURES, chartKinds: true });
 const ready = (p: VizPrepared): Ready => {
   if (p.status !== 'ready') throw new Error(`expected a ready call, got ${JSON.stringify(p)}`);
   if (typeof p.stale !== 'function' || typeof p.decline !== 'function') throw new Error(`a ready call of the library's port lacks a door: ${p.tool}`);
   return p as Ready;
 };
 const yes = { by: 'user', approver: 'reviewer-7' } as const;
-const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
 const PARTY = { verb: 'select', viewId: 'bar', field: 'category', value: 'Party' };
-const MID = { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] };
 const CALL = { toolCallId: 'call-7', runId: 'run-2' };
 /** What must not move when nothing lands. */
 const standing = (s: InteractionSession) => JSON.stringify({ log: s.log.records, head: s.head, cursor: s.cursor(), paths: s.paths({ includeArchived: true }), revision: s.revision });
 const recorded = (s: InteractionSession) => JSON.stringify({ standing: standing(s), gaps: s.gaps() });
-const person = (s: InteractionSession, value = 'Work') => s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value, cause: { requestedBy: 'user', computedBy: 'user' } }, { as: 'user' });
 
 describe('land with no approval is the land it always was', () => {
   it('writes the log `call` writes, with no approval anywhere', async () => {
@@ -73,10 +68,11 @@ describe('land with no approval is the land it always was', () => {
     expect(s.log.records[0]).not.toHaveProperty('approval');
   });
 
-  it('a prepared call is frozen, and has the three host doors', async () => {
+  it('a prepared call is frozen, and has the three host doors and whether it has a place for a yes or a no', async () => {
     const prepared = ready(await portOf(fresh()).prepare('viz.dispatch', FORMAL));
     expect(Object.isFrozen(prepared)).toBe(true);
-    expect(Object.keys(prepared)).toEqual(['status', 'tool', 'act', 'land', 'stale', 'decline']);
+    expect(Object.keys(prepared)).toEqual(['status', 'tool', 'approvable', 'act', 'land', 'stale', 'decline']);
+    expect(prepared.approvable).toBe(true);
   });
 });
 
@@ -240,77 +236,6 @@ describe('the one reader of what a host states at land', () => {
 });
 
 const identity = { stream: 'held', generation: 'one', dataRevision: 'rows' };
-const CHART = { id: 'p1', spec: { mark: 'point', encoding: { x: { field: 'price' }, y: { field: 'rating' } } } };
-/** One act on `main`, then a path `side` of `steps` more, and the session back on `main`: an adopt of `side` replays them. */
-async function aside(s: InteractionSession, steps = 1): Promise<void> {
-  const first = await person(s, 'Formal');
-  s.newPathAt((first as { commit: { id: string } }).commit.id, 'side', 'user');
-  const acts = [MID, { verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category' }];
-  for (const act of acts.slice(0, steps)) await s.dispatch({ ...act, cause: { requestedBy: 'user', computedBy: 'user' } } as never, { as: 'user' });
-  s.switchPath('main', 'user');
-}
-const twoInForce = async (s: InteractionSession): Promise<void> => {
-  await person(s, 'Formal');
-  await s.dispatch({ ...MID, cause: { requestedBy: 'user', computedBy: 'user' } } as never, { as: 'user' });
-};
-
-/**
- * EVERY TOOL ON THE MENU, IN ONE OF TWO COLUMNS. A row is one call. `lands` is how many commits a plain `land()` of
- * it lands, and the test below reads that number from a run. A tool whose calls differ has a row for each kind.
- *
- * | lands a commit (a yes on every commit, a no as one gap and one act) | lands none (`NOTHING_TO_APPROVE`)                       |
- * |---------------------------------------------------------------------|---------------------------------------------------------|
- * | `dispatch` of an act that changes the picture                       | `dispatch` of a navigate to a view                      |
- * | `declare_analysis`                                                  | `fork`, `bookmark`                                      |
- * | `propose_chart` (two commits)                                       | `whats_here`, `why`, `compare`, `chart_kinds`           |
- * | `paths` adopt (one commit a replayed step)                          | `paths` list, switch, rename, new, archive, restore, discard |
- * | `clear_all` with something in force                                 | `clear_all` with nothing in force                       |
- * | `open` of a view not in front                                       | `open` of the view in front; `step`, `rows`, `hover`    |
- */
-interface MenuCase {
-  readonly what: string;
-  readonly tool: string;
-  readonly args: unknown;
-  /** Commits a plain `land()` lands. */
-  readonly lands: number;
-  /** For a call that lands a commit: what a decline of it is filed under, and the gap's sentence after "declined by user". */
-  readonly declined?: { readonly op: string; readonly target?: string; readonly what?: string };
-  /** For a call that lands none: why, in the answer's words. */
-  readonly why?: string;
-  readonly setup?: (s: InteractionSession) => Promise<unknown>;
-}
-const MENU: readonly MenuCase[] = [
-  { what: 'a dispatch of a selection', tool: 'viz.dispatch', args: FORMAL, lands: 1, declined: { op: 'select', target: 'bar' } },
-  { what: 'a declared analysis', tool: 'viz.declare_analysis', args: { analysisId: 'correlation' }, lands: 1, declined: { op: 'analyze', target: 'correlation' } },
-  { what: 'a chart proposal', tool: 'viz.propose_chart', args: CHART, lands: 2, declined: { op: 'proposeChart', target: 'p1' } },
-  { what: 'an adopt of a path of one step', tool: 'viz.paths', args: { action: 'adopt', name: 'side' }, lands: 1, declined: { op: 'adoptPath', target: 'side' }, setup: (s) => aside(s) },
-  { what: 'an adopt of a path of two steps', tool: 'viz.paths', args: { action: 'adopt', name: 'side' }, lands: 2, declined: { op: 'adoptPath', target: 'side' }, setup: (s) => aside(s, 2) },
-  { what: 'clear_all with two selections in force', tool: 'viz.clear_all', args: {}, lands: 2, declined: { op: 'select', what: 'clear_all, 2 steps' }, setup: twoInForce },
-  { what: 'clear_all with one selection in force', tool: 'viz.clear_all', args: {}, lands: 1, declined: { op: 'select', target: 'bar', what: 'clear_all, 1 step' }, setup: (s) => person(s, 'Formal') },
-  { what: 'open of a view not in front', tool: 'viz.open', args: { viewId: 'scatter' }, lands: 2, declined: { op: 'navigate', target: 'layout:dashboard', what: 'open, 2 steps' } },
-
-  { what: 'a read', tool: 'viz.whats_here', args: {}, lands: 0 },
-  { what: 'why', tool: 'viz.why', args: { target: 'price' }, lands: 0 },
-  { what: 'compare', tool: 'viz.compare', args: { a: 'main', b: 'main' }, lands: 0 },
-  { what: 'a listing of chart kinds', tool: 'viz.chart_kinds', args: {}, lands: 0 },
-  { what: 'a list of paths', tool: 'viz.paths', args: { action: 'list' }, lands: 0 },
-  { what: 'a switch of path', tool: 'viz.paths', args: { action: 'switch', name: 'side' }, lands: 0, setup: (s) => aside(s) },
-  { what: 'a rename of a path', tool: 'viz.paths', args: { action: 'rename', name: 'side', newName: 'other' }, lands: 0, setup: (s) => aside(s) },
-  { what: 'a new path', tool: 'viz.paths', args: { action: 'new', commitId: 's1', name: 'third' }, lands: 0, setup: (s) => aside(s) },
-  { what: 'an archive of a path', tool: 'viz.paths', args: { action: 'archive', name: 'side' }, lands: 0, setup: (s) => aside(s) },
-  { what: 'a restore of a path', tool: 'viz.paths', args: { action: 'restore', name: 'side' }, lands: 0, setup: async (s) => { await aside(s); s.archivePath('side', { as: 'user' }); } },
-  { what: 'a discard from a commit', tool: 'viz.paths', args: { action: 'discard', commitId: 's1' }, lands: 0, setup: twoInForce },
-  { what: 'an adopt that names no path', tool: 'viz.paths', args: { action: 'adopt' }, lands: 0 },
-  { what: 'a fork', tool: 'viz.fork', args: { fromCommitId: 's1' }, lands: 0, why: 'a fork lands no commit', setup: (s) => person(s) },
-  { what: 'a bookmark', tool: 'viz.bookmark', args: { label: 'here' }, lands: 0, why: 'a bookmark lands no commit', setup: (s) => person(s) },
-  { what: 'a dispatch of a navigate to a view', tool: 'viz.dispatch', args: { verb: 'navigate', viewId: 'bar' }, lands: 0, why: 'a navigate to a view lands no commit' },
-  { what: 'a step', tool: 'viz.step', args: { to: 'back' }, lands: 0, setup: async (s) => { await person(s); await person(s, 'Party'); } },
-  { what: 'rows', tool: 'viz.rows', args: { viewId: 'bar' }, lands: 0 },
-  { what: 'a hover', tool: 'viz.hover', args: { viewId: null }, lands: 0 },
-  { what: 'clear_all with nothing in force', tool: 'viz.clear_all', args: {}, lands: 0 },
-  { what: 'open of the view in front', tool: 'viz.open', args: { viewId: 'scatter' }, lands: 0, setup: (s) => portOf(s).call('viz.open', { viewId: 'scatter' }) },
-];
-
 describe('every tool on the menu is in one of two columns: its call lands a commit, or it lands none', () => {
   /** A session with an ordered history open, made ready for the row. */
   const made = async (row: MenuCase) => {
@@ -331,6 +256,11 @@ describe('every tool on the menu is in one of two columns: its call lands a comm
       await prepared.land();
       expect(s.log.records.length - before).toBe(row.lands);
       expect(JSON.stringify(s.log.records)).not.toContain('approval');
+    });
+
+    it(`${row.what}: approvable says ${String(row.lands > 0)}, before either door is used`, async () => {
+      const { prepared } = await made(row);
+      expect(prepared.approvable).toBe(row.lands > 0);
     });
 
     if (row.lands > 0) {
@@ -385,6 +315,7 @@ describe('every tool on the menu is in one of two columns: its call lands a comm
     const port = portOf(s);
     await port.call('viz.open', { viewId: 'scatter' });
     const prepared = ready(await port.prepare('viz.open', { viewId: 'scatter' }));
+    expect(prepared.approvable).toBe(false);
     expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
     expect(await prepared.land()).toMatchObject({ ok: true, landed: [] });
   });
@@ -392,6 +323,7 @@ describe('every tool on the menu is in one of two columns: its call lands a comm
   it('a call refused for its identity files its gap at the land, and has nothing to approve', async () => {
     const s = fresh();
     const prepared = ready(await portOf(s).prepare('viz.dispatch', FORMAL, { toolCallId: '' }));
+    expect(prepared.approvable).toBe(false);
     expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
     expect(s.gaps()).toHaveLength(0);
     expect(await prepared.land()).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', gap: { code: 'guard-failed' } });
@@ -408,6 +340,7 @@ describe('every tool on the menu is in one of two columns: its call lands a comm
     });
     const prepared = ready(await vizAsTools(foreign).prepare('viz.dispatch', FORMAL));
     const detail = 'nothing to approve: an approval or a decline is recorded for a call that lands a commit, and this session is not one the library built — land it with no approval';
+    expect(prepared.approvable).toBe(false);
     expect(await prepared.land({ approval: yes })).toEqual({ ok: false, reason: 'NOTHING_TO_APPROVE', detail });
     expect(prepared.decline({ by: 'user' })).toEqual({ ok: false, reason: 'NOTHING_TO_APPROVE', detail });
     expect(built.gaps()).toHaveLength(0);

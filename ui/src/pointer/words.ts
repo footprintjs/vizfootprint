@@ -60,6 +60,7 @@ export const said = {
   sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
   asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
   askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',
+  nothingShown: (): string => 'This call shows nothing on screen: it was asked with nothing drawn.',
   declined: (target: PointerTarget): string => `Declined: the act on ${targetWords(target)} was not performed, and nothing landed.`,
   declinedWithNoPlace: (): string => 'Declined: the act was not performed, and nothing landed.',
   notAnswered: (why: NoAnswer, target?: PointerTarget): string => `No yes or no came ${target !== undefined ? `for the act on ${targetWords(target)}` : 'for the act'}: ${NO_ANSWER[why]}. Nothing landed.`,

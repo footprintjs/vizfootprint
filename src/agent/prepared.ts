@@ -154,6 +154,8 @@ export function readyCall(tool: string, perform: (approval?: Approval) => VizToo
   return Object.freeze({
     status: 'ready',
     tool,
+    // whether `land({ approval })` and `decline` have a place on this call: the same answer they give, read before either
+    approvable: nothing === undefined,
     ...(act !== undefined ? { act: heldCopy(act, true) } : {}),
     // `act` and `shows` are never set together: a tool that lands one dispatch says so with `act`
     ...(act === undefined && shows !== undefined ? { shows: heldCopy(shows, true) } : {}),
