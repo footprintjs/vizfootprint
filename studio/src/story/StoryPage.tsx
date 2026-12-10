@@ -148,7 +148,18 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   // the page's ONE hover, for both lenses, the beat words and the strip; the rows a cited saved selection holds, read from the session
   // (a session that cannot read them leaves every citation unread: it lights nothing and links by click only)
   const [hover] = useState(createDashboardHover);
-  const savedRows = useMemo<SavedRowsSource | undefined>(() => (session.savedRows === undefined ? undefined : { savedRows: (id) => session.savedRows!(id) }), [session]);
+  // a session that reads a step's rows (`rowsAt`) hands them too, with its bookmarks so a bookmark is read at its commit
+  const savedRows = useMemo<SavedRowsSource | undefined>(
+    () =>
+      session.savedRows === undefined
+        ? undefined
+        : {
+            savedRows: (id) => session.savedRows!(id),
+            ...(session.rowsAt === undefined ? {} : { rowsAt: (commitId: string) => session.rowsAt!(commitId) }),
+            ...(session.bookmarks === undefined ? {} : { bookmarks: () => session.bookmarks!() }),
+          },
+    [session],
+  );
   const lensProps: StoryLens = { view, session, path: state.paths.current, hover, ...(savedRows === undefined ? {} : { savedRows }) };
   const cited = post.sections.flatMap((s) => (s.refs ?? []).flatMap((r) => (r.saved === undefined ? [] : [r.saved])));
   const linking = usePhraseLinking(hover, savedRows, cited, savedRowsWhen(state));

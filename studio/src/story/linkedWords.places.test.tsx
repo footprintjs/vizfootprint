@@ -13,6 +13,10 @@
  * `not-held`; in a story the post drops it). There is no ref to a range of
  * steps: the record has no such ref.
  *
+ * A commit or bookmark ref lights the rows the selection in force at its
+ * moment picks (each its own rows here, so a place that lit the wrong target's
+ * rows fails); its press stays a seek.
+ *
  * Interactions: the element and the look (a phrase is underlined, a strip
  * citation is a bordered chip — never colour alone); keyboard reach and a
  * visible focus; pointer and focus lighting the charts; a press; the words a
@@ -26,7 +30,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { JSX } from 'react';
-import type { SavedRowsResult } from 'vizfootprint/session';
+import type { MomentRowsResult, SavedRowsResult } from 'vizfootprint/session';
 import { NoteCell, createDashboardHover, mentionWorldOf, useLinkedPhrases, usePhraseLinking, type DashboardHover, type NoteView, type PhraseLinking, type ProseRefView } from 'vizfootprint-ui';
 import { storyDroppedNote, type StoryBookmark, type StoryDroppedRef, type StoryRef, type StoryRefAt, type StorySection } from 'vizfootprint-ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
@@ -65,7 +69,15 @@ const STORY_REFS: Record<Exclude<Kind, 'broken'>, StoryRef> & { readonly broken:
 
 const LANDED_REFS = (['commit', 'bookmark', 'saved'] as const).map((k) => STORY_REFS[k]);
 
-const SOURCE = { savedRows: (id: string): SavedRowsResult => ({ ok: true, savedId: id, name: id, table: 'd', rowIds: ROWS, related: [], views: [{ viewId: 'bars', table: 'd', reach: 'rows', held: 2, drawn: 2 }] }) };
+/** The rows each target stands for: the saved selection's own, and the rows the selection in force at each step picks (bookmark b1 names step s3). */
+const ROWS_OF: Record<Exclude<Kind, 'broken'>, readonly string[]> = { saved: ROWS, commit: ['r3', 'r4'], bookmark: ['r5', 'r6'] };
+const STEP_ROWS: Readonly<Record<string, readonly string[]>> = { s2: ROWS_OF.commit, s3: ROWS_OF.bookmark };
+const views = [{ viewId: 'bars', table: 'd', reach: 'rows', held: 2, drawn: 2 }] as const;
+const SOURCE = {
+  savedRows: (id: string): SavedRowsResult => ({ ok: true, savedId: id, name: id, table: 'd', rowIds: ROWS, related: [], views: [...views] }),
+  rowsAt: (commitId: string): MomentRowsResult => ({ ok: true, commitId, table: 'd', rowIds: STEP_ROWS[commitId]!, related: [], views: [...views] }),
+  bookmarks: () => [{ id: 'b1', commitId: 's3' }],
+};
 
 type Press = (id: string) => unknown;
 interface Spies {
@@ -94,7 +106,7 @@ function Place({ place, hover, spies }: { readonly place: Place; readonly hover:
 /** The strip as the stage draws it: its own voice, each citation a phrase of its section. */
 function StripCites({ linking, spies }: { readonly linking: PhraseLinking; readonly spies: Spies }): JSX.Element {
   const linked = useLinkedPhrases(linking);
-  return <span className="vzf-story-cites">{LANDED_REFS.map((cite, i) => <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={spies.onGoToRef} linked={cite.at === undefined ? linked(`${SECTION}:${String(i)}`, cite.saved) : undefined} />)}</span>;
+  return <span className="vzf-story-cites">{LANDED_REFS.map((cite, i) => <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={spies.onGoToRef} linked={linked(`${SECTION}:${String(i)}`, cite)} />)}</span>;
 }
 
 /** A place drawn, once the saved selection's rows have been read. */
@@ -144,9 +156,10 @@ function oracle(kind: Kind, place: Place): Expect | null {
     // act, and pins its rows where the page is read only
     return { tag: 'BUTTON', does: READ_ONLY(place) ? 'pin' : 'apply', look, lights: true, press: READ_ONLY(place) ? 'pin' : 'onSaved', answers: true, ...(READ_ONLY(place) ? {} : { sentence: 'cites saved selection "coastal"' }) };
   }
-  // a commit or a bookmark is a moment: a press moves there, and it lights nothing. In a note whose other link is
+  // a commit or a bookmark is a moment: a press moves there, and pointing lights the rows the selection in force at
+  // that moment picks (a bookmark's, at the step it names), marked back by them. In a note whose other link is
   // broken, the session serves every ref its check, and a held one says what it cites
-  return { tag: 'BUTTON', does: 'seek', look, lights: false, press: READ_ONLY(place) ? 'onGoToRef' : kind === 'commit' ? 'onSeek' : 'onBookmark', answers: false, ...(READ_ONLY(place) ? {} : { sentence: 'cites #s2' }) };
+  return { tag: 'BUTTON', does: 'seek', look, lights: true, press: READ_ONLY(place) ? 'onGoToRef' : kind === 'commit' ? 'onSeek' : 'onBookmark', answers: true, ...(READ_ONLY(place) ? {} : { sentence: 'cites #s2' }) };
 }
 
 /** The library's stylesheet, from the studio (the suite's own folder) or from the repository's root. */
@@ -176,17 +189,18 @@ describe('linked words: every ref kind × every place × every interaction, agai
       fireEvent.blur(el!);
     }
     // pointing (and focus) lights its rows, or nothing
+    const rows = kind === 'broken' ? ROWS : ROWS_OF[kind];
     fireEvent.pointerEnter(el!, { pointerType: 'mouse' });
-    expect(hover.get()).toEqual(want.lights ? { table: 'd', ids: ROWS } : null);
+    expect(hover.get()).toEqual(want.lights ? { table: 'd', ids: rows } : null);
     fireEvent.pointerLeave(el!, { pointerType: 'mouse' });
     fireEvent.focus(el!);
-    expect(hover.get()).toEqual(want.lights ? { table: 'd', ids: ROWS } : null);
+    expect(hover.get()).toEqual(want.lights ? { table: 'd', ids: rows } : null);
     fireEvent.blur(el!);
     expect(hover.get()).toBeNull();
     // the charts point back: one of its two rows, then both
-    act(() => hover.set({ table: 'd', ids: ['r1'] }));
+    act(() => hover.set({ table: 'd', ids: [rows[0]!] }));
     expect(el!.getAttribute('data-hovered')).toBe(want.answers ? 'some' : null);
-    act(() => hover.set({ table: 'd', ids: ROWS }));
+    act(() => hover.set({ table: 'd', ids: rows }));
     expect(el!.getAttribute('data-hovered')).toBe(want.answers ? 'all' : null);
     act(() => hover.set(null));
     // a press
@@ -236,5 +250,46 @@ describe('a stale ref is drawn broken, with its sentence', () => {
     expect(el.closest('button')).toBeNull();
     fireEvent.click(el);
     expect(Object.values(spies).every((f) => f.mock.calls.length === 0)).toBe(true);
+  });
+});
+
+describe('a step, cited in a note and in a story strip on one page, lights the same rows, and each lights the other back', () => {
+  /** A note and the strip on one page, one hover between them. */
+  function Page({ hover, spies }: { readonly hover: DashboardHover; readonly spies: Spies }): JSX.Element {
+    return (
+      <>
+        <div data-testid="note">
+          <Place place="note" hover={hover} spies={spies} />
+        </div>
+        <div data-testid="strip">
+          <Place place="strip" hover={hover} spies={spies} />
+        </div>
+      </>
+    );
+  }
+
+  it.each(['commit', 'bookmark'] as const)('a %s', async (kind) => {
+    const hover = createDashboardHover();
+    const spies: Spies = { onSeek: vi.fn<Press>(), onBookmark: vi.fn<Press>(), onSaved: vi.fn<Press>(), onGoToRef: vi.fn<(ref: StoryRef, at: StoryRefAt) => void>() };
+    const view = render(<Page hover={hover} spies={spies} />);
+    await act(async () => {});
+    const note = elementOf(view.getByTestId('note'), kind)!;
+    const chip = elementOf(view.getByTestId('strip'), kind)!;
+    expect([note.getAttribute('data-vzf-link'), chip.getAttribute('data-vzf-link')]).toEqual(['seek', 'seek']);
+    // the note's phrase pointed at: the hover is its step's rows, and the strip's chip for the same step is marked all
+    fireEvent.pointerEnter(note, { pointerType: 'mouse' });
+    const fromNote = hover.get();
+    expect(fromNote).toEqual({ table: 'd', ids: ROWS_OF[kind] });
+    expect(chip.getAttribute('data-hovered')).toBe('all');
+    fireEvent.pointerLeave(note, { pointerType: 'mouse' });
+    // and the other way: the chip pointed at sets the same hover, and the note's phrase is marked all
+    fireEvent.pointerEnter(chip, { pointerType: 'mouse' });
+    expect(hover.get()).toEqual(fromNote);
+    expect(note.getAttribute('data-hovered')).toBe('all');
+    fireEvent.pointerLeave(chip, { pointerType: 'mouse' });
+    expect([hover.get(), note.getAttribute('data-hovered'), chip.getAttribute('data-hovered')]).toEqual([null, null, null]);
+    // the saved selection's phrase, whose rows are others, is never marked by the step's rows
+    fireEvent.pointerEnter(note, { pointerType: 'mouse' });
+    expect(elementOf(view.getByTestId('strip'), 'saved')!.hasAttribute('data-hovered')).toBe(false);
   });
 });

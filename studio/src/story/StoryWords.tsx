@@ -15,7 +15,10 @@
  *    its `aria-description` say what each view draws of them, rows the live
  *    filter removed included;
  *  - a phrase citing a COMMIT or a BOOKMARK the story landed is a click-to-seek
- *    button (`data-vzf-seek`) that moves the stage there and lights nothing;
+ *    button (`data-vzf-seek`) that moves the stage there; linked, pointing at
+ *    it or focusing it lights the rows the selection in force at that moment
+ *    picks, and it is marked when the charts point at them (a moment with no
+ *    selection in force lights nothing and says so);
  *  - a phrase whose ref the story DROPPED is a broken link: the author's words
  *    with the sentence that says why drawn beside them (`storyDroppedNote`),
  *    never a control;
@@ -52,7 +55,7 @@ export interface StoryWordsProps {
   /** The section — the refs its words carry, landed, and the ones the story dropped. */
   readonly section: StorySection;
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
-  /** The page's linking of saved selections to the charts. Absent = a saved phrase is words only. */
+  /** The page's linking of saved selections and steps to the charts. Absent = a saved phrase is words only, a step phrase a seek only. */
   readonly linking: PhraseLinking | undefined;
   /** Whether this section is the active beat: when it stops being so, a pin on a phrase is let go and held focus is forgotten. */
   readonly active: boolean;
@@ -78,7 +81,7 @@ export function StoryWords({ bookmark, section, onGoToRef, linking, active }: St
               const one = cited[piece.index]; // a plain piece's index is -1, so it cites nothing
               if (one === undefined) return <span key={i}>{marked(piece.from, piece.to)}</span>;
               return (
-                <Phrase key={i} cited={one} onGoToRef={onGoToRef} linked={'landed' in one && one.landed.saved !== undefined ? linked(`${slot}:${String(piece.index)}`, one.landed.saved) : undefined}>
+                <Phrase key={i} cited={one} onGoToRef={onGoToRef} linked={'landed' in one ? linked(`${slot}:${String(piece.index)}`, one.landed) : undefined}>
                   {marked(piece.from, piece.to)}
                 </Phrase>
               );
@@ -118,7 +121,7 @@ function Phrase({ cited, onGoToRef, linked, children }: PhraseProps): JSX.Elemen
   if (at !== undefined) {
     const words = goToWords(ref);
     return (
-      <CitedLink link={{ kind: 'seek', ref: target, className: LOOK, title: words, description: words, onPress: () => onGoToRef(ref, at) }}>
+      <CitedLink link={{ kind: 'seek', ref: target, className: LOOK, title: words, description: words, onPress: () => onGoToRef(ref, at), linked }}>
         {children}
       </CitedLink>
     );

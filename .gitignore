@@ -10,6 +10,7 @@ coverage/
 # the bench runners' esbuild output — a generated executable, never a report
 bench/*/*.bundle.mjs
 bench/layers/last-run.json
+bench/step-rows/last-run.json
 
 # the story example's built page — `npm run build:story` writes it; the test builds its own in memory
 examples/story/dist/
