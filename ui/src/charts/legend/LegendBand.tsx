@@ -51,16 +51,18 @@ interface LegendBandProps {
   readonly label?: string;
   /** Sentences drawn on their own rows under the entries (a colour two groups share). */
   readonly notes?: readonly string[];
+  /** The column the colours stand for. Given, the band carries it as a hook a host finds it by (`[data-vzf="legend"][data-field="<field>"]`), where a pointer shows a look at the whole column. */
+  readonly field?: string;
 }
 
-export function LegendBand({ items, layout, left, top, className, label, notes = [] }: LegendBandProps): JSX.Element {
+export function LegendBand({ items, layout, left, top, className, label, notes = [], field }: LegendBandProps): JSX.Element {
   const pressable = items.filter((item) => item.action !== undefined).map((item) => item.key);
   const roving = useRovingFocus({ keys: pressable, orientation: 'horizontal' });
   const listed = pressable.length === 0 && items.some((item) => item.name !== undefined);
   const role = pressable.length > 0 ? 'toolbar' : listed ? 'list' : undefined;
   const rows = layout.reduce((n, item) => Math.max(n, item.row + 1), 0);
   return (
-    <g className={`vzf-legend ${className}`} aria-hidden={role === undefined ? true : undefined}
+    <g className={`vzf-legend ${className}`} data-vzf="legend" data-field={field} aria-hidden={role === undefined ? true : undefined}
       {...(role === undefined ? {} : { role, 'aria-label': label })}
       {...(role === 'toolbar' ? { 'aria-orientation': 'horizontal' as const } : {})}
       // a press on an entry is the entry's own act: it never starts the chart's brush

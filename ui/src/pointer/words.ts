@@ -8,7 +8,7 @@ import { quote } from 'vizfootprint/def';
 import type { ConditionOperator } from 'vizfootprint/session';
 import type { PlayStatus, PointerTarget } from './types.js';
 
-/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`). */
+/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`, `the axis title of "price"`). */
 export function targetWords(target: PointerTarget): string {
   if (target.on === 'chart') return questionWords(target.question);
   return target.name ?? `the control ${quote(target.selector)}`;
@@ -58,6 +58,16 @@ const COMPARISON_WORDS: Readonly<Record<ConditionOperator, string>> = {
 /** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
 export function lookWords(field: string, value: unknown): string {
   return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
+}
+
+/** The words a look at a whole column shows beside the arrow: `pointing at the column "price"`. */
+export function columnLookWords(field: string): string {
+  return `pointing at the column ${quote(field)}`;
+}
+
+/** The words a look at a whole view shows beside the arrow: `pointing at the view "scatter"`. */
+export function viewLookWords(viewId: string): string {
+  return `pointing at the view ${quote(viewId)}`;
 }
 
 export const said = {

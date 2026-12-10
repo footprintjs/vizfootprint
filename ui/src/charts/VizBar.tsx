@@ -471,7 +471,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: axisY }} />}
         {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
-        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {target.mark}
         {report}
       </svg>

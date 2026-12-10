@@ -63,6 +63,8 @@ The scatter, line, bar, histogram and table take part in the contract's coordina
 
 Every built-in chart answers a host that asks where something is on screen through [one port](locate/README.md). Pass `locate={port}` (`locatePort()`), then ask `port.locate({ kind: 'value', channel: 'x', value: 12 })`, a range, a box, or a mark by its row id, category, bin or cell (a heatmap cell by its bucket and row, a box plot's box by its category, a network node by its id, a map region by its name): the chart applies its own scales at that moment and answers in viewport CSS pixels, or says in words why there is no place (a value outside the domain, a mark not drawn yet). A chart given no port does no work for it and draws the same markup.
 
+Every built-in chart also marks where it names a column, so a host's pointer can show a look at a whole column there: `data-vzf` with `data-field` on the axis titles (`axis-title`, the scatter, line, bar, histogram, heatmap, box plot and a layered frame's merged axes where every layer draws one column), on a legend (`legend`, the scatter's colour field, the line's series field), on a table's headers and on the Sheet's (`column-header`), and on a map's field label (`field-title`). The network names no column, and neither does a grouped bar's or histogram's group key (its press selects the category, not the group). These are DOM hooks, as a D3 chart is selected by its class names; [the pointer](../pointer/README.md) asks for them, and `../pointer/columnLook.charts.test.tsx` renders every chart to check that they agree.
+
 ## A column name is any text
 
 The table reads a row's key and cells by the library's reading law (`../contract/rowValues.ts` · `cellOf`).

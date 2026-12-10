@@ -519,8 +519,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
           )}
         </g>
         {/* the two interactive axis labels — both re-encode affordances */}
-        {axes && <AxisLabel x={(padL + width - PAD.r) / 2} y={height - 8} text={xName} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - padL - PAD.r } : {})} />}
-        {axes && <AxisLabel x={14} y={(top + plotBottom) / 2} text={yName} channel="y" rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: plotBottom - top } : {})} />}
+        {axes && <AxisLabel x={(padL + width - PAD.r) / 2} y={height - 8} text={xName} channel="x" field={xField} onOpen={openPicker} {...(xTitle.declared ? { room: width - padL - PAD.r } : {})} />}
+        {axes && <AxisLabel x={14} y={(top + plotBottom) / 2} text={yName} channel="y" field={yField} rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: plotBottom - top } : {})} />}
         {/* what a transform could not place and a column outside its span: one stack in the top margin
             (`MarginNotes`), never inside the plot or over an axis label; the accessible name carries the same */}
         <MarginNotes groups={groups} x={padL} y={PAD.t - 4} />

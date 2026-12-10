@@ -73,6 +73,7 @@ import { judgeAnalysisReads, neighbourhoodEndpoints, relationEdgeId } from '../d
 import { walkNeighbourhood, walkRefusal } from './neighbourhood.js';
 import { isPValue, isTestAnalogCommit, ledgerRowDifferences, ledgerRowToRecord, loggedTests, TEST_ANALOG_FIELD, type FdrStep, type HypothesisRecord, type LoggedTest, type TestAct, type UnreadableTest } from '../fdr/index.js';
 import { gateChartSpec } from '../renderer/index.js';
+import { holdsValue } from '../data/describeTable.js';
 import { canNameSlot, cellFieldLabel, clauseFields, derivedColumnName, isPairKind, isRejection, notOnePlainValue, mintDerivedTable, mintFilledTable, neighbourhoodFieldLabel, renameClauseFields, renameRowSlots, resolveDerived, cellOf, copyRow, type CellClause, type ColumnInfo, type ResolvedColumn, type DataProvider, type DerivedColumn, type DerivedTable, type EvaluateOptions, type FilledTable, type EvaluateResult, type DataProviderRejection, type MatchClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValue, type NeighbourhoodValueBody, type FindOptions, type FindResult, type PredicateClause, type Row, type SortSpec } from '../data/index.js';
 import { isClearedSelection } from '../branches/fold.js';
 import { nearColumnsOf, relationEnds, sameRelation } from './projectedRelations.js';
@@ -81,7 +82,7 @@ import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
 import { copyCellValues, copyRange, newRangeIssue, type EndNames } from '../data/rangeEnd.js';
 import { closestNames, withNearest } from './nearestNames.js';
-import { markQueryOf } from './markQuery.js';
+import { markQueryOf, rowsQueryOf } from './markQuery.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -179,6 +180,8 @@ import type {
   FindInViewResult,
   MarkQuery,
   MarkCountResult,
+  RowsQuery,
+  RowsCountResult,
   GapCode,
   GapOp,
   DispatchOptions,
@@ -573,6 +576,17 @@ export interface InteractionSession {
   countMark(query: MarkQuery): Promise<MarkCountResult>;
 
   /**
+   * HOW MANY ROWS A VIEW HOLDS — a pointer at a whole view or a whole column,
+   * counted: `of` is the rows the view keeps under the clauses that reach it;
+   * `rows` is how many of them hold a value on `field` (`holdsValue`), or all
+   * of them when no field is named. Engine counts, or on the memory engine at
+   * most `COUNT_ROWS_READ_LIMIT` cells read back (past it: `notJudged:
+   * 'over-limit'`), read at the call, never kept. A read only, refused in
+   * `countMark`'s words: nothing lands, no gap is filed.
+   */
+  countRows(query: RowsQuery): Promise<RowsCountResult>;
+
+  /**
    * Every table name readable AT THE CURSOR: the declared ones, then the
    * derived ones an act cut on this branch (`src/data/derivedTables.ts`).
    *
@@ -640,6 +654,15 @@ export interface InteractionSession {
 
 /** A window's default size (placeholder): a page a grid can hold without holding the table. */
 export const VIEW_QUERY_DEFAULT_LIMIT = 200;
+
+/**
+ * The most cells `countRows` reads back to judge a column on an engine that does not run SQL (the memory engine,
+ * where a NaN or an invalid Date stays in the row and no clause can name it). A hover is asked often: past this
+ * many rows under the view's clauses the column is not judged (`notJudged: 'over-limit'`, with the words), never
+ * read in part. An engine that runs SQL is asked two counts instead and reads no cell: the landing writes NaN and
+ * an invalid Date as NULL there (`../data/landing.ts`), so its IS NULL count is the rule.
+ */
+export const COUNT_ROWS_READ_LIMIT = 100_000;
 
 /** The one frozen empty map every "this view binds nothing" answer shares. */
 const EMPTY_BINDINGS: Readonly<Record<string, string>> = Object.freeze({});
@@ -3555,6 +3578,55 @@ class InteractionSessionImpl implements InteractionSession {
     if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the mark was counted — ask again` };
     if (isRejection(rows) || isRejection(of)) return { ...base, notJudged: 'count-refused' };
     return { ...base, rows: rows.count, of: of.count };
+  }
+
+  async countRows(query: RowsQuery): Promise<RowsCountResult> {
+    // read as `countMark` reads its query: plain own data, each field once, no getter run
+    const asked = rowsQueryOf(query);
+    if ('rejected' in asked) return { ok: false, reason: asked.reason, rejected: asked.rejected };
+    const { viewId, field } = asked;
+    if (!this.holdsView(viewId)) {
+      const nearest = this.nearestViews(viewId);
+      return { ok: false, reason: 'unknown-view', rejected: `no declared view "${viewId}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const reach = await this.viewClauses({ viewId });
+    if (!reach.ok) return { ok: false, reason: reach.reason, rejected: reach.rejected };
+    const { table, provider, version, clauses, filters, columns } = reach;
+    if (field !== undefined && !('rejected' in columns) && !columns.some((c) => c.name === field)) {
+      const nearest = this.nearestColumns(field, table, columns);
+      return { ok: false, reason: 'unknown-field', rejected: `no column "${field}" in table "${table}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const base = { ok: true as const, viewId, table };
+    const unread = this.position.unreadBy(table, clauses);
+    if (unread.length > 0) return { ...base, notJudged: unread };
+    const moved = (): RowsCountResult => ({ ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the rows were counted — ask again` });
+    // a whole view is one engine count
+    if (field === undefined) {
+      const of = await this.ask(table, provider, filters, { mode: 'count' });
+      if (this.sourceVersion(table) !== version) return moved();
+      return isRejection(of) ? { ...base, notJudged: 'count-refused' } : { ...base, rows: of.count, of: of.count };
+    }
+    // a cell holds a value by the library's one rule (`holdsValue`: null, a missing cell, NaN and an invalid Date hold
+    // none). An engine that runs SQL landed NaN and an invalid Date as NULL (`../data/landing.ts`), so two counts, the
+    // second under the IS NULL point, are that rule there, and no cell leaves the engine
+    if (provider.capabilities.canEvaluateSQL) {
+      const empty: PredicateClause = { kind: 'point', field, value: null };
+      const [of, missing] = await Promise.all([this.ask(table, provider, filters, { mode: 'count' }), this.ask(table, provider, [...filters, empty], { mode: 'count' })]);
+      if (this.sourceVersion(table) !== version) return moved();
+      if (isRejection(of) || isRejection(missing)) return { ...base, notJudged: 'count-refused' };
+      return { ...base, rows: of.count - missing.count, of: of.count };
+    }
+    // elsewhere (the memory engine) a NaN stays in the row and no clause names it: the column's cells are read back,
+    // at most COUNT_ROWS_READ_LIMIT of them, and judged one by one. Past the limit, or when the engine hands back fewer
+    // cells than it counted, the column is not judged: never a count of part of the rows
+    const read = await this.ask(table, provider, filters, { mode: 'rows', columns: [field], limit: COUNT_ROWS_READ_LIMIT });
+    if (this.sourceVersion(table) !== version) return moved();
+    if (isRejection(read)) return { ...base, notJudged: 'count-refused' };
+    const cells = read.rows ?? [];
+    const unjudged = (why: string): RowsCountResult => ({ ...base, notJudged: 'over-limit', note: `${why}, so how many hold a value in ${JSON.stringify(field)} was not counted` });
+    if (read.count > COUNT_ROWS_READ_LIMIT) return unjudged(`the view keeps ${read.count.toLocaleString('en-US')} rows, past the ${COUNT_ROWS_READ_LIMIT.toLocaleString('en-US')} cells a look at a column reads on this engine`);
+    if (cells.length !== read.count) return unjudged(`the engine handed back ${String(cells.length)} of the view's ${String(read.count)} rows`);
+    return { ...base, rows: cells.filter((row) => holdsValue(cellOf(row, field))).length, of: read.count };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {

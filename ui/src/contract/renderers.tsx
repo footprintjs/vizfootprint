@@ -1834,7 +1834,14 @@ function frameAxisOf(framed: readonly FramedLayer[], frame: Readonly<Record<stri
   if (shared === undefined || shared.resolved.guide !== 'merged') return undefined;
   // the caller's own words win, as on a chart mounted directly (`xLabel`), and are never cut
   const title = label === undefined ? channelTitle(framed, shared.channels) : { text: label, declared: false };
-  return { scale: kindOf(shared.resolved), ...(title === undefined ? {} : { label: title.text, ...(title.declared ? { declared: true } : {}) }) };
+  const field = oneField(framed, shared.channels);
+  return { scale: kindOf(shared.resolved), ...(title === undefined ? {} : { label: title.text, ...(title.declared ? { declared: true } : {}) }), ...(field === undefined ? {} : { field }) };
+}
+
+/** The one field every layer binding any of the axis's channels agrees on; none when they bind two, or none at all. */
+function oneField(framed: readonly FramedLayer[], channels: readonly string[]): string | undefined {
+  const fields = new Set(framed.flatMap((f) => channels.map((channel) => f.layer.encodings[channel])).filter((field): field is string => field !== undefined));
+  return fields.size === 1 ? [...fields][0] : undefined;
 }
 
 /**
@@ -1844,9 +1851,8 @@ function frameAxisOf(framed: readonly FramedLayer[], frame: Readonly<Record<stri
  * tables declare different words for that field have no single title either: the field's name stands.
  */
 function channelTitle(framed: readonly FramedLayer[], channels: readonly string[]): AxisTitle | undefined {
-  const fields = new Set(framed.flatMap((f) => channels.map((channel) => f.layer.encodings[channel])).filter((field): field is string => field !== undefined));
-  if (fields.size !== 1) return undefined;
-  const [field] = [...fields] as [string];
+  const field = oneField(framed, channels);
+  if (field === undefined) return undefined;
   const titles = framed.filter((f) => channels.some((channel) => f.layer.encodings[channel] === field)).map((f) => axisTitleOf(field, f.layer.fieldLabels));
   return titles.every((t) => t.text === titles[0]!.text) ? titles[0]! : { text: field, declared: false };
 }

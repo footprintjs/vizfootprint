@@ -1394,7 +1394,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         })}
         </WindowClip>
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
-        {showLegend && <LegendBand className="vzf-line-legend" label="Series" layout={legend.items} left={pad.l} top={pad.t}
+        {showLegend && <LegendBand className="vzf-line-legend" label="Series" field={encoding.color} layout={legend.items} left={pad.l} top={pad.t}
           items={names.map((name) => ({ key: name ?? '__single__', text: name ?? 'all', ink: seriesColor(name), ...(name === undefined ? {} : { action: inlineActions?.get(name) }) }))} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
@@ -1405,8 +1405,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={dateField} onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={valueField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down, above the date-order band and the legend: what a logarithm could
             not place, a zero guide refused in words (never a line clamped to an edge), a mean or position

@@ -1141,6 +1141,8 @@ function HeaderCell({ name, facet, index, sort, canSort, refusal, onToggle, froz
       aria-colindex={index + 1}
       aria-sort={dir === null ? 'none' : dir === 'asc' ? 'ascending' : 'descending'}
       data-column={name}
+      data-vzf="column-header"
+      data-field={name}
       style={frozen === undefined ? undefined : { left: frozen }}
     >
       {canSort ? (
