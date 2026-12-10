@@ -117,10 +117,11 @@ export interface WaitOptions {
   /** A stop on the way, or while the wait holds the pointer, ends it `stopped` and clears what it drew. */
   readonly signal?: AbortSignal;
   /**
-   * Hold the pointer once the words are said, until the promise this returns settles (called once, there; a throw
-   * from the call is a host call that throws, and ends the wait with that error). Meanwhile another act beginning
-   * ends the wait `overtaken`, and `clear()`, `dispose()` or the signal end it `stopped`. Settled first (answered or
-   * rejected): the wait answers `waiting`, and the arrow and the words stay.
+   * Hold the pointer once the words are said (or once the wait found no place, or was given none), until the promise
+   * this returns settles (called once, there; a throw from the call is a host call that throws, and ends the wait
+   * with that error). Meanwhile another act beginning ends the wait `overtaken`, and `clear()`, `dispose()` or the
+   * signal end it `stopped`. Settled first (answered or rejected): the wait answers as it would have with no `until`
+   * (`waiting`, with the arrow and the words left drawn; or `no-place`, `not-seen`).
    */
   readonly until?: () => Promise<unknown>;
 }
@@ -177,8 +178,13 @@ export interface PointerOptions {
 export interface Pointer {
   /** Show an act where it happens and call `land` at the press; what `land` answers comes back as `answer`. */
   play(placement: Placement, land: (shown: Shown) => unknown, options?: PlayOptions): Promise<PlayResult>;
-  /** Go to the place and say the words; never press. A wait overtaken on the way draws nothing. With `until`, it holds the pointer there until that settles. */
-  wait(placement: Placement, words: string, options?: WaitOptions): Promise<WaitResult>;
+  /**
+   * Go to the place and say the words; never press. A wait overtaken on the way draws nothing. With `until`, it holds
+   * the pointer there until that settles; at a place it could not find too. `null` is no place: nothing is drawn or
+   * told, the wait answers `no-place`, and with `until` the pointer is held all the same, so a stop, `clear()`,
+   * `dispose()` or another act still ends it.
+   */
+  wait(placement: Placement | null, words: string, options?: WaitOptions): Promise<WaitResult>;
   /** Highlight the place with the words: no glide, no press, nothing lands. */
   point(placement: Placement, words: string): PointResult;
   /** Take everything away; a play or wait still running ends `stopped`. */

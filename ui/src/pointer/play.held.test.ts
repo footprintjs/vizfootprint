@@ -11,7 +11,9 @@
  * | a wait's signal, before or on the way             | nothing more drawn, stage cleared            | `stopped`                  |       |
  * | `until` given                                     | arrow and words stay; the pointer is held    | `waiting` once it settles (answered, rejected or thrown) | |
  * | while held: another act, `clear()`, `dispose()`, the signal | the newer act draws               | `overtaken` / `stopped`    |       |
- * | no place, or ended on the way                     | `until` is never called                      | as with no `until`         |       |
+ * | no place found, not seen                          | the sentence; the pointer is held all the same | `no-place` / `not-seen` once it settles |  |
+ * | no placement given (`null`)                       | nothing drawn or told; the pointer is held   | `no-place` once it settles; a stop, a dispose or another act ends it |  |
+ * | ended on the way                                  | `until` is never called                      | as with no `until`         |       |
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
@@ -228,14 +230,85 @@ describe('a wait\'s signal and until', () => {
     expect(r.stage.drawn.highlight).toEqual({ box: BOX, text: 'there' });
   });
 
-  it('no place, or ended on the way: until is never called', async () => {
-    const none = rig(() => ({ found: false, status: 'no-place', says: 'none' }), false);
+  it('ended on the way: until is never called', async () => {
     const until = vi.fn(() => Promise.resolve());
-    expect((await none.pointer.wait(HERE, 'asking', { until })).status).toBe('no-place');
     const r = rig();
     const waiting = r.pointer.wait(HERE, 'asking', { until });
     r.pointer.clear();
     expect((await settled(r.frames, waiting)).status).toBe('stopped');
+    expect(until).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no-place', 'none'],
+    ['not-seen', 'covered'],
+  ] as const)('a place not found (%s): the sentence is drawn, and the pointer is held until the promise settles', async (status, says) => {
+    const r = rig(() => ({ found: false, status, says }), false);
+    let answer!: () => void;
+    let done = false;
+    const waiting = r.pointer.wait(HERE, 'asking', { until: () => new Promise<void>((resolve) => (answer = resolve)) });
+    void waiting.then(() => (done = true));
+    await flush(10);
+    expect(done).toBe(false);
+    expect(r.stage.drawn.highlight).toEqual({ box: null, text: says });
+    answer();
+    expect(await waiting).toEqual({ status, says });
+  });
+
+  it('a place not found, then dispose() while held: stopped', async () => {
+    const r = rig(() => ({ found: false, status: 'no-place', says: 'none' }), false);
+    const waiting = r.pointer.wait(HERE, 'asking', { until: () => new Promise(() => undefined) });
+    await flush(10);
+    r.pointer.dispose();
+    expect(await waiting).toEqual({ status: 'stopped', says: said.waitStopped(HERE.target) });
+  });
+});
+
+describe('a wait with no placement', () => {
+  it('with no until: nothing drawn or told, no place asked, and it answers no-place at once', async () => {
+    const r = rig();
+    expect(await r.pointer.wait(null, 'asking')).toEqual({ status: 'no-place', says: said.waitingWithNoPlace() });
+    expect(r.log).toEqual(['clear']);
+  });
+
+  it('with until: held until the promise settles, nothing drawn', async () => {
+    const r = rig();
+    let answer!: () => void;
+    let done = false;
+    const waiting = r.pointer.wait(null, 'asking', { until: () => new Promise<void>((resolve) => (answer = resolve)) });
+    void waiting.then(() => (done = true));
+    await flush(10);
+    expect(done).toBe(false);
+    answer();
+    expect(await waiting).toEqual({ status: 'no-place', says: said.waitingWithNoPlace() });
+    expect(r.log).toEqual(['clear']);
+  });
+
+  it.each([
+    ['another act begins', 'overtaken', said.waitOvertakenWithNoPlace()],
+    ['clear()', 'stopped', said.waitStoppedWithNoPlace()],
+    ['dispose()', 'stopped', said.waitStoppedWithNoPlace()],
+    ['the signal stops', 'stopped', said.waitStoppedWithNoPlace()],
+  ] as const)('while held, %s: it ends %s', async (what, status, says) => {
+    const r = rig(() => PRESS, false);
+    const stop = new AbortController();
+    const waiting = r.pointer.wait(null, 'asking', { signal: stop.signal, until: () => new Promise(() => undefined) });
+    await flush(10);
+    if (what === 'another act begins') r.pointer.point(THERE, 'there');
+    else if (what === 'clear()') r.pointer.clear();
+    else if (what === 'dispose()') r.pointer.dispose();
+    else stop.abort();
+    expect(await waiting).toEqual({ status, says });
+  });
+
+  it('a signal already stopped, or a pointer disposed: stopped, until never called', async () => {
+    const until = vi.fn(() => Promise.resolve());
+    const r = rig();
+    const stop = new AbortController();
+    stop.abort();
+    expect(await r.pointer.wait(null, 'asking', { signal: stop.signal, until })).toEqual({ status: 'stopped', says: said.waitStoppedWithNoPlace() });
+    r.pointer.dispose();
+    expect(await r.pointer.wait(null, 'asking', { until })).toEqual({ status: 'stopped', says: said.disposedWithNoPlace() });
     expect(until).not.toHaveBeenCalled();
   });
 });
