@@ -48,6 +48,12 @@ when every layer drawing its field agrees on the words, and a caller's own
 `xLabel` / `yLabel` still wins. That follows Vega-Lite, whose field definition
 carries its own `title`, and Observable Plot, whose scale takes a `label`.
 
+The stock scatter reads each folded temporal axis in epoch milliseconds, the
+same unit as the frame. For example, positions for January 2, January 10 and
+February 1 are eight and then twenty-two days apart. A point with an unreadable
+date on that axis is omitted. This applies to a plain scatter with a folded
+axis and to a point layer beside supplied error bars.
+
 **What a renderer is handed there.** The words as the definition declared
 them, uncut. The definition door (`src/encoding/shape.ts` in the library:
 `validateColumnDecls`, and `landedColumnProblems` for a column an act lands)

@@ -41,13 +41,9 @@ export interface MarkDraw {
   /**
    * PROTOCOL 1.5's fold — for a plain view `RenderState.frame` PASSED THROUGH
    * RAW, and for a layer of a frame the fold of the channels THAT layer binds
-   * and no other (`renderers.tsx` · `boundFold`). Unread by every first-party
-   * mark but `lineMark`, which asks it whether its x is a band (the stack asks
-   * `xBinding`/`bandX`; a plain view's scales now come the stack's way too,
-   * `plainView`, and this stays the line's own question). A host can fold ONE
-   * channel's scale for a plain view through the adapter's door for a view
-   * with no layers (`viewFrameFor`, `ui/src/adapter/frame.ts`), and when it does, this is where that answer rides to the mark
-   * that needs it, unread by the ones that don't. A layer adapter
+   * and no other (`renderers.tsx` · `boundFold`). A line reads its x scale from this fold and a scatter
+   * uses it to place dates on the same scale as the frame. For a plain view
+   * the host can supply the fold from `viewFrameFor` (`../adapter/frame.ts`). A layer adapter
    * (`./layers`) reads it the same way.
    */
   readonly frame?: Readonly<Record<string, ResolvedChannel>>;

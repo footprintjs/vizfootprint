@@ -6,8 +6,10 @@ import type { MarkDraw } from './markDraw.js';
 import type { EmissionKind } from './types.js';
 import { perRows } from './rowData.js';
 import { coercedCoordinate } from './scatterRows.js';
+import { sharedScaleOf } from './sharedChannel.js';
 import { cellOf, num } from './rowValues.js';
 import { windowProps } from './windowProps.js';
+import { epochOf } from '../primitives/scales.js';
 import { slotName } from '../primitives/slotValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
@@ -28,6 +30,11 @@ export function pointEmissionKinds(brushAxis: unknown, selectGroups?: unknown): 
   return selectGroups === true ? [brush, 'point'] : [brush];
 }
 
+/** Use the same instant as the temporal domain. An unreadable date has no position. */
+function coordinate(cell: unknown, temporal: boolean): number {
+  return temporal ? (epochOf(cell) ?? NaN) : num(cell);
+}
+
 /** One layer (or one view) of points. */
 export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
   const x = boundField(d.encodings, 'x', 'x');
@@ -36,14 +43,16 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
   const idField = options.idField ?? 'id';
   // one datum a row, derived again only when the rows read differently (`perRows`): a host update that brings
   // the same rows (a hover, a selection) hands the chart the same data, so it keeps the points it drew
+  const dateX = sharedScaleOf(d.frame, 'x') === 'temporal';
+  const dateY = sharedScaleOf(d.frame, 'y') === 'temporal';
   const fields = [idField, x, y, ...(color === undefined ? [] : [color]), ...(options.labelField === undefined ? [] : [options.labelField])];
-  const reading = JSON.stringify([idField, x, y, color ?? null, options.labelField ?? null]);
+  const reading = JSON.stringify([idField, x, y, color ?? null, options.labelField ?? null, dateX, dateY]);
   const data = perRows({ owner: d.callbacks, mark: `point ${d.layerId ?? ''}`, reading, rows: d.rows, fields }, () => d.rows.map((r, i) => {
     const id = String(cellOf(r, idField) ?? i);
     const rawX = cellOf(r, x);
     const rawY = cellOf(r, y);
     return {
-      id, x: num(rawX), y: num(rawY),
+      id, x: coordinate(rawX, dateX), y: coordinate(rawY, dateY),
       ...(typeof rawX === 'number' && typeof rawY === 'number' ? {} : { [coercedCoordinate]: true as const }),
       // a group is named as a bar names its slot (`slotName`): a missing cell is the group "null" or "undefined"
       category: color !== undefined ? slotName(cellOf(r, color)) : undefined,

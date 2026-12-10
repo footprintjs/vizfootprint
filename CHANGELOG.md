@@ -4,6 +4,8 @@
 
 - A host can export an enrolled numeric scatter’s two plotted columns as CSV. The file carries the displayed axis titles, warnings and host-attributed source version. The host must authorize those rows for the receiver. [Chart CSV](ui/src/export/csv/README.md)
 
+- Stock scatter points now follow folded date axes. Points drawn alone or with vertical error bars appear at the instants their dates represent.
+
 ## 5.3.0 — 2026-12-10
 
 - A host can export a completed single stock chart paint as PNG at a stated scale. The bitmap includes its visible warnings. The saved bytes disclose the same host-attributed provenance even with the caption hidden. [Chart export](ui/src/export/README.md)

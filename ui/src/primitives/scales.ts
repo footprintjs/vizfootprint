@@ -72,7 +72,7 @@ export function ticks(lo: number, hi: number, n: number): number[] {
 // ── the shared date handling: one reader of a date cell, and the day in UTC ──
 
 /**
- * A date string's epoch milliseconds, or null when it names no moment — a
+ * A date cell's epoch milliseconds, or null when it names no moment — a
  * chart positions dates on a linear scale through this and SKIPS what it
  * cannot place (never guessed; the VizLine/VizHistogram discipline).
  *
@@ -81,8 +81,8 @@ export function ticks(lo: number, hi: number, n: number): number[] {
  * every zone: `2020-01-05` is 00:00 UTC that day, a date-time with no zone is
  * UTC, and `Jan 5 2020`, `2026/01/04` or `2024-02-30` name no moment.
  */
-export function epochOf(iso: string): number | null {
-  return momentOf(iso);
+export function epochOf(cell: unknown): number | null {
+  return momentOf(cell);
 }
 
 /**
