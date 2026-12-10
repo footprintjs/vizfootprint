@@ -331,11 +331,13 @@ describe('G1–G3: the session judges the position each step expects, at the com
     const s = fresh();
     await twoSelections(s);
     const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
-    const [answer] = await Promise.all([prepared.land(), personClears(s)]);
+    const [answer, person] = await Promise.all([prepared.land(), personClears(s)]);
     const own = s.log.records.filter((r) => r.cause.requestedBy === 'agent' && r.correlationId === 'clear-all#2').map((r) => r.id);
-    expect(answer).toMatchObject({ ok: false, reason: 'POSITION_MOVED' });
+    // the agent's first clear commits first; the person's clear read the session before it, so it is the one refused
+    expect(answer).toMatchObject({ ok: true });
     expect((answer['cleared'] as { commit: string }[]).map((c) => c.commit)).toEqual(own);
-    // no clear of a view whose selection was already gone: the scatter clear is the person's alone
+    expect(person).toMatchObject({ ok: false, rejection: { code: 'stale-offer', op: 'filter' } });
+    // no clear of a view whose selection was already gone: the scatter clear is the agent's alone
     expect(s.log.records.filter((r) => r.viewId === 'scatter' && r.value === null)).toHaveLength(1);
   });
 

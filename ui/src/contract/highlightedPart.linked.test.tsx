@@ -194,7 +194,9 @@ describe.each([
     expect(heights(bars.el, '.vzf-share-part')).toHaveLength(1);
 
     // 4 · both selections are cleared: the host leaves the field off again, and the first markup returns
+    // two gestures, one after the other: an act lands only where it read, so the second waits for the first
     acts.push(store.clear('hist'));
+    await paint();
     pick('picked');
     await paint();
     expect(store.getState().selections).toEqual([]);
