@@ -32,6 +32,14 @@
  * log and the history reader say for it (`commitWords`, one owner), as
  * plain text after its status line, and offers to clear it (`onClear`, wired
  * to `view.clear(address)`; the button's name repeats the words).
+ *
+ * IT IS A PLACE A POINTER SHOWS A CONDITION AT. Each column option carries
+ * `data-field`, `data-type` (its declared type) and `data-conditions` (the
+ * comparisons that type is offered, space-separated), so `placementOf`
+ * (`vizfootprint-ui/pointer`) finds the panel that makes an agent's condition
+ * and highlights it there, whatever column the form shows now. A panel that
+ * cannot land a condition (`readOnly`, or no `onEmit`) carries none of them:
+ * it is not where a person makes one, and the pointer finds no place there.
  */
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -146,6 +154,9 @@ export function ColumnFilter({ columns, onEmit, selection, labels, onClear, labe
     setSaid('');
   };
 
+  // a person can land a condition here: only then is it a place a pointer shows one at
+  const lands = !readOnly && onEmit !== undefined;
+
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const answer = conditionEmission({ column, is, text: shown, to, leavesOutLow, leavesOutHigh });
@@ -161,9 +172,10 @@ export function ColumnFilter({ columns, onEmit, selection, labels, onClear, labe
 
   return (
     <form className={`vzf vzf-colfilter${className ? ' ' + className : ''}`} aria-label={label} data-vzf="column-filter" onSubmit={submit}>
-      <select value={column.field} disabled={readOnly} onChange={(e) => chooseColumn(e.target.value)} aria-label="column">
+      <select value={column.field} disabled={readOnly} onChange={(e) => chooseColumn(e.target.value)} aria-label="column" data-vzf="column-filter-column">
         {offered.map((c) => (
-          <option key={c.field} value={c.field}>
+          // the place a pointer shows a condition at: the column, its declared type and the comparisons it is offered
+          <option key={c.field} value={c.field} {...(lands ? { 'data-field': c.field, 'data-type': c.type, 'data-conditions': conditionsFor(c.type).join(' ') } : {})}>
             {conditionColumnName(c)}
           </option>
         ))}
