@@ -117,9 +117,10 @@ export interface WaitOptions {
   /** A stop on the way, or while the wait holds the pointer, ends it `stopped` and clears what it drew. */
   readonly signal?: AbortSignal;
   /**
-   * Hold the pointer once the words are said, until the promise this returns settles (called once, there).
-   * Meanwhile another act beginning ends the wait `overtaken`, and `clear()`, `dispose()` or the signal end it
-   * `stopped`. Settled first (answered or rejected): the wait answers `waiting`, and the arrow and the words stay.
+   * Hold the pointer once the words are said, until the promise this returns settles (called once, there; a throw
+   * from the call is a host call that throws, and ends the wait with that error). Meanwhile another act beginning
+   * ends the wait `overtaken`, and `clear()`, `dispose()` or the signal end it `stopped`. Settled first (answered or
+   * rejected): the wait answers `waiting`, and the arrow and the words stay.
    */
   readonly until?: () => Promise<unknown>;
 }

@@ -183,12 +183,21 @@ describe('a wait\'s signal and until', () => {
     expect(r.stage.drawn.label).toBe('asking');
   });
 
-  it.each([
-    ['rejects', () => Promise.reject(new Error('no'))],
-    ['throws', (): Promise<unknown> => { throw new Error('no'); }],
-  ])('until that %s is settled all the same: waiting', async (_, until) => {
+  it('until that rejects is settled all the same: waiting', async () => {
     const r = rig(() => PRESS, false);
-    expect(await r.pointer.wait(HERE, 'asking', { until })).toMatchObject({ status: 'waiting' });
+    expect(await r.pointer.wait(HERE, 'asking', { until: () => Promise.reject(new Error('no')) })).toMatchObject({ status: 'waiting' });
+  });
+
+  it('until that throws is a host call that throws: the wait rejects with that error, the stage cleared', async () => {
+    const r = rig(() => PRESS, false);
+    const error = new Error('no');
+    await expect(r.pointer.wait(HERE, 'asking', { until: () => { throw error; } })).rejects.toBe(error);
+    expect(r.stage.empty()).toBe(true);
+  });
+
+  it('until that ends the wait itself (a clear inside it): stopped', async () => {
+    const r = rig(() => PRESS, false);
+    expect((await r.pointer.wait(HERE, 'asking', { until: () => (r.pointer.clear(), new Promise(() => undefined)) })).status).toBe('stopped');
   });
 
   it.each([

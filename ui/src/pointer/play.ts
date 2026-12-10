@@ -308,10 +308,13 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         announce(words);
         if (!live()) return ended();
         if (until !== undefined) {
+          // a call into the host as any other: a throw ends the act, and the call may have ended it
+          const settling = Promise.resolve(until());
+          if (!live()) return ended();
           // the pointer stays held: the act's end wakes it, and so does the promise settling either way
           await new Promise<void>((resolve) => {
             hold.wake = resolve;
-            (async () => until())().then(() => resolve(), () => resolve());
+            settling.then(() => resolve(), () => resolve());
           });
           if (!live()) return ended();
         }
