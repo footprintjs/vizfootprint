@@ -10,6 +10,10 @@ import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 // the table's key; the read of the target's keys before the commit moves where overlapping acts settle. Only the
 // interleavings holding such an act differ from the earlier recording (seeds 1, 3, 4, 10, 12, 13, 14, 16, 18, 21,
 // 23, 38), and only by that order and those fields; every answer, commit, table and analysis is otherwise equal.
+// Re-recorded a second time for a second deliberate change: an act is bound to the position it read. Of acts that
+// overlap, the first to commit lands and every other one, having read the session before that commit, lands
+// nothing and answers `stale-offer`. The sequential runs and two named cases are unchanged; in the interleavings
+// every changed answer is such a refusal or a commit id moved down by the refusals before it.
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {
@@ -31,8 +35,15 @@ describe('for every sequence of acts, overlapping ones included, in which no act
   }
 
   it('the named cases show what they say, in every order they settle', () => {
-    for (const run of now.named['overlapping runs of one record analysis both land']) expect(run.answers.every(([, a]) => a.commit !== null)).toBe(true);
-    for (const run of now.named['two person analyses landing one column at once both land']) expect(run.answers.map(([, a]) => a.materialized)).toEqual([['score'], ['score']]);
+    const firstLandsRestMoved = (answers) => {
+      expect(answers.filter(([, a]) => a.commit !== null)).toHaveLength(1);
+      for (const [, a] of answers.filter(([, a]) => a.commit === null)) expect(a.gap.code).toBe('stale-offer');
+    };
+    for (const run of now.named['overlapping runs of one record analysis: the first to commit lands, the others are refused as moved']) firstLandsRestMoved(run.answers);
+    for (const run of now.named['two person analyses landing one column at once: the first to commit lands, the other is refused as moved']) {
+      firstLandsRestMoved(run.answers);
+      expect(run.answers.map(([, a]) => a.materialized).filter((m) => m !== null)).toEqual([['score']]);
+    }
     for (const run of now.named['a refused def stays registered']) {
       expect(run.answers[0][1]).toMatchObject({ ok: false, commit: null });
       expect(run.analyses).toContain('bad');

@@ -15,7 +15,9 @@
  *
  * The JUDGE stays in the session, deliberately. `offerGuard` files a typed gap
  * and needs the ledger; these two only compute. So this module is what a guard
- * compares against, never the guard itself.
+ * compares against, never the guard itself. The same holds for the third,
+ * `movedWhileRunning`: the words of an act whose position moved while it ran,
+ * never the judgement that it did.
  */
 import type { LinkGraph } from '../links/index.js';
 import { ENCODING_KIND } from '../links/index.js';
@@ -60,4 +62,14 @@ export function offersOf(views: LinkGraph['views']): Offer[] {
 export function offerStampOf(cursor: string | null): string {
   if (cursor === null) return 'o-root';
   return /^s[1-9][0-9]*$/.test(cursor) ? `o-${cursor}` : `o-id:${JSON.stringify(cursor)}`;
+}
+
+/**
+ * The one sentence of an act the history moved under while it ran: the position
+ * it read the session at, where the session stands now, and what did not land
+ * (`nothing landed` for one act; a gesture of several acts names its rest). The
+ * session judges the move (`InteractionSession` · `heldGuard`); this only words it.
+ */
+export function movedWhileRunning(readAt: string | null, now: string | null, what = 'nothing landed'): string {
+  return `the history moved while this act ran: it read the session at ${offerStampOf(readAt)}, and the session now stands at ${offerStampOf(now)}, so ${what} — run it again`;
 }

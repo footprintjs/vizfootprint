@@ -25,7 +25,12 @@ export class PublicationScope {
   readonly #effects: (() => void)[] = [];
   #closed = false;
 
-  constructor(private readonly log: CauseSelectionSession) {}
+  /**
+   * @param readAt the position (the cursor's commit id, `null` before any) the session stood at when this
+   * invocation opened: the one its reads are of, and so the one its commits may land on. Plain data; this
+   * scope never reads or moves a cursor.
+   */
+  constructor(private readonly log: CauseSelectionSession, readonly readAt: string | null = null) {}
 
   get hasRecords(): boolean { return this.#records.length > 0; }
   get lastRecord(): CommitRecord | undefined { return this.#records.at(-1); }
