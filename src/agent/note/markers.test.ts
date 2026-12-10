@@ -12,7 +12,9 @@
  * | a run at the start of the words or of a line     | the run out, no space left behind  | none                                       | `no-words`            |
  * | brackets that are no markers (`[a]`, `[1, 2]`, `[ 2 ]`, `[0]`, `[07]`) | as written | none | — |
  * | a marker read as text: `\[2]`, `[2]nd`, `x[2]y`, `a[1][2]b`, `arr[2].length`, `[2](#s1)`, `[the report][2]`, `` `arr [2]` ``, a fenced block | as written | none | `escaped`, `in-word`, `link`, `code` |
- * | a run glued to a word, then punctuation, space or the end (`March[1].`, `2024[2]`, `下降[2]。`, `中[2]`, `𠀀[2]`) | the run out | the sentence | — |
+ * | a run glued to a word, then punctuation, a line break or the end (`March[1].`, `rose[3]!`, `2024[2]`, `下降[2]。`, `下降[2]，`, `中[2]`, `𠀀[2]`) | the run out | the sentence | — |
+ * | a run glued to a word, then a space and words (`Use arr[2] here.`, `a[1][2] = 3.`, `fell[2],[3] then`) | as written | none | `in-word`, each marker |
+ * | a sentence the Unicode rule starts inside a marker read as text (`fell.[2]Returns rose[3].`) | the run out | the words after the marker | `in-word` |
  * | an end mark of any script (`؟`, `۔`, `।`, `。`) | the run out | the sentence, with its end mark | — |
  * | a run after punctuation alone (`. [2]`, `— [2]`) | the run out | none | `no-words` |
  * | a list item or a quote (`- `, `* `, `+ `, `• `, `> `) | the run out | the words, not the item's marker | — |
@@ -161,6 +163,31 @@ describe('the case table', () => {
     expect(cited('Sales fell [2], [3](#s1) too.')).toEqual({ text: 'Sales fell, [3](#s1) too.', refs: [['Sales fell', 's2']], unlinked: [{ step: 3, at: 12, reason: 'link' }] });
   });
 
+  it('a marker read as text is one unit: a span that would start inside it starts after it', () => {
+    expect(cited('Sales fell.[2]Returns rose[3].')).toEqual({
+      text: 'Sales fell.[2]Returns rose.', refs: [['Returns rose.', 's3']], unlinked: [{ step: 2, at: 11, reason: 'in-word' }],
+    });
+  });
+
+  it.each([
+    ['an index in prose', 'Use arr[2] here.', [[2, 7]]],
+    ['an assignment', 'a[1][2] = 3.', [[1, 1], [2, 4]]],
+    ['a run of two, glued, then words', 'Sales fell[2],[3] then rose.', [[2, 10], [3, 14]]],
+  ])('a run glued to a word, then a space and more words, is read as text (%s)', (_what, answer, steps) => {
+    expect(cited(answer)).toEqual({ text: answer, refs: [], unlinked: steps.map(([step, at]) => ({ step, at, reason: 'in-word' })) });
+  });
+
+  it.each([
+    ['a full stop', 'Sales fell in March[1].', 'Sales fell in March.'],
+    ['an exclamation mark', 'Returns rose[3]!', 'Returns rose!'],
+    ['a line break', 'Returns rose[3]\nPrices held.', 'Returns rose\nPrices held.'],
+    ['an ideographic full stop', '销售下降[2]。', '销售下降。'],
+    ['a full-width comma', '销售下降[2]，退货上升。', '销售下降，退货上升。'],
+  ])('a run glued to a word, then %s, is a citation', (_what, answer, text) => {
+    const note = noteFromMarkers(answer, new Map([[1, 's1'], [2, 's2'], [3, 's3']]));
+    expect([note.text, note.refs.length, note.unlinked]).toEqual([text, 1, []]);
+  });
+
   it('a marker right before a link\'s marker is a citation; the link\'s is reported', () => {
     expect(cited('Sales fell [2][3](#s1).')).toEqual({ text: 'Sales fell[3](#s1).', refs: [['Sales fell', 's2']], unlinked: [{ step: 3, at: 10, reason: 'link' }] });
   });
@@ -271,8 +298,11 @@ function draw(pick: (n: number) => number): { answer: string; steps: Map<number,
     answer += words;
     text += words;
   };
-  /** Before a run: a space, or none (glued) after a letter or a digit, where gluing makes no link and no escape. */
-  const before = (): string => (cjk || (/[\p{L}\p{N}]$/u.test(text) && pick(2) === 0) ? '' : ' ');
+  /**
+   * Before a run: a space, or none (glued) after a letter or a digit, where gluing makes no link and no escape —
+   * and only where punctuation follows the run (a glued run before a space and words is text, by the rule).
+   */
+  const before = (punctuationAfter: boolean): string => (cjk || (punctuationAfter && /[\p{L}\p{N}]$/u.test(text) && pick(2) === 0) ? '' : ' ');
   const sentences = 1 + pick(4);
   for (let s = 0; s < sentences; s++) {
     if (s > 0) write(pick(4) === 0 ? '\n' : cjk ? '' : ' ');
@@ -283,12 +313,14 @@ function draw(pick: (n: number) => number): { answer: string; steps: Map<number,
       cite(lead, text.length, undefined);
     }
     const clauses = 1 + pick(3);
+    // the separator before each clause after the first, drawn first: a run before it may glue only before a comma
+    const seps = Array.from({ length: clauses }, () => (cjk ? '，' : pick(2) === 0 ? ' ' : ', '));
     // where the words the next run cites begin: the sentence's start, or the clause after the last run
     let from = text.length;
     let fromNextClause = false;
     for (let c = 0; c < clauses; c++) {
       const last = c === clauses - 1;
-      if (c > 0) write(cjk ? '，' : pick(2) === 0 ? ' ' : ', ');
+      if (c > 0) write(seps[c]!);
       if (fromNextClause) {
         from = text.length;
         fromNextClause = false;
@@ -310,7 +342,7 @@ function draw(pick: (n: number) => number): { answer: string; steps: Map<number,
       if (!last) {
         if (pick(2) === 0) {
           const mid = run();
-          answer += before() + runText(mid);
+          answer += before(seps[c + 1] !== ' ') + runText(mid);
           cite(mid, text.length, text.slice(from, text.length));
           fromNextClause = true;
         }
@@ -322,7 +354,7 @@ function draw(pick: (n: number) => number): { answer: string; steps: Map<number,
       const start = from;
       if (place === 1) {
         const closing = run();
-        answer += before() + runText(closing) + end;
+        answer += before(true) + runText(closing) + end;
         const at = text.length;
         text += end;
         cite(closing, at, text.slice(start, text.length));

@@ -1534,9 +1534,9 @@ await session.savedRows('p9'); // → { ok: false, savedId: 'p9', reason: 'not-h
 
 Persistence: a host reads `session.saved()` and puts the pictures back whole with `session.restoreSaved(list)` (or `dashboard.restoreSaved`) — judged, never re-stamped: id, who, when, any edit stamp, and on-what survive the round trip. A record keeps the id it arrives with when no other record holds it; when it carries none, or one already taken, the store names it and says so in `reidentified` — an id is never quietly overwritten. Not here yet: a "saved on version 3, applied on version 5" sentence in the UI, a group undo, a one-update-at-the-end seam for an apply of many conditions, and the rail's family filter that hides non-act commits.
 
-## A note's commit names its owner (`actorMeta`)
+## A note's `actorMeta` is the lane's label, not its writer
 
-A note (`note:<id>`) commits under the lane `prose:note:<id>`. The log keeps one `actorMeta` per lane, ever (`SourceRegistry`: a meta that varied by actor would refuse the next actor's commit). So a note's meta is its OWNER's, the actor whose words started it: `{ actor: 'user', label: 'a note' }` for a note a person started, as before, and `agent` or `system` for one they started. Who wrote each commit is its cause, `cause.requestedBy`: a person's edit of an agent's note keeps the meta `agent` and names the person in its cause (`notes.test.ts`).
+A note (`note:<id>`) commits under the lane `prose:note:<id>`, and every commit of that lane carries the same `actorMeta`, `{ actor: 'user', label: 'a note' }` (`namespaces.ts · NOTE_ACTOR_META`). It is the lane's label, NOT who wrote the commit: the log keeps one meta per lane, ever (`SourceRegistry`), so it cannot name a writer per commit. Who wrote each commit is its cause, `cause.requestedBy` (an agent's note reads `agent` there). Whose words they are is the record's `author` (`{ kind: 'human' }` or `{ kind: 'agent', model? }`). A reader that credits words reads those two, never `actorMeta` (`notes.test.ts`).
 
 ## Bookmarks are names on moments (`bookmarks`, `bookmark`, `describeBookmark`, `renameBookmark`, `forgetBookmark`, `restoreBookmarks`)
 

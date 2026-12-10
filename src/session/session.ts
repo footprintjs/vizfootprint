@@ -132,7 +132,7 @@ import { WINDOW_FIELD, encodeWindow, mergeWindow, parseWindow, windowLayoutId, w
 import { askOfRecorded, judgeWindowAsk, windowOfView, type WindowContext } from './windowAsk.js';
 import { SORT_FIELD, encodeSort, sortLayoutId, sortScope } from './viewSort.js';
 import { judgeSortAsk, sortAskOfRecorded, sortOfView, type SortContext } from './sortAsk.js';
-import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, noteActorMeta, type AnalysisAct } from './namespaces.js';
+import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
 import { CLEAR_ALL_SOURCE_META, clearAllAction, clearedInForce, nothingToClear, readClearAsk } from './clearAll.js';
@@ -5167,16 +5167,6 @@ class InteractionSessionImpl implements InteractionSession {
     };
   }
 
-  /**
-   * A note's commit meta: the note's OWNER, the actor whose words started it. The log keeps one meta per lane, ever
-   * (`SourceRegistry`, the BR-1 law: a meta that varied by actor would refuse the second actor's commit), so the meta
-   * is the first writer's for every commit of the note, and who wrote each commit is its cause (`requestedBy`). A
-   * note a person started reads `{ actor: 'user', label: 'a note' }` as before; one an agent started reads `agent`.
-   */
-  private noteMeta(viewId: string, writer: Actor): ActorMeta {
-    return this.log.registry.get(`${PROSE_VIEW_PREFIX}${viewId}`)?.meta ?? noteActorMeta(writer);
-  }
-
   /** Land one prose-lane commit (a slot's words, or its proposal lane) and fold it live. */
   private landProse(publication: PublicationScope, viewId: string, field: string, value: unknown, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): CommitRecord {
     const stamped = stampCause(cause, 'describe', as);
@@ -5187,7 +5177,7 @@ class InteractionSessionImpl implements InteractionSession {
       parent: this._cursor,
       ...(correlationId !== undefined ? { correlationId } : {}),
       viewId: `${PROSE_VIEW_PREFIX}${viewId}`,
-      actorMeta: this.holdsView(viewId) ? this.metaFor(viewId) : isNoteSubject(viewId) ? this.noteMeta(viewId, stamped.requestedBy) : DASHBOARD_ACTOR_META,
+      actorMeta: this.holdsView(viewId) ? this.metaFor(viewId) : isNoteSubject(viewId) ? NOTE_ACTOR_META : DASHBOARD_ACTOR_META,
       kind: 'point',
       field,
       value,

@@ -17,9 +17,15 @@
  *   - `code`: it stands in a code span or a fenced block (between backticks);
  *   - `in-word`: a letter, a digit or `_` right after it (`[2]nd`, `x[2]y`), or
  *     a word right before it and code after it (`arr[2].length`).
- * A run glued to the word before it is a citation when punctuation, then white
- * space or the end, follows it (`in March[1].`, `in 2024[2]`), or a mark no
- * code is written with (`下降[2]。退货`, `下降[2]，2024`).
+ * A run glued to the word before it is one unit, a citation only when
+ * punctuation, a line break or the end follows it (`in March[1].`, `rose[3]!`,
+ * `下降[2]。`, `下降[2]，`). A space and more words after it read as code or an
+ * index (`Use arr[2] here.`, `a[1][2] = 3.`, `fell[2],[3] then`: `in-word`), and
+ * so does an ASCII mark, then an ASCII letter (`arr[2].length`). The limit:
+ * code that ends in punctuation reads as a citation (`x = arr[2];`).
+ * A marker read as text is one unit in the words too: a span that would start
+ * inside it (`fell.[2]Returns`, where the Unicode rule starts a sentence at
+ * `2]`) starts after it.
  * Other brackets are no markers at all: `[a]`, `[1, 2]`, `[ 2 ]`, `[0]`.
  *
  * THE WORDS. Each run is taken out, with the spaces before it when nothing but
@@ -66,7 +72,8 @@ export interface UnlinkedMarker {
    * - `no-commit`: the host's map holds no commit for its step;
    * - `no-words`: it closes no words (at the start of the words or of a line, or after punctuation only);
    * - `escaped`: a backslash before it (`\[2]`);
-   * - `in-word`: glued to a word after it (`[2]nd`, `x[2]y`), or to one before it with code after (`arr[2].length`);
+   * - `in-word`: glued to a word after it (`[2]nd`, `x[2]y`), or to one before it with words or code after
+   *   (`Use arr[2] here.`, `arr[2].length`);
    * - `link`: the text or label of a link (`[2](#s1)`, `[the report][2]`);
    * - `code`: inside a code span or a fenced block (between backticks).
    *
@@ -156,16 +163,18 @@ function codeSpans(answer: string): readonly (readonly [number, number])[] {
 }
 
 /**
- * Does a run glued to the word before it (`March[2]`) close words? Only when punctuation, then white space or the
- * end, follows it — or a mark no code is written with: `March[2].`, `下降[2]。退货` and `下降[2]，2024` cite;
- * `arr[2].length` (an ASCII mark, then an ASCII letter) is code.
+ * Does a run glued to the word before it (`March[2]`) close words? Only when punctuation, a line break or the end
+ * follows it: `March[2].`, `rose[3]!`, `下降[2]。退货` and `下降[2]，2024` cite. A space and more words after it read
+ * as code or an index (`Use arr[2] here.`, `a[1][2] = 3.`), and so does an ASCII mark, then an ASCII letter
+ * (`arr[2].length`).
  */
 function closesGlued(answer: string, end: number): boolean {
+  if (end === answer.length || LINE_BREAK.test(answer[end]!)) return true;
   let j = end;
   while (j < answer.length && PROSE_MARK.test(answer[j]!)) j++;
+  if (j === end) return false;
   if (j === answer.length || /\s/u.test(answer[j]!)) return true;
-  const marks = answer.slice(end, j);
-  return marks.length > 0 && (/[^\x00-\x7f]/.test(marks) || !CODE_AFTER.test(answer[j]!));
+  return /[^\x00-\x7f]/.test(answer.slice(end, j)) || !CODE_AFTER.test(answer[j]!);
 }
 
 /** Markers one right after another (`[2][3]`), apart from the next group by a space or a comma. */
@@ -207,7 +216,8 @@ function scan(answer: string): { readonly runs: readonly Run[]; readonly decline
       const before = answer.slice(Math.max(0, first[0]!.start - 2), first[0]!.start);
       if (before.endsWith('\\')) decline(groups.shift()!, 'escaped');
       else if (before.endsWith(']')) decline(groups.shift()!, 'link');
-      else if (WORD_BEFORE.test(before) && !closesGlued(answer, first.at(-1)!.end)) decline(groups.shift()!, 'in-word');
+      // glued: the run is one unit, judged by what follows its last marker (`fell[2],[3] then` is text)
+      else if (WORD_BEFORE.test(before) && !closesGlued(answer, groups.at(-1)!.at(-1)!.end)) decline(groups.splice(0).flat(), 'in-word');
     }
     const kept = groups.flat();
     if (kept.length > 0) runs.push({ start: kept[0]!.start, end: kept.at(-1)!.end, steps: kept.map((marker) => marker.step) });
@@ -271,7 +281,7 @@ function commitOf(steps: StepCommits, step: number): string | undefined {
 }
 
 /** The words a run at `p` closes, or `undefined` when it closes none; `previous` is the last run in the same sentence. */
-function spanAt(text: string, parts: readonly (readonly [number, number])[], p: number, previous: Closed | undefined): Closed | undefined {
+function spanAt(text: string, parts: readonly (readonly [number, number])[], units: readonly (readonly [number, number])[], p: number, previous: Closed | undefined): Closed | undefined {
   // a run at the start of the words or of a line closes nothing
   if (p === 0 || LINE_BREAK.test(text[p - 1]!)) return undefined;
   // the sentence the run closes: start < p <= end, so at a sentence's very start it closes the one before
@@ -283,6 +293,10 @@ function spanAt(text: string, parts: readonly (readonly [number, number])[], p: 
   // a list item's or a quote's marker at the start of a line is not words the run cites
   else if (from === 0 || LINE_BREAK.test(text[from - 1]!)) from += LINE_LEAD.exec(text.slice(from, p))?.[0].length ?? 0;
   let to = ONLY_CLOSING.test(text.slice(p, end)) ? end : p;
+  // a marker read as text is one unit: a span that would start inside it starts after it (`fell.[2]Returns`: the
+  // Unicode rule starts the sentence at `2]`). Its end never falls inside one: it is a run, or a sentence's end when
+  // only closing marks follow the run, and a marker opens with `[`, which closes nothing
+  for (const [a, b] of units) if (a < from && from < b) from = b;
   while (to > from && /\s/u.test(text[to - 1]!)) to--;
   if (HAS_WORDS.test(text.slice(from, to))) return { sentence, at: p, span: [from, to] };
   // no new words since the run before it in this sentence: it cites what that run cites ("fell [2]. [3]"); with no
@@ -302,6 +316,8 @@ export function noteFromMarkers(answer: string, steps: StepCommits): MarkedNote 
   const { runs, declined } = scan(answer);
   const { text, at, place } = withoutRuns(answer, runs);
   const parts = sentences(text);
+  // each marker read as text, where it stands in the words: one unit a span never cuts
+  const units = declined.map((d) => [place(d.start), place(d.start) + String(d.step).length + 2] as const);
   const refs: ProseRef[] = [];
   // each report with the place in the answer it stood at, to hand them back in the answer's order
   const reports: { readonly from: number; readonly marker: UnlinkedMarker }[] = declined.map((d) => ({ from: d.start, marker: { step: d.step, at: place(d.start), reason: d.reason } }));
@@ -309,7 +325,7 @@ export function noteFromMarkers(answer: string, steps: StepCommits): MarkedNote 
   let previous: Closed | undefined;
   runs.forEach((run, r) => {
     const p = at[r]!;
-    const closed = spanAt(text, parts, p, previous);
+    const closed = spanAt(text, parts, units, p, previous);
     if (closed !== undefined) previous = closed;
     const span = closed?.span;
     for (const step of run.steps) {

@@ -1528,4 +1528,4 @@ A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(ses
 
 A host can let the agent read [where the person's pointer is now](./attention/README.md) with `vizAsTools(session, { attention })`.
 
-A host can let the agent [write notes](./note/README.md) with `vizAsTools(session, { notes: true })`, or `{ notes: { model: 'model-7' } }` to name the model on each note. `viz.note` writes a finding into the dashboard's notes, citing the commits it rests on. A note changes no chart. `noteFromMarkers` turns an answer with step markers such as `[2]` into the note's words and refs.
+A host can let the agent [write notes](./note/README.md) with `vizAsTools(session, { notes: true })`, or `{ notes: { model: 'model-7' } }` to name the model on each note. `viz.note` writes a finding into the dashboard's notes, citing the commits it rests on. A note changes no chart. `noteFromMarkers` turns an answer with step markers such as `[2]` into the note's words and refs. Who wrote a note is its commit's `cause.requestedBy` and the record's `author`; a note commit's `actorMeta` is the lane's label, not its writer.

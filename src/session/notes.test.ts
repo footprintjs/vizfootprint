@@ -96,26 +96,36 @@ describe('notes', () => {
     expect(!r.ok && r.rejection.code).toBe('needs-view');
   });
 
-  it('a note\'s commit names the actor that started it: a person\'s bytes are as before, an agent\'s and the system\'s name them', async () => {
+  it('a note\'s `actorMeta` is the lane\'s label, the same on every note commit whoever wrote it; the cause says who wrote each commit', async () => {
     const s = buildDashboard(makeDashboardDef()).createSession();
+    const as = (actor: 'user' | 'agent' | 'system') => ({ cause: { requestedBy: actor, computedBy: actor }, options: { as: actor } }) as const;
     const record: ProseRecord = { text: 'Words.', author: { kind: 'human' } };
-    for (const [id, actor] of [['n1', 'user'], ['n2', 'agent'], ['n3', 'system']] as const) {
-      const r = await s.dispatch({ verb: 'describe', viewId: `note:${id}`, slot: 'caption', record, cause: { requestedBy: actor, computedBy: actor } }, { as: actor });
-      expect(r.ok, id).toBe(true);
-    }
-    expect(s.log.records.map((c) => [c.viewId, c.actorMeta])).toEqual([
-      ['prose:note:n1', { actor: 'user', label: 'a note' }],
-      ['prose:note:n2', { actor: 'agent', label: 'a note' }],
-      ['prose:note:n3', { actor: 'system', label: 'a note' }],
+    const write = async (id: string, actor: 'user' | 'agent' | 'system', extra: Record<string, unknown> = {}, rec: ProseRecord | null = record) => {
+      const r = await s.dispatch({ verb: 'describe', viewId: `note:${id}`, slot: 'caption', record: rec, cause: as(actor).cause, ...extra } as never, as(actor).options);
+      expect(r.ok, `${id} by ${actor}`).toBe(true);
+      return r;
+    };
+    const root = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: userCause() });
+    // an agent proposes on n5, then a person writes n5
+    await write('n5', 'agent', { proposal: true });
+    await write('n5', 'user');
+    // an agent writes note x on one branch, a person writes note x on another
+    await write('x', 'agent');
+    s.seek(root.ok ? root.commit!.id : 'never');
+    await write('x', 'user');
+    // an agent writes note y, a person takes it off and writes it again
+    await write('y', 'agent');
+    await write('y', 'user', {}, null);
+    await write('y', 'user');
+    const notes = s.log.records.filter((c) => c.viewId.startsWith('prose:note:'));
+    expect(notes.map((c) => [c.viewId, c.cause.requestedBy, c.actorMeta])).toEqual([
+      ['prose:note:n5', 'agent', { actor: 'user', label: 'a note' }],
+      ['prose:note:n5', 'user', { actor: 'user', label: 'a note' }],
+      ['prose:note:x', 'agent', { actor: 'user', label: 'a note' }],
+      ['prose:note:x', 'user', { actor: 'user', label: 'a note' }],
+      ['prose:note:y', 'agent', { actor: 'user', label: 'a note' }],
+      ['prose:note:y', 'user', { actor: 'user', label: 'a note' }],
+      ['prose:note:y', 'user', { actor: 'user', label: 'a note' }],
     ]);
-  });
-
-  it('the meta is the note\'s owner, one per note: a person\'s edit of an agent\'s note keeps it, and the cause names the person', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
-    const record: ProseRecord = { text: 'Words.', author: { kind: 'human' } };
-    await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record, cause: { requestedBy: 'agent', computedBy: 'agent' } }, { as: 'agent' });
-    const edit = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'title', record, cause: userCause() });
-    expect(edit.ok).toBe(true);
-    expect(s.log.records.map((c) => [c.actorMeta.actor, c.cause.requestedBy])).toEqual([['agent', 'agent'], ['agent', 'user']]);
   });
 });

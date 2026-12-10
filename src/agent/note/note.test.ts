@@ -115,8 +115,8 @@ describe('what lands: one describe of a note, with the agent as author and a bas
     expect(session.log.records).toHaveLength(before + 1);
     const commit = session.log.records.at(-1)!;
     expect(commit).toMatchObject({ viewId: 'prose:note:n1', field: 'caption', cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'note this' }, agentCall: { toolCallId: 'call-1', runId: 'run-1' }, correlationId: 'turn-1' });
-    // the commit's actor is the agent, not a person
-    expect(commit.actorMeta).toEqual({ actor: 'agent', label: 'a note' });
+    // `actorMeta` is the note lane's label, the same on every note commit: who wrote this one is its cause (above), whose words they are its author
+    expect(commit.actorMeta).toEqual({ actor: 'user', label: 'a note' });
     const text = 'Formal dresses sell well since @Start, in @[coastal]. #1 stays words.';
     expect(commit.value).toEqual({
       text,

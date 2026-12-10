@@ -33,6 +33,11 @@
  *
  * A note binds nothing: it lands in the prose plane only, so no count,
  * selection or chart moves (`law.test.ts`).
+ *
+ * WHO WROTE IT is the commit's `cause.requestedBy` (this port's actor) and the
+ * record's `author`. The commit's `actorMeta` is the note lane's label, the same
+ * on every note commit, never the writer (`../../session/README.md`, "A note's
+ * `actorMeta` is the lane's label, not its writer").
  */
 import type { Actor } from '../../cause/index.js';
 import type { AgentCallIdentity, Approval } from '../../log/index.js';

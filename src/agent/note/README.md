@@ -73,10 +73,12 @@ read from the record (`cause.requestedBy` of the newest caption commit, while
 it holds words), and judged at the land, against the session as it is then. A
 title another actor wrote is left as it is, and asks no yes.
 
-A note's commit carries `actorMeta.actor` = the note's owner, the actor that
-started it (`agent` for a note this tool starts). Who wrote each commit is its
-cause. See [the session README](../../session/README.md), "A note's commit
-names its owner".
+**Who wrote a note.** Read `cause.requestedBy` on each commit (`agent` for this
+tool), and the record's `author` for whose words they are. A note commit's
+`actorMeta` is the lane's label, the same on every note commit
+(`{ actor: 'user', label: 'a note' }`), NOT who wrote it. See
+[the session README](../../session/README.md), "A note's `actorMeta` is the
+lane's label, not its writer".
 
 ## The law: a note binds nothing
 
@@ -95,9 +97,12 @@ A pure function. It does not read a session.
   `unlinked` with why: `escaped` (`\[2]`), `link` (`[2](#s1)`, or a Markdown
   reference link `[the report][2]`), `code` (between backticks), `in-word`
   (`[2]nd`, `x[2]y`, `arr[2].length`). Nothing is dropped silently.
-- **A run glued to a word** is a citation when punctuation, then white space or
-  the end, follows it (`in March[1].`, `in 2024[2]`), or a mark no code is
-  written with (`下降[2]。退货`).
+- **A run glued to a word** is a citation only when punctuation, a line break
+  or the end follows it (`in March[1].`, `rose[3]!`, `下降[2]。`, `下降[2]，`).
+  Followed by a space and more words it is text (`Use arr[2] here.`,
+  `a[1][2] = 3.`), reported as `in-word`.
+- **A marker read as text is one unit.** No span edge cuts it: a span that would
+  start inside it (`fell.[2]Returns`) starts after it.
 - **The span is the sentence the marker ends.** Sentences are cut by the Unicode
   rule (UAX #29, through `Intl.Segmenter`). A marker in the middle of a sentence
   cites the words from the sentence start, or from the previous run, up to it.
@@ -117,6 +122,8 @@ A pure function. It does not read a session.
 - Two steps in one run (`[2][3]`) give two refs over the same words. The note
   cell in `vizfootprint-ui` shows such a note, but does not open it for
   editing: its link notation cannot say two refs over one span.
+- Code that ends in punctuation reads as a citation: in `x = arr[2];` the
+  `[2]` cites `x = arr;`. Put code between backticks.
 - Code is read between backticks only: a block fenced with `~~~` is not read
   as code.
 
