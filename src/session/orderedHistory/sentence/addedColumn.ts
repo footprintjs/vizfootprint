@@ -20,11 +20,20 @@
  * characters on the chip and in the sentence alike. Every list in it is cut by the one list
  * rule, and a part nested past {@link OPENED} levels says only how much it holds.
  *
- * A record that holds no such declaration (a module, a raw def, a declaration
- * that lands no single named column) is `undefined`: the caller says which
- * analysis, as before. A record that holds less says less, never more.
+ * A declaration that lands other names says them by the names ledger's own
+ * rule (`../../names/rule.ts` · `namesDeclaredBy`, the names a declaration
+ * says its act will land): a clustering's `outColumn` reads `added column
+ * cluster`, a layout's `xColumn`/`yColumn` `added columns px, py`, an
+ * aggregate's table `added table counts` ({@link declaredNamesWords}).
+ *
+ * A record that holds no such declaration (a module, a raw def, a group-by,
+ * a declaration that names nothing it lands) is `undefined`: the caller says
+ * which analysis, by its id, as before. A record that holds less says less,
+ * never more.
  */
 import { readsOf } from '../../../derive/analysis.js';
+import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
+import { namesDeclaredBy } from '../../names/rule.js';
 import { listed } from '../../../prose/listed.js';
 import type { Text } from './commitWords.js';
 import { scalarWords, textWords } from './scalar.js';
@@ -79,4 +88,25 @@ export function addedColumnWords(value: unknown, text: Text, shown: unknown): st
     default:
       return undefined;
   }
+}
+
+/**
+ * The words of an analysis act by the names its declaration says it lands
+ * (`namesDeclaredBy`, the rule the names ledger holds a name by): its columns
+ * (`added column cluster`, `added columns px, py`, cut by the one list rule)
+ * and its table (`added table counts`). `undefined` when the record carries no
+ * builtin declaration or one that names nothing it lands as text.
+ */
+export function declaredNamesWords(value: unknown, text: Text, shown: unknown): string | undefined {
+  const def = isRecord(value) ? value.def : undefined;
+  if (!isRecord(def) || typeof def.builtin !== 'string') return undefined;
+  // a record read as JSON: only a name that is text, and not empty, is said
+  const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
+  const said = (kind: 'column' | 'table'): string | undefined => {
+    // a name the record gives twice (a layout whose two columns are one) is one name it lands, said once
+    const of = [...new Set(names.filter((declared) => declared.kind === kind).map((declared) => declared.name))].map((name) => textWords(name, text));
+    return of.length === 0 ? undefined : `added ${kind}${of.length === 1 ? '' : 's'} ${listed(of, ', ', shown)}`;
+  };
+  const parts = [said('column'), said('table')].filter((part) => part !== undefined);
+  return parts.length === 0 ? undefined : parts.join(' and ');
 }
