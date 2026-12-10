@@ -12,6 +12,7 @@
  * shows that field (`field` below); any other channel answers `other-field`,
  * before the value is read, because the value means nothing there.
  */
+import { rowIdText } from 'vizfootprint/def';
 import type { LocateChannel, LocateQuestion, LocateValue, MarkName, NoPlaceReason } from '../../contract/locate.js';
 import { bandStart, bandWidth, placeable, type LinearScale, type ScaleKind } from '../../primitives/scales.js';
 import { insidePlot, middleOf, rectHolds, type SvgPoint } from './press.js';
@@ -219,8 +220,15 @@ export function findMark<M>(marks: readonly M[], drawn: number, matches: (mark: 
   return given?.() === true ? { missing: 'not-drawn' } : { missing: 'no-mark' };
 }
 
-/** Whether a mark's row ids name this row. */
-export const namesRow = (rowIds: readonly (string | undefined)[] | undefined, id: string): boolean => rowIds !== undefined && rowIds.includes(id);
+/**
+ * Whether a mark's row ids name this row. The asked id is read by the one reading of a row id (`rowIdText`), as the
+ * mark's own ids were, so a host that asks for the number `7` (plain JavaScript, past the type) finds the row the
+ * hover names `'7'`; an id that names no row (`NaN`, `true`, a number past 2^53 - 1 from zero) finds none.
+ */
+export const namesRow = (rowIds: readonly (string | undefined)[] | undefined, id: unknown): boolean => {
+  const asked = rowIdText(id);
+  return asked !== undefined && rowIds !== undefined && rowIds.includes(asked);
+};
 
 /** A circle's box. */
 export const circleBox = (cx: number, cy: number, r: number): SvgBox => ({ left: cx - r, top: cy - r, right: cx + r, bottom: cy + r });

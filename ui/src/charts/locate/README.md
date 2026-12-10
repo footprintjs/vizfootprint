@@ -210,9 +210,14 @@ Through the renderer contract no first-party renderer passes a port on yet.
 - **"Can it be seen there?" is not the chart's question.** Inside the window,
   not covered by another element: ask `seenAt(element, point)`
   ([`../../onScreen`](../../onScreen/README.md)). No chart imports that folder,
-  and this folder imports nothing but the port, the scales, React and two named
-  rules of the definition door, `quote` and `momentOf`
+  and this folder imports nothing but the port, the scales, React and three
+  named rules of the definition door, `quote`, `momentOf` and `rowIdText`
   (`../../layers.test.ts`, rule 4).
+- **A row is asked by the one reading of a row id.** `{ by: 'row', id }` is
+  read by `rowIdText` (`namesRow`), as each mark's own ids were, so a host in
+  plain JavaScript that asks for the number `7` finds the row the hover names
+  `'7'`; an id that names no row (`NaN`, `true`, a number past 2^53 - 1 from
+  zero) finds `no-mark`. The type still says `id: string`.
 
 ## Desk controls a host may point at
 

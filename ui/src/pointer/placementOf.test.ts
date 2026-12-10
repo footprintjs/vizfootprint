@@ -76,6 +76,14 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a range cleared', act({ verb: 'filter', viewId: 'gone', field: 'price', range: null }), chip('gone')],
   // a pick of a mark or a row: pressed
   ['a pick of a row, by its id field', act({ verb: 'select', viewId: 'table', field: 'id', value: 7 }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press')],
+  // the one reading of a row id (`rowIdText`): an integer is its plain decimal, minus zero is the row 0
+  ['a pick of a row by a negative integer', act({ verb: 'select', viewId: 'table', field: 'id', value: -7 }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '-7' } }, 'press')],
+  ['a pick of a row by minus zero', act({ verb: 'select', viewId: 'table', field: 'id', value: -0 }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '0' } }, 'press')],
+  ['a pick of a row by the largest whole number a number holds exactly', act({ verb: 'select', viewId: 'table', field: 'id', value: Number.MAX_SAFE_INTEGER }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '9007199254740991' } }, 'press')],
+  ['a pick of a row by a bigint', act({ verb: 'select', viewId: 'table', field: 'id', value: 9007199254740993n as unknown as number }), onChart('table', { kind: 'mark', mark: { by: 'row', id: '9007199254740993' } }, 'press')],
+  ['a pick of a row by a number past 2^53 - 1', act({ verb: 'select', viewId: 'table', field: 'id', value: 9007199254740992 }), none('not-a-value', 'the value picked on "id", 9007199254740992, is a number past 9007199254740991 from zero, which may be two row ids made one, so it names no row a chart can place')],
+  ['a pick of a row by 1e21', act({ verb: 'select', viewId: 'table', field: 'id', value: 1e21 }), none('not-a-value', 'the value picked on "id", 1e+21, is a number past 9007199254740991 from zero, which may be two row ids made one, so it names no row a chart can place')],
+  ['a pick of a row by a number that is not finite', act({ verb: 'select', viewId: 'table', field: 'id', value: Number.NaN }), none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
   ['a pick of a bar, by its category and field', act({ verb: 'select', viewId: 'bars', field: 'region', value: 'East' }), onChart('bars', { kind: 'mark', mark: { by: 'category', category: 'East', field: 'region' } }, 'press')],
   ['a pick of a number on a band: the category the band draws it under, with its field', act({ verb: 'select', viewId: 'residues', field: 'resnum', value: 2 }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '2', field: 'resnum' } }, 'press')],
   ['one number in a match on a band', act({ verb: 'select', viewId: 'residues', field: 'resnum', values: [31.5] }), onChart('residues', { kind: 'mark', mark: { by: 'category', category: '31.5', field: 'resnum' } }, 'press')],

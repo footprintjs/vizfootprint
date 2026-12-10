@@ -337,8 +337,11 @@ WAI-ARIA's rule that focus reveals what the pointer does. A point or a line
 reads a row's id from `idField` (default `'id'`); a bar or a bin is
 host-aggregated, so the host lists its rows on `rowIdsField` (default
 `'rowIds'`), the same way it sends the count. An id is read once into its
-text (`vizfootprint/data` · `rowIdText`): text as written, a finite number as
-its shortest decimal, anything else no row. So `1` and `'1'` are one row and
+text (`vizfootprint/data` · `rowIdText`): text as written, a number no
+further than 2^53 - 1 from zero as its shortest decimal (a whole number as its
+plain decimal, `-7`), a bigint as its decimal, anything else no row. A number
+past 2^53 - 1 names no row: it may be two 64-bit ids made one on the way in,
+so send such ids as text or bigints. So `1`, `1n` and `'1'` are one row and
 `'01'` another, and a host whose key column holds numbers sends them as they
 are, or the session's `rowIds`:
 
