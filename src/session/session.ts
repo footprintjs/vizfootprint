@@ -2198,7 +2198,7 @@ class InteractionSessionImpl implements InteractionSession {
       case 'layout': {
         // LY-1: re-land the arrangement prop here through the navigate verb.
         // a sort re-lands through its own door and judge (`./sortAsk.ts`), never the plain layout door, which refuses its scope
-        if (recipe.scope.startsWith(sortScope(''))) {
+        if (recipe.scope.startsWith(sortScope('')) && recipe.prop === SORT_FIELD) {
           const asked = sortAskOfRecorded(recipe.value);
           if ('refusal' in asked) return { gap: this.gapLedger.file('guard-failed', op, asked.refusal, asked.target) };
           return { verb: 'navigate', viewId: recipe.scope.slice(sortScope('').length), sort: asked.ask, cause };
@@ -5548,9 +5548,10 @@ class InteractionSessionImpl implements InteractionSession {
     // read the stored sort only now, after the last await, so a clear is judged against the fold the commit lands on
     const stored = this.activeLayouts.get(sortScope(viewId))?.[SORT_FIELD];
     const encoded = encodeSort(judged.sort);
-    // clearing a view with no sort changes nothing, so it lands nothing — the answer of a navigate without a sort
-    if (judged.sort.length === 0 && (stored === undefined || stored === encoded)) {
-      if (approved !== undefined) return refuse(NO_COMMIT_TO_APPROVE('clearing a sort that is not set'), viewId);
+    // the order the view already has (a clear of no sort, or an undo or bring-over of the sort in force) changes
+    // nothing, so it lands nothing — the answer of a navigate without a sort
+    if (stored === encoded || (judged.sort.length === 0 && stored === undefined)) {
+      if (approved !== undefined) return refuse(NO_COMMIT_TO_APPROVE(judged.sort.length === 0 ? 'clearing a sort that is not set' : 'a sort the view already has'), viewId);
       this._currentView = viewId;
       return { ok: true, verb: 'navigate', intent, navigatedTo: viewId };
     }
@@ -5560,11 +5561,30 @@ class InteractionSessionImpl implements InteractionSession {
     return { ...landed, navigatedTo: viewId };
   }
 
-  /** What the sort judge is told about a view (`./sortAsk.ts`): whether it is layered, and its table's columns' types. */
+  /**
+   * The layout fold as `overview().layouts` serves it: every scope and prop,
+   * cloned, except what a view serves typed — a window scope, and a sort
+   * scope's `sort` prop (`views[].window`, `views[].sort`). Any other prop
+   * under a sort scope (an older log's free-form note) is served as it always
+   * was; a sort scope left with no other prop is not listed.
+   */
+  private layoutsServed(): Record<string, Record<string, string>> {
+    const served: Record<string, Record<string, string>> = {};
+    for (const [scope, props] of this.activeLayouts.entries()) {
+      if (scope.startsWith(windowScope(''))) continue;
+      const kept = Object.entries(props).filter(([prop]) => !(scope.startsWith(sortScope('')) && prop === SORT_FIELD));
+      if (kept.length > 0) served[scope] = Object.fromEntries(kept);
+    }
+    return served;
+  }
+
+  /** What the sort judge is told about a view (`./sortAsk.ts`): whether it is layered, the chart kind it declares, and its table's columns' types. */
   private sortContextOf(viewId: string, facets: readonly ColumnFacet[]): SortContext {
+    const view = this.runtime.views.get(viewId);
     return {
       viewId,
-      ...(this.runtime.views.get(viewId)?.layers !== undefined ? { layered: true } : {}),
+      ...(view?.layers !== undefined ? { layered: true } : {}),
+      ...(view?.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
       typeOf: (field) => facets.find((f) => f.field === field)?.type,
     };
   }
@@ -5600,10 +5620,11 @@ class InteractionSessionImpl implements InteractionSession {
         const named = scope.slice(windowScope('').length);
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${windowScope('')}" layout scope is reserved for a view's window: set it with navigate on the view ("${named}") with window: { x?, y? }`, viewId), as);
       }
-      // the sort scope is reserved too: a sort has ONE door and ONE judge (`doSort`, `./sortAsk.ts`)
-      if (scope.startsWith(sortScope(''))) {
+      // a sort scope's `sort` prop is reserved: a sort has ONE door and ONE judge (`doSort`, `./sortAsk.ts`).
+      // Any other prop under the scope is the plain layout note it always was (an older log may hold one)
+      if (scope.startsWith(sortScope('')) && field === SORT_FIELD) {
         const named = scope.slice(sortScope('').length);
-        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${sortScope('')}" layout scope is reserved for a view's sort: set it with navigate on the view ("${named}") with sort: [{ field, dir }]`, viewId), as);
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${SORT_FIELD}" prop of a "${sortScope('')}" layout scope is reserved for a view's sort: set it with navigate on the view ("${named}") with sort: [{ field, dir }]`, viewId), as);
       }
       if (typeof field !== 'string' || field.trim().length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId), as);
@@ -7597,7 +7618,7 @@ class InteractionSessionImpl implements InteractionSession {
       // LY-1: the layout fold (scope → prop → value), branch-scoped at the
       // cursor like `encodings` — cloned so a caller can never mutate the fold.
       // a view's window and sort are served typed, on the view (`views[].window`, `views[].sort`), never also as raw layout strings
-      layouts: Object.fromEntries([...this.activeLayouts.entries()].filter(([scope]) => !scope.startsWith(windowScope('')) && !scope.startsWith(sortScope(''))).map(([scope, props]) => [scope, { ...props }])),
+      layouts: this.layoutsServed(),
       gaps: this.gapLedger.size,
       currentView: this._currentView,
       engines: this.runtime.engines,

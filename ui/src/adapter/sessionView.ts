@@ -2066,7 +2066,8 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
 
     async setSort(viewId, sort, intent) {
       // the whole order rides as asked: the session's sort door reads it once and judges it (`vizfootprint/session` · sortAsk)
-      const words = intent ?? sortIntentOf(viewId, sort);
+      const label = state.views.find((v) => v.viewId === viewId)?.label;
+      const words = intent ?? sortIntentOf({ viewId, ...(label !== undefined ? { label } : {}) }, sort);
       return dispatch({ verb: 'navigate', viewId, sort, cause: cause(words) }, { verb: 'navigate', viewId, sort, intent: words });
     },
 

@@ -16,6 +16,7 @@
 import { LAYOUT_VIEW_PREFIX } from '../../../branches/fold.js';
 import { SORT_FIELD, parseSort, sortScope, type SortKey } from '../../viewSort.js';
 import type { Text } from './commitWords.js';
+import { wordsFor } from './text.js';
 
 /** Text exactly as it came (the chip's strategy; `./commitWords.ts` · `asGiven`, spelled here so the two files do not import each other's values). */
 const asGiven: Text = (text) => text;
@@ -50,8 +51,28 @@ export function sortSentence(
   const named = nameOf(view);
   const stored = typeof c.value === 'string' ? parseSort(c.value) : undefined;
   if (stored === undefined) return `a sort on ${named} (a value these words cannot say)`;
-  if (stored.length === 0) return `cleared the sort on ${named}: its rows in the table's own order`;
-  return `sorted ${named} ${sortOrderWords(stored, say)}`;
+  return orderSentence(named, stored, say);
+}
+
+/** The words of one whole order on a view already named: the clear sentence for `[]`. */
+function orderSentence(named: string, sort: readonly SortKey[], say: Text): string {
+  if (sort.length === 0) return `cleared the sort on ${named}: its rows in the table's own order`;
+  return `sorted ${named} ${sortOrderWords(sort, say)}`;
+}
+
+/**
+ * The words of a sort ABOUT to be asked, the same sentence its commit will be
+ * said in: a labelled view named as a chart is (`"Items"`, cut and quoted),
+ * otherwise by its id; `absent` left out is said as the record writes it,
+ * `last`. For a host that sends a sort with no words of its own.
+ */
+export function sortAskWords(
+  view: { readonly viewId: string; readonly label?: string },
+  sort: readonly { readonly field: string; readonly dir: 'asc' | 'desc'; readonly absent?: 'first' | 'last' }[],
+  say: Text = asGiven,
+): string {
+  const named = view.label === undefined ? say(view.viewId) : wordsFor(say).name(view.label);
+  return orderSentence(named, sort.map((key) => ({ field: key.field, dir: key.dir, absent: key.absent ?? 'last' })), say);
 }
 
 /** {@link sortSentence} with the view named as given: the words of a sort commit, or `undefined`. */

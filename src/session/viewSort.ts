@@ -44,6 +44,21 @@ export type SortAsk = readonly SortSpec[];
 /** The most keys one sort holds. */
 export const SORT_MAX_KEYS = 8;
 
+/**
+ * THE CHART KINDS THAT ORDER ROWS — the one list. A view drawn as one of these
+ * shows its rows in an order a person reads top to bottom, so a sort on it is
+ * a fact about the screen. A bar, a line or a map draws marks placed by their
+ * values, so "sorted" would be a claim nothing on screen keeps: the sort door
+ * refuses it in words, and a stored one is not applied. A view that declares
+ * no encoding is drawn by the host (a sheet, a list), so its sort is taken.
+ */
+export const ROW_ORDERING_KINDS: readonly string[] = ['table'];
+
+/** Does a view of this declared chart kind order its rows? `undefined` (no declared encoding) does. */
+export function ordersRows(chartKind: string | undefined): boolean {
+  return chartKind === undefined || ROW_ORDERING_KINDS.includes(chartKind);
+}
+
 /** The layout prop a sort is stored under, inside its scope. */
 export const SORT_FIELD = 'sort';
 

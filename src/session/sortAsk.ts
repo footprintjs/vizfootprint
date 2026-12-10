@@ -20,26 +20,31 @@
  * 1. the sort is a list of at most {@link SORT_MAX_KEYS} keys (`[]` is no sort);
  * 2. each key is `{ field, dir, absent? }` and nothing else;
  * 3. the view is a declared view, not drawn in layers (a sort on a layered
- *    view is not in this version);
+ *    view is not in this version), and its declared chart kind orders rows
+ *    (`./viewSort.ts` · `ROW_ORDERING_KINDS`; a view with no declared encoding
+ *    is taken). Clearing (`[]`) is always allowed, so an older record's sort on
+ *    such a view can be put away;
  * 4. `field` is a column of the view's table;
  * 5. `dir` is `'asc'` or `'desc'`; `absent`, when given, is `'first'` or
  *    `'last'` (left out, missing values go last: the record writes it);
  * 6. no column is named twice.
  *
- * What this judge does NOT know: whether the chart on screen orders rows. A
- * table does; a sort the session accepts is the order the view was ASKED to
- * show its rows in.
+ * What this judge does NOT know: how a host draws a view that declares no
+ * encoding. A sort the session accepts on one is the order the view was ASKED
+ * to show its rows in.
  */
 import type { ColumnType } from '../data/types.js';
 import { Problems } from '../meaning/problems.js';
 import { readFields, readList } from '../meaning/readData.js';
-import { SORT_MAX_KEYS, parseSort, type SortKey, type ViewSort } from './viewSort.js';
+import { ROW_ORDERING_KINDS, SORT_MAX_KEYS, ordersRows, parseSort, type SortKey, type ViewSort } from './viewSort.js';
 
 /** What the session knows about the view, handed to the judge. */
 export interface SortContext {
   readonly viewId: string;
   /** True for a view drawn in layers (a frame): it has no sort in this version. */
   readonly layered?: boolean;
+  /** The chart kind the view declares; absent when it declares no encoding. */
+  readonly chartKind?: string;
   /** A column's type on the view's table, or `undefined` when the table has no such column. */
   readonly typeOf: (field: string) => ColumnType | undefined;
 }
@@ -80,6 +85,7 @@ export function judgeSortAsk(ask: unknown, ctx: SortContext): SortRefusal | { re
   const plain = readSortAsk(ask);
   if ('refusal' in plain) return plain;
   if (ctx.layered === true) return layeredRefusal(ctx.viewId);
+  if (plain.length > 0 && !ordersRows(ctx.chartKind)) return kindRefusal(ctx.viewId, ctx.chartKind);
   const sort: SortKey[] = [];
   for (const [index, key] of plain.entries()) {
     const at = `sort[${String(index)}]`;
@@ -120,6 +126,7 @@ export function sortOfView(stored: string | undefined, ctx: SortContext): SortPr
   if (parsed === undefined) return { sortNote: 'a sort is recorded for this view that this version cannot read, so its rows are shown in the table\'s own order' };
   if (parsed.length === 0) return {};
   if (ctx.layered === true) return { sortNote: `the sort recorded for this view is not one it can take (${layeredRefusal(ctx.viewId).refusal}), so it is not applied` };
+  if (!ordersRows(ctx.chartKind)) return { sortNote: `the sort recorded for this view is not one it can take (${kindRefusal(ctx.viewId, ctx.chartKind).refusal}), so it is not applied` };
   const kept: SortKey[] = [];
   for (const key of parsed) {
     const judged = judgeSortKey(key, kept, ctx);
@@ -137,6 +144,11 @@ export function sortAskOfRecorded(recorded: string): SortRefusal | { readonly as
   const parsed = parseSort(recorded);
   if (parsed === undefined) return { refusal: 'the sort in this step is not one this version can read, so it cannot be landed again', target: 'sort' };
   return { ask: parsed };
+}
+
+function kindRefusal(viewId: string, chartKind: string | undefined): SortRefusal {
+  const kinds = ROW_ORDERING_KINDS.map((kind) => `"${kind}"`).join(', ');
+  return { refusal: `view "${viewId}" is drawn as a "${String(chartKind)}" chart, which does not order its rows; a sort is recorded on a view of a kind that does (${kinds}) or on one that declares no encoding`, target: viewId };
 }
 
 function layeredRefusal(viewId: string): SortRefusal {

@@ -52,6 +52,11 @@ describe('an order of several keys', () => {
     expect(ids()).toEqual(['r4', 'r0', 'r2', 'r1', 'r3']);
   });
 
+  it('isolates a right-to-left label in its own direction', () => {
+    render(<VizTable data={ROWS} columns={COLUMNS} labels={{ price: 'מחיר' }} sort={[{ field: 'kind', dir: 'asc' }, { field: 'price', dir: 'desc' }]} />);
+    expect(screen.getByText('rows sorted by kind, lowest first, missing last, then by ⁨מחיר⁩, highest first, missing last')).toBeTruthy();
+  });
+
   it('one key is said by its header, as before: no order line', () => {
     render(<VizTable data={ROWS} columns={COLUMNS} sort={[{ field: 'price', dir: 'desc' }]} />);
     expect(ids()).toEqual(['r1', 'r4', 'r0', 'r2', 'r3']);
@@ -155,7 +160,7 @@ describe('the table renderer reads the session’s sort', () => {
     await Promise.all(pending.splice(0));
     await draw();
     expect(session.log.records.map((r) => [r.viewId, r.value, r.cause.intent])).toEqual([
-      ['layout:sort:table', '[{"field":"price","dir":"asc","absent":"last"}]', 'sorted table by price, lowest first, missing last'],
+      ['layout:sort:table', '[{"field":"price","dir":"asc","absent":"last"}]', 'sorted "Items" by price, lowest first, missing last'],
     ]);
     expect(within(t.el).getByRole('columnheader', { name: 'sort by price' }).getAttribute('aria-sort')).toBe('ascending');
     expect(t.el.querySelector('tbody td')!.textContent).toBe('r2');

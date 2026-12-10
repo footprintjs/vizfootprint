@@ -174,7 +174,7 @@ export type { AskedCondition, ConditionAnswer, ConditionColumn, ConditionOperato
 // a window act in words, with the views' labels when the caller holds them
 export { windowBoundWords, windowShownWords, windowWords, type ShownChannel, type WindowShown } from './orderedHistory/sentence/windowWords.js';
 // a sort act in words, and one order in words (a table's header says the same words)
-export { sortOrderWords, sortWords } from './orderedHistory/sentence/sortWords.js';
+export { sortAskWords, sortOrderWords, sortWords } from './orderedHistory/sentence/sortWords.js';
 // What a host may add to those words: a view's label, and how many values a list names before it says how many more.
 export type { WordsOptions } from './orderedHistory/sentence/options.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';

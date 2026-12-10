@@ -8,9 +8,12 @@
  * of a sort that cannot be read.
  *
  * Sending: `SessionView.setSort` asks the sort door with the whole order, and
- * says the act in the session's own words (`sortOrderWords`).
+ * says the act in the session's own sentence (`sortAskWords`, the words its
+ * commit is said in): the view by its label when it has one, every label and
+ * column name isolated in its own direction (`isolate`).
  */
-import { sortOrderWords, type SortAsk, type SortKey, type ViewSort } from 'vizfootprint/session';
+import { isolate } from 'vizfootprint/def';
+import { sortAskWords, type SortAsk, type SortKey, type ViewSort } from 'vizfootprint/session';
 import { own } from './linkedView.js';
 
 const isKey = (v: unknown): v is SortKey => {
@@ -31,8 +34,7 @@ export function sortOf(row: unknown): { readonly sort?: ViewSort; readonly sortN
   };
 }
 
-/** The words an asked sort lands with when the host gives none: the session's words for an order. */
-export function sortIntentOf(viewId: string, sort: SortAsk): string {
-  if (sort.length === 0) return `cleared the sort on ${viewId}`;
-  return `sorted ${viewId} ${sortOrderWords(sort.map((k) => ({ field: k.field, dir: k.dir, absent: k.absent ?? 'last' })))}`;
+/** The words an asked sort lands with when the host gives none: the session's own sentence for it, outside text isolated. */
+export function sortIntentOf(view: { readonly viewId: string; readonly label?: string }, sort: SortAsk): string {
+  return sortAskWords(view, sort, isolate);
 }

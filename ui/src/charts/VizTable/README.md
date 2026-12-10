@@ -10,7 +10,7 @@ A saved sort may refer to a hidden column. The table still sorts if any supplied
 
 ## A recorded order of several keys
 
-`sort` takes one key or the whole order, first key first (`{ field, dir, absent? }[]`, TanStack Table's sorting state in the library's names). The next key breaks the ties of the one before; equal rows keep source order. `aria-sort` is on the first key's header only (WAI-ARIA: one sorted header at a time), every keyed header draws its arrow, and a line above the table says the whole order in the session's words (`rows sorted by kind, lowest first, missing last, then by price, …`), named in the table's accessible description. One key draws no such line, as before. A key no row carries leaves the rows in source order and says why: a sort is applied whole or not at all. A header click asks for that one column.
+`sort` takes one key or the whole order, first key first (`{ field, dir, absent? }[]`, TanStack Table's sorting state in the library's names). The next key breaks the ties of the one before; equal rows keep source order. `aria-sort` is on the first key's header only (WAI-ARIA: one sorted header at a time), every keyed header draws its arrow, and a line above the table says the whole order in the session's words for an order (`sortOrderWords`: `rows sorted by kind, lowest first, missing last, then by price, …`), each label isolated in its own direction, named in the table's accessible description. One key draws no such line, as before. A key no row carries leaves the rows in source order and says why: a sort is applied whole or not at all. A header click asks for that one column.
 
 ## One tab stop
 

@@ -529,7 +529,7 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
 | [viewWindow.ts](viewWindow.ts) | A view's window (`views[].window`, `views[].windowNote`), kept only as the session serves it, in the one view mapper both sources share; and a renderer's `navigate(viewState)` sent back as the whole window (`window` with `null` on each position channel the state leaves out). A malformed window is dropped, never repaired. |
-| [viewSort.ts](viewSort.ts) | A view's sort (`views[].sort`, `views[].sortNote`), kept only whole, as the session serves it; and the words `setSort` lands an order with when the host gives none (the session's `sortOrderWords`). A malformed sort is dropped, never repaired. |
+| [viewSort.ts](viewSort.ts) | A view's sort (`views[].sort`, `views[].sortNote`), kept only whole, as the session serves it; and the words `setSort` lands an order with when the host gives none: the session's own sentence for it (`sortAskWords`, the words its commit is said in), the view by its label, every label and column name isolated in its own direction (`isolate`). A malformed sort is dropped, never repaired. |
 
 ## Shared x scales across separate line views
 

@@ -9,8 +9,10 @@
  * | S3  | undo re-lands the order before it; a step back and a branch restore their own |
  * | S4  | a replay restores the order; a bring-over re-lands it through the sort door  |
  * | S5  | every refusal is a sentence; nothing lands                                  |
- * | S6  | one door: the plain layout door refuses the `sort:` scope; a stored sort the judge refuses is never served |
+ * | S6  | one door: the plain layout door refuses a `sort:` scope's `sort` prop; a stored sort the judge refuses is never served; any other prop under the scope is the plain note it always was |
  * | S7  | a sort filters nothing                                                      |
+ * | S8  | a sort is recorded only on a view that orders rows (`ROW_ORDERING_KINDS`, or no declared encoding) |
+ * | S9  | the order the view already has lands nothing, on every door (act, undo, bring-over) |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
@@ -273,8 +275,31 @@ describe('S6 — one door and one judge, on the write side and the read side', (
   it('the plain layout door refuses the sort scope, naming the sort door', async () => {
     const s = sortSession();
     const res = await s.dispatch({ verb: 'navigate', viewId: 'layout:sort:table', field: 'sort', value: '[]', cause });
-    expect(!res.ok && res.rejection.detail).toBe('the "sort:" layout scope is reserved for a view\'s sort: set it with navigate on the view ("table") with sort: [{ field, dir }]');
+    expect(!res.ok && res.rejection.detail).toBe('the "sort" prop of a "sort:" layout scope is reserved for a view\'s sort: set it with navigate on the view ("table") with sort: [{ field, dir }]');
     expect(s.log.records).toHaveLength(0);
+  });
+
+  it('any other prop under a sort scope is the plain layout note it always was, served in the layouts beside a typed sort', async () => {
+    const s = sortSession();
+    expect((await s.dispatch({ verb: 'navigate', viewId: 'layout:sort:table', field: 'preset', value: 'grid', cause })).ok).toBe(true);
+    await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause });
+    expect((await s.overview()).layouts).toEqual({ 'sort:table': { preset: 'grid' } });
+    expect(await sortOf(s, 'table')).toEqual([{ field: 'price', dir: 'desc', absent: 'last' }]);
+  });
+
+  it('an old log’s free-form note under a sort scope replays, is served, is no sort, and is brought over as the note it is', async () => {
+    const t = sortSession();
+    expect((await t.replay([await craftedNote('table', 'preset', 'grid')])).ok).toBe(true);
+    expect((await t.overview()).layouts).toEqual({ 'sort:table': { preset: 'grid' } });
+    const view = await viewOf(t, 'table');
+    expect('sort' in view || 'sortNote' in view).toBe(false);
+    expect(sortWords(t.log.records[0]!)).toBeUndefined();
+    // inert, as every plain layout note is to undo
+    expect((await t.undo(t.log.records[0]!.id)).ok).toBe(false);
+    await t.dispatch({ verb: 'navigate', viewId: 'layout:sort:table', field: 'preset', value: 'flow', cause });
+    const brought = await t.bringOver(t.log.records[0]!.id);
+    expect(brought.ok && brought.commit!.viewId).toBe('layout:sort:table');
+    expect((await t.overview()).layouts).toEqual({ 'sort:table': { preset: 'grid' } });
   });
 
   it('a stored sort this version cannot read is served as no sort and a sentence; a new sort replaces it', async () => {
@@ -327,6 +352,73 @@ describe('S6 — one door and one judge, on the write side and the read side', (
   });
 });
 
+describe('S8 — a sort is recorded only on a view that orders its rows', () => {
+  const BAR = 'view "bar" is drawn as a "bar" chart, which does not order its rows; a sort is recorded on a view of a kind that does ("table") or on one that declares no encoding';
+
+  it('a sort on a bar chart is refused in words and lands nothing', async () => {
+    const s = sortSession();
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'bar', sort: byPrice, cause });
+    expect(!res.ok && res.rejection.detail).toBe(BAR);
+    expect(s.log.records).toHaveLength(0);
+    expect('sort' in (await viewOf(s, 'bar'))).toBe(false);
+  });
+
+  it('clearing a bar chart that has no sort lands nothing and is not refused', async () => {
+    const s = sortSession();
+    expect((await s.dispatch({ verb: 'navigate', viewId: 'bar', sort: [], cause })).ok).toBe(true);
+    expect(s.log.records).toHaveLength(0);
+  });
+
+  it('an older record’s sort on a bar chart is not applied, says why, and can be cleared', async () => {
+    const t = sortSession();
+    expect((await t.replay([await craftedSort('bar', '[{"field":"price","dir":"desc","absent":"last"}]')])).ok).toBe(true);
+    const view = await viewOf(t, 'bar');
+    expect('sort' in view).toBe(false);
+    expect(view.sortNote).toBe(`the sort recorded for this view is not one it can take (${BAR}), so it is not applied`);
+    expect(landed(await t.dispatch({ verb: 'navigate', viewId: 'bar', sort: [], cause })).value).toBe('[]');
+    expect('sortNote' in (await viewOf(t, 'bar'))).toBe(false);
+  });
+
+  it('a view declared as a table takes a sort', async () => {
+    const def = sortDef();
+    const s = buildDashboard({ ...def, encodings: [...def.encodings!, { viewId: 'table', chartKind: 'table', channels: ['x'], initial: { x: 'name' } }] }).createSession();
+    expect(landed(await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause })).field).toBe('sort');
+    expect(await sortOf(s, 'table')).toEqual([{ field: 'price', dir: 'desc', absent: 'last' }]);
+  });
+});
+
+describe('S9 — the order the view already has lands nothing', () => {
+  it('sort A, sort B, step back to A, undo B: nothing lands, and the answer carries no commit', async () => {
+    const s = sortSession();
+    const a = landed(await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause }));
+    const b = landed(await s.dispatch({ verb: 'navigate', viewId: 'table', sort: [{ field: 'name', dir: 'asc' }], cause }));
+    expect(s.seek(a.id).ok).toBe(true);
+    const undone = await s.undo(b.id);
+    expect(undone.ok).toBe(true);
+    expect(undone.ok && undone.commit).toBeUndefined();
+    expect(s.log.records).toHaveLength(2);
+    expect(await sortOf(s, 'table')).toEqual([{ field: 'price', dir: 'desc', absent: 'last' }]);
+  });
+
+  it('a bring-over of the sort in force lands nothing', async () => {
+    const s = sortSession();
+    const a = landed(await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause }));
+    const brought = await s.bringOver(a.id);
+    expect(brought.ok && brought.commit).toBeUndefined();
+    expect(s.log.records).toHaveLength(1);
+  });
+
+  it('asking again for the order in force lands nothing; with an approval it has no commit to approve', async () => {
+    const s = sortSession();
+    await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause });
+    const again = await s.dispatch({ verb: 'navigate', viewId: 'table', sort: [{ field: 'price', dir: 'desc', absent: 'last' }], cause });
+    expect(again.ok && again.commit).toBeUndefined();
+    const approved = await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause }, { approval: { by: 'user', approver: 'reviewer-7' } });
+    expect(!approved.ok && approved.rejection.detail).toContain('a sort the view already has lands none');
+    expect(s.log.records).toHaveLength(1);
+  });
+});
+
 describe('S7 — a sort filters nothing', () => {
   it('every count and every selected row is what it was', async () => {
     const s = sortSession();
@@ -343,9 +435,14 @@ describe('S7 — a sort filters nothing', () => {
 
 /** A sort commit holding `value`, made by hand: the layout note's bytes with the sort's identity. */
 async function craftedSort(viewId: string, value: string): Promise<CommitRecord> {
+  return craftedNote(viewId, 'sort', value);
+}
+
+/** A layout note under `sort:<viewId>` with any prop, made by hand — as an older writer could have landed it. */
+async function craftedNote(viewId: string, field: string, value: string): Promise<CommitRecord> {
   const s = sortSession();
   await s.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid', cause });
   const [real] = s.log.records;
   const id = `layout:sort:${viewId}`;
-  return { ...real!, viewId: id, field: 'sort', value, clientViewIds: [id] };
+  return { ...real!, viewId: id, field, value, clientViewIds: [id] };
 }

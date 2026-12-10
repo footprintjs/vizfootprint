@@ -28,8 +28,14 @@ describe('sortOf', () => {
 });
 
 describe('sortIntentOf', () => {
-  it('says the order in the session’s words, missing last when not said', () => {
-    expect(sortIntentOf('table', [{ field: 'price', dir: 'desc' }])).toBe('sorted table by price, highest first, missing last');
-    expect(sortIntentOf('table', [])).toBe('cleared the sort on table');
+  it('says the order in the session’s sentence, missing last when not said, the view by its label when it has one', () => {
+    expect(sortIntentOf({ viewId: 'table' }, [{ field: 'price', dir: 'desc' }])).toBe('sorted table by price, highest first, missing last');
+    expect(sortIntentOf({ viewId: 'table', label: 'Items' }, [{ field: 'price', dir: 'desc' }])).toBe('sorted "Items" by price, highest first, missing last');
+    expect(sortIntentOf({ viewId: 'table', label: 'Items' }, [])).toBe('cleared the sort on "Items": its rows in the table\'s own order');
+  });
+
+  it('isolates a right-to-left label and column name in their own direction', () => {
+    const words = sortIntentOf({ viewId: 'table', label: 'מחירים' }, [{ field: 'מחיר', dir: 'asc' }]);
+    expect(words).toBe('sorted "\u2068מחירים\u2069" by \u2068מחיר\u2069, lowest first, missing last');
   });
 });

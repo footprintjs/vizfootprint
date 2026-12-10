@@ -41,7 +41,7 @@ describe('a sort through the adapter', () => {
       { field: 'name', dir: 'asc', absent: 'first' },
     ]);
     expect(session.log.records).toHaveLength(1);
-    expect(session.log.records[0]!.cause.intent).toBe('sorted table by price, highest first, missing last, then by name, lowest first, missing first');
+    expect(session.log.records[0]!.cause.intent).toBe('sorted "Items" by price, highest first, missing last, then by name, lowest first, missing first');
     expect(JSON.stringify(view.getState().selections)).toBe(selections);
 
     expect((await view.setSort('table', [], 'show the table as it came')).ok).toBe(true);
@@ -49,11 +49,24 @@ describe('a sort through the adapter', () => {
     expect(table(view).sort).toBeUndefined();
   });
 
-  it('the default words for a clear name the view', async () => {
+  it('the default words for a clear name the view by its label, in the session’s full sentence', async () => {
     const { view, session } = await fixture();
     await view.setSort('table', [{ field: 'price', dir: 'asc' }]);
     await view.setSort('table', []);
-    expect(session.log.records[1]!.cause.intent).toBe('cleared the sort on table');
+    expect(session.log.records[1]!.cause.intent).toBe('cleared the sort on "Items": its rows in the table\'s own order');
+  });
+
+  it('a sort on a chart that does not order its rows is refused in words, and lands nothing', async () => {
+    const { view, session } = await fixture();
+    const outcome = await view.setSort('bar', [{ field: 'price', dir: 'desc' }]);
+    expect(outcome).toEqual({ ok: false, sentence: 'view "bar" is drawn as a "bar" chart, which does not order its rows; a sort is recorded on a view of a kind that does ("table") or on one that declares no encoding' });
+    expect(session.log.records).toHaveLength(0);
+  });
+
+  it('a view the adapter has no row for is named by its id, and the session refuses it', async () => {
+    const { view, session } = await fixture();
+    expect((await view.setSort('ghost', [{ field: 'price', dir: 'asc' }])).ok).toBe(false);
+    expect(session.log.records).toHaveLength(0);
   });
 
   it('a step back restores the order before it', async () => {
