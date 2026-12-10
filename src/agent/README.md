@@ -1232,9 +1232,13 @@ if (prepared.status === 'ready') {
 ```
 
 Every ready call also says whether it lands a commit: `approvable`, read
-before either door is used. It is `false` exactly when a plain `land()` of the
+before either door is used. It is `false` when a plain `land()` of the
 call lands none, the second column below (`heldAnswer.test.ts` pins it on
-every row). On a session the library did not build a call that lands a commit
+every row). It is read from the act's shape, so one act says `true` and may
+land none: a `navigate` whose `window` resets only channels that hold no
+window. A yes on it is refused in words (`guard-failed`: an approval is
+recorded on the commit an act lands, and it lands none), and a plain land
+lands nothing, as before. On a session the library did not build a call that lands a commit
 is still `approvable: true`, though its approval and decline answer
 `NOTHING_TO_APPROVE`: a host that asks a person first must still ask
 (`vizfootprint-ui/pointer` · `onScreen` with `ask` does).
@@ -1302,7 +1306,18 @@ to record the no through, and must not report it as recorded.
   `paths` action (they change a name, a ref or the cursor), a `clear_all`
   with nothing in force, an `open` of the view in front, and a call refused
   for its identity. `heldAnswer.test.ts` puts every tool on the menu in one
-  of the two columns, each from a run.
+  of the two columns, each from a run. `heldActKinds.test.ts` holds every form
+  of act `viz.dispatch` sends (every select form and its clear, a filter and
+  its clear, `reencode`, `describe`, a `navigate` with a window or a layout
+  note, `analyze`, `annotate`, `link`) and runs the same rule on each: held, a
+  yes, a no, a person acting while it is held, and two held at one position.
+  A held call spends nothing: an analysis or a chart proposal counts its test
+  only when an approved land lands.
+- **The one move a yes is not refused for.** The position is the cursor. If a
+  person acts while the call is held and then seeks back to the very position
+  the call was read at, `stale()` is `false` again and the yes lands there, on
+  a new branch beside the person's act (the session's position rule:
+  `../session/README.md`, "An act is bound to the position it read").
 
 These refusals are `VizHeldRefusal`. `readLandOptions(options)` is the one
 reader of what a host states at `land`: it answers the approval, or the

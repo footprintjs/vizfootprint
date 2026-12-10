@@ -11,8 +11,9 @@
  *
  * `admitIds(value, most)` reads a list of ROW IDS the same way, each entry by
  * the library's one reading of a row id (`../../data/rowId.ts` · `rowIdText`):
- * text as written, a finite number as its shortest decimal (`1` → `'1'`); an
- * entry that names no row refuses the list whole.
+ * text as written, a number no further than 2^53 - 1 from zero as its shortest
+ * decimal (`1` → `'1'`), a bigint as its decimal; an entry that names no row
+ * refuses the list whole.
  */
 import { rowIdText } from '../../data/rowId.js';
 
@@ -24,7 +25,7 @@ export type StringsRefused =
   | 'not-data'
   /** An entry that is not a string. */
   | 'not-a-string'
-  /** An entry that names no row (`admitIds`): not text, and not a finite number. */
+  /** An entry that names no row (`admitIds`, `rowIdText`): not text, a bigint, or a number no further than 2^53 - 1 from zero. */
   | 'not-an-id';
 
 export type AdmittedStrings =

@@ -103,8 +103,8 @@ export interface VizTableProps {
   /**
    * The shared hover, as the charts take it (`hoverPort(keys, say, partly)`, `./hover`): rows by id, in
    * and out. A row whose id is hovered wears the hover look; pointing at a row, or focusing it, says
-   * its id. A row's id is its id cell read once (`rowIdOf`: text as written, a finite number as its shortest decimal,
-   * so `1` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
+   * its id. A row's id is its id cell read once (`rowIdOf`: text as written, a number no further than 2^53 - 1 from
+   * zero as its shortest decimal, a bigint as its decimal, so `1`, `1n` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
    */
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows at least a press wide, below the header), and moves nothing; a row scrolled out of the frame is `scrolled-out` until the port's `reveal` scrolls the frame vertically to it. A table has no scale, so a value, a range or a box has no place in it. */
@@ -117,6 +117,17 @@ export interface VizTableProps {
 /** A cell's display text — nullish reads as an honest em-dash, never a blank that could be misread as an empty string. */
 function formatCell(value: unknown): string {
   return value === null || value === undefined ? '—' : String(value);
+}
+
+/**
+ * THE NAME A ROW IS DRAWN UNDER — its roving stop, its React key and its accessible label. A row the one reading
+ * of a row id names (`rowIdOf`: text, a number no further than 2^53 - 1 from zero, a bigint) is named by that
+ * text, the name its hover and its locate use, so `1`, `1n` and `'1'` are one row here too. A row with no name
+ * (`true`, `null`, `NaN`, a number past 2^53 - 1) still needs a stop so the keyboard reaches it and a press
+ * selects it: it keeps its `String` spelling for these alone, and is never hovered or located by it.
+ */
+function rowNameOf(cell: unknown): string {
+  return rowIdOf(cell) ?? String(cell);
 }
 
 export function VizTable(props: VizTableProps): JSX.Element {
@@ -181,8 +192,8 @@ export function VizTable(props: VizTableProps): JSX.Element {
   );
 
   const emit = (id: string, key: unknown, additive: boolean): void => {
-    // A ROW KEY IS A NAME FOR A VALUE TOO. The id this chart draws, outlines and keys its rows by is
-    // `String(row[idField])` — display text — while the row still holds what the column holds, so a
+    // A ROW KEY IS A NAME FOR A VALUE TOO. The id this chart draws and keys its rows by is their name
+    // (`rowNameOf`) — display text — while the row still holds what the column holds, so a
     // table over a numeric id column used to land `"7"` against cells holding `7`: a commit on the
     // record that keeps no row. The clause carries the CELL (`slotValue`, the one owner — the same
     // line every band chart's slot asks, so this gesture and a bar's cannot read one column two ways),
@@ -195,8 +206,9 @@ export function VizTable(props: VizTableProps): JSX.Element {
   // ONE TAB STOP: the rows are one roving list and a sortable header another; `zone` says which of the
   // two holds the stop, and it is set by where focus last landed
   // each drawn row's id, and the roving list's keys: each id once, so rows sharing an id (unique ids
-  // stay the caller's duty) are one item, held by the first of them, and the arrows still move past it
-  const rowIds = useMemo(() => sorted.map((row) => String(cellOf(row, idField))), [sorted, idField]);
+  // stay the caller's duty) are one item, held by the first of them, and the arrows still move past it.
+  // A row's id is its name by the one reading of a row id (`rowNameOf`), so `1` and `'1'` are one item
+  const rowIds = useMemo(() => sorted.map((row) => rowNameOf(cellOf(row, idField))), [sorted, idField]);
   const rowKeys = useMemo(() => [...new Set(rowIds)], [rowIds]);
   const rows = useRovingFocus({ keys: rowKeys });
   const head = useRovingFocus({ keys: columns, orientation: 'horizontal' });
@@ -296,11 +308,12 @@ export function VizTable(props: VizTableProps): JSX.Element {
               </thead>
               <tbody ref={body}>
                 {sorted.map((row, i) => {
-                  // the row's own key cell, and the NAME the chart draws it under (`String`) — the outline,
-                  // the react key and the accessible label all read the name; only the CLAUSE reads the cell
+                  // the row's own key cell, and the NAME the chart draws it under (`rowNameOf`) — the roving
+                  // stop, the react key and the accessible label read the name; the CLAUSE reads the cell, and
+                  // the outline asks the view's own set by the set's rule (`inSet`, a condition on values)
                   const key = cellOf(row, idField);
-                  const id = String(key);
-                  const isSelected = inSet(id, set);
+                  const id = rowNameOf(key);
+                  const isSelected = inSet(String(key), set);
                   const isKept = keep ? keep(row) : true;
                   // the hover owner's one question, for a mark of one row; a row id is its id cell read once (`rowIdOf`)
                   const h = markHover(props.hover, [rowIdOf(key)]);
@@ -312,7 +325,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                     <tr
                       key={id}
                       ref={first ? roving.ref : undefined}
-                      className={`vzf-table-row${markClass(id, set)}${dimClass(isKept)}${hoverClass(h)}`}
+                      className={`vzf-table-row${markClass(String(key), set)}${dimClass(isKept)}${hoverClass(h)}`}
                       {...hoverAttrs(h)}
                       tabIndex={i === stopRow ? 0 : -1}
                       aria-selected={isSelected && !set.exclude}

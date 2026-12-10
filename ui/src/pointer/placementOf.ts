@@ -16,7 +16,7 @@
  * UI. It reads the session's act type only as a type.
  */
 import type { DispatchAction, ViewWindow, WindowAsk } from 'vizfootprint/session';
-import { DASHBOARD_LAYOUT, quote } from 'vizfootprint/def';
+import { DASHBOARD_LAYOUT, quote, rowIdText } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { windowRefusal, type WindowAxisKind } from '../charts/window/windowSpan.js';
 import { slotName } from '../primitives/slotValues.js';
@@ -136,8 +136,11 @@ const unknownView = (viewId: string): PlacementAnswer => none('unknown-view', `n
 function pick(viewId: string, field: string, value: unknown, views: ViewLookup): PlacementAnswer {
   const view = views(viewId);
   if (view === undefined) return unknownView(viewId);
-  const placeable = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
-  if (view.rowField === field) return placeable ? onChart(view, { kind: 'mark', mark: { by: 'row', id: String(value) } }, 'press') : notAValue(field);
+  // a row is asked by the one reading of a row id (`rowIdText`), the name its chart's marks and the hover carry
+  if (view.rowField === field) {
+    const id = rowIdText(value);
+    return id !== undefined ? onChart(view, { kind: 'mark', mark: { by: 'row', id } }, 'press') : namesNoRow(field, value);
+  }
   if (view.categoryField === field || view.colorField === field) return onChart(view, { kind: 'mark', mark: { by: 'category', category: slotName(value), field } }, 'press');
   const channel = channelOf(view, field);
   if (channel === undefined) return notShown(viewId, field);
@@ -150,6 +153,11 @@ function pick(viewId: string, field: string, value: unknown, views: ViewLookup):
 }
 
 const notAValue = (field: string): PlacementAnswer => none('not-a-value', `the value picked on ${quote(field)} is not a number or a text, so no chart places it`);
+/** A value picked on a view's row field that names no row: a number past 2^53 - 1 from zero says why; anything else is no number or text. */
+const namesNoRow = (field: string, value: unknown): PlacementAnswer =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? none('not-a-value', `the value picked on ${quote(field)}, ${String(value)}, is a number past ${String(Number.MAX_SAFE_INTEGER)} from zero, which may be two row ids made one, so it names no row a chart can place`)
+    : notAValue(field);
 const noPlaceKnown = (what: string): PlacementAnswer => none('no-place-known', `the library knows no place on screen where ${what} is made`);
 
 type SelectAct = Extract<DispatchAction, { readonly verb: 'select' }>;

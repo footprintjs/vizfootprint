@@ -27,10 +27,15 @@ describe('row ids', () => {
     ['r1', 'r1'],
     ['', ''],
     ['01', '01'],
-    // a finite number is its shortest decimal (`rowIdText`): 1 and '1' are one row, '01' another
+    // a number is its shortest decimal (`rowIdText`): 1 and '1' are one row, '01' another
     [1, '1'],
+    [-7, '-7'],
     [-0, '0'],
     [2.5, '2.5'],
+    [Number.MAX_SAFE_INTEGER, '9007199254740991'],
+    // past 2^53 - 1 a number may be two ids made one: no row
+    [Number.MAX_SAFE_INTEGER + 1, undefined],
+    [1e21, undefined],
     [Number.NaN, undefined],
     [Infinity, undefined],
     [true, undefined],
@@ -39,6 +44,17 @@ describe('row ids', () => {
     [{ id: 'r1' }, undefined],
   ])('rowIdOf(%j) is %j', (cell, id) => {
     expect(rowIdOf(cell)).toBe(id);
+  });
+
+  it('a bigint is its decimal, the row its number and its text name', () => {
+    expect(rowIdOf(12n)).toBe('12');
+    expect(rowIdOf(9007199254740993n)).toBe('9007199254740993');
+  });
+
+  it('a host hovering integer ids lights the rows its marks name by their text; an id past 2^53 - 1 lights none', () => {
+    const port = hoverPort([101, -7, -0, 9007199254740992] as unknown as string[]);
+    expect([...port.hovered!]).toEqual(['101', '-7', '0']);
+    expect(markHover(port, rowIdsOf([-7, 9007199254740992, 0]))).toMatchObject({ hovered: 2, rows: 3 });
   });
 
   it.each([
