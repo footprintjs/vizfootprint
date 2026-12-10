@@ -28,6 +28,7 @@ import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedCl
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { NoteDecl } from '../def/notes.js';
 import type { DiffChange, DiffOnly, PlanRecipe, RefEvent } from '../branches/index.js';
+import type { RowPlacement } from './rowPlacement.js';
 
 /** A carried test whose row, computed by the replaying session, is not the row the test recorded. */
 export interface RejudgedTest {
@@ -770,6 +771,13 @@ interface AnalysisCommitFields {
   readonly fdrStep?: FdrStep;
   /** Columns landed back into the data space (columns-channel transforms; R11). */
   readonly materialized?: readonly string[];
+  /**
+   * How the values met the rows they landed on, when the act ran over one table
+   * and its columns land on ANOTHER: placed by row key, never by position — the
+   * two tables, their keys, and how many rows got a value, got none, or were not
+   * written ({@link RowPlacement}). Absent when it landed on the table it read.
+   */
+  readonly placement?: RowPlacement;
   /** A materialize/backend rejection filed as a gap (R14) instead of silently dropped. */
   readonly gap?: GapRow;
 }

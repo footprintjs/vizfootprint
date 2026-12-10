@@ -4,7 +4,10 @@ import { buildDashboard } from 'vizfootprint/def';
 import { memoryProvider } from 'vizfootprint/data';
 import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 
-// What the build before the name rule answered, recorded from that build with the same twins.
+// What the build before the name rule answered, recorded from that build with the same twins — re-recorded once
+// for one deliberate change since: a run over another table lands by row key (its commit says `landsOn`), and
+// the read of the target's keys before its commit moves where overlapping acts settle. Every answer, commit,
+// table and analysis is otherwise the recording's, checked before it was re-recorded.
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {

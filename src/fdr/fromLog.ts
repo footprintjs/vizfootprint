@@ -75,6 +75,8 @@ export interface TestAct {
   readonly id: string;
   /** The table it READ. Not the table its output landed in — that is the analysis's own declared data. */
   readonly table: string;
+  /** The table its columns landed on, when that is not the table it read — the `AnalysisAct` field of the same name, `unknown` here for the reason `def` is. */
+  readonly landsOn?: unknown;
   /**
    * The analysis's own declaration, when it is data — the `AnalysisAct` field
    * of the same name, typed by the reader that actually uses it

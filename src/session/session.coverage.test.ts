@@ -446,7 +446,9 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
   });
 
   it('a columns output landing on a DIFFERENT (server-engine) table is a needs-backend-data gap', async () => {
-    const s = buildDashboard(dualTableDef()).createSession();
+    // keyed, so the values could cross by row key — and the server table's rows cannot be read to place them
+    const def = dualTableDef();
+    const s = buildDashboard({ ...def, data: { data: { ...def.data['data']!, key: 'id' }, sink: { ...def.data['sink']!, key: 'id' } } }).createSession();
     const toSink: AnalysisDef<readonly DataRow[], ColumnsOutput> = {
       id: 'to-sink',
       kind: 'transform',
@@ -457,7 +459,8 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'sink', columns: { foo: { type: 'int' } } } }),
     };
     const res = await s.declareAnalysis('to-sink', { def: toSink, table: 'data' });
-    expect(res.materialized).toEqual([]);
+    expect(res.commit).toBeUndefined();
+    expect(res.materialized).toBeUndefined();
     expect(res.gap?.code).toBe('needs-backend-data');
   });
 });

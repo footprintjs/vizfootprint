@@ -48,13 +48,15 @@ import { rememberDeclinedCall } from './orderedHistory/moveCalls.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
+import { keyRefusal, planPlacement } from './rowPlacement.js';
+import type { Placing } from './rowPlacement.js';
 import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
-import { NO_RELATED_ROWS, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
+import { NO_RELATED_ROWS, type AnalysisOutput, type AnalysisRunInput, type ColumnsOutput, type RelatedRows, type TableOutput } from '../analysis/index.js';
 import { recordedScalarKey } from '../analysis/scalarProvenance/index.js';
 // The read-across permission: an analysis may read a table beside its own only
 // where a declared relation joins the two (`../def/README.md`, "Relations").
@@ -1356,7 +1358,13 @@ class InteractionSessionImpl implements InteractionSession {
         // the slot it had, with the key and the relation minted from the record again.
         let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
         if (output.as === 'columns') {
-          slots = (await this.writeColumns(analysisId, output, run.snapshot, rec.id, 'replay')).slots;
+          // placed the way the act placed them: by row key when it ran over another table, refused when it cannot be
+          const placing = await this.placementFor(analysisId, act.table, input.rows, output);
+          if (placing !== undefined && !('place' in placing)) {
+            this.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`, analysisId);
+            continue;
+          }
+          slots = (await this.writeColumns(analysisId, output, run.snapshot, rec.id, 'replay', undefined, false, placing)).slots;
         } else if (output.as === 'table' && act.aggregate !== undefined) {
           this.writeTable(analysisId, output, act.aggregate, act.table, rec.id, 'replay');
         } else if (output.as === 'table' && tableFilledBy(this.runtime.def, analysisId) !== undefined) {
@@ -2341,6 +2349,31 @@ class InteractionSessionImpl implements InteractionSession {
   private keyOf(table: string): string | undefined {
     const derived = this.derivedTablesAt().get(table);
     return derived === undefined ? this.runtime.def.data[table]!.key : derived.key;
+  }
+
+  /**
+   * WHERE A RUN'S PER-ROW VALUES LAND (`./rowPlacement.ts`) — asked after the
+   * run and before its commit, by both doors that land a column (`declareAnalysis`
+   * and `replay`), so a replayed act places its values the way the act did.
+   *
+   * `undefined` when the run read the table its columns land on: the row order
+   * is the identity, and the values land in it exactly as they always have. Also
+   * `undefined` for a table that is not a table here — nothing can be written
+   * there, and the landing door says so as it always did. Otherwise the two
+   * tables are joined by their keys, or the act is refused in a sentence: a
+   * value is never written by position onto a row it was not computed from.
+   */
+  private async placementFor(analysisId: string, readTable: string, rows: readonly Row[], output: AnalysisOutput): Promise<Placing | { readonly refusal: string } | ReadRefusal | undefined> {
+    if (output.as !== 'columns' || output.table === readTable) return undefined;
+    const tables = this.tablesAt();
+    if (!tables.includes(output.table)) return undefined;
+    const from = { table: readTable, key: tables.includes(readTable) ? this.keyOf(readTable) : undefined };
+    const onto = { table: output.table, key: this.keyOf(output.table) };
+    const refusal = keyRefusal(analysisId, from, onto);
+    if (refusal !== undefined) return { refusal };
+    const target = await this.allRows(output.table);
+    if ('rejected' in target) return { ...target, rejected: `analysis "${analysisId}" lands its columns on table "${output.table}", whose rows could not be read to place them: ${target.rejected}` };
+    return planPlacement(analysisId, { ...from, key: from.key!, rows }, { ...onto, key: onto.key!, rows: target });
   }
 
   /**
@@ -5612,6 +5645,7 @@ class InteractionSessionImpl implements InteractionSession {
     op: 'declareAnalysis' | 'replay',
     analysis: RegisteredAnalysis | undefined = this.analysis(analysisId),
     takenAsAgent = false,
+    placing?: Placing,
   ): Promise<{ materialized: string[]; slots: ReadonlyMap<string, string>; gap?: GapRow }> {
     const materialized: string[] = [];
     const slots = new Map<string, string>();
@@ -5677,7 +5711,8 @@ class InteractionSessionImpl implements InteractionSession {
         // turn: the answer says exactly which column did not land.
         let landed: Awaited<ReturnType<typeof provider.materializeColumn>>;
         try {
-          landed = await provider.materializeColumn(this.physicalTableOf(out.table), slot, values);
+          // run over ANOTHER table: each value goes to the row with its key, never to the row at its position (`./rowPlacement.ts`)
+          landed = await provider.materializeColumn(this.physicalTableOf(out.table), slot, placing === undefined ? values : placing.place(values));
         } catch (error) {
           gap = this.gapLedger.file('effect-failed', op, `analysis "${analysisId}" ran, but writing column "${name}" back into table "${out.table}" threw: ${messageOf(error)}`, name);
           continue;
@@ -6202,6 +6237,13 @@ class InteractionSessionImpl implements InteractionSession {
     // the names this act would land (`./names/`): the run produced them; an agent's act is judged on
     // them at its commit, and from its commit until its writes settle they are noted as being written
     const output = run.result.output;
+    // WHERE ITS VALUES LAND, judged after the run and before anything lands: over another table they
+    // are placed by row key or the act is refused — never written by position (`placementFor`)
+    const placing = await this.placementFor(id, table, input, output);
+    if (placing !== undefined && 'refusal' in placing) return refused(this.gapLedger.file(this.gapCodeFor(id, 'invalid', analysis), 'declareAnalysis', placing.refusal, id));
+    if (placing !== undefined && 'rejected' in placing) return couldNotRead(placing, this.gapCodeFor(id, 'source', analysis));
+    /** …and the record says so: the table the values landed on, present only when it is not the table they were computed over. */
+    const landsOn = placing === undefined ? {} : { landsOn: placing.placement.landsOn };
     const lands: LandedName[] =
       output.as === 'columns'
         ? Object.keys(output.columns).map((name) => ({ kind: 'column', name, table: output.table }))
@@ -6247,7 +6289,7 @@ class InteractionSessionImpl implements InteractionSession {
       ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
     };
     const dataStamp = this.dataStampFor(table);
-    let landValue: unknown = { id, table, ...declaration } satisfies AnalysisAct;
+    let landValue: unknown = { id, table, ...landsOn, ...declaration } satisfies AnalysisAct;
     if (analysis.kind === 'test' && hypothesis) {
       // The L1-native test emission: a point commit on the reserved 'pValue'
       // field (fromLog re-derives it; R6 holds — brushes never land here). The
@@ -6257,7 +6299,7 @@ class InteractionSessionImpl implements InteractionSession {
       landField = TEST_ANALOG_FIELD;
       // …and the ROW IT GOT, computed just above: the one thing a replay cannot
       // otherwise know is what this test was judged against where it was made.
-      landValue = { id, table, ...declaration, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
+      landValue = { id, table, ...landsOn, ...declaration, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
     }
     const { record } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
@@ -6290,7 +6332,7 @@ class InteractionSessionImpl implements InteractionSession {
     let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
     let gap: AnalysisCommit['gap'];
     if (run.result.output.as === 'columns') {
-      const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis, gate.agent);
+      const written = await this.writeColumns(id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis, gate.agent, placing);
       materialized = written.materialized;
       slots = written.slots;
       gap = written.gap;
@@ -6357,6 +6399,7 @@ class InteractionSessionImpl implements InteractionSession {
       ...(hypothesis ? { hypothesis } : {}),
       ...(fdrStep ? { fdrStep } : {}),
       ...(materialized ? { materialized } : {}),
+      ...(placing !== undefined ? { placement: placing.placement } : {}),
       ...(gap ? { gap } : {}),
     };
   }

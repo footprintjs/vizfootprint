@@ -373,7 +373,8 @@ describe('a derived column behaves like any other column once it is visible', ()
     const base = makeDashboardDef();
     const s = buildDashboard({
       ...base,
-      data: { data: { rows: SAMPLE_ROWS }, other: { rows: SAMPLE_ROWS } },
+      // keyed: the act reads `data` and lands on `other`, so its values cross by row key, never by position
+      data: { data: { rows: SAMPLE_ROWS, key: 'id' }, other: { rows: SAMPLE_ROWS, key: 'id' } },
       analyses: { ...base.analyses, mk: columnAnalysis({ id: 'mk', from: 'price', k: 2, out: 'risk', table: 'other' }) },
     }).createSession();
 
