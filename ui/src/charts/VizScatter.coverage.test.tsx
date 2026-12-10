@@ -106,7 +106,8 @@ describe('VizScatter pointer edge cases', () => {
 describe('the accessible name (the prose plane\'s altShort)', () => {
   it('takes ariaLabel over its own construction line', () => {
     const { container } = render(<VizScatter data={[]} xField="price" yField="rating" ariaLabel="Cases by report state" />);
-    expect(container.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Cases by report state');
+    // CHANGED ON PURPOSE (an empty chart says why): a chart with no point adds that it draws nothing, after the host's words
+    expect(container.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Cases by report state — nothing is drawn: no rows');
   });
 });
 

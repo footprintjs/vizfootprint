@@ -236,25 +236,44 @@ describe('the thumbs say the record’s bounds, and an end not moved keeps its b
     expect(hi).toBeCloseTo(25.33, 1);
   });
 
-  it('a thumb past the plot comes in at the plot’s edge on its first move inwards; outwards it stays the record’s', () => {
+  // CHANGED ON PURPOSE (a brush off the drawn axis moves by keys): an end past the plot used to jump to the plot's
+  // edge on its first move inwards and not move at all outwards; it now moves from where it is, by the same step
+  // (a hundredth of the drawn axis's span, in data units), either way, and is never cut to the plot
+  it('a thumb past the plot moves from where it is, a step in data units either way, and lands as it says', () => {
     const onEmit = vi.fn();
     const { container } = scatter(onEmit, own('x', [-50, 25]));
+    // the drawn axis is 8.5 – 41.5 (the data's 10 – 40 with its room), so one step is 0.33
     press(edge(container, 'x-from'), 'ArrowLeft');
-    expect(said(edge(container, 'x-from'))).toEqual([-50, '-50, beyond the drawn axis']);
-    expect(group(container).getAttribute('aria-label')).toBe('range of x: in force');
-    // the same past the high end: outwards it stays the record's
+    expect(said(edge(container, 'x-from'))).toEqual([-50.3, '-50.3, beyond the drawn axis']);
+    expect(group(container).getAttribute('aria-label')).toMatch(/a preview/);
+    press(edge(container, 'x-from'), 'ArrowRight', 2);
+    expect(said(edge(container, 'x-from'))).toEqual([-49.7, '-49.7, beyond the drawn axis']);
+    // its handle stays at the plot's edge, the marker that the range goes on past it
+    expect(at(edge(container, 'x-from'), 'x')).toBeCloseTo(52);
+    press(edge(container, 'x-from'), 'Enter');
+    // never cut to the axis's end (8.5): the value the thumb said, and the end not moved exactly as recorded
+    expect(onEmit.mock.calls[0]![0].rawValue).toEqual([-49.7, 25]);
+    // the same past the high end, outwards too
     const high = scatter(vi.fn(), own('x', [20, 500]));
     press(edge(high.container, 'x-to'), 'ArrowRight');
-    expect(said(edge(high.container, 'x-to'))).toEqual([500, '500, beyond the drawn axis']);
-    expect(group(high.container).getAttribute('aria-label')).toBe('range of x: in force');
-    high.unmount();
-    press(edge(container, 'x-from'), 'ArrowRight');
-    expect(at(edge(container, 'x-from'), 'x')).toBeCloseTo(52);
+    expect(said(edge(high.container, 'x-to'))).toEqual([500.3, '500.3, beyond the drawn axis']);
+    // Home brings an end past the plot to its limit on the plot at once
+    press(edge(container, 'x-from'), 'Home');
     expect(said(edge(container, 'x-from'))[1]).not.toContain('beyond');
-    press(edge(container, 'x-from'), 'Enter');
-    const [lo, hi] = onEmit.mock.calls[0]![0].rawValue as [number, number];
-    expect(lo).toBeGreaterThan(-50);
-    expect(hi).toBe(25);
+    expect(at(edge(container, 'x-from'), 'x')).toBeCloseTo(52);
+  });
+
+  it('an end past the plot that a step would carry past the other end stays where it is', () => {
+    const onEmit = vi.fn();
+    // wholly past the high end, a hundredth (0.33) apart
+    const { container } = scatter(onEmit, own('x', [60, 60.2]));
+    press(edge(container, 'x-from'), 'ArrowRight');
+    expect(group(container).getAttribute('aria-label')).toBe('range of x: in force');
+    press(edge(container, 'x-to'), 'ArrowLeft');
+    expect(group(container).getAttribute('aria-label')).toBe('range of x: in force');
+    press(edge(container, 'x-to'), 'ArrowRight');
+    press(edge(container, 'x-to'), 'Enter');
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [60, 60.5], encoding: { kind: 'interval', field: 'x' } });
   });
 
   it('a bound that is open is said as no limit', () => {
@@ -584,17 +603,17 @@ describe('the markup of the keyboard brush (the part the chart markup pins leave
     const { container, rerender } = render(<VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} />);
     expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: none in force"><text id="ID" class="vzf-brush-help" display="none">Enter or Space starts a preview at the ends of the axis; nothing is applied until Enter.</text><rect class="vzf-brush-start" role="button" tabindex="0" aria-label="Select a range of x" aria-describedby="ID" style="pointer-events: none;" x="52" y="18" width="330" height="238"></rect></g>"`);
     rerender(<VizScatter viewId="v" data={ROWS} width={W} height={H} onEmit={vi.fn()} selection={own('x', [-50, 25])} />);
-    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: in force"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25" aria-valuetext="25" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="214" y="18" width="6" height="238"></rect></g>"`);
+    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: in force"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force. Delete clears the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25" aria-valuetext="25" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="214" y="18" width="6" height="238"></rect></g>"`);
     press(edge(container, 'x-to'), 'ArrowRight');
-    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: a preview, not applied until Enter"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25.3" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25.3" aria-valuetext="25.3" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="217.3" y="18" width="6" height="238"></rect></g>"`);
+    expect(markup(container)).toMatchInlineSnapshot(`"<g class="vzf-brush-keys" role="group" aria-label="range of x: a preview, not applied until Enter"><text id="ID" class="vzf-brush-help" display="none">Tab moves between the ends. Arrow keys move an end one step; Page Up and Page Down, or Shift with an arrow, move it ten; Home and End move it to its limits. Moving an end is a preview: Enter applies it, Escape puts back the range in force. Delete clears the range in force.</text><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, from" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="25.3" aria-valuenow="-50" aria-valuetext="-50, beyond the drawn axis" aria-describedby="ID" data-edge="x-from" style="pointer-events: none;" x="49" y="18" width="6" height="238"></rect><rect class="vzf-brush-edge" role="slider" tabindex="0" aria-label="x, to" aria-orientation="horizontal" aria-valuemin="-50" aria-valuemax="41.5" aria-valuenow="25.3" aria-valuetext="25.3" aria-describedby="ID" data-edge="x-to" style="pointer-events: none;" x="217.3" y="18" width="6" height="238"></rect></g>"`);
   });
 });
 
 describe('the public horizontal brush', () => {
-  function Probe({ onEmit, keyed = true, nothing = false, held, say }: { onEmit: (e: ChartEmission) => void; keyed?: boolean; nothing?: boolean; held?: HeldRange; say?: (bound: unknown) => Said | null }): JSX.Element {
+  function Probe({ onEmit, keyed = true, nothing = false, chosen, held, say }: { onEmit: (e: ChartEmission) => void; keyed?: boolean; nothing?: boolean; chosen?: ChartEmission; held?: HeldRange; say?: (bound: unknown) => Said | null }): JSX.Element {
     const { svgRef, brush, handlers, edges } = useHorizontalBrush({
       plotLeft: 0, plotRight: 100, width: 100, field: 'price', snap: (lo, hi) => [lo, hi], onEmit,
-      ...(nothing ? { select: () => null } : {}),
+      ...(nothing ? { select: () => null } : chosen === undefined ? {} : { select: () => chosen }),
       ...(held === undefined ? {} : { held }),
       ...(keyed ? { keys: { label: 'price', valueAt: (px: number) => ({ now: px, text: String(px) }), crossStart: 0, crossSpan: 50, ...(say === undefined ? {} : { say }) } } : {}),
     });
@@ -620,14 +639,16 @@ describe('the public horizontal brush', () => {
     fireEvent.pointerDown(container.querySelector('svg')!, { clientX: 60, pointerId: 1 });
     expect(container.querySelector('rect.vzf-brush')).toBeNull();
   });
-  it('a range the chart makes nothing of lands nothing, by keys as by a drag', () => {
+  it('a range the chart makes nothing of lands nothing, by keys as by a drag; the preview stays to be moved', () => {
     const onEmit = vi.fn();
     const { container } = render(<Probe onEmit={onEmit} nothing />);
     begin(container);
     press(edge(container, 'x-from'), 'ArrowRight', 20);
     press(edge(container, 'x-from'), 'Enter');
     expect(onEmit).not.toHaveBeenCalled();
-    expect(container.querySelector('rect.vzf-brush')).toBeNull();
+    // CHANGED ON PURPOSE: the preview stays (it went away, so a key range that landed nothing vanished with no word)
+    expect(Number(container.querySelector('rect.vzf-brush')!.getAttribute('x'))).toBe(20);
+    expect(group(container).getAttribute('aria-label')).toMatch(/a preview/);
   });
   it('a host that says no bound (no `say`, or `say` answering null) has its thumbs say their positions', () => {
     const held: HeldRange = { start: 20, span: 50, bounds: [20.004, 70.004] };
@@ -638,6 +659,66 @@ describe('the public horizontal brush', () => {
     const again = render(<Probe onEmit={vi.fn()} held={held} say={asked} />);
     expect(said(edge(again.container, 'x-to'))).toEqual([70, '70']);
     expect(asked).toHaveBeenCalledWith(70.004);
+  });
+  it('Delete clears: without `held` the range drawn goes, as a tap takes it; with nothing in force, or no clear, the key is the host’s', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<Probe onEmit={onEmit} />);
+    begin(container);
+    press(edge(container, 'x-from'), 'ArrowRight', 20);
+    // a preview of nothing in force has nothing to clear
+    press(edge(container, 'x-from'), 'Delete');
+    expect(onEmit).not.toHaveBeenCalled();
+    press(edge(container, 'x-from'), 'Enter');
+    onEmit.mockClear();
+    press(edge(container, 'x-to'), 'Backspace');
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: null, encoding: { kind: 'interval', field: 'price' } });
+    expect(container.querySelector('rect.vzf-brush')).toBeNull();
+    expect(startButton(container)).not.toBeNull();
+    cleanup();
+    // a chart that makes its own act (`select`) gives no clear: Delete does nothing
+    const quiet = vi.fn();
+    const again = render(<Probe onEmit={quiet} nothing held={{ start: 20, span: 50, bounds: [20, 70] }} />);
+    press(edge(again.container, 'x-from'), 'Delete');
+    expect(quiet).not.toHaveBeenCalled();
+    expect(group(again.container).getAttribute('aria-label')).not.toMatch(/Delete/);
+  });
+  it('a host’s range with no `ends`: an end past the plot is known by its side; a key inwards brings it to the edge, outwards it stays', () => {
+    const cases: readonly [string, HeldRange, 'x-from' | 'x-to', string, number][] = [
+      ['goes on past the low end', { start: 0, span: 40, continues: 'low', bounds: [-30, 40] }, 'x-from', 'ArrowLeft', 0],
+      ['goes on past both ends', { start: 0, span: 100, continues: 'both', bounds: [-30, 130] }, 'x-to', 'ArrowRight', 100],
+      ['lies wholly past the low end', { start: 0, span: 0, continues: 'low', outside: true, bounds: [-30, -10] }, 'x-to', 'ArrowLeft', 0],
+      ['lies wholly past the high end', { start: 100, span: 0, continues: 'high', outside: true, bounds: [130, 150] }, 'x-from', 'ArrowRight', 100],
+    ];
+    for (const [, held, which, outwards, edgeAt] of cases) {
+      const onEmit = vi.fn();
+      const { container, unmount } = render(<Probe onEmit={onEmit} held={held} />);
+      const thumb = edge(container, which);
+      // outwards: no place to go, so no preview
+      press(thumb, outwards);
+      expect(group(container).getAttribute('aria-label')).not.toMatch(/a preview/);
+      press(thumb, outwards === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft');
+      expect(said(thumb)[0]).toBe(edgeAt);
+      unmount();
+    }
+  });
+  it('an act of the chart’s own that holds no range lands as it is: no bound to keep', () => {
+    const onEmit = vi.fn();
+    const chosen = { rawValue: 'all of it', encoding: { kind: 'interval', field: 'price' } } as unknown as ChartEmission;
+    const { container } = render(<Probe onEmit={onEmit} chosen={chosen} held={{ start: 20, span: 50, bounds: [20, 70] }} />);
+    press(edge(container, 'x-from'), 'ArrowRight');
+    press(edge(container, 'x-from'), 'Enter');
+    expect(onEmit).toHaveBeenCalledWith(chosen);
+  });
+  it('an open end (`ends` null) has no place: a key outwards leaves it open, inwards brings it to the edge', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<Probe onEmit={onEmit} held={{ start: 0, span: 70, continues: 'low', bounds: [null, 70], ends: [null, 70] }} />);
+    const from = edge(container, 'x-from');
+    press(from, 'ArrowLeft');
+    expect(group(container).getAttribute('aria-label')).not.toMatch(/a preview/);
+    press(from, 'ArrowRight');
+    expect(said(from)[0]).toBe(0);
+    press(from, 'Enter');
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [0, 70], encoding: { kind: 'interval', field: 'price' } });
   });
   it('without `keys`, no path', () => {
     const { container } = render(<Probe onEmit={vi.fn()} keyed={false} />);

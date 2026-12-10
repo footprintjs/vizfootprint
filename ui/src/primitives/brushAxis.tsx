@@ -31,6 +31,8 @@ export function brushPosition(axis: BrushAxis, event: OnSvg, extent: number): nu
 export interface BandRange extends BrushRange {
   readonly continues?: Continues;
   readonly excludes?: Continues;
+  /** The whole range lies past the plot's end named by `continues`: it is drawn as the marker at that end. */
+  readonly outside?: true;
 }
 
 /**
@@ -61,6 +63,28 @@ function Cut({ axis, at, crossStart, crossSpan }: { axis: BrushAxis; at: number;
     : <line className="vzf-brush-cut" x1={crossStart} x2={crossStart + crossSpan} y1={at} y2={at} aria-hidden="true" />;
 }
 
+/** The least length of a box's marker, when the other side lies past the plot too (the marker then stands at a corner). */
+const CORNER = 6;
+
+/**
+ * A RANGE WHOLLY PAST ONE END OF THE PLOT: nothing of it is on the plot, so it is drawn as a marker on that
+ * end, the dashed line a cut end has, that says the range goes on past the axis there. Its words are its
+ * thumbs' and the chart's name; the marker's `<title>` repeats them for a pointer.
+ */
+function Beyond({ axis, range, crossStart, crossSpan, held }: { axis: BrushAxis; range: BandRange; crossStart: number; crossSpan: number; held: boolean }): JSX.Element {
+  const at = range.start;
+  const marks = {
+    className: 'vzf-brush-cut vzf-brush-beyond',
+    'data-continues': range.continues,
+    ...(held ? { 'data-brush': 'beyond' } : {}),
+    'aria-hidden': true as const,
+  };
+  const title = <title>the selected range continues past this end of the drawn axis</title>;
+  return axis === 'x'
+    ? <line {...marks} x1={at} x2={at} y1={crossStart} y2={crossStart + crossSpan}>{title}</line>
+    : <line {...marks} x1={crossStart} x2={crossStart + crossSpan} y1={at} y2={at}>{title}</line>;
+}
+
 /**
  * The measured span on one axis covers the plot along the other. `held` marks the range the record holds
  * (`data-brush="in-force"`) rather than a drag's preview: a held range of no length is drawn as a line,
@@ -69,6 +93,7 @@ function Cut({ axis, at, crossStart, crossSpan }: { axis: BrushAxis; at: number;
 export function BrushBand({ axis, range, crossStart, crossSpan, held = false }: {
   axis: BrushAxis; range: BandRange | null; crossStart: number; crossSpan: number; held?: boolean;
 }): JSX.Element | null {
+  if (range?.outside === true) return <Beyond axis={axis} range={range} crossStart={crossStart} crossSpan={crossSpan} held={held} />;
   if (!range || range.span < 0 || (range.span === 0 && !held)) return null;
   const vertical = axis === 'y';
   const marks = {
@@ -92,6 +117,15 @@ export function BrushBand({ axis, range, crossStart, crossSpan, held = false }: 
 
 /** A range on both axes — a box. Each axis keeps its own cut marks (`data-continues-x`, `data-continues-y`). */
 export function BrushBox({ x, y, held = false }: { x: BandRange; y: BandRange; held?: boolean }): JSX.Element {
+  // a side wholly past the plot leaves no box to draw: the marker at that end says where the range is
+  if (x.outside === true || y.outside === true) {
+    return (
+      <>
+        {x.outside === true && <Beyond axis="x" range={x} crossStart={y.start} crossSpan={Math.max(y.span, CORNER)} held={held} />}
+        {y.outside === true && <Beyond axis="y" range={y} crossStart={x.start} crossSpan={Math.max(x.span, CORNER)} held={held} />}
+      </>
+    );
+  }
   return (
     <>
       <rect className="vzf-brush" {...(held ? { 'data-brush': 'in-force' } : {})}

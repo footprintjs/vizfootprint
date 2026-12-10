@@ -56,6 +56,13 @@ export interface HeldSpan {
 export interface HeldRange extends HeldSpan {
   readonly bounds?: readonly [unknown, unknown];
   readonly outside?: true;
+  /**
+   * Where each of the record's two bounds stands on the axis, low value first, in the svg's own units and
+   * PAST THE PLOT TOO (the scale's image of the bound, never cut); `null` for an end with no place on the
+   * axis (an open end, or one at or below zero on a logarithm). The keys move an end past the plot from
+   * here, in data units. Absent (a host's own range): an end past the plot is known only by its side.
+   */
+  readonly ends?: readonly [number | null, number | null];
 }
 
 export type SpanReading =
@@ -116,6 +123,17 @@ export function spanOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis)
   // a hollow end is drawn only where the range ends ON the plot: a cut end goes on past it
   const hollow = excludes === undefined ? undefined : excludedEnds(low ? null : ends[0], high ? null : ends[1]);
   return { drawn: { start: Math.min(a, b), span: Math.abs(b - a), ...(continues === undefined ? {} : { continues }), ...(hollow === undefined ? {} : { excludes: hollow }) } };
+}
+
+/** Where each bound of a range stands on the axis, past the plot too, or `null` where it has no place ({@link HeldRange.ends}). */
+export function endsOnAxis(bounds: readonly [unknown, unknown], axis: RangeAxis): readonly [number | null, number | null] {
+  const read = axis.read ?? finiteBound;
+  const at = (bound: unknown): number | null => {
+    const end = readEnd(bound);
+    const value = end === null ? null : read(end.value);
+    return value === null || (axis.kind === 'log' && !(value > 0)) ? null : axis.scale(value);
+  };
+  return [at(bounds[0]), at(bounds[1])];
 }
 
 /**
@@ -227,13 +245,13 @@ export function inForceOn(selection: RenderSelection | undefined, axes: { readon
   const read = (channel: 'x' | 'y', bounds: readonly [unknown, unknown]): Side => {
     const axis = axes[channel]!;
     const reading = spanOnAxis(bounds, axis);
-    if ('drawn' in reading) return { span: reading.drawn, held: { ...reading.drawn, bounds } };
+    if ('drawn' in reading) return { span: reading.drawn, held: { ...reading.drawn, bounds, ends: endsOnAxis(bounds, axis) } };
     const note = rangeNote(reading.missing, axis.label, bounds, axis.format);
     if (reading.missing !== 'outside') return { note };
     // wholly past one end: not drawn, but still the range in force — its keys stand at that end and say its bounds
     const [r0, r1] = axis.scale.range;
     const edge = reading.side === 'low' ? r0 : r1;
-    return { note, held: { start: edge, span: 0, continues: reading.side, bounds, outside: true } };
+    return { note, held: { start: edge, span: 0, continues: reading.side, bounds, outside: true, ends: endsOnAxis(bounds, axis) } };
   };
   const range = selfSelectedRange(selection);
   if (range !== null) {
