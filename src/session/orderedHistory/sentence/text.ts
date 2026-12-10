@@ -15,8 +15,17 @@
  * values — is cut first by the one bound (`../../../prose/quoted.ts` ·
  * `clipped`: the first 60 units, then how long it was), on every door. The cut
  * note is the library's own words and is never escaped.
+ *
+ * Every piece, once through the strategy, is set apart in an isolate
+ * (`../../../name/isolate.ts` · `isolate`, what HTML's `<bdi>` does) when it
+ * holds a right-to-left letter or a direction control, so it keeps its own
+ * direction and nothing in it turns the words after it round: two Hebrew
+ * values in a list keep their order, and a value's own override ends with the
+ * value. Text with neither is said byte for byte as before. A cut piece is
+ * closed before its cut note, so the note reads in the sentence's direction.
  */
-import { clipped } from '../../../prose/quoted.js';
+import { clipped, escapedText } from '../../../prose/quoted.js';
+import { isolate } from '../../../name/isolate.js';
 import { quoteCharacters } from '../../../name/quote.js';
 import { MEANING_MAX_CHARACTERS } from '../../../meaning/bounds.js';
 import type { Text } from './commitWords.js';
@@ -41,17 +50,29 @@ export function appWords(text: string): string {
   return quoteCharacters(text, MEANING_MAX_CHARACTERS);
 }
 
-/** The words of outside text under one strategy. */
+/** `text`, cut by the one bound, through the strategy and closed in its isolate, then its cut note. */
+const cutThrough = (strategy: Text, text: string, quote: string): string => {
+  const { shown, note } = clipped(text);
+  return `${quote}${isolate(strategy(shown))}${quote}${note}`;
+};
+
+/** The words of outside text under one strategy: `say` hands the strategy the whole text (the chip's own, which reads a value whole). */
 export function wordsFor(strategy: Text): Words {
   return {
-    say: strategy,
-    bounded: (text) => {
-      const { shown, note } = clipped(text);
-      return `${strategy(shown)}${note}`;
-    },
-    name: (text) => {
-      const { shown, note } = clipped(text);
-      return `"${strategy(shown)}"${note}`;
-    },
+    say: (text) => isolate(strategy(text)),
+    bounded: (text) => cutThrough(strategy, text, ''),
+    name: (text) => cutThrough(strategy, text, '"'),
   };
 }
+
+/**
+ * The sentence's words (`./actSentence.ts`): every piece escaped and cut by
+ * the one bound, as `unquoted` does (`../../../prose/quoted.ts`), the cut
+ * piece closed in its isolate before its note. For text with no right-to-left
+ * letter and no direction control, `say` is `unquoted` byte for byte.
+ */
+export const SENTENCE_WORDS: Words = {
+  say: (text) => cutThrough(escapedText, text, ''),
+  bounded: (text) => cutThrough(escapedText, text, ''),
+  name: (text) => cutThrough(escapedText, text, '"'),
+};

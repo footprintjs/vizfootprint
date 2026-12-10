@@ -82,3 +82,32 @@ describe('the act that lands a computed column', () => {
     expect(commitWords({ viewId: 'analysis:lift', kind: 'point', field: 'pValue', value: { ...value, p: 0.1 } })).toBe('test lift');
   });
 });
+
+describe('an analysis is said by the names its declaration lands, as the names ledger reads them', () => {
+  it('a clustering, a layout and an aggregate: the column, the columns and the table', () => {
+    expect(actWords(analysis('kmeans', { builtin: 'clustering', columns: ['x', 'y'], k: 3, outColumn: 'cluster' }))).toBe('added column cluster');
+    expect(actWords(analysis('layout:force', { builtin: 'layout', xColumn: 'px', yColumn: 'py' }))).toBe('added columns px, py');
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: 'counts', by: ['region'], measures: [] }))).toBe('added table counts');
+    expect(commitWords({ viewId: 'analysis:agg', kind: 'point', field: '__analysis__', value: { id: 'agg', table: 'data', def: { builtin: 'aggregate', name: 'counts' } } }))
+      .toBe('added table counts');
+  });
+
+  it('the name is the record\'s text, escaped and cut, and a right-to-left one is closed', () => {
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: 'a"b' }))).toBe('added table a\\"b');
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: 't'.repeat(70) }))).toBe(`added table ${'t'.repeat(60)} (the first 60 of 70 characters)`);
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: 'סיכום' }))).toBe('added table ⁨סיכום⁩');
+  });
+
+  it('falls back to the analysis id only when the record names nothing it lands', () => {
+    // a clustering or a layout that names no column it writes; a group-by, whose table name the ledger does not hold
+    expect(actWords(analysis('kmeans', { builtin: 'clustering', columns: ['x'], k: 2 }))).toBe('analysis kmeans');
+    expect(actWords(analysis('layout:force', { builtin: 'layout' }))).toBe('analysis layout:force');
+    expect(actWords(analysis('groupby', { builtin: 'groupBy', by: 'region', measure: 'cases' }))).toBe('analysis groupby');
+    // a name that is not text or is empty, a builtin that is not text, and a builtin this version does not know
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: 7 }))).toBe('analysis agg');
+    expect(actWords(analysis('agg', { builtin: 'aggregate', name: '' }))).toBe('analysis agg');
+    expect(actWords(analysis('layout:x', { builtin: 'layout', xColumn: 'px', yColumn: 3 }))).toBe('added column px');
+    expect(actWords(analysis('x', { builtin: 5, name: 'n' }))).toBe('analysis x');
+    expect(actWords(analysis('x', { builtin: 'teleport', name: 'n' }))).toBe('analysis x');
+  });
+});

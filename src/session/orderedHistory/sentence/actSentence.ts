@@ -19,8 +19,8 @@
  * reads as it always did.
  */
 import { quoted, unquoted } from '../../../prose/quoted.js';
-import { chartWords, commitBody, analysisLaneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
-import { appWords, wordsFor } from './text.js';
+import { chartWords, commitBody, laneWords, clearsOneColumn, type CommitWordsInput, type Text } from './commitWords.js';
+import { appWords, SENTENCE_WORDS } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
@@ -66,9 +66,9 @@ export interface ActToSay {
   readonly correlationId?: unknown;
 }
 
-const text: Text = unquoted;
-/** The sentence's strategy, bounded, for the words a commit shares with its chip. */
-const sentenceText = wordsFor(unquoted);
+/** The sentence's words for outside text: escaped, cut and closed in an isolate when it could turn the words round (`./text.ts`). */
+const sentenceText = SENTENCE_WORDS;
+const text: Text = sentenceText.say;
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 /** A step id or other library id as a sentence prints it: escaped and cut, without quotation marks. */
 const step = (value: unknown): string => (typeof value === 'string' ? unquoted(value) : quoted(value));
@@ -160,7 +160,7 @@ function commitActWords(act: ActToSay, left: ReadonlySet<string>, options: ReadO
   const field = str(act.field);
   const viewId = str(act.viewId) ?? '';
   if (field === undefined) return `a ${text(act.kind)} act`;
-  if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
+  if (left.has('value')) return `${laneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
   if (act.fields === undefined) {
     const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
     // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it

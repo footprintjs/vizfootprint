@@ -36,6 +36,7 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
+import type { WordsOptions } from 'vizfootprint/session';
 import type { ColumnView, SelectionView } from '../adapter/types.js';
 import { commitWords } from './format.js';
 import { conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
@@ -64,6 +65,12 @@ export interface ColumnFilterProps {
   readonly label?: string;
   /** The selection the session holds on the control's address (`state.selections.find((s) => s.viewId === address)`): said in words while it is in force. */
   readonly selection?: SelectionView;
+  /**
+   * The name a person knows each view by, by view id (the library's one shape,
+   * `WordsOptions`): the condition in force names the view it holds on,
+   * `in force: price = at least 150 on "Sales by month"`. Without it the line reads as before.
+   */
+  readonly labels?: WordsOptions['labels'];
   /** Clear the condition in force: wire to `() => view.clear(address)`. Without it no clear button shows. */
   readonly onClear?: () => void;
   /** Present mode: show the control, land nothing. */
@@ -71,7 +78,7 @@ export interface ColumnFilterProps {
   readonly className?: string;
 }
 
-export function ColumnFilter({ columns, onEmit, selection, onClear, label = 'filter by a condition', readOnly = false, className }: ColumnFilterProps): JSX.Element {
+export function ColumnFilter({ columns, onEmit, selection, labels, onClear, label = 'filter by a condition', readOnly = false, className }: ColumnFilterProps): JSX.Element {
   // a column of no declared type is offered nothing, so it is not offered at all
   const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
   const [field, setField] = useState<string | undefined>(undefined);
@@ -94,7 +101,7 @@ export function ColumnFilter({ columns, onEmit, selection, onClear, label = 'fil
   // wire's one spelling of "cleared" for EVERY kind, a point included (`vizfootprint/branches` · fold's
   // `isClearedSelection`; a point's IS NULL is the clause tier's, `pointValueFromWire`), so the session never
   // lists a selection holding it; a host's hand-built one is read by the same law
-  const inForce = selection === undefined || selection.value === null ? undefined : commitWords(selection);
+  const inForce = selection === undefined || selection.value === null ? undefined : commitWords(selection, labels);
   // plain text, read where it stands: the control's one status line stays the sentence of its last press
   const held = inForce !== undefined && (
     <>
