@@ -1,0 +1,46 @@
+/**
+ * WHO WROTE A NOTE, IN WORDS — the one place those words are written.
+ *
+ * A note's record names its author: a person (`by`, as they gave it), the
+ * analyst (an agent, with the model the record names), or a person's edit of
+ * the analyst's words. The cell (`NoteCell`) prints the parts as tags; the
+ * story (`toStory`) prints them as one line under the note. Both read them
+ * here, so a reader of either sees the same words, and a model is said in
+ * words, never by colour alone.
+ */
+
+/** What a note's record says about its author — the fields these words read. */
+export interface NoteAuthor {
+  readonly kind: 'human' | 'agent' | 'derived' | 'humanEdited';
+  readonly by?: string;
+  readonly model?: string;
+}
+
+/** The cell's tag for an agent's words: `by the analyst`, or `the analyst's words, edited`. Undefined for a person's own words, which the cell does not tag. */
+export function analystTag(author: NoteAuthor): string | undefined {
+  if (author.kind === 'agent') return 'by the analyst';
+  if (author.kind === 'humanEdited') return "the analyst's words, edited";
+  return undefined;
+}
+
+/** The model the record names, as words (`model m-1`); undefined when it names none. */
+export function modelTag(author: NoteAuthor): string | undefined {
+  return author.model === undefined ? undefined : `model ${author.model}`;
+}
+
+/**
+ * The whole byline, as a story prints it under a note:
+ * `by Ada` · `by a person` · `by the analyst, model m-1` ·
+ * `the analyst's words, edited by Ada, model m-1`. A person who gave no name is
+ * `a person`; nothing is invented beyond that.
+ */
+export function noteByline(author: NoteAuthor): string {
+  const who =
+    author.kind === 'human'
+      ? `by ${author.by ?? 'a person'}`
+      : author.kind === 'derived'
+        ? 'derived by the library'
+        : `${analystTag(author)!}${author.kind === 'humanEdited' && author.by !== undefined ? ` by ${author.by}` : ''}`;
+  const model = modelTag(author);
+  return model === undefined ? who : `${who}, ${model}`;
+}
