@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handedRowsRefusal, keyRefusal, placementDisagreement, placementNote, planPlacement, sameRows } from './rowPlacement.js';
+import { handedRowsRefusal, keyRefusal, placementDisagreement, planPlacement, rewrittenPlacement, sameRows } from './rowPlacement.js';
 import type { Placing } from './rowPlacement.js';
 
 const side = (table: string, rows: readonly Record<string, unknown>[], key = 'id') => ({ table, key, rows });
@@ -80,16 +80,29 @@ describe('sameRows — a keyless table\'s own rows, in its order, or not', () =>
 });
 
 describe('what a replay says about a recorded placement', () => {
-  const placement = { computedOver: 'from', landsOn: 'onto', keys: { computedOver: 'id', landsOn: 'id' }, rows: 2, placed: 1, missing: 1, unplaced: 1 };
+  const placement = { computedOver: 'from', landsOn: 'onto', keys: { computedOver: 'id', landsOn: 'id' }, rows: 2, placed: 1, missing: 1, unplaced: 1 } as const;
 
   it('nothing, when the record names no table or the table the replay lands on', () => {
     expect(placementDisagreement('s1', 'a', 'from', undefined, 'onto')).toBeUndefined();
     expect(placementDisagreement('s1', 'a', 'from', {}, undefined)).toBeUndefined();
     expect(placementDisagreement('s1', 'a', 'from', { landsOn: 'onto' }, 'onto')).toBeUndefined();
-    expect(placementNote('s1', 'a', { landsOn: 'onto', missing: 1, unplaced: 1 }, placement)).toBeUndefined();
+    expect(rewrittenPlacement('s1', 'a', 'from', { landsOn: 'onto', missing: 1, unplaced: 1 }, placement)).toBeUndefined();
   });
 
   it('counts in the singular', () => {
-    expect(placementNote('s1', 'a', undefined, placement)).toContain('1 row got no value and 1 computed value was not written');
+    expect(rewrittenPlacement('s1', 'a', 'from', undefined, placement)?.words).toContain('1 row got no value and 1 computed value was not written');
+  });
+});
+
+describe('rows handed in are said as handed', () => {
+  it('the placement says `handed` and names no table they were read from', () => {
+    const p = placing(planPlacement('a', { ...side('onto', [{ id: 'x' }]), handed: true }, side('onto', [{ id: 'x' }])));
+    expect(p.placement).toEqual({ handed: true, landsOn: 'onto', keys: { computedOver: 'id', landsOn: 'id' }, rows: 1, placed: 1, missing: 0, unplaced: 0 });
+  });
+
+  it('a repeated key on the target is still said of its table', () => {
+    const result = planPlacement('a', { ...side('onto', [{ id: 'x' }]), handed: true }, side('onto', [{ id: 'x' }, { id: 'x' }]));
+    expect(result).toEqual({ refusal: expect.stringContaining('was handed 1 row for table "onto" and lands its columns on table "onto"') as unknown });
+    expect(result).toEqual({ refusal: expect.stringContaining('table "onto" holds the key "x" (column "id") on 2 rows') as unknown });
   });
 });

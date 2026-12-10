@@ -277,9 +277,35 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
     const made = await s.declareAnalysis('ratio', { input: copies(FIELDS), table: 'plots', cause });
     // computed on the handed rows: p3 → 9, p1 → 4, p2 → 7/3; p1 used to get p3's value
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
-    expect(made.placement).toEqual({ computedOver: 'plots', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 });
+    // computed over rows HANDED in, not read from a table: the placement names no table they were read from
+    expect(made.placement).toEqual({ handed: true, landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 });
     // the same table: the record says no table beside the one it read, as it always did
     expect(made.commit?.value).toEqual({ id: 'ratio', table: 'plots', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
+  });
+
+  it('rows handed in for another table are said as handed too', async () => {
+    const s = buildDashboard(defOf()).createSession();
+    const made = await s.declareAnalysis('ratio', { input: copies(FIELDS), table: 'fields', cause });
+    expect(made.placement).toMatchObject({ handed: true, landsOn: 'plots' });
+    expect(made.placement).not.toHaveProperty('computedOver');
+    expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
+  });
+
+  it('a key that names two of the handed rows is said of the handed rows, never of a table', async () => {
+    const s = buildDashboard(defOf()).createSession();
+    const made = await s.declareAnalysis('ratio', { input: [...copies(FIELDS), { id: 'p1', area: 1, yield: 1 }], cause });
+    expect(made.commit).toBeUndefined();
+    expect(made.gap?.detail).toBe(
+      'analysis "ratio" was handed 4 rows for table "plots" and lands its columns on table "plots", so each value can be placed only on the row it was computed from, by that row\'s key — and the rows handed to it hold the key "p1" (column "id") on 2 rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "id" unique in the rows it is handed, or run "ratio" over "plots".',
+    );
+  });
+
+  it('rows handed in for a table with no key, landing on another, are refused as handed', async () => {
+    const s = buildDashboard(defOf({ fieldsKey: null })).createSession();
+    const made = await s.declareAnalysis('ratio', { input: copies(FIELDS.slice(0, 1)), table: 'fields', cause });
+    expect(made.commit).toBeUndefined();
+    expect(made.gap?.detail).toContain('analysis "ratio" was handed 1 row for table "fields" and lands its columns on table "plots"');
+    expect(made.gap?.detail).toContain('table "fields" declares no key');
   });
 
   it('on a keyed table, its own rows shuffled land each value on its own row', async () => {
@@ -357,8 +383,18 @@ describe('a replay checks the record\'s placement, and says what it cannot match
     const s = buildDashboard(defOf({ fields })).createSession();
     await s.declareAnalysis('ratio', { table: 'fields', cause });
     const fresh = buildDashboard(defOf({ fields })).createSession();
-    expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0, placements: { rewritten: [] } });
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 1], ['p2', 4], ['p3', null]]);
+  });
+
+  it('a `landsOn` naming the very table the act read is a record no act writes: a gap that says so, and nothing written', async () => {
+    const log = await logWith('plots', (v) => ({ ...v, landsOn: 'plots', missing: 0, unplaced: 0 }));
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1, placements: { rewritten: [] } });
+    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
+      `commit ${log.at(-1)!.id} ran analysis "ratio" over table "plots", and its record says its values landed on "plots", the table it read — no act records \`landsOn\` for the table it read, so this record was not written by this library as it stands, and nothing was written for this act`,
+    );
+    await expect(column(fresh, 'plots', 'ratio')).rejects.toThrow('no column "ratio"');
   });
 
   it('a `landsOn` on an act that landed on the table it read: a gap, and nothing written', async () => {
@@ -372,10 +408,10 @@ describe('a replay checks the record\'s placement, and says what it cannot match
   });
 
   it('a `landsOn` naming another table than the one the replay lands on: a gap, and nothing written', async () => {
-    const log = await logWith('fields', (v) => ({ ...v, landsOn: 'fields' }));
+    const log = await logWith('fields', (v) => ({ ...v, landsOn: 'elsewhere' }));
     const fresh = buildDashboard(defOf()).createSession();
     expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1 });
-    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toContain('its record says its values landed on table "fields"; re-running it lands them on table "plots" — the record and the replay disagree');
+    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toContain('its record says its values landed on table "elsewhere"; re-running it lands them on table "plots" — the record and the replay disagree');
     await expect(column(fresh, 'plots', 'ratio')).rejects.toThrow('no column "ratio"');
   });
 
@@ -384,27 +420,45 @@ describe('a replay checks the record\'s placement, and says what it cannot match
     const log = await logWith('fields', (v) => without(v, 'landsOn', 'missing', 'unplaced'));
     expect(log.at(-1)!.value).toEqual({ id: 'ratio', table: 'fields', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
     const fresh = buildDashboard(defOf()).createSession();
-    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 1 });
-    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
-      `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and wrote its values onto table "plots" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — 0 rows got no value and 0 computed values were not written`,
-    );
+    // the values LANDED, so this is no gap (a gap is a refusal): it is reported beside the answer
+    const res = await fresh.replay(JSON.stringify(log));
+    expect(res).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(fresh.gaps()).toEqual([]);
+    expect(res.ok && res.placements.rewritten).toEqual([
+      {
+        commitId: log.at(-1)!.id,
+        analysisId: 'ratio',
+        reason: 'recorded-by-position',
+        placement: { computedOver: 'fields', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 },
+        words: `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and wrote its values onto table "plots" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — 0 rows got no value and 0 computed values were not written`,
+      },
+    ]);
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
   });
 
   it('counts that moved since the act are said, and the values still land', async () => {
     const log = await logWith('fields', (v) => ({ ...v, missing: 1, unplaced: 2 }));
     const fresh = buildDashboard(defOf()).createSession();
-    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 1 });
-    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
-      `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and its record says that on table "plots" 1 row got no value and 2 computed values were not written; re-running it, 0 rows got no value and 0 computed values were not written — the rows it was placed on are not the ones it met`,
-    );
+    const res = await fresh.replay(JSON.stringify(log));
+    expect(res).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(fresh.gaps()).toEqual([]);
+    expect(res.ok && res.placements.rewritten).toEqual([
+      {
+        commitId: log.at(-1)!.id,
+        analysisId: 'ratio',
+        reason: 'counts-differ',
+        recorded: { missing: 1, unplaced: 2 },
+        placement: { computedOver: 'fields', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 },
+        words: `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and its record says that on table "plots" 1 row got no value and 2 computed values were not written; re-running it, 0 rows got no value and 0 computed values were not written — the rows it was placed on are not the ones it met`,
+      },
+    ]);
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
   });
 
   it('a `landsOn` with no counts beside it has nothing to compare, and replays quietly', async () => {
     const log = await logWith('fields', (v) => without(v, 'missing', 'unplaced'));
     const fresh = buildDashboard(defOf()).createSession();
-    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 0, placements: { rewritten: [] } });
   });
 });
 

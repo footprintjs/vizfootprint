@@ -22,13 +22,19 @@ import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { keyedRowId } from './rowIdentity.js';
 
-/** How a run's per-row values met the rows of the table they landed on — tables, keys and counts only. */
-export interface RowPlacement {
-  /** The table the values were computed over: the rows the act read. */
-  readonly computedOver: string;
+/**
+ * How a run's per-row values met the rows of the table they landed on — tables,
+ * keys and counts only. Where the values were computed is said as it was: over
+ * a table the act READ (`computedOver`, its name), or over rows a caller HANDED
+ * it (`handed: true`), which no table vouches for — never both.
+ */
+export type RowPlacement = RowPlacementCounts & ({ readonly computedOver: string; readonly handed?: never } | { readonly handed: true; readonly computedOver?: never });
+
+/** What every {@link RowPlacement} says, wherever its values were computed. */
+export interface RowPlacementCounts {
   /** The table the values landed on. */
   readonly landsOn: string;
-  /** The key column each table's rows were identified by. */
+  /** The key column each side's rows were identified by: the rows the values were computed on, and the rows they landed on. */
   readonly keys: { readonly computedOver: string; readonly landsOn: string };
   /** Rows of the table landed on. */
   readonly rows: number;
@@ -40,11 +46,12 @@ export interface RowPlacement {
   readonly unplaced: number;
 }
 
-/** One side of the join: a table, the key it declares (if any), and its rows in order. */
+/** One side of the join: a table, the key it declares (if any), its rows in order, and whether a caller handed them in rather than the act reading them. */
 export interface PlacementSide {
   readonly table: string;
   readonly key: string | undefined;
   readonly rows: readonly Row[];
+  readonly handed?: boolean;
 }
 
 /** A placement that can be made: the counts, and how to lay a column of computed values onto the target's rows. */
@@ -54,21 +61,29 @@ export interface Placing {
   readonly place: (values: readonly unknown[]) => unknown[];
 }
 
+/** Where the values were computed, as it was: rows handed in for a table, or a table the act read. */
+function overWhat(side: { readonly table: string; readonly rows?: readonly Row[]; readonly handed?: boolean }): string {
+  if (side.handed !== true) return `was run over table "${side.table}"`;
+  // rows handed in always come with the rows (`placementFor` hands both)
+  const n = side.rows!.length;
+  return `was handed ${String(n)} row${n === 1 ? '' : 's'} for table "${side.table}"`;
+}
+
 /** The opening every refusal shares: what was asked, and why identity is the only way across. */
-function asked(analysisId: string, computedOver: string, landsOn: string): string {
-  return `analysis "${analysisId}" was run over table "${computedOver}" and lands its columns on table "${landsOn}", so each value can be placed only on the row it was computed from, by that row's key`;
+function asked(analysisId: string, computedOver: { readonly table: string; readonly rows?: readonly Row[]; readonly handed?: boolean }, landsOn: string): string {
+  return `analysis "${analysisId}" ${overWhat(computedOver)} and lands its columns on table "${landsOn}", so each value can be placed only on the row it was computed from, by that row's key`;
 }
 
 /**
  * The refusal for a side with no key — or `undefined` when both declare one.
  * Judged from the declarations alone, before a row of the target is read.
  */
-export function keyRefusal(analysisId: string, computedOver: { readonly table: string; readonly key: string | undefined }, landsOn: { readonly table: string; readonly key: string | undefined }): string | undefined {
+export function keyRefusal(analysisId: string, computedOver: { readonly table: string; readonly key: string | undefined; readonly rows?: readonly Row[]; readonly handed?: boolean }, landsOn: { readonly table: string; readonly key: string | undefined }): string | undefined {
   const keyless = [computedOver, landsOn].filter((side) => side.key === undefined).map((side) => side.table);
   if (keyless.length === 0) return undefined;
   const which = keyless.length === 1 ? `table "${keyless[0]!}" declares no key` : `neither "${keyless[0]!}" nor "${keyless[1]!}" declares a key`;
   const declare = keyless.map((table) => `data.${table}.key`).join(' and ');
-  return `${asked(analysisId, computedOver.table, landsOn.table)} — and ${which}, so nothing was written by position and nothing landed. Declare ${declare}, or run "${analysisId}" over "${landsOn.table}".`;
+  return `${asked(analysisId, computedOver, landsOn.table)} — and ${which}, so nothing was written by position and nothing landed. Declare ${declare}, or run "${analysisId}" over "${landsOn.table}".`;
 }
 
 /** A row's identity, or `undefined` when its key cell is empty (a row with no key names no row). */
@@ -99,8 +114,11 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
   const target = indexOf(landsOn, landsOn.key);
   for (const [side, index] of [[computedOver, source], [landsOn, target]] as const) {
     if ('repeated' in index) {
+      // rows handed in are not a table's: say which rows hold the key twice, and where to make it unique
+      const holder = side.handed === true ? 'the rows handed to it hold' : `table "${side.table}" holds`;
+      const where = side.handed === true ? 'in the rows it is handed' : `on "${side.table}"`;
       return {
-        refusal: `${asked(analysisId, computedOver.table, landsOn.table)} — and table "${side.table}" holds the key "${index.repeated}" (column "${side.key}") on ${String(index.count)} rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "${side.key}" unique on "${side.table}", or run "${analysisId}" over "${landsOn.table}".`,
+        refusal: `${asked(analysisId, computedOver, landsOn.table)} — and ${holder} the key "${index.repeated}" (column "${side.key}") on ${String(index.count)} rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "${side.key}" unique ${where}, or run "${analysisId}" over "${landsOn.table}".`,
       };
     }
   }
@@ -116,7 +134,7 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
     placed += 1;
   }
   const placement: RowPlacement = {
-    computedOver: computedOver.table,
+    ...(computedOver.handed === true ? { handed: true as const } : { computedOver: computedOver.table }),
     landsOn: landsOn.table,
     keys: { computedOver: computedOver.key, landsOn: landsOn.key },
     rows: landsOn.rows.length,
@@ -167,11 +185,13 @@ export interface RecordedPlacement {
  * values (`landsNow`: the table, or `undefined` for the table the act read)?
  * The sentence when it does — the replay writes nothing for that act — or
  * `undefined`. A record that names no table is a log written before records
- * named one, and is said by {@link placementNote} instead.
+ * named one, and is reported by {@link rewrittenPlacement} instead.
  */
 export function placementDisagreement(commitId: string, analysisId: string, readTable: string, recorded: RecordedPlacement | undefined, landsNow: string | undefined): string | undefined {
   const said = recorded?.landsOn;
   if (said === undefined || said === landsNow) return undefined;
+  // no act writes `landsOn` for the table it read: a record that does was not written by this library as it stands
+  if (said === readTable) return `commit ${commitId} ran analysis "${analysisId}" over table "${readTable}", and its record says its values landed on "${readTable}", the table it read — no act records \`landsOn\` for the table it read, so this record was not written by this library as it stands, and nothing was written for this act`;
   const now = landsNow === undefined ? `on the table it read, "${readTable}"` : `on table "${landsNow}"`;
   return `commit ${commitId} ran analysis "${analysisId}" over table "${readTable}", and its record says its values landed on table "${said}"; re-running it lands them ${now} — the record and the replay disagree, so nothing was written for this act`;
 }
@@ -181,18 +201,47 @@ function counted(p: { readonly missing: number; readonly unplaced: number }): st
 }
 
 /**
- * What a replay says about a placement it made over another table, when the
- * record does not already say the same: a log written before records named the
- * table they landed on (that act wrote by POSITION when it ran, and is placed
- * by key now, so its values may differ), or counts that moved since the act.
- * `undefined` when the record and the replay agree.
+ * A placement a replay MADE — the values landed — that is not the one its
+ * record says: why, what the record says, how this replay placed them, and the
+ * sentence. Reported beside the replay's answer (`ReplayResult.placements`),
+ * never as a gap: a gap is a refusal, and here something was written.
  */
-export function placementNote(commitId: string, analysisId: string, recorded: RecordedPlacement | undefined, placement: RowPlacement): string | undefined {
-  const act = `commit ${commitId} ran analysis "${analysisId}" over table "${placement.computedOver}"`;
+export interface RewrittenPlacement {
+  /** The analysis commit that was re-performed. */
+  readonly commitId: string;
+  readonly analysisId: string;
+  /**
+   * Why its values may not be the recorded run's:
+   * - `recorded-by-position` — a log written before records named the table its
+   *   values landed on: that act wrote them by row POSITION, and this replay
+   *   placed them by row key;
+   * - `counts-differ` — the record's counts are not the ones this replay met,
+   *   so the rows it was placed on have changed since the act.
+   */
+  readonly reason: 'recorded-by-position' | 'counts-differ';
+  /** What the record says it met. Absent for `recorded-by-position`: that record says nothing of it. */
+  readonly recorded?: { readonly missing: number; readonly unplaced: number };
+  /** How this replay placed the values. */
+  readonly placement: RowPlacement;
+  /** The same, in one sentence. */
+  readonly words: string;
+}
+
+/**
+ * What a replay reports about a placement it made over another table, when the
+ * record does not already say the same — a log written before records named
+ * the table, or counts that moved since the act — or `undefined` when the
+ * record and the replay agree, or the record carries no counts to compare.
+ */
+export function rewrittenPlacement(commitId: string, analysisId: string, readTable: string, recorded: RecordedPlacement | undefined, placement: RowPlacement): RewrittenPlacement | undefined {
+  const act = `commit ${commitId} ran analysis "${analysisId}" over table "${readTable}"`;
   if (recorded?.landsOn === undefined) {
-    return `${act} and wrote its values onto table "${placement.landsOn}" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — ${counted(placement)}`;
+    const words = `${act} and wrote its values onto table "${placement.landsOn}" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — ${counted(placement)}`;
+    return { commitId, analysisId, reason: 'recorded-by-position', placement, words };
   }
   if (recorded.missing === undefined || recorded.unplaced === undefined) return undefined;
   if (recorded.missing === placement.missing && recorded.unplaced === placement.unplaced) return undefined;
-  return `${act} and its record says that on table "${placement.landsOn}" ${counted({ missing: recorded.missing, unplaced: recorded.unplaced })}; re-running it, ${counted(placement)} — the rows it was placed on are not the ones it met`;
+  const said = { missing: recorded.missing, unplaced: recorded.unplaced };
+  const words = `${act} and its record says that on table "${placement.landsOn}" ${counted(said)}; re-running it, ${counted(placement)} — the rows it was placed on are not the ones it met`;
+  return { commitId, analysisId, reason: 'counts-differ', recorded: said, placement, words };
 }

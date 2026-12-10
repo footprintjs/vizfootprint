@@ -48,8 +48,8 @@ import { rememberDeclinedCall } from './orderedHistory/moveCalls.js';
 import { landed as recordLanding, side, hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, undoRows, prepareUndoLanding, rememberLinkLanding } from './orderedHistory/recording.js';
 import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './orderedHistory/undo/operation.js';
 import { rowIdOf } from './rowIdentity.js';
-import { handedRowsRefusal, keyRefusal, placementDisagreement, placementNote, planPlacement, sameRows } from './rowPlacement.js';
-import type { Placing } from './rowPlacement.js';
+import { handedRowsRefusal, keyRefusal, placementDisagreement, planPlacement, rewrittenPlacement, sameRows } from './rowPlacement.js';
+import type { Placing, RewrittenPlacement } from './rowPlacement.js';
 import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
@@ -1303,6 +1303,7 @@ class InteractionSessionImpl implements InteractionSession {
       // they live in the provider store (`../data/README.md`) — so a replay
       // re-performs the acts it can and says so about the ones it cannot.
       let reran = 0;
+      const rewritten: RewrittenPlacement[] = [];
       for (const rec of records) {
         if (!rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) continue;
         const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
@@ -1375,9 +1376,10 @@ class InteractionSessionImpl implements InteractionSession {
             this.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`, analysisId);
             continue;
           }
-          // a placement the record did not say (a log written before the record said one), or one whose counts moved: performed, and said
-          const differs = placing === undefined ? undefined : placementNote(rec.id, analysisId, recorded, placing.placement);
-          if (differs !== undefined) this.gapLedger.file('guard-failed', 'replay', differs, analysisId);
+          // a placement the record did not say (a log written before the record said one), or one whose counts moved: the values
+          // DO land, so it is reported beside the answer (`ReplayResult.placements`) — never filed as a gap, which is a refusal
+          const differs = placing === undefined ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
+          if (differs !== undefined) rewritten.push(differs);
           slots = (await this.writeColumns(analysisId, output, run.snapshot, rec.id, 'replay', undefined, false, placing)).slots;
         } else if (output.as === 'table' && act.aggregate !== undefined) {
           this.writeTable(analysisId, output, act.aggregate, act.table, rec.id, 'replay');
@@ -1419,14 +1421,14 @@ class InteractionSessionImpl implements InteractionSession {
       await this.foldEveryLanding(records); // after the re-performances: a clause may name a column one of them wrote
       // The invocation's finally restores the CURRENT head before any listener
       // runs, even if a re-performance exits while visiting an earlier record.
-      return { reran, tests: { carried: carried.steps.size, unreadable: carried.unreadable, rejudged: carried.rejudged, unchecked: carried.unchecked } };
+      return { reran, tests: { carried: carried.steps.size, unreadable: carried.unreadable, rejudged: carried.rejudged, unchecked: carried.unchecked }, placements: { rewritten } };
     }, true);
 
     // Publication has attempted its effects before these reads, so observer
     // failures are included; a later overview failure cannot strand records.
     const filed = this.gapLedger.size - gapsBefore;
     const overview = await this.overview();
-    return { ok: true, landed: records.length, reran: completed.reran, tests: completed.tests, filed, overview };
+    return { ok: true, landed: records.length, reran: completed.reran, tests: completed.tests, placements: completed.placements, filed, overview };
   }
 
   /**
@@ -2390,22 +2392,24 @@ class InteractionSessionImpl implements InteractionSession {
     if (sameTable && !handed) return undefined;
     const tables = this.tablesAt();
     if (!tables.includes(output.table)) return undefined;
-    const from = { table: readTable, key: tables.includes(readTable) ? this.keyOf(readTable) : undefined };
+    // handed rows are said as handed (`RowPlacement.handed`), never as rows the act read from `readTable`
+    const from = { table: readTable, key: tables.includes(readTable) ? this.keyOf(readTable) : undefined, rows, handed };
     const onto = { table: output.table, key: this.keyOf(output.table) };
     if (!sameTable) {
       const refusal = keyRefusal(analysisId, from, onto);
       if (refusal !== undefined) return { refusal };
     }
-    return this.placeOnRowsOf(analysisId, from, onto, rows);
+    return this.placeOnRowsOf(analysisId, from, onto);
   }
 
   /** The read half of {@link placementFor}: the target's rows at the cursor, then the join — or, on a keyless table, the handed rows checked against its own. */
-  private async placeOnRowsOf(analysisId: string, from: { readonly table: string; readonly key: string | undefined }, onto: { readonly table: string; readonly key: string | undefined }, rows: readonly Row[]): Promise<Placed> {
+  private async placeOnRowsOf(analysisId: string, from: { readonly table: string; readonly key: string | undefined; readonly rows: readonly Row[]; readonly handed: boolean }, onto: { readonly table: string; readonly key: string | undefined }): Promise<Placed> {
+    const rows = from.rows;
     const target = await this.allRows(onto.table);
     if ('rejected' in target) return { ...target, rejected: `analysis "${analysisId}" lands its columns on table "${onto.table}", whose rows could not be read to place them: ${target.rejected}` };
     // only handed rows over the table they land on reach here keyless (another table is judged by `keyRefusal` first)
     if (onto.key === undefined) return sameRows(rows, target) ? undefined : { refusal: handedRowsRefusal(analysisId, onto.table, rows.length) };
-    return planPlacement(analysisId, { ...from, key: from.key!, rows }, { ...onto, key: onto.key, rows: target });
+    return planPlacement(analysisId, { ...from, key: from.key! }, { ...onto, key: onto.key, rows: target });
   }
 
   /**

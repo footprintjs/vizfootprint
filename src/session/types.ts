@@ -28,7 +28,7 @@ import type { ChannelResolution, DispatchVerb, IntentClass, SeriesGrain, SavedCl
 import type { RefreshRecord } from '../def/buildDashboard.js';
 import type { NoteDecl } from '../def/notes.js';
 import type { DiffChange, DiffOnly, PlanRecipe, RefEvent } from '../branches/index.js';
-import type { RowPlacement } from './rowPlacement.js';
+import type { RewrittenPlacement, RowPlacement } from './rowPlacement.js';
 
 /** A carried test whose row, computed by the replaying session, is not the row the test recorded. */
 export interface RejudgedTest {
@@ -39,6 +39,11 @@ export interface RejudgedTest {
   readonly computed: FdrStep;
   /** Never empty. */
   readonly differs: readonly LedgerRowDifference[];
+}
+
+/** What a replay found of the placements its log records. See `ReplayResult.placements`. */
+export interface ReplayedPlacements {
+  readonly rewritten: readonly RewrittenPlacement[];
 }
 
 /** What a replay did with the tests its log holds. See `ReplayResult`. */
@@ -583,7 +588,19 @@ export type ReplayResult =
        * many of these there are.
        */
       readonly tests: ReplayedTests;
-      /** How many gaps this replay filed — one per act it could not re-perform, or re-performed differently from its record (a placement by key where the record wrote by position, or counts that moved). */
+      /**
+       * The acts this replay re-performed whose values LANDED, but not as their
+       * record says: `rewritten` lists each one, with why, what the record says,
+       * how this replay placed the values and one sentence
+       * ({@link RewrittenPlacement}). A log saved before records named the table
+       * a run over another table landed on wrote by row position, and is placed
+       * by row key now (`recorded-by-position`); a record whose counts are not
+       * the ones this replay met says the rows have changed since (`counts-differ`).
+       * These are not gaps: a gap is a refusal, and here something was written.
+       * Empty when every placement agrees with its record.
+       */
+      readonly placements: ReplayedPlacements;
+      /** How many gaps this replay filed — one per act it could not re-perform. */
       readonly filed: number;
       /** The fold at the tip the replayed log ends on — detached, like every fold this library hands out. */
       readonly overview: Overview;

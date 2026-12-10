@@ -2769,7 +2769,9 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missin
   on the rows with their keys. On a table with no key they land only when they
   are exactly its own rows in its order — the same row objects, or the same
   cells row by row — and anything else is refused in words (`Declare
-  data.<table>.key, or hand it the table's own rows in their order.`).
+  data.<table>.key, or hand it the table's own rows in their order.`). The
+  placement says the values were computed over rows HANDED in (`handed: true`)
+  and names no table they were read from, because none was read.
 - **The record says so.** The act's `table` is the table it was computed over,
   as it always was; `landsOn` is added only when the values landed elsewhere,
   with `missing` and `unplaced` beside it, so a reader of the log sees how the
@@ -2778,13 +2780,21 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missin
   is read to place it (`placementFor` answers synchronously), so its commit lands
   at the microtask it always did.
 - **A replay places them again and CHECKS the record.** A `landsOn` that names
-  another table than the one the replay lands on (or one on an act that landed
-  on the table it read) files a gap and writes nothing for that act. A log
-  written before records named the table — no `landsOn`, run over another
-  table — wrote by position when it ran: the replay places it by key and files a
-  gap saying so, since the values may differ from the recorded run. Counts that
-  moved since the act are said the same way. A dashboard that cannot place the
-  values at all (no key, rows it cannot read) files a gap and writes nothing.
+  another table than the one the replay lands on files a gap and writes nothing
+  for that act; so does a `landsOn` naming the very table the act read, which no
+  act records — that record was not written by this library as it stands. A
+  dashboard that cannot place the values at all (no key, rows it cannot read)
+  files a gap and writes nothing.
+- **What landed differently from its record is REPORTED, never filed.** A gap is
+  a refusal: nothing was written. When the values DID land, but not as the
+  record says, the replay lists the act on `ReplayResult.placements.rewritten`
+  (`RewrittenPlacement`: the commit, the analysis, why, what the record says,
+  how it was placed, one sentence) — the way `tests.rejudged` lists a test whose
+  row moved. Two reasons: `recorded-by-position`, a log written before records
+  named the table (no `landsOn`, run over another table), which wrote by
+  position when it ran and is placed by key now, so its values may differ; and
+  `counts-differ`, a record whose `missing` / `unplaced` are not what this
+  replay met.
 
 A table that is not a table here is not joined to: nothing can land there, and
 the landing door says so as it always did.

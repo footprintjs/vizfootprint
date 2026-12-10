@@ -8,7 +8,7 @@ export { createInteractionSession } from './session.js';
 export type { InteractionSession } from './session.js';
 export { GapLedger } from './gapLedger.js';
 // how a run's per-row values met the rows of ANOTHER table they landed on (`AnalysisCommit.placement`)
-export type { RowPlacement } from './rowPlacement.js';
+export type { RewrittenPlacement, RowPlacement, RowPlacementCounts } from './rowPlacement.js';
 // the type a host needs to fill `SessionOptions.selection` without opening `/selection`
 export type { SelectionPort } from '../selection/index.js';
 export type {
@@ -29,6 +29,7 @@ export type {
   SeekResult,
   ReplayResult,
   ReplayedTests,
+  ReplayedPlacements,
   RejudgedTest,
   GapRow,
   GapCode,
