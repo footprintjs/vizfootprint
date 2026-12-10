@@ -293,11 +293,11 @@ describe('an approval that names the position its approver was shown', () => {
       expect(s.log.records[0]!.approval).toEqual(yes);
     });
 
-    it(`${door}: the same two approved acts naming no position both land`, async () => {
+    it(`${door}: the same two approved acts naming no position are bound to the position they read: the second is refused`, async () => {
       const s = make();
       const answers = await Promise.all([a, b].map((act) => s.dispatch(act, { approval: yes })));
-      expect(answers.map((r) => r.ok), JSON.stringify(answers)).toEqual([true, true]);
-      expect(s.log.records.map((r) => r.approval)).toEqual([yes, yes]);
+      expect(answers.map((r) => r.ok), JSON.stringify(answers)).toEqual([true, false]);
+      expect(s.log.records.map((r) => r.approval)).toEqual([yes]);
     });
   }
 
@@ -546,11 +546,17 @@ describe('an approval beside an adopted path', () => {
     expect(s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
   });
 
-  it('with no approval, a person acting between the steps stops nothing, as before', async () => {
+  it('with no approval, a person acting between the steps stops it too: the adopt is bound to the position it read', async () => {
     const s = dresses();
     await twoStepsAside(s);
+    const before = s.log.records.length;
     personActsAfterNextAct(s);
-    expect(await s.adoptPath('side', { as: 'agent' })).toMatchObject({ ok: true, applied: 2 });
+    const answer = await s.adoptPath('side', { as: 'agent' }) as unknown as { applied: number; steps: { applied: boolean; landedAs?: string; skippedReason?: string }[] };
+    expect(answer).toMatchObject({ ok: true, applied: 1, skipped: 1 });
+    const landed = s.log.records.slice(before);
+    expect(landed.map((r) => r.cause.requestedBy)).toEqual(['agent', 'user']);
+    expect(answer.steps[1]!.skippedReason).toBe(`the history moved while this act ran: it read the session at o-${answer.steps[0]!.landedAs}, and the session now stands at o-${landed[1]!.id}, so the steps it adopted stay landed and the rest of the path was not adopted — run it again`);
+    expect(s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
     expect(serializeLog(s.log.records)).not.toContain('approval');
   });
 });
@@ -599,11 +605,12 @@ describe('an approval beside a chart proposal', () => {
     expect(proposal).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'proposeChart', target: 'p1', detail: `asOf ${shown} is stale — the position moved since whats_here answered; the current position is o-s1` } });
     expect(s.log.records).toHaveLength(1);
     expect(s.charts()).toEqual([]);
-    // the same two with no approval both land, as before
+    // the same two with no approval: the proposal is bound to the position it read its columns at, and is refused too
     const plain = dresses();
     const both = await Promise.all([plain.proposeChart(chart(), { as: 'agent' }), plain.dispatch(note(), { as: 'user' })]);
-    expect(both.map((r) => r.ok)).toEqual([true, true]);
-    expect(plain.log.records).toHaveLength(3);
+    expect(both.map((r) => r.ok)).toEqual([false, true]);
+    expect(both[0]).toMatchObject({ gap: { code: 'stale-offer', op: 'proposeChart', detail: 'the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again' } });
+    expect(plain.log.records).toHaveLength(1);
   });
 });
 

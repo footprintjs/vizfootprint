@@ -36,7 +36,7 @@ each file's own header carries the reasoning:
 | `rowCount.ts` | builds the overview's count port from the session's live window, column, version and position reads. `rowCountsHere` counts only views reached by a filter. Columns are shared for one pass and version; counts are kept for one position when a table's changes can be tracked ("How many rows a linked chart keeps", below). |
 | `selectionKeeps.ts` | each live selection's own count, of its table's rows (`activeSelections[i].keeps`), through the session's one count; the reason when there is none ("How many rows each selection keeps", below) |
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
-| `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act |
+| `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act; and the words of an act the history moved under while it ran (`movedWhileRunning`) |
 | `layers.ts` | a layer address (`viewId~layerId`) resolved against the map — which view, which layer, which TABLE an act is gated on, whose meta it lands with. Every guard that read `this.defaultTable` reads `tableFor(address)`; every reader of a view's SURFACE reads `surfaceOf(place)` (the prose plane's construction line and staleness); a plain viewId resolves to what it always did ([`../def/README.md`](../def/README.md), "Layers") |
 | `neighbourhood.ts` | the three walks — one adjacency map, `egoIds` / `pathIds` / `componentIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question |
 | `namespaces.ts` | the names a session-authored commit lands under: the reserved fields and the synthetic `encoding:` / `link:` / `chart:` / `layout:` identities |
@@ -52,7 +52,7 @@ each file's own header carries the reasoning:
 | `nearestNames.ts` | the closest real names to a view or column that does not exist (`RefusalGap.nearest`, on the answer only), one pure bounded function (Law 1, "A refusal for a name that does not exist names the closest real ones") |
 | `claims/` | the reader of a ref's claim: the `check` every read derives on each ref of a record that carries one, read at the cited position through a port that can count and cannot move or land anything, at most 16 claims a read, the rest named (its own [README](claims/README.md)) |
 | `orderedHistory/sentence/` | the words of one commit and one act (`commitWords`, `actSentence`, `groupedSentences`): one owner for a person's log and an agent's read. A host may hand them a view's label (the chart an act was made on is named by it) and how many values a list names before it says how many more (`WordsOptions`); an act that adds a computed column says the column and what its record holds about how it was made. See [`orderedHistory/sentence/README.md`](orderedHistory/sentence/README.md) |
-| `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It owns no cursor, fold, refs or session state |
+| `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It holds the position its invocation opened at (`readAt`, a commit id as data) and owns no cursor, fold, refs or session state |
 
 The memos stayed behind with everything else that is state: a cache key is
 session state, so `effectiveEncodings` and `fitsOfView` still hold theirs and
@@ -1157,10 +1157,51 @@ stamp can never both land (`offerAtCommit.test.ts`). A `navigate` may name
 `asOf` too, and is judged the same way: a layout note's door is synchronous,
 and a navigate with a `window` reads the engine first, so it is judged again
 before its commit. A session that requires an offer never requires one of a
-navigate. An act that names no
-`asOf` is not judged by position, as before. The agent's `clear_all` and
+navigate. The agent's `clear_all` and
 `open` send each step with the position it expects, so the session is the one
 that refuses a step the record moved under.
+
+## An act is bound to the position it read
+
+An act that names no `asOf` is bound too: to the position it READ. An act
+reads the session (its rows, its selections, the cursor), may await the engine
+(a column list, a travel, a walk, an analysis run), and then commits. If the
+history moved in between — a seek back, a step forward, a fork, a clear,
+another act landing first — a commit at the new place would claim an act on a
+state it never saw. So every door that awaits before its commit judges, just
+before it and with nothing awaited between, that the session still stands
+where the act opened (`heldGuard`; the position is `PublicationScope.readAt`,
+the cursor when its invocation opened). If it does, the act lands exactly as
+before: same records, same microtask (`actAcrossAJump.test.ts` pins the ticks).
+If not, it lands NOTHING — no commit, no column, no budget row, no chart — and
+answers the one refusal of a moved position, `stale-offer`, in words that name
+both positions:
+
+```ts
+await session.dispatch(pick, {}); // its engine read is held open, and meanwhile the person seeks back to s1
+// → { ok: false, verb: 'select', rejection: { code: 'stale-offer', op: 'select', target: 'bar',
+//     detail: 'the history moved while this act ran: it read the session at o-s2, and the session now stands at o-s1, so nothing landed — run it again' } }
+```
+
+The doors: the five probe forms, `reencode` (one channel and several), the
+three `describe` forms that read the engine (set, propose, accept), a
+`navigate` with a `window`, `analyze` / `declareAnalysis` (judged before the
+budget is spent), `proposeChart`, `bringOver` and `undo` (a move during the
+engine read of the act they send refuses under that act's own op — `select`,
+`filter`, `reencode`; only a move in the few microtasks before the act is sent,
+while the plan is read, refuses under `bringOver` / `undo`),
+`adoptPath` (each step lands only where the adopt's own last step left it; a
+step that meets a moved position is refused and every later step is not sent),
+and `applySaved` (each act it sends lands only where its own last act left the
+session; an apply that landed nothing answers `{ ok: false, rejected }`, never
+`ok`; one that moved later lists every refused clear and every act not sent in
+`refused`, in words that say which clears and conditions already landed). An act named by `asOf` is judged by that first, in its own words,
+as before. A door with no await between its read and its commit (`annotate`,
+`link`, a layout note, a `decline`) cannot be moved under and is unchanged.
+The position is the cursor, as the stamp is: a history moved away and back to
+the very position an act read lets it land. Two acts read at one position: the
+first to reach its commit lands, the other is refused. A replay is not judged
+this way: it re-performs the log in order on its own walk.
 
 ## A person's yes or no on an act (`dispatch` options, `approvedAct.ts`)
 
@@ -1198,8 +1239,12 @@ not read as one.
   step left the session. If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
-  reported `applied: false` with that sentence and are not sent. With no
-  approval both doors do what they did.
+  reported `applied: false` with that sentence and are not sent. The adopt
+  still answers `ok: true` — its `ok` means the adopt ran — so `applied: 0`
+  with moved reasons on its steps means nothing landed. With no
+  approval the same holds (an act is bound to the position it read), in the
+  sentence of a moved history: `… so the steps it adopted stay landed and the
+  rest of the path was not adopted — run it again`.
 - **The session takes the approval as stated.** It does not check that the
   approver is someone other than the act's author: `by: 'agent'` beside an
   agent's act is recorded as given.
@@ -2350,7 +2395,14 @@ is still running (`ended: false`), or it ended without landing (`ended: true`).
 Such a declaration is in force from the moment its act begins and stays in
 force however the act ends, as it always has; no commit stands behind it, so a
 replay of the log does not bring it back, and the name rule's sentences name
-that act, never the host.
+that act, never the host. A landed act comes ahead of an unlanded one: when
+any act — an agent's or not, a plain run or the same record brought again —
+lands a commit carrying the very record such an act brought, that commit is
+the first landed act that declares it, and `analysisDeclaredBy` answers
+`{ by: 'act', commitId, actor }` — what a replay, which never sees the
+unlanded act, reads back. A commit carrying another record (a run that began
+before the unlanded act registered its own) does not. The registration itself
+is untouched.
 
 **A declaration is copied where it is admitted.** `registerAnalysisSlot`
 judges a builtin record, copies it with `structuredClone` and freezes the copy
@@ -2364,8 +2416,10 @@ act, no commit and no declarer, live or after a replay.
 brings is registered at once, before the act runs, where every other act can
 see it, and stays registered however the act ends — refused, thrown or
 aborted. Nothing holds an id or a name for it, and nothing refuses, delays or
-changes it: two overlapping runs of one analysis both land, two analyses
-landing one column at once both land, and the host's `registerAnalysis` may
+changes it by name: two overlapping runs of one analysis, or two analyses
+landing one column at once, are judged only by the position each read (the
+first to commit lands; the other is refused as moved, as every act is — see
+"An act is bound to the position it read"), and the host's `registerAnalysis` may
 register any id at any time. What the session adds is bookkeeping only: who
 declared what is in force (the act's commit, once it lands, if its
 declaration is still the one in force), and two fields on its commit, absent
@@ -2383,8 +2437,10 @@ commit and the registration are one synchronous step (`session.ts` ·
 `agentAct`). If a person's or the host's act took the id or a name meanwhile,
 it is refused in words; a run of a declaration that was declared again while
 the run ran is refused too (its commit would carry a record no longer in
-force). Against another agent's act there is no refusal: the later commit
-stands. On any other way out — a refusal, a throw, an abort — nothing was
+force). Against another agent's act there is no name refusal: the later commit
+stands. Two acts that read the session at one position cannot both land,
+though (an act is bound to the position it read): the one that commits second
+is refused as moved, whoever made it. On any other way out — a refusal, a throw, an abort — nothing was
 registered. The session's default actor is `agent`: an act handed to it with
 no `cause` and no `as` is an agent's act.
 
