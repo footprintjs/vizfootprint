@@ -13,6 +13,10 @@
  *  6. ask the place AGAIN: moved, gone or covered → nothing pressed, landed with the sentence;
  *  7. the press (`pressed`; a `point` is highlighted, `shown`), and `land` at that moment.
  *
+ * A play handed `stale` asks it just before the act is drawn as done (the press, or a highlight with no
+ * gesture, steps 4 and 7): true → nothing is drawn as done, it ends `moved` in its own sentence, and it does
+ * not land. A wait handed `until` holds the pointer at the place until that settles.
+ *
  * THE LAW OF LIVENESS. An act is live until it is stopped (its signal,
  * `clear()`, `dispose()`) or overtaken (another act begins). After every await,
  * and after every call into the host (its stage, its `Where`, its `announce`,
@@ -33,7 +37,7 @@
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
 import { drawsNothing, ownStage, type DomStage } from './domStage.js';
 import { animate, hostFrames, hostReducedMotion, TIMES, type Motion } from './motion.js';
-import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Speed, Spot, WaitResult } from './types.js';
+import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Speed, Spot, WaitOptions, WaitResult } from './types.js';
 import { whereOnPage } from './where.js';
 import { said } from './words.js';
 
@@ -65,6 +69,8 @@ function windowMiddle(): ScreenPoint | undefined {
 interface Hold {
   end?: 'stopped' | 'overtaken' | 'failed';
   thrown?: { readonly error: unknown };
+  /** Told when the act ends: a wait that holds the pointer (`until`) stops waiting then. */
+  wake?: () => void;
 }
 
 /** Run a host call whose throw is a second error: the first one wins, so this one is let go. */
@@ -98,6 +104,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     if (hold.end !== undefined) return false;
     hold.end = why;
     holding = undefined;
+    hold.wake?.();
     // taken first: the cancel is the host's, and a new act it begins keeps its own motion
     const motion = moving;
     moving = undefined;
@@ -178,6 +185,20 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (hold.thrown !== undefined) throw hold.thrown.error;
         return hold.end === 'stopped' ? { status: 'stopped', says: said.stopped(target), landed: false } : { status: 'overtaken', says: said.overtaken(target), landed: false };
       };
+      /**
+       * Asked just before the act is drawn as done: whether it would no longer land where it was meant to. Stale:
+       * nothing is drawn as done, the sentence is shown alone, and the act does not land, whatever `landOn` says.
+       */
+      const movedOn = (): PlayResult | undefined => {
+        const stale = playOptions.stale?.() === true;
+        if (!live()) return ended();
+        if (!stale) return undefined;
+        stage().clear();
+        if (!live()) return ended();
+        show(null, said.sessionMoved(target), live);
+        if (!live()) return ended();
+        return { status: 'moved', says: said.sessionMoved(target), landed: false };
+      };
       const finish = async (status: LandingStatus, says: string): Promise<PlayResult> => {
         if (!live()) return ended();
         if (!landOn.includes(status)) return { status, says, landed: false };
@@ -202,6 +223,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
           return await finish(first.status, first.says);
         }
         if (source === null) {
+          const moved = movedOn();
+          if (moved !== undefined) return moved;
           // no glide: a short highlight on the place, and the act lands
           show(first.box, placement.words ?? said.shownInPlay(target), live);
           return await finish('shown', said.shownInPlay(target));
@@ -226,6 +249,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
           show(null, said.moved(target), live);
           return await finish('moved', said.moved(target));
         }
+        const moved = movedOn();
+        if (moved !== undefined) return moved;
         if (placement.gesture === 'point') {
           show(first.box, placement.words ?? said.shownInPlay(target), live);
           return await finish('shown', said.shownInPlay(target));
@@ -240,10 +265,16 @@ export function createPointer(options: PointerOptions = {}): Pointer {
       }
     },
 
-    async wait(placement, words): Promise<WaitResult> {
+    async wait(placement, words, waitOptions: WaitOptions = {}): Promise<WaitResult> {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target) };
       const hold: Hold = {};
+      const { signal, until } = waitOptions;
+      // as a play's: a wait another act took over draws nothing any more, so its stop leaves the newer act's drawing alone
+      const onStop = (): void => {
+        if (end(hold, 'stopped')) onBehalf(hold, () => stage().clear());
+      };
+      signal?.addEventListener('abort', onStop, { once: true });
       const live = (): boolean => hold.end === undefined;
       const ended = (): WaitResult => {
         if (hold.thrown !== undefined) throw hold.thrown.error;
@@ -251,6 +282,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
       };
       try {
         begin(hold);
+        // stopped before it began: the stage is already clear
+        if (signal?.aborted === true) end(hold, 'stopped');
         if (!live()) return ended();
         const speed = options.speed?.() ?? 'normal';
         if (!live()) return ended();
@@ -274,10 +307,19 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!live()) return ended();
         announce(words);
         if (!live()) return ended();
+        if (until !== undefined) {
+          // the pointer stays held: the act's end wakes it, and so does the promise settling either way
+          await new Promise<void>((resolve) => {
+            hold.wake = resolve;
+            (async () => until())().then(() => resolve(), () => resolve());
+          });
+          if (!live()) return ended();
+        }
         return { status: 'waiting', says: said.waiting(target) };
       } catch (error) {
         return failed(hold, error);
       } finally {
+        signal?.removeEventListener('abort', onStop);
         release(hold);
       }
     },

@@ -57,7 +57,32 @@ export const said = {
   lookStoppedWithNoPlace: (): string => 'Stopped before the look was shown: it had no place on screen, and nothing was shown.',
   notReached: (): string => 'Not shown: the call ended before this item.',
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
+  sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
+  asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
+  askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',
+  declined: (target: PointerTarget): string => `Declined: the act on ${targetWords(target)} was not performed, and nothing landed.`,
+  declinedWithNoPlace: (): string => 'Declined: the act was not performed, and nothing landed.',
+  notAnswered: (why: NoAnswer, target?: PointerTarget): string => `No yes or no came ${target !== undefined ? `for the act on ${targetWords(target)}` : 'for the act'}: ${NO_ANSWER[why]}. Nothing landed.`,
+  cannotTellMoved: (target: PointerTarget): string => `${targetWords(target)} was highlighted, not pressed: the port hands no stale check, so it cannot tell whether the session moved since the call was prepared.`,
+  yesRecordedNowhere: (): string => 'The yes is recorded nowhere: this call lands no commit, so it landed with no approval.',
 };
+
+/** Why no yes or no came for an asked call: the time to answer passed, the host's `ask` threw, or it answered neither shape. */
+export type NoAnswer = 'time' | 'threw' | 'unreadable';
+
+const NO_ANSWER: Readonly<Record<NoAnswer, string>> = {
+  time: 'the time to answer passed',
+  threw: 'the question failed with an error',
+  unreadable: 'the answer was neither a yes nor a no that could be read',
+};
+
+/** Why a call that was asked did not land, for the `detail` of its `NOT_LANDED` result: each says what was changed and what was recorded. */
+export const ASKED_DETAIL = {
+  notAnswered: 'No yes or no was given for this call, so it was not landed: nothing was changed, and nothing was recorded.',
+  declinedNowhere: 'The call was declined, and this port has no place to record a no (it hands no `decline`): nothing was changed, and the no was recorded nowhere.',
+  sessionMoved: 'The session moved on after the call was prepared, so the approved act was not performed: nothing was changed, and the yes was recorded nowhere.',
+  oneSource: 'This call is landed with the answer of the person it asks (`ask`), and that answer is its approval: an approval stated at `land` as well is refused. Nothing was done; land it with no approval.',
+} as const;
 
 /**
  * Why a tool call's act did not land, for the `detail` of its `NOT_LANDED` result: one sentence per end, each

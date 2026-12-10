@@ -16,7 +16,8 @@ export type { Motion } from './motion.js';
 export { placementOf, cssString, NO_PLACEMENT_REASONS } from './placementOf.js';
 export type { NoPlacementReason, PlacementAnswer, RecordedAct, StepAct, ViewLookup, ViewOnScreen, ZoomAxis } from './placementOf.js';
 export { onScreen } from './onScreen.js';
-export type { OnScreenOptions, ShownOnScreen } from './onScreen.js';
+export type { OnScreenOptions, OnScreenPort, ShownOnScreen } from './onScreen.js';
+export type { AskStatus, OnScreenAnswer, OnScreenApproval, OnScreenAsking } from './ask.js';
 export type {
   FrameSource,
   Gesture,
@@ -33,6 +34,7 @@ export type {
   Shown,
   Speed,
   Spot,
+  WaitOptions,
   WaitResult,
   Where,
 } from './types.js';

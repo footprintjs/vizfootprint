@@ -386,8 +386,8 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);
     expect(pointer.flatMap((f) => defOverreach(f, POINTER_MAY_TAKE_FROM_DEF))).toEqual([]);
     expect(pointer.flatMap((f) => agentOverreach(f))).toEqual([]);
-    // the one value is in use, so it does not stand on the list for nothing
-    expect(pointer.filter((f) => /import \{[^}]*\breadLandOptions\b[^}]*\} from 'vizfootprint\/agent'/.test(f.tree.text)).map((f) => f.name)).toEqual(['pointer/onScreen.ts']);
+    // the one value is in use, so it does not stand on the list for nothing: what a host states at a land, and a person's yes read the same way
+    expect(pointer.filter((f) => /import \{[^}]*\breadLandOptions\b[^}]*\} from 'vizfootprint\/agent'/.test(f.tree.text)).map((f) => f.name)).toEqual(['pointer/ask.ts', 'pointer/onScreen.ts']);
   });
 
   it('the axis\'s window rule comes alone: its file brings no value from anywhere (no chart, no component, no session)', () => {
