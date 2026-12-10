@@ -1,4 +1,3 @@
-import { momentOf } from 'vizfootprint/def';
 import { VizScatter, scatterBrushMode, type VizScatterProps } from '../charts/VizScatter.js';
 import { boundField } from '../charts/binding.js';
 import { hoverPort, rowIdOf } from '../charts/hover/index.js';
@@ -9,6 +8,7 @@ import { perRows } from './rowData.js';
 import { sharedScaleOf } from './sharedChannel.js';
 import { cellOf, num } from './rowValues.js';
 import { windowProps } from './windowProps.js';
+import { epochOf } from '../primitives/scales.js';
 import { slotName } from '../primitives/slotValues.js';
 
 export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
@@ -31,7 +31,7 @@ export function pointEmissionKinds(brushAxis: unknown, selectGroups?: unknown): 
 
 /** Use the same instant as the temporal domain. An unreadable date has no position. */
 function coordinate(cell: unknown, temporal: boolean): number {
-  return temporal ? (momentOf(cell) ?? NaN) : num(cell);
+  return temporal ? (epochOf(cell) ?? NaN) : num(cell);
 }
 
 /** One layer (or one view) of points. */

@@ -85,6 +85,15 @@ it('skips an impossible day on a temporal axis', async () => {
   expectSpacing(positions(), 'x');
 });
 
+it('places native Date cells and skips raw numbers and invalid Dates on the same temporal axis', async () => {
+  const { mount, draw, positions } = await chart('plain', 'x', days);
+  const initial = positions();
+  const cells = [new Date(days[0]!), new Date(days[1]!), days[2]!, Date.parse(days[1]!), new Date(NaN)];
+  mount.update({ ...draw, rows: cells.map((at, i) => ({ at, value: i + 1 })) });
+  expectSpacing(positions(), 'x');
+  expect(positions()).toEqual(initial);
+});
+
 it('keeps epoch zero and places timezone offsets by the instant they name', async () => {
   const xs = (await chart('points', 'x', [
     '1969-12-31T23:59:59.999Z', '1970-01-01T01:00:00+01:00', '1970-01-01T00:00:00.001Z',
