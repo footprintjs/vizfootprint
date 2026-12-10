@@ -161,8 +161,10 @@ describe('lockstepProblems names each break', () => {
   }
 
   it('a release bumped by hand, with only the lock\'s versions moved, names every stale range in the lock', () => {
-    const next = '5.6.0';
     const problems = broken((r) => {
+      // The next minor of the checkout's own version, so the bump moves something in every release.
+      const [major, minor] = r.packages[0].manifest.version.split('.').map(Number);
+      const next = `${major}.${minor + 1}.0`;
       for (const p of r.packages) {
         const m = p.manifest;
         m.version = next;

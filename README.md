@@ -295,7 +295,7 @@ These are gaps between the idea above and the code today.
 - **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
 - **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
 - **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
-- **Not on npm.** The four packages in this repository are marked `private`, so none can be published to the registry by mistake. A release is a GitHub tag; from the next release on it carries the four package files and their checksums, and a host installs those files.
+- **Not on npm.** The four packages in this repository are marked `private`, so none can be published to the registry by mistake. A release is a GitHub tag; from 5.6.0 on it carries the four package files and their checksums, and a host installs those files.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
 
