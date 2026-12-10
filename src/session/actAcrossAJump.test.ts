@@ -8,7 +8,7 @@
  * session exactly as the move left it. Made-up rows only (`dashboard.fixture.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import type { DispatchAction, DispatchResult, InteractionSession } from './index.js';
+import type { AdoptPathResult, ApplySavedResult, DispatchAction, DispatchResult, InteractionSession } from './index.js';
 import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { offerStampOf } from './offers.js';
@@ -205,6 +205,19 @@ describe('a step brought over or undone, and a saved selection applied', () => {
     expect(d.s.log.records.length).toBe(2);
   });
 
+  it('a bring-over whose act was already sent when the history moved: refused under the act it sent', async () => {
+    const d = heldDashboard();
+    const { first, second, side } = await sidePick(d.s);
+    const commits = d.s.log.records.length;
+    d.hold();
+    const act = d.s.bringOver(side, { as: 'user' });
+    await untilWaiting(d);
+    d.s.seek(first);
+    await d.release();
+    expect(await act).toMatchObject({ ok: false, gap: { code: 'stale-offer', op: 'select', target: 'bar', detail: movedSentence(second, first) } });
+    expect(d.s.log.records.length).toBe(commits);
+  });
+
   it('a bring-over left alone lands where it read, as before', async () => {
     const d = heldDashboard();
     const { second, side } = await sidePick(d.s);
@@ -268,7 +281,7 @@ describe('a step brought over or undone, and a saved selection applied', () => {
     const answer = await d.s.applySaved('picture', cause, { mode: 'layer' });
     const person = d.s.log.records.at(-1)!;
     expect(person.value).toBe('Party');
-    expect(answer).toMatchObject({ ok: true, applied: [{ viewId: 'bar' }], cleared: [], refused: [{ viewId: 'scatter', rejected: movedSentence(person.parent, person.id, 'the rest of the saved selection was not applied') }] });
+    expect(answer).toMatchObject({ ok: true, applied: [{ viewId: 'bar' }], cleared: [], refused: [{ viewId: 'scatter', rejected: movedSentence(person.parent, person.id, 'the condition on "bar" stayed landed and the rest of the saved selection was not applied') }] });
   });
 
   it('the history moves while its last act reads the engine: that act is refused in its own words', async () => {
@@ -288,6 +301,125 @@ describe('a step brought over or undone, and a saved selection applied', () => {
     await d.release();
     const answer = await act;
     expect(answer).toMatchObject({ ok: true, applied: [{ viewId: 'bar' }], refused: [{ viewId: 'scatter', rejected: movedSentence(readAt, d.s.log.records[0]!.id) }] });
+  });
+});
+
+describe('a saved selection applied: what landed, what was refused, and what was never sent', () => {
+  /** Wrap the session's own dispatch: `after` runs once, right after the first act the apply lands. */
+  function afterFirstLanding(s: InteractionSession, after: () => Promise<unknown> | void): void {
+    const real = s.dispatch.bind(s);
+    let armed = true;
+    (s as { dispatch: InteractionSession['dispatch'] }).dispatch = async (action, options) => {
+      const answer = await real(action, options);
+      if (armed && answer.ok) { armed = false; await after(); }
+      return answer;
+    };
+  }
+
+  /** A picture of one pick on `bar`, and two live conditions on views it does not name: a replace clears both first. */
+  async function twoToClear(s: InteractionSession): Promise<void> {
+    await s.dispatch(pick('Work'));
+    expect(s.saveSelection('only the bar', { viewId: 'bar' }).ok).toBe(true);
+    await s.dispatch(pick(null));
+    await s.dispatch(brush([60, 120]));
+    await s.dispatch({ verb: 'select', viewId: 'cluster', field: 'category', values: ['Work'], cause });
+  }
+
+  it('one condition, and the history moves while it reads the engine: refused, never answered ok', async () => {
+    const d = heldDashboard();
+    await d.s.dispatch(pick('Work'));
+    expect(d.s.saveSelection('only the bar', { viewId: 'bar' }).ok).toBe(true);
+    await d.s.dispatch(pick(null));
+    const readAt = d.s.cursor();
+    const back = d.s.log.records[0]!.id;
+    // the apply's own judge reads the engine unheld; its one act is held
+    const real = d.s.dispatch.bind(d.s);
+    (d.s as { dispatch: InteractionSession['dispatch'] }).dispatch = (action, options) => { d.hold(); return real(action, options); };
+    const act = d.s.applySaved('only the bar', cause, { mode: 'layer' });
+    await untilWaiting(d);
+    d.s.seek(back);
+    await d.release();
+    expect(await act).toEqual({ ok: false, rejected: movedSentence(readAt, back) });
+    expect(d.s.log.records).toHaveLength(2);
+  });
+
+  it('a person acts after its first clear: the clear stays landed, the other clear and the condition are not sent, and the words say which landed', async () => {
+    const d = heldDashboard();
+    await twoToClear(d.s);
+    afterFirstLanding(d.s, () => d.s.dispatch(brush([70, 90])));
+    const answer = await d.s.applySaved('only the bar', cause);
+    const person = d.s.log.records.at(-1)!;
+    const words = movedSentence(person.parent, person.id, 'the clear of "scatter" stayed landed and the rest of the saved selection was not applied');
+    expect(answer).toMatchObject({ ok: true, applied: [], cleared: [{ viewId: 'scatter' }], refused: [{ viewId: 'cluster', rejected: words }, { viewId: 'bar', rejected: words }] });
+  });
+
+  it('the history moves while its second clear reads the engine: that clear is listed as refused, in its own words', async () => {
+    const d = heldDashboard();
+    await twoToClear(d.s);
+    afterFirstLanding(d.s, () => { d.hold(); });
+    const act = d.s.applySaved('only the bar', cause);
+    await untilWaiting(d);
+    const readAt = d.s.cursor();
+    const back = d.s.log.records[0]!.id;
+    d.s.seek(back);
+    await d.release();
+    expect(await act).toMatchObject({
+      ok: true,
+      cleared: [{ viewId: 'scatter' }],
+      applied: [],
+      refused: [
+        { viewId: 'cluster', rejected: movedSentence(readAt, back) },
+        { viewId: 'bar', rejected: movedSentence(readAt, back, 'the clear of "scatter" stayed landed and the rest of the saved selection was not applied') },
+      ],
+    });
+  });
+});
+
+describe('a path adopted while the history moves', () => {
+  it('main holds s1 and s2, the side path s3 to s5; the history goes back to s1 while s3 reads: s3 is refused, s4 and s5 are never sent', async () => {
+    const d = heldDashboard();
+    const [s1, s2] = await twoCommits(d.s);
+    expect(d.s.newPathAt(s2, 'side').ok).toBe(true);
+    await d.s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', cause });
+    await d.s.dispatch(brush([60, 90]));
+    await d.s.dispatch({ verb: 'annotate', target: 'bar', note: 'a note', cause });
+    expect(d.s.switchPath('main').ok).toBe(true);
+    expect(d.s.cursor()).toBe(s2);
+    const commits = d.s.log.records.length;
+    d.hold();
+    const act = d.s.adoptPath('side');
+    await untilWaiting(d);
+    d.s.seek(s1);
+    await d.release();
+    const answer = await act;
+    const words = movedSentence(s2, s1);
+    expect(answer).toMatchObject({ ok: true, applied: 0, skipped: 3 });
+    expect((answer as Extract<AdoptPathResult, { ok: true }>).steps.map((step) => [step.applied, step.skippedReason])).toEqual([[false, words], [false, words], [false, words]]);
+    expect(d.s.log.records).toHaveLength(commits);
+    expect(d.s.cursor()).toBe(s1);
+    // one refusal was filed: the step that met the moved position. The steps never sent file none
+    expect(d.s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
+  });
+
+  it('…and with an approval shown at s2: the same, in the words of the position the approver was shown', async () => {
+    const d = heldDashboard();
+    const [s1, s2] = await twoCommits(d.s);
+    expect(d.s.newPathAt(s2, 'side').ok).toBe(true);
+    await d.s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', cause });
+    await d.s.dispatch(brush([60, 90]));
+    expect(d.s.switchPath('main').ok).toBe(true);
+    const shown = (await d.s.overview()).asOf;
+    const commits = d.s.log.records.length;
+    d.hold();
+    const act = d.s.adoptPath('side', { as: 'agent', approval: { by: 'user', asOf: shown } });
+    await untilWaiting(d);
+    d.s.seek(s1);
+    await d.release();
+    const words = `asOf ${shown} is stale — the position moved since whats_here answered; the current position is ${offerStampOf(s1)}`;
+    const answer = (await act) as Extract<AdoptPathResult, { ok: true }>;
+    expect(answer.steps.map((step) => [step.applied, step.skippedReason])).toEqual([[false, words], [false, words]]);
+    expect(d.s.log.records).toHaveLength(commits);
+    expect(d.s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
   });
 });
 
@@ -346,46 +478,81 @@ describe('the property: no landed commit stands on a position its act did not re
     () => ({ verb: 'describe', viewId: 'scatter', slot: 'caption', record: { text: 'words', author: { kind: 'human' } }, cause } as DispatchAction),
   ];
 
-  it('over 150 generated interleavings of held acts, moves and releases', async () => {
-    let landed = 0;
-    let refused = 0;
+  /** What an act landed, in the order it landed: one commit, an adopt's landed steps, or an apply's clears then conditions. */
+  type Started = { readonly kind: 'dispatch' | 'adopt' | 'apply'; readonly readAt: string | null; readonly answer: Promise<unknown> };
+  function landedOf(kind: Started['kind'], answer: unknown): { landed: string[]; moved: string[] } {
+    if (kind === 'dispatch') {
+      const a = answer as DispatchResult;
+      return a.ok ? { landed: [a.commit!.id], moved: [] } : { landed: [], moved: [a.rejection.code === 'stale-offer' ? a.rejection.detail : `not moved: ${a.rejection.code}`] };
+    }
+    if (kind === 'adopt') {
+      const a = answer as AdoptPathResult;
+      if (!a.ok) return { landed: [], moved: [] };
+      return {
+        landed: a.steps.flatMap((step) => (step.landedAs !== undefined ? [step.landedAs] : [])),
+        moved: a.steps.flatMap((step) => (step.skippedReason?.startsWith('the history moved') ? [step.skippedReason] : [])),
+      };
+    }
+    const a = answer as ApplySavedResult;
+    if (!a.ok) return { landed: [], moved: a.rejected.startsWith('the history moved') ? [a.rejected] : [] };
+    return { landed: [...a.cleared, ...a.applied].map((r) => r.id), moved: a.refused.map((r) => r.rejected).filter((w) => w.startsWith('the history moved')) };
+  }
+
+  it('over 150 generated interleavings of held acts — dispatches, adopts of a path, applies of a saved selection — moves and releases', async () => {
+    const tally = { dispatch: { landed: 0, moved: 0 }, adopt: { landed: 0, moved: 0 }, apply: { landed: 0, moved: 0 } };
     for (let seed = 1; seed <= 150; seed += 1) {
       const g = generator(seed);
       const d = heldDashboard();
-      await twoCommits(d.s);
+      const [first] = await twoCommits(d.s);
+      // a side path of two steps that read the engine, and a saved picture of the main path's tip
+      expect(d.s.saveSelection('p', { live: 'all' }).ok).toBe(true);
+      expect(d.s.newPathAt(first, 'side').ok).toBe(true);
+      await d.s.dispatch({ verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', cause });
+      await d.s.dispatch(pick('Party'));
+      expect(d.s.switchPath('main').ok).toBe(true);
       d.hold();
-      const started: { readonly readAt: string | null; readonly answer: Promise<DispatchResult> }[] = [];
+      const started: Started[] = [];
       for (let step = 0; step < 12; step += 1) {
-        const op = g.int(0, 5);
+        const op = g.int(0, 6);
         if (op <= 1) {
           // an act starts: it reads the session now
-          started.push({ readAt: d.s.cursor(), answer: d.s.dispatch(g.pick(acts)()) });
+          started.push({ kind: 'dispatch', readAt: d.s.cursor(), answer: d.s.dispatch(g.pick(acts)()) });
           await Promise.resolve();
         } else if (op === 2) {
-          d.s.seek(g.pick(d.s.log.records).id); // a seek, back or forward
+          const kind = g.pick(['adopt', 'apply'] as const);
+          started.push({ kind, readAt: d.s.cursor(), answer: kind === 'adopt' ? d.s.adoptPath('side') : d.s.applySaved('p', cause, { mode: 'layer' }) });
+          await Promise.resolve();
         } else if (op === 3) {
+          d.s.seek(g.pick(d.s.log.records).id); // a seek, back or forward
+        } else if (op === 4) {
           await d.s.dispatch({ verb: 'annotate', target: 'bar', note: `note ${step}`, cause }); // an act with no read lands at once
         } else {
           await d.releaseOne();
         }
       }
       await d.release();
-      for (const { readAt, answer } of started) {
-        const a = await answer;
-        // the oracle: what the test itself recorded the act read, never what the session says of it
-        if (a.ok) {
-          landed += 1;
-          expect(a.commit?.parent, `seed ${seed}`).toBe(readAt);
-        } else {
-          refused += 1;
-          expect(a.rejection.code, `seed ${seed}`).toBe('stale-offer');
-          expect(a.rejection.detail.startsWith(`the history moved while this act ran: it read the session at ${offerStampOf(readAt)},`), `seed ${seed}`).toBe(true);
+      for (const { kind, readAt, answer } of started) {
+        const { landed, moved } = landedOf(kind, await answer);
+        // the oracle: what the test itself recorded the act read, never what the session says of it. Each commit
+        // the act landed stands on the one before it, and the first on the position the act read
+        let on = readAt;
+        for (const id of landed) {
+          expect(d.s.log.records.find((r) => r.id === id)?.parent, `seed ${seed} ${kind}`).toBe(on);
+          on = id;
         }
+        // a refusal for a move names where the act (or its next step) read: the act's own read, or its last landing
+        for (const words of moved) expect(words.startsWith(`the history moved while this act ran: it read the session at ${offerStampOf(on)},`), `seed ${seed} ${kind}: ${words}`).toBe(true);
+        tally[kind].landed += landed.length > 0 ? 1 : 0;
+        tally[kind].moved += moved.length > 0 ? 1 : 0;
       }
     }
-    // the generator reached both sides of the law
-    expect(landed).toBeGreaterThan(50);
-    expect(refused).toBeGreaterThan(50);
+    // the generator reached both sides of the law, for every kind of act
+    expect(tally.dispatch.landed).toBeGreaterThan(50);
+    expect(tally.dispatch.moved).toBeGreaterThan(50);
+    for (const kind of ['adopt', 'apply'] as const) {
+      expect(tally[kind].landed, kind).toBeGreaterThan(10);
+      expect(tally[kind].moved, kind).toBeGreaterThan(10);
+    }
   });
 });
 

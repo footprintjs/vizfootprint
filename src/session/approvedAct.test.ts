@@ -546,11 +546,17 @@ describe('an approval beside an adopted path', () => {
     expect(s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
   });
 
-  it('with no approval, a person acting between the steps stops nothing, as before', async () => {
+  it('with no approval, a person acting between the steps stops it too: the adopt is bound to the position it read', async () => {
     const s = dresses();
     await twoStepsAside(s);
+    const before = s.log.records.length;
     personActsAfterNextAct(s);
-    expect(await s.adoptPath('side', { as: 'agent' })).toMatchObject({ ok: true, applied: 2 });
+    const answer = await s.adoptPath('side', { as: 'agent' }) as unknown as { applied: number; steps: { applied: boolean; landedAs?: string; skippedReason?: string }[] };
+    expect(answer).toMatchObject({ ok: true, applied: 1, skipped: 1 });
+    const landed = s.log.records.slice(before);
+    expect(landed.map((r) => r.cause.requestedBy)).toEqual(['agent', 'user']);
+    expect(answer.steps[1]!.skippedReason).toBe(`the history moved while this act ran: it read the session at o-${answer.steps[0]!.landedAs}, and the session now stands at o-${landed[1]!.id}, so the steps it adopted stay landed and the rest of the path was not adopted — run it again`);
+    expect(s.gaps().filter((gap) => gap.code === 'stale-offer')).toHaveLength(1);
     expect(serializeLog(s.log.records)).not.toContain('approval');
   });
 });

@@ -1186,11 +1186,16 @@ await session.dispatch(pick, {}); // its engine read is held open, and meanwhile
 The doors: the five probe forms, `reencode` (one channel and several), the
 three `describe` forms that read the engine (set, propose, accept), a
 `navigate` with a `window`, `analyze` / `declareAnalysis` (judged before the
-budget is spent), `proposeChart`, `bringOver` and `undo` (the plan was read at
-a position; a moved one refuses under their own op), and `applySaved` (each act
-it sends lands only where its own last act left the session; one that moved
-before its first act is refused whole, one that moved later says the rest was
-not applied). An act named by `asOf` is judged by that first, in its own words,
+budget is spent), `proposeChart`, `bringOver` and `undo` (a move during the
+engine read of the act they send refuses under that act's own op — `select`,
+`filter`, `reencode`; only a move in the few microtasks before the act is sent,
+while the plan is read, refuses under `bringOver` / `undo`),
+`adoptPath` (each step lands only where the adopt's own last step left it; a
+step that meets a moved position is refused and every later step is not sent),
+and `applySaved` (each act it sends lands only where its own last act left the
+session; an apply that landed nothing answers `{ ok: false, rejected }`, never
+`ok`; one that moved later lists every refused clear and every act not sent in
+`refused`, in words that say which clears and conditions already landed). An act named by `asOf` is judged by that first, in its own words,
 as before. A door with no await between its read and its commit (`annotate`,
 `link`, a layout note, a `decline`) cannot be moved under and is unchanged.
 The position is the cursor, as the stamp is: a history moved away and back to
@@ -1235,7 +1240,9 @@ not read as one.
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
   reported `applied: false` with that sentence and are not sent. With no
-  approval both doors do what they did.
+  approval the same holds (an act is bound to the position it read), in the
+  sentence of a moved history: `… so the steps it adopted stay landed and the
+  rest of the path was not adopted — run it again`.
 - **The session takes the approval as stated.** It does not check that the
   approver is someone other than the act's author: `by: 'agent'` beside an
   agent's act is recorded as given.

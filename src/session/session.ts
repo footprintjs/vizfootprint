@@ -1835,8 +1835,20 @@ class InteractionSessionImpl implements InteractionSession {
 
     const report: AdoptStep[] = [];
     let movedUnder: string | undefined;
+    // AN ADOPT IS BOUND TO THE POSITION IT READ (`heldGuard`): each step lands only where the adopt's own last
+    // step left the session. A move between steps stops it — that step and every later one are not sent
+    let standsAt = originTip;
     for (const step of steps) {
       if (movedUnder !== undefined) {
+        report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
+        continue;
+      }
+      if (this._cursor !== standsAt) {
+        // an approval names the position its approver was shown, and is refused in those words
+        movedUnder = expected !== undefined
+          ? this.movedSince(expected)
+          : movedWhileRunning(standsAt, this._cursor, report.some((r) => r.applied) ? 'the steps it adopted stay landed and the rest of the path was not adopted' : undefined);
+        this.noteRefused(refusedFor, this.gapLedger.file('stale-offer', 'adoptPath', movedUnder, name));
         report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
         continue;
       }
@@ -1883,12 +1895,15 @@ class InteractionSessionImpl implements InteractionSession {
       }
       if (!landed.ok) {
         report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: landed.gap.detail });
-        // the session moved under an approved adopt: the approver was not shown this position, so nothing more is sent
-        if (expected !== undefined && landed.gap.code === 'stale-offer' && expected !== this.offerStamp()) movedUnder = landed.gap.detail;
+        // the session moved under the step while it read: nothing more is sent (the step's own refusal is its record)
+        if (landed.gap.code === 'stale-offer' && this._cursor !== standsAt) movedUnder = landed.gap.detail;
         continue;
       }
-      // the next step of an approved adopt lands only where this one left the session
-      if (expected !== undefined && landed.commit) expected = offerStampOf(landed.commit.id);
+      // the next step lands only where this one left the session
+      if (landed.commit) {
+        standsAt = landed.commit.id;
+        if (expected !== undefined) expected = offerStampOf(landed.commit.id);
+      }
       report.push({
         commitId: step.id,
         applied: true,
@@ -3764,28 +3779,36 @@ class InteractionSessionImpl implements InteractionSession {
     const dispatchOpts = opts.as !== undefined ? { as: opts.as } : {};
     const applied: CommitRecord[] = [];
     const cleared: CommitRecord[] = [];
-    /** The history moved under the apply: nothing more is sent. Nothing landed yet → refused whole; else the rest is refused in the same words. */
+    // replace: the picture comes back — every live filter on a view the picture does not name is cleared first, kind-faithfully, and marked as making room (no link remembers it)
+    const named = new Set(saved.conditions.map((c) => c.viewId));
+    const clears = (opts.mode ?? 'replace') === 'replace' ? [...this.activeFilters].filter(([viewId]) => !named.has(viewId)) : [];
+    /** How many of the clears, and of the landable conditions, were sent. */
+    let clearsSent = 0;
+    let sent = 0;
+    /** What this apply landed, in words: a caller who runs it again knows what is already there. */
+    const landedWords = (): string => [...cleared.map((r) => `the clear of "${r.viewId}"`), ...applied.map((r) => `the condition on "${r.viewId}"`)].join(', ');
+    /** The history moved under the apply: nothing more is sent. Nothing landed yet → refused whole; else what was not sent is refused in the same words. */
     const movedUnder = (): ApplySavedResult | undefined => {
       const landed = applied.length + cleared.length > 0;
-      const moved = this.movedFrom(standsAt, landed ? 'the rest of the saved selection was not applied' : undefined);
+      const moved = this.movedFrom(standsAt, landed ? `${landedWords()} stayed landed and the rest of the saved selection was not applied` : undefined);
       if (moved === undefined) return undefined;
       if (!landed) return { ok: false, rejected: moved };
-      return { ok: true, name, correlationId, applied, cleared, refused: [...refused, ...landable.slice(sent).map((c) => ({ viewId: c.viewId, rejected: moved }))] };
+      const unsent = [...clears.slice(clearsSent).map(([viewId]) => viewId), ...landable.slice(sent).map((c) => c.viewId)];
+      return { ok: true, name, correlationId, applied, cleared, refused: [...refused, ...unsent.map((viewId) => ({ viewId, rejected: moved }))] };
     };
-    /** How many of the landable conditions were sent. */
-    let sent = 0;
-    // replace: the picture comes back — every live filter on a view the picture does not name is cleared first, kind-faithfully, and marked as making room (no link remembers it)
-    if ((opts.mode ?? 'replace') === 'replace') {
-      const named = new Set(saved.conditions.map((c) => c.viewId));
-      const making: Cause = { ...stamped, replacedBy: name };
-      for (const [viewId, clause] of [...this.activeFilters]) {
-        if (named.has(viewId)) continue;
-        const moved = movedUnder();
-        if (moved !== undefined) return moved;
-        const r = await this.dispatch({ ...clearAction(viewId, clause, making), ...this.offerFor(), correlationId }, dispatchOpts);
-        /* v8 ignore next -- clearing a live clause on a declared view is refused only when the history moved under it, which the next judge answers */
-        if (r.ok && r.commit !== undefined) { cleared.push(r.commit); standsAt = r.commit.id; }
+    const making: Cause = { ...stamped, replacedBy: name };
+    for (const [viewId, clause] of clears) {
+      const moved = movedUnder();
+      if (moved !== undefined) return moved;
+      clearsSent += 1;
+      const r = await this.dispatch({ ...clearAction(viewId, clause, making), ...this.offerFor(), correlationId }, dispatchOpts);
+      // a clear of a live clause on a declared view is refused only when the history moved while it read
+      if (!r.ok) {
+        refused.push({ viewId, rejected: r.rejection.detail });
+        continue;
       }
+      /* v8 ignore next -- a landed clear always carries its commit; the arm keeps the type honest */
+      if (r.commit !== undefined) { cleared.push(r.commit); standsAt = r.commit.id; }
     }
     for (const c of landable) {
       const moved = movedUnder();
@@ -3800,6 +3823,11 @@ class InteractionSessionImpl implements InteractionSession {
       }
       /* v8 ignore next -- a landed select/filter always carries its commit; the arm keeps the type honest */
       if (r.commit !== undefined) { applied.push(r.commit); standsAt = r.commit.id; }
+    }
+    // an apply that landed nothing did not happen: it is refused, never answered `ok`
+    if (applied.length + cleared.length === 0) {
+      /* v8 ignore next -- the pre-flight judged every other refusal, so an apply that landed nothing was moved under */
+      return { ok: false, rejected: this.movedFrom(standsAt) ?? `"${name}" cannot be applied here — ${refused.map((r) => r.rejected).join('; ')}` };
     }
     return { ok: true, name, correlationId, applied, cleared, refused };
   }
