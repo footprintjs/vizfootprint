@@ -153,7 +153,7 @@ import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPiece
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, undatedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, undatedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -653,8 +653,19 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // A TIME window, so a band (no between to window) keeps every point.
   // A DATE THIS AXIS CANNOT PLACE IS COUNTED AND SAID, never drawn as a guess: a dated point whose text names
   // no moment by the one reader of a date cell (`runPositionOf` → `epochOf`), such as `Jan 5 2020`. Counted
-  // off every point the chart was given, window or not, so the picture never loses one quietly.
-  const undated = useMemo(() => (band === undefined && kind === 'dates' ? data.filter((p) => !isNumericPoint(p) && runPositionOf(p) === null).length : 0), [data, band, kind]);
+  // off every point the chart was given, window or not, so the picture never loses one quietly. A point whose
+  // x cell is MISSING (`null` / `undefined`, handed beside its text as `cell`) is not a date it cannot read: it is
+  // counted apart, in the doors' words, "no value to draw".
+  const { undated, noValue } = useMemo(() => {
+    const counts = { undated: 0, noValue: 0 };
+    if (band !== undefined) return counts;
+    for (const p of data) {
+      if (isNumericPoint(p) || isBandPoint(p)) continue;
+      if ('cell' in p && (p.cell === null || p.cell === undefined)) counts.noValue++;
+      else if (kind === 'dates' && runPositionOf(p) === null) counts.undated++;
+    }
+    return counts;
+  }, [data, band, kind]);
   const scoped = useMemo(() => {
     if (xDomain === undefined || band !== undefined) return data;
     // A BOUND IS READ IN THE AXIS'S OWN QUANTITY — an epoch on a run of dates, the number itself on a
@@ -735,8 +746,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
   /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
-  const notesAt = (slotWidth: number) => ({ excluded, undated, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
-  const { excluded: unheld, undated: unplaced, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
+  const notesAt = (slotWidth: number) => ({ excluded, undated, noValue, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
+  const { excluded: unheld, undated: unplaced, noValue: missing, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -1273,7 +1284,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

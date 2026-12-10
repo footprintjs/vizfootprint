@@ -1175,6 +1175,16 @@ export function undatedNote(n: number): string {
   return ` — ${n} ${n === 1 ? 'value is not drawn: it' : 'values are not drawn: they'} cannot be placed as a date (an ISO 8601 date such as 2020-01-05)`;
 }
 
+/**
+ * The note a line adds for points whose x cell is MISSING (`null` or
+ * `undefined`, the doors' `isNoValue`), in the doors' words: they have no value
+ * to draw, which is not a date the chart cannot read. Empty when there are none.
+ */
+export function noValueNote(n: number): string {
+  if (!(n > 0)) return '';
+  return ` — ${n} ${n === 1 ? 'point is not drawn: it has' : 'points are not drawn: they have'} no value to draw`;
+}
+
 /** What {@link outsideNotes} is asked about one axis: its name for the sentence, the pair it was GIVEN, and the values it places. */
 export interface OutsideAsk {
   /** The channel as a reader knows it (`'x'`, `'y'`) — it is quoted in the sentence. */

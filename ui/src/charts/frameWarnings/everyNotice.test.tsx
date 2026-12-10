@@ -10,6 +10,7 @@
  * | marks a pointer cannot separate             | bar, band line                         | an entry, counted on the badge             | margin stack                  |
  * | values a logarithmic axis cannot place      | scatter, line, histogram, heatmap      | an entry, counted on the badge (was svg text before) | margin stack        |
  * | dated values that name no moment            | line                                   | an entry, counted on the badge             | margin stack                  |
+ * | points whose x cell is missing              | line                                   | an entry, counted on the badge, before the undated one | margin stack      |
  * | a zero guide refused in words               | scatter, line                          | an entry, counted on the badge (was svg text before) | margin stack        |
  * | a zero guide refused on the frame's own axis| VizFrame's merged guide                | the frame's own entry, first, naming no layer (was svg text and the frame's name) | the frame's top margin, and its name |
  * | text/time date order (date-order band)      | line, VizFrame                         | kept: its own reserved band above the plot, sized by the date-order model with its own refusal | same |
@@ -83,6 +84,13 @@ it('a plain line lists the dated values it could not place, and draws none of th
   expect(toggle(el)!.textContent).toBe('1 warning');
   expect(entries(el)).toEqual(['v — 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)']);
   expect(drawnNotes(el)).toHaveLength(0);
+  expect(el.querySelectorAll('circle.vzf-line-dot')).toHaveLength(2);
+});
+
+it('a plain line lists a missing x apart from a date it cannot read, as the doors do, missing first', () => {
+  const el = mount(lineRenderer({ warningPlacement: 'badge' }), [{ d: '2026-04-01', y: 1 }, { d: null, y: 2 }, { d: 'Apr 2 2026', y: 3 }, { d: '2026-04-03', y: 4 }], { x: 'd', y: 'y' });
+  expect(toggle(el)!.textContent).toBe('2 warnings');
+  expect(entries(el)).toEqual(['v — 1 point is not drawn: it has no value to draw', 'v — 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)']);
   expect(el.querySelectorAll('circle.vzf-line-dot')).toHaveLength(2);
 });
 

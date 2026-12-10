@@ -18,8 +18,8 @@ import { VizLine, type LinePoint } from './VizLine.js';
 import { VizHistogram } from './VizHistogram.js';
 import { dateValue } from './locate/dateValue.js';
 import { windowRefusal, windowSpan } from './window/windowSpan.js';
-import { dayOf, epochOf, undatedNote } from '../primitives/scales.js';
-import { histogramMarks, undrawnWords } from '../contract/marks/index.js';
+import { dayOf, epochOf, noValueNote, undatedNote } from '../primitives/scales.js';
+import { histogramMarks, lineMarks, undrawnWords } from '../contract/marks/index.js';
 import { lineData } from '../contract/lineData.js';
 import { dateTextOf } from '../contract/marks/walk.js';
 
@@ -158,6 +158,29 @@ describe('a column that mixes ISO cells and `Jan 5 2020`: drawn, counted, select
     expect(data.map((p) => ('date' in p ? p.date : null))).toEqual(['2020-01-05T23:00:00.000Z', '2020-01-06T01:00:00.000Z']);
     const bad = lineData({ rows: [{ day: 'Jan 5 2020', v: 1 }], encodings: { x: 'day', y: 'v' }, domain: {}, callbacks: { emit: () => {}, hover: () => {}, reencodeRequest: () => {} }, layerId: undefined } as never, undefined);
     expect(bad.data.map((p) => ('date' in p ? p.date : null))).toEqual(['Jan 5 2020']);
+  });
+
+  it('a missing x is said as missing, in the doors\' words — never counted as a date the line cannot read', () => {
+    const rows = [{ day: '2020-01-01', v: 1 }, { day: null, v: 2 }, { day: undefined, v: 3 }, { day: 'Jan 5 2020', v: 4 }, { day: '2020-01-09', v: 5 }];
+    const { data } = lineData({ rows, encodings: { x: 'day', y: 'v' }, domain: {}, callbacks: { emit: () => {}, hover: () => {}, reencodeRequest: () => {} }, layerId: undefined } as never, undefined);
+    // a missing cell becomes no text: never "null" or "undefined"
+    expect(data.map((p) => ('date' in p ? p.date : null))).toEqual(['2020-01-01', '', '', 'Jan 5 2020', '2020-01-09']);
+    const { container } = render(<VizLine data={data} width={520} />);
+    const svg = container.querySelector('svg.vzf-line')!;
+    expect(container.querySelectorAll('circle.vzf-line-dot')).toHaveLength(2);
+    expect([...container.querySelectorAll('.vzf-undated-note')].map((n) => n.textContent)).toEqual([
+      '2 points are not drawn: they have no value to draw',
+      '1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)',
+    ]);
+    expect(svg.getAttribute('aria-label')).toContain(`${noValueNote(2)}${undatedNote(1)}`);
+    // the line door says the same rows the same way
+    const door = undrawnWords(lineMarks({ rows: rows.map((r, i) => ({ ...r, id: `r${String(i)}` })), encodings: { x: 'day', y: 'v' } }).undrawn, { takes: 'date' });
+    expect(door).toBe('3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a date');
+  });
+
+  it('the words for a missing x', () => {
+    expect(noValueNote(0)).toBe('');
+    expect(noValueNote(1)).toBe(' — 1 point is not drawn: it has no value to draw');
   });
 });
 
