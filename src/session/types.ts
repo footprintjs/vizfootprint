@@ -583,7 +583,7 @@ export type ReplayResult =
        * many of these there are.
        */
       readonly tests: ReplayedTests;
-      /** How many gaps this replay filed — one per act it could not re-perform. */
+      /** How many gaps this replay filed — one per act it could not re-perform, or re-performed differently from its record (a placement by key where the record wrote by position, or counts that moved). */
       readonly filed: number;
       /** The fold at the tip the replayed log ends on — detached, like every fold this library hands out. */
       readonly overview: Overview;

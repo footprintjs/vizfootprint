@@ -79,13 +79,14 @@ describe('a formula declared on one table and run over another', () => {
   it('the record says which table the values were computed over, and which they landed on', async () => {
     const s = buildDashboard(defOf()).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
-    expect(made.commit?.value).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
-    expect(analysisActOf(made.commit?.value)).toMatchObject({ table: 'fields', landsOn: 'plots' });
+    expect(made.commit?.value).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: 0, unplaced: 0, def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
+    expect(analysisActOf(made.commit?.value)).toMatchObject({ table: 'fields', landsOn: 'plots', missing: 0, unplaced: 0 });
   });
 
-  it('the act reader keeps `landsOn` only when it names a table', () => {
-    expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn: 'plots' })).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots' });
-    for (const landsOn of ['', 3, null, ['plots']]) expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn })).toEqual({ id: 'ratio', table: 'fields' });
+  it('the act reader keeps `landsOn` only when it names a table, and its counts only beside it and only as whole numbers', () => {
+    expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: 0, unplaced: 2 })).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: 0, unplaced: 2 });
+    for (const landsOn of ['', 3, null, ['plots']]) expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn, missing: 1, unplaced: 1 })).toEqual({ id: 'ratio', table: 'fields' });
+    for (const count of [-1, 1.5, '1', null, Number.NaN]) expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: count, unplaced: count })).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots' });
   });
 
   it('a target row no computed row names gets no value, said as missing; a computed row the target lacks is not written, and is counted', async () => {
@@ -99,6 +100,8 @@ describe('a formula declared on one table and run over another', () => {
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 1], ['p2', 4], ['p3', null]]);
     expect(made.placement).toMatchObject({ rows: 3, placed: 2, missing: 1, unplaced: 1 });
+    // …and the record carries the counts beside the table, so a reader of the log sees them
+    expect(made.commit?.value).toMatchObject({ table: 'fields', landsOn: 'plots', missing: 1, unplaced: 1 });
   });
 
   it('a subset: the run read fewer rows than the target holds', async () => {
@@ -261,6 +264,167 @@ describe('property: every written value sits on the row it was computed from', (
       for (const [id, value] of landed) expect(value, `seed ${String(seed)}, row ${String(id)}`).toBe(expected.get(id) ?? null);
       const placed = landed.filter(([id]) => expected.has(id)).length;
       expect(made.placement, `seed ${String(seed)}`).toMatchObject({ rows: plots.length, placed, missing: plots.length - placed, unplaced: fields.length - placed });
+    }
+  });
+});
+
+describe('rows a caller HANDS the act are placed by identity too', () => {
+  /** A copy of rows, so nothing handed is the provider's own object. */
+  const copies = (rows: readonly DataRow[]): DataRow[] => rows.map((r) => ({ ...r }));
+
+  it('on a keyed table, another table\'s rows are joined by key — never written by position', async () => {
+    const s = buildDashboard(defOf()).createSession();
+    const made = await s.declareAnalysis('ratio', { input: copies(FIELDS), table: 'plots', cause });
+    // computed on the handed rows: p3 → 9, p1 → 4, p2 → 7/3; p1 used to get p3's value
+    expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
+    expect(made.placement).toEqual({ computedOver: 'plots', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 });
+    // the same table: the record says no table beside the one it read, as it always did
+    expect(made.commit?.value).toEqual({ id: 'ratio', table: 'plots', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
+  });
+
+  it('on a keyed table, its own rows shuffled land each value on its own row', async () => {
+    const s = buildDashboard(defOf()).createSession();
+    await s.declareAnalysis('ratio', { input: copies([PLOTS[2]!, PLOTS[0]!, PLOTS[1]!]), cause });
+    expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 2], ['p2', 10], ['p3', 1]]);
+  });
+
+  it('on a keyed table, its own rows in its order land byte-identically to a run that was handed nothing', async () => {
+    const handed = buildDashboard(defOf()).createSession();
+    const plain = buildDashboard(defOf()).createSession();
+    const a = await handed.declareAnalysis('ratio', { input: copies(PLOTS), cause });
+    const b = await plain.declareAnalysis('ratio', { cause });
+    expect(JSON.stringify(a.commit)).toBe(JSON.stringify(b.commit));
+    expect(await column(handed, 'plots', 'ratio')).toEqual(await column(plain, 'plots', 'ratio'));
+    expect(a.placement).toMatchObject({ placed: 3, missing: 0, unplaced: 0 });
+  });
+
+  it('on a keyless table, its own rows in its order land as they always did', async () => {
+    const s = buildDashboard(defOf({ plotsKey: null })).createSession();
+    const made = await s.declareAnalysis('ratio', { input: copies(PLOTS), cause });
+    expect(made.materialized).toEqual(['ratio']);
+    expect(made.placement).toBeUndefined();
+    expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 2], ['p2', 10], ['p3', 1]]);
+  });
+
+  it.each([
+    ['another table\'s rows', () => copies(FIELDS), 3],
+    ['its own rows shuffled', () => copies([PLOTS[1]!, PLOTS[0]!, PLOTS[2]!]), 3],
+    ['fewer rows than it holds', () => copies(PLOTS.slice(0, 2)), 2],
+    ['its own rows with a cell changed', () => [...copies(PLOTS.slice(0, 2)), { ...PLOTS[2]!, area: 6 }], 3],
+    ['its own rows with a cell added', () => [...copies(PLOTS.slice(0, 2)), { ...PLOTS[2]!, note: 'x' }], 3],
+  ] as const)('on a keyless table, %s are refused in words before anything lands', async (_, rows, count) => {
+    const s = buildDashboard(defOf({ plotsKey: null })).createSession();
+    const made = await s.declareAnalysis('ratio', { input: rows(), cause });
+    expect(made.commit).toBeUndefined();
+    expect(s.log.records).toHaveLength(0);
+    expect(made.gap).toMatchObject({ code: 'guard-failed', op: 'declareAnalysis', target: 'ratio' });
+    expect(made.gap?.detail).toBe(
+      `analysis "ratio" was handed ${String(count)} rows to run over and lands its columns on table "plots", so each value can be placed only on the row it was computed from — and table "plots" declares no key, and the rows handed over are not its own rows in its order, so nothing was written by position and nothing landed. Declare data.plots.key, or hand it the table's own rows in their order.`,
+    );
+  });
+
+  it('rows of the table it lands on that cannot be read leave handed rows unplaced, and nothing lands', async () => {
+    // a module that judges nothing, so the first read of `plots` is the one that places the handed rows
+    const tag = defineAnalysis<readonly DataRow[], ColumnsOutput>({
+      id: 'tag',
+      kind: 'transform',
+      produces: 'columns',
+      inputs: [],
+      build: () => flowChart<Record<string, unknown>>('tag', (scope) => scope.$setValue('tag', [1, 2, 3]), 'tag').build(),
+      toRunInput: () => ({}),
+      readOutput: () => ({ ok: true, output: { as: 'columns', table: 'plots', columns: { tag: { type: 'int' } } } }),
+    });
+    const s = buildDashboard(defOf({ plotsEngine: 'wasm' }), noSqlConnection).createSession();
+    const made = await s.declareAnalysis('tag', { def: tag, input: copies(PLOTS), cause });
+    expect(made.commit).toBeUndefined();
+    expect(made.result).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(made.gap?.detail).toContain('analysis "tag" lands its columns on table "plots", whose rows could not be read to place them');
+  });
+});
+
+describe('a replay checks the record\'s placement, and says what it cannot match', () => {
+  type LogRecord = Session['log']['records'][number];
+  /** The log of a session that ran `ratio` once, with its analysis commit's value replaced. */
+  async function logWith(table: 'plots' | 'fields', value: (v: Record<string, unknown>) => Record<string, unknown>): Promise<LogRecord[]> {
+    const s = buildDashboard(defOf()).createSession();
+    await s.declareAnalysis('ratio', { table, cause });
+    return s.log.records.map((r) => (r.viewId === 'analysis:ratio' ? { ...r, value: value(r.value as Record<string, unknown>) } : r));
+  }
+  const without = (v: Record<string, unknown>, ...names: string[]) => Object.fromEntries(Object.entries(v).filter(([k]) => !names.includes(k)));
+
+  it('a record that agrees replays with nothing filed, and with the same counts', async () => {
+    const fields: DataRow[] = [{ id: 'p9', area: 1, yield: 1 }, { id: 'p2', area: 2, yield: 8 }, { id: 'p1', area: 4, yield: 4 }];
+    const s = buildDashboard(defOf({ fields })).createSession();
+    await s.declareAnalysis('ratio', { table: 'fields', cause });
+    const fresh = buildDashboard(defOf({ fields })).createSession();
+    expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 1], ['p2', 4], ['p3', null]]);
+  });
+
+  it('a `landsOn` on an act that landed on the table it read: a gap, and nothing written', async () => {
+    const log = await logWith('plots', (v) => ({ ...v, landsOn: 'fields', missing: 0, unplaced: 0 }));
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1 });
+    const gap = fresh.gaps().find((g) => g.op === 'replay');
+    expect(gap).toMatchObject({ code: 'guard-failed', target: 'ratio' });
+    expect(gap?.detail).toBe(`commit ${log.at(-1)!.id} ran analysis "ratio" over table "plots", and its record says its values landed on table "fields"; re-running it lands them on the table it read, "plots" — the record and the replay disagree, so nothing was written for this act`);
+    await expect(column(fresh, 'plots', 'ratio')).rejects.toThrow('no column "ratio"');
+  });
+
+  it('a `landsOn` naming another table than the one the replay lands on: a gap, and nothing written', async () => {
+    const log = await logWith('fields', (v) => ({ ...v, landsOn: 'fields' }));
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1 });
+    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toContain('its record says its values landed on table "fields"; re-running it lands them on table "plots" — the record and the replay disagree');
+    await expect(column(fresh, 'plots', 'ratio')).rejects.toThrow('no column "ratio"');
+  });
+
+  it('a log saved before records named the table (no `landsOn`, run over another table) is placed by key now, and says so', async () => {
+    // the shape the act's commit had on the build before this one: `{ id, table, def }`, nothing else
+    const log = await logWith('fields', (v) => without(v, 'landsOn', 'missing', 'unplaced'));
+    expect(log.at(-1)!.value).toEqual({ id: 'ratio', table: 'fields', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 1 });
+    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
+      `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and wrote its values onto table "plots" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — 0 rows got no value and 0 computed values were not written`,
+    );
+    expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
+  });
+
+  it('counts that moved since the act are said, and the values still land', async () => {
+    const log = await logWith('fields', (v) => ({ ...v, missing: 1, unplaced: 2 }));
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 1 });
+    expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
+      `commit ${log.at(-1)!.id} ran analysis "ratio" over table "fields" and its record says that on table "plots" 1 row got no value and 2 computed values were not written; re-running it, 0 rows got no value and 0 computed values were not written — the rows it was placed on are not the ones it met`,
+    );
+    expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
+  });
+
+  it('a `landsOn` with no counts beside it has nothing to compare, and replays quietly', async () => {
+    const log = await logWith('fields', (v) => without(v, 'missing', 'unplaced'));
+    const fresh = buildDashboard(defOf()).createSession();
+    expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+  });
+});
+
+describe('an act over the table it lands on is not moved by a single tick', () => {
+  it('commits and settles at the microtask it did before per-row values were placed by identity', async () => {
+    // measured on the base build (2b773a1) with this exact fixture: committed at tick 21, settled at tick 31
+    for (const plotsKey of [undefined, null] as const) {
+      const s = buildDashboard(defOf({ plotsKey })).createSession();
+      let settled = false;
+      let committedAt = -1;
+      let tick = 0;
+      void s.declareAnalysis('ratio', { cause }).then(() => {
+        settled = true;
+      });
+      while (!settled) {
+        await Promise.resolve();
+        tick += 1;
+        if (committedAt < 0 && s.log.records.length > 0) committedAt = tick;
+      }
+      expect({ committedAt, settledAt: tick }).toEqual({ committedAt: 21, settledAt: 31 });
     }
   });
 });

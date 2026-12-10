@@ -127,3 +127,72 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
   const place = (values: readonly unknown[]): unknown[] => Array.from(from, (row) => (row < 0 ? null : (values[row] ?? null)));
   return { placement, place };
 }
+
+/** One cell the same as another: the same value, or two dates naming the same moment. */
+function sameCell(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
+}
+
+/**
+ * Are the rows an act was HANDED exactly a keyless table's own rows, in its
+ * order — the same row objects, or rows with the same cells, row by row? Only
+ * then can a value computed on handed row 3 be said to be table row 3's, for a
+ * table that has no key to say it by.
+ */
+export function sameRows(handed: readonly Row[], table: readonly Row[]): boolean {
+  if (handed.length !== table.length) return false;
+  return handed.every((row, at) => {
+    const own = table[at]!;
+    if (row === own) return true;
+    const names = Object.keys(own);
+    return Object.keys(row).length === names.length && names.every((name) => Object.hasOwn(row, name) && sameCell(cellOf(row, name), cellOf(own, name)));
+  });
+}
+
+/** The refusal for handed rows that are not a keyless table's own rows in its order. */
+export function handedRowsRefusal(analysisId: string, table: string, handed: number): string {
+  return `analysis "${analysisId}" was handed ${String(handed)} row${handed === 1 ? '' : 's'} to run over and lands its columns on table "${table}", so each value can be placed only on the row it was computed from — and table "${table}" declares no key, and the rows handed over are not its own rows in its order, so nothing was written by position and nothing landed. Declare data.${table}.key, or hand it the table's own rows in their order.`;
+}
+
+/** What a commit records of a placement (`AnalysisAct`, `./namespaces.ts`): absent on an act that landed on the table it read. */
+export interface RecordedPlacement {
+  readonly landsOn?: string;
+  readonly missing?: number;
+  readonly unplaced?: number;
+}
+
+/**
+ * Does the record's `landsOn` disagree with where a replay would land the
+ * values (`landsNow`: the table, or `undefined` for the table the act read)?
+ * The sentence when it does — the replay writes nothing for that act — or
+ * `undefined`. A record that names no table is a log written before records
+ * named one, and is said by {@link placementNote} instead.
+ */
+export function placementDisagreement(commitId: string, analysisId: string, readTable: string, recorded: RecordedPlacement | undefined, landsNow: string | undefined): string | undefined {
+  const said = recorded?.landsOn;
+  if (said === undefined || said === landsNow) return undefined;
+  const now = landsNow === undefined ? `on the table it read, "${readTable}"` : `on table "${landsNow}"`;
+  return `commit ${commitId} ran analysis "${analysisId}" over table "${readTable}", and its record says its values landed on table "${said}"; re-running it lands them ${now} — the record and the replay disagree, so nothing was written for this act`;
+}
+
+function counted(p: { readonly missing: number; readonly unplaced: number }): string {
+  return `${String(p.missing)} row${p.missing === 1 ? '' : 's'} got no value and ${String(p.unplaced)} computed value${p.unplaced === 1 ? ' was' : 's were'} not written`;
+}
+
+/**
+ * What a replay says about a placement it made over another table, when the
+ * record does not already say the same: a log written before records named the
+ * table they landed on (that act wrote by POSITION when it ran, and is placed
+ * by key now, so its values may differ), or counts that moved since the act.
+ * `undefined` when the record and the replay agree.
+ */
+export function placementNote(commitId: string, analysisId: string, recorded: RecordedPlacement | undefined, placement: RowPlacement): string | undefined {
+  const act = `commit ${commitId} ran analysis "${analysisId}" over table "${placement.computedOver}"`;
+  if (recorded?.landsOn === undefined) {
+    return `${act} and wrote its values onto table "${placement.landsOn}" by row position when it was recorded (its record names no table they landed on); they are placed by row key now, so they may differ from the recorded run — ${counted(placement)}`;
+  }
+  if (recorded.missing === undefined || recorded.unplaced === undefined) return undefined;
+  if (recorded.missing === placement.missing && recorded.unplaced === placement.unplaced) return undefined;
+  return `${act} and its record says that on table "${placement.landsOn}" ${counted({ missing: recorded.missing, unplaced: recorded.unplaced })}; re-running it, ${counted(placement)} — the rows it was placed on are not the ones it met`;
+}

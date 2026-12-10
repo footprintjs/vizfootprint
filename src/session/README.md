@@ -2748,7 +2748,7 @@ actor, under the rule that already decides which tables an agent's act may read
 await s.declareAnalysis('ratio', { table: 'fields' });   // declared on `plots`
 // each value lands on the `plots` row with the key it was computed for
 made.placement;      // { computedOver: 'fields', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 2, missing: 1, unplaced: 1 }
-made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', def: { … } }
+made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missing: 1, unplaced: 1, def: { … } }
 ```
 
 - **Joined by the keys** each table declares (or an act minted), read the way a
@@ -2763,12 +2763,28 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', def: {
   ```
   analysis "ratio" was run over table "fields" and lands its columns on table "plots", so each value can be placed only on the row it was computed from, by that row's key — and table "fields" declares no key, so nothing was written by position and nothing landed. Declare data.fields.key, or run "ratio" over "plots".
   ```
+- **Rows a caller HANDS the act (`input`) are placed by identity too.** On a
+  keyed table they are joined by its key, so its own rows in its order land
+  exactly where a run handed nothing would land them, and any other rows land
+  on the rows with their keys. On a table with no key they land only when they
+  are exactly its own rows in its order — the same row objects, or the same
+  cells row by row — and anything else is refused in words (`Declare
+  data.<table>.key, or hand it the table's own rows in their order.`).
 - **The record says so.** The act's `table` is the table it was computed over,
-  as it always was; `landsOn` is added only when the values landed elsewhere, so
-  every act that landed on its own table is the bytes it always was.
-- **A replay places them again** the same way, at the act's own position; a
-  dashboard that cannot (no key, rows it cannot read) files a gap and writes
-  nothing for that act.
+  as it always was; `landsOn` is added only when the values landed elsewhere,
+  with `missing` and `unplaced` beside it, so a reader of the log sees how the
+  rows met. Every act that landed on its own table is the bytes it always was.
+- **A run over its own table, handed nothing, is not moved by a tick.** Nothing
+  is read to place it (`placementFor` answers synchronously), so its commit lands
+  at the microtask it always did.
+- **A replay places them again and CHECKS the record.** A `landsOn` that names
+  another table than the one the replay lands on (or one on an act that landed
+  on the table it read) files a gap and writes nothing for that act. A log
+  written before records named the table — no `landsOn`, run over another
+  table — wrote by position when it ran: the replay places it by key and files a
+  gap saying so, since the values may differ from the recorded run. Counts that
+  moved since the act are said the same way. A dashboard that cannot place the
+  values at all (no key, rows it cannot read) files a gap and writes nothing.
 
 A table that is not a table here is not joined to: nothing can land there, and
 the landing door says so as it always did.
