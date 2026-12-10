@@ -5,7 +5,7 @@
  * |---|---|---|
  * | a column with no value in any row (`nonMissing: 0`) | a bar was built on it: an empty chart | never proposed, under any recommender; `notEnumerated` names it |
  * | a column with a value in 10 of 315 rows, beside full columns | a scatter and a histogram were built on it first | offered after every column that covers the rows; the reason says "only 10 of 315 rows have a value" |
- * | text whose values are nearly all different (a note per row) | a bar of it first: one bar per row, labels nobody reads | offered at the end on a category channel (one that needs a discrete column), with the count in the reason; never proposed where it would be a group (a colour, a bar's group, a bar that counts rows); a map's region keeps a unique `state` |
+ * | text whose values are nearly all different (a note per row) | a bar of it first: one bar per row, labels nobody reads | offered at the end on a category channel (one that needs a discrete column), with the count in the reason; never proposed where it would be a group (a colour, a category, a bar's group, a box plot's x); a map's region keeps a unique `state` |
  * | a number column declared a `dimension` (a cluster id) | refused by every channel that needs a discrete column | accepted there, and not called "continuous" in a reason |
  * | a column declared a `note` | proposed like any string | never proposed; `notEnumerated` names it |
  * | a host hands no counts | silent about coverage | proposed as before, with the same reasons: a fact nobody gave decided nothing |
@@ -71,14 +71,18 @@ describe('the four faults, each on a small table', () => {
     expect(histogram[0]!.reasons['x']).not.toContain('rows have a value');
   });
 
-  it('text that is nearly all different is never a bar that counts rows — the column that repeats is, and the row name is named', () => {
+  it('text that is nearly all different is not the bar\'s first category — the column that repeats is', () => {
     const columns: FitColumn[] = [
       full('remark', 'string', ROWS),
       full('tier', 'string', 3),
     ];
-    const { proposals: bars, notEnumerated } = proposeCharts({ columns, kinds: [HOST_KINDS[2]!] });
-    expect(bars.map((p) => p.channels['x'])).toEqual(['tier']);
-    expect(notEnumerated).toEqual([fill(OFFER_SENTENCES.rowName, { chart: 'bar', column: 'remark', channel: 'x', cardinality: '315', nonMissing: '315' })]);
+    const bars = proposeCharts({ columns, kinds: [HOST_KINDS[2]!] }).proposals;
+    expect(bars.map((p) => p.channels['x'])).toEqual(['tier', 'remark']);
+    expect(bars[1]!.reasons['x']).toContain('"remark" holds 315 different values in 315 cells, so nearly every value is different');
+    // on a channel that groups rows — the studio's bar binds `category` — it is never proposed, and is named
+    const counted = proposeCharts({ columns, kinds: [{ chartKind: 'bar', channels: ['category'] }] });
+    expect(counted.proposals.map((p) => p.channels['category'])).toEqual(['tier']);
+    expect(counted.notEnumerated).toEqual([fill(OFFER_SENTENCES.rowName, { chart: 'bar', column: 'remark', channel: 'category', cardinality: '315', nonMissing: '315' })]);
     // and the reported shape — twenty long notes in 315 rows — is behind on BOTH counts
     const sparseNotes: FitColumn[] = [{ name: 'remark', type: 'string', cardinality: 20, nonMissing: 20, rows: ROWS }, full('tier', 'string', 3)];
     expect(firstOf(sparseNotes, HOST_KINDS[2]!)!.channels).toEqual({ x: 'tier' });

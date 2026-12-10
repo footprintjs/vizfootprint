@@ -58,7 +58,7 @@ function withFacts(columns: readonly FitColumn[], seed: number): FitColumn[] {
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(r() * list.length)]!;
   return columns.map((column) => {
     const better = pick([undefined, 'lower', 'higher'] as const);
-    const origin = pick([undefined, 'measured', 'predicted', 'derived'] as const);
+    const origin = pick([undefined, 'measured', 'predicted', 'measured', 'predicted', 'derived'] as const);
     const group = pick([undefined, 'error', 'score']);
     return { ...column, ...(better === undefined ? {} : { better }), ...(origin === undefined ? {} : { origin }), ...(group === undefined ? {} : { group }) };
   });
@@ -67,6 +67,12 @@ function withFacts(columns: readonly FitColumn[], seed: number): FitColumn[] {
 /** The oracle's own reading clause, written from the ruling. */
 const readingClause = (column: FitColumn): string => `${column.better} values of "${column.name}" are better, as declared — that says which way to read the chart, and it did not move the column`;
 const SCATTER = new Set(['scatter', 'point']);
+
+/** The oracle's own reading of "the pair exists": among the columns that fit, one that can be drawn (a value, not a note) declares each origin. */
+const pairOn = (fits: readonly Fit[], byName: ReadonlyMap<string, FitColumn>): boolean => {
+  const drawn = fits.filter((fit) => fit.ok).map((fit) => byName.get(fit.field)!).filter((c) => c.nonMissing !== 0 && c.role !== 'note');
+  return drawn.some((c) => c.origin === 'predicted') && drawn.some((c) => c.origin === 'measured');
+};
 
 describe('each fact moves only what its ruling says', () => {
   it.each(RANKING_TABLES.map((_, i) => [i] as const))('table %i, with facts', (i) => {
@@ -80,9 +86,10 @@ describe('each fact moves only what its ruling says', () => {
         const was = new Map(before[channel]!.map((fit) => [fit.field, fit] as const));
         // membership and every refusal never move
         expect(new Set(after[channel]!.map((fit) => `${fit.field}:${fit.ok}`))).toEqual(new Set(before[channel]!.map((fit) => `${fit.field}:${fit.ok}`)));
-        const originSpeaks = SCATTER.has(chartKind) && (channel === 'x' || channel === 'y');
+        // origin moves only a scatter's x and y, and only where the pair exists among the columns that fit
+        const originSpeaks = SCATTER.has(chartKind) && (channel === 'x' || channel === 'y') && pairOn(after[channel]!, byName);
         if (!originSpeaks) {
-          // `group` never moves anything, `better` never moves anything, and `origin` moves only a scatter's x and y
+          // `group` never moves anything, `better` never moves anything, and `origin` moves only where it speaks
           expect(after[channel]!.map((fit) => fit.field)).toEqual(before[channel]!.map((fit) => fit.field));
         }
         for (const fit of after[channel]!) {
@@ -107,13 +114,24 @@ describe('each fact moves only what its ruling says', () => {
 });
 
 describe('origin, on a scatter: the observed-against-predicted plot', () => {
+  it('the drawn facts give both one-sided tables and tables with the pair, so the oracle below is not vacuous', () => {
+    const paired = RANKING_TABLES.map((plain, i) => {
+      const declared = withFacts(plain, 9000 + i);
+      return pairOn(rankWith(declared)('scatter', ['x'])['x']!, new Map(declared.map((c) => [c.name, c] as const)));
+    });
+    expect(paired.filter(Boolean).length).toBeGreaterThan(5);
+    expect(paired.filter((p) => !p).length).toBeGreaterThan(5);
+  });
+
   const ordered = (fits: readonly Fit[]): string[] => fits.filter((fit) => fit.ok).map((fit) => fit.field);
 
   it.each(RANKING_TABLES.map((_, i) => [i] as const))('table %i: a predicted column leads x, a measured one leads y, among the columns no earlier rule placed', (i) => {
     const declared = withFacts(RANKING_TABLES[i]!, 9000 + i);
+    const byName = new Map(declared.map((column) => [column.name, column] as const));
     for (const chartKind of ['scatter', 'point']) {
       const fits = rankWith(declared)(chartKind, ['x', 'y']);
       for (const [channel, origin] of [['x', 'predicted'], ['y', 'measured']] as const) {
+        if (!pairOn(fits[channel]!, byName)) continue;
         const offered = ordered(fits[channel]!);
         const column = (name: string): FitColumn => declared.find((c) => c.name === name)!;
         // the oracle: coverage first, then a demoted column at the end, then a date; what is left is ordered by origin

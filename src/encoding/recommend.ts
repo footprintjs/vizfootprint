@@ -52,12 +52,15 @@
  * counts `cardinality`, `nonMissing` and `rows`, and two of the three facts a
  * person may declare about a column's meaning:
  *
- *   - `origin` MOVES a column on one chart only, the scatter: a declared
- *     prediction is offered first for x and a declared measurement first for
- *     y — the observed-against-predicted plot (observed on y, predicted on x,
- *     as Piñeiro et al. 2008 argue and scikit-learn's `PredictionErrorDisplay`
- *     draws it). Anywhere else provenance says nothing about which channel
- *     reads a column better, so it moves nothing there.
+ *   - `origin` MOVES a column on one chart only, the scatter, and only when
+ *     the columns that fit declare BOTH a prediction and a measurement
+ *     ({@link RankContext.origins}): the prediction is offered first for x and
+ *     the measurement first for y — the observed-against-predicted plot
+ *     (observed on y, predicted on x, as Piñeiro et al. 2008 argue and
+ *     scikit-learn's `PredictionErrorDisplay` draws it). A table with only one
+ *     of the two has no pair, so nothing moves and no partner is named.
+ *     Anywhere else provenance says nothing about which channel reads a column
+ *     better, so it moves nothing there.
  *   - `better` NEVER moves a column. A direction says which way a reader
  *     should read the values, not which channel shows them better (CompassQL
  *     and Draco rank a channel by what it shows, never by what the value
@@ -158,15 +161,45 @@ export function nearlyAllDifferent(facet: Pick<ColumnFacet, 'type' | 'scale' | '
 }
 
 /**
+ * The axes that GROUP rows, by chart kind: a box plot's x draws one box per
+ * value, a summary of the rows that share it. Every other axis in the
+ * requirement tables places marks — a bar's x beside its y is one bar per
+ * named row, a labelled list a reader can still compare.
+ */
+export const GROUPING_AXES: Readonly<Record<string, readonly string[]>> = Object.freeze(Object.assign(nameRecord<readonly string[]>(), { boxplot: ['x'] }));
+
+/**
  * True when a channel GROUPS rows by value: its requirement in force is
- * `discrete` and it is a hue, a shape, a panel, a category or a bar's group —
- * a mark or a panel per distinct value, told apart by colour or place. A
- * column whose values are nearly all different gives every row its own group
- * there, which groups nothing. An axis is not one of these: a bar's x beside
- * its y is one bar per named row, a labelled list a reader can still compare.
+ * `discrete` and it is a hue, a shape, a panel, a category, a bar's group, or
+ * an axis {@link GROUPING_AXES} names for the chart kind — a mark, a box or a
+ * panel per distinct value. A column whose values are nearly all different
+ * gives every row its own group there, which groups nothing.
  */
 export function groupsRows(channel: string, context?: RankContext): boolean {
-  return context?.requirement?.scale === 'discrete' && (CHANNEL_CLASSES.category.has(channel) || channel === 'group');
+  if (context?.requirement?.scale !== 'discrete') return false;
+  return CHANNEL_CLASSES.category.has(channel) || channel === 'group' || (GROUPING_AXES[context.chartKind]?.includes(channel) ?? false);
+}
+
+/**
+ * THE ONE ANSWER for a row name on a channel: true when the channel groups
+ * rows ({@link groupsRows}) and the column's values are nearly all different
+ * ({@link nearlyAllDifferent}). The ranking's `a-row-name-groups-nothing`
+ * rule names the column with it, and the chart proposer drops the column with
+ * it — the same inputs, so the sentence and the offer cannot disagree.
+ */
+export function rowNameGroupsNothing(facet: Pick<ColumnFacet, 'type' | 'scale' | 'cardinality' | 'nonMissing'>, channel: string, context?: RankContext): boolean {
+  return groupsRows(channel, context) && nearlyAllDifferent(facet);
+}
+
+/**
+ * True when the observed-against-predicted plot can be drawn here: a scatter
+ * (`scatter`, `point`) whose fitting columns declare BOTH a prediction and a
+ * measurement ({@link RankContext.origins}). Without both there is no pair, so
+ * the origin rules neither move a column nor name a partner.
+ */
+function pairsObservedWithPredicted(context?: RankContext): boolean {
+  const origins = context?.origins ?? [];
+  return context !== undefined && SCATTER_KINDS.has(context.chartKind) && origins.includes('predicted') && origins.includes('measured');
 }
 
 /** The sentence for a column no rule named — the default branch, and it says so out loud. */
@@ -225,33 +258,37 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * the end. It reads `cardinality` and `nonMissing` and needs both, and at least
  * {@link DISTINCT_AT_LEAST} cells: ten names in ten rows may be the chart. It
  * speaks ONLY on a category channel: one whose requirement in this chart kind
- * is `scale: 'discrete'` (a bar's x and group, a heatmap's x and y, a box
- * plot's x, a line's colour, a panel). A map's region, a line's x and a
+ * is `scale: 'discrete'` and that does not group rows (a bar's x, a heatmap's
+ * x and y; a channel that groups rows is the rule above's). A map's region, a line's x and a
  * network's key need no discrete column, and one row per region, per point or
  * per node is exactly what those charts draw — so a unique `state` keeps its
  * place on a map. With no requirement handed in, the rule does not speak.
  *
  * WHY a row name has a rule of its own where a channel GROUPS rows
- * (`a-row-name-groups-nothing`, {@link groupsRows}): a hue, a shape, a panel
- * or a bar's group gives each distinct value its own colour or place, so a
- * column of nearly all different text there gives nearly every row its own —
- * one colour per row is a label, not a series. It is the same column and the
- * same band as `nearly-all-different-last`, and it speaks first only to say
- * the stronger thing: the chart proposer never proposes it there
- * (`./propose.ts`), the way CompassQL does not enumerate a nominal field past
- * its cardinality caps for colour, facet and shape. On an axis beside a
- * quantity (a bar's x and y) one bar per named row is still a chart — the
- * labelled list a ranked bar is — so there it keeps `nearly-all-different-last`.
- * The ranking never removes it: membership is the validator's, and a person
- * may still bind it.
+ * (`a-row-name-groups-nothing`, {@link rowNameGroupsNothing}): a hue, a
+ * shape, a panel, a bar's group or a box plot's x gives each distinct value
+ * its own colour, place or box, so a column of nearly all different text
+ * there gives nearly every row its own — one colour per row is a label, not a
+ * series, and one box per row summarises nothing. It is the same column and
+ * the same band as `nearly-all-different-last`, and it speaks first only to
+ * say the stronger thing: the chart proposer never proposes it there
+ * (`./propose.ts` drops it by the same predicate), the way CompassQL does not
+ * enumerate a nominal field past its cardinality caps for colour, facet and
+ * shape. On an axis that places marks (a bar's x beside its y) one bar per
+ * named row is still a chart — the labelled list a ranked bar is — so there it
+ * keeps `nearly-all-different-last` and is proposed last. The ranking never
+ * removes it: membership is the validator's, and a person may still bind it.
  *
  * WHY the two origin rules (`a-prediction-on-x`, `a-measurement-on-y`) speak
- * on a scatter only, just after the date rule: a scatter of a declared
- * prediction against a declared measurement is the observed-against-predicted
- * plot, and its convention puts the prediction on x and the observation on y
- * (Piñeiro et al. 2008; scikit-learn's `PredictionErrorDisplay`). They speak
- * before the measure rule so a measured measure is offered for y ahead of a
- * predicted one. On any other chart provenance says nothing about which
+ * on a scatter only, just after the date rule, and only when the pair exists:
+ * a scatter of a declared prediction against a declared measurement is the
+ * observed-against-predicted plot, and its convention puts the prediction on x
+ * and the observation on y (Piñeiro et al. 2008; scikit-learn's
+ * `PredictionErrorDisplay`). A rule about a pair reads the columns that fit
+ * ({@link RankContext.origins}) before it moves one toward a partner or names
+ * it: with only a measurement, or only a prediction, the sentence would claim
+ * a column the table lacks. They speak before the measure rule so a measured
+ * measure is offered for y ahead of a predicted one. On any other chart provenance says nothing about which
  * channel reads a column better, so no rule reads it there.
  *
  * WHY `an-order-on-an-axis` skips a declared dimension: a number a person
@@ -274,7 +311,7 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
   },
   {
     id: 'a-row-name-groups-nothing',
-    when: (facet, channel, context) => groupsRows(channel, context) && nearlyAllDifferent(facet),
+    when: (facet, channel, context) => rowNameGroupsNothing(facet, channel, context),
     place: 'end',
     because: '"{column}" holds {cardinality} different values in {nonMissing} cells, so nearly every row would be a {channel} of its own and the {channel} would group nothing — no chart is proposed with it on {channel}; a label or a tooltip may carry it, and here it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
   },
@@ -300,14 +337,14 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
   {
     id: 'a-prediction-on-x',
     channels: ['x'],
-    when: (facet, _channel, context) => SCATTER_KINDS.has(context?.chartKind ?? '') && facet.origin === 'predicted',
+    when: (facet, _channel, context) => facet.origin === 'predicted' && pairsObservedWithPredicted(context),
     place: 'first',
     because: '"{column}" is declared {origin}, and a scatter puts what was predicted on x so what was measured is read against it on y — the observed-against-predicted plot',
   },
   {
     id: 'a-measurement-on-y',
     channels: ['y'],
-    when: (facet, _channel, context) => SCATTER_KINDS.has(context?.chartKind ?? '') && facet.origin === 'measured',
+    when: (facet, _channel, context) => facet.origin === 'measured' && pairsObservedWithPredicted(context),
     place: 'first',
     because: '"{column}" is declared {origin}, and a scatter puts what was measured on y, read against what was predicted on x — the observed-against-predicted plot',
   },

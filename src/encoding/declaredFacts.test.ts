@@ -4,14 +4,15 @@
  *
  * | fact | what it moves | what it says |
  * |---|---|---|
- * | `origin` | on a scatter only: a prediction first for x, a measurement first for y | "… the observed-against-predicted plot" |
+ * | `origin` | on a scatter only, and only when the columns that fit declare both: a prediction first for x, a measurement first for y | "… the observed-against-predicted plot" |
  * | `better` | nothing, anywhere | every reason for the column ends "lower values of … are better, as declared — … it did not move the column" |
  * | `group` | nothing | nothing: it names a column's family, not a column whose values repeat |
  * | none of them | nothing | the main line's words (`rankingParity.test.ts`) |
  *
  * And a text column whose values are nearly all different (a row name) is
- * never proposed on a channel that groups rows, nor on a chart that counts
- * rows per value; it is still proposed, last, on an axis beside a quantity.
+ * never proposed on a channel that groups rows (a colour, a category, a
+ * bar's group, a box plot's x); it is still proposed, last, on an axis that
+ * places marks (a bar's x beside its y).
  */
 import { describe, expect, it } from 'vitest';
 import { fill } from './sentences.js';
@@ -53,6 +54,28 @@ describe('origin: the observed-against-predicted plot, on a scatter only', () =>
     // a derived value moves nothing even on a scatter
     const derived = [num('a'), num('ratio', { origin: 'derived' })];
     expect(ranked(derived, 'scatter', 'x').map((fit) => fit.field)).toEqual(['a', 'ratio']);
+  });
+
+  it('a one-sided table ranks as with no facts and names no partner: only measured, only predicted', () => {
+    const strip = (cols: readonly FitColumn[]) => cols.map(({ origin: _origin, ...rest }) => rest);
+    const onlyMeasured = [num('weight', { origin: 'measured' }), num('age'), num('height', { origin: 'measured' })];
+    const onlyPredicted = [num('fit', { origin: 'predicted' }), num('age')];
+    for (const cols of [onlyMeasured, onlyPredicted]) {
+      expect(proposeCharts({ columns: cols, kinds: [SCATTER] })).toEqual(proposeCharts({ columns: strip(cols), kinds: [SCATTER] }));
+      for (const channel of ['x', 'y']) {
+        expect(ranked(cols, 'scatter', channel)).toEqual(ranked(strip(cols), 'scatter', channel));
+        for (const fit of ranked(cols, 'scatter', channel)) expect(fit.reason).not.toMatch(/predicted|measured/);
+      }
+    }
+  });
+
+  it('a partner that cannot be drawn there is no partner: empty, a note, or one the channel refuses', () => {
+    const observed = num('observed', { origin: 'measured' });
+    for (const partner of [num('fitted', { origin: 'predicted', nonMissing: 0 }), num('fitted', { origin: 'predicted', role: 'note' }), { name: 'fitted', type: 'string' as const, origin: 'predicted' as const }]) {
+      const columns: FitColumn[] = [num('dose'), observed, partner];
+      const plain = columns.map(({ origin: _origin, ...rest }) => rest);
+      expect(ranked(columns, 'scatter', 'y')).toEqual(ranked(plain, 'scatter', 'y'));
+    }
   });
 
   it('with no chart kind handed in, the origin rules do not speak', () => {
@@ -124,7 +147,9 @@ describe('a row name never groups', () => {
   const text = (name: string, cardinality: number, nonMissing: number, extra: Partial<FitColumn> = {}): FitColumn => ({ name, type: 'string', cardinality, nonMissing, rows: nonMissing, ...extra });
   const LINE: ProposalKind = { chartKind: 'line', channels: ['x', 'y', 'color'] };
   const GROUPED_BAR: ProposalKind = { chartKind: 'bar', channels: ['x', 'y', 'group'] };
-  const COUNT_BAR: ProposalKind = { chartKind: 'bar', channels: ['x'] };
+  /** The studio's bar: it binds one category and counts rows. */
+  const COUNT_BAR: ProposalKind = { chartKind: 'bar', channels: ['category'] };
+  const BOX: ProposalKind = { chartKind: 'boxplot', channels: ['x', 'y'] };
   const offeredOn = (kind: ProposalKind, channel: string, columns: readonly FitColumn[]): string[] =>
     proposeCharts({ columns, kinds: [kind], limit: 64 }).proposals.map((p) => p.channels[channel]!);
 
@@ -147,10 +172,13 @@ describe('a row name never groups', () => {
   ] as const)('%i different values in %i cells', (cardinality, cells) => {
     const columns = [{ name: 't', type: 'date' as const }, num('v', { nonMissing: cells, rows: cells }), text('name', cardinality, cells), text('kind', 3, cells)];
     const groups = !isRowName(cardinality, cells);
-    // a colour, a bar's group, a bar that counts rows: offered only below the line
+    // a colour, a bar's group, a category, a box plot's x: offered only below the line
     expect(offeredOn(LINE, 'color', columns).includes('name')).toBe(groups);
     expect(offeredOn(GROUPED_BAR, 'group', columns).includes('name')).toBe(groups);
-    expect(offeredOn(COUNT_BAR, 'x', columns).includes('name')).toBe(groups);
+    expect(offeredOn(COUNT_BAR, 'category', columns).includes('name')).toBe(groups);
+    expect(offeredOn(BOX, 'x', columns).includes('name')).toBe(groups);
+    const box = ranked(columns, 'boxplot', 'x').find((fit) => fit.field === 'name')!;
+    expect(box.reason!.includes('so nearly every row would be a x of its own and the x would group nothing')).toBe(!groups);
     // an axis beside a quantity keeps it, last where it is a row name
     const barX = offeredOn({ chartKind: 'bar', channels: ['x', 'y'] }, 'x', columns);
     expect(barX.includes('name')).toBe(true);
@@ -173,11 +201,22 @@ describe('a row name never groups', () => {
     expect(offeredOn({ chartKind: 'network', channels: ['key'] }, 'key', columns)).toContain('gene');
   });
 
-  it('a heatmap of only two category channels counts rows, so a row name is not proposed there', () => {
-    const columns = [text('gene', 30, 30), text('sample', 4, 30), text('tissue', 3, 30)];
-    const { proposals, notEnumerated } = proposeCharts({ columns, kinds: [{ chartKind: 'heatmap', channels: ['x', 'y'] }], limit: 64 });
-    expect(proposals.flatMap((p) => Object.values(p.channels))).not.toContain('gene');
-    expect(notEnumerated).toContain(fill(OFFER_SENTENCES.rowName, { chart: 'heatmap', column: 'gene', channel: 'x', cardinality: '30', nonMissing: '30' }));
+  it('one rule, one answer: wherever the ranking names a row name with its "never proposed" rule, the proposer drops it, and nowhere else', () => {
+    const columns = [text('name', 30, 30), text('kind', 3, 30), num('v', { nonMissing: 30, rows: 30 })];
+    const kinds: ProposalKind[] = [LINE, GROUPED_BAR, COUNT_BAR, BOX, { chartKind: 'bar', channels: ['x', 'y'] }, { chartKind: 'heatmap', channels: ['x', 'y'] }, { chartKind: 'heatmap', channels: ['x', 'y', 'color'] }, { chartKind: 'scatter', channels: ['x', 'y', 'shape', 'facet'] }];
+    for (const kind of kinds) {
+      const { notEnumerated } = proposeCharts({ columns, kinds: [kind], limit: 64 });
+      const fits = whatFits({ columns, chartKind: kind.chartKind, channels: kind.channels, ports: { recommender: policyRecommender() } });
+      for (const channel of kind.channels) {
+        const fit = fits[channel]!.find((f) => f.field === 'name');
+        if (fit === undefined || !fit.ok) continue;
+        const named = fit.reason!.includes('no chart is proposed with it on');
+        const dropped = notEnumerated.includes(fill(OFFER_SENTENCES.rowName, { chart: kind.chartKind, column: 'name', channel, cardinality: '30', nonMissing: '30' }));
+        expect([kind.chartKind, channel, named]).toEqual([kind.chartKind, channel, dropped]);
+      }
+    }
+    // a heatmap a caller binds with two categories and no value colour keeps a row name, last: its axes place cells
+    expect(offeredOn({ chartKind: 'heatmap', channels: ['x', 'y'] }, 'x', columns)).toContain('name');
   });
 
   it('a count nobody gave or a type nobody gave makes no row name; a declared discrete text can be one', () => {
@@ -190,7 +229,7 @@ describe('a row name never groups', () => {
       text('kind', 3, 30),
     ];
     const named = proposeCharts({ columns, kinds: [COUNT_BAR] }).notEnumerated.filter((sentence) => sentence.includes('would be a group of its own'));
-    expect(named).toEqual([fill(OFFER_SENTENCES.rowName, { chart: 'bar', column: 'declared', channel: 'x', cardinality: '30', nonMissing: '30' })]);
+    expect(named).toEqual([fill(OFFER_SENTENCES.rowName, { chart: 'bar', column: 'declared', channel: 'category', cardinality: '30', nonMissing: '30' })]);
   });
 
   it('a row name refused on the channel, or never proposed at all, is not named twice', () => {
@@ -198,7 +237,7 @@ describe('a row name never groups', () => {
     const { notEnumerated } = proposeCharts({
       columns,
       kinds: [COUNT_BAR],
-      rules: { rules: [{ rule: 'never-on', column: 'name', channels: ['x'] }] },
+      rules: { rules: [{ rule: 'never-on', column: 'name', channels: ['category'] }] },
     });
     expect(notEnumerated).toEqual([fill(OFFER_SENTENCES.note, { column: 'remark' })]);
   });
