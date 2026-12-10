@@ -5714,6 +5714,11 @@ class InteractionSessionImpl implements InteractionSession {
     this.localDeclaredBy.set(id, null);
   }
 
+  /** Is the declaration in force under `id` one an act brought and has not landed (no commit, and not the host's own)? */
+  private declaredByUnlandedAct(id: string): boolean {
+    return this.localDeclaredBy.get(id) === null && this.broughtBy.get(id)?.module === this.localAnalyses.get(id);
+  }
+
   analysisDeclaredBy(id: string): AnalysisDeclarer | undefined {
     if (this.localAnalyses.has(id)) {
       const commitId = this.localDeclaredBy.get(id);
@@ -6136,6 +6141,9 @@ class InteractionSessionImpl implements InteractionSession {
         return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false };
       },
       confirm: (commitId) => {
+        // the same record a person's act brought and has not landed: this commit is the first LANDED act that
+        // declares it, so it is who declared it — what a replay, which never sees the unlanded act, reads back
+        if (landing === 'same' && this.declaredByUnlandedAct(id)) this.localDeclaredBy.set(id, commitId);
         if (landing !== 'new') return;
         this.localAnalyses.set(id, module!);
         this.localDeclaredBy.set(id, commitId);

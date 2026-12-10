@@ -2393,7 +2393,12 @@ is still running (`ended: false`), or it ended without landing (`ended: true`).
 Such a declaration is in force from the moment its act begins and stays in
 force however the act ends, as it always has; no commit stands behind it, so a
 replay of the log does not bring it back, and the name rule's sentences name
-that act, never the host.
+that act, never the host. A landed act comes ahead of an unlanded one: when an
+agent's act lands the very record such an act brought (the same record, so
+the agent's commit runs it again rather than declaring anew), that commit is
+the first landed act that declares it, and `analysisDeclaredBy` answers
+`{ by: 'act', commitId, actor: 'agent' }` — what a replay, which never sees
+the unlanded act, reads back. The registration itself is untouched.
 
 **A declaration is copied where it is admitted.** `registerAnalysisSlot`
 judges a builtin record, copies it with `structuredClone` and freezes the copy
@@ -2407,8 +2412,10 @@ act, no commit and no declarer, live or after a replay.
 brings is registered at once, before the act runs, where every other act can
 see it, and stays registered however the act ends — refused, thrown or
 aborted. Nothing holds an id or a name for it, and nothing refuses, delays or
-changes it: two overlapping runs of one analysis both land, two analyses
-landing one column at once both land, and the host's `registerAnalysis` may
+changes it by name: two overlapping runs of one analysis, or two analyses
+landing one column at once, are judged only by the position each read (the
+first to commit lands; the other is refused as moved, as every act is — see
+"An act is bound to the position it read"), and the host's `registerAnalysis` may
 register any id at any time. What the session adds is bookkeeping only: who
 declared what is in force (the act's commit, once it lands, if its
 declaration is still the one in force), and two fields on its commit, absent

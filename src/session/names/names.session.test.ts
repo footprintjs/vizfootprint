@@ -587,7 +587,7 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
   });
 
-  it('a person brings the very record an agent\'s act brings, while it runs: the agent\'s commit lands as that declaration run again, and the person\'s, read at the same position, is refused as moved', async () => {
+  it('a person brings the very record an agent\'s act brings, while it runs: the agent\'s commit lands and declares it, live as on replay, and the person\'s, read at the same position, is refused as moved', async () => {
     const { s, hold } = gatedColumns();
     const open = hold();
     const agent = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
@@ -597,8 +597,11 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect(a.commit).toBeDefined();
     expect(p.commit).toBeUndefined();
     expect(p.gap).toMatchObject({ code: 'stale-offer', op: 'declareAnalysis' });
-    // the agent's act did not declare the record the person's act had already brought into force
-    expect(s.analysisDeclaredBy('mine')).not.toEqual({ by: 'act', actor: 'agent', commitId: a.commit!.id });
+    // the agent's commit is the first LANDED act that declares the record, so it is who declared it — live as on replay
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: a.commit!.id });
+    const replayed = await replayOf(s, DEF);
+    expect(replayed.analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
+    expect(replayed.log.records.map((r) => [r.id, r.value])).toEqual(s.log.records.map((r) => [r.id, r.value]));
   });
 
   it('an agent\'s run of a declaration that was declared again while it ran is refused: its commit would carry a record no longer in force', async () => {
