@@ -38,7 +38,7 @@ import { buildDashboard } from 'vizfootprint/def';
 import { VizBar, VizScatter, createDashboardHover, createSessionView, hoverPortOn, savedRowsWhen, sessionSource, useDashboardHover, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import { toStory, type StoryPost } from 'vizfootprint-ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
-import { READING } from './cite.js';
+import { ROWS_BEING_READ as READING } from 'vizfootprint-ui';
 import { StoryStage } from './StoryStage.js';
 
 polyfillPointerEvent();
@@ -275,19 +275,19 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect(seeks).toEqual([s.picked]);
   });
 
-  it('a ref the story dropped is words with the sentence why — no control, and it lights nothing', async () => {
+  it('a ref the story dropped is a broken link: its words with the sentence why drawn beside them — no control, and it lights nothing', async () => {
     const { hover } = await staged({
       post: (s) => ({ ...s.post, sections: s.post.sections.map((section, i) => (i === 0 ? { ...section, refs: section.refs!.slice(0, 1), dropped: [{ slot: 'caption', span: span('North was picked'), commit: 'gone', label: 'North', reason: 'not-held' }] } : section)) }),
     });
     const dropped = phrases()[1]!;
-    expect(dropped.outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-commit="gone" title="cited and not shown — this session no longer holds &quot;North&quot; (gone)"><span>North was picked</span></span>');
+    expect(dropped.outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="broken" data-ref-commit="gone"><span>North was picked</span><span class="vzf-phrase-status"> (cited and not shown — this session no longer holds "North" (gone))</span></span>');
     fireEvent.pointerEnter(dropped);
     expect(hover.get()).toBeNull();
   });
 
   it('no linking: "east" is words, named in its tooltip; rows the session refused: words, the tooltip adding why', async () => {
     await staged({ linked: false });
-    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
+    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="words" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
     cleanup();
     const refusing: SavedRowsSource = { savedRows: async (savedId) => ({ ok: false, savedId, reason: 'not-held', rejected: 'no saved selection "east" is held' }) };
     await staged({ source: refusing });
@@ -332,8 +332,8 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
       await settle();
     };
     await firstBeat();
-    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
-    expect(document.querySelector('.vzf-story-cite-nowhere')!.outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
+    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="words" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
+    expect(document.querySelector('.vzf-story-cite-nowhere')!.outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" data-vzf-link="words" data-ref-saved="p1" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
     expect(document.querySelectorAll('[aria-disabled]')).toHaveLength(0);
   });
 

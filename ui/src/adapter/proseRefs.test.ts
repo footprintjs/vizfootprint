@@ -3,7 +3,8 @@
  * cursor is carried as served; a stored record never brings one.
  */
 import { describe, it, expect } from 'vitest';
-import { mapClaimCheck, mapProseRefs, mapServedRefs } from './proseRefs.js';
+import type { ProseRefView } from './types.js';
+import { citedNamesOf, mapClaimCheck, mapProseRefs, mapServedRefs, nameCitedTargets } from './proseRefs.js';
 
 const REF = { span: [0, 5], commit: 's2', label: 'eight' };
 
@@ -55,5 +56,21 @@ describe('mapProseRefs (a stored record)', () => {
   it('never carries a check: a check is derived at a read and never stored, so one in a hand-written log is not the session’s', () => {
     expect(mapProseRefs([{ ...REF, check: { status: 'holds', recorded: 8, at: 's2' } }])).toEqual([REF]);
     expect(mapProseRefs([{ ...REF, claim: { measure: 'rows', value: 8 } }]), 'nor the claim: the story bridge reads none yet').toEqual([REF]);
+  });
+});
+
+describe('nameCitedTargets (a join of one read\'s own lists)', () => {
+  const names = citedNamesOf([{ id: 'b1', label: 'Opening' }, { label: 'no id, an older wire' }], [{ id: 'p1', name: 'coastal' }]);
+  it('names a held bookmark and saved selection; leaves a commit, a target let go and a slot with no refs as they were', () => {
+    const slots: { readonly refs?: readonly ProseRefView[] }[] = [{ refs: [{ span: [0, 1], bookmark: 'b1' }, { span: [0, 1], saved: 'p1' }, { span: [0, 1], saved: 'p9' }, { span: [0, 1], commit: 's1' }] }, {}];
+    const named = nameCitedTargets(slots, names);
+    expect(named[0]!.refs!.map((r) => r.named)).toEqual(['Opening', 'coastal', undefined, undefined]);
+    expect(named[0]!.refs![2]).toBe(slots[0]!.refs![2]); // nothing to join: the ref as served
+    expect(named[1]).toBe(slots[1]);
+    expect([...names.bookmarks.keys()]).toEqual(['b1']); // a bookmark with no id names nothing
+  });
+  it('a read that holds no names hands the slots back untouched', () => {
+    const slots = [{ refs: [{ span: [0, 1] as const, bookmark: 'b1' }] }];
+    expect(nameCitedTargets(slots, citedNamesOf([], []))).toBe(slots);
   });
 });

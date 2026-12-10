@@ -36,7 +36,7 @@ interface StoryFigure {
 | `sessionAsStoryFigure.ts` | a session as a `StoryFigure` — the stage's clock (replay, jump, citation moves). No React, no StoryDeck |
 | `StoryStage.tsx` | the join: StoryDeck's lens + that figure + the charts and the strip, drawn once into the figure's element (a portal, so they keep the host's context) |
 | `StoryWords.tsx` | a beat's words in the flow, drawn by the stage when they cite anything: each cited phrase the control its ref is |
-| `cite.tsx` | a citation's controls — the strip's numbered citation (`StoryCite`), the saved selection's toggle (`savedToggle`, the props of the same `<button>` a seek is, so a kind change at one place keeps the element and its focus) and the words they say |
+| `cite.tsx` | the strip's numbered citation (`StoryCite`) and the words a citation says; both it and the beat's words draw through the library's one citation element (`vizfootprint-ui` · `CitedLink`, the same one a note's phrase is), so a kind change at one place keeps the element and its focus |
 | `StoryPage.tsx` | the one-file page: the stage and the cockpit over one session, with a door between |
 
 ```ts
@@ -141,7 +141,9 @@ Each cited phrase is the control its ref is, the same as in the strip (`cite.tsx
 - a phrase citing a **commit or a bookmark** the story landed is a click-to-seek button
   (`data-vzf-seek`): it moves the stage to that moment and takes the narrative with it, and it lights
   nothing — a moment is not a set of rows;
-- a phrase whose ref the story **dropped** stays words, its tooltip the `storyDroppedNote` sentence.
+- a phrase whose ref the story **dropped** is a broken link: the author's words with the `storyDroppedNote` sentence drawn beside them (`data-vzf-link="broken"`), never a control.
+
+Every one of them is the library's one citation element (`CitedLink`, `ui/src/linkedPhrases/README.md`, "One element for every cited phrase"), the same element and attributes a note's phrase has; `linkedWords.places.test.tsx` drives each ref kind through each place and each interaction against an oracle written from these laws.
 
 The words are one text, so one hover voice, apart from the strip's. `**bold**` and `` `code` `` keep
 their marks, cut as `ProseText` cuts them (`marksBetween`). The words are drawn into an element the

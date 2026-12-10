@@ -39,10 +39,15 @@ export interface StoryDroppedLike {
   readonly label?: string;
 }
 
-/** How a dropped citation is NAMED: the words the writer typed and the id together, the way the describe door refuses a dead ref. */
+/**
+ * How a dropped citation is NAMED: the words the writer typed and the id together, the way the describe door refuses
+ * a dead ref. With no words, a bookmark or a saved selection is named by its kind beside its id — never the bare
+ * internal id, which reads like a name and is not one; a commit's id is its public name.
+ */
 function citedAs(row: StoryDroppedLike): string {
   const id = row.commit ?? row.bookmark ?? row.saved ?? '';
-  return row.label !== undefined && row.label.length > 0 ? `"${row.label}" (${id})` : id;
+  if (row.label !== undefined && row.label.length > 0) return `"${row.label}" (${id})`;
+  return row.commit === undefined && row.bookmark !== undefined ? `bookmark ${id}` : row.commit === undefined && row.saved !== undefined ? `saved selection ${id}` : id;
 }
 
 /** Which rows carry this reason, named. */

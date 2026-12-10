@@ -38,7 +38,7 @@ import type { JSX, ReactNode } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
 import { citedWords, phraseCheck } from './phraseCheck.js';
 import type { PointingHandlers } from './pointedRef.js';
-import { bothHandlers } from '../linkedPhrases/useLinkedPhrases.js';
+import { CitedLink } from '../linkedPhrases/CitedLink.js';
 import type { LinkedPhrase } from '../linkedPhrases/useLinkedPhrases.js';
 
 export interface PhraseLinkProps {
@@ -52,9 +52,10 @@ export interface PhraseLinkProps {
   readonly cursor?: string | null;
   /** Words for a commit (e.g. its label and intent), shown as the control's tooltip. */
   readonly describeCommit?: (commitId: string) => string | undefined;
-  readonly onSeek?: (commitId: string) => void;
-  readonly onBookmark?: (bookmarkId: string) => void;
-  readonly onSaved?: (savedId: string) => void;
+  /** The press, by the ref's target: a commit seeks, a bookmark goes to its moment, a saved selection applies. What it answers is the text's to read (`ProseText`). */
+  readonly onSeek?: (commitId: string) => unknown;
+  readonly onBookmark?: (bookmarkId: string) => unknown;
+  readonly onSaved?: (savedId: string) => unknown;
   /** The handlers of the text that keeps the pointing (`usePointedRef`, `./pointedRef.ts`). Never an act and never a seek. */
   readonly pointing?: PointingHandlers;
   /** The phrase linked to the charts (`../linkedPhrases` · `useLinkedPhrases`): its hover voice, its look and its words. Absent = not linked. */
@@ -63,14 +64,13 @@ export interface PhraseLinkProps {
 
 export function PhraseLink({ cited, children, words, cursor, describeCommit, onSeek, onBookmark, onSaved, pointing, linked }: PhraseLinkProps): JSX.Element {
   const look = phraseCheck(cited, words ?? (typeof children === 'string' ? children : undefined));
-  const sentence = look.sentence !== undefined ? <span className={look.echo ? 'vzf-phrase-status vzf-sr-only' : 'vzf-phrase-status'}> ({look.sentence})</span> : null;
-  const targets = { 'data-ref-commit': cited.commit, 'data-ref-bookmark': cited.bookmark, 'data-ref-saved': cited.saved, 'data-check': look.tone };
+  const ref = { commit: cited.commit, bookmark: cited.bookmark, saved: cited.saved };
   if (!look.linked) {
+    // the record says the target is not held, or not on the words' path: a broken link, its sentence beside it
     return (
-      <span className="vzf-phrase vzf-phrase-plain" {...targets}>
+      <CitedLink link={{ kind: 'broken', ref, className: 'vzf-phrase vzf-phrase-plain', check: look.tone }} sentence={look.sentence}>
         {children}
-        {sentence}
-      </span>
+      </CitedLink>
     );
   }
   // the tooltip names what a click reaches: a commit with its label (or the host's words for it), a bookmark or a saved selection by the name it carried
@@ -82,21 +82,10 @@ export function PhraseLink({ cited, children, words, cursor, describeCommit, onS
     else if (cited.saved !== undefined) onSaved?.(cited.saved);
     else if (cited.bookmark !== undefined) onBookmark?.(cited.bookmark);
   };
+  const kind = cited.commit !== undefined || cited.bookmark !== undefined ? 'seek' : 'apply';
   return (
-    <button
-      type="button"
-      className={`vzf-phrase vzf-phrase-${look.tone}${here ? ' vzf-phrase-here' : ''}`}
-      {...targets}
-      data-vzf-seek={cited.commit !== undefined || cited.bookmark !== undefined ? '' : undefined}
-      aria-current={here ? 'true' : undefined}
-      title={title}
-      onClick={go}
-      {...bothHandlers(pointing, linked?.handlers)}
-      data-hovered={linked?.['data-hovered']}
-      aria-description={linked?.['aria-description']}
-    >
+    <CitedLink link={{ kind, ref, className: `vzf-phrase vzf-phrase-${look.tone}${here ? ' vzf-phrase-here' : ''}`, check: look.tone, title, here, onPress: go, pointing, linked }} sentence={look.sentence} quiet={look.echo === true}>
       {children}
-      {sentence}
-    </button>
+    </CitedLink>
   );
 }

@@ -2,8 +2,10 @@
  * A CITATION ON THE STAGE — the strip's numbered citation (`StoryCite`) and the
  * controls both it and the beat's words (`./StoryWords.tsx`) draw a ref as.
  *
- * Every ref a section carries is one of three things, and is drawn the same way
- * wherever the stage draws it:
+ * Every ref a section carries is one of these, drawn by the library's one
+ * citation element (`vizfootprint-ui` · `CitedLink`, which owns the element, its
+ * attributes and its press — the same one a note's phrase is), wherever the
+ * stage draws it:
  *  - LANDED on the spine (a commit, a bookmark): a click-to-seek button, marked
  *    `data-vzf-seek` (it only navigates; it never acts). It lights nothing: a
  *    commit is a moment and a bookmark names one, neither is a set of rows.
@@ -14,8 +16,10 @@
  *    It sends nobody anywhere: a picture stands at no moment.
  *  - Anything else — a saved selection not linked, or one whose rows the session
  *    refused — is no control at all: its words, with a tooltip saying why.
+ *  - A ref the story DROPPED is a broken link: its words with the sentence
+ *    beside them (`./StoryWords.tsx`); the strip says it once, as a line.
  */
-import type { ComponentPropsWithoutRef } from 'react';
+import { CitedLink } from 'vizfootprint-ui';
 import type { LinkedPhrase, PhrasePin } from 'vizfootprint-ui';
 import { refName } from 'vizfootprint-ui/story';
 import type { StoryRef, StoryRefAt } from 'vizfootprint-ui/story';
@@ -37,58 +41,6 @@ export type Pressable = LinkedPhrase & { readonly pin: PhrasePin };
 
 /** Whether the linked phrase lights rows — only then is it a button: a press on one that lights nothing would do nothing. */
 export const pressable = (linked: LinkedPhrase | undefined): linked is Pressable => linked?.pin !== undefined;
-
-interface SavedToggleParts {
-  readonly className: string;
-  /** The tooltip — what the citation is and what a press does. */
-  readonly title: string;
-  /** Its `aria-description`, which reads the tooltip first, so the title is never hidden by it. */
-  readonly described: string;
-  readonly linked: Pressable;
-  /** The saved selection's id, as `data-ref-saved` — where the citation is a phrase among words, as a note's is. */
-  readonly saved?: string;
-}
-
-/** What a `<button>` wears as a saved selection's toggle. */
-export type SavedToggleProps = ComponentPropsWithoutRef<'button'> & {
-  readonly 'data-ref-saved'?: string;
-  readonly 'data-hovered'?: 'all' | 'some';
-  readonly 'aria-description': string;
-};
-
-/** What a citation whose rows are being read again says: it stays the same button, disabled, lighting nothing. */
-export const READING = 'its rows are being read for this moment: it lights nothing and a press does nothing until they are';
-
-/**
- * A linked saved selection: the toggle button that lights its rows while
- * pointed at or focused, and pins them when pressed. While its rows are read
- * again (the cursor moved) it is the SAME button, `aria-disabled` and saying
- * so — focus stays on it, and a pin on it stays its own (`aria-pressed`).
- *
- * It is the PROPS of a `<button>`, never a component of its own: a host draws
- * `<button {...savedToggle(…)}>` in the same place it draws a seek's
- * `<button>`, so when the citation at one place changes kind (the strip at the
- * next beat: a saved selection where a commit was), React keeps the element
- * and the focus on it. A component there would be another element type, so
- * React would remount it and focus would drop to the page.
- */
-export function savedToggle({ className, title, described, linked, saved }: SavedToggleParts): SavedToggleProps {
-  const { pin } = linked;
-  const reading = linked.reading === true;
-  return {
-    type: 'button',
-    className,
-    'data-ref-saved': saved,
-    title: reading ? `${title}; ${READING}` : title,
-    ...linked.handlers,
-    onClick: pin.onClick,
-    onKeyDown: pin.onKeyDown,
-    'aria-pressed': pin['aria-pressed'],
-    'aria-disabled': reading ? true : undefined,
-    'data-hovered': linked['data-hovered'],
-    'aria-description': reading ? `${described}; ${READING}` : described,
-  };
-}
 
 interface StoryCiteProps {
   readonly n: number;
@@ -115,38 +67,21 @@ interface StoryCiteProps {
 export function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.Element {
   const named = refName(cite);
   const at = cite.at;
+  const ref = { commit: cite.commit, bookmark: cite.bookmark, saved: cite.saved };
+  const words = (
+    <>
+      <span className="vzf-story-cite-n">{n}</span>
+      {named}
+    </>
+  );
   if (at === undefined) {
     if (pressable(linked)) {
-      return (
-        <button {...savedToggle({ className: 'vzf-story-cite vzf-story-cite-nowhere', title: TOGGLE_TITLE, described: [TOGGLE_TITLE, linked['aria-description']].filter((w) => w !== undefined).join('; '), linked })}>
-          <span className="vzf-story-cite-n">{n}</span>
-          {named}
-        </button>
-      );
+      return <CitedLink link={{ kind: 'pin', ref, className: 'vzf-story-cite vzf-story-cite-nowhere', title: TOGGLE_TITLE, description: [TOGGLE_TITLE, linked['aria-description']].filter((w) => w !== undefined).join('; '), linked }}>{words}</CitedLink>;
     }
     // a citation whose rows could not be read lights nothing, so a press would do nothing: no button — its tooltip says why
     const refused = linked?.['aria-description'];
-    return (
-      <span className="vzf-story-cite vzf-story-cite-nowhere" title={refused === undefined ? NOWHERE : `${NOWHERE}; ${refused}`}>
-        <span className="vzf-story-cite-n">{n}</span>
-        {named}
-      </span>
-    );
+    return <CitedLink link={{ kind: 'words', ref, className: 'vzf-story-cite vzf-story-cite-nowhere', title: refused === undefined ? NOWHERE : `${NOWHERE}; ${refused}` }}>{words}</CitedLink>;
   }
-  const words = goToWords(cite);
-  return (
-    <button
-      type="button"
-      className="vzf-story-cite vzf-story-anchor"
-      data-vzf-seek=""
-      data-ref-commit={cite.commit}
-      data-ref-bookmark={cite.bookmark}
-      title={words}
-      aria-label={words}
-      onClick={() => onGoToRef(cite, at)}
-    >
-      <span className="vzf-story-cite-n">{n}</span>
-      {named}
-    </button>
-  );
+  const go = goToWords(cite);
+  return <CitedLink link={{ kind: 'seek', ref, className: 'vzf-story-cite vzf-story-anchor', title: go, label: go, onPress: () => onGoToRef(cite, at) }}>{words}</CitedLink>;
 }

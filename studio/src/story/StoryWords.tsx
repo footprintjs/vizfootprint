@@ -16,12 +16,16 @@
  *    filter removed included;
  *  - a phrase citing a COMMIT or a BOOKMARK the story landed is a click-to-seek
  *    button (`data-vzf-seek`) that moves the stage there and lights nothing;
- *  - a phrase whose ref the story DROPPED, or a saved selection whose rows were
- *    refused, stays words, with a tooltip saying why, and lights nothing.
+ *  - a phrase whose ref the story DROPPED is a broken link: the author's words
+ *    with the sentence that says why drawn beside them (`storyDroppedNote`),
+ *    never a control;
+ *  - a saved selection not linked, or whose rows were refused, stays words,
+ *    with a tooltip saying why, and lights nothing.
  *
  * Every cursor move asks the session for a saved phrase's rows again. While it
  * answers, the phrase stays the SAME button — `aria-disabled`, lighting
- * nothing and saying so (`./cite.tsx` · `READING`) — so focus never drops and a
+ * nothing and saying so (`vizfootprint-ui` · `ROWS_BEING_READ`, worded by the
+ * one link element, `citedLink`) — so focus never drops and a
  * Tab walk keeps its place. A PIN lasts while its section is the active beat
  * (`active`): staying on it keeps the pin (re-pinned to the new rows when they
  * arrive); scrolling to another section's beat ends this text's moment, which
@@ -37,10 +41,10 @@
  * a pin and a seek are not acts.
  */
 import type { ReactNode } from 'react';
-import { marksBetween, pieces, useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
+import { CitedLink, marksBetween, pieces, useLinkedPhrases, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
 import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
-import { PIN_HINT, goToWords, pressable, savedToggle } from './cite.js';
+import { PIN_HINT, goToWords, pressable } from './cite.js';
 
 export interface StoryWordsProps {
   /** The bookmark the section was built from — its `words`, by slot. */
@@ -93,25 +97,30 @@ interface PhraseProps {
   readonly children: ReactNode;
 }
 
-/** One cited phrase in the words: the control its ref is, around the author's own words. */
+/** The look every cited phrase in the words wears: the library's phrase, in the story's words; one that is no control is plain. */
+const LOOK = 'vzf-phrase vzf-story-phrase';
+const PLAIN = 'vzf-phrase vzf-phrase-plain vzf-story-phrase';
+
+/** One cited phrase in the words: the control its ref is, around the author's own words (`CitedLink`, the one element a note's phrase is too). */
 function Phrase({ cited, onGoToRef, linked, children }: PhraseProps): JSX.Element {
   if ('dropped' in cited) {
-    // the story declined to vouch for it: words, and the one sentence that says why — never a link
+    // the story declined to vouch for it: a broken link — its words, and beside them the one sentence that says why
     const ref = cited.dropped;
     return (
-      <span className="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-commit={ref.commit} data-ref-bookmark={ref.bookmark} data-ref-saved={ref.saved} title={storyDroppedNote([ref])}>
+      <CitedLink link={{ kind: 'broken', ref: { commit: ref.commit, bookmark: ref.bookmark, saved: ref.saved }, className: PLAIN }} sentence={storyDroppedNote([ref])}>
         {children}
-      </span>
+      </CitedLink>
     );
   }
   const ref = cited.landed;
+  const target = { commit: ref.commit, bookmark: ref.bookmark, saved: ref.saved };
   const at = ref.at;
   if (at !== undefined) {
     const words = goToWords(ref);
     return (
-      <button type="button" className="vzf-phrase vzf-story-phrase" data-vzf-seek="" data-ref-commit={ref.commit} data-ref-bookmark={ref.bookmark} title={words} aria-description={words} onClick={() => onGoToRef(ref, at)}>
+      <CitedLink link={{ kind: 'seek', ref: target, className: LOOK, title: words, description: words, onPress: () => onGoToRef(ref, at) }}>
         {children}
-      </button>
+      </CitedLink>
     );
   }
   const about = `the saved selection "${refName(ref)}"`;
@@ -119,16 +128,16 @@ function Phrase({ cited, onGoToRef, linked, children }: PhraseProps): JSX.Elemen
     // the tooltip says what the views draw of its rows too, so a sighted reader is told the rows a filter removed
     const title = [`${about}: pointing lights its rows on the charts; ${PIN_HINT}`, linked['aria-description']].filter((w) => w !== undefined).join('; ');
     return (
-      <button {...savedToggle({ className: 'vzf-phrase vzf-story-phrase', title, described: title, linked, saved: ref.saved })}>
+      <CitedLink link={{ kind: 'pin', ref: target, className: LOOK, title, description: title, linked }}>
         {children}
-      </button>
+      </CitedLink>
     );
   }
   // not linked, or its rows were refused: it lights nothing, so it is words, its tooltip saying why
   const refused = linked?.['aria-description'];
   return (
-    <span className="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved={ref.saved} title={refused === undefined ? about : `${about}; ${refused}`}>
+    <CitedLink link={{ kind: 'words', ref: target, className: PLAIN, title: refused === undefined ? about : `${about}; ${refused}` }}>
       {children}
-    </span>
+    </CitedLink>
   );
 }

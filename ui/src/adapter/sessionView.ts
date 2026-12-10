@@ -88,7 +88,7 @@ import { COCKPIT_LAYOUT_SCOPE, COCKPIT_ORDER_PROP, layoutViewId, cellOrderToLayo
 // the inert namespace as a TYPE (type-only, like every other src import here)
 import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
-import { mapServedRefs } from './proseRefs.js';
+import { citedNamesOf, mapServedRefs, nameCitedTargets } from './proseRefs.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import { windowAskOf, windowOf } from './viewWindow.js';
@@ -480,6 +480,11 @@ function finalize(p: StatePieces): SessionViewState {
     isHead: c.id === p.head,
   }));
   const activePathIds = pathToRoot(p.rawCommits, p.head).map((r) => r.id);
+  // a cited bookmark or saved selection is named as this same read holds it (`./proseRefs.ts` · `nameCitedTargets`)
+  const names = citedNamesOf(p.bookmarks, p.saved);
+  const views = p.views.map((v) => (v.prose === undefined ? v : { ...v, prose: nameCitedTargets(v.prose, names) }));
+  const dashboard = p.dashboard === undefined ? undefined : { ...p.dashboard, prose: nameCitedTargets(p.dashboard.prose, names) };
+  const notes = p.notes?.map((n) => ({ ...n, prose: nameCitedTargets(n.prose, names) }));
   const ledger: LedgerView = { ...p.ledgerBase, cursorTests: p.cursorTests, honesty: HONESTY_LINE };
   return {
     defaultTable: p.defaultTable,
@@ -487,15 +492,15 @@ function finalize(p: StatePieces): SessionViewState {
     ...(p.rules !== undefined ? { rules: p.rules } : {}),
     ...(p.effectiveEncodings !== undefined ? { effectiveEncodings: p.effectiveEncodings } : {}),
     ...(p.encodingPolicy !== undefined ? { encodingPolicy: p.encodingPolicy } : {}),
-    views: p.views,
+    views,
     encodings: p.encodings,
     columns: p.columns,
     selections: p.selections,
     cleared: p.cleared,
     ...(p.sources !== undefined ? { sources: p.sources } : {}),
     ...(p.resources !== undefined ? { resources: p.resources } : {}),
-    ...(p.dashboard !== undefined ? { dashboard: p.dashboard } : {}),
-    ...(p.notes !== undefined ? { notes: p.notes } : {}),
+    ...(dashboard !== undefined ? { dashboard } : {}),
+    ...(notes !== undefined ? { notes } : {}),
     ...(p.filters !== undefined ? { filters: p.filters } : {}),
     ...(p.tables !== undefined ? { tables: p.tables } : {}),
     ...(p.journal !== undefined ? { journal: p.journal } : {}),
