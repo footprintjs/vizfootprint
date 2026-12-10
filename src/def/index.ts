@@ -72,6 +72,8 @@ export { MAX_NOTES, NOTE_KINDS, noteListProblems, noteProblems, noteWords } from
 export type { NoteDecl, NoteValue, NotePoint, TextNote, ArrowNote, RegionNote } from './notes.js';
 // The one quote a sentence prints a caller's text with (../name/quote.ts) — so a renderer's refusal quotes a name as the def door does.
 export { quote } from '../name/quote.js';
+// The one isolate words set among other words take (../name/isolate.ts) — so a renderer that joins titles keeps each one's direction to itself.
+export { isolate } from '../name/isolate.js';
 // The one reader of what a date is (../derive/dates.ts): an ISO date that exists, or null — so a chart asked to place `2024-02-30` refuses it as the derive grammar does, instead of placing 1 March.
 export { epochDayOf } from '../derive/index.js';
 // The one reader of a date cell's moment (../data/rangeEnd.ts): the rule a range compares by, so a chart places, counts and selects a date by one reading in every zone.
