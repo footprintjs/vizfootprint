@@ -202,6 +202,8 @@ export async function openDoors() {
     agentDoor('agent port, namespace "lab one", names: api-safe', () => ({ namespace: 'lab one', names: 'api-safe' })),
     agentDoor('agent port, as agent, selectionActors, compact analysis results',
       () => ({ as: 'agent', selectionActors: true, analysisResults: { mode: 'compact' } })),
+    agentDoor('agent port, notes', () => ({ notes: { model: 'model-7' } }),
+      () => [{ tool: 'note', args: { text: 'Prices fell.' } }]),
     agentDoor('agent port, selectionHistory', (session) => {
       const grant = { session, revision: 'v1', reader: 'agent', allows: () => true };
       return { as: 'agent', selectionHistory: () => grant };

@@ -10,6 +10,7 @@ import type { SelectionHistoryTool } from './selectionChanges.js';
 import type { VizGestureTool } from './gestures/menu.js';
 import type { Meanings } from '../meaning/index.js';
 import type { VizAttentionReader } from './attention/read.js';
+import type { VizNoteOptions } from './note/route.js';
 
 /** One tool descriptor (shape-compatible with footprintjs `MCPToolDescription` / the MCP SDK `Tool`). */
 export interface VizTool {
@@ -265,4 +266,10 @@ export interface VizToolsOptions {
    * `attention`. A fact about the moment: nothing is filtered by it and nothing is recorded (`./attention/README.md`).
    */
   attention?: VizAttentionReader;
+  /**
+   * Offer `note`: the agent writes a finding into the dashboard's notes, citing the commits, bookmarks or saved
+   * selections it rests on, as one `describe` of a note (`./note/README.md`). `true`, or `{ model }` to record the
+   * model that writes them as the author's. The menu lists it after every other tool but the gesture tools.
+   */
+  notes?: boolean | VizNoteOptions;
 }

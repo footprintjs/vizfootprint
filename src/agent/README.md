@@ -47,7 +47,7 @@ existing result shapes. See `src/session/types.ts` and
 `src/session/identityBoundary.test.ts` for the exact contract.
 
 `vizAsTools(session)` hands a
-model nine tools whose bytes never change, and everything the model learns
+model nine tools by default (more when the host turns optional tools on) whose bytes never change, and everything the model learns
 arrives as the RESULT of calling one — never as a change to the tool list, so a
 prompt cache downstream stays warm and the library stays a plain MCP server.
 
@@ -1512,6 +1512,11 @@ each read by name (`toolCall/ownVerb.ts`).
 | Where the person's pointer is now: asking the host and reading its answer | `attention/read.ts` | `ATTENTION_READ_LIMIT`, `ATTENTION_IDS_LISTED`, `ATTENTION_ID_CHARACTERS`, `VizAttentionReader`, `VizAttentionHover`, `VizAttentionUnread`, `VizAttention`, `unread`, `readAttention` |
 | `attention` on an answer of `whats_here` | `attention/answer.ts` | `attentionOn` |
 | The menu sentences the pointer adds | `attention/description.ts` | `WHATS_HERE_ATTENTION_SENTENCE`, `withAttentionDescription` |
+| The `note` tool: its description and schema | `note/menu.ts` | `NOTE_DESCRIPTION`, `NOTE_SCHEMA`, `NOTE_TOOL` |
+| The `note` tool: the call, its refusals and the check at land | `note/route.ts` | `VizNoteOptions`, `VizNoteRefusal`, `readNoteOptions`, `noteRoute` |
+| The `note` tool: words and refs, read as data | `note/words.ts` | `NOTE_REFS_LIMIT`, `noteWords` |
+| The `note` tool: which notes stand and who wrote them | `note/writers.ts` | `noteLane`, `notesAt`, `noteAt`, `heldNotes`, `noteIdUsed`, `freshNoteId` |
+| An answer's step markers, as note words and refs | `note/markers.ts` | `StepCommits`, `UnlinkedMarker`, `MarkedNote`, `noteFromMarkers` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
@@ -1522,3 +1527,5 @@ A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(ses
 A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.
 
 A host can let the agent read [where the person's pointer is now](./attention/README.md) with `vizAsTools(session, { attention })`.
+
+A host can let the agent [write notes](./note/README.md) with `vizAsTools(session, { notes: true })`, or `{ notes: { model: 'model-7' } }` to name the model on each note. `viz.note` writes a finding into the dashboard's notes, citing the commits it rests on. A note changes no chart. `noteFromMarkers` turns an answer with step markers such as `[2]` into the note's words and refs. Who wrote a note is its commit's `cause.requestedBy` and the record's `author`; a note commit's `actorMeta` is the lane's label, not its writer.
