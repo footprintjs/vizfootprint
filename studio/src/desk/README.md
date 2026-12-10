@@ -10,7 +10,7 @@ map of the files, for whoever is about to change one.
 | `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act, except the dashboard's hover (`hover`, `setHover`, and `hoverPortOf(address)`, a chart's port on the table that address draws), which is neither because it is never recorded; nothing here re-derives a fact from the log. A view's window (`windowOf`: `views[].window` and `windowNote`, as the session served them) is copied across, so a made line draws the window an agent set and its reset records the whole range (`../make/cells.tsx`). |
 | `linking.ts` | which saved selections the notes cite, handed to the library's `usePhraseLinking` with the desk's hover, so a note's phrase and the charts light each other. |
 | `prose.tsx` | the words plane, drawn: a view's slots with their author and staleness, the dashboard summary, the drafts. |
-| `notes.tsx` | the Text tool: notes as cells, opened-not-committed. |
+| `notes.tsx` | the Text tool: notes as cells, opened-not-committed. `Desk.tsx` hands them to the host's `notes(desk, own)` combinator when it passes one (the `reports` shape), so a host with its own notebook takes them out of the band (`() => []`, and the `text` item out of `menu`) rather than drawing each note twice. |
 | `figure.tsx` | the pinned figure — `pickFigureCells`, its refusal sentence, `FigureGrid`, `DeskFigure`. Shared by the Story tab and the story page. |
 | `tokens.ts` | the seventeen names, their defaults, and why they are inline rather than a stylesheet. |
 | `JumpBox.tsx` | "go to #34". |
@@ -28,7 +28,8 @@ map of the files, for whoever is about to change one.
    supplies both the groups and the sentence explaining what its own vocabulary
    means, because no shell can know that.
 3. **A new report or menu item goes into `ownReports` / `ownMenu` in
-   `Desk.tsx`**, in the position it should hold by default — the host combinator
+   `Desk.tsx`** (and a note cell into `useNoteCells`, which the `notes`
+   combinator receives the same way), in the position it should hold by default — the host combinator
    receives that list and may reorder it, so the default order is a real design
    decision and not an accident of insertion.
 4. **The Data tab asks the SESSION which tables are here.** `DataPanel` builds
