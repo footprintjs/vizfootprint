@@ -98,7 +98,7 @@ export function nearAt(fold: NearFold, extent: number | undefined): NearFold {
   return { values: fold.values.slice(0, n), rows };
 }
 
-/** One record's effect on the selection a view holds, as `session.ts` · `rebuildFold` reads it: a landing, a clear that remembers what it cleared, or a quiet one (an undo, a clear that makes room). */
+/** One record's effect on the selection a view holds, as `session.ts` · `rebuildFold` reads it: a landing, a clear that remembers what it cleared, or a quiet one (an undo, a clear that makes room). A clear of several selections is one step per view it cleared. */
 export type SelectionStep = { readonly view: string; readonly kind: 'land' | 'clear' | 'quiet' };
 
 /**
@@ -112,7 +112,7 @@ export type SelectionStep = { readonly view: string; readonly kind: 'land' | 'cl
  */
 export function extentsInForce(
   records: readonly CommitRecord[],
-  stepOf: (rec: CommitRecord) => SelectionStep | undefined,
+  stepOf: (rec: CommitRecord) => readonly SelectionStep[],
   tableOf: (view: string) => string,
 ): Map<string, { readonly extents: Set<number>; unstamped: boolean }> {
   type Held = { readonly active?: string; readonly cleared?: string };
@@ -121,13 +121,17 @@ export function extentsInForce(
   const none: ReadonlyMap<string, Held> = new Map();
   for (const rec of records) {
     let state = (rec.parent === null ? undefined : states.get(rec.parent)) ?? none;
-    const step = stepOf(rec);
-    if (step !== undefined) {
-      const held = state.get(step.view) ?? {};
-      // a clear remembers the selection it took away (or keeps what an earlier clear remembered); a quiet one remembers nothing new
-      const cleared = step.kind === 'clear' ? (held.active ?? held.cleared) : held.cleared;
-      const next: Held = step.kind === 'land' ? { active: rec.id } : cleared === undefined ? {} : { cleared };
-      state = new Map(state).set(step.view, next);
+    const steps = stepOf(rec);
+    if (steps.length > 0) {
+      const after = new Map(state);
+      for (const step of steps) {
+        const held = after.get(step.view) ?? {};
+        // a clear remembers the selection it took away (or keeps what an earlier clear remembered); a quiet one remembers nothing new
+        const cleared = step.kind === 'clear' ? (held.active ?? held.cleared) : held.cleared;
+        const next: Held = step.kind === 'land' ? { active: rec.id } : cleared === undefined ? {} : { cleared };
+        after.set(step.view, next);
+      }
+      state = after;
     }
     states.set(rec.id, state);
     for (const [view, held] of state) {

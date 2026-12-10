@@ -5,7 +5,7 @@
  * |------------------------------------------------------|----------------------------------------------------------------------|
  * | `land()`                                             | today's land: the same log as `call`, no approval anywhere           |
  * | `land({ approval })` of one act                      | the commit records `{ by, approver? }`                               |
- * | `land({ approval })` of a group (`clear_all`, `open`)| every commit of the group records it                                 |
+ * | `land({ approval })` of a group (`open`), `clear_all`| every commit of the group records it; `clear_all` is one commit       |
  * | the session moved since prepare                      | `POSITION_MOVED`: one act lands nothing; a group keeps the steps it landed before the move, and says which |
  * | a session that requires an offer                     | the approved land stands at the position it was prepared at          |
  * | an approval that cannot be read                      | `PAYLOAD_INVALID`, nothing lands, the call can still be landed       |
@@ -20,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, readLandOptions, vizAsTools } from './index.js';
 import type { VizPrepared, VizToolResult } from './index.js';
-import { heldAt, readyCall } from './prepared.js';
+import { askedActs, heldAt, readyCall } from './prepared.js';
 import { actSentence, openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from '../session/index.js';
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { declineAct } from '../session/approvedAct.js';
@@ -95,7 +95,7 @@ describe('land({ approval })', () => {
     expect(s.log.records.at(-1)!.approval).toEqual({ by: 'user' });
   });
 
-  it('records it on every commit of a group: clear_all', async () => {
+  it('records it on the one commit of clear_all, which names every selection it cleared', async () => {
     const s = fresh();
     const port = portOf(s);
     await port.call('viz.dispatch', FORMAL);
@@ -104,10 +104,8 @@ describe('land({ approval })', () => {
     const answer = await prepared.land({ approval: yes });
     expect(answer).toMatchObject({ ok: true, cleared: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
     const clears = s.log.records.slice(2);
-    expect(clears).toHaveLength(2);
-    expect(clears.map((r) => r.approval)).toEqual([yes, yes]);
-    expect(new Set(clears.map((r) => r.correlationId)).size).toBe(1);
-    expect(clears[0]!.correlationId).toBe((answer as { correlationId: string }).correlationId);
+    expect(clears).toHaveLength(1);
+    expect(clears[0]).toMatchObject({ viewId: 'selections:clear', approval: yes, agentCall: CALL, clears: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
     // the two selections made before, with no approval, say nothing of one
     for (const r of s.log.records.slice(0, 2)) expect(r).not.toHaveProperty('approval');
   });
@@ -170,7 +168,7 @@ describe('a yes covers what was shown', () => {
     const prepared = ready(await port.prepare('viz.clear_all', {}));
     await person(s);
     const before = standing(s);
-    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'POSITION_MOVED', left: 2, cleared: [] });
+    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, reason: 'POSITION_MOVED', left: 1, cleared: [] });
     expect(standing(s)).toBe(before);
   });
 
@@ -449,11 +447,12 @@ describe('decline', () => {
     await port.call('viz.dispatch', FORMAL);
     await port.call('viz.dispatch', MID);
     const before = standing(s);
-    expect(ready(await port.prepare('viz.clear_all', {})).decline({ by: 'user', approver: 'reviewer-7', reason: 'not now' })).toMatchObject({ reason: 'DECLINED', detail: 'declined by user — clear_all, 2 steps: "not now"' });
+    expect(ready(await port.prepare('viz.clear_all', {})).decline({ by: 'user', approver: 'reviewer-7', reason: 'not now' })).toMatchObject({ reason: 'DECLINED', detail: 'declined by user — clear_all, 1 step: "not now"' });
     expect(ready(await port.prepare('viz.open', { viewId: 'scatter' })).decline({ by: 'user' })).toMatchObject({ reason: 'DECLINED', detail: 'declined by user — open, 2 steps' });
     expect(standing(s)).toBe(before);
     expect(s.gaps().map(({ code, op, target, detail }) => ({ code, op, target, detail }))).toEqual([
-      { code: 'declined', op: 'select', target: undefined, detail: 'declined by user ("reviewer-7") — clear_all, 2 steps: "not now"' },
+      // clear_all is one act: declined under the identity its commit lands under
+      { code: 'declined', op: 'select', target: 'selections:clear', detail: 'declined by user ("reviewer-7") — clear_all, 1 step: "not now"' },
       { code: 'declined', op: 'navigate', target: 'layout:dashboard', detail: 'declined by user — open, 2 steps' },
     ]);
   });
@@ -467,15 +466,22 @@ describe('decline', () => {
     ready(await port.prepare('viz.clear_all', {}, CALL)).decline({ by: 'user', reason: 'keep' });
     ready(await port.prepare('viz.open', { viewId: 'scatter' }, CALL)).decline({ by: 'user' });
     ready(await port.prepare('viz.dispatch', PARTY, CALL)).decline({ by: 'user', reason: 'keep' });
-    expect(s.gaps().map((gap) => gap.detail)).toEqual(['declined by user — clear_all, 2 steps: "keep"', 'declined by user — open, 2 steps', 'declined by user: "keep"']);
-    expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'select', code: 'declined', declinedBy: 'user', reason: 'keep', what: 'clear_all, 2 steps' });
+    expect(s.gaps().map((gap) => gap.detail)).toEqual(['declined by user — clear_all, 1 step: "keep"', 'declined by user — open, 2 steps', 'declined by user: "keep"']);
+    expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'select', code: 'declined', declinedBy: 'user', reason: 'keep', what: 'clear_all, 1 step' });
     expect([acts, acts + 1, acts + 2].map((at) => actSentence(history.at(at)!))).toEqual([
-      'agent: was declined by user: clear_all, 2 steps, because "keep"',
+      'agent: was declined by user: clear_all, 1 step, because "keep"',
       'agent: was declined by user: open, 2 steps',
       // one act is named by its own verb and target, and carries no `what`
       'agent: was declined by user: select on bar, because "keep"',
     ]);
     expect(history.at(acts + 2)).not.toHaveProperty('what');
+  });
+
+  it('a call of several acts names a target only when every act names the same one', () => {
+    const cause = { requestedBy: 'agent', computedBy: 'agent' } as const;
+    const bar = { verb: 'select', viewId: 'bar', field: 'category', value: null, cause } as const;
+    expect(askedActs('agent', undefined, [bar, { ...bar, viewId: 'scatter' }], 'a tool')).toEqual({ asked: { by: 'agent', op: 'select', what: 'a tool, 2 steps' } });
+    expect(askedActs('agent', undefined, [bar, bar], 'a tool')).toEqual({ asked: { by: 'agent', op: 'select', target: 'bar', what: 'a tool, 2 steps' } });
   });
 
   it('a declared analysis is declined under its name', async () => {
@@ -506,7 +512,7 @@ describe('a no after a yes the session refused: ALREADY_LANDED only when somethi
     ['one act', 'viz.dispatch', FORMAL, undefined, { op: 'select', target: 'bar', detail: 'declined by user' }],
     ['a chart proposal', 'viz.propose_chart', CHART, undefined, { op: 'proposeChart', target: 'p1', detail: 'declined by user' }],
     ['an adopt', 'viz.paths', { action: 'adopt', name: 'side' }, (s: InteractionSession) => aside(s, 2), { op: 'adoptPath', target: 'side', detail: 'declined by user' }],
-    ['a group', 'viz.clear_all', {}, twoInForce, { op: 'select', target: undefined, detail: 'declined by user — clear_all, 2 steps' }],
+    ['a clear of all', 'viz.clear_all', {}, twoInForce, { op: 'select', target: 'selections:clear', detail: 'declined by user — clear_all, 1 step' }],
   ] as const)('%s: prepare, the session moves, the approved land answers POSITION_MOVED, and the decline is then recorded', async (_name, tool, args, setup, gap) => {
     const history = openOrderedHistory(fresh(), identity);
     const s = history.session;
@@ -539,14 +545,15 @@ describe('a no after a yes the session refused: ALREADY_LANDED only when somethi
     expect(s.gaps().map((gap) => gap.code)).toEqual(['needs-view', 'declined']);
   });
 
-  it('a group that landed a step before the session moved under it: that step stays, with the approval, the answer says so, and it cannot be declined', async () => {
+  it('clear_all with a person acting right after it: its one commit stands, with the approval, and it cannot be declined', async () => {
     const s = fresh();
     await twoInForce(s);
     const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
     personActsAfterNextAct(s);
     const before = s.log.records.length;
     const answer = await prepared.land({ approval: yes });
-    expect(answer).toMatchObject({ ok: false, reason: 'POSITION_MOVED', left: 1, cleared: [{ viewId: 'bar' }] });
+    // one act: nothing of it is left for the person's act to cut short
+    expect(answer).toMatchObject({ ok: true, cleared: [{ viewId: 'bar' }, { viewId: 'scatter' }] });
     const landed = s.log.records.slice(before);
     expect(landed.map((r) => [r.cause.requestedBy, r.approval])).toEqual([['agent', yes], ['user', undefined]]);
     expect(prepared.decline({ by: 'user' })).toEqual({ ok: false, reason: 'ALREADY_LANDED', detail: 'this call was landed before, so it cannot be declined: its answer is the one `land` gave, and nothing was recorded' });

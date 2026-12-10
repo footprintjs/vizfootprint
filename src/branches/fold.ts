@@ -25,7 +25,7 @@
  */
 
 import type { LinkValue, ProseValue } from './types.js';
-import type { CommitRecord } from '../log/index.js';
+import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection, type CommitRecord } from '../log/index.js';
 import type { DiffChange, DiffOnly, FoldDiffResult, FoldEntry, FoldState } from './types.js';
 import { chainToRoot, indexById, lcaOf } from './walk.js';
 
@@ -116,6 +116,26 @@ export const BOOKMARK_VIEW_PREFIX = 'bookmark:';
  * it folds last-wins per edge id and takes part in foldDiff and conflicts.
  */
 export const LINK_VIEW_PREFIX = 'link:';
+/**
+ * A clear of SEVERAL selections as one act ("clear all"): ONE commit under the
+ * reserved identity {@link CLEAR_ALL_VIEW_ID}, its `value` null, its `field`
+ * the marker `*`, and the selections it cleared on `clears`
+ * (`../log/clears.ts`, which owns the shape and the two names). It folds as one
+ * clear per entry: each view's `selection:${viewId}` key drops, so undo,
+ * conflicts and compare see every view it cleared. Only the exact id is
+ * reserved, and a reader keys on {@link isClearAll} (the id AND `clears`),
+ * never on a prefix: an older record on a host view of that name, which has no
+ * `clears`, is an ordinary selection.
+ */
+export { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID };
+/** Is this the one commit of a clear of several selections? The id AND the list it names (the log admits `clears` on no other shape). */
+export function isClearAll(record: Pick<CommitRecord, 'viewId' | 'clears'>): boolean {
+  return record.viewId === CLEAR_ALL_VIEW_ID && record.clears !== undefined;
+}
+/** The selections a commit cleared as one act, in order; none for any other commit. */
+export function clearsOf(record: Pick<CommitRecord, 'viewId' | 'clears'>): readonly ClearedSelection[] {
+  return isClearAll(record) ? record.clears! : [];
+}
 
 /** The state key a commit touches, or null for an inert (annotation / chart / layout) commit. */
 export function keyOf(record: CommitRecord): string | null {
@@ -128,6 +148,8 @@ export function keyOf(record: CommitRecord): string | null {
   if (record.viewId.startsWith(CHART_VIEW_PREFIX)) return null;
   // LY-1: a layout note is view-state, never data state (see LAYOUT_VIEW_PREFIX).
   if (record.viewId.startsWith(LAYOUT_VIEW_PREFIX)) return null;
+  // a clear of several selections touches one key PER VIEW, never one of its own: see `keysOf`
+  if (isClearAll(record)) return null;
   if (record.viewId.startsWith(ENCODING_VIEW_PREFIX)) {
     return `encoding:${record.viewId.slice(ENCODING_VIEW_PREFIX.length)}:${record.field}`;
   }
@@ -159,8 +181,9 @@ export function familyOf(record: Pick<CommitRecord, 'viewId'>): CommitFamily {
   return 'interaction';
 }
 
-/** EVERY state key a commit touches: one per channel for a binding set, else `keyOf` (none when inert). */
+/** EVERY state key a commit touches: one per channel for a binding set, one per view for a clear of several selections, else `keyOf` (none when inert). */
 export function keysOf(record: CommitRecord): string[] {
+  if (isClearAll(record)) return clearsOf(record).map((c) => `selection:${c.viewId}`);
   if (isEncodingSet(record)) {
     const viewId = record.viewId.slice(ENCODING_VIEW_PREFIX.length);
     return Object.keys(encodingSetOf(record)).map((channel) => `encoding:${viewId}:${channel}`);
@@ -194,6 +217,8 @@ export function foldStateAt(records: readonly CommitRecord[], tipId: string | nu
   const path = chainToRoot(byId, tipId).reverse(); // root→tip
   const state = new Map<string, FoldEntry>();
   for (const rec of path) {
+    // one act, several selections: every view it cleared drops its selection (one clear rule, per view)
+    for (const cleared of clearsOf(rec)) state.delete(`selection:${cleared.viewId}`);
     const key = keyOf(rec);
     if (key === null) continue; // annotations are inert — never state
     if (rec.viewId.startsWith(ENCODING_VIEW_PREFIX)) {

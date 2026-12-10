@@ -118,6 +118,29 @@ export function neighbourhoodValue(value: object): Carried {
   return { value: { seed: seed.value, derivation: derivation.value, hops: hops.value, ...(to && { to: to.value }), ids: [...ids.value as unknown[]] } };
 }
 
+/**
+ * WHAT A CLEAR OF SEVERAL SELECTIONS CLEARED, as what it is: each selection's
+ * view, kind and field, and a pair kind's two columns, built fresh from own data
+ * properties (`CommitRecord.clears`).
+ */
+export function clearsValue(value: unknown): Carried {
+  if (!Array.isArray(value) || value.length > byteLimit) return { issue: Array.isArray(value) ? 'too-large' : 'unsupported-value' };
+  let units = 0;
+  const entries: unknown[] = [];
+  for (let index = 0; index < value.length; index++) {
+    const entry: unknown = Object.hasOwn(value, index) ? value[index] : undefined;
+    if (entry === null || typeof entry !== 'object') return { issue: 'unsupported-value' };
+    const viewId = own(entry, 'viewId')?.value, kind = own(entry, 'kind')?.value, field = own(entry, 'field')?.value, fields = own(entry, 'fields');
+    if (typeof viewId !== 'string' || typeof kind !== 'string' || typeof field !== 'string') return { issue: 'unsupported-value' };
+    const pair = fields?.value;
+    if (fields && !(isPair(pair) && typeof pair[0] === 'string' && typeof pair[1] === 'string')) return { issue: 'unsupported-value' };
+    units += viewId.length + kind.length + field.length + (fields ? (pair as readonly string[])[0]!.length + (pair as readonly string[])[1]!.length : 0);
+    if (units > byteLimit) return { issue: 'too-large' };
+    entries.push({ viewId, kind, field, ...(fields && { fields: [(pair as readonly string[])[0], (pair as readonly string[])[1]] }) });
+  }
+  return { value: entries };
+}
+
 /** The native record behind a commit act, when the journal row at `position` is that commit. */
 export function recordAt(history: OrderedHistory, position: number, act: Act) {
   const row = nativeEntries.get(history)?.[position];

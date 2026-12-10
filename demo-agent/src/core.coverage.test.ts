@@ -72,6 +72,18 @@ describe('dispatchUser — per-verb rejection arms (core.ts:145-167)', () => {
     expect(none.commit).not.toHaveProperty('correlationId');
   });
 
+  it('the cockpit\'s "clear all" is one act: one commit naming each selection; a clear the session cannot read is its refusal', async () => {
+    const analyst = createAnalyst({ csv: CSV, mock: true });
+    await analyst.dispatchUser({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' });
+    await analyst.dispatchUser({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90] });
+    const bad: any = await analyst.dispatchUser({ verb: 'select', clear: 'some', intent: 'clear all' } as any);
+    expect(bad.ok).toBe(false);
+    const res: any = await analyst.dispatchUser({ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter'], intent: 'clear all' } as any);
+    expect(res.ok).toBe(true);
+    expect(res.commit).toMatchObject({ viewId: 'selections:clear', value: null, cause: { requestedBy: 'user', intent: 'clear all' } });
+    expect(res.commit.clears.map((c: { viewId: string }) => c.viewId)).toEqual(['bar', 'scatter']);
+  });
+
   it('select without viewId/field is rejected with a named error', async () => {
     const analyst = createAnalyst({ csv: CSV, mock: true });
     const res = await analyst.dispatchUser({ verb: 'select' } as any);

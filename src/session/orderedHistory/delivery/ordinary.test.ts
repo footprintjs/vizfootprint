@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { byteLimit } from './bodies.js';
-import { cellValue, intervalValue } from './carry.js';
+import { cellValue, clearsValue, intervalValue } from './carry.js';
 import { fitAlone } from './ordinary.js';
 
 describe('intervalValue — a range with an end that leaves its value out', () => {
@@ -59,5 +59,37 @@ describe('fitAlone — an act too large for a page loses its largest parts first
 
   it('nothing to deliver when the identity alone does not fit', () => {
     expect(fitAlone({ id: 'c1', at: 3, value: 1, field: 'f' }, () => false)).toBeUndefined();
+  });
+});
+
+describe('clearsValue — what a clear of several selections cleared', () => {
+  const point = { viewId: 'bar', kind: 'point', field: 'region' };
+  const cell = { viewId: 'heat', kind: 'cell', field: 'price × region', fields: ['price', 'region'] };
+
+  it('rides as recorded, each entry built fresh from its own data', () => {
+    const given = [point, cell];
+    const carried = clearsValue(given) as { value: Record<string, unknown>[] };
+    expect(carried).toEqual({ value: [point, cell] });
+    expect(carried.value[1]).not.toBe(cell);
+    expect(carried.value[1]!['fields']).not.toBe(cell.fields);
+    // an inherited field is not the entry's own
+    expect(clearsValue([Object.assign(Object.create({ field: 'region' }), { viewId: 'bar', kind: 'point' })])).toEqual({ issue: 'unsupported-value' });
+  });
+
+  it.each([
+    { name: 'not a list', value: { 0: point } },
+    { name: 'a hole', value: [point, , cell] },
+    { name: 'an entry that is not an object', value: ['bar'] },
+    { name: 'an entry with no field', value: [{ viewId: 'bar', kind: 'point' }] },
+    { name: 'an entry whose columns are not a pair of texts', value: [{ ...cell, fields: ['price', 3] }] },
+    { name: 'an entry whose columns are not a pair', value: [{ ...cell, fields: ['price'] }] },
+  ])('$name is an unsupported value', ({ value }) => {
+    expect(clearsValue(value)).toEqual({ issue: 'unsupported-value' });
+  });
+
+  it('a list longer than the page holds, or whose text passes the page limit, is too large', () => {
+    expect(clearsValue(Array.from({ length: byteLimit + 1 }, () => point))).toEqual({ issue: 'too-large' });
+    expect(clearsValue([{ ...point, field: 'a'.repeat(byteLimit) }])).toEqual({ issue: 'too-large' });
+    expect(clearsValue([{ ...cell, fields: ['a'.repeat(byteLimit), 'b'] }])).toEqual({ issue: 'too-large' });
   });
 });

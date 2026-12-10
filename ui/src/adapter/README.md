@@ -130,6 +130,7 @@ The test is what lands on the trace:
 | the act | lands | how the adapter drives it |
 |---|---|---|
 | select, filter, describe, link, navigate, … | ONE commit | `dispatch(…)` |
+| clear all (`clearAll`) | ONE commit naming each selection the screen shows (`CommitView.clears`); one selection is its ordinary clear | `dispatch(clearAllAction(…))` — the clear form of `select`, one body on the poll wire, no id minted |
 | naming / renaming a picture, bookmarking | NOTHING (a store record) | its own door / endpoint |
 | applying a picture | SEVERAL commits, one cause | `applySaved` — never a replay |
 

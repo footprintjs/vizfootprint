@@ -53,6 +53,7 @@ export type { StepNode, BranchLayout, LaidOutNode, LaidOutEdge } from './stepNav
 
 export { HONESTY_LINE, HIDDEN_NOT_ERASED, emptyState, emptyPaths, defaultLayout, parseLayout } from './types.js';
 export type {
+  ClearedView,
   AdoptSummaryView,
   SessionViewState,
   CommitView,

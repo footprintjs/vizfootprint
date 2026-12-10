@@ -133,6 +133,7 @@ import { judgeSortAsk, sortAskOfRecorded, sortOfView, type SortContext } from '.
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
+import { CLEAR_ALL_SOURCE_META, clearAllAction, clearedInForce, nothingToClear, readClearAsk } from './clearAll.js';
 import type { FindDoor, ReadRefusal, ViewReach, ViewReachRefused } from './viewReadTypes.js';
 import type { RuntimeSnapshot } from 'footprintjs';
 import type { AgentEventFrame, CommitResponse, RelatedCommit, WhyResult, WhyTarget } from '../why/index.js';
@@ -149,7 +150,7 @@ import {
   planBringOver,
   planUndo,
   slugForCommit,
-  uniqueSlug, ENCODING_SET_FIELD, isEncodingSet, encodingSetOf , PROSE_VIEW_PREFIX } from '../branches/index.js';
+  uniqueSlug, ENCODING_SET_FIELD, isEncodingSet, encodingSetOf , PROSE_VIEW_PREFIX, CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, clearsOf } from '../branches/index.js';
 import type { PlanRecipe } from '../branches/index.js';
 import type {
   Offer,
@@ -1576,6 +1577,66 @@ class InteractionSessionImpl implements InteractionSession {
     this.clearedFilters.set(viewId, { clause: prev, clearedBy, landedBy: this.activeFilterCommits.get(viewId)! });
   }
 
+  /** A clear `by` landed (or a fold reads it): the view's selection drops, and a clear that is not an undo or a making-room remembers what it was. */
+  private dropSelection(viewId: string, by: CommitRecord): void {
+    if (by.cause.revertOf === undefined && by.cause.replacedBy === undefined) this.noteCleared(viewId, by.id); // an undo takes the selection back, it does not "clear" it; nor does a clear that makes room for a saved picture
+    this.activeFilters.delete(viewId);
+    this.activeFilterCommits.delete(viewId); // a cleared selection is no longer an input dependency
+  }
+
+  /**
+   * THE CLEAR FORM OF `select` (`./clearAll.ts`): what it names, read once, against what is in force HERE. Two or
+   * more selections land as ONE commit (`selections:clear`, `CommitRecord.clears`), or nothing; one comes back as
+   * the ordinary clear of that one, for the select door to judge and land as it lands every clear; nothing in
+   * force, a malformed ask, or (in a session that requires one) a missing offer is refused in a sentence.
+   */
+  private clearAllFrom(
+    action: Extract<DispatchAction, { clear: unknown }>,
+    intent: DispatchResult['intent'],
+    as: Actor | undefined,
+    agentCall: AgentCallIdentity | undefined,
+    asOf: string | undefined,
+    approved: Approved | undefined,
+  ): DispatchResult | Exclude<DispatchAction, { clear: unknown }> {
+    const ask = readClearAsk(action.viewId, action.clear);
+    if (!ask.ok) return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', ask.issue, CLEAR_ALL_VIEW_ID), as);
+    // what is in force is read HERE, so a named position is judged first: a clear read elsewhere clears nothing
+    if (asOf !== undefined && isEarlierOfferStamp(asOf)) {
+      return this.reject('select', intent, this.gapLedger.file('stale-offer', 'select', 'This offer uses the 3.x stamp. Read whats_here again and use its asOf for this position.'), as);
+    }
+    const moved = this.positionGuard('select', undefined, asOf, intent, as);
+    if (moved !== null) return moved;
+    const inForce = [...this.activeFilters.entries()].map(([viewId, clause]) => selectionInfoOf(viewId, clause));
+    const cleared = clearedInForce(inForce, ask.views);
+    if (cleared.length === 0) return this.reject('select', intent, this.gapLedger.file('guard-failed', 'select', nothingToClear(ask.views), CLEAR_ALL_VIEW_ID), as);
+    const correlated = { ...(action.correlationId !== undefined ? { correlationId: action.correlationId } : {}), ...(action.asOf !== undefined ? { asOf: action.asOf } : {}) };
+    if (cleared.length === 1) return { ...clearAction(cleared[0]!.viewId, cleared[0] as unknown as PredicateClause, action.cause), ...correlated };
+    // an offer is the position's stamp: a clear of several names the position, never one view's voice
+    if (this.requireOffer && asOf === undefined) {
+      return this.reject('select', intent, this.gapLedger.file('stale-offer', 'select', `this session requires the \`asOf\` from whats_here — the current position is ${this.offerStamp()}`), as);
+    }
+    // what is in force was read above, and nothing is awaited between that read and this commit: it lands where it read
+    return this.withPublication('select', (publication) => {
+      const { record } = publication.commit(bindPointAppend(this, action.cause, {
+        ...(agentCall !== undefined ? { agentCall } : {}),
+        ...approvalOf(approved),
+        id: this.nextId(),
+        parent: this._cursor, // R8 branch-on-act: a clear from a past cursor branches, as every act does
+        ...(action.correlationId !== undefined ? { correlationId: action.correlationId } : {}),
+        viewId: CLEAR_ALL_VIEW_ID,
+        actorMeta: CLEAR_ALL_SOURCE_META, // constant per source — WHO acted lives in the cause
+        kind: 'point',
+        field: CLEAR_ALL_FIELD,
+        value: null,
+        clears: cleared,
+        cause: stampCause(action.cause, 'select', as),
+      }), ({ record: landed, cleared: clauses }) => cleared.forEach((c, i) => this.notifyAdapter(c.viewId, clauses![i]!, 'select', landed.id)));
+      this.landed(record);
+      for (const c of cleared) this.dropSelection(c.viewId, record);
+      return { ok: true, verb: 'select', intent, commit: record };
+    });
+  }
+
   /** This position's own lineage, root→cursor — the read law 5 is about. See `./branchPath.ts`. */
   private branchPath(cursorId: string | null): CommitRecord[] {
     return branchPathOf(this.log.records, cursorId);
@@ -1672,14 +1733,14 @@ class InteractionSessionImpl implements InteractionSession {
         this.noteFoldCommits(this.activeLayoutCommits, scope, [rec.field], rec.id); // R4
         continue;
       }
+      // a clear of several selections as one act: each view it names drops its selection, exactly as its own clear would
+      for (const cleared of clearsOf(rec)) this.dropSelection(cleared.viewId, rec);
       if (!this.holdsView(rec.viewId)) continue; // skip annotation:/analysis: commits (a layer address is a view's place, and folds)
       if (RESERVED_PROBE_FIELDS.has(rec.field)) continue;
       if (isClearedSelection(rec)) {
         // a cleared interval, cell, match — or point — drops the filter (ONE rule, shared with the branch fold);
         // what it WAS is kept for the edges whose `onClear` says leave or excludeAll
-        if (rec.cause.revertOf === undefined && rec.cause.replacedBy === undefined) this.noteCleared(rec.viewId, rec.id); // an undo takes the selection back, it does not "clear" it; nor does a clear that makes room for a saved picture
-        this.activeFilters.delete(rec.viewId);
-        this.activeFilterCommits.delete(rec.viewId);
+        this.dropSelection(rec.viewId, rec);
       } else {
         this.clearedFilters.delete(rec.viewId);
         this.activeFilters.set(rec.viewId, recordClause(rec));
@@ -2112,7 +2173,7 @@ class InteractionSessionImpl implements InteractionSession {
     // the person chose the step; the offer is the position's stamp, not a second choice. A step whose view has
     // no such voice under THIS definition is refused in its own words (undo never called whats_here).
     let stamped: DispatchAction = action;
-    if (this.requireOffer && (action.verb === 'select' || action.verb === 'filter')) {
+    if (this.requireOffer && (action.verb === 'select' || action.verb === 'filter') && !('clear' in action)) {
       const voiced = this.offersNow().some((o) => o.viewId === action.viewId && o.kind === kindOfAct(action));
       if (!voiced) {
         return { ok: false, gap: this.gapLedger.file('stale-offer', op, `this step selects on view "${action.viewId}" ${kindOfAct(action)}, which that view has no voice for — the definition changed since the step was landed`, action.viewId) };
@@ -2143,6 +2204,8 @@ class InteractionSessionImpl implements InteractionSession {
   /** Map a plan recipe onto the ordinary dispatch action that lands it. */
   async #actionForRecipe(recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): Promise<DispatchAction | { gap: GapRow }> {
     switch (recipe.apply) {
+      case 'clear-selections':
+        return clearAllAction(cause, recipe.viewIds);
       case 'selection':
       case 'clear-selection':
         if (recipe.apply === 'selection' && !isClearedSelection(recipe)) return selectionAction(recipe, cause);
@@ -3228,10 +3291,14 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /** One record's effect on the selection its view holds, read exactly as {@link rebuildFold} reads it (`./nearFold.ts` · `extentsInForce`). */
-  private selectionStepOf(rec: CommitRecord): SelectionStep | undefined {
-    if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field)) return undefined;
-    if (!isClearedSelection(rec)) return { view: rec.viewId, kind: 'land' };
-    return { view: rec.viewId, kind: rec.cause.revertOf === undefined && rec.cause.replacedBy === undefined ? 'clear' : 'quiet' };
+  private selectionStepOf(rec: CommitRecord): readonly SelectionStep[] {
+    // an undo or a clear that makes room is quiet: it remembers nothing (`dropSelection`'s rule)
+    const kind = rec.cause.revertOf !== undefined || rec.cause.replacedBy !== undefined ? 'quiet' : 'clear';
+    const cleared = clearsOf(rec);
+    if (cleared.length > 0) return cleared.map((c) => ({ view: c.viewId, kind }));
+    if (!this.holdsView(rec.viewId) || RESERVED_PROBE_FIELDS.has(rec.field)) return [];
+    if (!isClearedSelection(rec)) return [{ view: rec.viewId, kind: 'land' }];
+    return [{ view: rec.viewId, kind }];
   }
 
   /**
@@ -4187,6 +4254,13 @@ class InteractionSessionImpl implements InteractionSession {
     // in a session that requires an offer, that position stands as the offer of an act that names none; in any
     // other session an act that names no offer is judged as one always was
     const offered = this.requireOffer ? shown : undefined;
+    // the CLEAR form of `select` (`./clearAll.ts`): several selections clear as one act and one commit; one is the
+    // ordinary clear of that one, stored as a single clear always was, and judged below as every select is
+    if ('clear' in action) {
+      const cleared = this.clearAllFrom(action, intent, as, agentCall, action.asOf ?? shown, approved);
+      if (!('cause' in cleared)) return cleared;
+      action = cleared;
+    }
     switch (action.verb) {
       case 'select': {
         const stale = this.offerGuard('select', action.viewId, kindOfAct(action), action.asOf ?? offered, intent, as);

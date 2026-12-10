@@ -225,7 +225,7 @@ export function selectionAction(c: SavedClause, cause: Cause): Extract<DispatchA
  * spelling, because it is the only one that survives JSON (`./README.md`,
  * beside law 6).
  */
-export function clearAction(viewId: string, clause: PredicateClause, cause: Cause): Extract<DispatchAction, { verb: 'select' | 'filter' }> {
+export function clearAction(viewId: string, clause: PredicateClause, cause: Cause): Exclude<Extract<DispatchAction, { verb: 'select' | 'filter' }>, { clear: unknown }> {
   // either endpoint re-resolves the same pair (both point at one identity), so the first is named and the walk is skipped: a clear reads no rows
   if (clause.kind === 'neighbourhood') return { verb: 'select', viewId, field: clause.fields[0], seed: null, cause };
   if (clause.kind === 'cell') return { verb: 'select', viewId, fields: [clause.fields[0], clause.fields[1]], values: null, cause };
