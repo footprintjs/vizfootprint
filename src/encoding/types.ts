@@ -229,6 +229,15 @@ export interface Fit {
 export interface RankContext {
   readonly chartKind: string;
   readonly requirement?: ChannelRequirement;
+  /**
+   * The `origin`s declared by the columns that FIT this channel and could be
+   * drawn there (not empty, not a declared note), each once — present only
+   * when at least one is declared. A rule about a PAIR of columns reads it to
+   * know the partner exists before it moves a column toward it or names it
+   * (`./recommend.ts` · the observed-against-predicted rules). `fitsFor` fills
+   * it, from the same fits it ranks.
+   */
+  readonly origins?: readonly ColumnOrigin[];
 }
 
 /** Ranks the columns that FIT a channel (soft preferences). Never sees the refused ones. */
