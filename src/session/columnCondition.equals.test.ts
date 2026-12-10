@@ -78,6 +78,11 @@ describe('a number compares by value', () => {
     ['equal', '9007199254740991', { rawValue: 9007199254740991, encoding: { kind: 'point', field: 'price' } }],
     // past the safe range, a whole number a number holds exactly lands, whatever its spelling
     ['equal', '1e20', { rawValue: 1e20, encoding: { kind: 'point', field: 'price' } }],
+    // the record prints the number typed (1e+23, 1e+300), and a cell read from the same text is the same double
+    ['equal', '1e23', { rawValue: 1e23, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '100000000000000000000000', { rawValue: 1e23, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '1e300', { rawValue: 1e300, encoding: { kind: 'point', field: 'price' } }],
+    ['at-most', '1e30', { rawValue: [null, 1e30], encoding: { kind: 'interval', field: 'price' } }],
     ['equal', '100000000000000000000', { rawValue: 1e20, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '-9007199254740992', { rawValue: -9007199254740992, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '9007199254740992.000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
@@ -246,9 +251,8 @@ describe('refused before anything lands, in a sentence naming the value', () => 
     [PRICE, 'at-most', '9007199254740993e0', '"9007199254740993e0" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot bound Price (USD)'],
     [PRICE, 'less-than', '-9007199254740993', '"-9007199254740993" is a whole number a number cannot hold exactly (it would read as -9007199254740992), so it cannot bound Price (USD)'],
     [PRICE, 'equal', '90071992547409930000e-4', '"90071992547409930000e-4" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
-    // decided by exactness: 10^23 and 10^300 are whole numbers no double holds exactly (1e20 is held, and lands)
-    [PRICE, 'equal', '1e23', '"1e23" is a whole number a number cannot hold exactly (it would read as 99999999999999991611392), so it cannot be compared with Price (USD)'],
-    [PRICE, 'equal', '1e300', '"1e300" is a whole number a number cannot hold exactly (it would read as 100000000000000005250476… (301 digits)), so it cannot be compared with Price (USD)'],
+    // the record would print another number: 10^24 + 1 prints as 1e+24
+    [PRICE, 'equal', '1000000000000000000000001', '"1000000000000000000000001" is a whole number a number cannot hold exactly (it would read as 1e+24), so it cannot be compared with Price (USD)'],
     [PRICE, 'equal', '0x20000000000001', '"0x20000000000001" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
     [PRICE, 'equal', '0b100000000000000000000000000000000000000000000000000001', '"0b10000000000000000000000000000000000000"… (56 characters) is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
     [PRICE, 'one-of', '1, 1e-400', '"1e-400" is too close to 0 to be held as a number (it reads as 0), so it cannot be compared with Price (USD) (one of takes values separated by commas)'],

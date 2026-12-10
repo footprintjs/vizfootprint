@@ -64,8 +64,9 @@
  * (`momentOf`: year 0001 on, so year 0000 is refused in its own words, never
  * compared as text), with no time and no offset. A number literal that would
  * land as another number is refused, naming it: a non-zero text that reads 0
- * (`1e-400`), and a whole number no number holds exactly, decided by reading the
- * text exactly whatever its spelling (`9007199254740993`, `9.007199254740993e15`). The items of one of land once
+ * (`1e-400`), and a whole number the record would print as another number,
+ * decided by reading the text exactly whatever its spelling
+ * (`9007199254740993`, `9.007199254740993e15`; `1e23` prints `1e+23` and lands). The items of one of land once
  * each, by value, in the order first typed. Those three are read after trimming the spaces around them. A text
  * value is exactly what was typed, spaces included, so a cell holding spaces
  * can be selected; only the items of `one of` are trimmed around each comma. The value is then judged by the library's
@@ -228,27 +229,19 @@ function exactWhole(typed: string): bigint | null {
  * Why a number literal would land as another number, or `null` when it lands as typed (ordinary rounding of a
  * fraction, as `0.1`, is the number the text names to every reader). Two literals change silently: text with a
  * digit other than 0 before its exponent that reads 0 (`1e-400`), and a whole number past
- * `Number.MAX_SAFE_INTEGER` that no number holds exactly (`9007199254740993` reads `9007199254740992`). The
- * second is decided by exactness, whatever the spelling: `1e20` and `100000000000000000000` are held exactly
- * and land.
+ * `Number.MAX_SAFE_INTEGER` that the record would PRINT as another number: the typed whole number, read
+ * exactly whatever its spelling, against the exact value of the text the record prints for it (`String(n)`,
+ * the words of a point). `9007199254740993` prints `9007199254740992` and is refused; `1e23` prints `1e+23`,
+ * the number typed, and lands (a cell read from the same text is the same double).
  */
 function changedNumber(typed: string, n: number): string | null {
   if (n === 0 && /[1-9]/.test(typed.replace(/[eE][+-]?\d+$/, ''))) return 'is too close to 0 to be held as a number (it reads as 0)';
   if (Math.abs(n) <= Number.MAX_SAFE_INTEGER) return null;
-  // past the safe range every number is whole, so BigInt(n) is exactly the number that would land
   const whole = exactWhole(typed);
-  if (whole === null || whole === BigInt(n)) return null;
-  return `is a whole number a number cannot hold exactly (it would read as ${wholeWords(BigInt(n))})`;
-}
-
-/** At most this many digits of a whole number are said; a longer one is cut, and its length said. */
-const SAID_DIGITS = 24;
-
-/** A whole number's exact digits, cut past {@link SAID_DIGITS} so a sentence stays short (`1e300` has 301). */
-function wholeWords(whole: bigint): string {
-  const sign = whole < 0n ? '-' : '';
-  const digits = (whole < 0n ? -whole : whole).toString();
-  return digits.length <= SAID_DIGITS ? `${sign}${digits}` : `${sign}${digits.slice(0, SAID_DIGITS)}… (${digits.length} digits)`;
+  // past the safe range every number is whole, and so is the text it prints as
+  const printed = String(n);
+  if (whole === null || whole === exactWhole(printed)) return null;
+  return `is a whole number a number cannot hold exactly (it would read as ${printed})`;
 }
 
 /** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
