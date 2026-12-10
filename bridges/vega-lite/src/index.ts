@@ -11,6 +11,9 @@
  *                                      documented once.
  *   • completion.ts                  — the synthesized gesture-completion
  *                                      signal (one emission per gesture).
+ *   • titles.ts                      — the axis and legend titles: what a
+ *                                      person declared (`fieldLabels`),
+ *                                      through the library's `columnTitle`.
  */
 
 export {

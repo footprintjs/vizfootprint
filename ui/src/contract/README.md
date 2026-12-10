@@ -56,7 +56,12 @@ else, so there is no length limit, and a word may be blank or hold only
 characters nobody can see. They are text a person typed, unescaped: they may
 hold markup characters (`<`, `&`) and direction controls such as U+202E. A
 renderer writes them as text, never as markup, and isolates their direction
-from what it prints around them. A renderer cuts a title to its own axis. The
+from what it prints around them. The library's `columnTitle` already does it
+for the title it builds: a label or a unit that holds a right-to-left letter
+or a direction control is wrapped in a Unicode isolate (U+2068 … U+2069), so
+`Mass` + U+202E cannot print its unit as `(gk)`; a plain title is the same
+bytes as before. The Vega-Lite bridge titles its axes and legends from
+`fieldLabels` through the same `columnTitle`. A renderer cuts a title to its own axis. The
 first-party ones do it the way a slanted tick is cut (`clipToWidth`, the whole
 title kept in a `<title>`), and treat words nobody can see as no words
 (`columnTitle`), printing the field's name instead.
