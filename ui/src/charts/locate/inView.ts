@@ -3,31 +3,37 @@
  * table is wider than the frame it scrolls in, so the row's whole box has a
  * middle that may be scrolled out sideways: a pointer shown there, or a press
  * there, lands where nobody can see it. The place handed for a row is a part of
- * the row that is in view: the first of its cells that the frame shows, cut to
- * what the frame shows of it, so its middle is on the row and in sight.
+ * the row that is in view: one of its cells that the frame shows, cut to what
+ * the frame shows of it, so its middle is on the row and in sight.
  *
- * THE STEPS, measured when asked (a scroll or a resize moves everything):
+ * THE STEPS of `rowInView`, measured when asked (a scroll or a resize moves
+ * everything), and A PURE READ: nothing is scrolled, so a host's tour, an
+ * annotation or an agent tool asking never moves the person's table.
  *  1. The frame's view: its client area in viewport pixels (inside its border,
- *     scrollbars left out), less the header that stays at its top (a sticky
- *     `thead`: a row under it is covered, not seen).
- *  2. A row above or below the view is scrolled into it, VERTICALLY ONLY, by
- *     the frame's own `scrollTop` (the least move that shows it whole; a row
- *     taller than the view is aligned to its top). Never sideways: which
- *     columns a person is reading is theirs to choose.
- *  3. The first cell, in the row's order, whose box meets the view is the
- *     place, cut to the view. A cell that stays in view while the rest scroll
- *     (a frozen first column) is that cell.
+ *     scrollbars left out), less what covers its top: the header cells that
+ *     stay there (`.vzf-table thead th { position: sticky }` — it is the CELLS
+ *     that stick, so they are measured, never the `thead`, whose box scrolls
+ *     away with the rows). A row under them is covered, not seen.
+ *  2. A row no part of which is inside the view vertically (above it, below
+ *     it, or wholly under the header) is `scrolled-out`.
+ *  3. The place is the first cell, in the row's order, whose part in view is
+ *     at least {@link MIN_PRESS_WIDTH} wide, cut to the view; when no cell's
+ *     part is that wide, the widest part in view. A cell that stays in view
+ *     while the rest scroll (a frozen first column) is that cell.
+ *
+ * BRINGING A ROW INTO VIEW is a separate step, `revealRow`, which the port's
+ * `reveal` runs (`../../contract/locate.ts`): the least VERTICAL scroll of the
+ * frame (`scrollTop`) that shows the row whole below the header (a row taller
+ * than the view is aligned to its top). Never sideways: which columns a person
+ * is reading is theirs to choose. The browser's own `scrollIntoView({ block:
+ * 'nearest' })` moves the least that shows an element too; it is not called,
+ * because it would scroll every ancestor and the page sideways as well.
  *
  * NEVER A PLACE NOBODY CAN SEE. A frame with no room for a row (no width, or
- * all its height under the header) is `not-laid-out`; a row none of whose
- * cells can be brought into view (no cells, or only cells of no size) is
- * `not-drawn`. Whether the frame itself is inside the window or covered is the
- * page's question (`../../onScreen` · `seenAt`), not this one.
- *
- * The convention: the browser's own `scrollIntoView({ block: 'nearest',
- * inline: 'nearest' })` moves the least that shows an element, and so does
- * step 2; it is not called, because it would scroll every ancestor and the
- * page sideways too.
+ * all its height under the header) is `not-laid-out`; a row in view none of
+ * whose cells shows (no cells, or only cells of no size) is `not-drawn`.
+ * Whether the frame itself is inside the window or covered is the page's
+ * question (`../../onScreen` · `seenAt`), not this one.
  */
 import type { NoPlaceReason, ScreenBox } from '../../contract/locate.js';
 
@@ -50,15 +56,25 @@ export interface MeasuredRow extends Measured {
   readonly cells: ArrayLike<Measured>;
 }
 
-/** The frame the row scrolls in, the header that stays at the frame's top (absent: none), and the row. */
+/** The frame the row scrolls in, the header cells that stick to the frame's top (absent or empty: none), and the row. */
 export interface RowLayout {
   readonly frame: ScrollFrame;
-  readonly header?: Measured | null;
+  readonly header?: ArrayLike<Measured> | null;
   readonly row: MeasuredRow;
 }
 
 /** The visible part of the row, or why there is none. */
-export type RowInView = { readonly found: true; readonly box: ScreenBox } | { readonly found: false; readonly reason: Extract<NoPlaceReason, 'not-laid-out' | 'not-drawn'> };
+export type RowInView = { readonly found: true; readonly box: ScreenBox } | { readonly found: false; readonly reason: Extract<NoPlaceReason, 'not-laid-out' | 'scrolled-out' | 'not-drawn'> };
+
+/**
+ * The least width, in CSS pixels, a cell's part in view must have to be the
+ * place: WCAG 2.2's minimum target size (Success Criterion 2.5.8, 24 by 24 CSS
+ * pixels), the width below which a press is no longer counted as one a person
+ * can make. A sliver of a cell at the frame's edge (half a pixel scrolled in)
+ * is narrower, so a later cell shown wider is chosen before it; only when no
+ * cell shows that much is the widest part taken.
+ */
+export const MIN_PRESS_WIDTH = 24;
 
 interface Span {
   readonly left: number;
@@ -69,14 +85,17 @@ interface Span {
 
 const spanOf = (box: ScreenBox): Span => ({ left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height });
 
-/** What the frame shows rows in: its client area, below the header that covers its top. */
-function viewOf(frame: ScrollFrame, header: Measured | null | undefined): Span {
+/** What the frame shows rows in: its client area, below the lowest bottom of the header cells that cover its top. */
+function viewOf(frame: ScrollFrame, header: ArrayLike<Measured> | null | undefined): Span {
   const box = frame.getBoundingClientRect();
   const left = box.left + frame.clientLeft;
   const top = box.top + frame.clientTop;
-  const under = header === null || header === undefined ? top : spanOf(header.getBoundingClientRect()).bottom;
-  return { left, top: Math.max(top, under), right: left + frame.clientWidth, bottom: top + frame.clientHeight };
+  let under = top;
+  for (let at = 0; at < (header?.length ?? 0); at += 1) under = Math.max(under, spanOf(header![at]!.getBoundingClientRect()).bottom);
+  return { left, top: under, right: left + frame.clientWidth, bottom: top + frame.clientHeight };
 }
+
+const hasRoom = (view: Span): boolean => view.right > view.left && view.bottom > view.top;
 
 /** The least vertical move that shows the row whole (its top, when it is taller than the view). */
 function nearestMove(row: Span, view: Span): number {
@@ -85,21 +104,33 @@ function nearestMove(row: Span, view: Span): number {
   return 0;
 }
 
-/** The part of a row a person can see, scrolling it into the frame's view vertically first if it is above or below it. */
+/** The part of a row a person can see, read where the row is now: nothing is scrolled. */
 export function rowInView(layout: RowLayout): RowInView {
   const { frame, header, row } = layout;
   const view = viewOf(frame, header);
-  if (!(view.right > view.left && view.bottom > view.top)) return { found: false, reason: 'not-laid-out' };
-  const move = nearestMove(spanOf(row.getBoundingClientRect()), view);
-  if (move !== 0) frame.scrollTop += move;
-  // measured again: the scroll moved the row (and the frame may not have scrolled all the way)
+  if (!hasRoom(view)) return { found: false, reason: 'not-laid-out' };
+  const whole = spanOf(row.getBoundingClientRect());
+  if (!(whole.bottom > view.top && whole.top < view.bottom)) return { found: false, reason: 'scrolled-out' };
+  let widest: ScreenBox | undefined;
   for (let at = 0; at < row.cells.length; at += 1) {
     const cell = spanOf(row.cells[at]!.getBoundingClientRect());
     const left = Math.max(cell.left, view.left);
     const top = Math.max(cell.top, view.top);
     const right = Math.min(cell.right, view.right);
     const bottom = Math.min(cell.bottom, view.bottom);
-    if (right > left && bottom > top) return { found: true, box: { left, top, width: right - left, height: bottom - top } };
+    if (!(right > left && bottom > top)) continue;
+    const part = { left, top, width: right - left, height: bottom - top };
+    if (part.width >= MIN_PRESS_WIDTH) return { found: true, box: part };
+    if (widest === undefined || part.width > widest.width) widest = part;
   }
-  return { found: false, reason: 'not-drawn' };
+  return widest === undefined ? { found: false, reason: 'not-drawn' } : { found: true, box: widest };
+}
+
+/** Scroll the frame vertically, by the least move, so the row shows whole below the header; a frame with no room is left as it is. */
+export function revealRow(layout: RowLayout): void {
+  const { frame, header, row } = layout;
+  const view = viewOf(frame, header);
+  if (!hasRoom(view)) return;
+  const move = nearestMove(spanOf(row.getBoundingClientRect()), view);
+  if (move !== 0) frame.scrollTop += move;
 }

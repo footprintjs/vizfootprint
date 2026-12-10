@@ -60,8 +60,8 @@ import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
-import { rowInView, useLocator } from './locate/index.js';
-import { noPlace, type LocatePort } from '../contract/locate.js';
+import { revealRow, rowInView, useLocator, type RowLayout } from './locate/index.js';
+import { noPlace, type LocatePort, type LocateQuestion } from '../contract/locate.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, rowIdOf, useHoverVoice, type HoverPort } from './hover/index.js';
 
@@ -107,7 +107,7 @@ export interface VizTableProps {
    * so `1` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
    */
   readonly hover?: HoverPort;
-  /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows, the row scrolled into the frame vertically first). A table has no scale, so a value, a range or a box has no place in it. */
+  /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows at least a press wide, below the header), and moves nothing; a row scrolled out of the frame is `scrolled-out` until the port's `reveal` scrolls the frame vertically to it. A table has no scale, so a value, a range or a box has no place in it. */
   readonly locate?: LocatePort;
   readonly width?: number;
   readonly height?: number;
@@ -146,26 +146,39 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
-  // WHERE IS A ROW ON SCREEN (`./locate`): a part of the row a person can see — its first cell the frame shows,
-  // cut to the frame, after the frame scrolls the row into view vertically (`rowInView`); never the whole row,
-  // whose middle a wide table scrolls out sideways. The row is named by the one reading of a row id (`rowIdOf`),
-  // as the hover names it. Whether the frame itself is in the window is the host's question (`../onScreen`).
+  // WHERE IS A ROW ON SCREEN (`./locate`): a part of the row a person can see — one of its cells the frame
+  // shows, cut to the frame and below the header cells that stick to its top (`rowInView`); never the whole
+  // row, whose middle a wide table scrolls out sideways. A PURE READ: a row scrolled out of the frame is
+  // `scrolled-out`, and only the port's separate `reveal` step scrolls the frame, vertically, to bring it in
+  // (`revealRow`). The row is named by the one reading of a row id (`rowIdOf`), as the hover names it.
+  // Whether the frame itself is in the window is the host's question (`../onScreen`).
   const frame = useRef<HTMLDivElement | null>(null);
   const header = useRef<HTMLTableSectionElement | null>(null);
   const body = useRef<HTMLTableSectionElement | null>(null);
-  useLocator(props.locate, (question) => {
-    if (question.kind !== 'mark') return noPlace(question, 'no-scale');
-    const { mark } = question;
-    if (mark.by !== 'row') return noPlace(question, 'not-answered');
-    const id = rowIdOf(mark.id);
+  const rowFor = (question: LocateQuestion): HTMLTableRowElement | undefined => {
+    if (question.kind !== 'mark' || question.mark.by !== 'row') return undefined;
+    const id = rowIdOf(question.mark.id);
     const at = id === undefined ? -1 : sorted.findIndex((row) => rowIdOf(cellOf(row, idField)) === id);
-    const element = at < 0 ? undefined : body.current?.rows[at];
-    if (element === undefined) return noPlace(question, 'no-mark');
-    // a drawn row is inside the frame and below the header, so both are on the page with it
-    const place = rowInView({ frame: frame.current!, header: header.current, row: element });
-    return place.found ? { found: true, kind: 'box', box: place.box } : noPlace(question, place.reason);
-  });
-
+    return at < 0 ? undefined : body.current?.rows[at];
+  };
+  // a drawn row is inside the frame and below the header, so both are on the page with it; the header's
+  // CELLS are what stick (`.vzf-table thead th { position: sticky }`), so they are what is measured
+  const layoutOf = (row: HTMLTableRowElement): RowLayout => ({ frame: frame.current!, header: header.current!.querySelectorAll('th'), row });
+  useLocator(
+    props.locate,
+    (question) => {
+      if (question.kind !== 'mark') return noPlace(question, 'no-scale');
+      if (question.mark.by !== 'row') return noPlace(question, 'not-answered');
+      const element = rowFor(question);
+      if (element === undefined) return noPlace(question, 'no-mark');
+      const place = rowInView(layoutOf(element));
+      return place.found ? { found: true, kind: 'box', box: place.box } : noPlace(question, place.reason);
+    },
+    (question) => {
+      const element = rowFor(question);
+      if (element !== undefined) revealRow(layoutOf(element));
+    },
+  );
 
   const emit = (id: string, key: unknown, additive: boolean): void => {
     // A ROW KEY IS A NAME FOR A VALUE TOO. The id this chart draws, outlines and keys its rows by is

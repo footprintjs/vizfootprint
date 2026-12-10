@@ -20,7 +20,12 @@ export function mount(): void {
   root.render(<VizTable data={ROWS} columns={COLUMNS} sort={null} width={360} height={220} locate={port} onEmit={(e) => emitted.push(e)} />);
 }
 
-/** Where row `id` is, as the port answers it. */
+/** Where row `id` is, as the port answers it: a pure read, nothing moves. */
 export function locate(id: string): Place {
   return port.locate({ kind: 'mark', mark: { by: 'row', id } });
+}
+
+/** The port's separate step that brings row `id` into the frame's view (what the pointer runs before its first ask). */
+export function reveal(id: string): void {
+  port.reveal!({ kind: 'mark', mark: { by: 'row', id } });
 }

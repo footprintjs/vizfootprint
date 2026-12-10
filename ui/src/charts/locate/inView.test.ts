@@ -1,10 +1,12 @@
 /**
- * A TABLE ROW'S PLACE IS A PART OF IT IN VIEW (`rowInView`), on a stubbed
- * layout: a frame of 200 × 120 px of client area at (10, 20) with a 1 px
- * border, a sticky header of 24 px, rows of 30 px, cells of the widths given.
- * Every expected number is worked by hand, and a seeded sweep checks the one
- * law against an oracle: the box is inside the view and inside the row's first
- * cell the view shows.
+ * A TABLE ROW'S PLACE IS A PART OF IT IN VIEW (`rowInView`), READ WITHOUT
+ * MOVING ANYTHING, and the separate step that brings a row into view
+ * (`revealRow`), on a stubbed layout laid out as a browser lays it: a frame of
+ * 200 × 120 px of client area at (10, 20) with a 1 px border, header CELLS of
+ * 24 px that stick to the frame's top whatever it is scrolled (the stylesheet
+ * makes the `th` sticky, not the `thead`), rows of 30 px, cells of the widths
+ * given. Every expected number is worked by hand, and a seeded sweep checks the
+ * laws against an oracle.
  *
  * | layout                                              | answer                                                  |
  * |-----------------------------------------------------|---------------------------------------------------------|
@@ -12,13 +14,17 @@
  * | a row wider than the frame, scrolled right past cell 1 | cell 2, cut at the frame's left edge                  |
  * | scrolled to the far right                           | the last cell, cut to the frame                         |
  * | a frozen first column, scrolled right               | the frozen cell, which never scrolls                    |
- * | a row below the view / under the header             | scrolled vertically (never sideways) into the view      |
- * | a row taller than the view                          | aligned to the view's top                               |
- * | a frame whose height is all header, or of no width  | `not-laid-out`                                          |
+ * | a cell showing a sliver narrower than a press       | the next cell shown at least `MIN_PRESS_WIDTH` wide     |
+ * | every cell's part narrower than a press             | the widest part                                         |
+ * | a row below the view / wholly under the header      | `scrolled-out`, and nothing scrolls                     |
+ * | a row partly under the header                       | its part below the header                               |
+ * | `revealRow`: a row below / under the header         | the least vertical scroll that shows it whole           |
+ * | `revealRow`: a row taller than the view             | aligned to the view's top                               |
+ * | a frame whose height is all header, or of no width  | `not-laid-out` (and `revealRow` leaves it as it is)     |
  * | a row of no cells, or of cells of no size           | `not-drawn`                                             |
  */
 import { describe, expect, it } from 'vitest';
-import { rowInView, type RowLayout, type ScrollFrame } from './inView.js';
+import { MIN_PRESS_WIDTH, revealRow, rowInView, type RowLayout, type ScrollFrame } from './inView.js';
 
 interface Lay {
   /** The cells' widths, in the row's order. */
@@ -66,7 +72,8 @@ function lay(o: Lay): { readonly layout: RowLayout; readonly frame: ScrollFrame 
   }));
   const layout: RowLayout = {
     frame,
-    header: header === null ? null : { getBoundingClientRect: () => ({ left: 11 - scrollLeft, top: 21, width: total, height: header }) },
+    // the header's cells stick at the frame's top (21) however far the rows scroll; the frozen first one never scrolls sideways
+    header: header === null ? null : o.widths.map((w, j) => ({ getBoundingClientRect: () => ({ left: o.frozen === true && j === 0 ? 11 : 11 - scrollLeft + o.widths.slice(0, j).reduce((a, b) => a + b, 0), top: 21, width: w, height: header }) })),
     row: { getBoundingClientRect: () => ({ left: 11 - scrollLeft, top: top(), width: total, height: rowHeight }), cells },
   };
   return { layout, frame };
@@ -99,41 +106,88 @@ describe('rowInView — the cases', () => {
     expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 60, height: 30 } });
   });
 
-  it('a row below the view is scrolled into it, the least that shows it whole, and never sideways', () => {
-    // row 5 stands at 45 + 150 = 195..225; the view ends at 21 + 120 = 141: up by 84
+  it('a cell showing a sliver narrower than a press is passed over for the next cell shown at least a press wide', () => {
+    // cells of 100 scrolled 99.5 right: the first shows half a pixel (11..11.5), the second 11.5..111.5
+    const { layout } = lay({ widths: [100, 100, 100], scrollLeft: 99.5 });
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11.5, top: 45, width: 100, height: 30 } });
+    // 23 px of the first cell is still under a press's width: the second is chosen
+    expect(rowInView(lay({ widths: [100, 100, 100], scrollLeft: 77 }).layout)).toEqual({ found: true, box: { left: 34, top: 45, width: 100, height: 30 } });
+    // exactly a press wide: the first is chosen
+    expect(rowInView(lay({ widths: [100, 100, 100], scrollLeft: 100 - MIN_PRESS_WIDTH }).layout)).toEqual({ found: true, box: { left: 11, top: 45, width: MIN_PRESS_WIDTH, height: 30 } });
+  });
+
+  it('when no cell shows a press\'s width, the widest part shown is the place', () => {
+    // a frame 30 px wide over cells of 20: scrolled 15, the first shows 5 px, the second 20, the third 5
+    expect(rowInView(lay({ widths: [20, 20, 20], scrollLeft: 15, width: 30 }).layout)).toEqual({ found: true, box: { left: 16, top: 45, width: 20, height: 30 } });
+    // two parts of one width: the first of them
+    expect(rowInView(lay({ widths: [10, 10], width: 30 }).layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 10, height: 30 } });
+  });
+
+  it('a row below the view is scrolled-out, and nothing is scrolled', () => {
+    // row 5 stands at 45 + 150 = 195..225; the view ends at 21 + 120 = 141
     const { layout, frame } = lay({ widths: [300, 300], row: 5, scrollLeft: 350 });
-    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 111, width: 200, height: 30 } });
+    expect(rowInView(layout)).toEqual({ found: false, reason: 'scrolled-out' });
+    expect(frame.scrollTop).toBe(0);
+  });
+
+  it('a row wholly under the stuck header cells is scrolled-out; one partly under them is its part below them', () => {
+    // scrolled 60: row 1 stands at 45 + 30 − 60 = 15..45, wholly under the header (21..45)
+    const covered = lay({ widths: [80], row: 1, scrollTop: 60 });
+    expect(rowInView(covered.layout)).toEqual({ found: false, reason: 'scrolled-out' });
+    expect(covered.frame.scrollTop).toBe(60);
+    // scrolled 50: row 1 stands at 25..55, its part 45..55 is below the header
+    expect(rowInView(lay({ widths: [80], row: 1, scrollTop: 50 }).layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 80, height: 10 } });
+  });
+
+  it('revealRow: the least vertical scroll that shows a row below the view whole, never sideways', () => {
+    const { layout, frame } = lay({ widths: [300, 300], row: 5, scrollLeft: 350 });
+    revealRow(layout);
+    // 225 − 141 = 84 up
     expect(frame.scrollTop).toBe(84);
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 111, width: 200, height: 30 } });
   });
 
-  it('a row under the sticky header is scrolled down to stand just below it', () => {
-    // scrolled 50: row 1 stands at 45 + 30 − 50 = 25, under the header (21..45): back by 20
+  it('revealRow: a row under the stuck header is scrolled down to stand just below it; a row in view is left where it is', () => {
+    // scrolled 50: row 1 stands at 25, under the header (21..45): back by 20
     const { layout, frame } = lay({ widths: [80], row: 1, scrollTop: 50 });
-    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 80, height: 30 } });
+    revealRow(layout);
     expect(frame.scrollTop).toBe(30);
+    revealRow(layout);
+    expect(frame.scrollTop).toBe(30);
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 80, height: 30 } });
   });
 
-  it('a row taller than the view is aligned to the view\'s top, and the part in view is its place', () => {
+  it('revealRow: a row taller than the view is aligned to the view\'s top, and the part in view is its place', () => {
     // a row of 200 px at row 1 (245..445) in a view of 45..141: aligned to its top, 200 px down
     const { layout, frame } = lay({ widths: [80], row: 1, rowHeight: 200 });
-    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 80, height: 96 } });
+    revealRow(layout);
     expect(frame.scrollTop).toBe(200);
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 45, width: 80, height: 96 } });
   });
 
-  it('a frame that cannot scroll far enough: the part of the row in view is the place', () => {
+  it('revealRow on a frame that cannot scroll far enough: the part of the row in view is the place', () => {
     const { layout, frame } = lay({ widths: [80], row: 3, maxScrollTop: 10 });
+    revealRow(layout);
     // row 3 at 135..165, scrolled the most the frame goes (10): 125..155, in view to 141
-    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 125, width: 80, height: 16 } });
     expect(frame.scrollTop).toBe(10);
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11, top: 125, width: 80, height: 16 } });
   });
 
   it('with no header, the view is the whole client area', () => {
     expect(rowInView(lay({ widths: [80], header: null }).layout)).toEqual({ found: true, box: { left: 11, top: 21, width: 80, height: 30 } });
   });
 
-  it('a frame whose height is all header, or of no width, has no room for a row', () => {
+  it('a frame whose height is all header, or of no width, has no room for a row, and revealRow leaves it as it is', () => {
     expect(rowInView(lay({ widths: [80], height: 24 }).layout)).toEqual({ found: false, reason: 'not-laid-out' });
-    expect(rowInView(lay({ widths: [80], width: 0 }).layout)).toEqual({ found: false, reason: 'not-laid-out' });
+    const narrow = lay({ widths: [80], width: 0, row: 9 });
+    expect(rowInView(narrow.layout)).toEqual({ found: false, reason: 'not-laid-out' });
+    revealRow(narrow.layout);
+    expect(narrow.frame.scrollTop).toBe(0);
+  });
+
+  it('an empty list of header cells covers nothing', () => {
+    const { layout } = lay({ widths: [80], header: null });
+    expect(rowInView({ ...layout, header: [] })).toEqual(rowInView(layout));
   });
 
   it('a row of no cells, or of cells of no size, is not drawn', () => {
@@ -154,25 +208,38 @@ function seeded(seed: number): () => number {
   };
 }
 
-describe('rowInView — the law, over 500 seeded layouts', () => {
-  it('the box is inside the view and inside the first cell the view shows, and only the vertical scroll moved', () => {
+describe('rowInView and revealRow — the laws, over 500 seeded layouts', () => {
+  it('asking moves nothing; a row out of the view is scrolled-out; a found box is in the view and in the cell the press-width rule picks; revealRow then finds it', () => {
+    const view = { left: 11, top: 45, right: 211, bottom: 141 };
     for (let seed = 1; seed <= 500; seed += 1) {
       const rand = seeded(seed);
-      const widths = Array.from({ length: 1 + Math.floor(rand() * 6) }, () => 20 + Math.floor(rand() * 200));
+      const widths = Array.from({ length: 1 + Math.floor(rand() * 6) }, () => 2 + Math.floor(rand() * 200));
       const total = widths.reduce((a, b) => a + b, 0);
-      const scrollLeft = Math.floor(rand() * Math.max(1, total - 200));
+      const scrollLeft = rand() * Math.max(1, total - 200);
       const o: Lay = { widths, scrollLeft, row: Math.floor(rand() * 20), scrollTop: Math.floor(rand() * 400), frozen: rand() < 0.3 };
-      const { layout } = lay(o);
+      const { layout, frame } = lay(o);
+      const before = frame.scrollTop;
       const place = rowInView(layout);
+      expect(frame.scrollTop, `seed ${seed}: asking scrolled`).toBe(before);
+      const whole = layout.row.getBoundingClientRect();
+      const meets = whole.top + whole.height > view.top && whole.top < view.bottom;
+      if (!meets) {
+        expect(place, `seed ${seed}`).toEqual({ found: false, reason: 'scrolled-out' });
+        revealRow(layout);
+        expect(rowInView(layout).found, `seed ${seed}: revealed and still not found`).toBe(true);
+        continue;
+      }
       if (!place.found) throw new Error(`seed ${seed}: no place in ${JSON.stringify(o)}`);
       const { box } = place;
-      // the oracle: the view, and the cells as laid (after the answer's own scroll)
-      const view = { left: 11, top: 45, right: 211, bottom: 141 };
       expect(box.left >= view.left && box.top >= view.top && box.left + box.width <= view.right && box.top + box.height <= view.bottom, `seed ${seed}`).toBe(true);
-      const cells = layout.row.cells as ArrayLike<{ getBoundingClientRect(): { left: number; top: number; width: number; height: number } }>;
-      const shown = Array.from(cells).map((c) => c.getBoundingClientRect()).findIndex((c) => Math.min(c.left + c.width, view.right) > Math.max(c.left, view.left));
-      const cell = cells[shown]!.getBoundingClientRect();
+      // the oracle's own pick: each cell's shown width, the first at least a press wide, else the widest (the first of equals)
+      const cells = Array.from(layout.row.cells as ArrayLike<{ getBoundingClientRect(): { left: number; top: number; width: number; height: number } }>).map((c) => c.getBoundingClientRect());
+      const shown = cells.map((c) => Math.min(c.left + c.width, view.right) - Math.max(c.left, view.left));
+      let pick = shown.findIndex((w) => w >= MIN_PRESS_WIDTH);
+      if (pick < 0) pick = shown.indexOf(Math.max(...shown));
+      const cell = cells[pick]!;
       expect(box.left >= cell.left && box.left + box.width <= cell.left + cell.width && box.top >= cell.top && box.top + box.height <= cell.top + cell.height, `seed ${seed}`).toBe(true);
+      expect(box.width, `seed ${seed}`).toBeCloseTo(shown[pick]!, 9);
       // the middle a press lands on is on the row and in view
       const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       expect(middle.x > view.left && middle.x < view.right && middle.y > view.top && middle.y < view.bottom, `seed ${seed}`).toBe(true);

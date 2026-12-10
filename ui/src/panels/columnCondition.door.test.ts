@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as core from 'vizfootprint/session';
 import * as screen from '../index.js';
 
@@ -19,7 +21,9 @@ describe("the screen's condition names are the core's own", () => {
   });
 
   it('the panels door holds no code: only exports from the session door', () => {
-    const file = new URL('./columnCondition.ts', import.meta.url);
+    // a path from the module's own URL string: under the ui workspace's jsdom environment `URL` is the page's
+    // class, whose instances node:fs and fileURLToPath refuse ("The URL must be of scheme file")
+    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'columnCondition.ts');
     const tree = ts.createSourceFile('columnCondition.ts', readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     expect(tree.statements.length).toBeGreaterThan(0);
     for (const statement of tree.statements) {

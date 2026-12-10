@@ -47,9 +47,11 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    kind of its domain. Without `takes` the clause names no kind.
 2. **Each mark lists its rows** (`rowIds`, one entry per row, by `idField`,
    default `'id'`), so the shared hover and the locate port work from the
-   marks with no second pass. Only a string cell is an id (the hover's own
-   law, `../../charts/hover`); a row with any other id cell is still listed, as
-   a row with no id, so its mark is never "all hovered".
+   marks with no second pass. A cell is an id by the one rule (`rowIdText`
+   from `vizfootprint/data`, the hover's own reader, `../../charts/hover`): a
+   text as written, a finite number as its shortest decimal; a row with any
+   other id cell is still listed, as a row with no id, so its mark is never
+   "all hovered".
 3. **The selection is the reaching one.** The rows kept are the rows
    `keepPredicate` keeps: the filters that reach the view through the link
    graph, never the view's own clause (crossfilter). A highlight does not drop
