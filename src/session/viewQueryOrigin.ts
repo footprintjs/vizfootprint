@@ -46,15 +46,15 @@ export async function observeFacetQuery(
     if (!delivered.ok) return { window: delivered };
     const receipt = receipts.get(delivered);
     if (!receipt) return { window: delivered };
-    let window: Window;
+    let snapshot: Window;
     try {
       // Detach only what the host delivered. Later edits cannot change the rows used for the grid.
-      window = structuredClone(delivered);
+      snapshot = structuredClone(delivered);
     } catch {
       return { window: delivered };
     }
-    const observation = { window };
-    if (receipt.matches(window)) owners.set(observation, receipt.owner);
+    const observation = { window: snapshot };
+    if (receipt.matches(snapshot)) owners.set(observation, receipt.owner);
     return observation;
   } finally {
     pending.delete(query);

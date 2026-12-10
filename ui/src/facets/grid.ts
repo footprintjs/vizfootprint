@@ -136,7 +136,10 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
     async update(state) {
       if (!live) return;
       const request = ++generation;
+      // The host can call update or unmount synchronously inside current().
+      const ownsUpdate = () => live && request === generation;
       const scope = current();
+      if (!ownsUpdate()) return;
       if (!scope || previous !== scope) clear();
       previous = scope;
       if (!scope) return notice('Facet rows are unavailable for this view.');
@@ -147,8 +150,10 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
       const { x, y } = state.encodings;
       if (!field || !x || !y) return notice('Bind a facet field and both point axes to draw this grid.');
       const stillCurrent = () => {
-        if (!live || request !== generation) return false;
-        if (current() === scope) return true;
+        if (!ownsUpdate()) return false;
+        const active = current();
+        if (!ownsUpdate()) return false;
+        if (active === scope) return true;
         notice('The facet input changed. Refresh the grid for the current position and permission.');
         return false;
       };
