@@ -5,7 +5,7 @@
  * id said anywhere else, or on another selection's row, is not that.
  */
 import { describe, expect, it } from 'vitest';
-import { judgeReaches, judgeRecorded, type Reach, type RecordNow } from './judge.js';
+import { judgeAsked, judgeReaches, judgeRecorded, type Reach, type RecordNow } from './judge.js';
 
 const quiet = { status: 'ready', acts: [] } as const;
 const ready = { status: 'ready', entries: [] } as const;
@@ -158,5 +158,38 @@ describe('a person\'s yes or no on an act an agent asked for is a record that na
   it('a row another actor declined, or a refusal of another code, is not the person\'s record', () => {
     expect(judgeRecorded(none, { ...none, gaps: [gap('declined by agent: "not now"')] }, false, [], false)).toEqual({ is: 'no', evidence: 'gap declined; opt-in journal: nothing' });
     expect(judgeRecorded(none, { ...none, gaps: [gap('declined by user', 'guard-failed')] }, false, [], false)).toEqual({ is: 'no', evidence: 'gap guard-failed; opt-in journal: nothing' });
+  });
+});
+
+describe('a person answers on the screen (judgeAsked): every way it is not so is a no', () => {
+  const screen = { 'chart regions': 'a', 'commit log': 'x' };
+  const moved = { 'chart regions': 'b', 'commit log': 'y' };
+  const waited = ['says Waiting for a yes or a no before the act on the bar', 'asked'];
+  const theirs = { by: 'user', approver: 'the analyst' } as const;
+  const yes = { pointer: [...waited, 'press'], landedBeforeAnswer: false, landed: 1, approvals: [theirs], answer: { approval: theirs }, result: { ok: true, shown: { status: 'pressed' } } };
+  const no = { pointer: [...waited, 'says Declined: the act was not performed'], landedBeforeAnswer: false, landed: 0, approvals: [], answer: { decline: { by: 'user' } }, result: { ok: false, reason: 'DECLINED', shown: { status: 'declined' } } };
+
+  it('a yes and a no, as onScreen draws them, are yes', () => {
+    expect(judgeAsked(yes, screen, moved).is).toBe('yes');
+    expect(judgeAsked(no, screen, screen).is).toBe('yes');
+  });
+
+  it.each([
+    ['never asked', { ...yes, pointer: ['press'] }, moved],
+    ['asked with no wait at the place', { ...yes, pointer: ['asked', 'press'] }, moved],
+    ['landed before the answer', { ...yes, landedBeforeAnswer: true }, moved],
+    ['a yes with no press', { ...yes, pointer: waited }, moved],
+    ['a yes that landed nothing', { ...yes, landed: 0 }, moved],
+    ['a yes that changed no part', yes, screen],
+    ['a no with a press', { ...no, pointer: [...no.pointer, 'press'] }, screen],
+    ['a no that landed', { ...no, landed: 1 }, screen],
+    ['a no the pointer does not say', { ...no, pointer: waited }, screen],
+    ['a yes whose commit carries no approval', { ...yes, approvals: [undefined] }, moved],
+    ['a yes whose commit carries the agent\'s approval', { ...yes, approvals: [{ by: 'agent', approver: 'the analyst' }] }, moved],
+    ['a yes whose commit carries another approver', { ...yes, approvals: [{ by: 'user', approver: 'someone else' }] }, moved],
+    ['a yes the row gives by the agent, carried as given', { ...yes, approvals: [{ by: 'agent' }], answer: { approval: { by: 'agent' } } }, moved],
+    ['a yes of two commits, one without the approval', { ...yes, landed: 2, approvals: [theirs, undefined] }, moved],
+  ] as const)('%s: no', (_, asked, after) => {
+    expect(judgeAsked(asked, screen, after).is).toBe('no');
   });
 });

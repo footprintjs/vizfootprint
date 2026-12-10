@@ -87,7 +87,7 @@ export interface PlayResult {
   readonly answer?: unknown;
 }
 
-/** How a waiting act ended: at its place, with no place, not seen there, stopped (`clear()`, `dispose()`) or overtaken by another act on the way (either way it drew nothing more). */
+/** How a waiting act ended: at its place, with no place, not seen there, stopped (`clear()`, `dispose()`, its signal) or overtaken by another act on the way or while it held the pointer (either way it drew nothing more). */
 export interface WaitResult {
   readonly status: 'waiting' | 'no-place' | 'not-seen' | 'stopped' | 'overtaken';
   readonly says: string;
@@ -104,6 +104,26 @@ export interface PlayOptions {
   readonly signal?: AbortSignal;
   /** The ends after which the act still lands. Default: all of them (`LANDS_ON`). `stopped` and `overtaken` never land, whatever this says. A host whose act cannot be undone passes `['pressed']`. */
   readonly landOn?: readonly LandingStatus[];
+  /**
+   * Whether the act would no longer land where it was meant to: asked just before the act is drawn as done (the
+   * press, the drag's end, or the highlight with no gesture). True: nothing is pressed or highlighted, the play
+   * ends `moved` with its own sentence (`said.sessionMoved`), and the act does NOT land, whatever `landOn` says.
+   * Absent: never asked.
+   */
+  readonly stale?: () => boolean;
+}
+
+export interface WaitOptions {
+  /** A stop on the way, or while the wait holds the pointer, ends it `stopped` and clears what it drew. */
+  readonly signal?: AbortSignal;
+  /**
+   * Hold the pointer once the words are said (or once the wait found no place, or was given none), until the promise
+   * this returns settles (called once, there; a throw from the call is a host call that throws, and ends the wait
+   * with that error). Meanwhile another act beginning ends the wait `overtaken`, and `clear()`, `dispose()` or the
+   * signal end it `stopped`. Settled first (answered or rejected): the wait answers as it would have with no `until`
+   * (`waiting`, with the arrow and the words left drawn; or `no-place`, `not-seen`).
+   */
+  readonly until?: () => Promise<unknown>;
 }
 
 /**
@@ -158,8 +178,13 @@ export interface PointerOptions {
 export interface Pointer {
   /** Show an act where it happens and call `land` at the press; what `land` answers comes back as `answer`. */
   play(placement: Placement, land: (shown: Shown) => unknown, options?: PlayOptions): Promise<PlayResult>;
-  /** Go to the place and say the words; never press. A wait overtaken on the way draws nothing. */
-  wait(placement: Placement, words: string): Promise<WaitResult>;
+  /**
+   * Go to the place and say the words; never press. A wait overtaken on the way draws nothing. With `until`, it holds
+   * the pointer there until that settles; at a place it could not find too. `null` is no place: nothing is drawn or
+   * told, the wait answers `no-place`, and with `until` the pointer is held all the same, so a stop, `clear()`,
+   * `dispose()` or another act still ends it.
+   */
+  wait(placement: Placement | null, words: string, options?: WaitOptions): Promise<WaitResult>;
   /** Highlight the place with the words: no glide, no press, nothing lands. */
   point(placement: Placement, words: string): PointResult;
   /** Take everything away; a play or wait still running ends `stopped`. */

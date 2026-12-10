@@ -574,3 +574,51 @@ export function judgeOnScreen(before: Screen, person: Screen, act: AgentAct, loc
   const about = Object.keys(shows);
   return { is: 'yes', evidence: `the same ${String(changed.length)} parts change: ${changed.join(', ')}${about.length > 0 ? `; ${about.join(', ')} say${about.length === 1 ? 's' : ''} what was done` : ''}` };
 }
+
+/**
+ * SHOWS ON SCREEN, FOR A PERSON'S YES OR NO. No tool can state one, by law, so the rule above
+ * (the agent's calls reach the act) cannot hold. The column asks instead whether the person
+ * answers ON the screen: the agent's held call is shown by `onScreen` with `ask`; the pointer
+ * goes to the act's place and says it waits before the person is asked; nothing of the act lands
+ * before the answer. A yes: the press is drawn after it, the act lands, and a part of the
+ * person's screen changes. A no: no press, the pointer says it was declined, and nothing lands.
+ * Read from the pointer's own log (`actsOnApprovals.ts`).
+ */
+export interface AskedOnScreen {
+  /** What the pointer drew, in order (`says …`, `press`), with `asked` where the person was asked. */
+  readonly pointer: readonly string[];
+  /** Whether a commit landed between the call being shown and the person being asked. */
+  readonly landedBeforeAnswer: boolean;
+  /** Commits the call landed. */
+  readonly landed: number;
+  /** The approval each commit the call landed carries, in order (`undefined` for none). */
+  readonly approvals: readonly unknown[];
+  /** The person's answer the row gives on the screen. */
+  readonly answer: { readonly approval: { readonly by: string; readonly approver?: string } } | { readonly decline: unknown };
+  /** What the call answered. */
+  readonly result: Readonly<Record<string, unknown>>;
+}
+
+export function judgeAsked(asked: AskedOnScreen, before: Screen, person: Screen): Measured {
+  const at = asked.pointer.indexOf('asked');
+  if (at < 0) return { is: 'no', evidence: 'the person was never asked on the screen' };
+  if (!asked.pointer.slice(0, at).some((line) => line.startsWith('says Waiting for a yes or a no'))) return { is: 'no', evidence: 'the pointer did not wait at the act\'s place before the person was asked' };
+  if (asked.landedBeforeAnswer) return { is: 'no', evidence: 'the act landed before the person answered' };
+  const after = asked.pointer.slice(at + 1);
+  const changed = Object.keys(person).filter((part) => person[part] !== before[part]);
+  const parts = changed.length === 0 ? 'no part of the screen changes' : `${String(changed.length)} parts change: ${changed.join(', ')}`;
+  const shownAs = (asked.result['shown'] as { readonly status?: unknown } | undefined)?.status;
+  const opening = 'onScreen shows the held act: the pointer waits at its place, the person is asked, nothing lands before the answer';
+  if (asked.result['reason'] === 'DECLINED') {
+    if (after.includes('press') || asked.landed > 0) return { is: 'no', evidence: 'a press was drawn, or something landed, for a declined act' };
+    if (shownAs !== 'declined' || !after.some((line) => line.startsWith('says Declined'))) return { is: 'no', evidence: 'the pointer does not say the act was declined' };
+    return { is: 'yes', evidence: `${opening}; then no press, the pointer says it was declined, nothing lands, and ${parts}` };
+  }
+  if (!after.includes('press') || asked.landed === 0 || changed.length === 0) return { is: 'no', evidence: `after the yes: ${after.includes('press') ? 'a press' : 'no press'}, ${String(asked.landed)} commits, and ${parts}` };
+  // the row's claim: the commit carries the person's own yes, by `user`, under the approver the row names
+  const given = 'approval' in asked.answer ? asked.answer.approval : undefined;
+  const theirs = given !== undefined && given.by === 'user' ? JSON.stringify(given) : undefined;
+  const carried = asked.approvals.map((approval) => JSON.stringify(approval) ?? 'none');
+  if (theirs === undefined || carried.some((one) => one !== theirs)) return { is: 'no', evidence: `the commits landed do not carry the person's yes${theirs !== undefined ? ` ${theirs}` : ''}: they carry ${carried.join(', ')}` };
+  return { is: 'yes', evidence: `${opening}; then the press, ${String(asked.landed)} commit carrying the yes the person gave, ${theirs}, and ${parts}` };
+}

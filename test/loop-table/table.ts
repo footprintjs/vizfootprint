@@ -382,10 +382,10 @@ export const TABLE: readonly Row[] = [
     yes('1 commit by agent, approved by user, with the reason; opt-in journal: select by agent'),
     yes('acts page: select by agent; recent acts: select by agent; selection changes: 1; since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3; the default port alone does not tell it (since does not say "approvedBy":"user"); the opt-in acts page does'),
     na(BY_LAW, 'no sequence of the port\'s tools reaches it: no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record'),
-    no('new', 'no tool call to show')),
+    yes('onScreen shows the held act: the pointer waits at its place, the person is asked, nothing lands before the answer; then the press, 1 commit carrying the yes the person gave, {"by":"user","approver":"the analyst"}, and 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map')),
   row('decline-agent-act', 'Decline an act an agent asked for',
     yes('gap declined, by user, with the reason; opt-in journal: refused by agent'),
     yes('acts page: refused by agent; recent acts: refused by agent; selection changes: none; since: gaps moved; the default port alone does not tell it (since does not say "declinedBy":"user", not the South); the opt-in acts page does'),
     na(BY_LAW, 'no sequence of the port\'s tools reaches it: no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record'),
-    no('new', 'no tool call to show')),
+    yes('onScreen shows the held act: the pointer waits at its place, the person is asked, nothing lands before the answer; then no press, the pointer says it was declined, nothing lands, and 2 parts change: time bar, gaps')),
 ];

@@ -8,14 +8,16 @@
  * SWEEP: for each scenario, an interrupt at EVERY call the pointer makes into
  * a port: every function of the options it is handed (each stage method, the
  * `Where`, the frame source's `now` and `request`, the cancel a request hands
- * back, `speed`, `reducedMotion`, `announce`) and the act's `land`. The
+ * back, `speed`, `reducedMotion`, `announce`), the act's `land`, a play's
+ * `stale` and a wait's `until` (a wait that holds the pointer). The
  * interrupt is a stop of the act's signal, `clear()`, `dispose()`, a new
  * play, wait or point, run inside the call or 1 to 5 microtasks after it, or
  * the call THROWING. The ports are wrapped by one generic wrapper, every
  * function at any depth and every function a call hands back, so a call the
  * pointer makes cannot go unwrapped; a census then asks that every port was
  * called in the sweep. Four of the scenarios run on a frame source that ignores a
- * cancel.
+ * cancel. A stale play ends `moved` and never lands, the one end besides
+ * `stopped` and `overtaken` that does not.
  *
  * | law, for every sequence                                                       |
  * |-------------------------------------------------------------------------------|
@@ -166,6 +168,8 @@ const PORT_CALLS = [
   'options.stage.label',
   'options.stage.press',
   'options.where',
+  'stale',
+  'until',
 ];
 /** The calls an ended act still makes on its way out: its stage cleared, its frame let go. */
 const ON_THE_WAY_OUT = new Set(['options.stage.clear', 'options.frames.request()']);
@@ -179,6 +183,10 @@ interface Scenario {
   readonly speed?: Speed;
   readonly reduced?: boolean;
   readonly frames: 'honest' | 'deaf' | null;
+  /** A play handed `stale`, answering this. */
+  readonly stale?: boolean;
+  /** A wait handed the signal and `until`, which settles a few microtasks after it is called. */
+  readonly hold?: true;
 }
 
 const PRESS_AT: Spot = SPOTS[0]!;
@@ -198,6 +206,11 @@ const SCENARIOS: readonly Scenario[] = [
   { name: 'a wait with no place', act: 'wait', gesture: 'press', first: SPOTS[4]!, frames: 'honest' },
   { name: 'a point for a person', act: 'point', gesture: 'press', first: PRESS_AT, frames: 'honest' },
   { name: 'a point with no place', act: 'point', gesture: 'press', first: SPOTS[3]!, frames: 'honest' },
+  { name: 'a press asked whether it is stale, and it is not', act: 'play', gesture: 'press', first: PRESS_AT, frames: 'honest', stale: false },
+  { name: 'a press asked whether it is stale, and it is', act: 'play', gesture: 'drag', first: DRAG_AT, frames: 'honest', stale: true },
+  { name: 'a press with no glide, stale', act: 'play', gesture: 'press', first: PRESS_AT, speed: 'instant', frames: 'honest', stale: true },
+  { name: 'a wait that holds the pointer until a promise settles', act: 'wait', gesture: 'press', first: PRESS_AT, frames: 'honest', hold: true },
+  { name: 'a wait with no glide that holds the pointer', act: 'wait', gesture: 'press', first: PRESS_AT, reduced: true, frames: 'honest', hold: true },
 ];
 
 const MINE: Placement = { target: { on: 'element', selector: '#mine' }, gesture: 'press', words: 'mine' };
@@ -362,14 +375,16 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
   );
   const pointer = createPointer(options);
   const land = wired('land', () => void (lands += 1), hook);
+  const stale = wired('stale', () => scenario.stale === true, hook);
+  const until = wired('until', () => flush(3), hook);
 
   let result: PlayResult | WaitResult | PointResult | undefined;
   let rejected: { readonly error: unknown } | undefined;
   const acting: Promise<PlayResult | WaitResult | PointResult> =
     scenario.act === 'play'
-      ? pointer.play(placement, land, { signal: stop.signal })
+      ? pointer.play(placement, land, { signal: stop.signal, ...(scenario.stale !== undefined ? { stale } : {}) })
       : scenario.act === 'wait'
-        ? pointer.wait(placement, 'mine')
+        ? pointer.wait(placement, 'mine', scenario.hold === true ? { signal: stop.signal, until } : {})
         : new Promise((answer) => answer(pointer.point(placement, 'mine')));
   void acting.then(
     (r) => void (result = r),
@@ -401,7 +416,10 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
     }
     if ('landed' in result) {
       if (result.landed !== (lands === 1)) fault(`answered landed: ${result.landed} after ${lands} lands`);
-      if (ended === result.landed) fault(`${result.status} with landed: ${result.landed}`);
+      // a stale act ends `moved` and does not land: the one end besides stopped and overtaken that never lands
+      const refused = scenario.stale === true && result.status === 'moved';
+      if (refused && result.landed) fault('a stale act landed');
+      if (!refused && ended === result.landed) fault(`${result.status} with landed: ${result.landed}`);
     }
   }
   if (lands > 1) fault(`landed ${lands} times`);
@@ -435,7 +453,7 @@ describe('the interrupt sweep: a stop, a clear, a dispose, a new act or a throw 
       let expected = 0;
       for (let at = 1; at <= clean.calls; at++) {
         for (const interrupt of INTERRUPTS) {
-          if (interrupt === 'abort' && scenario.act !== 'play') continue;
+          if (interrupt === 'abort' && scenario.act !== 'play' && scenario.hold !== true) continue;
           // a throw is inside the call, or it is no throw of that call
           for (const depth of interrupt === 'throws' ? [0] : DEPTHS) {
             expected += 1;
