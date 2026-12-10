@@ -20,6 +20,8 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
     'prop.BarHitProps.onPress', 'prop.BarButtonProps.onPress', 'prop.GroupedBandProps.onPress', 'prop.OverlaidBinsProps.onPress',
   ],
   'table-sort': ['callback.onArrange', 'prop.VizTableProps.onSortChange'],
+  // the view's sort as the session's own act (`navigate` with `sort`), from a host's store or the agent's tool
+  'view-sort': ['store.setSort', 'viz.dispatch.sort.dir.desc', 'viz.dispatch.sort.absent.last'],
   // a press on a bar starts the drag-run a release over another bar lands as a match
   'select-many': ['emission.match', 'viz.dispatch.kind.match', 'prop.BarHitProps.onPointerDown', 'prop.BarButtonProps.onPointerDown', 'prop.GroupedBandProps.onPointerDown'],
   'exclude': ['store.setPolarity', 'prop.SelectionChipsProps.onSetPolarity'],
@@ -155,6 +157,10 @@ export const NOT_MEASURED: readonly Aside[] = [
   {
     why: 'what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value',
     members: ['viz.dispatch.onClear.leave', 'viz.dispatch.onClear.showAll', 'viz.dispatch.onClear.excludeAll', 'viz.dispatch.response.null'],
+  },
+  {
+    why: 'the other direction and the other place for missing values are settings of the row view-sort, which is measured once, sorting highest first with missing values last. To measure: one row for each value',
+    members: ['viz.dispatch.sort.dir.asc', 'viz.dispatch.sort.absent.first'],
   },
   {
     why: "the generic door's bookmark verb is a second way to the act the row bookmark makes through viz.bookmark. To measure: a second agent call in that row",

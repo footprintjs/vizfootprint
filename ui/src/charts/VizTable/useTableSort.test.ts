@@ -40,6 +40,6 @@ it('drops outstanding requests when a saved view becomes read-only or switches t
   result.current.cycle!('id');
   rerender({ saved: undefined, writer });
   act(() => result.current.cycle!('id'));
-  expect(result.current.sort).toEqual(asc);
+  expect(result.current.sort).toEqual([asc]);
   expect(writer.mock.calls).toEqual([[asc], [asc], [asc]]);
 });

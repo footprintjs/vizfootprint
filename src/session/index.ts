@@ -106,6 +106,8 @@ export type {
 } from './types.js';
 // a view's window: the range of x / y it is asked to show (`navigate` with `window`, served on `ViewInfo.window`)
 export type { ViewWindow, WindowAsk, WindowBounds } from './viewWindow.js';
+// a view's sort: the order it is asked to show its rows in (`navigate` with `sort`, served on `ViewInfo.sort`)
+export type { SortAsk, SortKey, ViewSort } from './viewSort.js';
 
 // L6 `why(target)` result types (promoted P3-L6; owned by `../why`).
 export type {
@@ -175,6 +177,8 @@ export { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor,
 export type { AskedCondition, ConditionAnswer, ConditionColumn, ConditionOperator } from './columnCondition.js';
 // a window act in words, with the views' labels when the caller holds them
 export { windowBoundWords, windowShownWords, windowWords, type ShownChannel, type WindowShown } from './orderedHistory/sentence/windowWords.js';
+// a sort act in words, and one order in words (a table's header says the same words)
+export { sortAskWords, sortOrderWords, sortWords } from './orderedHistory/sentence/sortWords.js';
 // What a host may add to those words: a view's label, and how many values a list names before it says how many more.
 export type { WordsOptions } from './orderedHistory/sentence/options.js';
 export type { HistoryGrant, ReaderState, ReaderStore, ReaderTransaction } from './orderedHistory/reader.js';

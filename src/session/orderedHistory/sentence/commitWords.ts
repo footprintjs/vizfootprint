@@ -20,6 +20,7 @@ import { DAY_START, lowAboveHigh, readStoredRange, saysItsMoment, type StoredRan
 import { verbOf } from '../../../branches/features.js';
 import { ANALYSIS_VIEW_PREFIX, LINK_VIEW_PREFIX, isClearAll } from '../../../branches/fold.js';
 import type { CommitRecord } from '../../../log/index.js';
+import { sortSentence } from './sortWords.js';
 import { windowSentence } from './windowWords.js';
 import { listed } from '../../../prose/listed.js';
 import { addedColumnWords, declaredNamesWords } from './addedColumn.js';
@@ -440,11 +441,15 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
     return addedColumnWords(commit.value, words.bounded, options.listed) ?? declaredNamesWords(commit.value, words.bounded, options.listed) ?? lane;
   }
   // a view's window: what the view was asked to show, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
-  const shown = windowSentence(commit, say, (view) => {
+  const nameOf = (view: string): string => {
     const label = options.chartLabelOf(view);
     return label === undefined ? say(view) : words.name(label);
-  });
+  };
+  const shown = windowSentence(commit, say, nameOf);
   if (shown !== undefined) return shown;
+  // a view's sort: the order its rows were asked to be shown in (`./sortWords.ts`)
+  const sorted = sortSentence(commit, say, nameOf);
+  if (sorted !== undefined) return sorted;
   const field = columnWords(commit.field, say);
   const value = valueWords(commit, words, options);
   if (value === undefined) return `${field} (${VALUE_NOT_SAID})`;

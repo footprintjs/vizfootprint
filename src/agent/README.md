@@ -610,6 +610,10 @@ and a byte budget, which drops it only with `views` and names that part on
 
 `viz.dispatch` `navigate` takes `window` on a declared view: `{ x?, y?: [lo, hi] or null }`, the range of a position channel the view is asked to show (`null` asks for the whole range again). A view that cannot draw a channel's range says so, and it filters nothing; the session judges it (`../session/README.md`, "A view's window is a layout note"). `viz.whats_here` serves it on the view as `window` (the range the view was ASKED to show: the session does not know what the chart on screen can draw, and a chart that cannot draw it says so), absent when the view shows its whole range, with `windowNote` when a recorded window is not applied; `layouts` never carries the `window:` scope. The plain `layout:<scope>` navigate refuses that scope, so a window has one door. `prepare` holds it like any other argument (`window.agent.test.ts`).
 
+### What order each table shows its rows in
+
+`viz.dispatch` `navigate` takes `sort` on a declared view: `[{ field, dir: "asc" | "desc", absent?: "first" | "last" }]`, the order the view is asked to show its rows in, first key first (`[]` for the table's own order). It filters nothing; the session judges it (`../session/README.md`, "A view's sort is a layout note"). `viz.whats_here` serves it on the view as `sort`, and `sortNote` when a recorded sort is not applied. A window and a sort are two acts.
+
 ### Which charts a selection reaches
 
 Each `activeSelections` row lists `reaches`: the charts its links reach, with

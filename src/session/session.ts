@@ -128,6 +128,8 @@ import { branchPathOf, commitsElsewhereThan, stepsSinceAncestor } from './branch
 import { clauseOfLive, clearAction, copyClause, kindOfAct, probeClause, recordClause, selectionAction, selectionInfoOf, walkAsked } from './wire.js';
 import { WINDOW_FIELD, encodeWindow, mergeWindow, parseWindow, windowLayoutId, windowScope } from './viewWindow.js';
 import { askOfRecorded, judgeWindowAsk, windowOfView, type WindowContext } from './windowAsk.js';
+import { SORT_FIELD, encodeSort, sortLayoutId, sortScope } from './viewSort.js';
+import { judgeSortAsk, sortAskOfRecorded, sortOfView, type SortContext } from './sortAsk.js';
 import { ANALYSIS_FIELD, ANNOTATION_FIELD, CHART_FIELD, DASHBOARD_ACTOR_META, LAYOUT_SOURCE_META, LAYOUT_VALUE_MAX, NOTE_ACTOR_META, RESERVED_PROBE_FIELDS, analysisActOf, chartViewId, encodingViewId, linkViewId, type AnalysisAct } from './namespaces.js';
 import { why } from '../why/index.js';
 import { bindPointAppend, registerPointSession } from './pointApproval/native.js';
@@ -2102,12 +2104,36 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async undo(commitId: string, opts: { as?: Actor } = {}): Promise<BringOverResult> {
+    // a view's sort is a layout note with a prior state: its undo re-lands the order its view had before it
+    const sortPlan = this.sortUndoPlan(commitId);
+    if (sortPlan !== undefined) return this.#executePlan(sortPlan, { revertOf: commitId }, 'undo', opts.as);
     const plan = planUndo(this.log.records, commitId, this._cursor);
     if (!plan.ok) {
       return { ok: false, gap: this.gapLedger.file('guard-failed', 'undo', plan.detail, commitId) };
     }
     const nativeUndo = plan.conflicts.length === 0 ? undoRows(this) : undefined;
     return this.#executePlan(plan, { revertOf: commitId }, 'undo', opts.as, undefined, nativeUndo);
+  }
+
+  /**
+   * The undo of a SORT commit (`./viewSort.ts`), or `undefined` for any other
+   * commit. A sort is a layout note, and a plain layout note is inert to
+   * `planUndo`; but a sort is always WHOLE (each act records the entire
+   * order), so the state before it is the last sort of the same view on the
+   * commit's own path — or none, the table's own order. The recipe re-lands
+   * that order through the sort's own door, like any bring-over. Conflicts:
+   * the sorts of that view on the cursor's path the commit's path does not
+   * hold (what the undo writes over).
+   */
+  private sortUndoPlan(commitId: string): { readonly recipe: PlanRecipe; readonly conflicts: readonly string[] } | undefined {
+    const rec = this.log.records.find((r) => r.id === commitId);
+    if (rec === undefined || rec.field !== SORT_FIELD || !rec.viewId.startsWith(sortLayoutId(''))) return undefined;
+    const sameSort = (r: CommitRecord): boolean => r.viewId === rec.viewId && r.field === SORT_FIELD;
+    const prior = this.branchPath(rec.parent).filter(sameSort).at(-1);
+    const own = new Set(this.branchPath(rec.id).map((r) => r.id));
+    const conflicts = this.branchPath(this._cursor).filter((r) => sameSort(r) && !own.has(r.id)).map((r) => r.id);
+    const value = prior === undefined ? encodeSort([]) : String(prior.value);
+    return { recipe: { apply: 'layout', scope: rec.viewId.slice(LAYOUT_VIEW_PREFIX.length), prop: SORT_FIELD, value }, conflicts };
   }
 
   /**
@@ -2234,6 +2260,12 @@ class InteractionSessionImpl implements InteractionSession {
       }
       case 'layout': {
         // LY-1: re-land the arrangement prop here through the navigate verb.
+        // a sort re-lands through its own door and judge (`./sortAsk.ts`), never the plain layout door, which refuses its scope
+        if (recipe.scope.startsWith(sortScope('')) && recipe.prop === SORT_FIELD) {
+          const asked = sortAskOfRecorded(recipe.value);
+          if ('refusal' in asked) return { gap: this.gapLedger.file('guard-failed', op, asked.refusal, asked.target) };
+          return { verb: 'navigate', viewId: recipe.scope.slice(sortScope('').length), sort: asked.ask, cause };
+        }
         if (!recipe.scope.startsWith(windowScope(''))) {
           return { verb: 'navigate', viewId: `${LAYOUT_VIEW_PREFIX}${recipe.scope}`, field: recipe.prop, value: recipe.value, cause };
         }
@@ -4309,7 +4341,11 @@ class InteractionSessionImpl implements InteractionSession {
         // is judged at the commit); a window's door reads the engine first, so it judges again before its commit
         const moved = this.positionGuard('navigate', action.viewId, action.asOf, intent, as);
         if (moved !== null) return moved;
+        if (action.window !== undefined && action.sort !== undefined) {
+          return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', 'one navigate asks for a window or a sort, not both: send them as two acts', action.viewId), as);
+        }
         if (action.window !== undefined) return this.doWindow(action.viewId, action.window, action.cause, as, intent, action.correlationId, agentCall, action.asOf ?? shown, approved);
+        if (action.sort !== undefined) return this.doSort(action.viewId, action.sort, action.cause, as, intent, action.correlationId, agentCall, action.asOf ?? shown, approved);
         return this.doNavigate(action.viewId, action.field, action.value, action.cause, as, intent, action.correlationId, agentCall, approved);
       }
       case 'analyze':
@@ -5554,6 +5590,80 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   /**
+   * A view's SORT (`./viewSort.ts`): judge the ask (`./sortAsk.ts`) against the
+   * view's table, and land the whole order as the view's layout note through
+   * {@link landLayoutNote}, as {@link doWindow} lands a window — the layout's
+   * own landing, so the record, the fold, undo and the branch rule are the
+   * layout's. It filters nothing.
+   */
+  private async doSort(
+    viewId: string,
+    ask: unknown,
+    cause: Cause,
+    as: Actor | undefined,
+    intent: DispatchResult['intent'],
+    correlationId: string | undefined,
+    agentCall?: AgentCallIdentity,
+    asOf?: string,
+    approved?: Approved,
+  ): Promise<DispatchResult> {
+    const refuse = (detail: string, target: string): DispatchResult => this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', detail, target), as);
+    const readAt = this._cursor; // the position this act reads; its landing opens a publication only after the reads
+    if (viewId.startsWith(LAYOUT_VIEW_PREFIX)) return refuse(`a sort belongs to a declared view; "${viewId}" is a layout scope`, viewId);
+    if (!this.holdsView(viewId)) return this.reject('navigate', intent, this.missingView('navigate', viewId), as);
+    if (this.runtime.views.get(viewId) === undefined) return refuse(`a sort belongs to a view, not to the layer "${viewId}"`, viewId);
+    const cols = await this.effectiveColumnsOf(this.defaultTable);
+    if ('rejected' in cols) return this.reject('navigate', intent, this.gapLedger.file('needs-backend-data', 'navigate', cols.rejected, viewId), as);
+    const judged = judgeSortAsk(ask, this.sortContextOf(viewId, this.runtime.encoding.facetsOf(this.defaultTable, cols)));
+    if ('refusal' in judged) return refuse(judged.refusal, judged.target);
+    // the position it read (and a named one) is judged again here, with nothing awaited before the commit
+    const moved = this.heldGuard('navigate', viewId, asOf, readAt, intent, as);
+    if (moved !== null) return moved;
+    // read the stored sort only now, after the last await, so a clear is judged against the fold the commit lands on
+    const stored = this.activeLayouts.get(sortScope(viewId))?.[SORT_FIELD];
+    const encoded = encodeSort(judged.sort);
+    // the order the view already has (a clear of no sort, or an undo or bring-over of the sort in force) changes
+    // nothing, so it lands nothing — the answer of a navigate without a sort
+    if (stored === encoded || (judged.sort.length === 0 && stored === undefined)) {
+      if (approved !== undefined) return refuse(NO_COMMIT_TO_APPROVE(judged.sort.length === 0 ? 'clearing a sort that is not set' : 'a sort the view already has'), viewId);
+      this._currentView = viewId;
+      return { ok: true, verb: 'navigate', intent, navigatedTo: viewId };
+    }
+    if (encoded.length > LAYOUT_VALUE_MAX) return refuse(`this sort is too long to record (more than ${LAYOUT_VALUE_MAX} characters with its column names)`, viewId);
+    const landed = this.withPublication('navigate', (publication) => this.landLayoutNote(publication, sortLayoutId(viewId), sortScope(viewId), SORT_FIELD, encoded, cause, as, intent, correlationId, agentCall, approved));
+    this._currentView = viewId;
+    return { ...landed, navigatedTo: viewId };
+  }
+
+  /**
+   * The layout fold as `overview().layouts` serves it: every scope and prop,
+   * cloned, except what a view serves typed — a window scope, and a sort
+   * scope's `sort` prop (`views[].window`, `views[].sort`). Any other prop
+   * under a sort scope (an older log's free-form note) is served as it always
+   * was; a sort scope left with no other prop is not listed.
+   */
+  private layoutsServed(): Record<string, Record<string, string>> {
+    const served: Record<string, Record<string, string>> = {};
+    for (const [scope, props] of this.activeLayouts.entries()) {
+      if (scope.startsWith(windowScope(''))) continue;
+      const kept = Object.entries(props).filter(([prop]) => !(scope.startsWith(sortScope('')) && prop === SORT_FIELD));
+      if (kept.length > 0) served[scope] = Object.fromEntries(kept);
+    }
+    return served;
+  }
+
+  /** What the sort judge is told about a view (`./sortAsk.ts`): whether it is layered, the chart kind it declares, and its table's columns' types. */
+  private sortContextOf(viewId: string, facets: readonly ColumnFacet[]): SortContext {
+    const view = this.runtime.views.get(viewId);
+    return {
+      viewId,
+      ...(view?.layers !== undefined ? { layered: true } : {}),
+      ...(view?.encoding !== undefined ? { chartKind: view.encoding.chartKind } : {}),
+      typeOf: (field) => facets.find((f) => f.field === field)?.type,
+    };
+  }
+
+  /**
    * LY-1 — land ONE cause-tagged layout commit under `layout:${scope}`.
    * `field` = the arrangement prop (`preset`/`order`/`focus`), `value` = its
    * plain-string value; both are INERT display state (R12 — recorded, folded,
@@ -5583,6 +5693,12 @@ class InteractionSessionImpl implements InteractionSession {
       if (scope.startsWith(windowScope(''))) {
         const named = scope.slice(windowScope('').length);
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${windowScope('')}" layout scope is reserved for a view's window: set it with navigate on the view ("${named}") with window: { x?, y? }`, viewId), as);
+      }
+      // a sort scope's `sort` prop is reserved: a sort has ONE door and ONE judge (`doSort`, `./sortAsk.ts`).
+      // Any other prop under the scope is the plain layout note it always was (an older log may hold one)
+      if (scope.startsWith(sortScope('')) && field === SORT_FIELD) {
+        const named = scope.slice(sortScope('').length);
+        return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `the "${SORT_FIELD}" prop of a "${sortScope('')}" layout scope is reserved for a view's sort: set it with navigate on the view ("${named}") with sort: [{ field, dir }]`, viewId), as);
       }
       if (typeof field !== 'string' || field.trim().length === 0) {
         return this.reject('navigate', intent, this.gapLedger.file('guard-failed', 'navigate', `a layout navigate on "${viewId}" needs a field naming the arrangement prop (e.g. preset / order / focus)`, viewId), as);
@@ -7399,6 +7515,8 @@ class InteractionSessionImpl implements InteractionSession {
         ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
         // the WINDOW: the one layout fold, projected against the columns the view holds now (`./viewWindow.ts`); absent when none is set
         ...windowOfView(this.activeLayouts.get(windowScope(view.viewId))?.[WINDOW_FIELD], this.windowContextOf(view.viewId, defaultFacets)),
+        // the SORT: the same fold, projected against the view's table now (`./viewSort.ts`); absent when the rows are in the table's own order
+        ...sortOfView(this.activeLayouts.get(sortScope(view.viewId))?.[SORT_FIELD], this.sortContextOf(view.viewId, defaultFacets)),
       };
     });
     // ONE ENTRY PER ADDRESS, in map order (`./layers.ts` · `addressesOf`): each
@@ -7573,8 +7691,8 @@ class InteractionSessionImpl implements InteractionSession {
       effectiveEncodings,
       // LY-1: the layout fold (scope → prop → value), branch-scoped at the
       // cursor like `encodings` — cloned so a caller can never mutate the fold.
-      // a view's window is served typed, on the view (`views[].window`), never also as its raw layout string
-      layouts: Object.fromEntries([...this.activeLayouts.entries()].filter(([scope]) => !scope.startsWith(windowScope(''))).map(([scope, props]) => [scope, { ...props }])),
+      // a view's window and sort are served typed, on the view (`views[].window`, `views[].sort`), never also as raw layout strings
+      layouts: this.layoutsServed(),
       gaps: this.gapLedger.size,
       currentView: this._currentView,
       engines: this.runtime.engines,

@@ -31,6 +31,15 @@
  * A standalone table keeps its sort locally. A host can pass the recorded
  * sort and listen to header changes. Restoring that sort only draws rows.
  *
+ * A RECORDED ORDER OF SEVERAL KEYS (TanStack Table's sorting state, in the
+ * library's names: an ordered list of `{ field, dir, absent? }`) is drawn
+ * whole — the next key breaks the ties of the one before — or not at all: a
+ * key no row carries leaves the rows in source order and says why. `aria-sort`
+ * sits on the first key's header only (WAI-ARIA asks for one sorted header at
+ * a time), every keyed header draws its arrow, and a line above the table says
+ * the whole order in the session's words (`sortOrderWords`). A header click
+ * asks for that one column, as a plain TanStack click does.
+ *
  * ONE TAB STOP FOR THE WHOLE TABLE (the WAI-ARIA grid's roving `tabindex`,
  * `../primitives/rovingFocus.ts`). The rows are one list: Up and Down move
  * between them, Home and End go to the first and the last, Page Up and Page
@@ -58,14 +67,15 @@ import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
 import { missingSortField, sortRows } from './VizTable/sortRows.js';
-import { useTableSort, type TableSortState } from './VizTable/useTableSort.js';
+import { orderWords } from './VizTable/orderWords.js';
+import { orderOf, useTableSort, type TableSortOrder, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
 import { revealRow, rowInView, useLocator, type RowLayout } from './locate/index.js';
 import { noPlace, type LocatePort, type LocateQuestion } from '../contract/locate.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, rowIdOf, useHoverVoice, type HoverPort } from './hover/index.js';
 
-export type { SortDirection, TableSortState } from './VizTable/useTableSort.js';
+export type { SortDirection, TableSortOrder, TableSortState } from './VizTable/useTableSort.js';
 
 /** One row of table data — arbitrary fields, keyed by column name. */
 export interface TableRow {
@@ -92,8 +102,8 @@ export interface VizTableProps {
    * file header). Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.clearedSelections)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.
    */
   readonly selection?: RenderSelection;
-  /** Supply the current recorded sort, including null for source order. */
-  readonly sort?: TableSortState | null;
+  /** Supply the current recorded sort, including null for source order: one key, or the whole order first key first. */
+  readonly sort?: TableSortOrder;
   /** Number of controlled sort requests settled in order on this mount, including refusals. */
   readonly settledSortRequests?: number;
   /** Explanation shown when the renderer cannot apply a saved sort. */
@@ -147,14 +157,19 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const set = selectedSet(props.selected, selection);
   const keep = useBrightPredicate(selection);
 
-  const savedField = props.sort?.field;
-  const missingField = useMemo(() => missingSortField(data, savedField), [data, savedField]);
-  const sortNotice = props.sortNotice ?? (missingField
+  // the saved fields as one string, so a host that builds a new order object on every frame does not re-scan the rows
+  const savedFields = JSON.stringify((props.sort === undefined ? null : orderOf(props.sort))?.map((key) => key.field) ?? []);
+  const missingField = useMemo(() => missingSortField(data, JSON.parse(savedFields) as string[]), [data, savedFields]);
+  const sortNotice = props.sortNotice ?? (missingField !== undefined
     ? 'The supplied rows do not carry the saved sort field. Rows are shown in the supplied order.'
     : undefined);
-  const { sort, cycle } = useTableSort(missingField ? null : props.sort, props.onSortChange, props.settledSortRequests);
+  const { sort, cycle } = useTableSort(missingField !== undefined ? null : props.sort, props.onSortChange, props.settledSortRequests);
   const sortNoticeId = useId();
+  const sortOrderId = useId();
   const sorted = useMemo(() => sortRows(data, sort), [data, sort]);
+  // an order of several keys is said whole; one key is said by its header's aria-sort, as before
+  const orderLine = orderWords(sort, labels);
+  const describedBy = [sortNotice ? sortNoticeId : undefined, orderLine ? sortOrderId : undefined].filter(Boolean).join(' ') || undefined;
   const visibleCount = keep ? data.filter(keep).length : data.length;
 
   // WHERE IS A ROW ON SCREEN (`./locate`): a part of the row a person can see — one of its cells the frame
@@ -246,9 +261,12 @@ export function VizTable(props: VizTableProps): JSX.Element {
     head.onKeyDown(e);
   };
 
+  const keyed = (field: string): TableSortState | undefined => sort?.find((key) => key.field === field);
+  // WAI-ARIA: one sorted header at a time — the first key's
   const ariaSortFor = (field: string): 'ascending' | 'descending' | 'none' => {
-    if (!sort || sort.field !== field) return 'none';
-    return sort.dir === 'asc' ? 'ascending' : 'descending';
+    const first = sort?.[0];
+    if (first?.field !== field) return 'none';
+    return first.dir === 'asc' ? 'ascending' : 'descending';
   };
 
   return (
@@ -258,6 +276,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       data-vzf-chart="table"
     >
       {sortNotice && <p role="status" id={sortNoticeId}>{sortNotice}</p>}
+      {orderLine && <p className="vzf-table-order vzf-muted" id={sortOrderId}>{orderLine}</p>}
       {data.length === 0 ? (
         <div className="vzf-empty" role="status">
           no rows to show
@@ -272,7 +291,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
           <div ref={frame} className="vzf-table-scroll" style={{ maxHeight: height }}>
             <table
               className="vzf-table"
-              aria-describedby={sortNotice ? sortNoticeId : undefined}
+              aria-describedby={describedBy}
               aria-label={props.ariaLabel ?? (cycle
                 ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
                 : `view ${viewId}: rows — click a row to select`)}
@@ -297,9 +316,9 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       })}
                     >
                       {labels?.[field] ?? field}
-                      {sort?.field === field && (
+                      {keyed(field) && (
                         <span className="vzf-sort-arrow" aria-hidden="true">
-                          {sort.dir === 'asc' ? ' ▲' : ' ▼'}
+                          {keyed(field)!.dir === 'asc' ? ' ▲' : ' ▼'}
                         </span>
                       )}
                     </th>

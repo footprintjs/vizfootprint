@@ -80,6 +80,23 @@ export const DISPATCH_SCHEMA = {
         'number column, ISO-8601 date strings on a date column), or null to ask for that channel\'s whole range again; a channel ' +
         'left out keeps its window. A view that cannot draw a channel\'s range says so; it filters nothing. whats_here.views[].window is the window a view was asked to show.',
     },
+    sort: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          field: { type: 'string' },
+          dir: { type: 'string', enum: ['asc', 'desc'] },
+          absent: { type: 'string', enum: ['first', 'last'] },
+        },
+        required: ['field', 'dir'],
+      },
+      description:
+        'navigate on a declared view only: the order the view is ASKED to show its rows in, first key first — each { field: a column of the ' +
+        'view\'s table, dir: "asc" (lowest first) or "desc" (highest first), absent: where missing values go, "first" or "last" (default "last") }; ' +
+        'the whole order replaces the one before, and [] shows the rows in the table\'s own order again. It filters nothing, and a table shows it. ' +
+        'whats_here.views[].sort is the order a view was asked to show its rows in. Send a window and a sort as two acts.',
+    },
     target: { type: 'string', description: 'The annotation target (annotate) — or, for link, the target view id.' },
     source: { type: 'string', description: 'link only: the source view id whose emission the edge carries.' },
     kind: {

@@ -2,7 +2,7 @@
 
 export const WHATS_HERE_DESCRIPTION =
   'Describe the current analytical position: the declared views and their current channel->field visual ' +
-  'encodings (a view\'s `chartKind`: the kind the definition declares, absent when it declares none; its `window`: the range of x / y the view was asked to show (a chart that cannot draw it says so on screen), absent when it shows the whole range, filtering nothing; its `windowNote`: why a recorded window is not applied; its `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
+  'encodings (a view\'s `chartKind`: the kind the definition declares, absent when it declares none; its `window`: the range of x / y the view was asked to show (a chart that cannot draw it says so on screen), absent when it shows the whole range, filtering nothing; its `windowNote`: why a recorded window is not applied; its `sort`: the order the view was asked to show its rows in, first key first, absent when the rows are in the table\'s own order; its `sortNote`: why a recorded sort is not applied; its `rowCount`: rows this chart keeps under the filters that reach it; absent when no filter ' +
   'reaches it or it could not be read; at a past position where a table a count reads — its own, or one a filter ' +
   'travelled a relation from — was replaced since, or is one the record names no version for, that count is not judged: its ' +
   '`rowCount` is absent (over the default table `analyses[].selectedRows` is absent too and `selectedRowCount` is null), and ' +
@@ -43,7 +43,8 @@ export const DISPATCH_DESCRIPTION =
   'interval [lo, hi] on a field, or null to clear — see the range parameter for the full shape, ' +
   'including open-ended, left-out ("more than 150") and date ranges), annotate (an inert note), navigate (move view state — a ' +
   'declared viewId focuses/pans it, field and value are ignored; with window {x?, y?: [lo, hi] or null} it sets the range ' +
-  'the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing; OR the "layout:<scope>" identity, ' +
+  'the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing; with sort [{field, dir, absent?}] it sets ' +
+  'the order the view is asked to show its rows in (first key first; [] for the table\'s own order), filtering nothing; OR the "layout:<scope>" identity, ' +
   'e.g. "layout:dashboard", rearranges the cockpit — field names the arrangement prop (preset|order|' +
   'focus) and value is its new plain-string value, and this lands a real commit), ' +
   'analyze (run a declared analysis over the current selection), fork (travel the cursor back to a ' +

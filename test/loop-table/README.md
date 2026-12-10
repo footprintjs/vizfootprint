@@ -59,14 +59,14 @@ Four things the measurement leaves out on purpose, so that they are not mistaken
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 67 rows
+## The table: 68 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 51 | 14 | 2 |
-| reaches the agent | 62 | 3 | 2 |
-| the agent can do it | 48 | 15 | 4 |
-| shows on screen | 49 | 15 | 3 |
+| recorded | 52 | 14 | 2 |
+| reaches the agent | 63 | 3 | 2 |
+| the agent can do it | 49 | 15 | 4 |
+| shows on screen | 50 | 15 | 3 |
 
 Gaps by card: L2 0, L3 16, L4 0, new 31.
 
@@ -85,6 +85,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | `zoom-pan-host` | Zoom or pan, asked of the store by a host with its own zoom control | yes | yes | yes | yes |
 | `legend-click` | Click a legend entry | **no** (L3) | **no** (L3) | **no** (L3) | **no** (L3) |
 | `table-sort` | Click a column header of the table chart | yes | yes | yes | yes |
+| `view-sort` | Sort a table as one recorded act, asked of the store by a host | yes | yes | yes | yes |
 | `hover` | Point at a mark | not applicable | not applicable | not applicable | not applicable |
 | `export-rows` | Export the selected rows as files | **no** (new) | **no** (new) | **no** (new) | not applicable |
 | `sheet-sort` | Sort the sheet by a column | yes | yes | yes | yes |
@@ -232,6 +233,13 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 - reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: layouts, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 4 parts change: chart products, commit log, time bar, branch map; chart products, commit log say what was done
+
+**`view-sort`** Sort a table as one recorded act, asked of the store by a host
+
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: navigate by user
+- reaches the agent: yes. acts page: navigate by user; recent acts: navigate by user; selection changes: none; since: views, currentView, time, paths moved
+- the agent can do it: yes. 1 call (viz.dispatch navigate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart products, commit log, time bar, branch map; chart products says what was done
 
 **`hover`** Point at a mark
 
@@ -615,13 +623,13 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 | registry | where it is | members | in a row | not an act | not measured |
 |---|---|---|---|---|---|
-| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 41 | 36 | 5 | 0 |
+| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 42 | 37 | 5 | 0 |
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 57 | 21 | 36 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
 | prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 136 | 106 | 28 | 2 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
-| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 39 | 31 | 3 | 5 |
+| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
 Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`, `approve-agent-act`, `decline-agent-act`.
@@ -639,6 +647,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 - refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row: `prop.SourcesProps.onRefresh`, `prop.TableRow.onRefresh`
 - what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value: `viz.dispatch.onClear.leave`, `viz.dispatch.onClear.showAll`, `viz.dispatch.onClear.excludeAll`, `viz.dispatch.response.null`
+- the other direction and the other place for missing values are settings of the row view-sort, which is measured once, sorting highest first with missing values last. To measure: one row for each value: `viz.dispatch.sort.dir.asc`, `viz.dispatch.sort.absent.first`
 - the generic door's bookmark verb is a second way to the act the row bookmark makes through viz.bookmark. To measure: a second agent call in that row: `viz.dispatch.verb.bookmark`
 
 <!-- loop-table:end -->
