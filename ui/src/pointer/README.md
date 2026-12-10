@@ -605,3 +605,11 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | `oneAtATime.ts` | the turns `onScreen` takes: one at a time, in the order asked |
 | `words.ts` | the sentences |
 | `index.ts` | the one door |
+
+### Step captions
+
+While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room. If no side fits, the visual caption is hidden. A separate polite status announces the step once, even as the arrow moves.
+
+Use `stepCount: () => ({ current: 2, total: 4 })` when the host knows the position in the task. Without a valid count, only the act's words appear. A land or stop clears the caption. A refusal replaces it with the tool's sentence for 1,400 ms. A new step takes its place immediately.
+
+Pass `captions: false` to turn step captions off, or pass a function to place them in your own UI. It receives `{ phase, words, step? }` and receives `null` when the caption clears. A custom renderer owns its live region and placement. A custom pointer stage can implement `caption` and `captionTarget` to use the default delivery path.

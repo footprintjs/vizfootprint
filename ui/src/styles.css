@@ -3297,3 +3297,7 @@
 :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: vzf-pointer-press 260ms ease-out; }
 @keyframes vzf-pointer-press { 50% { transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: none; } }
+
+/* Product-tour caption. Motion updates the visual only. */
+.vzf-step-caption { position: fixed; inset: 0 auto auto 0; z-index: 2147483647; max-width: min(28rem, 95vw); overflow-wrap: anywhere; color: var(--vzf-surface, white); background: var(--vzf-ink, #222); padding: 2px 8px; border-radius: 6px; font: 12px/1.5 var(--vzf-font-body, sans-serif); pointer-events: none; }
+.vzf-step-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

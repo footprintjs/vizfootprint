@@ -11,6 +11,7 @@
  * `data-at`, `data-presses`), so a test reads the facts a person sees.
  */
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
+import { captionStage } from './captionStage.js';
 import type { PointerStage } from './types.js';
 
 /** How long a press or a highlight stays before the stage takes it away, in milliseconds. */
@@ -39,6 +40,7 @@ export interface DomStage extends PointerStage {
 
 export function domStage(options: DomStageOptions = {}): DomStage {
   const doc = options.document ?? document;
+  const captions = captionStage(doc, () => options.container ?? doc.body);
   const part = (name: string): HTMLElement => {
     const element = doc.createElement('div');
     element.className = `vzf-pointer-${name}`;
@@ -102,6 +104,8 @@ export function domStage(options: DomStageOptions = {}): DomStage {
   };
 
   return {
+    caption: captions.show,
+    captionTarget: captions.avoid,
     arrow(point) {
       if (point === null) {
         arrow.hidden = true;
@@ -110,6 +114,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       }
       mount();
       at = point;
+      captions.move(point);
       arrow.hidden = false;
       moveTo(arrow, point);
       placeLabel();
@@ -138,6 +143,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
     press(point) {
       mount();
       at = point;
+      captions.move(point);
       arrow.hidden = false;
       moveTo(arrow, point);
       placeLabel();
@@ -157,6 +163,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
         note.style.transform = '';
       } else {
         delete note.dataset['alone'];
+        captions.move({ x: box.left, y: box.top + box.height });
         boxed(highlight, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
         moveTo(note, { x: box.left, y: box.top + box.height + RING * 2 });
       }
@@ -167,6 +174,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       hideAll();
     },
     remove() {
+      captions.show(null);
       stopLinger();
       hideAll();
       layer.remove();

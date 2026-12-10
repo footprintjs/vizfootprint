@@ -357,19 +357,19 @@ const TYPES_ONLY: readonly string[] = [SESSION, AGENT];
 const POINTER_MAY_TAKE_FROM_AGENT: ReadonlySet<string> = new Set(['readLandOptions']);
 
 /** What a pointer file takes from the agent's door as a value that it may not: any value but the named one, or any form that is not a list of named imports. */
-function agentOverreach(file: Source): string[] {
+function agentOverreach(file: Source, door = AGENT, allowed = POINTER_MAY_TAKE_FROM_AGENT): string[] {
   const found: string[] = [];
   walk(file.tree, (node) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === AGENT) {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === door) {
       const clause = node.importClause;
       if (clause === undefined || clause.isTypeOnly) return;
       const named = clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : undefined;
-      if (clause.name !== undefined || named === undefined) found.push(`${file.name} → ${AGENT} (not a list of named imports)`);
-      for (const n of named ?? []) if (!n.isTypeOnly && !POINTER_MAY_TAKE_FROM_AGENT.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${AGENT} · ${(n.propertyName ?? n.name).text}`);
-    } else if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === AGENT) {
-      found.push(`${file.name} → ${AGENT} (re-exported)`);
-    } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === AGENT) {
-      found.push(`${file.name} → ${AGENT} (loaded whole)`);
+      if (clause.name !== undefined || named === undefined) found.push(`${file.name} → ${door} (not a list of named imports)`);
+      for (const n of named ?? []) if (!n.isTypeOnly && !allowed.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${door} · ${(n.propertyName ?? n.name).text}`);
+    } else if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === door) {
+      found.push(`${file.name} → ${door} (re-exported)`);
+    } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === door) {
+      found.push(`${file.name} → ${door} (loaded whole)`);
     }
   });
   return found;
@@ -381,6 +381,7 @@ function pointerOverreach(file: Source, files: readonly Source[]): string[] {
     .filter((i) => {
       const target = resolve(file, i.from, files)?.name ?? i.from;
       // a value from the agent's door is judged by name, by `agentOverreach`
+      if (target === SESSION && file.name === 'pointer/captions.ts' && !agentOverreach(file, SESSION, new Set(['actWords'])).length) return false;
       return !(POINTER_MAY_READ.test(target) || target === DEF || (TYPES_ONLY.includes(target) && (!i.bringsValue || target === AGENT)));
     })
     .map((i) => `${file.name} → ${i.from}${i.bringsValue ? '' : ' (type)'}`);
@@ -416,6 +417,10 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     const reaching = parse('pointer/x.ts', "import { createSessionView } from '../adapter/index.js'; import { session } from 'vizfootprint/session'; import type { DispatchAction } from 'vizfootprint/session'; import { seenAt } from '../onScreen/index.js'; import type { VizToolsPort } from 'vizfootprint/agent'; import { vizAsTools } from 'vizfootprint/agent'; import type { Mcp } from 'vizfootprint/mcp';");
     expect(pointerOverreach(reaching, [...files, parse('adapter/index.ts', ''), parse('onScreen/index.ts', '')])).toEqual(['pointer/x.ts → ../adapter/index.js', 'pointer/x.ts → vizfootprint/session', 'pointer/x.ts → vizfootprint/mcp (type)']);
     expect(agentOverreach(reaching)).toEqual(['pointer/x.ts → vizfootprint/agent · vizAsTools']);
+    const captionImport = (code: string) => pointerOverreach(parse('pointer/captions.ts', code), []);
+    expect(captionImport("import { actWords } from 'vizfootprint/session';")).toEqual([]);
+    expect(captionImport("import { buildDashboard } from 'vizfootprint/session';")).toHaveLength(1);
+    expect(captionImport("import * as session from 'vizfootprint/session';")).toHaveLength(1);
     const forms = parse('pointer/y.ts', "import { readLandOptions, type VizPrepared } from 'vizfootprint/agent'; import * as agent from 'vizfootprint/agent'; export { vizAsTools } from 'vizfootprint/agent'; export type { VizToolsPort } from 'vizfootprint/agent'; const a = await import('vizfootprint/agent');");
     expect(agentOverreach(forms)).toEqual(['pointer/y.ts → vizfootprint/agent (not a list of named imports)', 'pointer/y.ts → vizfootprint/agent (re-exported)', 'pointer/y.ts → vizfootprint/agent (loaded whole)']);
   });
