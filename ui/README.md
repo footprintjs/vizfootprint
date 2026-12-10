@@ -8,7 +8,9 @@ panels (commit log, online-FDR two-truths ledger, gaps, readiness).
 
 Part of the footprintjs family (the explainable-ui / agentthinkingui pattern):
 ESM + UMD bundles, React `>=18` as a peer, one stylesheet, `.d.ts` types. The packed package includes `src/` for readers of
-the implementation and its guides. Tests and their helpers stay in the repository.
+the implementation and its guides, and the `LICENSE`. Tests and their helpers stay in the repository.
+It carries the core's version and names the core of its own release as a peer (`"vizfootprint": "^<version>"`), so it
+loads that core even where an app's root holds an older one ([release scripts](../scripts/release/README.md)).
 Import components from `vizfootprint-ui` and styles from `vizfootprint-ui/styles.css`.
 
 The source guides cover [drawing primitives](src/primitives/README.md),

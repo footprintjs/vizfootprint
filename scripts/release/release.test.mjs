@@ -1,0 +1,261 @@
+/**
+ * The release rules, run on the committed manifests and on tables of broken ones. Pure: no npm,
+ * no network, so it runs in any sandbox. `npm run check:release-install` is the end-to-end proof.
+ *
+ * | case                                         | what the rule says                                  |
+ * |----------------------------------------------|-----------------------------------------------------|
+ * | the committed checkout                       | nothing: one version, peers at ^version, LICENSEs   |
+ * | one package bumped, three not                | the four versions, named                            |
+ * | a first-party peer at `*` or an older caret  | the range it must be                                |
+ * | a sibling developed against another version  | the workspace sibling's version                     |
+ * | no LICENSE, a different one, or not in files | which package                                       |
+ * | the lock left behind                         | which entry, both versions                          |
+ * | a studio hoisted beside an old core          | it loads the old core and UI                        |
+ */
+import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { CHECKSUM_FILES, checksumText } from './checksums.mjs';
+import { PACKAGES, lockstepProblems, readRelease, releaseVersion } from './lockstep.mjs';
+import { placementProblems, resolveFrom } from './placement.mjs';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const committed = readRelease(ROOT);
+const FIRST_PARTY = PACKAGES.map((p) => p.name);
+
+describe('the committed checkout is one release', () => {
+  it('the four packages carry the core\'s version', () => {
+    const versions = committed.packages.map((p) => [p.manifest.name, p.manifest.version]);
+    const core = committed.packages[0].manifest.version;
+    expect(versions).toEqual(FIRST_PARTY.map((name) => [name, core]));
+    expect(releaseVersion(committed)).toBe(core);
+  });
+
+  it('every first-party peer range is a caret on the release it ships in', () => {
+    const version = releaseVersion(committed);
+    const peers = committed.packages.flatMap((p) =>
+      Object.entries(p.manifest.peerDependencies ?? {})
+        .filter(([name]) => FIRST_PARTY.includes(name))
+        .map(([name, range]) => `${p.manifest.name} -> ${name} ${range}`),
+    );
+    expect(peers).toEqual([
+      `vizfootprint-ui -> vizfootprint ^${version}`,
+      `vizfootprint-studio -> vizfootprint ^${version}`,
+      `vizfootprint-studio -> vizfootprint-ui ^${version}`,
+      `vizfootprint-vega-lite -> vizfootprint ^${version}`,
+      `vizfootprint-vega-lite -> vizfootprint-ui ^${version}`,
+    ]);
+  });
+
+  it('stays private: the archives are installed from a release, never published to the registry', () => {
+    expect(committed.packages.map((p) => p.manifest.private)).toEqual([true, true, true, true]);
+  });
+
+  it('breaks no rule: versions, peers, siblings, LICENSE files and the lock agree', () => {
+    expect(lockstepProblems(committed)).toEqual([]);
+  });
+});
+
+describe('lockstepProblems names each break', () => {
+  const v = releaseVersion(committed);
+  /** A copy of the committed release with one change applied. */
+  const broken = (change) => {
+    const copy = structuredClone(committed);
+    change(copy, (dir) => copy.packages.find((p) => p.dir === dir));
+    return lockstepProblems(copy);
+  };
+  const table = [
+    {
+      case: 'one package bumped, three not',
+      change: (r, at) => { at('studio').manifest.version = '9.0.0'; },
+      expected: [
+        `the four packages must share one version; they have vizfootprint ${v}, vizfootprint-ui ${v}, vizfootprint-studio 9.0.0, vizfootprint-vega-lite ${v}`,
+        `vizfootprint-studio names vizfootprint "^${v}" as a peer; it ships in 9.0.0, so the range is "^9.0.0"`,
+        `vizfootprint-studio names vizfootprint-ui "^${v}" as a peer; it ships in 9.0.0, so the range is "^9.0.0"`,
+        `vizfootprint-studio develops against vizfootprint-ui "${v}"; the workspace sibling is "9.0.0"`,
+        `package-lock.json holds vizfootprint-studio at ${v}; its package.json says 9.0.0`,
+      ],
+    },
+    {
+      case: 'a peer left at *',
+      change: (r, at) => { at('studio').manifest.peerDependencies.vizfootprint = '*'; },
+      expected: [`vizfootprint-studio names vizfootprint "*" as a peer; it ships in ${v}, so the range is "^${v}"`],
+    },
+    {
+      case: 'a peer on an older release',
+      change: (r, at) => { at('bridges/vega-lite').manifest.peerDependencies['vizfootprint-ui'] = '^5.4.0'; },
+      expected: [`vizfootprint-vega-lite names vizfootprint-ui "^5.4.0" as a peer; it ships in ${v}, so the range is "^${v}"`],
+    },
+    {
+      case: 'an exact peer (not the caret)',
+      change: (r, at) => { at('ui').manifest.peerDependencies.vizfootprint = v; },
+      expected: [`vizfootprint-ui names vizfootprint "${v}" as a peer; it ships in ${v}, so the range is "^${v}"`],
+    },
+    {
+      case: 'a sibling developed against 0.0.0',
+      change: (r, at) => { at('ui').manifest.devDependencies['vizfootprint-vega-lite'] = '0.0.0'; },
+      expected: [`vizfootprint-ui develops against vizfootprint-vega-lite "0.0.0"; the workspace sibling is "${v}"`],
+    },
+    {
+      case: 'a third-party peer is not the rule\'s business',
+      change: (r, at) => { at('ui').manifest.peerDependencies.react = '*'; },
+      expected: [],
+    },
+    {
+      case: 'no LICENSE file',
+      change: (r, at) => { at('bridges/vega-lite').license = null; },
+      expected: ['vizfootprint-vega-lite has no LICENSE file in bridges/vega-lite, so its archive ships none'],
+    },
+    {
+      case: 'a LICENSE that differs',
+      change: (r, at) => { at('ui').license += 'x'; },
+      expected: ['vizfootprint-ui\'s LICENSE differs from the repository\'s'],
+    },
+    {
+      case: 'LICENSE not listed in files',
+      change: (r, at) => { at('studio').manifest.files = at('studio').manifest.files.filter((f) => f !== 'LICENSE'); },
+      expected: ['vizfootprint-studio does not list LICENSE in "files"'],
+    },
+    {
+      case: 'a lock entry left behind',
+      change: (r) => { r.lock.packages.ui.version = '0.0.0'; },
+      expected: [`package-lock.json holds vizfootprint-ui at 0.0.0; its package.json says ${v}`],
+    },
+    {
+      case: 'a lock with no entry',
+      change: (r) => { delete r.lock.packages['bridges/vega-lite']; },
+      expected: ['package-lock.json has no entry for vizfootprint-vega-lite (bridges/vega-lite)'],
+    },
+    {
+      case: 'the lock\'s own version left behind',
+      change: (r) => { r.lock.version = '5.4.0'; },
+      expected: [`package-lock.json's own version is 5.4.0; the core's is ${v}`],
+    },
+  ];
+  for (const row of table) {
+    it(row.case, () => expect(broken(row.change)).toEqual(row.expected));
+  }
+});
+
+describe('checksumText', () => {
+  const abc = new TextEncoder().encode('abc');
+  it('writes the digests the published test vectors give for "abc", one line per archive, sorted by name', () => {
+    const archives = [{ filename: 'b.tgz', bytes: abc }, { filename: 'a.tgz', bytes: new Uint8Array() }];
+    expect(checksumText(archives, 'sha256')).toBe(
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  a.tgz\n' +
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  b.tgz\n',
+    );
+    expect(checksumText([{ filename: 'b.tgz', bytes: abc }], 'sha512')).toBe(
+      'ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f  b.tgz\n',
+    );
+  });
+  it('names the two files sha256sum and shasum read', () => {
+    expect(CHECKSUM_FILES).toEqual({ sha256: 'SHA256SUMS', sha512: 'SHA512SUMS' });
+    expect(createHash('sha256').update(abc).digest('hex')).toMatch(/^ba7816bf/);
+  });
+});
+
+describe('placement: where npm put the release, and what each package loads from there', () => {
+  const pkg = (version, peers) => ({ version, ...(peers ? { peerDependencies: peers } : {}) });
+  const peersOf = (name) => committed.packages.find((p) => p.manifest.name === name).manifest.peerDependencies;
+  const V = '5.5.0';
+  /** The fault a host met: the studio and bridge hoisted to the root, beside an old core and UI. */
+  const hoisted = {
+    packages: {
+      '': {},
+      'node_modules/vizfootprint': pkg('1.0.0'),
+      'node_modules/vizfootprint-ui': pkg('1.0.0'),
+      'node_modules/vizfootprint-studio': pkg(V, { vizfootprint: '*', 'vizfootprint-ui': '*' }),
+      'node_modules/vizfootprint-vega-lite': pkg(V, { vizfootprint: '*', 'vizfootprint-ui': '*' }),
+      'node_modules/new-page': { resolved: 'apps/new', link: true },
+      'apps/new': pkg('1.0.0'),
+      'apps/new/node_modules/vizfootprint': pkg(V),
+      'apps/new/node_modules/vizfootprint-ui': pkg(V, { vizfootprint: '*' }),
+    },
+  };
+  const nested = {
+    packages: {
+      '': {},
+      'node_modules/vizfootprint': pkg('1.0.0'),
+      'node_modules/vizfootprint-ui': pkg('1.0.0'),
+      'apps/new': pkg('1.0.0'),
+      'apps/new/node_modules/vizfootprint': pkg(V),
+      'apps/new/node_modules/vizfootprint-ui': pkg(V, peersOf('vizfootprint-ui')),
+      'apps/new/node_modules/vizfootprint-studio': pkg(V, peersOf('vizfootprint-studio')),
+      'apps/new/node_modules/vizfootprint-vega-lite': pkg(V, peersOf('vizfootprint-vega-lite')),
+    },
+  };
+
+  it('a hoisted studio and bridge load the old core and UI, and each is named', () => {
+    expect(placementProblems(hoisted, 'apps/new', V)).toEqual([
+      'vizfootprint-studio at node_modules/vizfootprint-studio loads vizfootprint 1.0.0 at node_modules/vizfootprint; the release is 5.5.0',
+      'vizfootprint-studio at node_modules/vizfootprint-studio loads vizfootprint-ui 1.0.0 at node_modules/vizfootprint-ui; the release is 5.5.0',
+      'vizfootprint-vega-lite at node_modules/vizfootprint-vega-lite loads vizfootprint 1.0.0 at node_modules/vizfootprint; the release is 5.5.0',
+      'vizfootprint-vega-lite at node_modules/vizfootprint-vega-lite loads vizfootprint-ui 1.0.0 at node_modules/vizfootprint-ui; the release is 5.5.0',
+    ]);
+  });
+
+  it('nested beside the new core, the release is whole', () => {
+    expect(placementProblems(nested, 'apps/new', V)).toEqual([]);
+  });
+
+  it('a package missing, or at another version, is named', () => {
+    const lock = structuredClone(nested);
+    delete lock.packages['apps/new/node_modules/vizfootprint-vega-lite'];
+    lock.packages['apps/new/node_modules/vizfootprint-ui'].version = '5.4.0';
+    expect(placementProblems(lock, 'apps/new', V)).toEqual([
+      'vizfootprint-ui resolves from apps/new to 5.4.0 at apps/new/node_modules/vizfootprint-ui; the release is 5.5.0',
+      'vizfootprint-studio at apps/new/node_modules/vizfootprint-studio loads vizfootprint-ui 5.4.0 at apps/new/node_modules/vizfootprint-ui; the release is 5.5.0',
+      'vizfootprint-vega-lite does not resolve from apps/new',
+    ]);
+  });
+
+  it('a peer that resolves to nothing is named', () => {
+    const lock = { packages: { 'node_modules/vizfootprint-studio': pkg(V, { vizfootprint: '^5.5.0', react: '>=18' }) } };
+    expect(placementProblems(lock, '', V)).toContain('vizfootprint-studio at node_modules/vizfootprint-studio loads vizfootprint nothing; the release is 5.5.0');
+  });
+
+  it('follows a link to the folder it names', () => {
+    expect(resolveFrom(hoisted, '', 'new-page')).toEqual({ location: 'apps/new', version: '1.0.0' });
+  });
+
+  /**
+   * Generated: random install trees, each `resolveFrom` answer checked against Node's walk written
+   * a second way (path.posix.dirname up to the root, skipping folders named node_modules).
+   */
+  it('agrees with Node\'s lookup walk on 500 generated trees', () => {
+    let seed = 7;
+    const rand = (n) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    const names = ['a', 'b', 'c'];
+    const oracle = (lock, from, name) => {
+      let dir = from;
+      for (;;) {
+        if (posix.basename(dir) !== 'node_modules') {
+          const key = dir === '' ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
+          if (lock.packages[key]) return key;
+        }
+        if (dir === '') return null;
+        const up = posix.dirname(dir);
+        dir = up === '.' ? '' : up;
+      }
+    };
+    for (let t = 0; t < 500; t++) {
+      const packages = {};
+      const places = [''];
+      for (let k = 0; k < 6; k++) {
+        const parent = places[rand(places.length)];
+        const key = `${parent ? `${parent}/` : ''}node_modules/${names[rand(names.length)]}`;
+        packages[key] = { version: `${t}.${k}.0` };
+        places.push(key);
+      }
+      const lock = { packages };
+      for (const from of places) {
+        for (const name of names) {
+          const want = oracle(lock, from, name);
+          expect(resolveFrom(lock, from, name)).toEqual(want === null ? null : { location: want, version: packages[want].version });
+        }
+      }
+    }
+  });
+});

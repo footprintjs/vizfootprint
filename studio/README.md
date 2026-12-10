@@ -209,6 +209,11 @@ tsconfig.build.json` for the declarations. React, `vizfootprint`,
 copies of the commit-id counter meeting in one page is the failure that rule
 exists to prevent.
 
+The package carries the core's version, and names the core and the ui of its own
+release as peers (`^<version>`), so npm places it beside them even where an app's
+root holds older ones. Its archive ships the `LICENSE`. See the
+[release scripts](../scripts/release/README.md).
+
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.
 
