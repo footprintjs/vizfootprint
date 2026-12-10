@@ -38,6 +38,17 @@ describe('what is offered', () => {
     expect(options('column')).toEqual(['Price (USD)', 'day', 'Kind', 'sold', 'constructor']);
   });
 
+  it('each column option names its field, its declared type and the comparisons it is offered: the place a pointer shows a condition at', () => {
+    render(<ColumnFilter columns={COLUMNS} />);
+    const select = screen.getByRole('combobox', { name: 'column' });
+    expect(select.getAttribute('data-vzf')).toBe('column-filter-column');
+    const hooks = [...select.querySelectorAll('option')].map((o) => [o.dataset['field'], o.dataset['type'], o.dataset['conditions']]);
+    expect(hooks).toEqual(
+      COLUMNS.filter((c) => conditionsFor(c.type).length > 0).map((c) => [c.field, c.type, conditionsFor(c.type).join(' ')]),
+    );
+    expect(hooks[1]).toEqual(['day', 'date', 'at-least at-most more-than less-than between equal']);
+  });
+
   it.each([
     ['price', 'comparison for Price (USD)', ['at least', 'at most', 'more than', 'less than', 'between', 'equal to', 'not equal to', 'one of']],
     ['day', 'comparison for day', ['at least', 'at most', 'after', 'before', 'between', 'on the UTC day']],

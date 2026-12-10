@@ -29,6 +29,7 @@ import { readLandOptions, type VizHeldRefusal, type VizLandOptions, type VizPrep
 import type { DispatchAction } from 'vizfootprint/session';
 import { askFor, LONGEST_TIMER, type AskStatus, type OnScreenAnswer, type OnScreenApproval, type OnScreenAsking, type ReadAnswer } from './ask.js';
 import { oneAtATime } from './oneAtATime.js';
+import type { ConditionPanelLookup } from './conditionPlace.js';
 import { placementOf, type NoPlacementReason, type PlacementAnswer, type RecordedAct, type ViewLookup } from './placementOf.js';
 import { LANDS_ON } from './play.js';
 import type { LandingStatus, Placement, PlayStatus, Pointer, PointerTarget, WaitResult } from './types.js';
@@ -39,6 +40,12 @@ export interface OnScreenOptions {
   readonly pointer: Pointer;
   /** The host's lookup from a view id to the view on screen. */
   readonly views: ViewLookup;
+  /**
+   * The host's lookup from a view id to the selector of the element its condition panel (`<ColumnFilter>`) is drawn
+   * in. A condition the view's chart has no place for (a range open at one end, several values, a column it does not
+   * draw, a view that draws no chart) is then highlighted on that panel, with its words (`placementOf`). Absent: none.
+   */
+  readonly conditionPanels?: ConditionPanelLookup;
   /**
    * The host brings a view on screen (opens its tab, scrolls to it), best effort. Awaited before the place is
    * asked, but never longer than `revealWithin` and never past the call's stop. It must not wait on the port
@@ -214,7 +221,7 @@ type StatedApproval = Extract<ReturnType<typeof readLandOptions>, { readonly ok:
 const sameApproval = (a: NonNullable<StatedApproval>, b: StatedApproval): boolean => a.by === b?.by && a.approver === b?.approver;
 
 export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptions): OnScreenPort {
-  const { pointer, views, ask } = options;
+  const { pointer, views, ask, conditionPanels } = options;
   const landOn = options.landOn ?? LANDS_ON;
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const askWithin = options.askWithin ?? Infinity;
@@ -233,7 +240,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
   async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined, look = false, asked?: Asked): Promise<VizToolResult> {
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
     if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
-    const place = placementOf(act, views);
+    const place = placementOf(act, views, conditionPanels);
     if (asked !== undefined) return askThenLand(ready, place, asked, signal, look);
     if (!place.placed) {
       // nothing is drawn: the pointer shows an act at a place, and this act has none; the sentence rides in the result
@@ -419,7 +426,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
         items.push(stopped);
         return each(notLanded(stopped));
       }
-      const place = placementOf(recordedOf(item), views);
+      const place = placementOf(recordedOf(item), views, conditionPanels);
       // an item with no place is not drawn, and says so: the next one is pointed at
       if (!place.placed) {
         items.push({ status: 'no-place', reason: place.reason, says: place.words });
