@@ -105,8 +105,10 @@ describe('isSelfDescribing — whose words already name their own columns', () =
 
 describe('commitWords — a clear of several selections in one commit', () => {
   const base = { viewId: 'selections:clear', kind: 'point', field: '*', value: null } as const;
-  it('says how many and which, by the one list rule; a list it cannot read, that it cleared selections', () => {
+  it('says how many and which, by the library\'s one owner of the words; a list it cannot read, that it cleared selections', () => {
     expect(commitWords({ ...base, clears: [{ viewId: 'a', kind: 'point', field: 'region' }, { viewId: 'b', kind: 'interval', field: 'price' }] })).toBe('cleared 2 selections: region, price');
-    expect(commitWords(base)).toBe('cleared selections');
+    expect(commitWords({ ...base, clears: [] as never })).toBe('cleared selections');
+    // the id alone, with no `clears`, is an ordinary selection's record and reads as one
+    expect(commitWords(base)).toBe('* (cleared)');
   });
 });

@@ -644,9 +644,10 @@ describe('a clear of several selections in one commit, as the chips read it', ()
     views: [],
   };
 
-  it('is labelled "clear all", carries what it cleared, and a wire with no list carries none', () => {
+  it('is labelled "clear all" and carries what it cleared; a wire with no list carries none, and is no clear of several selections', () => {
     const s = mapPollState(RAW);
-    expect(s.commits.map((c) => [c.id, c.label, c.clears])).toEqual([['s1', 'clear all', CLEARED], ['s2', 'clear all', undefined]]);
+    // the label keys on the id AND what it cleared (`isClearAll`), never the id alone
+    expect(s.commits.map((c) => [c.id, c.label, c.clears])).toEqual([['s1', 'clear all', CLEARED], ['s2', '*', undefined]]);
     expect('clears' in s.commits[1]!).toBe(false);
   });
 

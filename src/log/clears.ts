@@ -24,6 +24,22 @@ export interface ClearedSelection {
   readonly fields?: readonly [string, string];
 }
 
+/** The identity the one commit of a clear of several selections lands under. Only this exact id is reserved. */
+export const CLEAR_ALL_VIEW_ID = 'selections:clear';
+/** The `field` that commit lands under: it clears no one column. */
+export const CLEAR_ALL_FIELD = '*';
+
+/**
+ * THE ONE SHAPE THAT CARRIES `clears`: viewId `selections:clear`, kind `point`, field `*`, value `null`. Asked by
+ * the log at the write (`log.ts` · `#commit`) and on import (`recordProblems`), so no other record carries a list
+ * the folds would read one way and the selection port another. `undefined` when the record may carry it.
+ */
+export function clearsCarrierProblem(record: { readonly viewId?: unknown; readonly kind?: unknown; readonly field?: unknown; readonly value?: unknown }): string | undefined {
+  return record.viewId === CLEAR_ALL_VIEW_ID && record.kind === 'point' && record.field === CLEAR_ALL_FIELD && record.value === null
+    ? undefined
+    : `clears is carried only by the one commit of a clear of several selections: viewId "${CLEAR_ALL_VIEW_ID}", kind point, field "${CLEAR_ALL_FIELD}", value null`;
+}
+
 const CLEARED_KINDS: ReadonlySet<string> = new Set(['point', 'interval', 'cell', 'match', 'neighbourhood']);
 const CLEARED_KEYS: ReadonlySet<string> = new Set(['viewId', 'kind', 'field', 'fields']);
 

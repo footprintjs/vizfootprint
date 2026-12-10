@@ -172,6 +172,17 @@ describe('clear_all', () => {
     expect(s.commits('anywhere')).toEqual([]);
   });
 
+  it('the shown act names the views it will clear, never "all"; a lone selection shows its ordinary clear', async () => {
+    const s = fresh();
+    await twoSelections(s);
+    const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
+    expect(prepared.shows).toEqual([{ kind: 'act', act: { verb: 'select', viewId: CLEAR_ALL_VIEW_ID, clear: ['bar', 'scatter'], cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'clear all' } } }]);
+    expect((await prepared.land()).ok).toBe(true);
+    const one = fresh();
+    await vizAsTools(one).call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'Work' });
+    expect(ready(await portOf(one).prepare('viz.clear_all', {})).shows).toMatchObject([{ kind: 'act', act: { verb: 'select', viewId: 'bar', value: null } }]);
+  });
+
   it('clears every selection in force as one act, one commit, and lists what it cleared', async () => {
     const s = fresh();
     await twoSelections(s);

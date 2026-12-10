@@ -20,7 +20,7 @@
 
 import type { Actor } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
-import { familyOf } from 'vizfootprint/branches';
+import { familyOf, isClearAll } from 'vizfootprint/branches';
 import { PROPOSAL_LANE } from 'vizfootprint/prose';
 import type {
   Overview,
@@ -41,7 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import { analysisLaneWords, CLEAR_ALL_VIEW_ID, clearAllAction, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { analysisLaneWords, clearAllAction, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -381,7 +381,7 @@ interface RawCommit {
 }
 
 /** A short, safe label for a chip/dot — never a raw value dump. */
-function commitLabel(field: string, viewId: string): string {
+function commitLabel(field: string, viewId: string, clears: CommitView['clears']): string {
   if (viewId.startsWith('prose:')) {
     // the prose plane: a view's words — a proposal-lane commit (field `<slot>:proposal`) is a PROPOSAL, not the words
     const subject = viewId.slice('prose:'.length);
@@ -389,7 +389,7 @@ function commitLabel(field: string, viewId: string): string {
   }
   // encoding plane: a binding SET (a swap) lands as one commit whose field is the `*` marker
   if (viewId.startsWith('encoding:') && field === '*') return `reencode ${viewId.slice('encoding:'.length)} (several channels)`;
-  if (viewId === CLEAR_ALL_VIEW_ID) return 'clear all'; // a clear of several selections in one commit (its field is the `*` marker)
+  if (isClearAll({ viewId, clears })) return 'clear all'; // a clear of several selections in one commit: the one id AND what it cleared, never the id alone
   if (viewId.startsWith('layout:')) return 'layout'; // LY-1: an arrangement note ('preset'/'order'/'focus' rides field)
   if (viewId.startsWith('link:')) return 'link'; // layer 4: an edited edge (the LinkDecl rides value)
   // The two ANALYSIS lanes. Their value slot is the ACT — `{ id, table, def? }`
@@ -470,7 +470,7 @@ function finalize(p: StatePieces): SessionViewState {
     ...(c.data !== undefined ? { data: c.data } : {}),
     ...(c.resources !== undefined ? { resources: c.resources } : {}),
     conflicts: c.conflicts,
-    label: commitLabel(c.field, c.viewId),
+    label: commitLabel(c.field, c.viewId, c.clears),
     family: familyOf({ viewId: c.viewId }),
     onBranch: active.has(c.id),
     isCursor: c.id === p.cursor,

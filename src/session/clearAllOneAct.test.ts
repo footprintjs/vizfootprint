@@ -14,6 +14,9 @@
  * | `undo` of the commit                     | refused, naming the one step back                                                 |
  * | a seek away and back; a replay           | the fold reads the commit as the walk did; the log's bytes survive the replay    |
  * | an OLD log (one clear per selection)     | replays byte for byte, and folds as it always did                                 |
+ * | `clears` on any other record             | refused on the way in, and by the log: only the clear-all shape carries it        |
+ * | a host view `selections:bar`; an old     | an ordinary selection: only the exact id AND `clears` mark a clear of several     |
+ * |   record on `selections:clear`, no clears|                                                                                   |
  * | a bring-over                             | clears the same views on another path, in one commit                              |
  * | the words                                | "user: cleared 3 selections: category, price, price × rating"                    |
  */
@@ -22,7 +25,8 @@ import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { CLEAR_ALL_VIEW_ID, actSentence, clearAllAction, clearAllActions, groupedSentences, openOrderedHistory, stepBackTarget, type DispatchAction, type InteractionSession } from './index.js';
 import { parseCommitLog, serializeLog } from '../log/index.js';
-import { foldStateAt, keysOf, logFeatures, planBringOver } from '../branches/index.js';
+import { foldStateAt, isClearAll, keyOf, keysOf, logFeatures, planBringOver } from '../branches/index.js';
+import type { CommitRecord } from '../log/index.js';
 import type { Cause } from '../cause/index.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user', intent: 'clear all' } as const;
@@ -228,6 +232,48 @@ describe('replay', () => {
     expect(parseCommitLog([{ ...base, clears: [] }])).toMatchObject({ ok: false, problems: [expect.stringContaining('clears, if present, must be a non-empty list')] });
     const twice = parseCommitLog([{ ...base, clears: [{ viewId: 'bar', kind: 'point', field: 'category' }, { viewId: 'bar', kind: 'point', field: 'category' }] }]);
     expect(twice).toMatchObject({ ok: false, problems: [expect.stringContaining('clears[1].viewId "bar" is named twice')] });
+  });
+});
+
+describe('only the clear-all shape carries `clears`; only it reads as one', () => {
+  it('`clears` added to an ordinary selection is refused on the way in — the fold and the port could not agree on it', async () => {
+    const s = fresh();
+    await land(s, [
+      { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause },
+      { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause },
+    ]);
+    const rows = JSON.parse(serializeLog(s.log.records)) as Record<string, unknown>[];
+    rows[1] = { ...rows[1], clears: [{ viewId: 'scatter', kind: 'interval', field: 'price' }] };
+    const shape = 'clears is carried only by the one commit of a clear of several selections: viewId "selections:clear", kind point, field "*", value null';
+    expect(parseCommitLog(rows)).toMatchObject({ ok: false, problems: [expect.stringContaining(shape)] });
+    const t = fresh();
+    expect((await t.replay(JSON.stringify(rows))).ok).toBe(false);
+    expect(t.log.records).toEqual([]);
+    // the clear-all id with a value is no clear-all either
+    await land(s, [clearAllAction(cause)]);
+    const withValue = JSON.parse(serializeLog(s.log.records)) as Record<string, unknown>[];
+    withValue[2] = { ...withValue[2], value: 'Formal' };
+    expect(parseCommitLog(withValue)).toMatchObject({ ok: false, problems: [expect.stringContaining(shape)] });
+  });
+
+  it('a host view named under `selections:` is an ordinary selection, as it was before the clear-all id existed', async () => {
+    const def = makeDashboardDef();
+    const s = buildDashboard({ ...def, actors: { ...def.actors, 'selections:bar': { actor: 'user', label: 'Category picker' } } }).createSession();
+    await land(s, [{ verb: 'select', viewId: 'selections:bar', field: 'category', value: 'Formal', cause }]);
+    const [rec] = s.log.records;
+    expect(keyOf(rec!)).toBe('selection:selections:bar');
+    expect([...foldStateAt(s.log.records, rec!.id).keys()]).toEqual(['selection:selections:bar']);
+    expect(await live(s)).toEqual([['selections:bar', 'point', 'Formal']]);
+  });
+
+  it('an old record on a host view named `selections:clear` (no `clears`) reads as an ordinary selection', () => {
+    const old = { id: 's1', parent: null, viewId: CLEAR_ALL_VIEW_ID, actorMeta: { actor: 'user' }, kind: 'point', field: 'category', value: 'Formal', clientViewIds: [CLEAR_ALL_VIEW_ID], predicateSQL: "category = 'Formal'", cause, ts: 0 };
+    const parsed = parseCommitLog([old]);
+    expect(parsed.ok).toBe(true);
+    const rec = old as unknown as CommitRecord;
+    expect(isClearAll(rec)).toBe(false);
+    expect(keyOf(rec)).toBe(`selection:${CLEAR_ALL_VIEW_ID}`);
+    expect(foldStateAt([rec], 's1').get(`selection:${CLEAR_ALL_VIEW_ID}`)).toMatchObject({ kind: 'selection', viewId: CLEAR_ALL_VIEW_ID, clause: { value: 'Formal' } });
   });
 });
 

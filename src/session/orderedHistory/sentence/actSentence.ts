@@ -24,8 +24,9 @@ import { appWords, wordsFor } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
-import { CLEAR_ALL_VIEW_ID } from '../../../branches/fold.js';
-import { clearAllWords, clearedCount } from './clearAllWords.js';
+import { isClearAll } from '../../../branches/fold.js';
+import type { CommitRecord } from '../../../log/index.js';
+import { clearedCount } from './clearAllWords.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
 
 /** The record's own word for an act the reader stepped past, and why: `omitted: { value: 'too-large' }`. */
@@ -163,12 +164,11 @@ function clauseKindOf(act: ActToSay): CommitWordsInput['kind'] {
 function commitActWords(act: ActToSay, left: ReadonlySet<string>, options: ReadOptions): string {
   const field = str(act.field);
   const viewId = str(act.viewId) ?? '';
-  // a clear of several selections in one commit says how many and which (`./clearAllWords.ts`); a list it cannot read, its count, or nothing more than that it cleared
-  if (viewId === CLEAR_ALL_VIEW_ID && act.kind === 'clear') return clearAllWords(act.clears, sentenceText.say, options.listed) ?? 'cleared selections';
   if (field === undefined) return `a ${text(act.kind)} act`;
   if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
   if (act.fields === undefined) {
-    const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value };
+    // a clear of several selections carries what it cleared: its words are the commit's (`commitBody`), one owner
+    const commit: CommitWordsInput = { viewId, kind: clauseKindOf(act), field, value: act.value, ...(act.clears !== undefined ? { clears: act.clears as CommitWordsInput['clears'] } : {}) };
     // only a selection act clears: a null value on any other act (its view id gone) is the blank value, as the record says it
     const said = !SELECTION_ACTS.has(act.kind) && clearsOneColumn(commit) ? `${text(field)} = ∅` : commitBody(commit, viewId, sentenceText, options);
     return `${said}${chartWords(viewId, sentenceText, options)}`;
@@ -272,7 +272,7 @@ export function groupedSentences(acts: readonly ActToSay[], options?: WordsOptio
 const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value === null && act.omitted === undefined;
 
 /** How many selections one clear act cleared: one, or what a clear of several names; `undefined` when it names nothing these words can count. */
-const selectionsCleared = (act: ActToSay): number | undefined => (act.viewId === CLEAR_ALL_VIEW_ID ? clearedCount(act.clears) : 1);
+const selectionsCleared = (act: ActToSay): number | undefined => (isClearAll({ viewId: act.viewId as string, clears: act.clears as CommitRecord['clears'] }) ? clearedCount(act.clears) : 1);
 
 function togetherWords(steps: readonly ActToSay[], options: ReadOptions): string {
   const counts = steps.every(isClear) ? steps.map(selectionsCleared) : [undefined];

@@ -31,7 +31,7 @@ import { ENCODING_SET_FIELD,
   BOOKMARK_VIEW_PREFIX,
   LINK_VIEW_PREFIX,
   PROSE_VIEW_PREFIX,
-  SELECTIONS_VIEW_PREFIX,
+  CLEAR_ALL_VIEW_ID,
 } from '../branches/index.js';
 import { ABSENCE_PRESENT, ABSENCE_UNKNOWN, DISPATCH_VERBS, type AbsenceDecl, type DashboardDef, type DispatchVerb } from './types.js';
 import { absenceContradictionOf } from '../data/absenceContradiction.js';
@@ -118,7 +118,6 @@ const RESERVED_VIEW_PREFIXES = [
   BOOKMARK_VIEW_PREFIX,
   LINK_VIEW_PREFIX, // layer 4: `link:<edgeId>` is a keyed namespace — a view there would be read as a link-graph edit
   PROSE_VIEW_PREFIX, // the prose plane: `prose:<viewId>` carries a view's words
-  SELECTIONS_VIEW_PREFIX, // `selections:clear` is the one commit of a clear of several selections
   NOTE_PROSE_PREFIX, // the prose plane's notes: `note:<id>` is a prose subject, never a view
 ] as const;
 
@@ -801,6 +800,10 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
         problems.push(
           `actors["${viewId}"]: a view id may not start with "${reserved}" — the session lands its own commits under that namespace, so a view there would be inert in the fold and silently skipped when a path is adopted`,
         );
+      }
+      // one exact id, never a prefix: the session lands the one commit of a clear of several selections under it
+      if (viewId === CLEAR_ALL_VIEW_ID) {
+        problems.push(`actors["${viewId}"]: the view id "${CLEAR_ALL_VIEW_ID}" is reserved — the session lands the one commit of a clear of several selections under it`);
       }
       validateActorMeta(meta, `actors["${viewId}"]`, problems);
     }

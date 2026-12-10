@@ -9,12 +9,32 @@
  * | an unknown key, no view, a view named twice   | each named, in reading order                           |
  * | a kind outside the five, a field not a text   | each named                                             |
  * | `fields` not two texts, a pair kind without   | each named                                             |
+ * | the carrier: `selections:clear`, point, `*`, null | no problem; any other id, kind, field or value is named |
  */
 import { describe, expect, it } from 'vitest';
-import { clearsProblems, copyClears, type ClearedSelection } from './clears.js';
+import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, clearsCarrierProblem, clearsProblems, copyClears, type ClearedSelection } from './clears.js';
 
 const point = { viewId: 'bar', kind: 'point', field: 'region' } as const;
 const cell = { viewId: 'heat', kind: 'cell', field: 'price × region', fields: ['price', 'region'] } as const;
+
+describe('clearsCarrierProblem — the one shape that may carry `clears`', () => {
+  const carrier = { viewId: CLEAR_ALL_VIEW_ID, kind: 'point', field: CLEAR_ALL_FIELD, value: null } as const;
+  it('the clear-all shape has none', () => {
+    expect(clearsCarrierProblem(carrier)).toBeUndefined();
+  });
+
+  it.each([
+    ['another view', { viewId: 'bar' }],
+    ['another kind', { kind: 'interval' }],
+    ['another field', { field: 'category' }],
+    ['a value', { value: 'Formal' }],
+    ['no value at all', { value: undefined }],
+  ])('%s is refused, naming the shape', (_, change) => {
+    expect(clearsCarrierProblem({ ...carrier, ...change })).toBe(
+      'clears is carried only by the one commit of a clear of several selections: viewId "selections:clear", kind point, field "*", value null',
+    );
+  });
+});
 
 describe('clearsProblems', () => {
   it('a well-formed list has none', () => {

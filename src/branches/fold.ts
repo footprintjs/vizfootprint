@@ -25,7 +25,7 @@
  */
 
 import type { LinkValue, ProseValue } from './types.js';
-import type { ClearedSelection, CommitRecord } from '../log/index.js';
+import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection, type CommitRecord } from '../log/index.js';
 import type { DiffChange, DiffOnly, FoldDiffResult, FoldEntry, FoldState } from './types.js';
 import { chainToRoot, indexById, lcaOf } from './walk.js';
 
@@ -120,15 +120,15 @@ export const LINK_VIEW_PREFIX = 'link:';
  * A clear of SEVERAL selections as one act ("clear all"): ONE commit under the
  * reserved identity {@link CLEAR_ALL_VIEW_ID}, its `value` null, its `field`
  * the marker `*`, and the selections it cleared on `clears`
- * (`../log/clears.ts`). It folds as one clear per entry: each view's
- * `selection:${viewId}` key drops, so undo, conflicts and compare see every
- * view it cleared. The namespace is reserved, so no view can be declared under it.
+ * (`../log/clears.ts`, which owns the shape and the two names). It folds as one
+ * clear per entry: each view's `selection:${viewId}` key drops, so undo,
+ * conflicts and compare see every view it cleared. Only the exact id is
+ * reserved, and a reader keys on {@link isClearAll} (the id AND `clears`),
+ * never on a prefix: an older record on a host view of that name, which has no
+ * `clears`, is an ordinary selection.
  */
-export const SELECTIONS_VIEW_PREFIX = 'selections:';
-export const CLEAR_ALL_VIEW_ID = `${SELECTIONS_VIEW_PREFIX}clear`;
-/** The `field` a clear-all commit lands under: it clears no one column. */
-export const CLEAR_ALL_FIELD = '*';
-/** Is this the one commit of a clear of several selections? */
+export { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID };
+/** Is this the one commit of a clear of several selections? The id AND the list it names (the log admits `clears` on no other shape). */
 export function isClearAll(record: Pick<CommitRecord, 'viewId' | 'clears'>): boolean {
   return record.viewId === CLEAR_ALL_VIEW_ID && record.clears !== undefined;
 }
@@ -149,7 +149,7 @@ export function keyOf(record: CommitRecord): string | null {
   // LY-1: a layout note is view-state, never data state (see LAYOUT_VIEW_PREFIX).
   if (record.viewId.startsWith(LAYOUT_VIEW_PREFIX)) return null;
   // a clear of several selections touches one key PER VIEW, never one of its own: see `keysOf`
-  if (record.viewId.startsWith(SELECTIONS_VIEW_PREFIX)) return null;
+  if (isClearAll(record)) return null;
   if (record.viewId.startsWith(ENCODING_VIEW_PREFIX)) {
     return `encoding:${record.viewId.slice(ENCODING_VIEW_PREFIX.length)}:${record.field}`;
   }

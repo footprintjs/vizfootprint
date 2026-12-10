@@ -45,7 +45,7 @@ import { parseAgentCall, type AgentCallIdentity } from './agentCall.js';
 export type { AgentCallIdentity } from './agentCall.js';
 import { parseApproval, type Approval } from './approval.js';
 export type { Approval, StatedApproval } from './approval.js';
-import { clearsProblems, copyClears, type ClearedSelection } from './clears.js';
+import { clearsCarrierProblem, clearsProblems, copyClears, type ClearedSelection } from './clears.js';
 export type { ClearedSelection } from './clears.js';
 // the PAIR-kind fork is `../data`'s, which owns the clause grammar: one owner, so the next
 // two-column kind lands in one place rather than in every replica that asks about a KIND
@@ -375,7 +375,8 @@ export class CauseSelectionSession {
     }
     const cause = validateCause(input.cause); // R12 gate at the log boundary too
     // a clear of several selections names each one well, before any source is registered
-    const clearsIssue = input.clears === undefined ? [] : clearsProblems(input.clears);
+    const carrier = input.clears === undefined ? undefined : clearsCarrierProblem(input);
+    const clearsIssue = input.clears === undefined ? [] : [...(carrier === undefined ? [] : [carrier]), ...clearsProblems(input.clears)];
     if (clearsIssue.length > 0) throw new Error(`vizfootprint log: ${clearsIssue.join('; ')}`);
     const source = this.registry.register(input.viewId, input.actorMeta);
     const clientViewIds = input.clientViewIds ?? [input.viewId];
@@ -490,7 +491,7 @@ export class CauseSelectionSession {
       const clauses = this.#unpublished.get(record);
       if (clauses === undefined) continue; // already published, or not this log's record
       this.#unpublished.delete(record);
-      for (const clause of clauses) this.#publicationQueue.push(() => this.#publishClause(record, clause));
+      this.#publicationQueue.push(() => this.#publishRecord(record, clauses));
       queued = true;
     }
     if (queued && afterPublication !== undefined) this.#publicationQueue.push(afterPublication);
@@ -517,18 +518,27 @@ export class CauseSelectionSession {
     if (failed) throw firstError;
   }
 
-  #publishClause(record: CommitRecord, clause: CauseClause): void {
+  #publishRecord(record: CommitRecord, clauses: readonly CauseClause[]): void {
     // ── OUTBOUND (not part of the act) ───────────────────────────────────────
-    // Pushing the clause onto the port emits to every listener a host attached
+    // Pushing the clauses onto the port emits to every listener a host attached
     // (and an engine may relay it on) — third-party code running after the
     // commit is already history. It must not be able to un-land the commit,
     // and it must not be swallowed either: see {@link onSelectionUpdateFailed}.
-    try {
-      this.port.update(clause);
-    } catch (error) {
-      if (this.onSelectionUpdateFailed === undefined) throw error;
-      this.onSelectionUpdateFailed(error, record);
+    // Every clause of the record is pushed (a clear of several selections has
+    // one per view); a failure is reported ONCE for the record, with the first
+    // error, so one commit is never filed as several gaps.
+    let failed = false;
+    let firstError: unknown;
+    for (const clause of clauses) {
+      try {
+        this.port.update(clause);
+      } catch (error) {
+        if (!failed) { failed = true; firstError = error; }
+      }
     }
+    if (!failed) return;
+    if (this.onSelectionUpdateFailed === undefined) throw firstError;
+    this.onSelectionUpdateFailed(firstError, record);
   }
 }
 
@@ -682,7 +692,11 @@ function recordProblems(raw: unknown): string[] {
       problems.push('extents, if present, must map table name to a whole row count at or above zero');
     }
   }
-  if ('clears' in raw) problems.push(...clearsProblems(raw.clears));
+  if ('clears' in raw) {
+    const carrier = clearsCarrierProblem(raw);
+    if (carrier !== undefined) problems.push(carrier);
+    problems.push(...clearsProblems(raw.clears));
+  }
   return problems;
 }
 

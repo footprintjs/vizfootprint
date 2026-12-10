@@ -1287,10 +1287,11 @@ clear = 'all')` builds it: the clear form of `select`,
 | one | the ordinary clear of that one, byte for byte what a single clear lands |
 | two or more | ONE commit under `selections:clear` (field `*`, value `null`, kind `point`) whose `clears` names each selection — its view, kind, field, and a pair kind's two columns — in the order the overview lists them |
 
-The commit is judged once (`asOf`, an approval's position, the move guard,
-the held guard) and lands whole or not at all. The log mints one cleared clause
-per entry on the selection port, so each view and each mounted adapter hears
-its clear. A fold reads it as a clear of every view it names
+The commit is judged once (`asOf`, an approval's position, the move guard)
+and lands whole or not at all. The log mints one cleared clause per entry on
+the selection port, so each view and each mounted adapter hears its clear; a
+listener that throws is filed ONCE for the commit (`onSelectionUpdateFailed`,
+the first error), never once per view. A fold reads it as a clear of every view it names
 (`branches/fold.ts` · `keysOf`, `foldStateAt`; the session's `rebuildFold`),
 so one step back (`stepBackTarget`, the screens' undo) has every selection back
 at once. `undo(id)` of it is refused (`not-undoable`, in words naming that
@@ -1298,13 +1299,20 @@ step): undo cannot put several selections back in one act yet. A bring-over
 replays it as the same act (`PlanRecipe` `clear-selections`).
 
 The words are one sentence: "cleared 3 selections: price, region, date"
-(`orderedHistory/sentence/clearAllWords.ts`, the list cut by `listed`).
+(`orderedHistory/sentence/clearAllWords.ts`, the list cut by `listed`), with
+one owner, `commitBody`: the chip, the value and the history sentence all read
+them there.
 
 Logs written before this keep their bytes and their meaning: a clear-all then
 landed one ordinary clear per selection, under one `correlationId`, and those
 still replay and fold exactly as they did, and are still said together
-("cleared 3 selections"). The view-id prefix `selections:` is reserved: a
-definition that names a view under it is refused.
+("cleared 3 selections"). Only the exact view id `selections:clear` is
+reserved: a definition that names it is refused. Every reader keys on the id
+AND `clears` (`isClearAll`), never on a prefix, so a view of another
+`selections:` name, or an older record on a host view named `selections:clear`
+(it has no `clears`), is an ordinary selection. The log admits `clears` on one
+shape only (`log/clears.ts` · `clearsCarrierProblem`: that id, kind point, field
+`*`, value `null`), at the write and on import.
 
 `clearAllActions(selections, cause, group?)` stays: one ordinary clear act per
 selection, by the per-kind rule a single clear uses (`clearAction` in

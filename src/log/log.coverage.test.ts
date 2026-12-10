@@ -148,6 +148,16 @@ describe('commit() — a clear of several selections (`clears`)', () => {
     expect(s.records).toHaveLength(1);
   });
 
+  it('`clears` on any other shape is refused before anything lands — an ordinary selection cannot carry it', () => {
+    const s = new CauseSelectionSession();
+    s.commit(select('c1', null, 'A', 'Data'));
+    s.commit(select('c2', 'c1', 'B', 'Ops'));
+    const shape = 'vizfootprint log: clears is carried only by the one commit of a clear of several selections: viewId "selections:clear", kind point, field "*", value null';
+    expect(() => s.commit({ ...select('c3', 'c2', 'B', 'Data'), clears: clearAll.clears })).toThrow(shape);
+    expect(() => s.commit({ ...clearAll, value: 'Data' as never })).toThrow(shape);
+    expect(s.records.map((r) => r.id)).toEqual(['c1', 'c2']);
+  });
+
   it('a cleared clause the port refuses is a ClauseRejectedError, and nothing lands', () => {
     const s = new CauseSelectionSession();
     s.commit(select('c1', null, 'A', 'Data'));
@@ -157,6 +167,28 @@ describe('commit() — a clear of several selections (`clears`)', () => {
     s.port.clause = ((spec: Parameters<typeof real>[0]) => (++seen === 2 ? reject('builtin', 'clause', 'unsupported-shape') : real(spec))) as typeof s.port.clause;
     expect(() => s.commit(clearAll)).toThrow(ClauseRejectedError);
     expect(s.records.map((r) => r.id)).toEqual(['c1', 'c2']);
+  });
+
+  it('a listener that throws on every cleared clause is reported ONCE for the record, with the first error, and every clause is still pushed', () => {
+    const s = new CauseSelectionSession();
+    s.commit(select('c1', null, 'A', 'Data'));
+    s.commit(select('c2', 'c1', 'B', 'Ops'));
+    const reported: string[] = [];
+    s.onSelectionUpdateFailed = (error, record) => reported.push(`${record.id}: ${(error as Error).message}`);
+    let heard = 0;
+    s.port.listen(() => { throw new Error(`a chart blew up (${++heard})`); });
+    s.commit(clearAll);
+    expect(heard).toBe(3); // its own clause, then one cleared clause per view
+    expect(reported).toEqual(['c3: a chart blew up (1)']);
+    // no hook: the first error is rethrown once every clause was pushed, and the record stands
+    const bare = new CauseSelectionSession();
+    bare.commit(select('c1', null, 'A', 'Data'));
+    bare.commit(select('c2', 'c1', 'B', 'Ops'));
+    let tries = 0;
+    bare.port.listen(() => { throw new Error(`blew up (${++tries})`); });
+    expect(() => bare.commit(clearAll)).toThrow('blew up (1)');
+    expect(tries).toBe(3);
+    expect(bare.records.map((r) => r.id)).toEqual(['c1', 'c2', 'c3']);
   });
 
   it('a pair kind is cleared on its pair', () => {

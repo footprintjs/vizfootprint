@@ -117,10 +117,14 @@ const onChart = (view: ViewOnScreen, question: LocateQuestion, gesture: Placemen
 /** A clear is made with the remove button on the view's selection chip. */
 const clearOf = (viewId: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view=${cssString(viewId)}] [data-vzf="selection-clear"]`);
 
-/** A clear of every selection is made with the chips' clear-all button; a clear of a named few has no one button. */
+/**
+ * A clear of several selections is made with the chips' clear-all button, which
+ * lands the same act: one clear naming each view the chips show (`sessionView ·
+ * clearAll`). A list of one view is that chip's remove button, the ordinary
+ * clear the session lands for it.
+ */
 const clearAllOf = (clear: 'all' | readonly string[]): PlacementAnswer =>
-  clear === 'all' ? press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')
-    : clear.length === 1 ? clearOf(clear[0]!) : noPlaceKnown(`a clear of the selections on ${clear.length} named views`);
+  clear !== 'all' && clear.length === 1 ? clearOf(clear[0]!) : press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]');
 
 /** The channel that shows this field now, if one does. */
 const channelOf = (view: ViewOnScreen, field: string): LocateChannel | undefined => (['x', 'y'] as const).find((channel) => view.shows[channel] === field);

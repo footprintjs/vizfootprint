@@ -180,7 +180,7 @@ host shows any recorded step, whoever made it.
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |
 | `select` of one number on a shown field | a `press` at the value on that channel, with its `field` |
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
-| a clear of several selections in one act (`select` with `clear`) | `clear: 'all'`: a `press` on the chips' clear-all button (`[data-vzf="selection-clear-all"]`); a list of one view: that chip's remove button; a list of several: `no-place-known` (no one button clears a named few) |
+| a clear of several selections in one act (`select` with `clear`) | `clear: 'all'`: a `press` on the chips' clear-all button (`[data-vzf="selection-clear-all"]`); a list of one view: that chip's remove button; a list of several: the same clear-all button, which lands one clear naming each view the chips show — the act an agent's `clear_all` shows |
 | `{ step: 'back' }` / `{ step: 'forward' }` | a `press` on the time-travel bar's step button |
 | `bookmark` | a `press` on the bookmark button |
 | `{ seek: <commit id> }` | a `press` on that commit's chip (`[data-commit="<id>"]`) |

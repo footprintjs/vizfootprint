@@ -46,10 +46,14 @@ interface Plan {
   readonly correlationId: string | undefined;
 }
 
-/** The one act that clears `live`: the ordinary clear of a lone selection, else one clear of them all; none for nothing in force. */
+/**
+ * The one act that clears `live`: the ordinary clear of a lone selection, else
+ * one clear of them all that NAMES the views it clears — the shown act says
+ * what will go, and lands only those; none for nothing in force.
+ */
 function actsOf(live: readonly SelectionInfo[], cause: Cause): Extract<DispatchAction, { verb: 'select' | 'filter' }>[] {
   if (live.length === 0) return [];
-  return live.length === 1 ? clearAllActions(live, cause) : [clearAllAction(cause)];
+  return live.length === 1 ? clearAllActions(live, cause) : [clearAllAction(cause, live.map((s) => s.viewId))];
 }
 
 async function landAll(plan: Plan, approval: Approval | undefined): Promise<VizToolResult> {

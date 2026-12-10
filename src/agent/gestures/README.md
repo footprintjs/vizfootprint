@@ -18,7 +18,7 @@ name, a name given twice, or a value that is not a list, throws a `TypeError`.
 | Tool | Arguments | What lands | What it shows (`shows`) |
 |---|---|---|---|
 | `step` | `{ to: 'back' \| 'forward' \| <commit id> }` | the cursor moves (`session.seek`), with the agent call | one step item: the time-travel bar's button, or the commit's chip |
-| `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it | the one act |
+| `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it | the one act, naming the views it clears (`clear: ['bar', 'scatter']`), never `'all'` |
 | `rows` | `{ viewId \| table, sort?: { field, order }, limit? (1–50, default 10), offset? }` | nothing: a read | nothing |
 | `open` | `{ viewId, intent? }` | the layout notes on `layout:dashboard` that bring the view to the front (`preset = focus`, then `focus = <viewId>`), only those not already true; more than one is one group | each note, as an act |
 | `hover` | `{ viewId, field, value }` (`value` a text, a finite number or true/false), or `{ viewId: null }` | nothing: a read that never reaches the record | one look item |
