@@ -128,6 +128,16 @@ describe('what is in force is said, and can be cleared', () => {
     expect((screen.getByRole('button', { name: 'clear the condition price = at least 150' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('with the host\'s labels the condition names the view it holds on; the clear button repeats it', () => {
+    render(<ColumnFilter columns={COLUMNS} selection={held} labels={{ conditions: 'Sales by month', other: 'x' }} onClear={vi.fn()} />);
+    expect(inForce()).toBe('in force: price = at least 150 on "Sales by month"');
+    expect(screen.getByRole('button', { name: 'clear the condition price = at least 150 on "Sales by month"' })).not.toBeNull();
+    cleanup();
+    // labels that name another view: the line reads as without them
+    render(<ColumnFilter columns={COLUMNS} selection={held} labels={{ other: 'x' }} />);
+    expect(inForce()).toBe('in force: price = at least 150');
+  });
+
   it('a table with no column to set a condition on still says what is in force', () => {
     const onClear = vi.fn();
     render(<ColumnFilter columns={[{ field: 'raw', type: 'unknown' }]} selection={held} onClear={onClear} />);
