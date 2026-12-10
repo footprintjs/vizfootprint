@@ -36,6 +36,7 @@ export * from './contract/index.js';
 export * from './primitives/index.js';
 export * from './layout/index.js';
 export * from './charts/index.js';
+export * from './facets/index.js';
 export * from './time/index.js';
 export * from './branches/index.js';
 export * from './panels/index.js';

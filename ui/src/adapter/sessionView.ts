@@ -18,6 +18,7 @@
  * of `ViewInfo.encodings` is now `selectionKinds`.
  */
 
+import { isFacetDecl } from 'vizfootprint/def';
 import type { Actor } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
 import { familyOf, isClearAll } from 'vizfootprint/branches';
@@ -545,6 +546,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       layers?: unknown;
       /** The frame (1.5): `views[].frame` serialized — per channel, the declared resolution. Absent on a view that declares none. */
       frame?: unknown;
+      facet?: unknown;
       /** The notes: `views[].notes` serialized — the def's list, carried as it is (the frame's notes layer judges it). Absent on a view that declares none. */
       notes?: unknown;
       canProbe?: boolean;
@@ -557,6 +559,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       actor: o.actor,
       label: o.label,
       ...(o.layers !== undefined ? { layers: mapLayers(o.layers) } : {}),
+      ...(isFacetDecl(o.facet) ? { facet: o.facet } : {}),
       ...(o.frame !== undefined ? { frame: mapFrame(o.frame) } : {}),
       // carried AS IT IS: the frame judges notes with the def door's rule and says each refusal, so dropping a
       // malformed entry here would hide a word the author wrote; only a wire that is not a list carries none

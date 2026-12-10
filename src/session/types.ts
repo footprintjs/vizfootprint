@@ -1171,6 +1171,8 @@ export interface ViewInfo {
    * projected the same way.
    */
   readonly frame?: Readonly<Record<string, ChannelResolution>>;
+  /** The declared grid layout. Its current field is the effective facet binding. */
+  readonly facet?: import('../def/facet.js').FacetDecl;
   /**
    * THE NOTES: words on the frame's own axes (`ViewEncodingDecl.notes`),
    * projected verbatim, the way {@link frame} is. A host hands them to the

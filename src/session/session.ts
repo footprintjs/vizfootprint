@@ -7507,6 +7507,7 @@ class InteractionSessionImpl implements InteractionSession {
         proposals: this.proposalsOf(view.viewId),
         // the layers, projected from the MAP with the plane's verdicts per layer: absent on a view that declares none (byte-identical to before layers existed)
         ...(view.layers !== undefined ? { layers: this.layerInfosAt(view, columns, defaultFacets) } : {}),
+        ...(view.encoding?.facet !== undefined ? { facet: view.encoding.facet } : {}),
         // the FRAME, projected verbatim off the view's encoding: words, never numbers — a host folds
         // them into domains with `frameDomains` over rows it reads at the same cursor (src/def/README.md, "The frame")
         ...(view.encoding?.frame !== undefined ? { frame: view.encoding.frame } : {}),

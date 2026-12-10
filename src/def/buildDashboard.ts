@@ -46,6 +46,7 @@ import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
 import { unfilledTableRefusal, withdrawnTableRefusal } from './actFilled.js';
 import { createAlphaInvesting, createLordPlusPlus } from '../fdr/index.js';
 import { absenceByTable, keysByTable } from './builtinAnalyses.js';
+import { withFacetBinding } from './facet.js';
 import { DashboardDefError, validateForBuild } from './validate.js';
 import { registerAnalysisSlot } from './register.js';
 import {
@@ -1573,7 +1574,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
   const capabilityByView = new Map<string, CapabilityDecl>();
   for (const cap of def.capabilities ?? []) capabilityByView.set(cap.viewId, cap);
   const encodingByView = new Map<string, ViewEncodingDecl>();
-  for (const enc of def.encodings ?? []) encodingByView.set(enc.viewId, enc);
+  for (const enc of def.encodings ?? []) encodingByView.set(enc.viewId, withFacetBinding(enc, enc.facet));
   // a grain is declared WHERE THE MARKS ARE, so `grains[]` is keyed by ADDRESS: a view's own id, or a layer's (./README.md, law 6c)
   const grainAt = new Map((def.grains ?? []).map((g) => [g.viewId, g.keys] as const));
   // a picture view draws a declared resource, not rows (./pictures.ts): it carries its picture and has no voice

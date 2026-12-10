@@ -10,6 +10,7 @@
  * construction and is checked only for shape.
  */
 
+import { validateFacet, withFacetBinding } from './facet.js';
 import { validateAnalysisDef } from '../analysis/index.js';
 import { isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
 import { validateRelations } from './relations.js';
@@ -346,7 +347,7 @@ function wellFormedSurfaces(raw: readonly unknown[]): { readonly surface: Encodi
     if (!Array.isArray(enc.channels) || !enc.channels.every((c) => typeof c === 'string' && c.length > 0)) return;
     if (enc.initial !== undefined && (!isObject(enc.initial) || Object.values(enc.initial).some((v) => typeof v !== 'string'))) return;
     const surface: EncodingSurface = { viewId: enc.viewId, chartKind: enc.chartKind, channels: enc.channels as string[], ...(enc.initial !== undefined ? { initial: enc.initial as Record<string, string> } : {}) };
-    out.push({ surface, index });
+    out.push({ surface: withFacetBinding(surface, enc.facet), index });
   });
   return out;
 }
@@ -983,6 +984,7 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
         // draw, judged against the scale kind the def itself settles for that mark's x (./layers.ts ·
         // `validateDeclaredGestures`, which says in its own words what this door cannot know)
         validateDeclaredGestures(encViewId, enc.layers, def.data, { chartKind: enc.chartKind, channels: enc.channels, initial: enc.initial, table: defaultTableName }, declaredVoiceAt.get(encViewId), problems, minted);
+        validateFacet(enc, `encodings[${i}]`, problems);
         // notes on the chart — words on the frame's own axes, declared as data (./notes.ts, the one owner)
         validateNotes(enc, `encodings[${i}]`, problems);
       });

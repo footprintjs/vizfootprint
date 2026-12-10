@@ -165,6 +165,7 @@ export interface ViewView {
    * declares none and on an older wire.
    */
   readonly frame?: Readonly<Record<string, ChannelResolution>>;
+  readonly facet?: import('vizfootprint/def').FacetDecl;
   /**
    * THE NOTES: words on the frame's own axes (`ViewEncodingDecl.notes`), as
    * the overview projects them — the def's own list, unjudged here. A host
