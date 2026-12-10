@@ -89,8 +89,6 @@ describe('a number compares by value', () => {
     ['equal', '0x1fffffffffffff', { rawValue: 9007199254740991, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '0x20000000000000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '0o400000000000000000', { rawValue: 9007199254740992, encoding: { kind: 'point', field: 'price' } }],
-    // a fraction past the safe range is rounded as any fraction is: the number the text names to every reader
-    ['equal', '9007199254740993.5', { rawValue: 9007199254740994, encoding: { kind: 'point', field: 'price' } }],
     ['equal', '1.5e16', { rawValue: 15000000000000000, encoding: { kind: 'point', field: 'price' } }],
   ] as const)('%s %j', (is, text, emission) => {
     expect(emit(PRICE, is, text)).toEqual({ ok: true, emission });
@@ -251,6 +249,10 @@ describe('refused before anything lands, in a sentence naming the value', () => 
     [PRICE, 'at-most', '9007199254740993e0', '"9007199254740993e0" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot bound Price (USD)'],
     [PRICE, 'less-than', '-9007199254740993', '"-9007199254740993" is a whole number a number cannot hold exactly (it would read as -9007199254740992), so it cannot bound Price (USD)'],
     [PRICE, 'equal', '90071992547409930000e-4', '"90071992547409930000e-4" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],
+    // past the safe range no double holds a fraction: each would print as a whole number
+    [PRICE, 'equal', '9007199254740993.5', '"9007199254740993.5" is a fraction a number cannot hold exactly (it would read as 9007199254740994), so it cannot be compared with Price (USD)'],
+    [PRICE, 'at-most', '9007199254740992.5', '"9007199254740992.5" is a fraction a number cannot hold exactly (it would read as 9007199254740992), so it cannot bound Price (USD)'],
+    [PRICE, 'equal', '9007199254740993.00000000000000000001', '"9007199254740993.00000000000000000001" is a fraction a number cannot hold exactly (it would read as 9007199254740994), so it cannot be compared with Price (USD)'],
     // the record would print another number: 10^24 + 1 prints as 1e+24
     [PRICE, 'equal', '1000000000000000000000001', '"1000000000000000000000001" is a whole number a number cannot hold exactly (it would read as 1e+24), so it cannot be compared with Price (USD)'],
     [PRICE, 'equal', '0x20000000000001', '"0x20000000000001" is a whole number a number cannot hold exactly (it would read as 9007199254740992), so it cannot be compared with Price (USD)'],

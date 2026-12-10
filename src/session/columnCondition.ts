@@ -232,7 +232,8 @@ function exactWhole(typed: string): bigint | null {
  * `Number.MAX_SAFE_INTEGER` that the record would PRINT as another number: the typed whole number, read
  * exactly whatever its spelling, against the exact value of the text the record prints for it (`String(n)`,
  * the words of a point). `9007199254740993` prints `9007199254740992` and is refused; `1e23` prints `1e+23`,
- * the number typed, and lands (a cell read from the same text is the same double).
+ * the number typed, and lands (a cell read from the same text is the same double). Past that range no double
+ * holds a fraction, so a typed fraction there is refused too (`9007199254740993.5` would print `…994`).
  */
 function changedNumber(typed: string, n: number): string | null {
   if (n === 0 && /[1-9]/.test(typed.replace(/[eE][+-]?\d+$/, ''))) return 'is too close to 0 to be held as a number (it reads as 0)';
@@ -240,7 +241,9 @@ function changedNumber(typed: string, n: number): string | null {
   const whole = exactWhole(typed);
   // past the safe range every number is whole, and so is the text it prints as
   const printed = String(n);
-  if (whole === null || whole === exactWhole(printed)) return null;
+  // past the safe range no double holds a fraction: a typed fraction would print as a whole number
+  if (whole === null) return `is a fraction a number cannot hold exactly (it would read as ${printed})`;
+  if (whole === exactWhole(printed)) return null;
   return `is a whole number a number cannot hold exactly (it would read as ${printed})`;
 }
 
