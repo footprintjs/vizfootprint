@@ -4,7 +4,7 @@ import { stockRenderer, type StockFactory } from './stock.js';
 
 export { exportView } from './binding.js';
 export { readViewExport } from './read.js';
-export type { ChartPaint, ChartExportOptions, ChartExportFrame, ExportRenderer } from './binding.js';
+export type { ChartPaint, ChartExportOptions, ChartPngExportOptions, ChartExportFrame, ExportRenderer } from './binding.js';
 export type { ChartExportRecord, ChartProvenance } from './provenance.js';
 
 const mounts = new WeakSet<Element>();
@@ -24,3 +24,5 @@ export function bindChartExport<F extends StockFactory>(factory: F, element: Ele
     throw error;
   }
 }
+
+export type { ChartPngRecord } from './png/metadata.js';

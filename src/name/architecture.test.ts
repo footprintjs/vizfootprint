@@ -8,7 +8,8 @@
  *    what lets every door, browser ones included, carry it.
  *
  * 2. Content hashes belong here. The existing ordered-history checkpoint
- *    uses the platform digest. Its exception covers only that operation.
+ *    uses the platform digest. PNG chunks carry their required wire-format CRC.
+ *    Each exception covers only its own file and operations.
  *    No shipping file, including the naming folder, may use the old check.
  *
  * WHAT IT READS: every `.ts`, `.tsx`, `.mts`, `.js` and `.mjs` file under the
@@ -56,6 +57,26 @@ const markersIn = (text: string): string[] => MARKERS.filter(([, pattern]) => pa
 /** The code of a file without its comments, so a header may say what the file does not use. */
 const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
+// Remove only the PNG format's private CRC declaration, polynomial step and two
+// wire-format uses. A second occurrence or a new use as a name stays visible.
+const pngChunks = 'ui/src/export/png/chunks.ts';
+function outsidePngChecksum(file: string, source: string): string {
+  if (file !== pngChunks) return source;
+  source = source.replace(/\r\n/g, '\n');
+  for (const line of [
+    'function crc32(bytes: Uint8Array) {',
+    '  for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;',
+    '  words.setUint32(chunk.length - 4, crc32(chunk.subarray(4, -4)));',
+    '    const crc = crc32(bytes.subarray(start + 4, end - 4));',
+  ]) {
+    const exact = '\n' + line + '\n';
+    expect(source, file).toContain(exact);
+    source = source.replace(exact, '\n');
+  }
+  expect(source, 'PNG CRC is private to frame writing and reading').not.toMatch(/\bcrc32\b/);
+  return source;
+}
+
 describe('src/name is a leaf', () => {
   const files = sources('src').filter(({ file }) => file.startsWith('src/name/'));
 
@@ -98,10 +119,20 @@ describe('a hash lives only in src/name', () => {
         expect(markersIn(source.replace(checkpointDigest, '')), file).toEqual([]);
         return [];
       }
-      const markers = markersIn(source);
+      const markers = markersIn(outsidePngChecksum(file, source));
       return markers.length ? [[file, markers]] : [];
     });
     expect(found).toEqual([['src/name/sha256.ts', ['a SHA-2, SHA-1 or MD5 constant']]]);
+  });
+
+  it('keeps a new naming hash visible inside the PNG parser and everywhere else', () => {
+    const source = code(all.find(entry => entry.file === pngChunks)!.text);
+    expect(markersIn(outsidePngChecksum(pngChunks, source + '\nconst extra = 0xedb88320;')))
+      .toEqual(['a Murmur or CRC constant']);
+    expect(markersIn(outsidePngChecksum('src/other.ts', source))).toEqual(['a Murmur or CRC constant']);
+    expect(markersIn(outsidePngChecksum(pngChunks, source + "\ncrypto.subtle.digest('SHA-256', bytes);")))
+      .toEqual(['a platform digest']);
+    expect(() => outsidePngChecksum(pngChunks, source + '\nconst name = crc32(bytes);')).toThrow();
   });
 
   it('a comment block or line is not code; a comment after code on its line is still read (strict on purpose)', () => {

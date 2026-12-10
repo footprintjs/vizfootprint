@@ -3,6 +3,7 @@ import type { RenderState } from '../contract/types.js';
 import { withPaintReceipt } from '../contract/paintReceipt.js';
 import { captureDrawing } from './file.js';
 import { hostBasis, type ChartProvenance } from './provenance.js';
+import { rasterize } from './png/raster.js';
 import { observeMount } from './unchangedMount.js';
 
 const paintBrand = Symbol('completed chart paint');
@@ -13,13 +14,25 @@ export interface ExportRenderer extends BoundRenderer {
 }
 export interface ChartExportOptions { readonly paint: ChartPaint; readonly format: 'svg'; readonly caption?: boolean }
 
-const readers = new WeakMap<ExportRenderer, (options: ChartExportOptions) => string>();
+export interface ChartPngExportOptions { readonly paint: ChartPaint; readonly format: 'png'; readonly scale: number; readonly caption?: boolean }
+
+type DrawPaint = (caption: boolean) => { svg: string; check(): void };
+const readers = new WeakMap<ExportRenderer, (options: Pick<ChartExportOptions, 'paint'>) => DrawPaint | undefined>();
 const unavailable = () => new Error('This renderer has no current matching chart paint.');
 
-export function exportView(view: ExportRenderer, options: ChartExportOptions): string {
-  const read = readers.get(view);
-  if (!read) throw unavailable();
-  return read(options);
+export function exportView(view: ExportRenderer, options: ChartPngExportOptions): Promise<Blob>;
+export function exportView(view: ExportRenderer, options: ChartExportOptions): string;
+export function exportView(view: ExportRenderer, options: ChartExportOptions | ChartPngExportOptions): string | Promise<Blob> {
+  // Pin the original handle before any format, scale or caption getter can replace it.
+  const draw = readers.get(view)?.(options);
+  const capture = () => {
+    if (!draw) throw unavailable();
+    return draw(options.caption !== false);
+  };
+  const format = options.format;
+  if (format === 'png') return rasterize(capture, options.scale);
+  if (format !== 'svg') throw new Error('This chart export supports SVG and PNG.');
+  return capture().svg;
 }
 
 /** The bound view stays private. Both update paths retire the previous paint before any caller reads. */
@@ -93,15 +106,17 @@ export function exportBinding(bound: BoundRenderer, element: Element, release: (
   };
   readers.set(view, options => {
     const paint = current;
-    if (!paint || options.paint !== paint.handle) throw unavailable();
-    if (options.format !== 'svg') throw new Error('This chart export supports SVG.');
-    const caption = options.caption !== false;
-    if (current !== paint) throw unavailable();
-    paint.mount.assertUnchanged();
-    const file = paint.draw(caption);
-    if (current !== paint) throw unavailable();
-    paint.mount.assertUnchanged();
-    return file;
+    if (!paint || options.paint !== paint.handle) return undefined;
+    const check = () => {
+      if (current !== paint) throw unavailable();
+      paint.mount.assertUnchanged();
+    };
+    return caption => {
+      check();
+      const svg = paint.draw(caption);
+      check();
+      return { svg, check };
+    };
   });
   return view;
 }
