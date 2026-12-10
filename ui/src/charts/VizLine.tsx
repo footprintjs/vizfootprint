@@ -1289,6 +1289,25 @@ export function VizLine(props: VizLineProps): JSX.Element {
       : kind === 'numbers' ? { x: { type: 'number' as const, scale: x, kind: xKind, field: dateField } }
       : { x: { type: 'number' as const, scale: x, read: dateValue, field: dateField } }),
     ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: valueField } } : {}),
+    findingMarks: function* (finding) {
+      const held = new Map<string | undefined, Set<string>>();
+      if ('field' in finding) for (const p of scoped) {
+        if (!Number.isFinite(p.value)) continue;
+        const cell = finding.field === valueField ? p.value : finding.field === dateField ?
+          ('cell' in p ? p.cell : isNumericPoint(p) ? p.at : keyOf(p)) :
+          finding.field === encoding.color ? ('seriesValue' in p ? p.seriesValue : p.series) : undefined;
+        if (cell !== finding.value) continue;
+        let positions = held.get(p.series);
+        if (!positions) held.set(p.series, positions = new Set());
+        positions.add(keyOf(p));
+      }
+      let drawn = 0;
+      for (const run of placed) for (const p of run.points) {
+        if (drawn++ >= draw.marks) return;
+        const cells = 'field' in finding && held.get(run.name)?.has(p.key) ? { [finding.field]: finding.value } : undefined;
+        yield { box: circleBox(place.x(p.at), place.y(p.mean), 3.5), ids: p.ids, cells, round: true };
+      }
+    },
     mark: (name) => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));

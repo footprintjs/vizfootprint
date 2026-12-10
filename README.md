@@ -475,6 +475,30 @@ deliberately leaves out, and the rule for when it becomes its own package.
 
 An act on one of four planes is declared as data on the def, judged by one validator behind three doors (build throws, dispatch refuses with a sentence, lint lists), and landed as a commit with a cause. The four planes share that shape: the **data** plane (`src/links`: what one view's selection does to another, and one chart following another's bindings), the **encoding** plane (`src/encoding`: which column may sit on which channel), the **prose** plane (`src/prose`: a view's words with an author, a level of claim and a basis), and the arrangement plane (the layout acts). Each folder has a small README with an example.
 
+## Chart findings
+
+Give an agent `vizAsTools(session, { annotations: true })` to enable `viz.annotate`.
+A finding can outline marks by their row IDs or a typed field value, draw a reference
+line, or shade a band. Each finding has a label of up to 80 Unicode characters.
+Adding and removing findings are recorded acts. Clearing all selections preserves
+the findings. Counts, filters and selected rows keep their ordinary meaning.
+
+```ts
+const tools = vizAsTools(session, { annotations: true });
+await tools.call('viz.annotate', {
+  viewId: 'sales',
+  finding: { kind: 'line', axis: 'y', field: 'units', at: 12, label: 'Review threshold' },
+});
+```
+
+Read `annotations` on the view in `session.overview()` at the current cursor. Pass
+that list to the same view's stock renderer in `RenderState.annotations`. Supply
+`removeAnnotation(id)` to show a remove button. A host using the session view
+adapter can call `view.removeAnnotation(viewId, id)` in that callback. In a custom
+host, dispatch `{ verb: 'annotate', target: viewId, note: 'Remove finding', finding:
+{ kind: 'remove', id }, cause }` as the person. The tool also accepts a remove
+finding. The ID is the commit that added it. [Chart placement](ui/src/annotations/README.md)
+
 ## Named paths over your analysis history
 
 Every recorded act lands as a commit in an append-only log, so your analysis

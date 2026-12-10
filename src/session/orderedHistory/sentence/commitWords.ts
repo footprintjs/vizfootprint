@@ -25,6 +25,7 @@ import { windowSentence } from './windowWords.js';
 import { listed } from '../../../prose/listed.js';
 import { addedColumnWords, declaredNamesWords } from './addedColumn.js';
 import { clearAllWords } from './clearAllWords.js';
+import { ANNOTATION_VIEW_PREFIX, storedFinding } from '../../../log/chartFinding.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { round2, scalarWords, textWords } from './scalar.js';
 import { wordsFor, type Words } from './text.js';
@@ -450,6 +451,10 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
   // a view's sort: the order its rows were asked to be shown in (`./sortWords.ts`)
   const sorted = sortSentence(commit, say, nameOf);
   if (sorted !== undefined) return sorted;
+  if (viewId.startsWith(ANNOTATION_VIEW_PREFIX)) {
+    const finding = storedFinding(commit.value);
+    if (finding) return finding.kind === 'remove' ? `removed finding ${words.bounded(finding.id)} from ${nameOf(String(commit.field))}` : `marked ${nameOf(String(commit.field))} with ${finding.kind}: ${words.bounded(finding.label)}`;
+  }
   const field = columnWords(commit.field, say);
   const value = valueWords(commit, words, options);
   if (value === undefined) return `${field} (${VALUE_NOT_SAID})`;

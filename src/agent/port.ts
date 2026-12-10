@@ -203,6 +203,8 @@ export interface OverviewReadGrant {
 export interface VizToolsOptions {
   /** Offer a read-only listing of the library’s built-in charts and their settings. */
   chartKinds?: boolean;
+  /** Advertise the annotate tool for chart findings. */
+  annotations?: boolean;
   /**
    * Offer the tools for what a person does with one gesture, each named as it is on the menu: `step` (back,
    * forward, or to a commit), `clear_all`, `rows`, `open` (bring a view to the front) and `hover` (point at a mark,

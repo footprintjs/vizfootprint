@@ -32,7 +32,7 @@ export interface FacetGridOptions {
 }
 export type FacetGridState = Pick<
   RenderState,
-  'encodings' | 'selection' | 'hover' | 'hoverPartly' | 'size' | 'theme' | 'fieldLabels'
+  'encodings' | 'selection' | 'hover' | 'hoverPartly' | 'size' | 'theme' | 'fieldLabels' | 'annotations' | 'removeAnnotation'
 >;
 export interface MountedFacetGrid {
   update(state: FacetGridState): Promise<void>;

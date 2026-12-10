@@ -379,6 +379,12 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: height - PAD.b },
     ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
     ...(geoms.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number' as const, scale: y, ...(isDate ? { read: dateValue } : {}), field: yField } } : {}),
+    findingMarks: function* () {
+      for (const [i, g] of geoms.entries()) {
+        const r = boxRect(g, i);
+        yield { box: rectBox(r.x, r.y, r.width, r.height), cells: { [xField]: g.cell ?? g.category } };
+      }
+    },
     mark: (name) => {
       if (name.by !== 'category') return { missing: 'not-answered' };
       const i = geoms.findIndex((g) => g.category === name.category);

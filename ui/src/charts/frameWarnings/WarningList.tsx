@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { FindingLayer, FindingNotes } from '../../annotations/context.js';
 import { useMountedFrame, WarningLayer } from './markWarnings.js';
 import { useWarningReports, warningsInOrder, type Publish } from './reports.js';
 import { WarningNotes, type PlotBox, type WarningPlacement } from './WarningNotes.js';
@@ -9,7 +10,7 @@ const FramePublisher = createContext<Publish | null>(null);
 
 export function MarkWarningLayer({ layer, children }: { layer: string; children: ReactNode }) {
   const publish = useContext(FramePublisher);
-  return <WarningLayer.Provider value={publish && { layer, publish }}>{children}</WarningLayer.Provider>;
+  return <FindingLayer.Provider value={layer}><WarningLayer.Provider value={publish && { layer, publish }}>{children}</WarningLayer.Provider></FindingLayer.Provider>;
 }
 
 interface CollectionProps {
@@ -28,7 +29,8 @@ interface Box { className: string; role?: 'group'; 'aria-label'?: string; 'data-
 function useCollection(layers: CollectionProps['layers'], own: readonly string[]) {
   const active = useMountedFrame();
   const { reports, publish } = useWarningReports();
-  return { publish: active ? publish : null, notes: warningsInOrder(layers, reports, own) };
+  const findingNotes = useContext(FindingNotes);
+  return { publish: active ? publish : null, notes: warningsInOrder(layers, reports, findingNotes.length ? [...own, ...findingNotes] : own) };
 }
 
 function CollectionBox({ box, width, height, plot, placement = 'list', notes, afterPlot, children }: Omit<CollectionProps, 'layers'> & {

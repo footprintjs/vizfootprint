@@ -671,6 +671,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
     ...(tickX ? { x: { type: 'number' as const, scale: x, kind: xKind, field: xField } } : {}),
     ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: yField } } : {}),
+    findingMarks: function* () {
+      for (const d of drawable.slice(0, drawnMarks.current)) {
+        yield { box: circleBox(x(d.x), y(d.y), DOT_RADIUS), round: true, ids: d.rowIds, cells: d.row ?? { [xField]: d.x, [yField]: d.y } };
+      }
+    },
     mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
       : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
     // dots overlap: a press lands on the last drawn dot that holds the point, and acts on the rows it names

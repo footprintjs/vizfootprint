@@ -63,7 +63,7 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { inEdgeOrder, isRangeInForce, pressedRange } from './histogramBins.js';
+import { binHoldsFinding, inEdgeOrder, isRangeInForce, pressedRange } from './histogramBins.js';
 import { endValue, finiteBound } from '../primitives/rangeInForce.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
@@ -389,6 +389,15 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
     // with no column and no domain a frame declared, the chart draws no bucket and no edge: no scale on x
     ...(cols.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number' as const, scale: x, ...(xKind === undefined ? {} : { kind: xKind }), read: readX, field: xField } } : {}),
     ...(rows.length > 0 ? { y: { type: 'band' as const, categories: rows, from: top, to: plotBottom, field: yField } } : {}),
+    findingMarks: function* (finding) {
+      const ask = 'field' in finding && finding.field === xField ? finding : undefined;
+      const bins = new Set(ask ? cols.filter((_, i) => binHoldsFinding(bucketEdges, i, ask.value)) : []);
+      for (const row of rows) for (const col of cols) {
+        if ((counts.get(`${col.x0}|${row}`) ?? 0) <= 0) continue;
+        const slot = pressedY.get(row)!;
+        yield { box: boxOfCell(col, row), cells: { ...('value' in slot ? { [yField]: slot.value } : {}), ...(ask && bins.has(col) ? { [xField]: ask.value } : {}) } };
+      }
+    },
     mark: (name): MarkAnswer => {
       if (name.by !== 'cell') return { missing: 'not-answered' };
       const cell = cellOf(name.x, name.y);

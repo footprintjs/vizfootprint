@@ -332,6 +332,14 @@ export function VizBar(props: VizBarProps): JSX.Element {
       x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
       // a placeholder ceiling is no scale, so a count asked there has no place (the histogram's rule)
       ...(tickY ? { y: { type: 'number' as const, scale: linearScale(0, max, axisY, top) } } : {}),
+      findingMarks: function* () {
+        const cells = (d: BarDatum) => ({ [field]: d.cell ?? d.category, ...(props.groupField ? { [props.groupField]: d.group } : {}) });
+        for (const [i, b] of bands.entries()) {
+          if (slots) {
+            for (const slot of slots[i]!) if (slot.datum) yield { box: barBox(slot.x, slot.width, slot.datum.count), cells: cells(slot.datum), ids: slot.datum.rowIds };
+          } else if (b.datum) yield { box: plainBar(i, b.datum), cells: cells(b.datum), ids: b.datum.rowIds };
+        }
+      },
       mark: (name) => {
         if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);

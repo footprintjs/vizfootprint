@@ -60,6 +60,7 @@ import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { paintReceiptRef } from './paintReceipt.js';
 import { flushSync } from 'react-dom';
+import { ChartFindings } from '../annotations/ChartFindings.js';
 import { createRoot } from 'react-dom/client';
 import {
   RENDERER_PROTOCOL_VERSION,
@@ -142,8 +143,8 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
           // synchronous render: the host's next line sees the settled DOM
           flushSync(() => {
             root.render(
-              <div ref={paintReceiptRef(el)} className="vzf" style={state.theme as CSSProperties}>
-                {spec.render(state, handshake)}
+              <div ref={paintReceiptRef(el)} className={state.annotations?.length ? 'vzf vzf-with-findings' : 'vzf'} style={state.theme as CSSProperties}>
+                <ChartFindings findings={state.annotations} onRemove={state.removeAnnotation}>{spec.render(state, handshake)}</ChartFindings>
               </div>,
             );
           });

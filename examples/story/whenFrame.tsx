@@ -77,7 +77,8 @@ export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrame
     };
   }, [view, hover, setFailure]);
 
-  const notes = state.views.find((v) => v.viewId === VIEW)?.notes;
+  const shownView = state.views.find((v) => v.viewId === VIEW);
+  const notes = shownView?.notes, annotations = shownView?.annotations;
   // what was last drawn, but the hover: a hover pushes it again with other rows lit, never asking the session again
   const drawn = useRef<Omit<RenderState, 'hover' | 'hoverPartly'> | null>(null);
   const draw = (base: Omit<RenderState, 'hover' | 'hoverPartly'>, lit: HoverState): void => void bound.current?.update({ ...base, ...renderHoverOn(lit, TABLE) });
@@ -103,6 +104,7 @@ export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrame
         layers: [layer],
         ...(Object.keys(frame).length > 0 ? { frame } : {}),
         ...(notes === undefined ? {} : { notes }),
+        ...(annotations === undefined ? {} : { annotations, removeAnnotation: (id: string) => { void view.removeAnnotation?.(VIEW, id); } }),
       };
       draw(drawn.current, hover.get());
     });
@@ -110,7 +112,7 @@ export function WhenFrame({ view, state, session, rows, size, hover }: WhenFrame
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `draw` reads the bound renderer through its ref
-  }, [state, session, rows, size, notes, hover]);
+  }, [state, session, rows, size, notes, annotations, view, hover]);
 
   const hovered = useDashboardHover(hover);
   useEffect(() => {

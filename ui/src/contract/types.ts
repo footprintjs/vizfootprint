@@ -701,6 +701,10 @@ export interface RenderState {
    * byte-identically to a frame before notes existed.
    */
   readonly notes?: readonly NoteDecl[];
+  /** Recorded findings for this view at the session cursor. */
+  readonly annotations?: readonly import('vizfootprint/session').RecordedFinding[];
+  /** Have the person remove this add commit through the session's annotate act. */
+  readonly removeAnnotation?: (id: string) => void;
   /**
    * THE VIEW'S WINDOW: the range of x and / or y it is asked to show (`ViewInfo.window`, served by the session at
    * the cursor; the adapter's `ViewView.window`). It filters nothing: `rows` stay whole and the marks

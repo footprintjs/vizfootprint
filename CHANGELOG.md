@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An agent can leave a labelled finding on a chart with `viz.annotate`. Stock chart renderers show the agent’s mark outlines, reference lines and bands, and say when a finding has no placement. People can remove individual findings. Clearing selections preserves them.
+
 ## 5.3.1 — 2026-12-10
 
 - Stock scatter points now follow folded date axes. Points drawn alone or with vertical error bars appear at the instants their dates represent.

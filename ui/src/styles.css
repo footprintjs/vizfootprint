@@ -3289,6 +3289,7 @@
 :where(.vzf-pointer) .vzf-pointer-band { background: color-mix(in srgb, var(--vzf-brand) 22%, transparent); border: 1.5px solid var(--vzf-brand); border-radius: 2px; }
 :where(.vzf-pointer) .vzf-pointer-highlight { border: 2.5px solid var(--vzf-brand); border-radius: 4px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--vzf-brand) 25%, transparent); }
 :where(.vzf-pointer) .vzf-pointer-arrow { width: 22px; height: 26px; will-change: transform; }
+.vzf-with-findings { position: relative; }
 :where(.vzf-pointer) .vzf-pointer-arrow svg { display: block; width: 22px; height: 26px; fill: var(--vzf-ink); stroke: var(--vzf-surface); stroke-width: 1.5px; stroke-linejoin: round; }
 :where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { font: 12px/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); white-space: nowrap; }
 /* words with no place to stand beside: the top corner of the window */

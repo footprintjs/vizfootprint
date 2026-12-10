@@ -10,6 +10,8 @@
  * frame) may also hand a revealer, the port's one step that moves anything
  * (`../../contract/locate.ts` · `reveal`).
  */
+import { useFindingReader } from '../../annotations/context.js';
+import { placeFinding, unplaced } from '../../annotations/geometry.js';
 import { useLayoutEffect, useRef } from 'react';
 import { noPlace, type LocatePort, type LocateQuestion, type Locator, type Place, type Revealer } from '../../contract/locate.js';
 import { answerIn, type PlotGeometry } from './answer.js';
@@ -55,5 +57,9 @@ export function locateInPlot(svg: MeasuredSvg | null, geometry: () => PlotGeomet
 
 /** The usual hook for an SVG chart: attach, and answer from the element and the geometry read at the moment of asking. */
 export function usePlotLocator(port: LocatePort | undefined, svg: { readonly current: MeasuredSvg | null }, geometry: () => PlotGeometry): void {
+  useFindingReader(finding => {
+    const map = svg.current && screenMapOf(svg.current);
+    return map ? placeFinding(finding, geometry(), map) : unplaced();
+  });
   useLocator(port, (question) => locateInPlot(svg.current, geometry, question));
 }

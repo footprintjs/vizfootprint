@@ -351,7 +351,7 @@ export type DispatchAction =
     }
   /** Layer 4: `asOf` names the offer (from whats_here.offers) an act answers; a stale one is refused by naming the current one. */
   | { readonly verb: 'filter'; readonly viewId: string; readonly field: string; readonly range: FilterRange; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
-  | { readonly verb: 'annotate'; readonly target: string; readonly note: string; readonly cause: Cause; readonly correlationId?: string }
+  | { readonly verb: 'annotate'; readonly target: string; readonly note: string; readonly finding?: import('../log/chartFinding.js').FindingAct; readonly cause: Cause; readonly correlationId?: string }
   /**
    * Layer 4 `link`: edit ONE edge of the link graph — what `target` does with
    * `source`'s `kind` emission. Validated like a declared edge (a refusal in a
@@ -1180,6 +1180,8 @@ export interface ViewInfo {
    * its layers. Absent on a view that declares none.
    */
   readonly notes?: readonly NoteDecl[];
+  /** Recorded chart findings in force on this path. Clear-all selections preserves these. */
+  readonly annotations?: readonly import('../log/chartFinding.js').RecordedFinding[];
   /**
    * THE WINDOW: the range of x and / or y the view was ASKED to show, set by a
    * `navigate` with `window` and folded at the cursor like a layout (seek and

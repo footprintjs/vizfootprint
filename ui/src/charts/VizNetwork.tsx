@@ -546,6 +546,9 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // at its centre would hand that press to the other, so it is not answered.
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
+    findingMarks: function* () {
+      for (const node of nodes) yield { box: circleBox(frame.x(node.x), frame.y(node.y), radius), ids: [node.id], cells: node.row, round: true };
+    },
     mark: (name): MarkAnswer => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const node = nodes.find((n) => n.id === name.id);

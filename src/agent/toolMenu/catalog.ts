@@ -1,3 +1,4 @@
+import { annotationDescriptor } from './annotate.js';
 import { chartKindsDescriptor } from '../chartKinds/catalog.js';
 import type { VizTool } from '../port.js';
 import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
@@ -29,6 +30,8 @@ export interface VizDescriptorOptions {
   selectionHistory?: boolean;
   /** Include the read-only catalog of built-in charts. */
   chartKinds?: boolean;
+  /** Let the agent record and remove visible chart findings. */
+  annotations?: boolean;
   /** Include the gesture tools named, listed after every other tool in the menu's own order. */
   gestures?: readonly VizGestureTool[];
   /** Describe the part `meanings` and the `declared` a port given `meanings` serves. */
@@ -37,16 +40,17 @@ export interface VizDescriptorOptions {
   attention?: boolean;
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention'>): readonly VizTool[] {
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention' | 'annotations'>): readonly VizTool[] {
   const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
   const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
   // the meanings add words to the base tools' descriptions only; the gesture tools come after, untouched
   const meant = options.meanings ? withMeaningsDescriptions(withKinds) : withKinds;
   // the pointer adds its words to `whats_here` only, after the meanings' sentence when both are asked for
   const menu = options.attention ? withAttentionDescription(meant) : meant;
+  const findings = options.annotations ? [...menu, annotationDescriptor] : menu;
   const gestures = gestureDescriptors(options.gestures);
   // no gesture asked for: the very array, so a menu without them keeps its bytes
-  return gestures.length === 0 ? menu : [...menu, ...gestures];
+  return gestures.length === 0 ? findings : [...findings, ...gestures];
 }
 
 export function catalog(options: VizDescriptorOptions) {

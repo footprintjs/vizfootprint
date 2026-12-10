@@ -209,6 +209,13 @@ export function VizMap(props: VizMapProps): JSX.Element {
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
     categoryField: regionField,
+    findingMarks: function* () {
+      for (const [i, feature] of geo.features.entries()) {
+        const name = nameOf(feature, i);
+        const box = boundsOf(drawnRings(feature, project).flat());
+        if (box) yield { box, cells: { [regionField]: name } };
+      }
+    },
     mark: (mark) => (mark.by === 'category' ? regionBox(mark.category) : { missing: 'not-answered' }),
     // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
     onTop: (mark, at) => {
