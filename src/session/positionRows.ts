@@ -47,3 +47,11 @@ export function rowsAt(commit: Pick<CommitRecord, 'data' | 'extents'>, table: st
   if (now.growing && extent !== undefined) return read;
   return { reason: stamped === undefined ? 'version-unknown' : 'data-replaced' };
 }
+
+/**
+ * The rows read at BOTH of two extents: a growing source only appends, so an extent names a prefix of the rows,
+ * and the narrower prefix is the one both hold. Absent = every row that has landed.
+ */
+export function narrowerExtent(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined ? b : b === undefined ? a : Math.min(a, b);
+}

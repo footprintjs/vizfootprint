@@ -33,12 +33,12 @@ Every phrase about a **set of rows** ("some are kept past the limit", "the late 
 
 ## What links
 
-The words and the charts are linked both ways, through the page's one dashboard hover (`lens.hover`, which `StoryPage` holds and hands to both lenses). The rows a phrase stands for are found from its ref alone: the session reads the rows its saved selection holds (`savedRows`).
+The words and the charts are linked both ways, through the page's one dashboard hover (`lens.hover`, which `StoryPage` holds and hands to both lenses). The rows a phrase stands for are found from its ref alone: the session reads the rows its saved selection holds (`savedRows`), or the rows the selection in force at its step picks (`rowsAt`).
 
 - **A phrase citing a saved selection** is a toggle button in the beat's words, and again as a numbered citation in the strip under the charts. Pointing at it, or focusing it, lights its rows on every chart that draws them: the histogram's bins, the bars and the timeline's points. A bar or a bin holding every one of its rows is outlined solid; one holding only some of them is dashed. A press keeps the rows lit; pressing again, or Escape, lets go.
 - **Rows the live filter removed are said in words**, per view, in the phrase's tooltip and its `aria-description`: for example `on "Days each loan was kept" and "Every loan, by the day it went out" 15 of 39 rows are filtered out`. The phrase still lights every row it holds.
 - **Pointing at a mark** (a bar, a bin or a point) marks the phrases about its rows: solid when the mark holds every row of the phrase, dashed when it holds only some, and said as `1 of 39 rows of this phrase are pointed at`.
-- **A phrase citing a commit or a bookmark** is a click-to-seek link: it moves the charts to that moment and lights nothing, because a moment is not a set of rows.
+- **A phrase citing a commit or a bookmark** is a click-to-seek link: a press moves the charts to that moment. Pointing at it lights the rows the selection in force at that moment picks, the same way: the last beat's "the … late ladders", citing the step that picked the ladders, lights those loans. A moment with no selection in force picks no rows, so "It is not volume" (the first look) lights nothing and says `pointing lights nothing: no selection was in force at this step`.
 - **The picture panel** holds no rows. It is drawn under the same hover and stays unlit.
 - **Hover is never recorded.** No pointing or press lands a commit.
 
@@ -70,7 +70,7 @@ The build acts the six beats on a session in Node (`author.mjs`). It encodes the
   - the synthetic-data sentence;
   - the beats, citations and claims;
   - the page itself, opened from its own bytes in jsdom: the front matter, all four panels, each beat's chart state, a citation that seeks, and "explore from here";
-  - the linking: each cited phrase is the right control, a saved phrase lights its rows on the bars, the histogram and the points but not the picture, a bar marks the phrases about its rows (`all` or `some`), the filtered-out rows are said, and a commit phrase lights nothing.
+  - the linking: each cited phrase is the right control, a saved phrase lights its rows on the bars, the histogram and the points but not the picture, a bar marks the phrases about its rows (`all` or `some`), the filtered-out rows are said, a commit phrase lights its step's rows, and a bookmark phrase whose moment selected nothing lights nothing.
 - `story.smoke.test.ts` opens the same page in headless Chromium at 390, 800, 1024 and 1280 px and checks what only a layout shows: no sideways scroll, one column at phone width and two past it, no chart refused, every chart drawn inside its box, and no note's words, arrowhead or line, nor the warning badge, over a loan's dot. At 390 the timeline's plot is about 100 px wide, so its two band labels meet each other there and the season's label is cut at the plot's edge, with the chart's own warning saying so; they still cover no loan. The timeline shows its warnings behind a badge (`warningPlacement: 'badge'`): a frame's list stands above a plot that keeps the host's whole height, so in a panel of fixed height a list would push the plot out of the box.
 
 ## What it does not cover

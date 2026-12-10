@@ -296,10 +296,11 @@ export interface DeskProps {
   readonly hover?: DashboardHover;
   /**
    * Where a saved selection's rows are read — the host's session satisfies it
-   * as it is (`session.savedRows`). Given one, a note's phrase citing a saved
-   * selection lights its rows on the charts while pointed at or focused, and is
-   * marked when the charts point at any of them. Omitted = the words link by
-   * click only, as before.
+   * as it is (`session.savedRows`, and `session.rowsAt` with `session.bookmarks`
+   * for a step). Given one, a note's phrase citing a saved selection lights its
+   * rows on the charts while pointed at or focused, a phrase citing a step the
+   * rows the selection in force there picks, and each is marked when the charts
+   * point at any of them. Omitted = the words link by click only, as before.
    */
   readonly savedRows?: SavedRowsSource;
   /** The landing page. Given one, the desk shows it and mounts nothing else until the reader goes in. */

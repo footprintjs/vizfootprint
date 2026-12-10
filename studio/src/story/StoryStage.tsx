@@ -100,12 +100,13 @@ export interface StoryStageProps {
   /** What the stage says when a story has no beats yet: no bookmark and no note on its lineage. */
   readonly emptyNote?: ReactNode;
   /**
-   * Link the citations of SAVED SELECTIONS — in the beat's words and in the
-   * strip — to the charts, both ways (`vizfootprint-ui` · `usePhraseLinking`,
-   * over the same dashboard hover the charts are drawn under): pointing at or
-   * focusing one lights its rows, and one is marked when the charts point at
-   * any of its rows. Hover is not a gesture the read-only guard swallows — it
-   * records nothing. Absent = they are names and words only.
+   * Link the citations — in the beat's words and in the strip — to the
+   * charts, both ways (`vizfootprint-ui` · `usePhraseLinking`, over the same
+   * dashboard hover the charts are drawn under): pointing at or focusing one
+   * lights its rows (a saved selection's, or the rows the selection in force at
+   * a cited step picks), and one is marked when the charts point at any of its
+   * rows. Hover is not a gesture the read-only guard swallows — it records
+   * nothing. Absent = they are names, words and seeks only.
    */
   readonly linking?: PhraseLinking;
   readonly className?: string;
@@ -306,7 +307,7 @@ function StageBeat({ beat, section, door, said, onGoToRef, linking, children }: 
             <span className="vzf-story-cites" data-vzf="story-cites">
               <span className="vzf-story-cites-lead">this beat cites:</span>
               {cites.map((cite, i) => (
-                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} linked={cite.at === undefined ? linked(`${String(sectionKey)}:${String(i)}`, cite.saved) : undefined} />
+                <StoryCite key={i} n={i + 1} cite={cite} onGoToRef={onGoToRef} linked={linked(`${String(sectionKey)}:${String(i)}`, cite)} />
               ))}
             </span>
           ) : null}

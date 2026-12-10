@@ -137,6 +137,7 @@
     "bench:replay": "node bench/replay/run.mjs",
     "bench:name": "node bench/name/run.mjs",
     "bench:layers": "vitest run --config bench/layers/vitest.config.ts",
+    "bench:step-rows": "vitest run --config bench/step-rows/vitest.config.ts",
     "bench:draw": "node bench/draw/run.mjs"
   },
   "devDependencies": {
