@@ -31,6 +31,7 @@ import { ENCODING_SET_FIELD,
   BOOKMARK_VIEW_PREFIX,
   LINK_VIEW_PREFIX,
   PROSE_VIEW_PREFIX,
+  CLEAR_ALL_VIEW_ID,
 } from '../branches/index.js';
 import { ABSENCE_PRESENT, ABSENCE_UNKNOWN, DISPATCH_VERBS, type AbsenceDecl, type DashboardDef, type DispatchVerb } from './types.js';
 import { absenceContradictionOf } from '../data/absenceContradiction.js';
@@ -799,6 +800,10 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
         problems.push(
           `actors["${viewId}"]: a view id may not start with "${reserved}" — the session lands its own commits under that namespace, so a view there would be inert in the fold and silently skipped when a path is adopted`,
         );
+      }
+      // one exact id, never a prefix: the session lands the one commit of a clear of several selections under it
+      if (viewId === CLEAR_ALL_VIEW_ID) {
+        problems.push(`actors["${viewId}"]: the view id "${CLEAR_ALL_VIEW_ID}" is reserved — the session lands the one commit of a clear of several selections under it`);
       }
       validateActorMeta(meta, `actors["${viewId}"]`, problems);
     }

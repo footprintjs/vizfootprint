@@ -2,7 +2,7 @@ import { commitForPublication } from '../log/appendGuard.js';
 import type { CauseSelectionSession, CommitInput, CommitRecord } from '../log/index.js';
 import type { CauseClause } from '../selection/index.js';
 
-type Landed = { readonly record: CommitRecord; readonly clause: CauseClause };
+type Landed = { readonly record: CommitRecord; readonly clause: CauseClause; readonly cleared?: readonly CauseClause[] };
 export interface PublicationFailure { readonly error: unknown }
 
 /** Each drain owns its error state, even when the drain itself was queued. */

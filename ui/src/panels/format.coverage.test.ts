@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCommitValue, isSelfDescribing } from './format.js';
+import { commitWords, formatCommitValue, isSelfDescribing } from './format.js';
 
 describe('formatCommitValue edges', () => {
   it('renders the empty-diamond for a null POINT value (the non-interval null arm); a missing one is a value these words cannot say', () => {
@@ -100,5 +100,15 @@ describe('isSelfDescribing — whose words already name their own columns', () =
   it('the two-column kinds do; every other kind needs its field said first', () => {
     expect((['cell', 'neighbourhood'] as const).map(isSelfDescribing)).toEqual([true, true]);
     expect((['point', 'interval', 'match'] as const).map(isSelfDescribing)).toEqual([false, false, false]);
+  });
+});
+
+describe('commitWords — a clear of several selections in one commit', () => {
+  const base = { viewId: 'selections:clear', kind: 'point', field: '*', value: null } as const;
+  it('says how many and which, by the library\'s one owner of the words; a list it cannot read, that it cleared selections', () => {
+    expect(commitWords({ ...base, clears: [{ viewId: 'a', kind: 'point', field: 'region' }, { viewId: 'b', kind: 'interval', field: 'price' }] })).toBe('cleared 2 selections: region, price');
+    expect(commitWords({ ...base, clears: [] as never })).toBe('cleared selections');
+    // the id alone, with no `clears`, is an ordinary selection's record and reads as one
+    expect(commitWords(base)).toBe('* (cleared)');
   });
 });

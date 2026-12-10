@@ -113,7 +113,9 @@ OUTBOUND step — it emits to every listener a host attached (and an engine may
 relay it further), which is third-party code running after the commit is already
 history. It cannot un-land that commit: a session installs
 `onSelectionUpdateFailed` and files the failure as a gap; with no hook installed
-the error is rethrown, never swallowed. The full law, and why the two halves are
+the error is rethrown, never swallowed. A record with several clauses (a clear of
+several selections pushes one per view) pushes every one, then reports a failure
+ONCE for the record, with the first error — one commit is never several gaps. The full law, and why the two halves are
 ordered this way, is in
 [`src/session/README.md`](../session/README.md) — "an act either fully happens,
 or it does not happen at all".
@@ -134,6 +136,14 @@ discard later effects (a bare log rethrows the first failure after the drain).
 non-empty `toolCallId` and optional non-empty `runId`. It is copied and frozen
 with the record, shape-checked on import and preserved by both replay doors.
 `correlationId` remains a turn/gesture grouping label, not exact call evidence.
+`clears` is optional too: on the one commit of a clear of several selections it
+names each selection the commit cleared (view, kind, field, a pair kind's two
+columns; `clears.ts` owns the judge and the frozen copy). It names two or more
+selections (one is cleared by its ordinary clear), never the clear's own id
+`selections:clear`, and only that commit's shape carries it
+(`clearsCarrierProblem`). The log validates it at the write and on import, keeps it on the record, replays it, and mints one
+cleared clause per entry on the selection port, so every view hears its clear.
+Absent on every other record, so no older log changes a byte.
 Old records with no `agentCall` remain valid; replay never fabricates one.
 `agentCall.ts` owns the validation/copy rule for both writers and imports.
 The higher-level port and session doors ask that same rule before any domain

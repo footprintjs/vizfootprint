@@ -314,6 +314,15 @@ export type DispatchAction =
    */
   | { readonly verb: 'select'; readonly viewId: string; readonly fields: readonly [string, string]; readonly values: CellValues; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
   /**
+   * The CLEAR form of `select`: every selection in force (`clear: 'all'`), or those on the views named, cleared as
+   * ONE act that lands ONE commit (`CommitRecord.clears`, `./clearAll.ts` · `clearAllAction`) — or nothing, when it
+   * is refused. It names the identity its commit lands under, `selections:clear` (as a layout note names
+   * `layout:<scope>`), so every select form still names a `viewId`. Same verb and intent class; the vocabulary stays
+   * at 8 verbs. A view named that holds no selection is passed over; nothing in force is refused in a sentence. One
+   * selection in force is cleared by the ordinary clear of that one, stored as a single clear always was.
+   */
+  | { readonly verb: 'select'; readonly viewId: 'selections:clear'; readonly clear: 'all' | readonly string[]; readonly cause: Cause; readonly correlationId?: string; readonly asOf?: string }
+  /**
    * The NEIGHBOURHOOD form of `select` (packet 5): ONE gesture on a node
    * selects the ties INSIDE the walked set. `field` names one ENDPOINT column
    * of the act's own table (the edges table — `source`), `seed` is the node

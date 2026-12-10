@@ -56,6 +56,21 @@ describe('a sort through the adapter', () => {
     expect(session.log.records[1]!.cause.intent).toBe('cleared the sort on "Items": its rows in the table\'s own order');
   });
 
+  it('setSort’s default words isolate a right-to-left label and column name once each', async () => {
+    const PRICE = '\u05de\u05d7\u05d9\u05e8';
+    const LABEL = '\u05de\u05d5\u05e6\u05e8\u05d9\u05dd';
+    const session = buildDashboard({
+      meta: { title: 'rtl sort fixture' },
+      data: { data: { rows: ROWS.map((r) => ({ id: r.id, [PRICE]: r.price })) } },
+      actors: { table: { actor: 'user', label: LABEL } },
+      defaultTable: 'data',
+    }).createSession({ as: 'user' });
+    const view = createSessionView(sessionSource(session), { as: 'user' });
+    await view.refresh();
+    expect((await view.setSort('table', [{ field: PRICE, dir: 'desc' }])).ok).toBe(true);
+    expect(session.log.records[0]!.cause.intent).toBe(`sorted "\u2068${LABEL}\u2069" by \u2068${PRICE}\u2069, highest first, missing last`);
+  });
+
   it('a sort on a chart that does not order its rows is refused in words, and lands nothing', async () => {
     const { view, session } = await fixture();
     const outcome = await view.setSort('bar', [{ field: 'price', dir: 'desc' }]);

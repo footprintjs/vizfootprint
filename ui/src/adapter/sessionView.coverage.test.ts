@@ -9,6 +9,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSessionView, sessionSource, pollingSource, mapPollState, type SessionLike, type RawPollState } from './sessionView.js';
 import { emptyState } from './types.js';
+import { buildDashboard } from 'vizfootprint/def';
+import { makeDashboardDef } from '../../../src/session/dashboard.fixture.js';
+import { commitWords } from '../panels/format.js';
 
 // ── a small stateful fake `/api/*` server: GET /api/state reflects whatever
 // cursor the last POST /api/seek set, so seek-driven tests observe REAL state
@@ -626,6 +629,39 @@ describe('the author port on the wire', () => {
     expect(posts[2]).toMatchObject({ verb: 'describe', accept: 'p1', record: null, intent: 'take it' });
     expect(posts[3]).toMatchObject({ verb: 'describe', decline: { proposal: 'p1', reason: 'no' }, intent: 'decline the proposal for map.caption' });
     expect(posts[4]).toMatchObject({ verb: 'describe', accept: 'p0', intent: 'accept the proposal for map.title' });
+    view.dispose();
+  });
+});
+
+describe('a clear of several selections in one commit, as the chips read it', () => {
+  const CLEARED = [{ viewId: 'scatter', kind: 'interval', field: 'price' }, { viewId: 'bar', kind: 'point', field: 'category' }] as const;
+  const RAW: RawPollState = {
+    records: [
+      { id: 's1', parent: null, viewId: 'selections:clear', kind: 'point', field: '*', value: null, clears: CLEARED, cause: { requestedBy: 'user', intent: 'clear all' } },
+      // a wire that sends something other than a list for `clears` sends none
+      { id: 's2', parent: 's1', viewId: 'selections:clear', kind: 'point', field: '*', value: null, clears: 'all' as never, cause: { requestedBy: 'user' } },
+    ],
+    views: [],
+  };
+
+  it('is labelled "clear all" and carries what it cleared; a wire with no list carries none, and is no clear of several selections', () => {
+    const s = mapPollState(RAW);
+    // the label keys on the id AND what it cleared (`isClearAll`), never the id alone
+    expect(s.commits.map((c) => [c.id, c.label, c.clears])).toEqual([['s1', 'clear all', CLEARED], ['s2', '*', undefined]]);
+    expect('clears' in s.commits[1]!).toBe(false);
+  });
+
+  it('the in-process source carries it too, and the chip says what was cleared', async () => {
+    const session = buildDashboard(makeDashboardDef()).createSession();
+    const cause = { requestedBy: 'user', computedBy: 'user' } as const;
+    await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Work', cause }, { as: 'user' });
+    await session.dispatch({ verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause }, { as: 'user' });
+    const view = createSessionView(sessionSource(session));
+    await view.refresh();
+    expect((await view.clearAll()).ok).toBe(true);
+    const commit = view.getState().commits.at(-1)!;
+    expect(commit).toMatchObject({ label: 'clear all', clears: [{ viewId: 'bar', field: 'category' }, { viewId: 'scatter', field: 'price' }] });
+    expect(commitWords(commit)).toBe('cleared 2 selections: category, price');
     view.dispose();
   });
 });

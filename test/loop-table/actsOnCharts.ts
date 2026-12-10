@@ -96,14 +96,10 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.clearAll()),
     givesReason: true,
     tells: ['"regions"', '"sizes"'],
-    drawn: { '"regions"': 'region (cleared)', '"sizes"': 'units (cleared)' },
+    drawn: { '"regions"': 'cleared 2 selections: region, units', '"sizes"': 'cleared 2 selections: region, units' },
     shows: { 'selection chips': [], 'commit log': ['"regions"', '"sizes"'] },
-    // the person's clears are one gesture (one id on each); the agent's host marks its two calls as one the same way
-    agent: async (w, why) => {
-      const oneGesture = { toolCallId: 'clear-all', correlationId: 'clear all' };
-      await w.agent.call('viz.dispatch', { verb: 'select', viewId: 'regions', field: 'region', value: null, intent: why }, oneGesture);
-      return w.agent.call('viz.dispatch', { verb: 'filter', viewId: 'sizes', field: 'units', range: null, intent: why }, oneGesture);
-    },
+    // the person's clear of both is one act, one commit naming both; the agent's one call is the same act
+    agent: (w, why) => w.agent.call('viz.clear_all', { intent: why }, { toolCallId: 'clear-all' }),
   },
 
   // ── gestures a chart keeps to itself ──

@@ -7,13 +7,14 @@
  * the act is still delivered and the reader goes on. A cell and a walk ride as
  * what they are, with their pair of columns in `fields`, and so does a range
  * with an end that leaves its value out; a commit made as one
- * step of a larger request keeps the record's `correlationId`. A match body is
+ * step of a larger request keeps the record's `correlationId`, and a clear of
+ * several selections what it cleared (`clears`). A match body is
  * not decoded here: it is named as omitted, and a host that wants it opens a
  * `native-match` receiver or reads the act from `history.at()`.
  */
 import type { OrderedHistory } from '../journal.js';
 import { holdsExclusiveEnd } from '../../../data/index.js';
-import { cellValue, flat, intervalValue, neighbourhoodValue, recordAt, type Act, type Carried, type Issue } from './carry.js';
+import { cellValue, clearsValue, flat, intervalValue, neighbourhoodValue, recordAt, type Act, type Carried, type Issue } from './carry.js';
 import { encoder, tooLarge, unsupported } from './bodies.js';
 
 /** A recorded value, carried as what it is or named as an issue. */
@@ -42,7 +43,7 @@ export function projectOrdinary(history: OrderedHistory, position: number, act: 
   const projected: Record<string, unknown> = {};
   const omitted: Record<string, Issue> = {};
   for (const [key, value] of Object.entries(act)) {
-    const carried = key === 'value' ? carryValue(history, position, act, value) : flat(value);
+    const carried = key === 'value' ? carryValue(history, position, act, value) : key === 'clears' ? clearsValue(value) : flat(value);
     // An act that cannot say where it was, what kind or who is not one to deliver: refused as before.
     if ('issue' in carried && IDENTITY.has(key)) return carried.issue === 'too-large' ? tooLarge : unsupported;
     if ('issue' in carried) omitted[key] = carried.issue;

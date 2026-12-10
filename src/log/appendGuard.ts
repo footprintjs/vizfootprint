@@ -7,7 +7,7 @@ export interface NativeAppendGuard {
   appended(record: CommitRecord): void;
 }
 
-type Append = (input: CommitInput, guard: NativeAppendGuard) => { record: CommitRecord; clause: CauseClause };
+type Append = (input: CommitInput, guard: NativeAppendGuard) => { record: CommitRecord; clause: CauseClause; cleared?: readonly CauseClause[] };
 const guards = new WeakMap<CommitInput, NativeAppendGuard>();
 const writers = new WeakMap<CauseSelectionSession, Append>();
 

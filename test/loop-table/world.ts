@@ -130,7 +130,8 @@ async function worldOver(session: InteractionSession, charts: World['charts']): 
   };
   const reader = openHistoryReader(journal, readerStore, () => grant);
   const selections = { session, revision: '1', reader: 'agent' as const, allows: () => true };
-  const agent = vizAsTools(session, { acts: reader, selectionHistory: () => selections });
+  // `clear_all`: the agent's one call for the person's one clear of every selection
+  const agent = vizAsTools(session, { acts: reader, selectionHistory: () => selections, gestures: ['clear_all'] });
   const store = createSessionView(sessionSource(session));
   await store.refresh();
 

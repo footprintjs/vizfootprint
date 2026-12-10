@@ -20,7 +20,7 @@
 
 import type { Actor } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
-import { familyOf } from 'vizfootprint/branches';
+import { familyOf, isClearAll } from 'vizfootprint/branches';
 import { PROPOSAL_LANE } from 'vizfootprint/prose';
 import type {
   Overview,
@@ -41,7 +41,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import { analysisLaneWords, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { analysisLaneWords, clearAllAction, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -58,6 +58,7 @@ import {
   type AdoptSummaryView,
   type SessionViewState,
   type CommitView,
+  type ClearedView,
   type ViewView,
   type ViewSilenceView,
   type LayerView,
@@ -271,6 +272,8 @@ interface RawPollCommit {
   readonly value: unknown;
   /** The two-column kinds only — a cell's x/y fields (D30), or a neighbourhood's two edge endpoints. */
   readonly fields?: readonly [string, string];
+  /** A clear of several selections in one commit: what it cleared. */
+  readonly clears?: readonly ClearedView[];
   readonly cause?: { requestedBy?: Actor; intent?: string; replayedFrom?: string; revertOf?: string; conflicts?: readonly string[] };
   readonly correlationId?: string;
 }
@@ -370,6 +373,7 @@ interface RawCommit {
   value: unknown;
   /** kind:'cell' only (D30). */
   fields?: readonly [string, string];
+  clears?: readonly ClearedView[];
   actor: Actor;
   intent?: string;
   correlationId?: string;
@@ -379,7 +383,7 @@ interface RawCommit {
 }
 
 /** A short, safe label for a chip/dot — never a raw value dump. */
-function commitLabel(field: string, viewId: string): string {
+function commitLabel(field: string, viewId: string, clears: CommitView['clears']): string {
   if (viewId.startsWith('prose:')) {
     // the prose plane: a view's words — a proposal-lane commit (field `<slot>:proposal`) is a PROPOSAL, not the words
     const subject = viewId.slice('prose:'.length);
@@ -387,6 +391,7 @@ function commitLabel(field: string, viewId: string): string {
   }
   // encoding plane: a binding SET (a swap) lands as one commit whose field is the `*` marker
   if (viewId.startsWith('encoding:') && field === '*') return `reencode ${viewId.slice('encoding:'.length)} (several channels)`;
+  if (isClearAll({ viewId, clears })) return 'clear all'; // a clear of several selections in one commit: the one id AND what it cleared, never the id alone
   if (viewId.startsWith('layout:')) return 'layout'; // LY-1: an arrangement note ('preset'/'order'/'focus' rides field)
   if (viewId.startsWith('link:')) return 'link'; // layer 4: an edited edge (the LinkDecl rides value)
   // The two ANALYSIS lanes. Their value slot is the ACT — `{ id, table, def? }`
@@ -458,6 +463,7 @@ function finalize(p: StatePieces): SessionViewState {
     field: c.field,
     value: c.value,
     fields: c.fields,
+    ...(c.clears !== undefined ? { clears: c.clears } : {}),
     actor: c.actor,
     intent: c.intent,
     correlationId: c.correlationId,
@@ -466,7 +472,7 @@ function finalize(p: StatePieces): SessionViewState {
     ...(c.data !== undefined ? { data: c.data } : {}),
     ...(c.resources !== undefined ? { resources: c.resources } : {}),
     conflicts: c.conflicts,
-    label: commitLabel(c.field, c.viewId),
+    label: commitLabel(c.field, c.viewId, c.clears),
     family: familyOf({ viewId: c.viewId }),
     onBranch: active.has(c.id),
     isCursor: c.id === p.cursor,
@@ -929,6 +935,8 @@ function mapCommits(records: readonly RawPollCommit[]): RawCommit[] {
     field: r.field,
     value: r.value,
     fields: r.fields,
+    // a clear of several selections names what it cleared; a wire that sends no list sends none
+    ...(Array.isArray(r.clears) ? { clears: r.clears } : {}),
     actor: (r.cause?.requestedBy ?? 'system') as Actor,
     intent: r.cause?.intent,
     correlationId: r.correlationId,
@@ -1438,27 +1446,13 @@ export type DescribeOutcome = { readonly ok: true } | { readonly ok: false; read
  */
 const NOTHING_REFUSED: DescribeOutcome = { ok: true };
 
-let gesturesMinted = 0;
 /**
- * A fresh id for one gesture's steps (the record's `correlationId`). A random
- * id where the host has one, so two views on one session never hand out the
- * same id; else the time, a count on this page and a random part, so two tabs
- * that mint one in the same millisecond still differ.
- */
-function newGestureId(): string {
-  gesturesMinted += 1;
-  const random = typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID()
-    : `${Date.now()}-${gesturesMinted}-${Math.random().toString(36).slice(2, 12)}`;
-  return `gesture:${random}`;
-}
-
-/**
- * A clear act as the wire's dispatch door reads it: the act's own fields in its order, its words as `intent`
- * (the door builds the cause), and its group id last.
+ * A clear act as the wire's dispatch door reads it: the act's own fields in its order, and its words as `intent`
+ * (the door builds the cause).
  */
 function clearBody(act: DispatchAction, label: string): Record<string, unknown> {
-  const { cause: _cause, correlationId, ...rest } = act as DispatchAction & { readonly correlationId?: string };
-  return { ...rest, intent: label, ...(correlationId !== undefined ? { correlationId } : {}) };
+  const { cause: _cause, ...rest } = act;
+  return { ...rest, intent: label };
 }
 
 /**
@@ -1520,10 +1514,10 @@ export interface SessionView {
    */
   clear<Id extends string>(viewId: Id & DataViewId<Id>, intent?: string): Promise<DescribeOutcome>;
   /**
-   * Clear every live selection, one commit each — the log stays honest about
-   * what was cleared. Every one is still cleared whatever any of them answers;
-   * the answer is the FIRST refusal, because a batch has one answer and a
-   * second shape for "which of them" would be a second way to read a refusal.
+   * Clear every selection the screen shows as ONE act and one commit that
+   * names each selection it cleared — or nothing, when the session refuses it
+   * (the refusal's sentence is the answer). One step back undoes it whole.
+   * No-op when nothing is shown.
    */
   clearAll(intent?: string): Promise<DescribeOutcome>;
   /**
@@ -1881,18 +1875,16 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   }
 
   /**
-   * Land the clears the session's one rule makes (`clearAllActions`, `vizfootprint/session`: which clears, in
-   * which order, one group when more than one) — for `view.clear`, one view's, and for `clearAll`, every one.
-   * Every one is still landed whatever any of them answers; the answer is the FIRST refusal. Nothing in force is
-   * the documented no-op: nothing was asked of the session, so nothing was refused — see NOTHING_REFUSED.
+   * Land a clear the session's one rule makes (`vizfootprint/session`): one selection is the kind-faithful clear
+   * of it (`clearAllActions`); several are ONE act naming each view the screen shows (`clearAllAction`), one commit,
+   * or nothing when it is refused. Nothing shown is the documented no-op: nothing was asked of the session, so
+   * nothing was refused — see NOTHING_REFUSED.
    */
-  async function landClears(selections: readonly SelectionView[], label: string): Promise<DescribeOutcome> {
-    let answer: DescribeOutcome = NOTHING_REFUSED;
-    for (const act of clearAllActions(selections, cause(label), newGestureId)) {
-      const one = await dispatch(act, clearBody(act, label));
-      if (!one.ok && answer.ok) answer = one;
-    }
-    return answer;
+  /** The clear of what the screen shows: one selection is the ordinary clear of it; several are ONE act naming each. */
+  async function landClear(selections: readonly SelectionView[], label: string): Promise<DescribeOutcome> {
+    if (selections.length === 0) return NOTHING_REFUSED;
+    const act = selections.length === 1 ? clearAllActions(selections, cause(label))[0]! : clearAllAction(cause(label), selections.map((s) => s.viewId));
+    return dispatch(act, clearBody(act, label));
   }
 
   const view: SessionView = {
@@ -1963,14 +1955,13 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     clear(viewId, intent) {
-      return landClears(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent ?? `clear ${viewId}`);
+      return landClear(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent ?? `clear ${viewId}`);
     },
 
     async clearAll(intent) {
-      // the clears are ONE gesture: each step carries the same id as the record's `correlationId`, so a reader
-      // says them together ("cleared 3 selections", `groupedSentences`). One selection is one step, and is stored
-      // exactly as a single clear is. The rule is the session's (`clearAllActions`); this lands it.
-      return landClears([...state.selections], intent ?? 'clear all');
+      // ONE act, one commit: the session clears every selection the screen shows at once, or nothing ("cleared 3
+      // selections: …"); one selection is the ordinary clear of it, stored as a single clear is.
+      return landClear(state.selections, intent ?? 'clear all');
     },
 
     async link(edge, intent) {

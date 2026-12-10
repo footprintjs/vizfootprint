@@ -47,6 +47,8 @@ export function replayInput(rec: CommitRecord): CommitInput {
     // …and the extent it was true of, which is provenance in exactly the same sense
     ...(rec.extents !== undefined && { extents: rec.extents }),
     clientViewIds: rec.clientViewIds,
+    // …and the selections a clear of several cleared, so a replay clears every one again in its one commit
+    ...(rec.clears !== undefined && { clears: rec.clears }),
     cause: markReplayed(rec.cause), // R2: additive replay marker
     ts: rec.ts,
   };

@@ -10,9 +10,9 @@
  * Sending: `SessionView.setSort` asks the sort door with the whole order, and
  * says the act in the session's own sentence (`sortAskWords`, the words its
  * commit is said in): the view by its label when it has one, every label and
- * column name isolated in its own direction (`isolate`).
+ * column name isolated in its own direction by the session's shared words —
+ * the one owner of the isolate, so this door never wraps a name itself.
  */
-import { isolate } from 'vizfootprint/def';
 import { sortAskWords, type SortAsk, type SortKey, type ViewSort } from 'vizfootprint/session';
 import { own } from './linkedView.js';
 
@@ -34,7 +34,7 @@ export function sortOf(row: unknown): { readonly sort?: ViewSort; readonly sortN
   };
 }
 
-/** The words an asked sort lands with when the host gives none: the session's own sentence for it, outside text isolated. */
+/** The words an asked sort lands with when the host gives none: the session's own sentence for it, each name isolated once, by the session's words. */
 export function sortIntentOf(view: { readonly viewId: string; readonly label?: string }, sort: SortAsk): string {
-  return sortAskWords(view, sort, isolate);
+  return sortAskWords(view, sort);
 }

@@ -413,7 +413,7 @@ describe('real gesture tools, end to end', () => {
     expect(result).toEqual({ ...expected, shown: { status: 'shown', says: said.shownInPlay(at(STEP_BACK).target) } });
   });
 
-  it('viz.clear_all over two views: the first chip pointed at, the second pressed, both cleared at the one land', async () => {
+  it('viz.clear_all over two views: one act, so the chips\' "clear all" is pressed once, and both are cleared at the one land', async () => {
     const inner = tools();
     await inner.call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'B' });
     await inner.call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [55, 70] });
@@ -422,7 +422,7 @@ describe('real gesture tools, end to end', () => {
     const result = (await r.port.call('viz.clear_all')) as VizToolResult & { cleared: unknown[] };
     expect(result).toMatchObject({ ok: true, shown: { status: 'shown' } });
     expect(result.cleared).toHaveLength(2);
-    expect(gestures).toEqual(['point', 'press']);
+    expect(gestures).toEqual(['press']);
   });
 
   it('viz.hover on a key value lights its row; the end of the pointing turns it off; the answer is the plain port\'s', async () => {

@@ -103,15 +103,15 @@ describe('with the option, the menu', () => {
     };
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "f0f9ccb6ac838f55f66b729faf5f4a62eb480c23c02f92a0a5b7d956baa2c560",
+        "all": "d7e62f1326f80bb6f596d7a2bfdcf578c85609e4acdc9b91e0373ec710149b5e",
         "attention": "95bd64048cfbebf0eb08642d9600a2c942de1b8900359a607ee4a3cfccdb5650",
-        "withGestures": "1d6637fdfe8f5d933ed4f5b5b33822e77a93f93a1eba7ccae3085fac9150db85",
+        "withGestures": "5dfa7d2456a8b804a85cc466e5cc4d0f30def03926361f9e709925b0ccbf722e",
         "withMeanings": "4aeee88ee74b98bc17d0ef18adf285497f6a87f7ef2bed4f5546b7504ec54295",
       }
     `);
     // each other option alone keeps the bytes it had
     expect(digest(vizToolDescriptors({ meanings: true }))).toBe('1f5d59a3d007f3a99530b9131470e5c298bb93483a718238b961e234765206d7');
-    expect(digest(vizToolDescriptors({ gestures: GESTURES }))).toBe('92cac5b2a63c8edf4d5b47d0648bd16ee4c8cca9f9887b5bbc7d451750edac1b');
+    expect(digest(vizToolDescriptors({ gestures: GESTURES }))).toBe('513838301dfd937348edee185edc921c35607f8631437921554f12153ce2ee46');
   });
 
   it('beside `meanings` its sentence comes after theirs, and the gesture tools come after, untouched', () => {

@@ -37,8 +37,9 @@ const STEP: VizTool = {
 const CLEAR_ALL: VizTool = {
   name: 'clear_all',
   description:
-    'Clear every selection in force, as one gesture: each is cleared kind-faithfully as its own commit, all under one ' +
-    'correlationId. The answer lists what was cleared; nothing in force answers ok with an empty list.',
+    'Clear every selection in force as one act: one commit names each selection it cleared, and one step back has ' +
+    'them all back. The answer lists what was cleared; nothing in force answers ok with an empty list. If the session ' +
+    'moved since this call read it, nothing is cleared (POSITION_MOVED).',
   inputSchema: { type: 'object', properties: { ...OPTIONAL_INTENT }, additionalProperties: false },
 };
 

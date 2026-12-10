@@ -37,8 +37,10 @@ export function formatCommitValue(c: Pick<CommitView, 'kind' | 'value' | 'fields
  * The words of one commit as its chip in the commit log reads them — the same
  * words the history reader's sentence says. With the host's `labels` (the
  * library's one shape, `WordsOptions`), a commit made on a labelled view names
- * it after its words: `price = at least 150 on "Sales by month"`.
+ * it after its words: `price = at least 150 on "Sales by month"`. A clear of
+ * several selections in one commit says how many and which ("cleared 3
+ * selections: price, region, date"), from the same owner.
  */
-export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields'>, labels?: WordsOptions['labels']): string {
+export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields' | 'clears'>, labels?: WordsOptions['labels']): string {
   return labels === undefined ? libraryCommitWords(c) : libraryCommitWords(c, undefined, { labels });
 }
