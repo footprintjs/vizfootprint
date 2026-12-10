@@ -133,6 +133,18 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
     expect((await s.overview()).currentView).toBeNull();
   });
 
+  it('a date end a filter range refuses is refused by the window in the range\'s own words (one rule for both)', async () => {
+    const cause = userCause();
+    for (const end of ['Jan 5 2020', '2026/01/04', '2024-02-30']) {
+      const filter = await windowSession().dispatch({ verb: 'filter', viewId: 'trend', field: 'day', range: [end, '2020-01-20'], cause } as DispatchAction);
+      const window = await windowSession().dispatch({ verb: 'navigate', viewId: 'trend', window: { x: [end, '2020-01-20'] }, cause } as DispatchAction);
+      if (filter.ok || window.ok) throw new Error(`expected both to refuse ${end}`);
+      const words = `is "${end}", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"`;
+      expect(filter.rejection.detail).toContain(words);
+      expect(window.rejection.detail).toContain(`the low end of the x window ${words}`);
+    }
+  });
+
   it('an unknown view carries the closest real names', async () => {
     const res = await windowSession().dispatch({ verb: 'navigate', viewId: 'scater', window: { x: [1, 2] }, cause });
     expect(!res.ok && res.rejection.code).toBe('needs-view');
