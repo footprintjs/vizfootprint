@@ -4,11 +4,14 @@
  * Text → charts: a phrase citing a SAVED SELECTION lights the rows that
  * selection holds, ON ITS TABLE (`SavedRowsResult.table`/`rowIds`), and on each
  * other table a relation the session holds carries them to (`related`) — never
- * by a bare id on a table it does not name. A phrase citing a commit or a
- * bookmark lights nothing: a commit is a moment and a bookmark names one, and
- * neither is a set of rows, so the phrase stays what it already is, a
- * click-to-seek link. A dropped ref (a selection the session no longer holds)
- * lights nothing, as before.
+ * by a bare id on a table it does not name. A phrase citing a COMMIT or a
+ * BOOKMARK lights the rows its MOMENT selects: every moment has a selection in
+ * force (the selections the fold holds at that commit; a bookmark names one),
+ * and those conditions pick rows exactly as a saved selection's do, by the same
+ * read (`MomentRowsResult`, `session.rowsAt`). Its press stays a seek. A moment
+ * with no selection in force picks no rows: it lights nothing and says so,
+ * never every row. A dropped ref (a target the session no longer holds) lights
+ * nothing, as before.
  *
  * Charts → text: a phrase is marked when the dashboard's hover holds any of its
  * rows on the hover's table, by the hover owner's own rule (`markHover`: rows
@@ -25,24 +28,35 @@
  * is said with its sentence, lighting nothing.
  */
 import type { SavedRowsResult } from 'vizfootprint/session';
+import type { CitedTarget } from './citedLinkProps.js';
+import type { MomentRows } from './momentRows.js';
 import { hoverAttrs, hoverPort, markHover, rowsOn, type HoverState, type MarkHover, type TableHover } from '../charts/hover/index.js';
 import { dataReasonOf } from '../adapter/notJudged.js';
 import { REASON_WORDS } from '../panels/reasonWords.js';
 
 /** What one phrase does under the pointer. */
 export type PhraseRows =
-  /** A commit or bookmark phrase: a click seeks; pointing lights nothing. */
+  /** A phrase that cites nothing to read (no saved selection, and a step on a page that reads no moments): a click seeks; pointing lights nothing. */
   | { readonly kind: 'seek' }
-  /** A saved-selection phrase whose rows have not been read yet: lights nothing until they are. */
+  /** A phrase whose rows have not been read yet: lights nothing until they are. */
   | { readonly kind: 'reading' }
-  /** A saved-selection phrase whose rows could not be read: lights nothing, and says why. */
+  /** A phrase whose rows could not be read: lights nothing, and says why. */
   | { readonly kind: 'refused'; readonly said: string }
-  /** A saved-selection phrase: pointing sets the hover to `rows` (on its table, and where a relation carries them); `said` is what the views draw of them, when not all of it. */
+  /** A phrase with rows: pointing sets the hover to `rows` (on its table, and where a relation carries them); `said` is what the views draw of them, when not all of it. */
   | { readonly kind: 'rows'; readonly rows: TableHover; readonly said?: string };
 
-/** The rows a phrase stands for, from its saved-selection id and the session's answer for it (`undefined` = not read yet). */
-export function phraseRows(savedId: string | undefined, answer: SavedRowsResult | undefined): PhraseRows {
-  if (savedId === undefined) return { kind: 'seek' };
+/** The rows a read answered with, whoever asked: a saved selection or a moment. */
+type RowsAnswered = Pick<Extract<SavedRowsResult, { ok: true }>, 'table' | 'rowIds' | 'related' | 'views' | 'notJudged'>;
+
+/**
+ * The rows a phrase stands for, from what it cites — a saved selection's id, or
+ * the ref itself (`{ saved }`, `{ commit }`, `{ bookmark }`) — and the session's
+ * answer for it (`undefined` = not read yet). A ref that cites nothing to read
+ * is `seek`.
+ */
+export function phraseRows(cites: string | CitedTarget | undefined, answer: SavedRowsResult | MomentRows | undefined): PhraseRows {
+  const ref = typeof cites === 'string' ? { saved: cites } : cites;
+  if (ref === undefined || (ref.saved === undefined && ref.commit === undefined && ref.bookmark === undefined)) return { kind: 'seek' };
   if (answer === undefined) return { kind: 'reading' };
   if (!answer.ok) return { kind: 'refused', said: `pointing lights nothing: ${answer.rejected}` };
   const related = answer.related.map((r) => ({ table: r.table, ids: r.rowIds, ...(r.partly === undefined ? {} : { partly: r.partly }) }));
@@ -62,7 +76,7 @@ export function phraseMark(rows: TableHover, hover: HoverState): MarkHover {
 }
 
 /**
- * What the views draw of a saved selection's rows, in words — or `undefined`
+ * What the views draw of a saved selection's or a moment's rows, in words — or `undefined`
  * when every view draws every row it holds, wholly. Never fewer rows lit
  * silently, and never a view left dark without its reason:
  * `lit on 2 of 3 views; on "loans by month" 3 of 5 rows are filtered out;
@@ -71,7 +85,7 @@ export function phraseMark(rows: TableHover, hover: HoverState): MarkHover {
  * (an aggregate's group it holds some of) is counted by the hover owner's own
  * partial rule: `on "by shelf" 1 of 2 rows are only partly in it`.
  */
-export function drawnWords(answer: Extract<SavedRowsResult, { ok: true }>): string | undefined {
+export function drawnWords(answer: RowsAnswered): string | undefined {
   const unjudged = (answer.notJudged ?? []).map((n) => `read over today's rows of "${n.table}": ${REASON_WORDS[dataReasonOf(n.reason)]}`);
   if (answer.rowIds.length === 0) return ['it holds no rows', ...unjudged].join('; ');
   const lit = answer.views.filter((v) => v.reach === 'rows' && v.drawn > 0).length;
@@ -98,7 +112,7 @@ const DARK_WORDS = {
 } as const;
 
 /** What one view says of the selection — its filtered and partial rows, or why it is dark — or `undefined` when it draws them all, wholly. */
-function viewWords(v: Extract<SavedRowsResult, { ok: true }>['views'][number], table: string): string | undefined {
+function viewWords(v: RowsAnswered['views'][number], table: string): string | undefined {
   if (v.reach !== 'rows') return DARK + DARK_WORDS[v.reach](table, v.table);
   if (v.held === 0) return `${DARK}no row of "${v.table}" is joined to them`;
   const words = [v.drawn < v.held ? filteredWords(v.held, v.drawn) : undefined, v.partly === undefined ? undefined : partlyWords(v.partly, v.drawn)];

@@ -51,7 +51,8 @@ import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './ordere
 import { rowIdOf } from './rowIdentity.js';
 import { handedRowsRefusal, keyRefusal, placementDisagreement, planPlacement, rewrittenPlacement, sameRows } from './rowPlacement.js';
 import type { Placing, RewrittenPlacement } from './rowPlacement.js';
-import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { readSavedRows, type RowsReads, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { readMomentRows, type MomentRowsResult } from './momentRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -618,6 +619,15 @@ export interface InteractionSession {
    * answered with fewer rows (`./savedRows.ts`).
    */
   savedRows(savedId: string): Promise<SavedRowsResult>;
+  /**
+   * THE ROWS A MOMENT SELECTS, for a pointer — a READ (nothing lands): the rows
+   * the selections in force at one commit pick over today's rows, by the same
+   * read `savedRows` answers with (its refusals, limit, per-view counts,
+   * relations and `notJudged`). A commit the session does not hold is refused
+   * `not-held`; a moment with no selection in force picks no rows and is refused
+   * `no-selection`, never answered with every row (`./momentRows.ts`).
+   */
+  rowsAt(commitId: string): Promise<MomentRowsResult>;
 
   /**
    * BOOKMARKS — names on moments, beside the log. `bookmarks()` lists the
@@ -3769,10 +3779,18 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async savedRows(savedId: string): Promise<SavedRowsResult> {
+    return readSavedRows(savedId, { ...this.rowsReads(), saved: (id) => this.runtime.saved.list.find((c) => c.id === id) });
+  }
+
+  async rowsAt(commitId: string): Promise<MomentRowsResult> {
+    return readMomentRows(commitId, { ...this.rowsReads(), selectionsAt: (id) => (this.recordAt(id) === undefined ? undefined : this.selectionsAtTip(id)) });
+  }
+
+  /** What the one rows read asks of this session (`./savedRows.ts` · `RowsReads`), at the cursor. */
+  private rowsReads(): RowsReads {
     const table = this.defaultTable;
-    return readSavedRows(savedId, {
+    return {
       table,
-      saved: (id) => this.runtime.saved.list.find((c) => c.id === id),
       holdsView: (viewId) => this.holdsView(viewId),
       tableFor: (viewId) => this.tableFor(viewId),
       columns: () => this.effectiveColumnsOf(table),
@@ -3780,7 +3798,7 @@ class InteractionSessionImpl implements InteractionSession {
       relations: () => this.relationsAt(),
       places: () => this.rowPlaces(),
       window: (query, also) => this.windowOf(query, also),
-    });
+    };
   }
 
   /**
