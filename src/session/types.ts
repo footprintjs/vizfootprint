@@ -596,7 +596,8 @@ export type ReplayResult =
        * a run over another table landed on wrote by row position, and is placed
        * by row key now (`recorded-by-position`); a record whose counts are not
        * the ones this replay met says the rows have changed since (`counts-differ`).
-       * These are not gaps: a gap is a refusal, and here something was written.
+       * These are not gaps: a gap is a refusal, and here something was written —
+       * an act whose write was refused is on the gap list only, never here.
        * Empty when every placement agrees with its record.
        */
       readonly placements: ReplayedPlacements;

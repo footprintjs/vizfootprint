@@ -114,11 +114,11 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
   const target = indexOf(landsOn, landsOn.key);
   for (const [side, index] of [[computedOver, source], [landsOn, target]] as const) {
     if ('repeated' in index) {
-      // rows handed in are not a table's: say which rows hold the key twice, and where to make it unique
+      // rows handed in are not a table's: say which rows hold the key twice, and the two plain ways out
       const holder = side.handed === true ? 'the rows handed to it hold' : `table "${side.table}" holds`;
-      const where = side.handed === true ? 'in the rows it is handed' : `on "${side.table}"`;
+      const remedy = side.handed === true ? `Make "${side.key}" unique in the rows handed in, or hand no rows so it reads table "${side.table}" itself.` : `Make "${side.key}" unique on "${side.table}", or run "${analysisId}" over "${landsOn.table}".`;
       return {
-        refusal: `${asked(analysisId, computedOver, landsOn.table)} — and ${holder} the key "${index.repeated}" (column "${side.key}") on ${String(index.count)} rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "${side.key}" unique ${where}, or run "${analysisId}" over "${landsOn.table}".`,
+        refusal: `${asked(analysisId, computedOver, landsOn.table)} — and ${holder} the key "${index.repeated}" (column "${side.key}") on ${String(index.count)} rows; a key that names two rows names neither, so nothing was written and nothing landed. ${remedy}`,
       };
     }
   }

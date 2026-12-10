@@ -296,7 +296,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
     const made = await s.declareAnalysis('ratio', { input: [...copies(FIELDS), { id: 'p1', area: 1, yield: 1 }], cause });
     expect(made.commit).toBeUndefined();
     expect(made.gap?.detail).toBe(
-      'analysis "ratio" was handed 4 rows for table "plots" and lands its columns on table "plots", so each value can be placed only on the row it was computed from, by that row\'s key — and the rows handed to it hold the key "p1" (column "id") on 2 rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "id" unique in the rows it is handed, or run "ratio" over "plots".',
+      'analysis "ratio" was handed 4 rows for table "plots" and lands its columns on table "plots", so each value can be placed only on the row it was computed from, by that row\'s key — and the rows handed to it hold the key "p1" (column "id") on 2 rows; a key that names two rows names neither, so nothing was written and nothing landed. Make "id" unique in the rows handed in, or hand no rows so it reads table "plots" itself.',
     );
   });
 
@@ -453,6 +453,19 @@ describe('a replay checks the record\'s placement, and says what it cannot match
       },
     ]);
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
+  });
+
+  it.each([
+    ['a log saved before records named the table', (v: Record<string, unknown>) => without(v, 'landsOn', 'missing', 'unplaced')],
+    ['counts that moved since the act', (v: Record<string, unknown>) => ({ ...v, missing: 1, unplaced: 2 })],
+  ] as const)('%s, whose write is refused, is a gap only — never on `rewritten`, since nothing landed', async (_, value) => {
+    const log = await logWith('fields', value);
+    // the replaying dashboard declares a source column called `ratio`: the write is refused by the landing door
+    const fresh = buildDashboard(defOf({ plots: PLOTS.map((r) => ({ ...r, ratio: 0 })) })).createSession();
+    const res = await fresh.replay(JSON.stringify(log));
+    expect(res).toMatchObject({ ok: true, filed: 1, placements: { rewritten: [] } });
+    expect(fresh.gaps()).toEqual([expect.objectContaining({ code: 'guard-failed', op: 'replay', target: 'ratio' })]);
+    expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 0], ['p2', 0], ['p3', 0]]);
   });
 
   it('a `landsOn` with no counts beside it has nothing to compare, and replays quietly', async () => {

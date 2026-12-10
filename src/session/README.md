@@ -2794,7 +2794,9 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missin
   named the table (no `landsOn`, run over another table), which wrote by
   position when it ran and is placed by key now, so its values may differ; and
   `counts-differ`, a record whose `missing` / `unplaced` are not what this
-  replay met.
+  replay met. An act is listed there only once its values HAVE landed; one whose
+  write the landing door refuses (a source column of that name, say) is a gap,
+  and only a gap.
 
 A table that is not a table here is not joined to: nothing can land there, and
 the landing door says so as it always did.

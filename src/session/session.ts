@@ -1376,11 +1376,12 @@ class InteractionSessionImpl implements InteractionSession {
             this.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`, analysisId);
             continue;
           }
-          // a placement the record did not say (a log written before the record said one), or one whose counts moved: the values
-          // DO land, so it is reported beside the answer (`ReplayResult.placements`) — never filed as a gap, which is a refusal
-          const differs = placing === undefined ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
+          const written = await this.writeColumns(analysisId, output, run.snapshot, rec.id, 'replay', undefined, false, placing);
+          slots = written.slots;
+          // a placement the record did not say (a log written before the record said one), or one whose counts moved, is reported
+          // beside the answer (`ReplayResult.placements`) only once its values HAVE landed — a refused write is a gap, and only a gap
+          const differs = placing === undefined || written.materialized.length === 0 ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
           if (differs !== undefined) rewritten.push(differs);
-          slots = (await this.writeColumns(analysisId, output, run.snapshot, rec.id, 'replay', undefined, false, placing)).slots;
         } else if (output.as === 'table' && act.aggregate !== undefined) {
           this.writeTable(analysisId, output, act.aggregate, act.table, rec.id, 'replay');
         } else if (output.as === 'table' && tableFilledBy(this.runtime.def, analysisId) !== undefined) {
