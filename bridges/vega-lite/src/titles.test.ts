@@ -19,7 +19,8 @@ import type { View } from 'vega';
 import { columnTitle } from 'vizfootprint/def';
 import type { RenderRow, RenderState, RendererCallbacks, TitledColumn } from '../../../ui/src/contract/types.js';
 import { vegaLiteRenderer } from './vegaLiteRenderer.js';
-import { titledChannels, titleOf, withTitleParams, TITLED_CHANNELS } from './titles.js';
+import { fieldNameOf, titlePlan, titleOf, withTitleParams, TITLED_CHANNELS } from './titles.js';
+import { validateVegaLiteSpec } from './specGate.js';
 
 beforeAll(() => {
   (HTMLCanvasElement.prototype as unknown as { getContext: () => null }).getContext = () => null;
@@ -75,7 +76,7 @@ describe('the bridge titles its axes and legend with the declared words', () => 
   it('with nothing declared, each title is the field name Vega-Lite prints for the untouched spec', async () => {
     const { el, mounted, view } = mount(SPEC);
     mounted.update(state());
-    expect(['x', 'y', 'color'].map((c) => view().signal(`vzf_title_${c}`))).toEqual(['mass', 'height', 'kind']);
+    expect([0, 1, 2].map((n) => view().signal(`vzf_title_${String(n)}`))).toEqual(['mass', 'height', 'kind']);
     expect(compiledTitles(SPEC)).toEqual(['mass', 'height', 'kind']);
     expect((await paintedTitles(view(), el)).sort()).toEqual(['height', 'kind', 'mass']);
     mounted.unmount();
@@ -89,7 +90,7 @@ describe('the bridge titles its axes and legend with the declared words', () => 
       { field: 'kind', label: 'Kind' },
     ];
     mounted.update(state(labels));
-    expect(['x', 'y', 'color'].map((c) => view().signal(`vzf_title_${c}`))).toEqual(['Mass (kg)', 'height (cm)', 'Kind']);
+    expect([0, 1, 2].map((n) => view().signal(`vzf_title_${String(n)}`))).toEqual(['Mass (kg)', 'height (cm)', 'Kind']);
     expect((await paintedTitles(view(), el)).sort()).toEqual(['Kind', 'Mass (kg)', 'height (cm)']);
     mounted.unmount();
   });
@@ -116,11 +117,11 @@ describe('the bridge titles its axes and legend with the declared words', () => 
   it('the title follows the labels from one update to the next, and returns to the field name when they go', () => {
     const { mounted, view } = mount(SPEC);
     mounted.update(state([{ field: 'mass', label: 'Mass' }]));
-    expect(view().signal('vzf_title_x')).toBe('Mass');
+    expect(view().signal('vzf_title_0')).toBe('Mass');
     mounted.update(state([{ field: 'mass', label: 'Weight', unit: 'g' }]));
-    expect(view().signal('vzf_title_x')).toBe('Weight (g)');
+    expect(view().signal('vzf_title_0')).toBe('Weight (g)');
     mounted.update(state());
-    expect(view().signal('vzf_title_x')).toBe('mass');
+    expect(view().signal('vzf_title_0')).toBe('mass');
     mounted.unmount();
   });
 
@@ -128,8 +129,8 @@ describe('the bridge titles its axes and legend with the declared words', () => 
     const { mounted, view } = mount(SPEC);
     const column = { field: 'mass', label: 'الوزن', unit: 'kg' };
     mounted.update(state([column]));
-    expect(view().signal('vzf_title_x')).toBe(columnTitle(column));
-    expect(view().signal('vzf_title_x')).toBe('⁨الوزن⁩ (kg)');
+    expect(view().signal('vzf_title_0')).toBe(columnTitle(column));
+    expect(view().signal('vzf_title_0')).toBe('⁨الوزن⁩ (kg)');
     mounted.unmount();
   });
 
@@ -144,53 +145,156 @@ describe('the bridge titles its axes and legend with the declared words', () => 
     } as unknown as TopLevelSpec;
     const { mounted, view } = mount(own);
     mounted.update(state([{ field: 'mass', label: 'Mass' }, { field: 'height', label: 'Height' }, { field: 'kind', label: 'Kind' }]));
-    for (const c of ['x', 'y', 'color']) expect(() => view().signal(`vzf_title_${c}`)).toThrow();
+    for (const n of [0, 1, 2]) expect(() => view().signal(`vzf_title_${String(n)}`)).toThrow();
     mounted.unmount();
   });
 });
 
+/** A mounted spec's painted guide titles, sorted, under `fieldLabels`. */
+async function titlesPainted(spec: TopLevelSpec, fieldLabels?: readonly TitledColumn[]): Promise<string[]> {
+  const { el, mounted, view } = mount(spec);
+  mounted.update(state(fieldLabels));
+  const titles = (await paintedTitles(view(), el)).sort();
+  mounted.unmount();
+  return titles;
+}
+
+/** What Vega-Lite paints for the spec AS GIVEN, through the same mount path but with no bridge titles: the oracle for "no label → exactly as before". */
+function untitledTitles(spec: TopLevelSpec): unknown[] {
+  return compiledTitles(spec).map((t) => (typeof t === 'string' ? t : JSON.stringify(t))).sort();
+}
+
+describe('fix round 1 — one title per field, a ranged axis, an escaped dot, a reserved name', () => {
+  const MERGED = {
+    mark: 'point',
+    params: [{ name: 'vzfBrush', select: { type: 'interval', encodings: ['x'] } }],
+    encoding: {
+      x: { field: 'mass', type: 'quantitative' },
+      y: { field: 'height', type: 'quantitative' },
+      color: { field: 'kind', type: 'nominal' },
+      shape: { field: 'kind', type: 'nominal' },
+    },
+  } as unknown as TopLevelSpec;
+
+  it('color and shape on one field paint ONE legend titled with the field, as Vega-Lite does — never "[object Object], [object Object]"', async () => {
+    expect(untitledTitles(MERGED)).toEqual(['height', 'kind', 'mass']);
+    expect(await titlesPainted(MERGED)).toEqual(['height', 'kind', 'mass']);
+    expect(await titlesPainted(MERGED, [])).toEqual(['height', 'kind', 'mass']);
+  });
+
+  it('…and with a label declared for that field, the one legend says it', async () => {
+    expect(await titlesPainted(MERGED, [{ field: 'kind', label: 'Kind' }])).toEqual(['Kind', 'height', 'mass']);
+  });
+
+  const RANGED = {
+    mark: 'bar',
+    params: [{ name: 'vzfBrush', select: { type: 'interval', encodings: ['x'] } }],
+    encoding: {
+      x: { field: 'mass', type: 'quantitative' },
+      x2: { field: 'end' },
+      y: { field: 'low', type: 'quantitative' },
+      y2: { field: 'high' },
+    },
+  } as unknown as TopLevelSpec;
+
+  it('a ranged axis with no labels is titled exactly as Vega-Lite titles it: both fields, joined', async () => {
+    expect(untitledTitles(RANGED)).toEqual(['low, high', 'mass, end']);
+    expect(await titlesPainted(RANGED)).toEqual(['low, high', 'mass, end']);
+  });
+
+  it('a ranged axis with labels names each field by its own declared words', async () => {
+    expect(await titlesPainted(RANGED, [{ field: 'mass', label: 'Mass', unit: 'kg' }, { field: 'high', label: 'High' }])).toEqual(['Mass (kg), end', 'low, High']);
+  });
+
+  it('a spec field with an escaped dot finds the column it names, and with no label keeps Vega-Lite\'s title', async () => {
+    const dotted = {
+      mark: 'circle',
+      params: [{ name: 'vzfBrush', select: { type: 'interval', encodings: ['x'] } }],
+      encoding: { x: { field: 'a\\.b', type: 'quantitative' }, y: { field: 'height', type: 'quantitative' } },
+    } as unknown as TopLevelSpec;
+    expect(untitledTitles(dotted)).toEqual(['a\\.b', 'height']);
+    expect(await titlesPainted(dotted)).toEqual(['a\\.b', 'height']);
+    expect(await titlesPainted(dotted, [{ field: 'a.b', label: 'Ratio' }])).toEqual(['Ratio', 'height']);
+  });
+
+  it('a spec param named with the title prefix is refused in words at the gate, not by vega at mount', () => {
+    const clash = { ...SPEC, params: [...(SPEC as unknown as { params: unknown[] }).params, { name: 'vzf_title_x', value: 1 }] } as unknown as TopLevelSpec;
+    const result = validateVegaLiteSpec(clash);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues.map((i) => i.detail)).toEqual([
+        'the param "vzf_title_x" begins with "vzf_title_", which the bridge keeps for its axis and legend titles — rename the param',
+      ]);
+    }
+    expect(() => vegaLiteRenderer(clash)).toThrow(/vzf_title_x/);
+  });
+});
+
 describe('titles.ts — the pieces', () => {
+  const guide = (channel: string, fields: string[], signal: string) => ({ channel, guide: channel === 'x' || channel === 'y' ? 'axis' : 'legend', fields, signal });
   it.each([
-    ['no encoding', undefined, []],
-    ['an encoding that is not a record', [], []],
-    ['a channel with no field', { x: { value: 3 } }, []],
-    ['a field that is not a string', { x: { field: { repeat: 'row' } } }, []],
-    ['a channel that draws no guide', { tooltip: { field: 'mass' }, detail: { field: 'kind' } }, []],
-    ['own title on the definition', { x: { field: 'mass', title: 'M' } }, []],
-    ['own axis title', { x: { field: 'mass', axis: { title: 'M' } } }, []],
-    ['own legend title, null', { color: { field: 'kind', legend: { title: null } } }, []],
-    ['no axis drawn (axis: null)', { y: { field: 'height', axis: null } }, []],
-    ['no legend drawn (legend: null)', { color: { field: 'kind', legend: null } }, []],
-    ['an axis object without a title', { x: { field: 'mass', axis: { grid: false } } }, [{ channel: 'x', guide: 'axis', field: 'mass', param: 'vzf_title_x' }]],
-    ['a legend channel', { shape: { field: 'kind' } }, [{ channel: 'shape', guide: 'legend', field: 'kind', param: 'vzf_title_shape' }]],
-  ])('titledChannels: %s', (_name, encoding, titled) => {
-    expect(titledChannels(encoding)).toEqual(titled);
+    ['no encoding', {}, [], []],
+    ['an encoding that is not a record', { encoding: [] }, [], []],
+    ['a channel with no field', { encoding: { x: { value: 3 } } }, [], []],
+    ['a field that is not a string', { encoding: { x: { field: { repeat: 'row' } } } }, [], []],
+    ['a channel that draws no guide', { encoding: { tooltip: { field: 'mass' }, detail: { field: 'kind' } } }, [], []],
+    ['own title on the definition', { encoding: { x: { field: 'mass', title: 'M' } } }, [], []],
+    ['own axis title', { encoding: { x: { field: 'mass', axis: { title: 'M' } } } }, [], []],
+    ['own legend title, null', { encoding: { color: { field: 'kind', legend: { title: null } } } }, [], []],
+    ['no axis drawn (axis: null)', { encoding: { y: { field: 'height', axis: null } } }, [], []],
+    ['no legend drawn (legend: null)', { encoding: { color: { field: 'kind', legend: null } } }, [], []],
+    ['an axis object without a title', { encoding: { x: { field: 'mass', axis: { grid: false } } } }, [guide('x', ['mass'], 'vzf_title_0')], [{ field: 'mass', param: 'vzf_title_0' }]],
+    ['two channels on one field share one param', { encoding: { color: { field: 'kind' }, shape: { field: 'kind' } } }, [guide('color', ['kind'], 'vzf_title_0'), guide('shape', ['kind'], 'vzf_title_0')], [{ field: 'kind', param: 'vzf_title_0' }]],
+    ['a ranged bar: both fields', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
+    ['a ranged bar as a mark object', { mark: { type: 'rule' }, encoding: { y: { field: 'a' }, y2: { field: 'b' } } }, [guide('y', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
+    ['a ranged bar on one field: the field once', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'a' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['the second channel titled by the spec: the axis is the spec\'s', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b', title: 'B' } } }, [], []],
+    ['a point drops x2 (Vega-Lite does)', { mark: 'point', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['a point keeps x2 over a binned x', { mark: 'point', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
+    ['…or a bin object that says binned', { mark: 'tick', encoding: { x: { field: 'a', bin: { binned: true } }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
+    ['a text mark drops x2', { mark: 'text', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['no mark named: x2 dropped', { mark: { filled: true }, encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['an x2 with no field', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { datum: 3 } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+  ])('titlePlan: %s', (_name, spec, guides, params) => {
+    expect(titlePlan(spec)).toEqual({ guides, params });
   });
 
   it('titles every guide channel, in the table\'s order', () => {
     const encoding = Object.fromEntries([...TITLED_CHANNELS].reverse().map((c) => [c, { field: `f_${c}` }]));
-    expect(titledChannels(encoding).map((t) => t.channel)).toEqual([...TITLED_CHANNELS]);
+    expect(titlePlan({ encoding }).guides.map((t) => t.channel)).toEqual([...TITLED_CHANNELS]);
   });
 
   it.each([
-    ['no labels', undefined, 'mass'],
-    ['a label for another field', [{ field: 'height', label: 'Height' }], 'mass'],
-    ['a label and a unit', [{ field: 'mass', label: 'Mass', unit: 'kg' }], 'Mass (kg)'],
-    ['a label nobody can see', [{ field: 'mass', label: '​' }], 'mass'],
-  ])('titleOf: %s', (_name, labels, title) => {
-    expect(titleOf('mass', labels as readonly TitledColumn[] | undefined)).toBe(title);
+    ['plain', 'mass', 'mass'],
+    ['an escaped dot is a literal dot', 'a\\.b', 'a.b'],
+    ['escaped brackets', 'a\\[0\\]', 'a[0]'],
+    ['an escaped backslash', 'a\\\\b', 'a\\b'],
+    ['an unescaped dot reaches into a value: no column', 'a.b', undefined],
+    ['an index reaches into a value: no column', 'a[0]', undefined],
+    ['a path that does not parse: no column', 'a[', undefined],
+  ])('fieldNameOf: %s', (_name, field, name) => {
+    expect(fieldNameOf(field)).toBe(name);
+  });
+
+  it.each([
+    ['no labels', 'mass', undefined, 'mass'],
+    ['a label for another field', 'mass', [{ field: 'height', label: 'Height' }], 'mass'],
+    ['a label and a unit', 'mass', [{ field: 'mass', label: 'Mass', unit: 'kg' }], 'Mass (kg)'],
+    ['a label nobody can see: the field string, as Vega-Lite prints it', 'a\\.b', [{ field: 'a.b', label: '\u200b' }], 'a\\.b'],
+    ['an escaped dot finds its column', 'a\\.b', [{ field: 'a.b', unit: '%' }], 'a.b (%)'],
+    ['a nested path names no column', 'a.b', [{ field: 'a.b', label: 'Ratio' }], 'a.b'],
+  ])('titleOf: %s', (_name, field, labels, title) => {
+    expect(titleOf(field, labels as readonly TitledColumn[] | undefined)).toBe(title);
   });
 
   it('withTitleParams leaves a spec with nothing to title as it was, and adds params beside the spec\'s own', () => {
     const plain = { mark: 'circle', encoding: { x: { value: 1 } } };
-    expect(withTitleParams(plain, [])).toEqual(plain);
-    const noParams = withTitleParams({ mark: 'circle', encoding: { x: { field: 'mass' } } }, [{ channel: 'x', guide: 'axis', field: 'mass', param: 'vzf_title_x' }]);
-    expect(noParams).toEqual({ mark: 'circle', encoding: { x: { field: 'mass', axis: { title: { signal: 'vzf_title_x' } } } }, params: [{ name: 'vzf_title_x', value: 'mass' }] });
-    const withOwn = withTitleParams(
-      { params: [{ name: 'p' }], encoding: { color: { field: 'kind', legend: { orient: 'top' } } } },
-      [{ channel: 'color', guide: 'legend', field: 'kind', param: 'vzf_title_color' }],
-    );
-    expect(withOwn['encoding']).toEqual({ color: { field: 'kind', legend: { orient: 'top', title: { signal: 'vzf_title_color' } } } });
-    expect(withOwn['params']).toEqual([{ name: 'p' }, { name: 'vzf_title_color', value: 'kind' }]);
+    expect(withTitleParams(plain, titlePlan(plain))).toEqual(plain);
+    const one = { mark: 'circle', encoding: { x: { field: 'mass' } } };
+    expect(withTitleParams(one, titlePlan(one))).toEqual({ mark: 'circle', encoding: { x: { field: 'mass', axis: { title: { signal: 'vzf_title_0' } } } }, params: [{ name: 'vzf_title_0', value: 'mass' }] });
+    const own = { params: [{ name: 'p' }], encoding: { color: { field: 'kind', legend: { orient: 'top' } } } };
+    const withOwn = withTitleParams(own, titlePlan(own));
+    expect(withOwn['encoding']).toEqual({ color: { field: 'kind', legend: { orient: 'top', title: { signal: 'vzf_title_0' } } } });
+    expect(withOwn['params']).toEqual([{ name: 'p' }, { name: 'vzf_title_0', value: 'kind' }]);
   });
 });

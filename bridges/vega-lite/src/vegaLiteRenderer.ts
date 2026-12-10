@@ -39,8 +39,8 @@
  *   - TITLES: the axes and legends print what a person declared for a field
  *     (`state.fieldLabels`, protocol 2.3 — optional, so the hello still says
  *     the 2.0 it was written against) through the library's one title rule,
- *     `columnTitle`, set on title params at each `update()` (titles.ts). With
- *     nothing declared a title is the field's name, as Vega-Lite prints it.
+ *     `columnTitle`, set on one title param per field at each `update()`
+ *     (titles.ts). With nothing declared a title is what Vega-Lite prints.
  */
 
 import { compile } from 'vega-lite';
@@ -51,7 +51,7 @@ import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type Ga
 import { deriveCapabilities } from './capabilities.js';
 import { createGestureCompletion, type GestureCompletion } from './completion.js';
 import { intervalRawValue, navigateViewState, pointRawValue, type DateFormat } from './emission.js';
-import { titledChannels, titleOf, withTitleParams, type TitledChannel } from './titles.js';
+import { titlePlan, titleOf, withTitleParams, type TitlePlan } from './titles.js';
 
 /**
  * The renderer-contract version this bridge was WRITTEN AGAINST (its hello).
@@ -101,8 +101,8 @@ export function foldKeep(selection: RenderSelection): (row: RenderRow) => boolea
 }
 
 /** The embeddable spec: host-named data, transparent background, the injected keep-opacity encode, the titles read off their params (titles.ts). */
-function embeddableSpec(gated: GatedSpec, titled: readonly TitledChannel[]): TopLevelSpec {
-  const src = withTitleParams(gated.spec as unknown as Record<string, unknown>, titled);
+function embeddableSpec(gated: GatedSpec, titles: TitlePlan): TopLevelSpec {
+  const src = withTitleParams(gated.spec as unknown as Record<string, unknown>, titles);
   return {
     ...src,
     data: { name: VEGA_LITE_DATA_NAME },
@@ -168,8 +168,8 @@ export function vegaLiteRenderer(spec: TopLevelSpec, options: VegaLiteRendererOp
   if (gated.internalTransforms.length > 0) return transformsDeclaringRenderer(gated);
 
   const capabilities = deriveCapabilities(gated);
-  const titled = titledChannels((gated.spec as unknown as Record<string, unknown>)['encoding']);
-  const compiled = compile(embeddableSpec(gated, titled)).spec as Spec; // compiled ONCE; parsed fresh per mount
+  const titles = titlePlan(gated.spec as unknown as Record<string, unknown>);
+  const compiled = compile(embeddableSpec(gated, titles)).spec as Spec; // compiled ONCE; parsed fresh per mount
   const debounceMs = options.debounceMs ?? 250;
   const dateFormat: DateFormat = options.dateFormat ?? 'date';
 
@@ -300,7 +300,7 @@ export function vegaLiteRenderer(spec: TopLevelSpec, options: VegaLiteRendererOp
             }
             // the declared label and unit, through the library's one title rule (titles.ts); a value
             // equal to the signal's own changes nothing in vega's dataflow
-            for (const t of titled) view.signal(t.param, titleOf(t.field, state.fieldLabels));
+            for (const p of titles.params) view.signal(p.param, titleOf(p.field, state.fieldLabels));
             view.run(); // dataflow evaluates synchronously; the svg paint settles on microtasks
           } finally {
             applying = false;

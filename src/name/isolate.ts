@@ -4,7 +4,8 @@
  * unit, `../encoding/columnTitle.ts`).
  *
  * A right-to-left word or a hidden direction control (U+202E, U+2067 …) in a
- * label can turn the text after it round: `Mass‮ (kg)` reads `Mass (gk)`.
+ * label can turn the text after it round: `Mass`, then a RIGHT-TO-LEFT OVERRIDE, then
+ * ` (kg)` can print the unit reversed.
  * Unicode's bidirectional algorithm (UAX #9) recommends wrapping
  * text of unknown direction that is inserted into other text in an ISOLATE:
  * FIRST STRONG ISOLATE (U+2068) before it and POP DIRECTIONAL ISOLATE (U+2069)
@@ -25,10 +26,10 @@
  * as nothing, and a screen reader does not speak them.
  */
 
-const FSI = '⁨';
-const PDI = '⁩';
+const FSI = '\u2068';
+const PDI = '\u2069';
 /** The three isolate initiators: LEFT-TO-RIGHT, RIGHT-TO-LEFT and FIRST STRONG ISOLATE. */
-const OPENS = new Set(['⁦', '⁧', FSI]);
+const OPENS = new Set(['\u2066', '\u2067', FSI]);
 
 /**
  * What can turn text round: a direction control (`Bidi_Control`: the marks
@@ -40,7 +41,7 @@ const OPENS = new Set(['⁦', '⁧', FSI]);
  * also holds a few marks and unassigned points: they are isolated too, which
  * costs two invisible characters and never a wrong order.
  */
-const TURNS = /[\p{Bidi_Control}֐-ࣿיִ-﷿ﹰ-﻿\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+const TURNS = /[\p{Bidi_Control}\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /** The words between FSI and PDI: a PDI that closes nothing of theirs dropped, an isolate they leave open closed. */
 function balanced(words: string): string {
