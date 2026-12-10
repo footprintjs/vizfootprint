@@ -55,7 +55,8 @@ import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
 import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort } from '../contract/locate.js';
-import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
+import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, noBucketsCoveredNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
+import { announce } from '../primitives/announce.js';
 import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
@@ -325,10 +326,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
       // a thumb rests on a bucket edge and says that edge; between edges (never reached by a key), the value there
       valueAt: (px: number) => {
         const at = stops.findIndex((stop) => Math.abs(stop - px) < 1e-6);
-        if (at >= 0) return { now: edgePos(bucketEdges[at]!)!, text: edgeWords(bucketEdges[at]!) };
+        // at an edge, the edge as its bin holds it: a key lands the record's own type
+        if (at >= 0) return { now: edgePos(bucketEdges[at]!)!, text: edgeWords(bucketEdges[at]!), bound: bucketEdges[at]! };
         // past the plot (an end of a range in force past the drawn axis), the scale's own inverse, never the axis's end
         const now = valueAtThumb(x, px);
-        return { now, text: dated ? dateOfEpoch(now) : String(now) };
+        return { now, text: dated ? dateOfEpoch(now) : String(now), ...(dated ? { bound: dateOfEpoch(Math.round(now)) } : {}) };
       },
       // a bound is said only once the chart's own reading (`inForceOn` above) placed it: an edge position exists
       say: (bound: unknown) => ({ now: edgePos(bound as number | string)!, text: edgeWords(bound as number | string) }),
@@ -340,11 +342,20 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     width,
     field,
     snap: (loPx, hiPx) => {
-      const lo = x.invert(loPx);
-      const hi = x.invert(hiPx);
+      // an end on a bucket edge (where every key rests) is that edge exactly, decided from the edges, never
+      // from a pixel read back through the scale, whose last digit can put the end inside the next bucket
+      const valueAt = (px: number): number => {
+        const at = stops.findIndex((stop) => Math.abs(stop - px) < 1e-6);
+        return at >= 0 ? edgePos(bucketEdges[at]!)! : x.invert(px);
+      };
+      const lo = valueAt(loPx);
+      const hi = valueAt(hiPx);
       const covered = spans.flatMap((g, i) => (g.p1 > lo && g.p0 < hi ? [i] : []));
-      // a drag over no bucket has nothing to snap to — never fabricate
-      if (covered.length === 0) return null;
+      // a range over no bucket has nothing to snap to — never fabricate; the reader is told, as the line tells it
+      if (covered.length === 0) {
+        announce(noBucketsCoveredNote());
+        return null;
+      }
       // one interval spanning the covered buckets, snapped to their edges by the bin rule
       return pressedRange(spans, covered[0]!, covered[covered.length - 1]!) as unknown as [number, number];
     },
@@ -407,7 +418,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}

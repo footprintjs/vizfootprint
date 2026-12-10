@@ -7,13 +7,19 @@
  *
  * Kind | Empty how | Host span | Ticks | Says
  * scatter | no rows / every row filtered / every cell not a number / a logarithm places none | none | none | why, in its name and in the plot
+ * scatter | cells missing, or not numbers (counted apart; on a logarithm too) | none | none | why
  * scatter | no rows | x 0–10, y 0–5 | the host's round values | why
+ * scatter | no rows | x 5–5 (a point), or a logarithm's 0–100 | not that axis | why
  * scatter | a window recorded, no rows | window x 0–10 | x only, over the window | why
  * line | no rows / filtered / no date it can read / no number | none | none | why
  * line | no rows | y 0–5 | the value axis's round values (a run's x ticks are its points) | why
  * histogram | no rows / filtered / a logarithm places no bin | none, or x 0–100 | none (its ticks are bin edges) | why
  * bar (count axis drawn) | no rows / filtered / no value | none | none | why
+ * bar (count axis drawn) | counts missing, NaN or infinite (counted apart) | none | none | why
+ * bar (count axis drawn) | no rows | ceiling 0–0 | none | why
  * bar (count axis drawn) | no rows | ceiling 0–20 | the host's round values | why
+ * every empty case | — | — | — | the name is " — " and the very words in the plot; no mark at a NaN position
+ * a bar, scatter, line beside drawn marks | a count / coordinate / mean not a number | — | — | that mark not drawn, counted apart
  * Every one keeps its frame (an axis line) and its axis titles.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -54,10 +60,42 @@ const CASES: readonly Case[] = [
     titles: ['x', 'y'],
   },
   {
+    name: 'a scatter whose cells are missing or not numbers, counted apart',
+    draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 2, y: undefined as unknown as number }, { id: 'c', x: Number.NaN, y: 1 }]} />,
+    ticks: [],
+    says: 'scatter of y against x — nothing is drawn: 2 points are not drawn: they have no value to draw; 1 row draws nothing: 1 holds a value that cannot be placed as a number',
+    shows: 'nothing is drawn: 2 points are not drawn: they have no value to draw; 1 row draws nothing: 1 holds a value that cannot be placed as a number',
+    titles: ['x', 'y'],
+  },
+  {
+    name: 'a scatter on a logarithm whose cells are missing: no value, never "zero or a negative number"',
+    draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 0, y: 1 }]} domain={{ transform: { x: 'log' } }} />,
+    ticks: [],
+    says: 'scatter of y against x — nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 point is not drawn: it has no value to draw',
+    shows: 'nothing is drawn: 1 value is not drawn: a logarithmic axis has no place for zero or a negative number; 1 point is not drawn: it has no value to draw',
+    titles: ['x', 'y'],
+  },
+  {
+    name: 'a scatter with no rows on a zero-width host domain (a point, not a span)',
+    draw: () => <VizScatter data={[]} domain={{ x: [5, 5], y: [0, 5] }} />,
+    ticks: ['0', '1', '2', '3', '4', '5'],
+    says: 'scatter of y against x — nothing is drawn: no rows',
+    shows: 'nothing is drawn: no rows',
+    titles: ['x', 'y'],
+  },
+  {
+    name: 'a scatter with no rows on a logarithm whose host domain starts at zero',
+    draw: () => <VizScatter data={[]} domain={{ x: [0, 100], y: [1, 100], transform: { x: 'log', y: 'log' } }} />,
+    ticks: ['1', '10', '100'],
+    says: 'scatter of y against x — nothing is drawn: no rows',
+    shows: 'nothing is drawn: no rows',
+    titles: ['x', 'y'],
+  },
+  {
     name: 'a scatter a logarithm places nothing of',
     draw: () => <VizScatter data={[{ id: 'a', x: 0, y: 1 }, { id: 'b', x: -1, y: 2 }]} domain={{ transform: { x: 'log' } }} />,
     ticks: [],
-    says: 'scatter of y against x — nothing is drawn — 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
+    says: 'scatter of y against x — nothing is drawn: 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
     shows: LOG,
     titles: ['x', 'y'],
   },
@@ -76,7 +114,7 @@ const CASES: readonly Case[] = [
     name: 'a line with no date it can read',
     draw: () => <VizLine data={[{ date: 'Jan 5 2020', value: 1 }]} />,
     ticks: [],
-    says: 'value over date — nothing is drawn — 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)',
+    says: 'value over date — nothing is drawn: 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)',
     shows: 'nothing is drawn: 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)',
     titles: ['date', 'value'],
   },
@@ -95,7 +133,7 @@ const CASES: readonly Case[] = [
     name: 'a histogram a logarithm places no bin of',
     draw: () => <VizHistogram data={[{ x0: -10, x1: 0, count: 2 }, { x0: 0, x1: 10, count: 1 }]} field="price" domain={{ transform: { x: 'log' } }} />,
     ticks: [],
-    says: 'histogram of price — nothing is drawn — 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
+    says: 'histogram of price — nothing is drawn: 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
     shows: LOG,
     titles: ['price'],
   },
@@ -110,6 +148,15 @@ const CASES: readonly Case[] = [
     shows: 'nothing is drawn: 3 rows draw nothing: 3 have no value to draw',
     titles: ['category'],
   },
+  {
+    name: 'a bar chart whose counts are missing or not numbers, counted apart',
+    draw: () => <VizBar data={[{ category: 'a', count: null as unknown as number }, { category: 'b', count: Number.NaN }, { category: 'c', count: Number.POSITIVE_INFINITY }]} axes="y" />,
+    ticks: [],
+    says: 'count by category — nothing is drawn: 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number',
+    shows: 'nothing is drawn: 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number',
+    titles: [],
+  },
+  { name: 'a bar chart with no rows on a zero-width host ceiling', draw: () => <VizBar data={[]} axes="y" domain={{ y: [0, 0] }} />, ticks: [], says: 'count by category — nothing is drawn: no rows', shows: 'nothing is drawn: no rows', titles: [] },
   { name: 'a bar chart with no rows under the host’s ceiling', draw: () => <VizBar data={[]} axes="y" domain={{ y: [0, 20] }} />, ticks: ['0', '5', '10', '15', '20'], says: 'count by category — nothing is drawn: no rows', shows: 'nothing is drawn: no rows', titles: [] },
 ];
 
@@ -123,6 +170,11 @@ describe.each(CASES)('$name', ({ draw, ticks, says, shows, titles }) => {
     expect(svg.getAttribute('aria-label')).toBe(says);
     const note = svg.querySelector('text.vzf-empty-note')!;
     expect(note.querySelector('title')!.textContent).toBe(shows);
+    // one sentence: the name says the very words drawn in the plot, after its " — "
+    expect(says).toContain(` — ${shows}`);
+    // and no mark stands at a position that is not a number
+    expect([...svg.querySelectorAll('circle, rect, path, text')].filter((el) => [...el.attributes].some((a) => a.value.includes('NaN')))).toEqual([]);
+    expect(svg.querySelectorAll('circle.vzf-dot, circle.vzf-line-dot, path.vzf-line-path, rect.vzf-barrect, text.vzf-barval')).toHaveLength(0);
     expect(note.getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -138,6 +190,35 @@ describe('a chart that draws a mark says nothing of the kind, and ticks its own 
     expect(container.querySelector('.vzf-empty-note')).toBeNull();
     expect(container.querySelector('svg')!.getAttribute('aria-label')).not.toContain('nothing is drawn');
     expect(container.querySelectorAll('text.vzf-tick').length).toBeGreaterThan(0);
+  });
+});
+
+describe('a mark at a position that is not a number is never drawn, and is counted in the doors’ words, beside marks that are', () => {
+  const nan = (svg: Element): Element[] => [...svg.querySelectorAll('*')].filter((el) => [...el.attributes].some((a) => a.value.includes('NaN')));
+  it('a bar: only a finite count draws a bar and a value label; a missing one and one that is not a number are counted apart', () => {
+    const { container } = render(<VizBar data={[{ category: 'a', count: null as unknown as number }, { category: 'b', count: Number.NaN }, { category: 'c', count: 3 }]} />);
+    const svg = container.querySelector('svg')!;
+    expect(svg.querySelectorAll('rect.vzf-barrect')).toHaveLength(1);
+    expect([...svg.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['3']);
+    expect(nan(svg)).toEqual([]);
+    expect(svg.getAttribute('aria-label')).toBe('count by category — 2 rows draw nothing: 1 has no value to draw, 1 holds a value that cannot be placed as a number');
+    // the two bands stay, as a band with no bar does
+    expect([...svg.querySelectorAll('.vzf-tick')].map((t) => t.textContent).filter((t) => /^[abc]$/.test(t!))).toEqual(['a', 'b', 'c']);
+  });
+  it('a scatter: no circle at a position that is not a number; the missing and the unplaceable said apart', () => {
+    const { container } = render(<VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: Number.NaN, y: 2 }, { id: 'c', x: 3, y: 4 }, { id: 'd', x: 5, y: 6 }]} />);
+    const svg = container.querySelector('svg')!;
+    expect(svg.querySelectorAll('circle.vzf-dot')).toHaveLength(2);
+    expect(nan(svg)).toEqual([]);
+    expect(svg.getAttribute('aria-label')).toBe('scatter of y against x — 1 point is not drawn: it has no value to draw — 1 row draws nothing: 1 holds a value that cannot be placed as a number');
+  });
+  it('a line: a mean that is not a number breaks the path and has no dot (d3’s `line.defined`)', () => {
+    const { container } = render(<VizLine data={[{ at: 1, value: 3 }, { at: 2, value: Number.NaN }, { at: 3, value: 4 }, { at: 4, value: 5 }]} dots="all" />);
+    const svg = container.querySelector('svg')!;
+    expect(nan(svg)).toEqual([]);
+    expect(svg.querySelectorAll('circle.vzf-line-dot')).toHaveLength(3);
+    const d = [...svg.querySelectorAll('path.vzf-line-path')].map((p) => p.getAttribute('d')!).join(' ');
+    expect(d.match(/M/g)).toHaveLength(2);
   });
 });
 

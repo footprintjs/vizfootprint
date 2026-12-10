@@ -961,12 +961,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // Only where a gesture can land an act (`onEmit`). A thumb says what the ticks say: a number as written
   // (the run's ticks are its own values), a date by `formatDate`, a slot by its name. A bound is said only once
   // the chart's own reading (`inForceOn` above) placed it, so it is a finite number or a date string here.
+  // A date thumb's bound is the data's own date as written (`bound`), so a key lands the record's type, never an epoch.
   const across = { label: xLabel, crossStart: top, crossSpan: height - top - pad.b };
   const keyAxis: BrushKeyOptions = band !== undefined
     ? { ...across, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; } }
     : kind === 'numbers'
       ? { ...across, valueAt: valueOnScale(x, xKind), say: (b) => ({ now: b as number, text: String(b) }) }
-      : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '' } : { now: near.at, text: formatDate(near.key) }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
+      : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '', bound: dateOfEpoch(Math.round(x.invert(px))) } : { now: near.at, text: formatDate(near.key), bound: near.key }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
   const { svgRef, brush, handlers, edges: brushEdges, drop: dropBrush } = useHorizontalBrush({
     held: inForce.held?.x ?? null,
     ...(onEmit === undefined ? {} : { keys: keyAxis }),
@@ -1042,7 +1043,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const lineYTicks = (sy: typeof y): readonly RoundTick[] =>
     yKind === 'log' ? ticksThatFit(logTicks(sy.domain[0], sy.domain[1], 4).map((value) => ({ value, label: logTickLabel(value) })), sy, 'height') : roundTicksThatFit(vlo, vhi, 4, sy, 'height');
   // WITH NO POINT PAINTED the value axis is ticked only over a span the host gave (`ticksOn`)
-  const tickY = ticksOn(painted, props.domain?.y);
+  const tickY = ticksOn(painted, props.domain?.y, yKind);
   const yTicks = tickY ? lineYTicks(y) : [];
 
   // ZERO IS A PLACE ON THE AXIS (law 12), and on a line it is a place on the VALUE axis only: a difference,
@@ -1153,11 +1154,23 @@ export function VizLine(props: VizLineProps): JSX.Element {
       const pieces = pathPieces(starts, count, slice.from - base, slice.to - base);
       let spelled = geometry.get(slice.from);
       if (spelled === undefined) {
-        spelled = pieces.map((piece) => s.points.slice(piece.from, piece.to).map((p, i) => `${i === 0 ? 'M' : 'L'}${place.x(p.at)},${place.y(p.mean)}`).join(' '));
+        // a point with no place (a mean or a position that is not a finite number) breaks the path, d3's `line.defined`
+        spelled = pieces.map((piece) => {
+          let open = false;
+          return s.points.slice(piece.from, piece.to).flatMap((p) => {
+            if (!(Number.isFinite(p.at) && Number.isFinite(p.mean))) {
+              open = false;
+              return [];
+            }
+            const step = `${open ? 'L' : 'M'}${place.x(p.at)},${place.y(p.mean)}`;
+            open = true;
+            return [step];
+          }).join(' ');
+        });
         geometry.set(slice.from, spelled);
       }
       const lineSaid = hoverWords(line);
-      return pieces.map((piece, at) => (
+      return pieces.flatMap((piece, at) => spelled[at] === '' ? [] : [(
         <path
           key={`seg${s.points[piece.from]!.key}`}
           className={`vzf-line-path${hoverClass(line)}`}
@@ -1166,11 +1179,12 @@ export function VizLine(props: VizLineProps): JSX.Element {
           d={spelled[at]}
           stroke={stroke}
         >{lineSaid === undefined ? null : <title>{`${s.name ?? yLabel} · ${lineSaid}`}</title>}</path>
-      ));
+      )]);
     };
     const dot: MarkBuilder = (mark, look) => {
       const p = s.points[mark - base]!;
-      if (!marked(p)) return null;
+      // a point with no place is not drawn: a dot at a NaN position would be a mark the name says is not there
+      if (!marked(p) || !(Number.isFinite(p.at) && Number.isFinite(p.mean))) return null;
       const hovered = look.hover ?? markHover(undefined, p.ids, p.n);
       const said = hoverWords(hovered);
       return (
@@ -1259,7 +1273,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     yAxis: props.axisSide ?? 'left',
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
     ...(band !== undefined ? { x: { type: 'band' as const, categories: band, from: left, to: right, field: dateField } }
-      : !ticksOn(painted, windowX ?? props.domain?.x) ? {}
+      : !ticksOn(painted, windowX ?? props.domain?.x, xKind) ? {}
       : kind === 'numbers' ? { x: { type: 'number' as const, scale: x, kind: xKind, field: dateField } }
       : { x: { type: 'number' as const, scale: x, read: dateValue, field: dateField } }),
     ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: valueField } } : {}),
@@ -1312,7 +1326,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? '') + excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced)) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

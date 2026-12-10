@@ -30,8 +30,9 @@
  *   as ONE act through the chart's own completion (the one a release runs), and an end the person did not
  *   move keeps the bound the record holds, exactly. A preview equal to the range in force lands nothing,
  *   so does a preview just started where no end has been moved (Enter, Enter shapes no range, on one axis or
- *   a box), and so does a range of no width (a drag that short is a tap, which clears; a key never clears). Escape,
- *   or leaving the brush, puts the range in force back.
+ *   a box), and so does a range of no width (a drag that short is a tap, which clears; a key never clears). A
+ *   range the completion makes nothing of (one that covers no value or no bucket) lands nothing and the preview
+ *   stays; the chart says why in the live region. Escape, or leaving the brush, puts the range in force back.
  * - The instructions are hidden text the thumbs point at (`aria-describedby`); its id is React's `useId`,
  *   so it is unique among everything one copy of React draws on a page (two charts over one field, or two
  *   layers of one frame, never share it). Two copies of React on one page each count from the start and can
@@ -55,6 +56,12 @@ const saidAs = (said: Said, words: (text: string) => string): Said => ({ now: sa
 export interface Said {
   readonly now: number;
   readonly text: string;
+  /**
+   * The bound the record would hold for this position, in the record's own type: the data's own key at a stop
+   * (a date as the data writes it, a bucket's edge as its bin holds it). Landed for an end moved past the drawn
+   * axis, where the chart's completion cannot read it. Absent: `now`, a number, is the bound.
+   */
+  readonly bound?: unknown;
 }
 
 /** What a chart tells the keyboard path of one axis. */
@@ -88,9 +95,10 @@ export interface KeyAxis extends BrushKeyOptions {
 /**
  * How each end of a landed range is landed, low value first: `true`, not moved, keeps the record's bound;
  * `false` takes the value the chart's completion reads at its position; `{ value }` is an end moved but
- * still past the drawn axis, landed at the value its thumb says (the completion reads only the plot).
+ * still past the drawn axis, landed at the bound its thumb says (`Said.bound`, else its number), since the
+ * completion reads only the plot.
  */
-export type LandedEnd = boolean | { readonly value: number };
+export type LandedEnd = boolean | { readonly value: unknown };
 /** How the ends of each axis's landed range are landed, one pair per axis. */
 export type KeptEnds = readonly (readonly [LandedEnd, LandedEnd])[];
 
@@ -214,7 +222,7 @@ const START_HELP = 'Enter or Space starts a preview at the ends of the axis; not
 /** A keyboard control is never a pointer target: inline, so no stylesheet rule can undo it (see the header). */
 const INERT = { pointerEvents: 'none' } as const;
 
-export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => void, clear?: () => void): BrushKeys {
+export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: readonly Span[], kept: KeptEnds) => boolean, clear?: () => void): BrushKeys {
   // a preview belongs to the axes it was made on and to whether each held a range: when either changes, it is gone
   const [made, setMade] = useState<{ readonly on: string; readonly ends: readonly Ends[] } | null>(null);
   const id = useId();
@@ -290,8 +298,9 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
         const spans = draft.map((ends, i) => where(i, ends));
         // a range of no width selects nothing a drag could make: nothing is landed, and the preview stays to be widened
         if (spans.some(([t0, t1]) => Number.isFinite(t0) && Number.isFinite(t1) && t1 - t0 < NEAR)) break;
-        setDraft(null);
-        land(
+        // the chart's completion decides; when it lands nothing (a range that covers no value, no bucket), it
+        // says why in the live region, and the preview stays to be moved
+        const landed = land(
           spans.map(([t0, t1], i): Span => {
             const line = lines[i]!;
             const [a, b] = [line.px(clampTo(line, t0)), line.px(clampTo(line, t1))];
@@ -300,10 +309,14 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
           draft.map((ends, i) => ends.map((end): LandedEnd => {
             if (end === 'kept') return true;
             const line = lines[i]!;
-            // an end moved but still past the plot lands the value its thumb says: the completion reads only the plot
-            return onPlot(line, end) ? false : { value: line.axis.valueAt(line.px(end)).now };
+            // an end moved but still past the plot lands the bound its thumb says, in the record's own type (the
+            // data's key at a stop, never a number read back from a pixel): the completion reads only the plot
+            if (onPlot(line, end)) return false;
+            const said = line.axis.valueAt(line.px(end));
+            return { value: 'bound' in said ? said.bound : said.now };
           }) as unknown as readonly [LandedEnd, LandedEnd]),
         );
+        if (landed) setDraft(null);
         break;
       }
       default: return;

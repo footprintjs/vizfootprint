@@ -204,13 +204,15 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, cancelRelea
     setLive(null);
   }, [reset]);
 
-  const land = (spans: readonly (readonly [number, number])[], kept: KeptEnds): void => {
+  /** Land a range by keys: the emission, or false when the completion makes nothing of it (the preview then stays). */
+  const land = (spans: readonly (readonly [number, number])[], kept: KeptEnds): boolean => {
     const completed = complete(spans);
-    if (completed === null) return;
+    if (completed === null) return false;
     const emission = keepBounds(completed, axes, kept);
     // without `held` the landed range stays drawn, as a landed drag always did
     if (!holding) setLive(spans.map(([lo, hi]) => ({ start: lo, span: hi - lo })));
     onEmit?.(emission);
+    return true;
   };
   const keyAxes: readonly KeyAxis[] | null = axes.every((a) => a.keys !== undefined)
     // the edges stand on the range in force; without `held`, on the range drawn (the last landed drag)

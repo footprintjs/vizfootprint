@@ -499,6 +499,15 @@ export function noValuesCoveredNote(): string {
   return 'a drag selects the values its span covers — this one covered none, so nothing was selected';
 }
 
+/**
+ * THE WORDS FOR A HISTOGRAM RANGE THAT COVERED NO BUCKET — {@link noValuesCoveredNote}'s sentence for the
+ * histogram, whose brush snaps to whole buckets: a drag or a key range between them, or past the last one,
+ * selects nothing, and the reader is told so rather than meeting silence.
+ */
+export function noBucketsCoveredNote(): string {
+  return 'a range selects the buckets it covers — this one covered none, so nothing was selected';
+}
+
 // ── which side a y axis stands on — the second axis of a frame ────────────────
 
 /** Where a chart's y axis stands: the left edge (every chart's default), or the right — the SECOND axis of a two-scale frame (`VizFrame`, law 1). */

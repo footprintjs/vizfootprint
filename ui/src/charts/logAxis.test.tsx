@@ -119,7 +119,7 @@ describe('VizLine — a logarithmic VALUE axis, and a date axis that has no loga
   it('with NO mean placeable at all, ticks neither axis and says why it is empty', () => {
     const { container } = render(<VizLine data={[{ date: '2026-01-04', value: 0 }, { date: '2026-01-11', value: -5 }]} domain={{ transform: { y: 'log' } }} />);
     expect(ticksOf(container)).toEqual([]);
-    expect(container.querySelector('svg')!.getAttribute('aria-label')).toMatch(/^value over date — nothing is drawn — 2 values are not drawn/);
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toMatch(/^value over date — nothing is drawn: 2 values are not drawn/);
     expect(container.querySelectorAll('circle.vzf-line-dot')).toHaveLength(0);
   });
 
@@ -273,12 +273,15 @@ describe('a declared `linear` changes nothing — the default, said out loud', (
     expect(nameOf(declared.container)).not.toContain('not drawn');
     // one channel logarithmic is still the logarithm's own answer: the filter runs, and it is counted
     cleanup();
+    // CHANGED ON PURPOSE: a NaN coordinate is not "zero or a negative number"; it is counted as what it is, in
+    // the doors' words (it was said as 2 values a logarithm had no place for)
     const logged = render(<VizScatter data={HOLEY} domain={{ x: [1, 100], y: [1, 100], transform: { x: 'log' } }} />);
-    expect(nameOf(logged.container)).toContain('2 values are not drawn');
+    expect(nameOf(logged.container)).toContain('2 rows draw nothing: 2 hold a value that cannot be placed as a number');
+    expect(nameOf(logged.container)).not.toContain('logarithmic axis has no place');
     cleanup();
     // …and on the OTHER channel alone, so neither arm of the gate is the only one that works
-    const loggedY = render(<VizScatter data={HOLEY} domain={{ x: [1, 100], y: [1, 100], transform: { y: 'log' } }} />);
-    expect(nameOf(loggedY.container)).toContain('2 values are not drawn');
+    const loggedY = render(<VizScatter data={[...HOLEY, { id: 'd', x: 10, y: 0 }]} domain={{ x: [1, 100], y: [1, 100], transform: { y: 'log' } }} />);
+    expect(nameOf(loggedY.container)).toContain('1 value is not drawn: a logarithmic axis has no place for zero or a negative number');
   });
 
   it('VizLine: the same means and the same words as the chart with no transform key at all', () => {

@@ -5,13 +5,15 @@
  * Case | Asked | Answer
  * a mark drawn | any span | the axis is ticked; nothing is said
  * nothing drawn, no span given | — | no tick
- * nothing drawn, a span given | two finite numbers | ticked (the host's statement)
- * nothing drawn, a span given | not two finite numbers | no tick (`domainOr`'s guard)
+ * nothing drawn, a span given | two finite numbers that differ, either order | ticked (the host's statement)
+ * nothing drawn, a span given | not two finite numbers, or one point (`[5, 5]`) | no tick
+ * nothing drawn, a log axis | a span reaching zero or below | no tick (a logarithm has no place there)
  * no rows | — | "nothing is drawn: no rows"
  * the host's count, all filtered | `undrawn.filtered` = every row | "nothing is drawn: every row is filtered out"
  * the host's count, mixed | `undrawn` | the door's own sentence (`undrawnWords`), with the kinds the axis takes
- * the chart's own count, already in its name | `said` | the name adds "nothing is drawn"; the text says the count
- * a count not yet in its name | `unsaid` | in both
+ * the chart's own count | `said` | in the one sentence (the chart leaves it out of its name when empty)
+ * a count none of `said` covers | `unsaid` | in the one sentence
+ * every case | — | the name is " — " and the very words drawn in the plot
  * rows handed, nothing counted | — | "N rows draw nothing"
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,8 +31,21 @@ describe('ticksOn — an axis is ticked over data, or over a span the host gave'
     [0, [0, 10], true],
     [0, [NaN, 10], false],
     [0, [0, Infinity], false],
+    [0, [5, 5], false],
+    [0, [10, 0], true],
   ] as const)('drawn %i, given %j → %s', (drawn, given, ticked) => {
     expect(ticksOn(drawn, given as readonly [number, number] | undefined)).toBe(ticked);
+  });
+  it.each([
+    [[1, 100], true],
+    [[0, 100], false],
+    [[-1, 10], false],
+    [[100, 1], true],
+    [[3, 3], false],
+  ] as const)('on a logarithm, given %j → %s; a mark drawn ticks it whatever was given', (given, ticked) => {
+    expect(ticksOn(0, given, 'log')).toBe(ticked);
+    expect(ticksOn(0, given, 'linear')).toBe(given[0] !== given[1]);
+    expect(ticksOn(1, given, 'log')).toBe(true);
   });
 });
 
@@ -54,18 +69,18 @@ describe('nothingDrawn — why a chart is empty, in the words rows are counted i
     expect(nothingDrawn({ drawn: 0, given: 0, undrawn: { ...none, outside: 1 } })!.text).toBe('nothing is drawn: 1 row draws nothing: 1 lies outside the axis');
   });
 
-  it('the chart’s own count, already in its name, is not said there twice', () => {
+  it('the chart’s own counts are in the one sentence, which the name says after its " — "', () => {
     const said = ' — 2 values are not drawn: a logarithmic axis has no place for zero or a negative number';
     expect(nothingDrawn({ drawn: 0, given: 2, said: [said, ''] })).toEqual({
-      name: ' — nothing is drawn',
+      name: ' — nothing is drawn: 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
       text: 'nothing is drawn: 2 values are not drawn: a logarithmic axis has no place for zero or a negative number',
     });
     // a note given without its separator is said as it is
     expect(nothingDrawn({ drawn: 0, given: 2, said: ['two left out'] })!.text).toBe('nothing is drawn: two left out');
-    // with the host's count, both: the host's in the name, everything in the text
-    expect(nothingDrawn({ drawn: 0, given: 2, said: [said], undrawn: { ...none, filtered: 3 } })).toEqual({
-      name: ' — nothing is drawn: every row is filtered out',
-      text: `nothing is drawn: every row is filtered out; ${said.slice(3)}`,
+    // with the host's count, the host's first, then the chart's own, then what none of them covers
+    expect(nothingDrawn({ drawn: 0, given: 2, said: [said], undrawn: { ...none, filtered: 3 }, unsaid: '1 row draws nothing: 1 holds a value that cannot be placed as a number' })).toEqual({
+      name: ` — nothing is drawn: every row is filtered out; ${said.slice(3)}; 1 row draws nothing: 1 holds a value that cannot be placed as a number`,
+      text: `nothing is drawn: every row is filtered out; ${said.slice(3)}; 1 row draws nothing: 1 holds a value that cannot be placed as a number`,
     });
   });
 

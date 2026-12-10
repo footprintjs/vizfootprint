@@ -11,6 +11,8 @@
  * any range in force | Delete / Backspace | the cleared act a tap lands
  * a window (scatter) | — | a range past the window is past the drawn axis, the same rules
  * a box with a side past the plot (scatter) | Tab, arrows, Enter | four thumbs; that side's marker; a key lands the cell with the other side exact
+ * an end landed past the plot | Enter | in the record's own type: a date as the data writes it, never an epoch (generated over six axes)
+ * a range that covers no bucket (histogram) | Enter | nothing lands; the preview stays; the live region says why
  * Charts: the scatter (x, y, box), the line (numbers, dates) and the histogram.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -216,5 +218,84 @@ describe('a key preview past the plot is drawn as going on past it', () => {
     expect(keysName(beyond.container)).toMatch(/a preview/);
     expect(beyond.container.querySelector('.vzf-brush-beyond')).not.toBeNull();
     expect(beyond.container.querySelector('.vzf-brush-beyond')!.hasAttribute('data-brush')).toBe(false);
+  });
+});
+
+describe('a key lands a bound in the record’s own type, never a number read back from a pixel', () => {
+  it('a line over dates in a recorded window: an end past the window moved a stop lands the data’s own date', () => {
+    const data = ['2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05-01'].map((date, i) => ({ date, value: i }));
+    const onEmit = vi.fn();
+    const { container } = render(<VizLine viewId="v" data={data} width={W} height={H} window={{ x: ['2024-01-01', '2024-02-15'] } as never} selection={own('date', ['2024-01-01', '2024-04-01'])} onEmit={onEmit} />);
+    const to = thumb(container, 'x-to');
+    press(to, 'ArrowLeft');
+    expect(said(to)[1]).toBe(`${said(to)[1].split(',')[0]!}, beyond the drawn axis`);
+    press(to, 'Enter');
+    // it emitted ["2024-01-01", 1709251200000]: an epoch in a date interval
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: ['2024-01-01', '2024-03-01'], encoding: { kind: 'interval', field: 'date' } });
+  });
+
+  // 400 generated ranges over six axes, each moved by keys at either end, either way: every landed bound has the
+  // type the recorded bounds have (an end the histogram leaves out, `{ exclusive }`, read as its value)
+  it('every landed bound has the type of the clause’s other bound: numbers, dates, a logarithm, windows, bucket edges', () => {
+    let seed = 7;
+    const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(next() * xs.length)]!;
+    const MONTHS = Array.from({ length: 14 }, (_, i) => `${String(2023 + Math.floor((i + 9) / 12))}-${String(((i + 9) % 12) + 1).padStart(2, '0')}-01`);
+    const DATED = MONTHS.slice(3, 9).map((date, i) => ({ date, value: i }));
+    const number = (lo: number, hi: number) => (): number => Math.round((lo + next() * (hi - lo)) * 10) / 10;
+    const month = (): string => pick(MONTHS);
+    const AXES: readonly { name: string; field: string; bound: () => unknown; draw: (s: RenderSelection, e: (x: ChartEmission) => void) => JSX.Element }[] = [
+      { name: 'scatter', field: 'x', bound: number(-80, 120), draw: (s, e) => <VizScatter viewId="v" data={ROWS} width={W} height={H} selection={s} onEmit={e} /> },
+      { name: 'scatter, logarithm', field: 'x', bound: () => Math.round(10 ** (next() * 5 - 1) * 100) / 100, draw: (s, e) => <VizScatter viewId="v" data={[1, 10, 100].map((x, i) => ({ id: String(i), x, y: i }))} domain={{ transform: { x: 'log' } }} width={W} height={H} selection={s} onEmit={e} /> },
+      { name: 'scatter, window', field: 'x', bound: number(-20, 60), draw: (s, e) => <VizScatter viewId="v" data={ROWS} window={{ x: [15, 30] }} width={W} height={H} selection={s} onEmit={e} /> },
+      { name: 'line over numbers, window', field: 'date', bound: number(-20, 60), draw: (s, e) => <VizLine viewId="v" data={ROWS.map((r) => ({ at: r.x, value: r.y }))} window={{ x: [15, 30] }} width={W} height={H} selection={s} onEmit={e} /> },
+      { name: 'line over dates, window', field: 'date', bound: month, draw: (s, e) => <VizLine viewId="v" data={DATED} window={{ x: [MONTHS[4]!, MONTHS[6]!] } as never} width={W} height={H} selection={s} onEmit={e} /> },
+      { name: 'histogram over dates', field: 'x', bound: month, draw: (s, e) => <VizHistogram viewId="v" field="x" data={MONTHS.slice(4, 8).map((x0, i) => ({ x0, x1: MONTHS[5 + i]!, count: 1 + i }))} width={W} height={H} selection={s} onEmit={e} /> },
+    ];
+    const plain = (b: unknown): unknown => (b !== null && typeof b === 'object' && 'exclusive' in b ? (b as { exclusive: unknown }).exclusive : b);
+    const landedOn = new Set<string>();
+    for (let run = 0; run < 400; run++) {
+      const axis = pick(AXES);
+      const [a, b] = [axis.bound(), axis.bound()];
+      if (a === b) continue;
+      const range = (a as number) < (b as number) ? [a, b] : [b, a];
+      const onEmit = vi.fn();
+      const { container, unmount } = render(axis.draw(own(axis.field, range), onEmit));
+      const moved = container.querySelector(`[data-edge="${pick(['x-from', 'x-to'])}"]`);
+      if (moved !== null) {
+        press(moved, pick(['ArrowLeft', 'ArrowRight']), 1 + Math.floor(next() * 3));
+        press(moved, 'Enter');
+      }
+      for (const [emission] of onEmit.mock.calls as [ChartEmission][]) {
+        const value = emission.rawValue as unknown;
+        if (!Array.isArray(value)) continue;
+        landedOn.add(axis.name);
+        expect([typeof plain(value[0]), typeof plain(value[1])]).toEqual([typeof range[0], typeof range[1]]);
+      }
+      unmount();
+    }
+    // every axis landed something, so no arm of the check went unasked
+    expect([...landedOn].sort()).toEqual(AXES.map((a) => a.name).sort());
+  });
+});
+
+describe('a key range that covers no bucket lands nothing, keeps its preview and says why', () => {
+  it('a histogram 10 – 40 with 50 – 60 in force: an end moved to the last edge (40) covers no bucket', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram viewId="v" data={BINS} field="x" width={W} height={H} selection={own('x', [50, 60])} onEmit={onEmit} />);
+    const from = thumb(container, 'x-from');
+    press(from, 'ArrowLeft');
+    expect(said(from)[0]).toBe(40);
+    press(from, 'Enter');
+    expect(onEmit).not.toHaveBeenCalled();
+    // the preview stays, where it was moved, to be moved on
+    expect(keysName(container)).toMatch(/a preview/);
+    expect(said(thumb(container, 'x-from'))[0]).toBe(40);
+    // (the region adds a no-break space to a message said twice running, so it is read again)
+    expect(document.querySelector('.vzf-live-region')!.textContent!.trim()).toBe('a range selects the buckets it covers — this one covered none, so nothing was selected');
+    // one stop on covers the last bucket, and lands it with the far bound as recorded
+    press(thumb(container, 'x-from'), 'ArrowLeft');
+    press(thumb(container, 'x-from'), 'Enter');
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: [30, 60], encoding: { kind: 'interval', field: 'x' } });
   });
 });

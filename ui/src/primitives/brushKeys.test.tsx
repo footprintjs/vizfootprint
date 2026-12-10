@@ -639,14 +639,16 @@ describe('the public horizontal brush', () => {
     fireEvent.pointerDown(container.querySelector('svg')!, { clientX: 60, pointerId: 1 });
     expect(container.querySelector('rect.vzf-brush')).toBeNull();
   });
-  it('a range the chart makes nothing of lands nothing, by keys as by a drag', () => {
+  it('a range the chart makes nothing of lands nothing, by keys as by a drag; the preview stays to be moved', () => {
     const onEmit = vi.fn();
     const { container } = render(<Probe onEmit={onEmit} nothing />);
     begin(container);
     press(edge(container, 'x-from'), 'ArrowRight', 20);
     press(edge(container, 'x-from'), 'Enter');
     expect(onEmit).not.toHaveBeenCalled();
-    expect(container.querySelector('rect.vzf-brush')).toBeNull();
+    // CHANGED ON PURPOSE: the preview stays (it went away, so a key range that landed nothing vanished with no word)
+    expect(Number(container.querySelector('rect.vzf-brush')!.getAttribute('x'))).toBe(20);
+    expect(group(container).getAttribute('aria-label')).toMatch(/a preview/);
   });
   it('a host that says no bound (no `say`, or `say` answering null) has its thumbs say their positions', () => {
     const held: HeldRange = { start: 20, span: 50, bounds: [20.004, 70.004] };

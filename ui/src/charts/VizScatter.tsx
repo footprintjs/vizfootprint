@@ -47,7 +47,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
 import { selectedElsewhere } from '../contract/selection.js';
-import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { labelsFit, roundTicksThatFit, ticksThatFit, pointerValue, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, type OutsideAsk, declaredOn, padOnSide, type ChartDomain, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
@@ -323,7 +323,20 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // nothing, so whatever counts what is drawn (the legend) asks this same rule rather than a second check.
   const paints = useCallback((d: ScatterDatum): boolean => placeable(xKind, d.x) && placeable(yKind, d.y), [xKind, yKind]);
   const drawable = useMemo(() => (curved ? data.filter(paints) : data), [data, curved, paints]);
-  const excluded = data.length - drawable.length;
+  // WHAT IT LEAVES UNPAINTED, counted apart in the doors' order: a coordinate with no value (`null` /
+  // `undefined`), one that is not a finite number, and (under a logarithm) a finite one at or below zero —
+  // only the last is what `excludedNote` says, so a missing cell is never said as a value a logarithm refused
+  const unpaintedCounts = useMemo(() => {
+    const counts = { noValue: 0, notANumber: 0, refused: 0 };
+    for (const d of data) {
+      if (paints(d)) continue;
+      if (d.x === null || d.x === undefined || d.y === null || d.y === undefined) counts.noValue++;
+      else if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) counts.notANumber++;
+      else counts.refused++;
+    }
+    return counts;
+  }, [data, paints]);
+  const excluded = unpaintedCounts.refused;
   // THE POINTS IT PAINTS, counted once per data: with none, no axis is ticked over a span the chart made up
   // (`ticksOn`), and the chart says why it is empty (`nothingDrawn`). On a linear axis a point with a
   // coordinate that is not a finite number stays in `drawable` and paints nothing, so it is counted here.
@@ -373,8 +386,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   ], [drawable, givenX0, givenX1, givenY0, givenY1, xKind, yKind, declaredX, declaredY]);
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
-  const notes = { excluded, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
-  const { excluded: unheld, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  const notes = { excluded, noValue: unpaintedCounts.noValue, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
+  const { excluded: unheld, noValue: missing, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   // THE LEGEND (`./legend`, the band the line's key is drawn with too): each colour group, its points, and under a selection made
@@ -498,8 +511,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const yTicksOn = (sy: typeof y): readonly RoundTick[] => (yKind === 'log' ? ticksThatFit(logTicksOf(sy.domain[0], sy.domain[1]), sy, 'height') : roundTicksThatFit(ylo, yhi, 5, sy, 'height'));
   // WITH NO POINT PAINTED, an axis is ticked only over the span the host gave (a window, a frame's domain):
   // the chart's own span is then a placeholder for the frame, not a scale (`ticksOn`)
-  const tickX = ticksOn(painted, windowX ?? props.domain?.x);
-  const tickY = ticksOn(painted, windowY ?? props.domain?.y);
+  const tickX = ticksOn(painted, windowX ?? props.domain?.x, xKind);
+  const tickY = ticksOn(painted, windowY ?? props.domain?.y, yKind);
   const xTicks = tickX ? xTicksOn(x, edges) : [];
   const yTicks = tickY ? yTicksOn(y) : [];
 
@@ -573,6 +586,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     const sy = scaleFor(yKind)(ylo, yhi, bottom, top);
     return (mark, look) => {
     const d = drawable[mark]!;
+    // a point its axes cannot place is not drawn: a mark at a NaN position would be a mark the name says is not there
+    if (!paints(d)) return null;
     const hovered = look.hover ?? markHover(undefined, d.rowIds);
     const said = hoverWords(hovered);
     // its own group, or the name a missing one is given (`groupOf`): the fill and the words its legend entry has
@@ -597,7 +612,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       </circle>
     );
     };
-  }, [drawable, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
+  }, [drawable, paints, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
   // the captions of the named points, placed where they fit: bright points first, so the selection decides them
   const labels = useMemo(() => {
     if (labelField === undefined) return undefined;
@@ -688,16 +703,18 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE RANGE IN FORCE AS DRAWN: its band (or box), or, for a side wholly past the drawn axis, the marker at that end
   const shownX = inForce.x ?? inForce.held?.x;
   const shownY = inForce.y ?? inForce.held?.y;
-  // WHY IT IS EMPTY, when no point is painted: the host's count, what a logarithm left out (already in the name),
-  // or the points whose coordinate is not a number, in the doors' words
-  const unpainted = drawable.length - painted;
+  // the points whose coordinate is not a number, in the doors' words (the name says them whether or not a point is drawn)
+  const notANumber = undrawnWords({ filtered: 0, noValue: 0, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
+  // the chart's own counts, said in its name while it draws a point and in its one empty sentence when it draws none
+  const ownCounts = excludedNote(unheld) + noValueNote(missing) + (notANumber === undefined ? '' : ` — ${notANumber}`);
+  // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
     given: data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number',
-    said: [excludedNote(unheld)],
-    ...(unpainted === 0 ? {} : { unsaid: undrawnWords({ filtered: 0, noValue: 0, notANumber: unpainted, outside: 0 }, { takes: 'number' }) }),
+    said: [excludedNote(unheld), noValueNote(missing)],
+    ...(notANumber === undefined ? {} : { unsaid: notANumber }),
   });
 
   return (
@@ -708,7 +725,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
         role={labels || brushEdges !== null || legendOn || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + (empty?.name ?? '') + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >
