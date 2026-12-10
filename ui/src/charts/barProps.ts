@@ -9,6 +9,7 @@ import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { HoverPort, HoverRows } from './hover/index.js';
 import type { LocatePort } from '../contract/locate.js';
+import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface BarDatum extends HoverRows {
   readonly category: string;
@@ -162,4 +163,10 @@ export interface VizBarProps {
   readonly groupField?: string;
   /** Draw the groups' key inside this chart's own box. Default `true`; `false` on a frame, which draws every layer's key beside the plot. */
   readonly groupKey?: boolean;
+  /**
+   * WHY A CHART WITH NO BAR IS EMPTY: the count a marks door gave for the rows it drew nothing for
+   * (`barMarks(…).undrawn`). Read only while nothing is drawn, to say "every row is filtered out" or the door's
+   * own sentence instead of "no rows" (`../primitives/nothingDrawn.tsx`).
+   */
+  readonly undrawn?: UndrawnRows;
 }

@@ -886,6 +886,11 @@
   font-family: var(--vzf-font-mono);
   font-size: 10px;
 }
+/* a chart with nothing to draw says why, in its plot (`primitives/nothingDrawn.tsx`) */
+:where(.vzf) .vzf-empty-note {
+  fill: var(--vzf-ink-faint);
+  font-size: 11px;
+}
 /* ZERO IS A PLACE ON THE AXIS, AND IT IS DECLARED (law 12) — one line inside the plot where a
    signed scale crosses zero, drawn by whoever draws that axis and carrying no tick and no label:
    the labelled axes stay on the edges, where they are readable. Dashed, so it never reads as a

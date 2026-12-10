@@ -72,6 +72,9 @@ import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import type { LocatePort } from '../contract/locate.js';
 import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
+import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
+import { undrawnWords } from '../contract/marks/words.js';
+import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface ScatterDatum extends HoverRows {
   readonly id: string;
@@ -241,6 +244,12 @@ export interface VizScatterProps {
    * recorded yet; then the record is drawn.
    */
   readonly onWindow?: (window: ChartWindow) => unknown;
+  /**
+   * WHY A CHART WITH NO POINT IS EMPTY: the count a marks door gave for the rows it drew nothing for
+   * (`pointMarks(…).undrawn`). Read only while no point is drawn, to say "every row is filtered out" or the
+   * door's own sentence instead of "no rows" (`../primitives/nothingDrawn.tsx`).
+   */
+  readonly undrawn?: UndrawnRows;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -315,6 +324,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const paints = useCallback((d: ScatterDatum): boolean => placeable(xKind, d.x) && placeable(yKind, d.y), [xKind, yKind]);
   const drawable = useMemo(() => (curved ? data.filter(paints) : data), [data, curved, paints]);
   const excluded = data.length - drawable.length;
+  // THE POINTS IT PAINTS, counted once per data: with none, no axis is ticked over a span the chart made up
+  // (`ticksOn`), and the chart says why it is empty (`nothingDrawn`). On a linear axis a point with a
+  // coordinate that is not a finite number stays in `drawable` and paints nothing, so it is counted here.
+  const painted = useMemo(() => drawable.reduce((n, d) => n + (paints(d) ? 1 : 0), 0), [drawable, paints]);
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   // the chart's own room at each end is a SHARE of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about an empty `drawable`
@@ -419,6 +432,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // selection; a drag records THE VALUE UNDER THE POINTER, as it is, and the axis's own end where the pointer
   // was held at an edge of the plot (`pointerValue`, the one owner of that rule)
   const mode = scatterBrushMode(props.brushAxis);
+  // WHAT CLEARS IT: the brush's field (or both, for a box) with nothing selected — a tap's act, and a key's
+  const cleared = (): ChartEmission => (mode === 'xy'
+    ? { rawValue: null, encoding: { kind: 'cell', fields: [xField, yField] } }
+    : { rawValue: null, encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } });
   // THE RANGE IN FORCE: this view's own clause (`selection`, under its own address), read onto the scales it
   // draws (`inForceOn`, the one owner) — a band on x, a band on y, or a box for a cell on both fields. The
   // band is a reading of the record at every render, so an act from anywhere is drawn, and a drag is drawn
@@ -455,9 +472,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       // a box is ONE act on both fields — the cell an agent's `select` with `fields: [x, y]` lands
       ? { rawValue: [onX(first!), onY(second!)], encoding: { kind: 'cell', fields: [xField, yField] } }
       : { rawValue: mode === 'y' ? onY(first!) : onX(first!), encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } },
-    tap: () => onEmit?.(mode === 'xy'
-      ? { rawValue: null, encoding: { kind: 'cell', fields: [xField, yField] } }
-      : { rawValue: null, encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } }),
+    tap: () => onEmit?.(cleared()),
+    // Delete on a thumb clears the range in force with the act a tap lands (`../primitives/brushKeys.tsx`)
+    clear: cleared,
     // a cancelled pointer releases a horizontal drag (the brush's old rule) and drops any other
     cancelReleases: mode === 'x',
     onEmit,
@@ -479,8 +496,12 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // each axis's ticks on a given scale: the ones drawn here, and the room check's on a plot of another length
   const xTicksOn = (sx: typeof x, at: LabelEdges): readonly RoundTick[] => (xKind === 'log' ? ticksThatFit(logTicksOf(sx.domain[0], sx.domain[1]), sx, 'width', at) : roundTicksThatFit(xlo, xhi, 5, sx, 'width', at));
   const yTicksOn = (sy: typeof y): readonly RoundTick[] => (yKind === 'log' ? ticksThatFit(logTicksOf(sy.domain[0], sy.domain[1]), sy, 'height') : roundTicksThatFit(ylo, yhi, 5, sy, 'height'));
-  const xTicks = xTicksOn(x, edges);
-  const yTicks = yTicksOn(y);
+  // WITH NO POINT PAINTED, an axis is ticked only over the span the host gave (a window, a frame's domain):
+  // the chart's own span is then a placeholder for the frame, not a scale (`ticksOn`)
+  const tickX = ticksOn(painted, windowX ?? props.domain?.x);
+  const tickY = ticksOn(painted, windowY ?? props.domain?.y);
+  const xTicks = tickX ? xTicksOn(x, edges) : [];
+  const yTicks = tickY ? yTicksOn(y) : [];
 
   // ZERO IS A PLACE ON THE AXIS (law 12): one line inside the plot where a signed scale crosses zero,
   // drawn whenever the chart was TOLD to — a Ramachandran plot's φ and ψ both ask for one.
@@ -626,8 +647,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
-    x: { type: 'number', scale: x, kind: xKind, field: xField },
-    y: { type: 'number', scale: y, kind: yKind, field: yField },
+    // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
+    ...(tickX ? { x: { type: 'number' as const, scale: x, kind: xKind, field: xField } } : {}),
+    ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: yField } } : {}),
     mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
       : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
     // dots overlap: a press lands on the last drawn dot that holds the point, and acts on the rows it names
@@ -663,6 +685,20 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   };
   const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
+  // THE RANGE IN FORCE AS DRAWN: its band (or box), or, for a side wholly past the drawn axis, the marker at that end
+  const shownX = inForce.x ?? inForce.held?.x;
+  const shownY = inForce.y ?? inForce.held?.y;
+  // WHY IT IS EMPTY, when no point is painted: the host's count, what a logarithm left out (already in the name),
+  // or the points whose coordinate is not a number, in the doors' words
+  const unpainted = drawable.length - painted;
+  const empty = nothingDrawn({
+    drawn: painted,
+    given: data.length,
+    ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
+    takes: 'number',
+    said: [excludedNote(unheld)],
+    ...(unpainted === 0 ? {} : { unsaid: undrawnWords({ filtered: 0, noValue: 0, notANumber: unpainted, outside: 0 }, { takes: 'number' }) }),
+  });
 
   return (
     <>
@@ -672,7 +708,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
         role={labels || brushEdges !== null || legendOn || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + (empty?.name ?? '') + excludedNote(unheld) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >
@@ -714,9 +750,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* the brush: a drag while it lasts, else the range in force — a band on x, a band on y, or a box */}
         {preview !== null ? (mode === 'xy' ? <BrushBox x={preview[0]!} y={preview[1]!} />
           : <BrushBand axis={mode} range={preview[0]!} crossStart={mode === 'y' ? pad.l : pad.t} crossSpan={mode === 'y' ? width - pad.r - pad.l : height - pad.t - pad.b} />)
-          : inForce.x !== undefined && inForce.y !== undefined ? <BrushBox x={inForce.x} y={inForce.y} held />
-          : inForce.x !== undefined ? <BrushBand axis="x" range={inForce.x} crossStart={pad.t} crossSpan={height - pad.t - pad.b} held />
-          : inForce.y !== undefined ? <BrushBand axis="y" range={inForce.y} crossStart={pad.l} crossSpan={width - pad.r - pad.l} held /> : null}
+          : shownX !== undefined && shownY !== undefined ? <BrushBox x={shownX} y={shownY} held />
+          : shownX !== undefined ? <BrushBand axis="x" range={shownX} crossStart={pad.t} crossSpan={height - pad.t - pad.b} held />
+          : shownY !== undefined ? <BrushBand axis="y" range={shownY} crossStart={pad.l} crossSpan={width - pad.r - pad.l} held /> : null}
+        {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: pad.l, right: width - pad.r, top: pad.t, bottom: height - pad.b }} />}
         {brushEdges}
         {/* the legend, above the plot and below the notes: each group, its count, and its press where it takes one */}
         {legendOn && <LegendBand className="vzf-scatter-legend" label={legendTitle} items={legendItems} layout={legendLayout.items} left={pad.l} top={legendTop} notes={sharedInk} />}

@@ -62,6 +62,9 @@ import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
+import { valueAtThumb } from '../primitives/brushKeys.js';
+import { EmptyNote, nothingDrawn } from '../primitives/nothingDrawn.js';
+import type { UndrawnRows } from '../contract/marks/types.js';
 import { inForceOn, finiteBound, endValue } from '../primitives/rangeInForce.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
@@ -152,6 +155,12 @@ export interface VizHistogramProps {
   readonly colorOf?: (group: string) => string;
   /** Draw the groups' key inside this chart's own box. Default `true`; `false` on a frame, which draws every layer's key beside the plot. */
   readonly groupKey?: boolean;
+  /**
+   * WHY A CHART WITH NO BIN IS EMPTY: the count a marks door gave for the rows it drew nothing for
+   * (`histogramMarks(…).undrawn`). Read only while nothing is drawn, to say "every row is filtered out" or the door's
+   * own sentence instead of "no rows" (`../primitives/nothingDrawn.tsx`).
+   */
+  readonly undrawn?: UndrawnRows;
 }
 
 /**
@@ -317,7 +326,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
       valueAt: (px: number) => {
         const at = stops.findIndex((stop) => Math.abs(stop - px) < 1e-6);
         if (at >= 0) return { now: edgePos(bucketEdges[at]!)!, text: edgeWords(bucketEdges[at]!) };
-        const now = pointerValue(x, px);
+        // past the plot (an end of a range in force past the drawn axis), the scale's own inverse, never the axis's end
+        const now = valueAtThumb(x, px);
         return { now, text: dated ? dateOfEpoch(now) : String(now) };
       },
       // a bound is said only once the chart's own reading (`inForceOn` above) placed it: an edge position exists
@@ -386,6 +396,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     ...(axes ? { labelsFit: { width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } } : {}),
   }, view);
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
+  // WHY IT IS EMPTY, when no bin is placed: the host's count, or what a logarithm left out (already in the name).
+  // Its x is ticked at bin edges only, so with no bin it draws no tick, whatever span it was given.
+  const empty = nothingDrawn({ drawn: geoms.length, given: given.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), said: [excludedNote(unheld)] });
 
   return (
     <>
@@ -394,7 +407,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + excludedNote(unheld) + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -469,7 +482,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           </g>
         ))}
         {/* the brush: a drag while it lasts, else the range in force */}
-        {brush !== null ? <BrushOverlay brush={brush} y={top} height={plot} /> : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={plot} held />}
+        {brush !== null ? <BrushOverlay brush={brush} y={top} height={plot} /> : <BrushBand axis="x" range={inForce.x ?? inForce.held?.x ?? null} crossStart={top} crossSpan={plot} held />}
+        {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: plotBottom }} />}
         {brushEdges}
         {/* the interactive x axis label — the re-encode affordance */}
         {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}

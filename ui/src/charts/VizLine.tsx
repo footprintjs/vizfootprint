@@ -162,6 +162,9 @@ import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
 import { BrushBand } from '../primitives/brushAxis.js';
 import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type WindowShown } from './window/index.js';
+import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
+import { undrawnWords } from '../contract/marks/words.js';
+import type { UndrawnRows } from '../contract/marks/types.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
 import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
@@ -409,6 +412,12 @@ export interface VizLineProps extends LineDotOptions {
    * settles, and the chart says meanwhile that the window is not recorded yet; then the record is drawn.
    */
   readonly onWindow?: (window: ChartWindow) => unknown;
+  /**
+   * WHY A CHART WITH NO POINT IS EMPTY: the count a marks door gave for the rows it drew nothing for
+   * (`lineMarks(…).undrawn`). Read only while no point is drawn, to say "every row is filtered out" or the
+   * door's own sentence instead of "no rows" (`../primitives/nothingDrawn.tsx`).
+   */
+  readonly undrawn?: UndrawnRows;
 }
 
 /** The slices a chart is drawn in when it is told nothing else. */
@@ -719,6 +728,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const allMeans = useMemo(() => placed.flatMap((s) => s.points), [placed]);
   // counted off EVERY point the chart was given, so one a logarithmic x left out is in the count too
   const excluded = everySeries.reduce((n, s) => n + s.points.length, 0) - allMeans.length;
+  // THE POINTS IT PAINTS: a placed mean that is a number at a position that is one. With none, no axis is
+  // ticked over a span the chart made up (`ticksOn`), and the chart says why it is empty (`nothingDrawn`)
+  const painted = useMemo(() => allMeans.reduce((n, p) => n + (Number.isFinite(p.mean) && Number.isFinite(p.at) ? 1 : 0), 0), [allMeans]);
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about a chart with nothing placeable
   const ownY = useMemo(() => roomyExtent(allMeans, (p) => p.mean, yKind), [allMeans, yKind]);
@@ -763,7 +775,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // `fitTick`. No ticks, no tick room: with `axes={false}` the guide is the FRAME's, and giving up plot for
   // labels this chart is not drawing would move its baseline off every other layer's. A run keeps PAD.b
   // exactly, so nothing about a dated line moves.
-  const bandLabels = drawX && band !== undefined ? band : [];
+  // (with no point painted, a band's labels are drawn only where the host gave the categories)
+  const bandLabels = drawX && band !== undefined && (painted > 0 || givenBand !== undefined) ? band : [];
   /**
    * THIS CHART'S MARGINS AT A SIZE — one function, so the chart draws by it and the room check finds the
    * size that draws by it (`./refusal/plotRoom.ts`). `room` is its notes' lines (`noteRoom`) and `slotWidth`
@@ -992,7 +1005,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const tickSpecs: { key: string; at: number; anchor: 'start' | 'middle' | 'end' }[] = [];
   // a window ticks the positions it shows (the marks outside it are clipped, so a tick there would stand off the plot)
   const tickPositions = windowX === undefined ? positions : positions.filter((p) => p.at >= windowX[0] && p.at <= windowX[1]);
-  if (band === undefined && tickPositions.length > 0) {
+  if (band === undefined && tickPositions.length > 0 && painted > 0) {
     const first = tickPositions[0]!;
     const last = tickPositions[tickPositions.length - 1]!;
     tickSpecs.push({ ...first, anchor: tickPositions.length === 1 ? 'middle' : 'start' });
@@ -1028,7 +1041,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // …and only labels that do not touch are drawn: a coarser round step, or the decades that fit
   const lineYTicks = (sy: typeof y): readonly RoundTick[] =>
     yKind === 'log' ? ticksThatFit(logTicks(sy.domain[0], sy.domain[1], 4).map((value) => ({ value, label: logTickLabel(value) })), sy, 'height') : roundTicksThatFit(vlo, vhi, 4, sy, 'height');
-  const yTicks = lineYTicks(y);
+  // WITH NO POINT PAINTED the value axis is ticked only over a span the host gave (`ticksOn`)
+  const tickY = ticksOn(painted, props.domain?.y);
+  const yTicks = tickY ? lineYTicks(y) : [];
 
   // ZERO IS A PLACE ON THE AXIS (law 12), and on a line it is a place on the VALUE axis only: a difference,
   // a log ratio or a z-score over time crosses zero and the sign is the reading. Its x does not take one —
@@ -1242,10 +1257,12 @@ export function VizLine(props: VizLineProps): JSX.Element {
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
-    x: band !== undefined ? { type: 'band', categories: band, from: left, to: right, field: dateField }
-      : kind === 'numbers' ? { type: 'number', scale: x, kind: xKind, field: dateField }
-      : { type: 'number', scale: x, read: dateValue, field: dateField },
-    y: { type: 'number', scale: y, kind: yKind, field: valueField },
+    // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
+    ...(band !== undefined ? { x: { type: 'band' as const, categories: band, from: left, to: right, field: dateField } }
+      : !ticksOn(painted, windowX ?? props.domain?.x) ? {}
+      : kind === 'numbers' ? { x: { type: 'number' as const, scale: x, kind: xKind, field: dateField } }
+      : { x: { type: 'number' as const, scale: x, read: dateValue, field: dateField } }),
+    ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: valueField } } : {}),
     mark: (name) => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));
@@ -1274,6 +1291,17 @@ export function VizLine(props: VizLineProps): JSX.Element {
   };
   const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
+  // WHY IT IS EMPTY, when no point is painted: the host's count, what the chart could not place (already in
+  // the name), or the means that are not a number, in the doors' words
+  const unpainted = allMeans.length - painted;
+  const empty = nothingDrawn({
+    drawn: painted,
+    given: data.length,
+    ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
+    takes: 'number or date',
+    said: [excludedNote(unheld), noValueNote(missing), undatedNote(unplaced)],
+    ...(unpainted === 0 ? {} : { unsaid: undrawnWords({ filtered: 0, noValue: 0, notANumber: unpainted, outside: 0 }, { takes: 'number' }) }),
+  });
 
   return (
     <>
@@ -1284,7 +1312,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? '') + excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >
@@ -1326,7 +1354,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
         {brush !== null ? <BrushOverlay brush={brush} y={top} height={height - top - pad.b} />
-          : <BrushBand axis="x" range={inForce.x ?? null} crossStart={top} crossSpan={height - top - pad.b} held />}
+          // the range in force, or the marker at the end it lies wholly past
+          : <BrushBand axis="x" range={inForce.x ?? inForce.held?.x ?? null} crossStart={top} crossSpan={height - top - pad.b} held />}
+        {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: pad.l, right: width - pad.r, top, bottom }} />}
         {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}

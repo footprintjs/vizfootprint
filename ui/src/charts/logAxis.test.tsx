@@ -68,13 +68,16 @@ describe('VizScatter — the canonical log-log figure', () => {
     expect(container.querySelector('text.vzf-excluded-note')?.textContent).toBe('1 value is not drawn: a logarithmic axis has no place for zero or a negative number');
   });
 
-  it('with NO data placeable at all, ticks the placeholder decade [1, 10] rather than a phantom [0.1, 1]', () => {
+  // CHANGED ON PURPOSE (an empty chart invents no scale): the placeholder decade is still the span the frame is
+  // drawn on (`extentFor`), but it is no longer ticked; the chart says why it is empty instead
+  it('with NO data placeable at all, ticks nothing: the placeholder decade [1, 10] is not a scale', () => {
     // a chart's own (undeclared) extent over an EMPTY `drawable` used to fall through `extent`'s plain
     // [0, 1] default, which `logDomain` then read as a real low bound to lift (clamp 2) instead of as
     // "nothing was placeable" (clamp 3) — `extentFor` is the fix; see its doc in `primitives/scales.ts`
     const data = [{ id: 'zero', x: 0, y: 0 }, { id: 'neg', x: -5, y: -9 }];
     const { container } = render(<VizScatter data={data} domain={{ transform: { x: 'log', y: 'log' } }} />);
-    expect(ticksOf(container)).toEqual(['1', '10', '1', '10']);
+    expect(ticksOf(container)).toEqual([]);
+    expect(container.querySelector('.vzf-empty-note')!.textContent).toContain('nothing is drawn: 2 values are not drawn');
     expect(container.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
   });
 
@@ -111,9 +114,12 @@ describe('VizLine — a logarithmic VALUE axis, and a date axis that has no loga
     expect(container.querySelector('text.vzf-excluded-note')?.textContent).toBe('1 value is not drawn: a logarithmic axis has no place for zero or a negative number');
   });
 
-  it('with NO mean placeable at all, ticks the value axis at the placeholder decade [1, 10] (the date axis ticks as usual)', () => {
+  // CHANGED ON PURPOSE (an empty chart invents no scale): with no point drawn, neither axis is ticked — the dates
+  // named no drawn point, and the placeholder decade is no scale
+  it('with NO mean placeable at all, ticks neither axis and says why it is empty', () => {
     const { container } = render(<VizLine data={[{ date: '2026-01-04', value: 0 }, { date: '2026-01-11', value: -5 }]} domain={{ transform: { y: 'log' } }} />);
-    expect(ticksOf(container)).toEqual(['2026-01-04', '2026-01-11', '1', '10']);
+    expect(ticksOf(container)).toEqual([]);
+    expect(container.querySelector('svg')!.getAttribute('aria-label')).toMatch(/^value over date — nothing is drawn — 2 values are not drawn/);
     expect(container.querySelectorAll('circle.vzf-line-dot')).toHaveLength(0);
   });
 
