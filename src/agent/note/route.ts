@@ -17,14 +17,14 @@
  *
  * AT THE LAND, against the session as it is then:
  * - an edit (`id`) needs the note to be held at the cursor (`UNKNOWN_NOTE`);
- * - an edit of a note another actor wrote needs that actor's yes, through the
+ * - replacing words another actor wrote needs that actor's yes, through the
  *   host's door on a held call: `land({ approval: { by: <that actor> } })`.
- *   Without it nothing lands (`NEEDS_APPROVAL`, naming who wrote it). Why: a
+ *   Without it nothing lands (`NEEDS_APPROVAL`, naming who wrote them). Why: a
  *   note is someone's words, cited in a story; an agent that replaced a
  *   person's words without a yes would speak in their place. The approval is
  *   the host's statement, as everywhere (`../prepared.ts`), and it is recorded
- *   on the commit. One approval names one actor, so words written by two other
- *   actors cannot be edited through this tool;
+ *   on the commit. The words judged are the ones replaced, the caption's: a
+ *   title another actor wrote is left as it is, and asks no yes;
  * - a fresh note's id must still be unused: a call that lands a note between
  *   this one's prepare and land may have taken it (`POSITION_MOVED`);
  * - every ref is judged by the session's prose door, which refuses a commit the
@@ -56,7 +56,7 @@ export interface VizNoteOptions {
 export type VizNoteRefusal =
   | { readonly ok: false; readonly reason: 'PAYLOAD_INVALID'; readonly detail: string }
   | { readonly ok: false; readonly reason: 'UNKNOWN_NOTE'; readonly detail: string; readonly notes: readonly string[] }
-  | { readonly ok: false; readonly reason: 'NEEDS_APPROVAL'; readonly detail: string; readonly note: string; readonly writtenBy: readonly Actor[] }
+  | { readonly ok: false; readonly reason: 'NEEDS_APPROVAL'; readonly detail: string; readonly note: string; readonly writtenBy: Actor }
   | { readonly ok: false; readonly reason: 'POSITION_MOVED'; readonly detail: string; readonly note: string; readonly left: number };
 
 /** Lands one act as `viz.dispatch` does, the approval and the position it was prepared at beside it. */
@@ -93,8 +93,6 @@ function unknownNote(note: string, notes: readonly string[], when: string): VizN
   return { ok: false, reason: 'UNKNOWN_NOTE', notes, detail: `no note ${JSON.stringify(note)} at this position${when === '' ? '' : ` ${when}`} — ${held}; omit id to write a new one` };
 }
 
-const listed = (actors: readonly Actor[]): string => actors.map((a) => JSON.stringify(a)).join(' and ');
-
 /** What may stop a prepared note at its land; `undefined` when it may land. */
 function judgedAtLand(session: InteractionSession, source: Actor, note: string, edit: boolean, approval: Approval | undefined, at: string): VizNoteRefusal | undefined {
   if (!edit) {
@@ -104,13 +102,10 @@ function judgedAtLand(session: InteractionSession, source: Actor, note: string, 
   }
   const now = noteAt(session, note);
   if (!now.held) return unknownNote(note, heldNotes(session), 'any more, so nothing was written');
-  const others = now.writers.filter((actor) => actor !== source);
-  if (others.length === 0 || (others.length === 1 && approval?.by === others[0])) return undefined;
-  const whose = others.length === 1
-    ? `it needs that actor's yes: the host lands this call with an approval by ${listed(others)}`
-    : 'one approval names one actor, so this tool cannot write them again';
-  return { ok: false, reason: 'NEEDS_APPROVAL', note, writtenBy: others,
-    detail: `note ${JSON.stringify(note)} holds words ${listed(others)} wrote, so nothing was written — ${whose}` };
+  const writer = now.captionBy;
+  if (writer === undefined || writer === source || approval?.by === writer) return undefined;
+  return { ok: false, reason: 'NEEDS_APPROVAL', note, writtenBy: writer,
+    detail: `the words of note ${JSON.stringify(note)} are words ${JSON.stringify(writer)} wrote, so nothing was written — it needs that actor's yes: the host lands this call with an approval by ${JSON.stringify(writer)}` };
 }
 
 /** The `note` route of one port: prepare reads the call and the session, and holds the one act it lands. */

@@ -81,7 +81,7 @@ describe('the menu', () => {
     expect(vizToolDescriptors({ notes: true })).toEqual([...vizToolDescriptors(), expect.objectContaining({ name: 'viz.note' })]);
     expect(NOTE_DESCRIPTION).toContain('Write a finding down in the dashboard\'s notes, citing the steps it rests on; it changes no chart.');
     expect(vizAsTools(fresh(), { notes: { model: 'model-a' } }).tools()).toEqual(vizToolDescriptors({ notes: true }));
-    expect(digest(vizToolDescriptors({ notes: true }))).toMatchInlineSnapshot(`"a76ce73d53076107bdece03cac571a00eac8014f4339730fb30d7d5cac99db77"`);
+    expect(digest(vizToolDescriptors({ notes: true }))).toMatchInlineSnapshot(`"39a3ef61a18534d2e17fcc0034bea5b8500a7c53165f9a8156882834549016fb"`);
   });
 
   it.each([
@@ -115,6 +115,8 @@ describe('what lands: one describe of a note, with the agent as author and a bas
     expect(session.log.records).toHaveLength(before + 1);
     const commit = session.log.records.at(-1)!;
     expect(commit).toMatchObject({ viewId: 'prose:note:n1', field: 'caption', cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'note this' }, agentCall: { toolCallId: 'call-1', runId: 'run-1' }, correlationId: 'turn-1' });
+    // the commit's actor is the agent, not a person
+    expect(commit.actorMeta).toEqual({ actor: 'agent', label: 'a note' });
     const text = 'Formal dresses sell well since @Start, in @[coastal]. #1 stays words.';
     expect(commit.value).toEqual({
       text,
@@ -269,17 +271,29 @@ describe('an edit of a note another actor wrote needs that actor\'s yes', () => 
     await personWrites(session, 'n1', 'caption', 'A person\'s words.');
     const before = standing(session);
     expect(await portOf(session).call('viz.note', { id: 'n1', text: 'Mine now.' })).toEqual({
-      ok: false, reason: 'NEEDS_APPROVAL', note: 'n1', writtenBy: ['user'],
-      detail: 'note "n1" holds words "user" wrote, so nothing was written — it needs that actor\'s yes: the host lands this call with an approval by "user"',
+      ok: false, reason: 'NEEDS_APPROVAL', note: 'n1', writtenBy: 'user',
+      detail: 'the words of note "n1" are words "user" wrote, so nothing was written — it needs that actor\'s yes: the host lands this call with an approval by "user"',
     });
     expect(standing(session)).toBe(before);
   });
 
-  it('a title by another actor is that actor\'s words too', async () => {
+  it('a title another actor wrote is not the words the tool replaces: the agent writes its own words again with no yes, and the title stays', async () => {
     const session = fresh();
     await portOf(session).call('viz.note', { text: 'The agent\'s body.' });
     await personWrites(session, 'n1', 'title', 'A person\'s title');
-    expect(await portOf(session).call('viz.note', { id: 'n1', text: 'x' })).toMatchObject({ reason: 'NEEDS_APPROVAL', writtenBy: ['user'] });
+    const titleCommit = session.log.records.at(-1);
+    expect(await portOf(session).call('viz.note', { id: 'n1', text: 'The agent\'s body, again.' })).toMatchObject({ ok: true, note: 'n1' });
+    const [note] = (await session.overview()).notes;
+    expect(note!.prose.map((p) => [p.slot, p.text])).toEqual([['title', 'A person\'s title'], ['caption', 'The agent\'s body, again.']]);
+    expect(session.log.records.filter((c) => c.field === 'title')).toEqual([titleCommit]);
+  });
+
+  it('a note whose words were taken off, under a person\'s title: the agent writes words with no yes', async () => {
+    const session = fresh();
+    await personWrites(session, 'n1', 'caption', 'A person\'s body.');
+    await personWrites(session, 'n1', 'title', 'A person\'s title');
+    await personWrites(session, 'n1', 'caption', null);
+    expect(await portOf(session).call('viz.note', { id: 'n1', text: 'New words.' })).toMatchObject({ ok: true, note: 'n1' });
   });
 
   it('an approval by another actor is not that actor\'s yes; an approval by the writer lands, recorded on the commit', async () => {
@@ -297,15 +311,14 @@ describe('an edit of a note another actor wrote needs that actor\'s yes', () => 
     expect(await port.call('viz.note', { id: 'n1', text: 'Mine again.' })).toMatchObject({ ok: true });
   });
 
-  it('words two other actors wrote cannot be edited through this tool: one approval names one actor', async () => {
+  it('the yes asked for is the writer\'s of the words replaced, not of the title', async () => {
     const session = fresh();
     await personWrites(session, 'n1', 'caption', 'A person\'s body.');
     await personWrites(session, 'n1', 'title', 'The system\'s title', 'system');
     const prepared = ready(await portOf(session).prepare('viz.note', { id: 'n1', text: 'x' }));
-    expect(await prepared.land({ approval: { by: 'user' } })).toMatchObject({
-      ok: false, reason: 'NEEDS_APPROVAL', writtenBy: ['user', 'system'],
-      detail: 'note "n1" holds words "user" and "system" wrote, so nothing was written — one approval names one actor, so this tool cannot write them again',
-    });
+    expect(await prepared.land({ approval: { by: 'user' } })).toMatchObject({ ok: true, note: 'n1' });
+    const [note] = (await session.overview()).notes;
+    expect(note!.prose.map((p) => [p.slot, p.text])).toEqual([['title', 'The system\'s title'], ['caption', 'x']]);
   });
 
   it('a held call can be declined: the no is recorded, and nothing is written', async () => {

@@ -24,6 +24,7 @@
  * hazard this file exists to keep in one place.
  */
 import { TEST_ANALOG_FIELD } from '../fdr/index.js';
+import type { Actor } from '../cause/index.js';
 // TYPE only: the act's declaration is the def layer's shape, and naming it here
 // adds no value edge between the two layers (see `../def/register.ts`).
 import type { BuiltinAnalysisDecl } from '../def/builtinAnalyses.js';
@@ -200,8 +201,11 @@ export const chartViewId = (id: string): string => `${CHART_VIEW_PREFIX}${id}`;
 
 /** The dashboard subject's registry meta: its words are the system's, its label the cockpit's. */
 export const DASHBOARD_ACTOR_META = { actor: 'system', label: 'the dashboard' } as const;
-/** A note's registry meta: words a person (or an accepted reply) put on the dashboard. */
-export const NOTE_ACTOR_META = { actor: 'user', label: 'a note' } as const;
+/**
+ * A note's commit meta: its owner, the actor whose words started the note (`session.ts · noteMeta`), so a note an
+ * agent started is never credited to a person. A note a person started reads `{ actor: 'user', label: 'a note' }`.
+ */
+export const noteActorMeta = (actor: Actor): { readonly actor: Actor; readonly label: 'a note' } => ({ actor, label: 'a note' });
 
 /**
  * LY-1: the cockpit-layout commit-landing namespace — a layout note lands under

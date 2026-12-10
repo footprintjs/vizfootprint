@@ -8,13 +8,19 @@
  *
  * THE MARKER. `[n]`, a whole number from 1 with no leading zero (at most six
  * digits). Markers one after another, or apart only by spaces and one comma
- * (`[2][3]`, `[2] [3]`, `[2], [3]`), are one run. A run is a citation only
- * where it cannot be something else:
- *   - not right after a letter, a digit, `_` or a backslash (`x[2]`, `a[1][2]`
- *     and `\[2]` are text: an index, a list, an escape);
- *   - not right before a letter, a digit, `_` or `(` (`[2]nd` is text, and
- *     `[2](#s1)` is the typed-link notation, not a citation).
- * Every other bracket stays in the words as written: `[a]`, `[1, 2]`, `[ 2 ]`.
+ * (`[2][3]`, `[2] [3]`, `[2], [3]`), are one run. A run is a citation unless
+ * it is something else, and then it stays in the words as written and each
+ * of its markers is REPORTED in `unlinked` with why — never dropped silently:
+ *   - `escaped`: a backslash before it (`\[2]`);
+ *   - `link`: it opens a link (`[2](#s1)`), or is the label of a Markdown
+ *     reference link, right after a `]` (`[the report][2]`);
+ *   - `code`: it stands in a code span or a fenced block (between backticks);
+ *   - `in-word`: a letter, a digit or `_` right after it (`[2]nd`, `x[2]y`), or
+ *     a word right before it and code after it (`arr[2].length`).
+ * A run glued to the word before it is a citation when punctuation, then white
+ * space or the end, follows it (`in March[1].`, `in 2024[2]`), or a mark no
+ * code is written with (`下降[2]。退货`, `下降[2]，2024`).
+ * Other brackets are no markers at all: `[a]`, `[1, 2]`, `[ 2 ]`, `[0]`.
  *
  * THE WORDS. Each run is taken out, with the spaces before it when nothing but
  * punctuation, white space or the end follows it ("fell [2]." reads "fell.").
@@ -32,25 +38,41 @@
  * a marker in the middle of a sentence does not lend its step to the words
  * after it. Two steps in one run cite the same span, and so does a run with no
  * new words since the run before it in its sentence ("fell [2]. [3]"). A run at
- * the start of the words or of a line closes no words.
+ * the start of the words or of a line closes no words, and so does one after
+ * punctuation alone (`. [2]`). A list item's or a quote's marker at the start
+ * of a line (`- `, `* `, `+ `, `• `, `> `, `1. `) is not in the span.
  *
- * NOTHING IS INVENTED. A step the map holds no commit for is left out of the
- * refs and reported in `unlinked` (`no-commit`), with where it stood in the
- * words. A run that closes no words (one at the start of the words or of a
- * line, as in a list of sources) cites nothing and is reported (`no-words`).
+ * NOTHING IS INVENTED, NOTHING IS SILENT. A step the map holds no commit for
+ * is left out of the refs and reported in `unlinked` (`no-commit`), with where
+ * it stood in the words. A run that closes no words (one at the start of the
+ * words or of a line, as in a list of sources) cites nothing and is reported
+ * (`no-words`). A marker read as text is reported with its reason (above).
+ *
+ * END MARKS by the Unicode property `Terminal_Punctuation`, so `。` `？` `؟`
+ * `۔` `।` close a span as `.` does.
  * The same commit cited twice for one span is one ref.
  *
  * Spans count UTF-16 code units, as the prose door does.
  */
 import type { ProseRef } from '../../prose/index.js';
 
-/** A step marker that became no ref, and why: the map holds no commit for its step, or it closes no words. */
+/** A step marker that became no ref, and why. */
 export interface UnlinkedMarker {
   /** The step the marker names. */
   readonly step: number;
   /** Where the marker stood in the words handed back (`text`), in UTF-16 code units. */
   readonly at: number;
-  readonly reason: 'no-commit' | 'no-words';
+  /**
+   * - `no-commit`: the host's map holds no commit for its step;
+   * - `no-words`: it closes no words (at the start of the words or of a line, or after punctuation only);
+   * - `escaped`: a backslash before it (`\[2]`);
+   * - `in-word`: glued to a word after it (`[2]nd`, `x[2]y`), or to one before it with code after (`arr[2].length`);
+   * - `link`: the text or label of a link (`[2](#s1)`, `[the report][2]`);
+   * - `code`: inside a code span or a fenced block (between backticks).
+   *
+   * Every reason but the first two is text: the marker stays in the words as written.
+   */
+  readonly reason: 'no-commit' | 'no-words' | TextReason;
 }
 
 /** Note words and refs made from an answer's step markers, and every marker that became no ref. */
@@ -72,64 +94,162 @@ interface Run {
   readonly steps: readonly number[];
 }
 
+/** A marker read as text, where it stands in the answer, and why. */
+interface Declined {
+  readonly step: number;
+  readonly start: number;
+  readonly reason: TextReason;
+}
+
+/** Why a bracketed step is text and not a citation. */
+type TextReason = 'escaped' | 'in-word' | 'link' | 'code';
+
+interface Marker {
+  readonly step: number;
+  readonly start: number;
+  readonly end: number;
+}
+
 const MARKER = String.raw`\[[1-9]\d{0,5}\]`;
 /** A run: markers one after another, or apart by spaces and at most one comma (`[2][3]`, `[2] [3]`, `[2], [3]`). */
 const RUN = new RegExp(`${MARKER}(?:[^\\S\\r\\n]*,?[^\\S\\r\\n]*${MARKER})*`, 'gu');
 const STEP = /\[(\d+)\]/g;
-/** What may not stand right before a run: a word character or a backslash. */
-const BEFORE = /[\p{L}\p{N}_\\]/u;
-/** What may not stand right after a run: a word character or the `(` of a typed link. */
-const AFTER = /[\p{L}\p{N}_(]/u;
+/** A letter, a digit or `_`, ending the text before a run (a whole code point, so a character past the Basic Plane counts). */
+const WORD_BEFORE = /[\p{L}\p{N}_]$/u;
+/** A letter, a digit or `_`, starting the text after a run. */
+const WORD_AFTER = /^[\p{L}\p{N}_]/u;
+/** Punctuation that may follow a run glued to a word: any but the brackets that open a link or another bracket. */
+const PROSE_MARK = /[\p{P}]/u;
+/** What reads as code after a glued run and its punctuation (`arr[2].length`): an ASCII letter, digit or `_`. */
+const CODE_AFTER = /[A-Za-z0-9_]/;
 /** White space that breaks no line: what is taken out with a run. */
 const SPACE = /[^\S\r\n\u0085\u2028\u2029]/u;
 /** What may follow a run for the spaces before it to go too: punctuation, white space, nothing. */
 const CLOSING_OR_SPACE = /^(?:[\s\p{P}]|$)/u;
-/** The rest of a sentence that is only closing punctuation and white space: the span takes the punctuation. */
-const ONLY_CLOSING = /^[\s.!?\u2026\u3002\uff01\uff1f,;:)\]}"'\u201d\u2019\u00bb]*$/u;
-/** What closed the part before a run (white space, `,;:.!?`, dashes, closing brackets and quotes), skipped at the start of the next. */
-const PART_CLOSER = /[\s,;:.!?\p{Pd}\p{Pe}\p{Pf}]/u;
+/**
+ * The rest of a sentence that is only closing punctuation and white space: the span takes the punctuation. End
+ * marks by the Unicode property `Terminal_Punctuation` (`.` `!` `?` `,` `;` `:`, `。` `！` `？`, `؟` `۔` `।` …),
+ * closing brackets and quotes, and the ellipsis.
+ */
+const ONLY_CLOSING = /^[\s\p{Terminal_Punctuation}\p{Pe}\p{Pf}"'\u2026]*$/u;
+/** What closed the part before a run (white space, end marks, dashes, closing brackets and quotes), skipped at the start of the next. */
+const PART_CLOSER = /[\s\p{Terminal_Punctuation}\p{Pd}\p{Pe}\p{Pf}]/u;
 /** A line or paragraph break (the Unicode rule's `Sep`): a run after one stands at the start of a line. */
 const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
+/** A list item's or a quote's marker at the start of a line: not words a run cites. */
+const LINE_LEAD = /^[ \t]*(?:[-*+>\u2022]|\d{1,9}[.)])[ \t]+/;
+/** Words a span must hold: a letter or a digit. */
+const HAS_WORDS = /[\p{L}\p{N}]/u;
 
-/** Every run of markers in the answer that is a citation and not text. */
-function runsIn(answer: string): Run[] {
-  const runs: Run[] = [];
-  for (const m of answer.matchAll(RUN)) {
-    const markers = [...m[0].matchAll(STEP)].map((s) => ({ step: Number(s[1]), start: m.index + s.index, end: m.index + s.index + s[0].length }));
-    // markers glued to a word before them are its index (`a[1][2]`); a marker past a space or a comma starts a run again
-    if (m.index > 0 && BEFORE.test(answer[m.index - 1]!)) {
-      let glued = markers.shift()!;
-      while (markers.length > 0 && markers[0]!.start === glued.end) glued = markers.shift()!;
-    }
-    // a run whose last marker opens a typed link (`[2], [3](#s1)`) is the markers before it
-    while (markers.length > 0 && markers.at(-1)!.end < answer.length && AFTER.test(answer[markers.at(-1)!.end]!)) markers.pop();
-    if (markers.length > 0) runs.push({ start: markers[0]!.start, end: markers.at(-1)!.end, steps: markers.map((marker) => marker.step) });
+/** Where the answer's code spans stand, `[start, end)`: a run of backticks to the next run of as many (a fenced block too). */
+function codeSpans(answer: string): readonly (readonly [number, number])[] {
+  const ticks = [...answer.matchAll(/`+/g)];
+  const out: [number, number][] = [];
+  for (let i = 0; i < ticks.length; i++) {
+    const open = ticks[i]!;
+    const close = ticks.findIndex((tick, k) => k > i && tick[0].length === open[0].length);
+    if (close === -1) continue;
+    out.push([open.index, ticks[close]!.index + ticks[close]![0].length]);
+    i = close;
   }
-  return runs;
+  return out;
 }
 
 /**
- * The answer with each run taken out, and where each run stood in what is left. The spaces before a run go with
- * it when only punctuation, white space or the end follows it; a run at the start of the words or of a line takes
- * the spaces after it instead, so no line begins with a space it did not have.
+ * Does a run glued to the word before it (`March[2]`) close words? Only when punctuation, then white space or the
+ * end, follows it — or a mark no code is written with: `March[2].`, `下降[2]。退货` and `下降[2]，2024` cite;
+ * `arr[2].length` (an ASCII mark, then an ASCII letter) is code.
  */
-function withoutRuns(answer: string, runs: readonly Run[]): { readonly text: string; readonly at: readonly number[] } {
+function closesGlued(answer: string, end: number): boolean {
+  let j = end;
+  while (j < answer.length && PROSE_MARK.test(answer[j]!)) j++;
+  if (j === answer.length || /\s/u.test(answer[j]!)) return true;
+  const marks = answer.slice(end, j);
+  return marks.length > 0 && (/[^\x00-\x7f]/.test(marks) || !CODE_AFTER.test(answer[j]!));
+}
+
+/** Markers one right after another (`[2][3]`), apart from the next group by a space or a comma. */
+function groupsOf(markers: readonly Marker[]): Marker[][] {
+  const groups: Marker[][] = [];
+  for (const marker of markers) {
+    const last = groups.at(-1);
+    if (last !== undefined && last.at(-1)!.end === marker.start) last.push(marker);
+    else groups.push([marker]);
+  }
+  return groups;
+}
+
+/** Every run of markers in the answer that is a citation, and every bracketed step read as text, with why. */
+function scan(answer: string): { readonly runs: readonly Run[]; readonly declined: readonly Declined[] } {
+  const runs: Run[] = [];
+  const declined: Declined[] = [];
+  const code = codeSpans(answer);
+  const decline = (group: readonly Marker[], reason: TextReason): void => {
+    for (const marker of group) declined.push({ step: marker.step, start: marker.start, reason });
+  };
+  for (const m of answer.matchAll(RUN)) {
+    const markers = [...m[0].matchAll(STEP)].map((s) => ({ step: Number(s[1]), start: m.index + s.index, end: m.index + s.index + s[0].length }));
+    if (code.some(([start, end]) => start < m.index && m.index < end)) {
+      decline(markers, 'code');
+      continue;
+    }
+    const groups = groupsOf(markers);
+    // the end: a marker that opens a link (`[3](#s1)`) is the link's; markers glued to a word after them are in it
+    const last = groups.at(-1)!;
+    const after = answer.slice(last.at(-1)!.end, last.at(-1)!.end + 2);
+    if (after.startsWith('(')) {
+      decline([last.pop()!], 'link');
+      if (last.length === 0) groups.pop();
+    } else if (WORD_AFTER.test(after)) decline(groups.pop()!, 'in-word');
+    // the start: an escape, the label of a reference link (`[the report][2]`), or a word the markers are glued to
+    const first = groups[0];
+    if (first !== undefined) {
+      const before = answer.slice(Math.max(0, first[0]!.start - 2), first[0]!.start);
+      if (before.endsWith('\\')) decline(groups.shift()!, 'escaped');
+      else if (before.endsWith(']')) decline(groups.shift()!, 'link');
+      else if (WORD_BEFORE.test(before) && !closesGlued(answer, first.at(-1)!.end)) decline(groups.shift()!, 'in-word');
+    }
+    const kept = groups.flat();
+    if (kept.length > 0) runs.push({ start: kept[0]!.start, end: kept.at(-1)!.end, steps: kept.map((marker) => marker.step) });
+  }
+  declined.sort((a, b) => a.start - b.start);
+  return { runs, declined };
+}
+
+/**
+ * The answer with each run taken out, where each run stood in what is left, and where any other place of the answer
+ * stands in it. The spaces before a run go with it when only punctuation, white space or the end follows it; a run
+ * at the start of the words or of a line takes the spaces after it instead, so no line begins with a space it did
+ * not have.
+ */
+function withoutRuns(answer: string, runs: readonly Run[]): { readonly text: string; readonly at: readonly number[]; readonly place: (i: number) => number } {
   let text = '';
   let from = 0;
   const at: number[] = [];
+  // each stretch of the answer kept, as [answer start, text start]
+  const kept: [number, number][] = [];
   for (const run of runs) {
-    let kept = answer.slice(from, run.start);
+    let piece = answer.slice(from, run.start);
     if (CLOSING_OR_SPACE.test(answer.slice(run.end, run.end + 1))) {
-      let cut = kept.length;
-      while (cut > 0 && SPACE.test(kept[cut - 1]!)) cut--;
-      kept = kept.slice(0, cut);
+      let cut = piece.length;
+      while (cut > 0 && SPACE.test(piece[cut - 1]!)) cut--;
+      piece = piece.slice(0, cut);
     }
-    text += kept;
+    kept.push([from, text.length]);
+    text += piece;
     at.push(text.length);
     from = run.end;
     if (text.length === 0 || LINE_BREAK.test(text[text.length - 1]!)) while (from < answer.length && SPACE.test(answer[from]!)) from++;
   }
-  return { text: text + answer.slice(from), at };
+  kept.push([from, text.length]);
+  // a place in a kept stretch: the stretch's start in the text, and how far into it
+  const place = (i: number): number => {
+    let k = kept.length - 1;
+    while (kept[k]![0] > i) k--;
+    const [start, inText] = kept[k]!;
+    return inText + i - start;
+  };
+  return { text: text + answer.slice(from), at, place };
 }
 
 /** The sentences of the words, as `[start, end)` with their trailing white space, by the Unicode rule. */
@@ -160,12 +280,13 @@ function spanAt(text: string, parts: readonly (readonly [number, number])[], p: 
   const after = previous !== undefined && previous.sentence === sentence ? previous : undefined;
   let from = after !== undefined ? after.at : start;
   if (after !== undefined) while (from < p && PART_CLOSER.test(text[from]!)) from++;
+  // a list item's or a quote's marker at the start of a line is not words the run cites
+  else if (from === 0 || LINE_BREAK.test(text[from - 1]!)) from += LINE_LEAD.exec(text.slice(from, p))?.[0].length ?? 0;
   let to = ONLY_CLOSING.test(text.slice(p, end)) ? end : p;
   while (to > from && /\s/u.test(text[to - 1]!)) to--;
-  if (from < to) return { sentence, at: p, span: [from, to] };
-  // no new words since the run before it in this sentence: it cites what that run cites ("fell [2]. [3]")
-  /* v8 ignore next -- the first run of a sentence always has words: a sentence begins with no white space but at
-     the start of the words or of a line, and a run there closes nothing (above) */
+  if (HAS_WORDS.test(text.slice(from, to))) return { sentence, at: p, span: [from, to] };
+  // no new words since the run before it in this sentence: it cites what that run cites ("fell [2]. [3]"); with no
+  // run before it, only punctuation (". [2]"): it closes nothing
   return after === undefined ? undefined : { sentence, at: p, span: after.span };
 }
 
@@ -178,11 +299,12 @@ interface Closed {
 
 /** Turn an answer's step markers and the host's map from step to commit into note words and refs. Pure: reads nothing else. */
 export function noteFromMarkers(answer: string, steps: StepCommits): MarkedNote {
-  const runs = runsIn(answer);
-  const { text, at } = withoutRuns(answer, runs);
+  const { runs, declined } = scan(answer);
+  const { text, at, place } = withoutRuns(answer, runs);
   const parts = sentences(text);
   const refs: ProseRef[] = [];
-  const unlinked: UnlinkedMarker[] = [];
+  // each report with the place in the answer it stood at, to hand them back in the answer's order
+  const reports: { readonly from: number; readonly marker: UnlinkedMarker }[] = declined.map((d) => ({ from: d.start, marker: { step: d.step, at: place(d.start), reason: d.reason } }));
   const seen = new Set<string>();
   let previous: Closed | undefined;
   runs.forEach((run, r) => {
@@ -193,7 +315,7 @@ export function noteFromMarkers(answer: string, steps: StepCommits): MarkedNote 
     for (const step of run.steps) {
       const commit = span === undefined ? undefined : commitOf(steps, step);
       if (span === undefined || commit === undefined) {
-        unlinked.push({ step, at: p, reason: span === undefined ? 'no-words' : 'no-commit' });
+        reports.push({ from: run.start, marker: { step, at: p, reason: span === undefined ? 'no-words' : 'no-commit' } });
         continue;
       }
       const key = `${String(span[0])}:${String(span[1])}:${commit}`;
@@ -202,5 +324,7 @@ export function noteFromMarkers(answer: string, steps: StepCommits): MarkedNote 
       refs.push({ span, commit });
     }
   });
-  return { text, refs, unlinked };
+  // a stable sort: the steps of one run keep their order
+  reports.sort((a, b) => a.from - b.from);
+  return { text, refs, unlinked: reports.map((report) => report.marker) };
 }

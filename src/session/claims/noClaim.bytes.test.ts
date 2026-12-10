@@ -31,6 +31,13 @@
  *
  * Historical comparisons put back the 3.x revision for the same definition
  * and the 3.x offer stamp for the same cursor. The original fixture is retained.
+ *
+ * LATER, A NOTE'S COMMIT NAMED ITS OWNER (`../README.md`, "A note's commit
+ * names its owner"): `actorMeta.actor` on a `prose:note:*` commit is the actor
+ * that started the note, where it was always `'user'`. This scenario's agent
+ * proposes on a note it starts (`note:n3`), so both comparisons put back
+ * `'user'` on note commits first, and nothing else; the person's note keeps
+ * its bytes untouched.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -61,8 +68,16 @@ const withoutKeys = (value: unknown, list: string, keys: ReadonlySet<string>): u
       : v));
 /** Main's later key on a `views` row (`../rowCount.ts`): what main `fa7bd8e` did not serve. */
 const withoutRowCount = (value: unknown): unknown => withoutOverviewAdditions(withoutKeys(value, 'views', new Set(['rowCount'])));
-/** Only the keys main added since 3.1.0, and only on `activeSelections` and `views` rows; everything else as served. */
-const without310Additions = (value: unknown): unknown => withoutKeys(withoutRowCount(value), 'activeSelections', ADDED_SINCE_3_1_0);
+/** A note commit's meta as it was before a note named its owner: `'user'`, on `prose:note:*` commits only. */
+const withNoteMetaBefore = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v) && typeof (v as { viewId?: unknown }).viewId === 'string' && (v as { viewId: string }).viewId.startsWith('prose:note:') && 'actorMeta' in v
+      ? { ...v, actorMeta: { ...(v as { actorMeta: object }).actorMeta, actor: 'user' } }
+      : v));
+/** Main's later key on a `views` row (`../rowCount.ts`) and a note's owner: what main `fa7bd8e` did not serve. */
+const asMainServed = (value: unknown): unknown => withoutRowCount(withNoteMetaBefore(value));
+/** Only the keys main added since 3.1.0, and only on `activeSelections` and `views` rows, and a note's owner; everything else as served. */
+const without310Additions = (value: unknown): unknown => withoutKeys(asMainServed(value), 'activeSelections', ADDED_SINCE_3_1_0);
 
 async function scenario(): Promise<Record<string, unknown>> {
   const s = buildDashboard(makeDashboardDef()).createSession();
@@ -114,7 +129,10 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
 
   it('the same replies, whole but for `views[].rowCount` and the revision and offer spellings, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
     const served = await scenario();
-    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(served, makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
+    expect(createHash('sha256').update(masked(asMainServed(withNames3x(served, makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
     expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the pick DOES filter charts, so the narrowing is not idle
+    // the agent started note n3, so its commit names the agent: putting back 'user' is not idle either
+    expect((served.agentPropose as { commit: { actorMeta: unknown } }).commit.actorMeta).toEqual({ actor: 'agent', label: 'a note' });
+    expect(masked(withoutRowCount(served))).not.toBe(masked(asMainServed(served)));
   });
 });

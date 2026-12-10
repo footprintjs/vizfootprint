@@ -4,10 +4,12 @@
  * A note's words are the newest `describe` commit of each of its two slots
  * (`title`, `caption`) on the path to the cursor (`session.commits('path')`,
  * the commits the note's words were folded from). The note is held when one of
- * them holds words; its writers are the actors that REQUESTED those commits
- * (`cause.requestedBy`: a person, an agent, the system). An actor is the
- * library's word for who acts, so two agents on two ports are one actor: the
- * record names no finer one.
+ * them holds words. The tool writes the caption only, so the writer that
+ * matters is the caption's: the actor that REQUESTED its newest commit
+ * (`cause.requestedBy`: a person, an agent, the system), while it holds words.
+ * The title is left as it is, whoever wrote it. An actor is the library's word
+ * for who acts, so two agents on two ports are one actor: the record names no
+ * finer one.
  *
  * A fresh note's id is the first `n<k>` no commit in the whole log has named,
  * on any path: a note taken off the dashboard keeps its commits, and seeking
@@ -22,13 +24,13 @@ import type { InteractionSession } from '../../session/index.js';
 /** The lane a note's words are committed under: `prose:note:<id>`. */
 export const noteLane = (id: string): string => `${PROSE_VIEW_PREFIX}${NOTE_PROSE_PREFIX}${id}`;
 
-/** What the record at the cursor says of one note: whether it is held, and which actors wrote the words it holds. */
+/** What the record at the cursor says of one note: whether it is held, and who wrote its caption's words, if it holds any. */
 export interface NoteAtCursor {
   readonly held: boolean;
-  readonly writers: readonly Actor[];
+  readonly captionBy: Actor | undefined;
 }
 
-/** Every note the path to the cursor names, each with whether it is held there and who wrote the words it holds. */
+/** Every note the path to the cursor names, each with whether it is held there and who wrote its caption. */
 export function notesAt(session: InteractionSession): ReadonlyMap<string, NoteAtCursor> {
   const prefix = noteLane('');
   // the newest commit of each slot of each note, in path order
@@ -42,14 +44,17 @@ export function notesAt(session: InteractionSession): ReadonlyMap<string, NoteAt
   }
   const out = new Map<string, NoteAtCursor>();
   for (const [id, slots] of newest) {
-    const live = [...slots.values()].filter((commit) => commit.value !== null);
-    out.set(id, { held: live.length > 0, writers: [...new Set(live.map((commit) => commit.cause.requestedBy))] });
+    const caption = slots.get('caption');
+    out.set(id, {
+      held: [...slots.values()].some((commit) => commit.value !== null),
+      captionBy: caption !== undefined && caption.value !== null ? caption.cause.requestedBy : undefined,
+    });
   }
   return out;
 }
 
 /** The note `id` at the cursor. */
-export const noteAt = (session: InteractionSession, id: string): NoteAtCursor => notesAt(session).get(id) ?? { held: false, writers: [] };
+export const noteAt = (session: InteractionSession, id: string): NoteAtCursor => notesAt(session).get(id) ?? { held: false, captionBy: undefined };
 
 /** The ids of the notes held at the cursor, in the order the path first names them. */
 export const heldNotes = (session: InteractionSession): readonly string[] => [...notesAt(session)].filter(([, note]) => note.held).map(([id]) => id);

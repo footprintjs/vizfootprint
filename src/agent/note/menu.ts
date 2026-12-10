@@ -15,8 +15,8 @@ export const NOTE_DESCRIPTION =
   '#<commit id> or @name is a link too, and a backslash keeps one as words (\\#1). Or send refs: spans of the text as ' +
   'sent, each with exactly one of commit, bookmark (its id) or saved (its id); then nothing in the text is read as a ' +
   'link. A ref to a commit the log does not hold, or to a bookmark or saved selection that does not exist, is refused ' +
-  'and nothing is written. Send id to write again a note you wrote (its words are replaced; its title stays); a note ' +
-  'another actor wrote is refused (NEEDS_APPROVAL) unless the host lands the call with that actor\'s yes. The answer ' +
+  'and nothing is written. Send id to write again a note you wrote (its words are replaced; its title stays, whoever ' +
+  'wrote it); words another actor wrote are refused (NEEDS_APPROVAL) unless the host lands the call with that actor\'s yes. The answer ' +
   'names the note (note) and the commit; whats_here lists the notes (part notes), so you can read them back.';
 
 export const NOTE_SCHEMA = {

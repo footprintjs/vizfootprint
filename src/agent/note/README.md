@@ -55,21 +55,28 @@ call replaces the words of a note held at the cursor.
 | a getter in the arguments | refused as the value it is not; the getter never runs | nothing |
 | an `id` that names no note at the cursor | `UNKNOWN_NOTE`, with the notes held | nothing |
 | a commit the log does not hold, or on another branch; a bookmark or saved selection that does not exist | the prose door refuses it, in its own words | one gap row |
-| an edit of a note another actor wrote, with no approval by that actor | `NEEDS_APPROVAL`, naming who wrote it | nothing |
-| an edit of a note two other actors wrote | `NEEDS_APPROVAL`: one approval names one actor | nothing |
+| an edit that replaces words another actor wrote, with no approval by that actor | `NEEDS_APPROVAL`, naming who wrote them | nothing |
 | a held call declined by the person | the session's `declined` gap | one gap row |
 | the note was taken off, or the session moved to before it, between prepare and land | `UNKNOWN_NOTE` | nothing |
 | a fresh id another call took between prepare and land | `POSITION_MOVED` | nothing |
 
 ## Another actor's words
 
-An edit of a note another actor wrote needs that actor's yes. The host gives
+Replacing words another actor wrote needs that actor's yes. The host gives
 it through the existing approval path: it lands the held call with
 `land({ approval: { by: 'user' } })`, and the approval is recorded on the
 commit. Why: a note is someone's words, cited in a story. An agent that
-replaced a person's words without a yes would speak in their place. The writer
-is read from the record (`cause.requestedBy` of the newest title and caption
-commits), and judged at the land, against the session as it is then.
+replaced a person's words without a yes would speak in their place.
+
+The words judged are the ones the call replaces: the caption. Their writer is
+read from the record (`cause.requestedBy` of the newest caption commit, while
+it holds words), and judged at the land, against the session as it is then. A
+title another actor wrote is left as it is, and asks no yes.
+
+A note's commit carries `actorMeta.actor` = the note's owner, the actor that
+started it (`agent` for a note this tool starts). Who wrote each commit is its
+cause. See [the session README](../../session/README.md), "A note's commit
+names its owner".
 
 ## The law: a note binds nothing
 
@@ -83,15 +90,24 @@ listed in `whats_here` (part `notes`), so an agent can read its notes back.
 A pure function. It does not read a session.
 
 - **A marker** is `[n]`, a whole number from 1. Markers apart only by spaces and
-  one comma are one run (`[2][3]`, `[2], [3]`). A run right after a letter,
-  digit, `_` or backslash, or right before a letter, digit, `_` or `(`, is text.
+  one comma are one run (`[2][3]`, `[2], [3]`).
+- **A marker read as text** stays in the words as written, and is reported in
+  `unlinked` with why: `escaped` (`\[2]`), `link` (`[2](#s1)`, or a Markdown
+  reference link `[the report][2]`), `code` (between backticks), `in-word`
+  (`[2]nd`, `x[2]y`, `arr[2].length`). Nothing is dropped silently.
+- **A run glued to a word** is a citation when punctuation, then white space or
+  the end, follows it (`in March[1].`, `in 2024[2]`), or a mark no code is
+  written with (`下降[2]。退货`).
 - **The span is the sentence the marker ends.** Sentences are cut by the Unicode
   rule (UAX #29, through `Intl.Segmenter`). A marker in the middle of a sentence
   cites the words from the sentence start, or from the previous run, up to it.
-  A marker at the start of a sentence cites the sentence before.
+  A marker at the start of a sentence cites the sentence before. End marks of
+  every script count (`Terminal_Punctuation`: `.` `。` `؟` `۔` `।` …). A list
+  item's or a quote's marker (`- `, `> `, `1. `) is not in the span.
 - **Nothing is invented.** A step with no commit in the host's map is left out
   and reported in `unlinked` (`no-commit`). A run at the start of the words or
-  of a line closes no words, and is reported (`no-words`).
+  of a line, or after punctuation alone (`. [2]`), closes no words, and is
+  reported (`no-words`).
 - Spans count UTF-16 code units, as the prose door does.
 
 ## Limits
@@ -101,6 +117,8 @@ A pure function. It does not read a session.
 - Two steps in one run (`[2][3]`) give two refs over the same words. The note
   cell in `vizfootprint-ui` shows such a note, but does not open it for
   editing: its link notation cannot say two refs over one span.
+- Code is read between backticks only: a block fenced with `~~~` is not read
+  as code.
 
 | File | Owns |
 |---|---|

@@ -95,4 +95,27 @@ describe('notes', () => {
     const r = await s.dispatch({ verb: 'describe', viewId: 'note:   ', slot: 'caption', record: { text: 'x', author: { kind: 'human' } }, cause: userCause() });
     expect(!r.ok && r.rejection.code).toBe('needs-view');
   });
+
+  it('a note\'s commit names the actor that started it: a person\'s bytes are as before, an agent\'s and the system\'s name them', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const record: ProseRecord = { text: 'Words.', author: { kind: 'human' } };
+    for (const [id, actor] of [['n1', 'user'], ['n2', 'agent'], ['n3', 'system']] as const) {
+      const r = await s.dispatch({ verb: 'describe', viewId: `note:${id}`, slot: 'caption', record, cause: { requestedBy: actor, computedBy: actor } }, { as: actor });
+      expect(r.ok, id).toBe(true);
+    }
+    expect(s.log.records.map((c) => [c.viewId, c.actorMeta])).toEqual([
+      ['prose:note:n1', { actor: 'user', label: 'a note' }],
+      ['prose:note:n2', { actor: 'agent', label: 'a note' }],
+      ['prose:note:n3', { actor: 'system', label: 'a note' }],
+    ]);
+  });
+
+  it('the meta is the note\'s owner, one per note: a person\'s edit of an agent\'s note keeps it, and the cause names the person', async () => {
+    const s = buildDashboard(makeDashboardDef()).createSession();
+    const record: ProseRecord = { text: 'Words.', author: { kind: 'human' } };
+    await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record, cause: { requestedBy: 'agent', computedBy: 'agent' } }, { as: 'agent' });
+    const edit = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'title', record, cause: userCause() });
+    expect(edit.ok).toBe(true);
+    expect(s.log.records.map((c) => [c.actorMeta.actor, c.cause.requestedBy])).toEqual([['agent', 'agent'], ['agent', 'user']]);
+  });
 });
