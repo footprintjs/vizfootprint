@@ -1,6 +1,6 @@
 import { cellOf, compareSortValues, type Row } from 'vizfootprint/data';
 import { frameDomains, groupValueOf, MAX_FACETS, type FacetDecl, type ViewEncodingDecl } from 'vizfootprint/def';
-import type { ViewQueryResult } from 'vizfootprint/session';
+import { wholeViewWindow, type ViewQueryResult } from 'vizfootprint/session';
 import { FRAME_ROW_LIMIT } from '../adapter/frame.js';
 import type { RenderEncodings } from '../contract/types.js';
 
@@ -23,6 +23,10 @@ interface Group {
   rows: Row[];
 }
 
+export const INCOMPLETE_WINDOW =
+  'The facet input is incomplete or out of date. Request complete, permitted rows at the current position and data version.';
+export const INCOMPLETE_MEMBERSHIP = 'Only observed groups are shown. Facet group membership is incomplete.';
+
 export function completeFacetWindow(
   w: ViewQueryResult,
   cursor: string | null,
@@ -33,11 +37,7 @@ export function completeFacetWindow(
     w.ok &&
     w.cursor === cursor &&
     w.version === version &&
-    !w.notJudged?.length &&
-    w.start === 0 &&
-    w.count === w.rows.length &&
-    w.count === w.rowIds.length &&
-    w.count <= FRAME_ROW_LIMIT &&
+    wholeViewWindow(w, FRAME_ROW_LIMIT) &&
     (w.count === 0 || fields.every((field) => w.columns.includes(field)))
   );
 }
@@ -69,10 +69,7 @@ export function planGrid(
     !completeFacetWindow(visible, cursor, version, [field, x, y]) ||
     (universe !== undefined && !completeFacetWindow(universe, cursor, version, [field]))
   ) {
-    return {
-      message:
-        'The facet input is incomplete or out of date. Request complete, permitted rows at the current position and data version.',
-    };
+    return { message: INCOMPLETE_WINDOW };
   }
   for (const axis of ['x', 'y'] as const) {
     const policy = declaration?.[axis];
@@ -113,7 +110,12 @@ export function planGrid(
     return {
       message: `These rows have ${groups.size} facet groups. The grid can draw at most ${MAX_FACETS}. Choose a field with fewer groups.`,
     };
-  if (groups.size === 0) return { message: 'No facet groups in the permitted rows.' };
+  if (groups.size === 0)
+    return {
+      message: universe
+        ? 'No facet groups in the permitted rows.'
+        : 'No groups were observed. Facet group membership is incomplete.',
+    };
   const sorted = [...groups.values()].sort((a, b) =>
     compareSortValues(a.value, b.value, { dir: 'asc', absent: 'last' }),
   );

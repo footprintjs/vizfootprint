@@ -46,6 +46,7 @@ async function example(
   const board = buildDashboard({
     defaultTable: 't',
     data: {
+      other: { key: 'id', rows: [...rows, { id: 'c9', cohort: 'C', dose: 9, response: 99 }] },
       t: {
         rows,
         ...(positional ? {} : { key: 'id' }),
@@ -83,10 +84,10 @@ async function example(
   };
   let source: FacetSource = { cursor: session.cursor(), version: null, viewQuery: (q) => session.viewQuery(q) };
   const grid = mountFacetGrid(el, { view, table: 't', callbacks, current: () => source });
-  const update = (hover: readonly string[] | null = null) =>
+  const update = (hover: readonly string[] | null = null, size = { width: 640, height: 420 }) =>
     grid.update({
       encodings: session.viewEncodings('dots'),
-      size: { width: 640, height: 420 },
+      size,
       hover,
       selection: emptySelection('dots'),
       theme: {},
@@ -172,7 +173,7 @@ it('preserves cells across refresh and removes groups, restores them only from t
       columns: ['cohort'],
       limit: 100000,
     });
-    expect([...f.el.querySelectorAll('figcaption')].map((c) => c.textContent)).toEqual(['A · 1 row', 'B · 0 rows']);
+    expect([...f.el.querySelectorAll('figcaption')].map((c) => c.textContent)).toEqual(['A · 1 row']);
     visible = { ...visible, count: 3 };
     await f.update();
     expect(readUniverse).toHaveBeenCalledTimes(1);
@@ -198,8 +199,16 @@ it('draws the inclusive limit; refuses one more with the actual count', async ()
     });
     await f.update();
     expect(f.el.querySelectorAll('figure')).toHaveLength(16);
+    expect(f.el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
+    expect(f.el.textContent).toContain('too short');
+    const roomy = { width: 1000, height: 2000 };
+    await f.update(null, roomy);
+    expect(
+      [...f.el.querySelectorAll('figure')].map((cell) => cell.querySelectorAll('circle.vzf-dot').length),
+    ).toEqual(Array(16).fill(1));
     n++;
-    await f.update();
+    await f.update(null, roomy);
+    expect(f.el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
     expect(f.el.querySelectorAll('figure')).toHaveLength(0);
     expect(f.el.querySelector('[role=status]')?.textContent).toContain('17 facet groups');
   } finally {
@@ -359,26 +368,81 @@ it('chooses the square grid when columns are omitted and voices the original pos
   }
 });
 
-it('names the filtered-out group only with a complete public table read at the selected commit', async () => {
+// The visible A rows and the extra membership read share a cut. Only the issuing session can identify
+// which rows came from its permitted table query. Lookalike windows deliberately share column names.
+it.each([
+  'unfiltered',
+  'truncated',
+  'filtered',
+  'other table',
+  'other session',
+  'other field',
+  'detached',
+  'edited membership',
+  'edited visible',
+  'refused',
+  'throws',
+  'no grant',
+] as const)('checks the membership query before naming an empty group: %s', async (mode) => {
   const f = await example(true);
+  const other = await example(true);
   try {
-    const result = await f.store.emit('linked', { rawValue: 'A', encoding: { kind: 'point', field: 'cohort' } });
-    expect(result.ok).toBe(true);
-    const scope = { ...f.source, cursor: f.session.cursor() };
-    expect(scope.cursor).toBeTruthy();
-    const titles = () => [...f.el.querySelectorAll('figcaption')].map((c) => c.textContent);
-    f.replace(scope);
+    const select = { rawValue: 'A', encoding: { kind: 'point', field: 'cohort' } } as const;
+    expect((await f.store.emit('linked', select)).ok).toBe(true);
+    expect((await other.store.emit('linked', select)).ok).toBe(true);
+    const scope: FacetSource = {
+      ...f.source,
+      cursor: f.session.cursor(),
+      async viewQuery(q) {
+        const result = await f.session.viewQuery(q);
+        if (mode === 'edited visible' && result.ok)
+          Object.assign(result, { count: 1, rows: result.rows.slice(0, 1), rowIds: result.rowIds.slice(0, 1) });
+        return result;
+      },
+    };
+    const readUniverse: NonNullable<FacetSource['readUniverse']> = async (_id, q) => {
+      switch (mode) {
+        case 'truncated':
+          return f.session.viewQuery({ ...q, limit: 1 });
+        case 'filtered':
+          return f.session.viewQuery({ ...q, viewId: 'dots' });
+        case 'other table':
+          return f.session.viewQuery({ ...q, table: 'other' });
+        case 'other session':
+          return other.session.viewQuery(q);
+        case 'other field':
+          return f.session.viewQuery({ ...q, columns: ['id'] });
+        case 'edited membership': {
+          const result = await f.session.viewQuery(q);
+          if (result.ok) Object.assign(result, { rows: result.rows.map((row) => ({ ...row, cohort: 'A' })) });
+          return result;
+        }
+        case 'refused':
+          return { ok: false, reason: 'unknown-view', rejected: 'unavailable' };
+        case 'throws':
+          throw Error('unavailable');
+        case 'detached':
+          return structuredClone(await f.session.viewQuery(q));
+        default:
+          return f.session.viewQuery(q);
+      }
+    };
+    f.replace(mode === 'no grant' ? scope : { ...scope, readUniverse });
     await f.update();
-    expect(titles()).toEqual(['A · 2 rows']);
-    f.replace({ ...scope, readUniverse: (_id, q) => f.session.viewQuery(q) });
-    await f.update();
-    expect(titles()).toEqual(['A · 2 rows', 'B · 0 rows']);
-    f.replace({ ...scope, readUniverse: (_id, q) => f.session.viewQuery({ ...q, limit: 1 }) });
-    await f.update();
-    expect(titles()).toEqual([]);
-    expect(f.el.textContent).toContain('incomplete');
+    const titles = [...f.el.querySelectorAll('figcaption')].map((c) => c.textContent);
+    if (mode === 'unfiltered') {
+      expect(titles).toEqual(['A · 2 rows', 'B · 0 rows']);
+      expect(f.el.textContent).not.toContain('membership is incomplete');
+    } else if (mode === 'truncated') {
+      expect(titles).toEqual([]);
+      expect(f.el.textContent).toContain('incomplete');
+    } else {
+      expect(titles).toEqual([mode === 'edited visible' ? 'A · 1 row' : 'A · 2 rows']);
+      expect(f.el.querySelector('[role=status]')?.textContent).toContain('membership is incomplete');
+    }
     expect(f.session.log.records).toHaveLength(1);
   } finally {
+    await other.close();
     await f.close();
   }
 });

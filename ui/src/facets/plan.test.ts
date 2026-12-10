@@ -72,7 +72,8 @@ it('only draws empty groups known from complete permitted membership at this cut
     ['B', 0],
   ]);
   expect(groups[1]!.frame.x).toBeUndefined();
-  expect(plan(windowOf([]))).toHaveProperty('message');
+  expect(plan(windowOf([]))).toEqual({ message: expect.stringContaining('membership is incomplete') });
+  expect(plan(windowOf([]), windowOf([]))).toEqual({ message: 'No facet groups in the permitted rows.' });
   for (const universe of [windowOf([point('C')]), windowOf([point(null)])]) {
     expect(plan(visible, universe)).toHaveProperty('message');
   }

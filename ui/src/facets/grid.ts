@@ -1,5 +1,11 @@
 import { isFacetDecl, type ViewEncodingDecl } from 'vizfootprint/def';
-import type { ViewQuery, ViewQueryResult } from 'vizfootprint/session';
+import {
+  observeFacetQuery,
+  sameFacetQueryOwner,
+  wholeViewWindow,
+  type ViewQuery,
+  type ViewQueryResult,
+} from 'vizfootprint/session';
 import { FRAME_ROW_LIMIT } from '../adapter/frame.js';
 import { layeredRenderer } from '../contract/renderers.js';
 import {
@@ -8,7 +14,7 @@ import {
   type RendererCallbacks,
   type RenderState,
 } from '../contract/types.js';
-import { completeFacetWindow, planGrid, type FacetCell } from './plan.js';
+import { completeFacetWindow, INCOMPLETE_WINDOW, INCOMPLETE_MEMBERSHIP, planGrid, type FacetCell } from './plan.js';
 
 /** One host-authorized read scope. Replace its identity when the session, position, version or permission changes. */
 export interface FacetSource {
@@ -46,6 +52,9 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
   const layout = el.ownerDocument.createElement('div');
   layout.className = 'vzf-facet-grid';
   el.append(layout);
+  const membershipNote = el.ownerDocument.createElement('p');
+  membershipNote.setAttribute('role', 'status');
+  membershipNote.textContent = INCOMPLETE_MEMBERSHIP;
   const cells = new Map<string, MountedCell>();
   let generation = 0;
   let live = true;
@@ -54,6 +63,7 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
   const clear = () => {
     for (const cell of cells.values()) cell.chart.unmount();
     cells.clear();
+    membershipNote.remove();
     layout.replaceChildren();
   };
   const notice = (message: string) => {
@@ -143,18 +153,30 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
         return false;
       };
       try {
-        const visible = await scope.viewQuery({ viewId: view.viewId, table, limit: FRAME_ROW_LIMIT });
+        const readUniverse = scope.readUniverse;
+        const ask = { viewId: view.viewId, table, limit: FRAME_ROW_LIMIT };
+        const observed = readUniverse
+          ? await observeFacetQuery(ask, field, (q) => scope.viewQuery(q))
+          : { window: await scope.viewQuery(ask) };
         if (!stillCurrent()) return;
-        const universe =
-          completeFacetWindow(visible, scope.cursor, scope.version, [field, x, y]) && scope.readUniverse
-            ? await scope.readUniverse(view.viewId, {
-                viewId: null,
-                table,
-                columns: [field],
-                limit: FRAME_ROW_LIMIT,
-              })
+        const visible = observed.window;
+        const membership =
+          readUniverse && completeFacetWindow(visible, scope.cursor, scope.version, [field, x, y])
+            ? await observeFacetQuery({ ...ask, viewId: null, columns: [field] }, field, (q) =>
+                readUniverse.call(scope, view.viewId, q),
+              ).catch(() => undefined)
             : undefined;
         if (!stillCurrent()) return;
+        const window = membership?.window;
+        if (window?.ok && !wholeViewWindow(window, FRAME_ROW_LIMIT)) return notice(INCOMPLETE_WINDOW);
+        const universe =
+          window?.ok &&
+          window.clauses.length === 0 &&
+          membership &&
+          sameFacetQueryOwner(observed, membership) &&
+          completeFacetWindow(window, scope.cursor, scope.version, [field])
+            ? window
+            : undefined;
         const plan = planGrid(
           view.facet,
           state.encodings,
@@ -170,6 +192,8 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
           key = plan.key;
         }
         paint(plan.cells, state, view.facet.columns ?? Math.ceil(Math.sqrt(plan.cells.length)));
+        if (universe) membershipNote.remove();
+        else layout.after(membershipNote);
       } catch {
         if (stillCurrent()) notice('The facet input could not be read or drawn. Refresh the grid.');
       }

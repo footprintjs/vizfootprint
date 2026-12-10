@@ -191,3 +191,5 @@ export type { ColumnHistoryExtension, ColumnHistoryPublication, ColumnHistoryRea
 
 export { openDashboardJoin } from './columnHistory/publicJoin.js';
 export type { DashboardJoinApplication, DashboardJoinCustody, DashboardJoinGenesis, DashboardJoinHost, DashboardJoinOptions, DashboardJoinPublication, DashboardJoinReceiver, DashboardJoinSelection } from './columnHistory/publicJoin.js';
+
+export { observeFacetQuery, sameFacetQueryOwner, wholeViewWindow, type ObservedFacetQuery } from './viewQueryOrigin.js';
