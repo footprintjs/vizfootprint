@@ -31,7 +31,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   ],
   'select-cell': ['emission.cell', 'viz.dispatch.kind.cell'],
   'select-neighbourhood': ['emission.neighbourhood', 'prop.VizNetworkProps.onEmit'],
-  'clear': ['store.clear', 'act.clear', 'prop.SelectionChipsProps.onClear', 'prop.CockpitChart.onClear'],
+  'clear': ['store.clear', 'act.clear', 'prop.SelectionChipsProps.onClear', 'prop.ColumnFilterProps.onClear', 'prop.CockpitChart.onClear'],
   'clear-all': ['store.clearAll', 'prop.SelectionChipsProps.onClearAll'],
   // the chart's own door to its window (the reset records `{}`), which the renderer wires to `callback.navigate`
   'zoom-pan': ['callback.navigate', 'prop.VizLineProps.onWindow', 'prop.VizScatterProps.onWindow', 'prop.WindowKeysProps.onKeyDown', 'prop.WindowNoteProps.onReset'],

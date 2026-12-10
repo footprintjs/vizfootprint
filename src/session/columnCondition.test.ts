@@ -17,8 +17,8 @@ const ODD: ConditionColumn = { field: 'constructor', type: 'string' };
 
 describe('what a column is offered', () => {
   it.each([
-    ['number', ['at-least', 'at-most', 'more-than', 'less-than', 'between']],
-    ['date', ['at-least', 'at-most', 'more-than', 'less-than', 'between']],
+    ['number', ['at-least', 'at-most', 'more-than', 'less-than', 'between', 'equal', 'not-equal', 'one-of']],
+    ['date', ['at-least', 'at-most', 'more-than', 'less-than', 'between', 'equal']],
     ['string', ['equal', 'not-equal', 'one-of']],
     ['boolean', ['equal', 'not-equal']],
     ['unknown', []],
@@ -29,8 +29,8 @@ describe('what a column is offered', () => {
 
   it('more than and less than are offered under the words the library says them in; a date says after and before', () => {
     expect(Object.values(CONDITION_WORDS)).toEqual(['at least', 'at most', 'more than', 'less than', 'between', 'equal to', 'not equal to', 'one of']);
-    expect(conditionsFor('number').map((is) => conditionWords(is, 'number'))).toEqual(['at least', 'at most', 'more than', 'less than', 'between']);
-    expect(conditionsFor('date').map((is) => conditionWords(is, 'date'))).toEqual(['at least', 'at most', 'after', 'before', 'between']);
+    expect(conditionsFor('number').map((is) => conditionWords(is, 'number'))).toEqual(['at least', 'at most', 'more than', 'less than', 'between', 'equal to', 'not equal to', 'one of']);
+    expect(conditionsFor('date').map((is) => conditionWords(is, 'date'))).toEqual(['at least', 'at most', 'after', 'before', 'between', 'on the UTC day']);
     expect(conditionsFor('string').map((is) => conditionWords(is, 'string'))).toEqual(['equal to', 'not equal to', 'one of']);
   });
 

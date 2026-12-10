@@ -801,6 +801,14 @@ reader: "up to 2026-01-05 00:00 UTC", "after 2026-01-05 00:00 UTC". "At
 least" and "before" a day keep what the day says. "More than 5" lands
 `[{ exclusive: 5 }, null]`, the act an agent's `filter` lands; on a date
 column it reads "after", as the chip and the sentence say it.
+A number column also takes equal to, not equal to and one of, compared by
+value. A date column also takes "on the UTC day", which lands the range
+`['2026-01-05', { exclusive: '2026-01-06' }]`. It keeps a cell when the moment
+the cell names falls on that UTC day, never by its text. Pass
+`selection={state.selections.find((s) => s.viewId === 'conditions')}` and
+`onClear={() => view.clear('conditions')}`. While a condition is in force, the
+control then shows "in force: " and the commit log's words for it, with a
+clear button named by those words.
 
 Chart-side helpers for a consumer-built chart: `selectedSet` (the view's own
 set from the fold), `markClass` (`.vzf-selected` / `.vzf-excluded` / none),
