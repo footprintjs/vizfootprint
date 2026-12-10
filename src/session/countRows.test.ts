@@ -180,12 +180,35 @@ describe('countRows', () => {
   });
 
   it('a refresh while the counts were out is refused: they would be counts of rows that are gone', async () => {
+    const MOVED = { ok: false, reason: 'version-moved', rejected: 'table "sales" was refreshed while the rows were counted — ask again' };
+    /** A session whose table moves after its first version read; on an engine that runs SQL when `sql`. */
+    const moving = async (sql: boolean): Promise<InteractionSession> => {
+      const s = fresh();
+      const internal = s as unknown as { sourceVersion(table: string): string | null; viewClauses(q: unknown): Promise<Record<string, unknown>>; ask(...a: unknown[]): Promise<unknown> };
+      if (sql) {
+        const reach = await internal.viewClauses({ viewId: 'C' });
+        const provider = reach['provider'] as { capabilities: Record<string, unknown> };
+        vi.spyOn(internal, 'viewClauses').mockResolvedValue({ ...reach, provider: Object.assign(Object.create(provider), { capabilities: { ...provider.capabilities, canEvaluateSQL: true } }) });
+        vi.spyOn(internal, 'ask').mockResolvedValue({ sql: '', count: 12 });
+      }
+      const real = internal.sourceVersion.bind(s);
+      let calls = 0;
+      // the window door reads the version once before the count; with that door stood in for (`sql`), the first read is the check after it
+      const first = sql ? 0 : 1;
+      vi.spyOn(internal, 'sourceVersion').mockImplementation((t) => (++calls > first ? 'moved' : real(t)));
+      return s;
+    };
+    // a column on the memory engine (cells read), a whole view (one count), a column on an engine that runs SQL (two counts)
+    expect(await (await moving(false)).countRows({ viewId: 'C', field: 'price' })).toEqual(MOVED);
+    expect(await (await moving(false)).countRows({ viewId: 'C' })).toEqual(MOVED);
+    expect(await (await moving(true)).countRows({ viewId: 'C', field: 'price' })).toEqual(MOVED);
+  });
+
+  it('a rows answer that carries no rows is read as none: an empty view holds no value', async () => {
     const s = fresh();
-    const internal = s as unknown as { sourceVersion(table: string): string | null };
-    const real = internal.sourceVersion.bind(s);
-    let calls = 0;
-    vi.spyOn(internal, 'sourceVersion').mockImplementation((t) => (++calls > 1 ? 'moved' : real(t)));
-    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: false, reason: 'version-moved', rejected: 'table "sales" was refreshed while the rows were counted — ask again' });
+    const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
+    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 0 });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: 0, of: 0 });
   });
 
   it('behind the head over rows it cannot judge, it says which, and counts nothing', async () => {
