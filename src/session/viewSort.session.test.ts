@@ -13,12 +13,14 @@
  * | S7  | a sort filters nothing                                                      |
  * | S8  | a sort is recorded only on a view that orders rows (`ROW_ORDERING_KINDS`, or no declared encoding) |
  * | S9  | the order the view already has lands nothing, on every door (act, undo, bring-over) |
+ * | S10 | a sort is no selection: a clear of every selection keeps it, and a sort commit is never read as that clear |
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { CommitRecord } from '../log/index.js';
-import { commitWords, sortAskWords, sortOrderWords, sortWords, type DispatchResult, type InteractionSession } from './index.js';
+import { isClearAll } from '../branches/index.js';
+import { CLEAR_ALL_VIEW_ID, clearAllAction, commitWords, sortAskWords, sortOrderWords, sortWords, type DispatchResult, type InteractionSession } from './index.js';
 import { sortDef, sortSession, userCause } from './viewSort.fixture.js';
 
 const cause = userCause();
@@ -432,6 +434,34 @@ describe('S9 — the order the view already has lands nothing', () => {
     const approved = await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause }, { approval: { by: 'user', approver: 'reviewer-7' } });
     expect(!approved.ok && approved.rejection.detail).toContain('a sort the view already has lands none');
     expect(s.log.records).toHaveLength(1);
+  });
+});
+
+describe('S10 — a sort is no selection, and never the clear of several', () => {
+  it('a clear of every selection lands its one commit and keeps the sort, whose words stay its own', async () => {
+    const s = sortSession();
+    await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Home', cause });
+    await s.dispatch({ verb: 'select', viewId: 'table', field: 'name', value: 'Lamp', cause });
+    const sorted = landed(await s.dispatch({ verb: 'navigate', viewId: 'table', sort: byPrice, cause }));
+    const cleared = landed(await s.dispatch(clearAllAction(cause)));
+    expect(cleared.viewId).toBe(CLEAR_ALL_VIEW_ID);
+    expect(isClearAll(cleared)).toBe(true);
+    expect(sortWords(cleared)).toBeUndefined();
+    expect(isClearAll(sorted)).toBe(false);
+    expect('clears' in sorted).toBe(false);
+    expect((await s.overview()).activeSelections).toEqual([]);
+    expect(await sortOf(s, 'table')).toEqual([{ field: 'price', dir: 'desc', absent: 'last' }]);
+    expect(commitWords(sorted)).toBe('sorted table by price, highest first, missing last');
+  });
+
+  it('a sort record carrying `clears` is refused on the way in; the reserved id has no sort', async () => {
+    const forged = { ...(await craftedSort('table', '[]')), clears: [{ viewId: 'bar', kind: 'point', field: 'category' }, { viewId: 'table', kind: 'point', field: 'name' }] } as CommitRecord;
+    const t = sortSession();
+    expect((await t.replay([forged])).ok).toBe(false);
+    expect(t.log.records).toHaveLength(0);
+    const res = await t.dispatch({ verb: 'navigate', viewId: CLEAR_ALL_VIEW_ID, sort: byPrice, cause });
+    expect(res.ok).toBe(false);
+    expect(t.log.records).toHaveLength(0);
   });
 });
 
