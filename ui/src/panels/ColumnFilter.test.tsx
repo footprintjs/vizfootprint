@@ -39,8 +39,8 @@ describe('what is offered', () => {
   });
 
   it.each([
-    ['price', 'comparison for Price (USD)', ['at least', 'at most', 'more than', 'less than', 'between']],
-    ['day', 'comparison for day', ['at least', 'at most', 'after', 'before', 'between']],
+    ['price', 'comparison for Price (USD)', ['at least', 'at most', 'more than', 'less than', 'between', 'equal to', 'not equal to', 'one of']],
+    ['day', 'comparison for day', ['at least', 'at most', 'after', 'before', 'between', 'on the UTC day']],
     ['kind', 'comparison for Kind', ['equal to', 'not equal to', 'one of']],
     ['sold', 'comparison for sold', ['equal to', 'not equal to']],
     ['constructor', 'comparison for constructor', ['equal to', 'not equal to', 'one of']],
