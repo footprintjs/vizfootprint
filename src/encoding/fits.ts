@@ -6,7 +6,7 @@
  * fit; it never sees the refused ones.
  */
 import { nameRecord } from '../data/rowRecord.js';
-import type { ColumnFacet } from '../data/types.js';
+import type { ColumnFacet, ColumnOrigin } from '../data/types.js';
 import { requirementFor } from './requirements.js';
 import { refuses, validateBindings } from './validate.js';
 import type { Bindings, EncodingPorts, EncodingRules, EncodingSurface, Fit } from './types.js';
@@ -40,9 +40,21 @@ export function fitsFor(input: FitsInput): Readonly<Record<string, readonly Fit[
     });
     const ok = judged.filter((f) => f.ok);
     const requirement = requirementFor(input.view.chartKind, channel, input.rules?.channels);
-    const context = { chartKind: input.view.chartKind, ...(requirement === undefined ? {} : { requirement }) };
+    const origins = originsOf(ok, input.facets);
+    const context = { chartKind: input.view.chartKind, ...(requirement === undefined ? {} : { requirement }), ...(origins.length === 0 ? {} : { origins }) };
     const ranked = input.ports?.recommender !== undefined ? input.ports.recommender.rank(channel, ok, input.facets, context) : ok;
     out[channel] = [...ranked, ...judged.filter((f) => !f.ok)];
+  }
+  return out;
+}
+
+/** The origins declared by the fitting columns that could be drawn (a value in some row, not a note), each once, in table order. */
+function originsOf(ok: readonly Fit[], facets: readonly ColumnFacet[]): ColumnOrigin[] {
+  const fitting = new Set(ok.map((fit) => fit.field));
+  const out: ColumnOrigin[] = [];
+  for (const facet of facets) {
+    if (facet.origin === undefined || !fitting.has(facet.field) || facet.nonMissing === 0 || facet.role === 'note') continue;
+    if (!out.includes(facet.origin)) out.push(facet.origin);
   }
   return out;
 }

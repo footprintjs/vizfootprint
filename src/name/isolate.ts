@@ -37,11 +37,13 @@ const OPENS = new Set(['\u2066', '\u2067', FSI]);
  * isolates U+2066–U+2069), or a character of a block Unicode keeps for
  * right-to-left scripts (the default right-to-left ranges of
  * DerivedBidiClass.txt: Hebrew to Arabic Extended, the Hebrew and Arabic
- * presentation forms, and the two supplementary right-to-left areas). A block
+ * presentation forms, and the two supplementary right-to-left areas). The
+ * Arabic presentation forms end at U+FEFC: U+FEFF, the byte order mark a CSV
+ * header may begin with, turns nothing and is not isolated. A block
  * also holds a few marks and unassigned points: they are isolated too, which
  * costs two invisible characters and never a wrong order.
  */
-const TURNS = /[\p{Bidi_Control}\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+const TURNS = /[\p{Bidi_Control}\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /** The words between FSI and PDI: a PDI that closes nothing of theirs dropped, an isolate they leave open closed. */
 function balanced(words: string): string {

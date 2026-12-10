@@ -71,7 +71,8 @@ export interface OnScreenOptions {
    * read, a look). Called after the pointer has gone to the place and said the words (`asking.words`), the pointer
    * held meanwhile; a call with no place on screen, or that shows nothing, is asked with nothing drawn, the pointer
    * held all the same. Answer `{ approval: { by: 'user', approver? } }` for a yes: the press is drawn and the call
-   * lands with that approval. Answer `{ decline: { by: 'user', approver?, reason? } }` for a no: the port's `decline`
+   * lands with that approval, unless the port's `stale` says the session moved while the person was asked: then
+   * nothing lands and nothing is recorded (`moved`), with a place on screen or none. Answer `{ decline: { by: 'user', approver?, reason? } }` for a no: the port's `decline`
    * records it, nothing is pressed and nothing lands. No answer (`asking.signal` aborts, `askWithin` passes, `ask`
    * throws, the answer is neither shape, or it is not `by: 'user'`: the answer here is the person's): nothing lands
    * and nothing is recorded. The library draws no dialog: this is the host's own.
@@ -328,7 +329,8 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
   /**
    * The yes: the press is drawn and the call lands with the approval, as the port's own reader read it. The press is
    * drawn only while the port says the call would still land where it was prepared (`stale`, asked just before it);
-   * a port with no `stale` cannot say, so the place is highlighted, not pressed. A call with no place for a yes (the
+   * a port with no `stale` cannot say, so the place is highlighted, not pressed. An act with no place on screen is
+   * judged by the same `stale`, just before its land. A call with no place for a yes (the
    * port's `NOTHING_TO_APPROVE`: it lands no commit, or its session has no door for one) lands with none, and `says`
    * tells that the yes is recorded nowhere.
    */
@@ -343,6 +345,11 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     const told = (says: string): string => (nowhere ? `${says} ${said.yesRecordedNowhere()}` : says);
     const stale = ready.stale;
     if (placement === undefined) {
+      // the session moved while the person was asked: the one rule of a placed act (its press is not drawn), so the
+      // call is not landed and nothing is recorded, whether the act has a place on screen or none; the sentence keeps
+      // why nothing was drawn (no place, or a look whose rows could not be lit). Asked before `land`, so a port that
+      // has no place for the yes (`NOTHING_TO_APPROVE`) never lands the call plainly after a move.
+      if (stale?.() === true) return refusedWith({ status: 'moved', says: said.sessionMovedWithNoPlace(noPlace!.words) }, ASKED_DETAIL.sessionMoved);
       const shown = shownWithNoPlace(noPlace!);
       const answer = await land();
       // with no `stale`, a yes with no place says the session was not checked too; the reason it had no place stays

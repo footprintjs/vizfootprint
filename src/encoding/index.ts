@@ -57,7 +57,7 @@ export type { FitColumn, WhatFitsInput } from './whatFits.js';
 // The default recommender: preferences as DATA, ordering what `whatFits` admitted.
 export { columnTitle, titleIsDeclared } from './columnTitle.js';
 export type { TitledColumn } from './columnTitle.js';
-export { RANKING_POLICY, CHANNEL_NAMES, DEFAULT_RANKING_REASON, COVERAGE_SENTENCES, SPARSE_SHARE, DISTINCT_SHARE, DISTINCT_AT_LEAST, coverageOf, placeIn, policyRecommender } from './recommend.js';
+export { RANKING_POLICY, CHANNEL_NAMES, DEFAULT_RANKING_REASON, COVERAGE_SENTENCES, READING_SENTENCES, SPARSE_SHARE, DISTINCT_SHARE, DISTINCT_AT_LEAST, coverageOf, placeIn, policyRecommender } from './recommend.js';
 export type { RankingRule, Placement, Coverage } from './recommend.js';
 // Whole charts, proposed — `whatFits` and the recommender, composed.
 export { proposeCharts, proposableKinds, OFFER_SENTENCES, PROPOSAL_LIMIT, PROPOSAL_CANDIDATES, PROPOSAL_BINDINGS } from './propose.js';

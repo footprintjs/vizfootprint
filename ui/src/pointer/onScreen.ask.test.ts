@@ -585,6 +585,22 @@ describe('an act with no place, and a call with nothing to approve', () => {
     expect(declinedGaps(r.session)).toHaveLength(1);
   });
 
+  it('the session moved while an act with no place was asked: not landed, nothing recorded, as a placed act is not pressed (S3)', async () => {
+    const r = rig({
+      answer: async (_, session) => {
+        await personActs(session);
+        return YES;
+      },
+    });
+    const result = await r.port.call('viz.dispatch', NOTE);
+    const none = placementOf(NOTE as never, views) as { readonly words: string };
+    expect(result).toEqual({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved', says: said.sessionMovedWithNoPlace(none.words) } });
+    expect(r.log).toEqual(['clear', 'ask']);
+    // the person's own act is the one commit, and the session filed nothing for the call
+    expect(commits(r.session)).toHaveLength(1);
+    expect(r.session.gaps()).toHaveLength(0);
+  });
+
   it('no answer for an act with no place: nothing is drawn, and the sentence names no place', async () => {
     const r = rig({ answer: async () => 'maybe' as unknown as OnScreenAnswer });
     expect((await r.port.call('viz.dispatch', NOTE))['shown']).toEqual({ status: 'not-answered', says: said.notAnswered('unreadable') });
@@ -625,7 +641,7 @@ describe('an act with no place, and a call with nothing to approve', () => {
 });
 
 /** A hand-built port whose one tool shows `shows`; its land is logged, and with `nothing` it has no place for an approval. */
-function handPort(log: string[], shows: readonly VizShowing[] | undefined, how: { readonly nothing?: boolean; readonly tool?: string; readonly approvable?: boolean } = {}): Port {
+function handPort(log: string[], shows: readonly VizShowing[] | undefined, how: { readonly nothing?: boolean; readonly tool?: string; readonly approvable?: boolean; readonly stale?: () => boolean } = {}): Port {
   const tool = how.tool ?? 'show';
   const prepare = async (): Promise<VizPrepared> =>
     ({
@@ -633,7 +649,7 @@ function handPort(log: string[], shows: readonly VizShowing[] | undefined, how: 
       tool,
       ...(how.approvable !== undefined ? { approvable: how.approvable } : {}),
       ...(shows !== undefined ? { shows } : {}),
-      stale: () => false,
+      stale: how.stale ?? (() => false),
       land: async (options?: VizLandOptions) => {
         log.push(`land ${tool}${options?.approval !== undefined ? ' approved' : ''}`);
         return options?.approval !== undefined && how.nothing === true ? { ok: false, reason: 'NOTHING_TO_APPROVE', detail: 'nothing to approve' } : { ok: true };
@@ -692,6 +708,19 @@ describe('which calls are asked', () => {
     const result = await port.call('viz.show');
     expect(result).toMatchObject({ ok: true, shown: { status: 'no-place', says: said.notLit() } });
     expect(log.filter((line) => line.startsWith('land'))).toEqual(['land show approved']);
+  });
+
+  it('the session moved while a look whose rows cannot be lit was asked: not landed, and the sentence says the rows could not be lit', async () => {
+    const lit: VizShowing = { kind: 'look', viewId: 'scatter', field: 'price', value: 56, rows: { table: 'data', ids: ['d2'] } };
+    const step: VizShowing = { kind: 'step', to: 'c1', direction: 'back' };
+    const log: string[] = [];
+    const pointer = createPointer({ stage: recordingStage(log), where: scriptedWhere(log, () => FOUND), frames: null, reducedMotion: () => false });
+    const port = onScreen(handPort(log, [step, lit], { stale: () => true }), { pointer, views, ask: async () => YES, hover: () => { throw new Error('no hover'); } });
+    const result = await port.call('viz.show');
+    expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved });
+    expect((result['shown'] as { items: readonly unknown[] }).items.at(-1)).toEqual({ status: 'moved', says: said.sessionMovedWithNoPlace(said.notLit()) });
+    expect(said.sessionMovedWithNoPlace(said.notLit())).not.toContain('no place');
+    expect(log.some((line) => line.startsWith('land'))).toBe(false);
   });
 });
 

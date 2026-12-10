@@ -9,6 +9,7 @@
  * onBranch / isCursor flags) and calls `onSeek` on click.
  */
 import { useState } from 'react';
+import type { WordsOptions } from 'vizfootprint/session';
 import type { CommitView } from '../adapter/types.js';
 import { commitWords } from './format.js';
 import { notJudgedWords } from './reasonWords.js';
@@ -19,6 +20,13 @@ export interface CommitLogProps {
   /** Family chips (interaction · design · analysis · story) to hide a family from the list. Shown when more than one family is present; false hides the chips. */
   readonly families?: boolean;
   readonly emptyText?: string;
+  /**
+   * The name a person knows each view by, by view id (the chart's title, the
+   * table's name the host already shows). A chip of a commit made on a
+   * labelled view names it after its words: `price = at least 150 on "Sales by
+   * month"`. Without it every chip reads as before.
+   */
+  readonly labels?: WordsOptions['labels'];
   readonly className?: string;
 }
 
@@ -82,7 +90,7 @@ export function CommitLog(props: CommitLogProps): JSX.Element {
             <span className="vzf-chip-body">
               {/* the ONE owner of a commit's words, below the React packages (`vizfootprint/session` ·
                   `commitWords`): the history reader's sentence says these same words for this commit */}
-              {commitWords(c)}
+              {commitWords(c, props.labels)}
             </span>
             {c.intent && <span className="vzf-cause">{c.intent}</span>}
             {c.replayedFrom !== undefined && (

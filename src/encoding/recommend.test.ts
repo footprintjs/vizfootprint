@@ -28,12 +28,15 @@ const ABSENCE = { field: 'report_state', states: ['present', 'unavailable', 'unk
 const facet = (over: Partial<ColumnFacet> & { readonly field: string }): ColumnFacet => ({ type: 'string', ...over });
 
 describe('the policy is data', () => {
-  it('is nine rules, each with an id, a place and a sentence a person can read', () => {
+  it('is twelve rules, each with an id, a place and a sentence a person can read', () => {
     expect(RANKING_POLICY.map((rule) => rule.id)).toEqual([
       'one-value-last',
+      'a-row-name-groups-nothing',
       'nearly-all-different-last',
       'a-note-last',
       'date-on-an-axis',
+      'a-prediction-on-x',
+      'a-measurement-on-y',
       'measure-on-a-magnitude',
       'named-for-the-channel',
       'an-order-on-an-axis',
@@ -41,7 +44,7 @@ describe('the policy is data', () => {
       'an-identifier-last',
     ]);
     expect(RANKING_POLICY.filter((rule) => rule.place === 'last').map((rule) => rule.id)).toEqual(['an-identifier-last']);
-    expect(RANKING_POLICY.filter((rule) => rule.place === 'end').map((rule) => rule.id)).toEqual(['one-value-last', 'nearly-all-different-last', 'a-note-last']);
+    expect(RANKING_POLICY.filter((rule) => rule.place === 'end').map((rule) => rule.id)).toEqual(['one-value-last', 'a-row-name-groups-nothing', 'nearly-all-different-last', 'a-note-last']);
     for (const rule of RANKING_POLICY) expect(rule.because).toContain('{column}');
   });
 
@@ -49,7 +52,7 @@ describe('the policy is data', () => {
     // a preference — negative, and the earlier rule ranks lower
     expect(placeIn(facet({ field: 'week', type: 'date' }), 'x')).toEqual({
       rule: 'date-on-an-axis',
-      rank: -6,
+      rank: -8,
       reason: '"week" is a date and x is an ordered axis — time is the thing an axis reads best',
     });
     expect(placeIn(facet({ field: 'cases', type: 'number', role: 'measure' }), 'y').rank).toBe(-5);
@@ -86,7 +89,7 @@ describe('the policy is data', () => {
 
   it('demotes an identifier below the columns no rule named, wherever one is allowed at all', () => {
     const placed = placeIn(facet({ field: 'jurisdiction', role: 'identifier' }), 'color');
-    expect(placed).toMatchObject({ rule: 'an-identifier-last', rank: 9 });
+    expect(placed).toMatchObject({ rule: 'an-identifier-last', rank: 12 });
     expect(placed.reason).toContain('one mark per row is a list rather than a chart');
   });
 

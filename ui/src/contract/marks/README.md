@@ -49,8 +49,9 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    default `'id'`), so the shared hover and the locate port work from the
    marks with no second pass. A cell is an id by the one rule (`rowIdText`
    from `vizfootprint/data`, the hover's own reader, `../../charts/hover`): a
-   text as written, a finite number as its shortest decimal; a row with any
-   other id cell is still listed, as a row with no id, so its mark is never
+   text as written, a number no further than 2^53 - 1 from zero as its
+   shortest decimal, a bigint as its decimal; a row with any other id cell (a
+   number past 2^53 - 1 among them) is still listed, as a row with no id, so its mark is never
    "all hovered".
 3. **The selection is the reaching one.** The rows kept are the rows
    `keepPredicate` keeps: the filters that reach the view through the link

@@ -167,4 +167,17 @@ describe('findMark', () => {
     expect(namesRow(['1'], '2')).toBe(false);
     expect(namesRow(undefined, '1')).toBe(false);
   });
+
+  it.each([
+    ['the number 7 is the row "7"', 7, true],
+    ['the bigint 7 is the row "7"', 7n, true],
+    ['-7 is the row "-7"', -7, true],
+    ['minus zero is the row "0"', -0, true],
+    ['the text "07" is not the row "7"', '07', false],
+    ['a number past 2^53 - 1 names no row', 9007199254740992, false],
+    ['NaN names no row', Number.NaN, false],
+    ['true names no row', true, false],
+  ] as const)('an asked id is read by the one reading of a row id: %s', (_, id, found) => {
+    expect(namesRow(['7', '-7', '0', '9007199254740992', 'NaN', 'true', undefined], id)).toBe(found);
+  });
 });

@@ -171,7 +171,7 @@ host shows any recorded step, whoever made it.
 | act | placement |
 |---|---|
 | `filter` with a closed range | a `drag` along the channel that shows its field now, asked with that `field`; an end that leaves its value out (`{ exclusive: v }`) is dragged to its value, and the act lands as recorded |
-| `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`): a table row, a network node |
+| `select` of one value on the view's row field | a `press` on the row (`{ by: 'row' }`): a table row, a network node. The row is asked by the one reading of a row id (`rowIdText`): the number `7` is the row `'7'`, minus zero the row `'0'`; a number past 2^53 - 1 from zero names no row and is `not-a-value`, in words that say why |
 | `select` of one value on the view's category field | a `press` on the mark the chart draws it under (`{ by: 'category' }`, with its `field`): a map region |
 | `select` of one value on the view's colour field | a `press` on its legend entry (`{ by: 'category' }`, the value as the legend names it, `slotName`, with its `field`): a scatter's colour group. The chart answers with the entry's box; a group cut into "and N more" is `not-drawn` |
 | `select` of a cell (`fields` + `values`) with a value on either side | a `press` on the cell (`{ by: 'cell' }`), each side on the channel that shows its field now and asked with it (`xField`, `yField`); a range side is its two ends, an end that leaves its value out stands at its value, and a value on a band is asked as the band names it. A heatmap's own cell (a bucket by a row) is one; the chart answers `no-mark` when no one drawn cell holds it |
@@ -332,7 +332,9 @@ that shows nothing (`propose_chart`, a `paths` adopt) is
 asked with nothing drawn; so is an act with no place on screen. An act with no
 place that could not land anyway (`landOn` leaves `no-place` out) is not
 asked. `onScreen.menu.test.ts` runs every tool on the menu, from the port's own
-two columns, both ways.
+two columns, both ways; `onScreen.acts.test.ts` runs every form of act
+`viz.dispatch` sends (a yes, a no, a move while asked, no answer, a dispose,
+two calls at once).
 
 **The order.** The pointer goes to the act's place and says `Waiting for a yes
 or a no before the act on <target>.` (`wait`, holding the pointer); then `ask`
@@ -344,6 +346,8 @@ meanwhile: a later call waits, as it waits for a play.
 |---|---|---|---|
 | `{ approval: { by, approver? } }` | the press, after the answer | at the press, with that approval on every commit | the tool's result plus `shown` |
 | …and the port's `stale()` says the session moved (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
+| …an act with no place, and the port's `stale()` says the session moved (asked just before the land) | nothing: `The session moved on before the act was performed, so nothing landed.` and then why nothing was drawn (no place, or rows that could not be lit) | NO; nothing recorded | the same `NOT_LANDED` and `shown: { status: 'moved' }`: one rule with a place or none. It is asked before the land, so a port with no place for the yes (a session the library did not build) does not land the call plainly after a move |
+| …the person moved and then sought back to the very position the call was read at | as a yes | yes, with the approval, on a new branch from there | the position is the cursor, so `stale()` is `false` again (the session's position rule) |
 | …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }`; a play that ends another way (moved or not seen on the page), and an act with no place, keep their end, and their `says` adds that the session was not checked: with the same `reason`, unless the act had no place, whose reason stays |
 | …on a call the port has no place for a yes on (`NOTHING_TO_APPROVE`: it lands no commit, or its session has no door) | as its act is | yes, with no approval | `shown.says` adds that the yes is recorded nowhere |
 | `{ decline: { by, approver?, reason? } }` | no press: `Declined: …` at the place | NO | the port's `DECLINED` plus `shown: { status: 'declined' }` |
