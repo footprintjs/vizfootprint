@@ -301,6 +301,8 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   {columns.map((field) => (
                     <th
                       key={field}
+                      data-vzf="column-header"
+                      data-field={field}
                       scope="col"
                       aria-sort={ariaSortFor(field)}
                       {...(cycle && {

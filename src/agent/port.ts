@@ -66,6 +66,13 @@ export type VizShowing =
       readonly rows?: { readonly table: string; readonly ids: readonly string[] };
     };
 
+/** A look at a whole view, or at one whole column of it: the view, and the column when there is one. */
+export interface VizLooksAt {
+  readonly viewId: string;
+  /** A column of the view's table. Absent = the whole view. */
+  readonly field?: string;
+}
+
 /** What a host states when it lands a held call. */
 export interface VizLandOptions {
   /**
@@ -129,6 +136,14 @@ export type VizPrepared =
        * absent for a tool that shows nothing.
        */
       readonly shows?: readonly VizShowing[];
+      /**
+       * What a look at a whole view, or at one whole column of it (`field`), points at: `hover` with no value sets
+       * it instead of `act` and `shows`, as a deeply frozen copy. It selects nothing, lands nothing and names no
+       * row. A host that shows it points at the column where the view names it (an axis title, a legend, a header)
+       * or at the view itself (`onScreen` in `vizfootprint-ui/pointer`); a host that does not know it lands the call
+       * as a read.
+       */
+      readonly looksAt?: VizLooksAt;
       /**
        * Land the call and answer its result. A second call answers the first one's promise: the call never lands twice.
        *

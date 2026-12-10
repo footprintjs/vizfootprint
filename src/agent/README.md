@@ -1136,7 +1136,7 @@ that builds its own port object, or hands one to `registerVizFrontendTools`
 
 `port.prepare(name, args, context)` reads a call and has no effect at all. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
-`{ status: 'ready', tool, approvable?, act?, shows?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
+`{ status: 'ready', tool, approvable?, act?, shows?, looksAt?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
 `fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
@@ -1203,7 +1203,9 @@ to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 
 A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
 hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
-order they are shown. A prepared call never carries both. Their `call` is
+order they are shown. A prepared call never carries both. A `hover` at a
+whole column or a whole view carries neither: it carries `looksAt`
+(`{ viewId, field? }`, frozen), what the look points at. Their `call` is
 prepare then land too, with no wait between the two, but `clear_all`, `open`,
 `rows` and `hover` read the session asynchronously at prepare (`overview()` or
 a count; the session has no synchronous read of what they need), so their

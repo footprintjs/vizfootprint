@@ -1775,6 +1775,18 @@ export type MarkCountResult =
   | { readonly ok: true; readonly viewId: string; readonly table: string; readonly notJudged: readonly NotJudged[] | 'count-refused' }
   | { readonly ok: false; readonly reason: MarkCountRefusal; readonly rejected: string; readonly nearest?: readonly NearestView[] | readonly NearestColumn[] };
 
+/**
+ * What `countRows` counts: the rows a view keeps under the selections that reach it and, with `field`, how many of
+ * them hold a value in that column (not null). A look at a whole view or a whole column, as `countMark` is a look
+ * at one mark.
+ */
+export interface RowsQuery {
+  /** The view (or `viewId~layerId` layer address). */
+  readonly viewId: string;
+  /** A column of the view's table. Absent = the whole view: every row it keeps holds the look. */
+  readonly field?: string;
+}
+
 // ── The find port: where the next match is, in the order this view is in. ──
 
 /**

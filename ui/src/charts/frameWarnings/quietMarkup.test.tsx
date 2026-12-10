@@ -13,10 +13,12 @@
  * brush edges a brushing chart draws since the keyboard path are removed before hashing (`withoutBrushEdges`);
  * a root that holds those controls is a `group`, not an `img` (an image's children are presentational), so the scatter's and the line's fingerprints were taken again; with that one attribute put back to `img` they are the earlier ones.
  * The window's keyboard control a scatter and a numeric line draw since a person's zoom is removed the same way (`withoutWindowKeys`).
+ * So are the hooks that name a column (`data-vzf="axis-title"` and its `data-field`), drawn since a look at a whole column can be shown (`withoutColumnHooks`).
  */
 import { createHash } from 'node:crypto';
 import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { withoutWindowKeys } from '../window/windowKeys.coverage.helpers.js';
+import { withoutColumnHooks } from '../columnHooks.coverage.helpers.js';
 import { expect, it, vi } from 'vitest';
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
@@ -48,7 +50,7 @@ function quietMarkup(entry: (typeof QUIET)[number], options: object): string {
     callbacks: { emit: vi.fn(), hover: vi.fn(), navigate: vi.fn(), reencodeRequest: vi.fn() } });
   handle.update({ rows: entry.rows, encodings: entry.encodings, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 300, height: 200 },
     ...(entry.layers ? { layers: [{ layerId: 'dots', table: 't', rows: entry.rows, encodings: entry.encodings }] } : {}) });
-  const html = withoutBrushEdges(withoutWindowKeys(el));
+  const html = withoutBrushEdges(withoutWindowKeys(withoutColumnHooks(el)));
   handle.unmount();
   el.remove();
   return html;

@@ -79,7 +79,7 @@ import { RowCounts, type RowCountReads } from './rowCount.js';
 import { keepsFragment, keepsOf, type KeepsPort } from './selectionKeeps.js';
 import { copyCellValues, copyRange, newRangeIssue, type EndNames } from '../data/rangeEnd.js';
 import { closestNames, withNearest } from './nearestNames.js';
-import { markQueryOf } from './markQuery.js';
+import { markQueryOf, rowsQueryOf } from './markQuery.js';
 import { PositionJudgement } from './positionJudgement.js';
 import { travelFoldKey } from './travelFoldKey.js';
 import { extentsInForce, foldGrown, growStep, nearAt, type NearFold, type SelectionStep } from './nearFold.js';
@@ -177,6 +177,7 @@ import type {
   FindInViewResult,
   MarkQuery,
   MarkCountResult,
+  RowsQuery,
   GapCode,
   GapOp,
   DispatchOptions,
@@ -569,6 +570,16 @@ export interface InteractionSession {
    * however often it is asked.
    */
   countMark(query: MarkQuery): Promise<MarkCountResult>;
+
+  /**
+   * HOW MANY ROWS A VIEW HOLDS — a pointer at a whole view or a whole column,
+   * counted: `of` is the rows the view keeps under the clauses that reach it;
+   * `rows` is how many of them hold a value on `field` (not null), or all of
+   * them when no field is named. One or two engine counts, read at the call,
+   * never kept. A read only, refused in `countMark`'s words: nothing lands, no
+   * gap is filed.
+   */
+  countRows(query: RowsQuery): Promise<MarkCountResult>;
 
   /**
    * Every table name readable AT THE CURSOR: the declared ones, then the
@@ -3552,6 +3563,36 @@ class InteractionSessionImpl implements InteractionSession {
     if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the mark was counted — ask again` };
     if (isRejection(rows) || isRejection(of)) return { ...base, notJudged: 'count-refused' };
     return { ...base, rows: rows.count, of: of.count };
+  }
+
+  async countRows(query: RowsQuery): Promise<MarkCountResult> {
+    // read as `countMark` reads its query: plain own data, each field once, no getter run
+    const asked = rowsQueryOf(query);
+    if ('rejected' in asked) return { ok: false, reason: asked.reason, rejected: asked.rejected };
+    const { viewId, field } = asked;
+    if (!this.holdsView(viewId)) {
+      const nearest = this.nearestViews(viewId);
+      return { ok: false, reason: 'unknown-view', rejected: `no declared view "${viewId}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const reach = await this.viewClauses({ viewId });
+    if (!reach.ok) return { ok: false, reason: reach.reason, rejected: reach.rejected };
+    const { table, provider, version, clauses, filters, columns } = reach;
+    if (field !== undefined && !('rejected' in columns) && !columns.some((c) => c.name === field)) {
+      const nearest = this.nearestColumns(field, table, columns);
+      return { ok: false, reason: 'unknown-field', rejected: `no column "${field}" in table "${table}"`, ...(nearest.length > 0 ? { nearest } : {}) };
+    }
+    const base = { ok: true as const, viewId, table };
+    const unread = this.position.unreadBy(table, clauses);
+    if (unread.length > 0) return { ...base, notJudged: unread };
+    // the rows that hold no value are the IS NULL point (`PointClause` with `null`), the one null rule every engine answers alike
+    const empty: PredicateClause | undefined = field === undefined ? undefined : { kind: 'point', field, value: null };
+    const [of, missing] = await Promise.all([
+      this.ask(table, provider, filters, { mode: 'count' }),
+      empty === undefined ? undefined : this.ask(table, provider, [...filters, empty], { mode: 'count' }),
+    ]);
+    if (this.sourceVersion(table) !== version) return { ok: false, reason: 'version-moved', rejected: `table "${table}" was refreshed while the rows were counted — ask again` };
+    if (isRejection(of) || (missing !== undefined && isRejection(missing))) return { ...base, notJudged: 'count-refused' };
+    return { ...base, rows: missing === undefined ? of.count : of.count - missing.count, of: of.count };
   }
 
   async findInView(query: FindQuery): Promise<FindInViewResult> {

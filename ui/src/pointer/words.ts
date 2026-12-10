@@ -7,9 +7,10 @@ import { questionWords } from '../contract/locate.js';
 import { quote } from 'vizfootprint/def';
 import type { PlayStatus, PointerTarget } from './types.js';
 
-/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`. */
+/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control was given (`the axis title of "price"`). */
 export function targetWords(target: PointerTarget): string {
-  return target.on === 'chart' ? questionWords(target.question) : `the control ${quote(target.selector)}`;
+  if (target.on === 'chart') return questionWords(target.question);
+  return target.name ?? `the control ${quote(target.selector)}`;
 }
 
 /** Why a place that was found cannot be pressed: outside the window, covered, not in the page, or the page cannot tell. */
@@ -30,6 +31,16 @@ export function withArticle(word: string): string {
 /** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
 export function lookWords(field: string, value: unknown): string {
   return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
+}
+
+/** The words a look at a whole column shows beside the arrow: `pointing at the column "price"`. */
+export function columnLookWords(field: string): string {
+  return `pointing at the column ${quote(field)}`;
+}
+
+/** The words a look at a whole view shows beside the arrow: `pointing at the view "scatter"`. */
+export function viewLookWords(viewId: string): string {
+  return `pointing at the view ${quote(viewId)}`;
 }
 
 export const said = {

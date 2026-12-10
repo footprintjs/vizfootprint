@@ -52,6 +52,7 @@ export type {
   MarkQuery,
   MarkCountResult,
   MarkCountRefusal,
+  RowsQuery,
   SaveSelectionSource,
   SaveSelectionResult,
   ApplySavedOptions,

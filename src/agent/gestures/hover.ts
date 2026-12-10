@@ -1,9 +1,12 @@
 /**
- * `hover` — point at one mark without selecting it. A READ: the answer says
- * what the mark holds now, `{ viewId, table, rows, of }`, counted by the
- * session (`countMark`) under the selections that reach the view.
+ * `hover` — point at one mark, one whole column or one whole view without
+ * selecting anything. A READ: the answer says what the look holds now,
+ * `{ viewId, table, rows, of }`, counted by the session under the selections
+ * that reach the view: `of` is the view's rows; `rows` the mark's
+ * (`countMark`), the rows that hold a value in the column, or all of them for
+ * the view (`countRows`).
  *
- * THE LAW: a hover never reaches the record. Nothing lands, no gap is filed
+ * THE LAW: a hover (of a mark, a column or a view) never reaches the record. Nothing lands, no gap is filed
  * (a refusal is a sentence at prepare), and nothing is kept: after any number
  * of hovers the commits, the gaps, `whats_here` and a checkpoint are those of a
  * session that never hovered (`hover.test.ts`, "THE LAW").
@@ -17,7 +20,7 @@
 import { rowIdText } from '../../data/rowId.js';
 import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../../encoding/index.js';
 import type { InteractionSession, Overview } from '../../session/index.js';
-import type { VizPrepared, VizShowing, VizToolResult } from '../port.js';
+import type { VizLooksAt, VizPrepared, VizShowing, VizToolResult } from '../port.js';
 import { heldAt, readyCall, refusedCall } from '../prepared.js';
 import { addressesOf, columnsOf, gestureRefusal, nearestColumns, tableOf, unknownColumn, unknownView } from './names.js';
 
@@ -27,13 +30,21 @@ export async function prepareHover(session: InteractionSession, args: Record<str
   if (viewId === null) return readyCall('hover', () => ({ ok: true, hover: null }), heldAt(session));
   const field = args['field'];
   const value = args['value'];
-  if (typeof viewId !== 'string' || typeof field !== 'string' || !isMarkValue(value)) {
-    return refusedCall(gestureRefusal('PAYLOAD_INVALID', 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a finite number, true or false)'));
+  // a look at the whole view (no field) or at a whole column (a field, no value); a value with no field is no look
+  const whole = value === undefined && (field === undefined || typeof field === 'string');
+  if (typeof viewId !== 'string' || (!whole && (typeof field !== 'string' || !isMarkValue(value)))) {
+    return refusedCall(gestureRefusal('PAYLOAD_INVALID', 'hover requires viewId (a string, or null to end the pointing); then field (a string) to look at a column, and value (a text, a finite number, true or false) to look at one mark'));
   }
   const overview = await session.overview();
   const known = addressesOf(overview);
   if (!known.some((k) => k.name === viewId)) return refusedCall(unknownView(viewId, known));
   const table = tableOf(overview, viewId);
+  if (whole) return prepareWholeLook(session, overview, viewId, table, field as string | undefined);
+  return prepareMarkLook(session, overview, viewId, table, field as string, value as string | number | boolean);
+}
+
+/** A look at one mark: judged above to be a text field and one value. */
+async function prepareMarkLook(session: InteractionSession, overview: Overview, viewId: string, table: string, field: string, value: string | number | boolean): Promise<VizPrepared> {
   /* v8 ignore next -- the encoding fold holds a map for every address it lists, an empty one for a view that shows nothing; the arm keeps the type honest */
   const shown = [...new Set(Object.values(overview.encodings[viewId] ?? {}))];
   if (!shown.includes(field)) {
@@ -50,6 +61,24 @@ export async function prepareHover(session: InteractionSession, args: Record<str
   if (unaddressable !== null) return refusedCall(gestureRefusal('UNADDRESSABLE_VALUE', unaddressableValueRefusal(`view "${viewId}"`, field, 'point', scale!, unaddressable.delivered)));
   const look: VizShowing = { kind: 'look', viewId, field, value, ...(await rowsNamed(session, overview, viewId, table, field, value)) };
   return readyCall('hover', () => countOf(session, viewId, field, value), heldAt(session), undefined, [look]);
+}
+
+/**
+ * A look at a whole view, or at one whole column of it: no mark, so no row is named and nothing is lit. A column is
+ * any column of the view's table: what the view draws it on (an axis, a legend, a header) is the screen's to say,
+ * and the counts are true of it under the selections that reach the view whether a chart draws it or not.
+ */
+function prepareWholeLook(session: InteractionSession, overview: Overview, viewId: string, table: string, field: string | undefined): VizPrepared {
+  if (field !== undefined && !columnsOf(overview, table).some((c) => c.field === field)) return refusedCall(unknownColumn(field, overview, table));
+  const looksAt: VizLooksAt = field === undefined ? { viewId } : { viewId, field };
+  return readyCall('hover', () => rowsOf(session, viewId, field), heldAt(session), undefined, undefined, looksAt);
+}
+
+async function rowsOf(session: InteractionSession, viewId: string, field: string | undefined): Promise<VizToolResult> {
+  const counted = await session.countRows(field === undefined ? { viewId } : { viewId, field });
+  // judged at prepare against the same reading; a refusal here is the session's own, in its words
+  if (!counted.ok) return gestureRefusal('UNREADABLE', counted.rejected);
+  return field === undefined ? counted : { ...counted, field };
 }
 
 /** What a mark can be: the values `countMark` counts. */

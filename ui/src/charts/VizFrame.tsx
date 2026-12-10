@@ -224,6 +224,12 @@ export interface FrameAxis {
    * `<title>`. Absent = drawn as written.
    */
   readonly declared?: boolean;
+  /**
+   * The one column every layer draws on this axis. Given, the merged title carries it as a hook a host finds it by
+   * (`[data-vzf="axis-title"][data-field="<field>"]`), where a pointer shows a look at the whole column. Absent =
+   * the layers draw two columns there, or none (a count).
+   */
+  readonly field?: string;
 }
 
 export interface VizFrameProps {
@@ -456,12 +462,12 @@ function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: Frame
         </text>
       ))}
       {frame.x?.label === undefined ? null : (
-        <text className="vzf-tick vzf-frame-axislabel" x={(plot.left + plot.right) / 2} y={floor - 8} textAnchor="middle">
+        <text className="vzf-tick vzf-frame-axislabel" x={(plot.left + plot.right) / 2} y={floor - 8} textAnchor="middle" data-vzf="axis-title" data-field={frame.x.field}>
           {axisWords(frame.x.label, frame.x.declared, plot.right - plot.left)}
         </text>
       )}
       {frame.y?.label === undefined ? null : (
-        <text className="vzf-tick vzf-frame-axislabel" x={14} y={(plot.top + plot.bottom) / 2} textAnchor="middle" transform={`rotate(-90 14 ${String((plot.top + plot.bottom) / 2)})`}>
+        <text className="vzf-tick vzf-frame-axislabel" x={14} y={(plot.top + plot.bottom) / 2} textAnchor="middle" transform={`rotate(-90 14 ${String((plot.top + plot.bottom) / 2)})`} data-vzf="axis-title" data-field={frame.y.field}>
           {axisWords(frame.y.label, frame.y.declared, plot.bottom - plot.top)}
         </text>
       )}

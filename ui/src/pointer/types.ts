@@ -25,6 +25,8 @@ export type PointerTarget =
       readonly on: 'element';
       /** The control's stable hook, a CSS selector. */
       readonly selector: string;
+      /** The words that name it in a sentence (`the axis title of "price"`). Absent = `the control` and its selector, quoted. */
+      readonly name?: string;
     };
 
 /** What the arrow does there: press the middle of the place, drag across it, or only point at it. */

@@ -34,6 +34,9 @@
  * A scatter and a line on a run of numbers draw the window's keyboard control since a person's zoom
  * (`.vzf-window-keys-group`); the markup is fingerprinted with it removed too (`withoutWindowKeys`), and
  * its own markup is pinned in `../../charts/window/windowGestures.test.tsx`.
+ * Every chart marks the places that name a column (`data-vzf="axis-title"`, `"legend"`, with `data-field`) since a
+ * look at a whole column can be shown; the markup is fingerprinted with those attributes removed
+ * (`withoutColumnHooks`), and the hooks are pinned in `../../pointer/columnLook.charts.test.tsx`.
  * An id is fingerprinted as a name (`idNames`): the warning badge names its list with React's `useId`, whose
  * value is a count of every `useId` mounted before it, so the two badge pins were taken again with the
  * name written `id-1`; with the name they held put back (`:ri:` and `:r1d:`) they are the earlier pins.
@@ -41,6 +44,7 @@
 import { createHash } from 'node:crypto';
 import { withoutBrushEdges } from '../../primitives/brushEdges.coverage.helpers.js';
 import { withoutWindowKeys } from '../../charts/window/windowKeys.coverage.helpers.js';
+import { withoutColumnHooks } from '../../charts/columnHooks.coverage.helpers.js';
 import { idNames } from '../../primitives/idNames.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
@@ -117,7 +121,7 @@ function draw(renderer: Renderer, state: Partial<RenderState>, layerIds: readonl
   });
   cleanups.push(() => mounted.unmount());
   mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover: null, theme: {}, size: { width: 420, height: 300 }, ...state });
-  return { html: withoutBrushEdges(withoutWindowKeys(el)), hello: JSON.stringify(mounted.hello) };
+  return { html: withoutBrushEdges(withoutWindowKeys(withoutColumnHooks(el))), hello: JSON.stringify(mounted.hello) };
 }
 
 type Spec = Readonly<Record<string, unknown>> & { readonly kind: string };

@@ -33,7 +33,7 @@ pointer.dispose();                            // when the view goes: the layer i
 
 | part | what |
 |---|---|
-| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them) |
+| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector, name? }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them), or a part of a chart a look at a column points at; `name`, when given, is how the sentences name it (`the axis title of "price"`) |
 | `gesture` | `press` (the middle of the place), `drag` (along a range: left to right on `x`, from the floor up on `y`; corner to corner across a box), or `point` (no gesture: the arrow goes there and the place is highlighted) |
 | `words` | optional words beside the arrow, also handed to `announce` |
 
@@ -153,7 +153,7 @@ called again, and the stage is cleared; if it never settles, neither does
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField?, zooms?, window? }`;
+view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField?, zooms?, window?, headers? }`;
 `shows` names the field on each channel now, `bands` the channels drawn as a
 band of categories, `rowField` the field its rows or nodes are named by, and
 `categoryField` the field its marks are named by when no channel shows it, a
@@ -164,8 +164,9 @@ the channels its chart can draw a window on, its renderer's `canPanZoom`
 values now, `{ kind: 'numbers' | 'dates', transform?: 'linear' | 'log' }` (a
 scatter: `{ x: { kind: 'numbers' }, y: { kind: 'numbers' } }`, with
 `transform: 'log'` on an axis drawn so; a line over dates: `{ x: { kind:
-'dates' } }`), and `window` the window it shows now, `views[].window` as the
-session serves it). With it a
+'dates' } }`), `window` the window it shows now, `views[].window` as the
+session serves it, and `headers` the columns a table draws a header for, in
+order). With it a
 host shows any recorded step, whoever made it.
 
 | act | placement |
@@ -185,6 +186,8 @@ host shows any recorded step, whoever made it.
 | `bookmark` | a `press` on the bookmark button |
 | `{ seek: <commit id> }` | a `press` on that commit's chip (`[data-commit="<id>"]`) |
 | `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
+| `{ looksAt: { viewId, field } }`, a look at a whole column | a `point` at the first place the view names the column, in the order a person reads them: the x axis title, the y axis title, the legend (`colorField`), a table header (`headers`), a map's field label (`categoryField`). Each is a hook the built-in charts draw inside the view's `element`: `[data-vzf="<place>"][data-field="<field>"]`, the place one of `axis-title`, `legend`, `column-header`, `field-title`. Words: `pointing at the column "<field>"`. A column the view names nowhere is `field-not-shown`, and its sentence lists the columns the view does name |
+| `{ looksAt: { viewId } }`, a look at the whole view | a `point` at the view's own `element`, with the words `pointing at the view "<viewId>"` |
 | `navigate` on `layout:dashboard`, `preset` | a `press` on the arrangement switch's option (`[data-preset-option="<preset>"]`) |
 | `navigate` on `layout:dashboard`, `focus` | a `press` on that view's thumbnail (`[data-chart="<viewId>"] [data-vzf="focus-thumb"]`) |
 | `navigate` with a `window` on one channel the view `zooms`, which its axis draws | a `drag` along that channel between the two bounds, as a `filter` range gets, asked with the field the view shows there now. A `null` beside it on a channel that shows no window changes nothing |
@@ -237,7 +240,7 @@ const { createPointer, onScreen } = await import('vizfootprint-ui/pointer');
 
 const session = buildDashboard(def).createSession();
 const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
-const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField?, zooms?, window? }
+const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField?, zooms?, window?, headers? }
 const stop = new AbortController();
 const port = onScreen(vizAsTools(session), {
   pointer,
@@ -446,6 +449,16 @@ place, stopped, overtaken, or not reached because the call ended before it);
 look in every sentence: a stopped look says no look was shown, not that an
 act did not land, in `shown.says` and in the `NOT_LANDED` `detail`.
 
+**A look at a whole column or a whole view** is a prepared `hover` call with
+`looksAt` and no `shows` (`src/agent/gestures/README.md`). It is played as a
+look: pointed at, landed at the point, a stop named as a look's, `reveal`
+asked for its view, never asked about under `ask` (it is a read). It names no
+row, so it lights none, and rows a look at a mark lit go dark, as when a
+pointing ends. A prepared call that carries `shows` plays the shows; `looksAt`
+is read only without them. `columnLook.charts.test.tsx` renders every
+built-in chart and checks that the hooks it draws are the ones `placementOf`
+asks for.
+
 **"In front" is the record's note, and the host's tab.** `viz.open` lands the
 layout notes; the cockpit draws them. A host whose views live in its own tabs
 shows the view with its `reveal`. The focus note finds its thumbnail only when
@@ -517,6 +530,7 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | `where.ts` | `whereOnPage`: the one DOM-reading file of the order |
 | `domStage.ts` | `domStage`: the drawn layer; `ownStage`, the one a pointer makes for itself (none drawn where there is no document) |
 | `placementOf.ts` | from a recorded act to a placement; pure |
+| `columnLook.ts` | where a look at a whole column or a whole view is placed, and why a column has no place; pure |
 | `onScreen.ts` | `onScreen`: an agent's tool port whose acts are shown, then landed; with `ask`, after a person's yes |
 | `ask.ts` | what a host's `ask` is handed and answers, the one reader of that answer, and the wait for it |
 | `oneAtATime.ts` | the turns `onScreen` takes: one at a time, in the order asked |
