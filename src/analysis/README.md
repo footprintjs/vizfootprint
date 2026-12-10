@@ -192,6 +192,8 @@ A refusal here is an ordinary `guard-failed` gap and **the act does not happen**
 
 **At the write** — the output name against the table's DECLARED columns. Nothing new: this is the existing law in [`../data/README.md`](../data/README.md), unchanged. A formula whose column is called `price` on a table that declares `price` lands its commit (the analysis really ran) and refuses the write, with `materialized: []` and the sentence *"a computed column may not take a source column's name"*.
 
+**Over another table** — a formula declared on `plots` and run with `{ table: 'fields' }` lands on `plots` by row KEY, never by position: each value goes to the row with the key it was computed for, and a table with no key (or a key on two rows) refuses the act before it lands. This is the session's law for every columns analysis, not the formula's ([`../session/README.md`](../session/README.md), "A column computed over one table lands on another only by row key").
+
 ### What the chart is handed, and why it is columns
 
 `toRunInput` folds out — in one walk — only the columns the expression names, and hands the chart those arrays plus the row count. Not the rows.

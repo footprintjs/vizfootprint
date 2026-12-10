@@ -320,15 +320,17 @@ describe('judged before anything moves, in the derive taxonomy', () => {
     const noProvider = await ghost.declareAnalysis('rate', { cause });
     expect(noProvider.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'ghost' });
     expect(noProvider.gap?.detail).toBe('no provider for table "ghost"');
-    // a declared table on an engine this build does not run: the store cannot say which columns are the map's
+    // a declared table on an engine this build does not run, written from another table: its rows cannot be
+    // read to place the values by key, so the act is refused before it lands — still in the derive taxonomy
     const def: DashboardDef = {
       ...defWith({ twice: { builtin: 'derive', table: 'notes', name: 'twice', column: tree({ op: 'mul', args: [{ col: 'cases' }, { lit: 2 }] }) } }),
-      data: { cells: { rows: [...ROWS] }, notes: { rows: [...ROWS], engine: 'wasm' } },
+      data: { cells: { rows: [...ROWS], key: 'id' }, notes: { rows: [...ROWS], key: 'id', engine: 'wasm' } },
     };
     const notes = buildDashboard(def, noSqlConnection).createSession();
     const unsaid = await notes.declareAnalysis('twice', { cause });
-    expect(unsaid.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'notes' });
-    expect(unsaid.gap?.detail).toContain('could not say which columns are its own');
+    expect(unsaid.commit).toBeUndefined();
+    expect(unsaid.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'twice' });
+    expect(unsaid.gap?.detail).toContain('lands its columns on table "notes", whose rows could not be read to place them');
   });
 
   it('leaves every other analysis on the general codes, exactly as before', async () => {

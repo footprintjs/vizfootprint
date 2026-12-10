@@ -41,6 +41,7 @@ each file's own header carries the reasoning:
 | `neighbourhood.ts` | the three walks — one adjacency map, `egoIds` / `pathIds` / `componentIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question |
 | `namespaces.ts` | the names a session-authored commit lands under: the reserved fields and the synthetic `encoding:` / `link:` / `chart:` / `layout:` identities |
 | `stampCause.ts` | the cause a commit carries, validated and R1-forced rather than believed |
+| `rowPlacement.ts` | where a columns act's per-row values land when it ran over ANOTHER table: joined by both tables' keys, read the way a row id is spelled (`rowIdentity.ts`), with the counts (`RowPlacement`), or the sentence it is refused in — never by position ("A column computed over one table lands on another only by row key", below) |
 | `names/` | who holds a name — an analysis id, a column, a derived or filled table: held and reserved names, the one deciding function (`decideTaking`), supersession, names that read alike, an agent declaration's bounds and what a replay checks (its own [README](names/README.md); see *Who holds a name*) |
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `approvedAct.ts` | a person's yes or no on an act, as the host states it: the approval read once as plain data (`readApproved`), which acts land no commit to approve (`commitFree`), a decline read the same way with its reason cut at 300 characters (`readDecline`), the one sentence a decline is filed under (`declinedDetail`), and the symbol door a prepared call declines through (`declineAct`) |
@@ -2729,6 +2730,77 @@ it does not re-decide it. And because a related table is read under its own
 selection, the brush that shaped it is recorded as an input of the column on
 both sides — `why({ kind: 'column' })` names it, and would be lying if it did
 not (pinned by `relatedReads.test.ts`).
+
+### A column computed over one table lands on another only by row key
+
+A columns analysis computes one value per row of the table it READ, in that
+table's order, and lands on the table its output names. When those are one
+table, the order is the identity and the values land in it as they always have.
+When they are two — a formula declared on `plots` and run with `{ table: 'fields' }`
+— row 3 of the answer is not row 3 of `plots`, and it used to be written there
+anyway: the record then held values beside rows they were never computed from,
+and nothing said so.
+
+So the values cross only by the row's identity (`rowPlacement.ts`), for every
+actor, under the rule that already decides which tables an agent's act may read
+(`names/`):
+
+```ts
+await s.declareAnalysis('ratio', { table: 'fields' });   // declared on `plots`
+// each value lands on the `plots` row with the key it was computed for
+made.placement;      // { computedOver: 'fields', landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 2, missing: 1, unplaced: 1 }
+made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missing: 1, unplaced: 1, def: { … } }
+```
+
+- **Joined by the keys** each table declares (or an act minted), read the way a
+  row id is spelled (`rowIdentity.ts` · `keyedRowId`). A target row no computed
+  row names gets no value (missing, counted); a computed value whose key no
+  target row holds is not written (counted, `unplaced`). An empty key cell names
+  no row.
+- **No key, or a key on two rows, is refused** after the run and before the
+  commit, so nothing lands — what was asked, why it cannot be placed, and what
+  would make it work:
+
+  ```
+  analysis "ratio" was run over table "fields" and lands its columns on table "plots", so each value can be placed only on the row it was computed from, by that row's key — and table "fields" declares no key, so nothing was written by position and nothing landed. Declare data.fields.key, or run "ratio" over "plots".
+  ```
+- **Rows a caller HANDS the act (`input`) are placed by identity too.** On a
+  keyed table they are joined by its key, so its own rows in its order land
+  exactly where a run handed nothing would land them, and any other rows land
+  on the rows with their keys. On a table with no key they land only when they
+  are exactly its own rows in its order — the same row objects, or the same
+  cells row by row — and anything else is refused in words (`Declare
+  data.<table>.key, or hand it the table's own rows in their order.`). The
+  placement says the values were computed over rows HANDED in (`handed: true`)
+  and names no table they were read from, because none was read.
+- **The record says so.** The act's `table` is the table it was computed over,
+  as it always was; `landsOn` is added only when the values landed elsewhere,
+  with `missing` and `unplaced` beside it, so a reader of the log sees how the
+  rows met. Every act that landed on its own table is the bytes it always was.
+- **A run over its own table, handed nothing, is not moved by a tick.** Nothing
+  is read to place it (`placementFor` answers synchronously), so its commit lands
+  at the microtask it always did.
+- **A replay places them again and CHECKS the record.** A `landsOn` that names
+  another table than the one the replay lands on files a gap and writes nothing
+  for that act; so does a `landsOn` naming the very table the act read, which no
+  act records — that record was not written by this library as it stands. A
+  dashboard that cannot place the values at all (no key, rows it cannot read)
+  files a gap and writes nothing.
+- **What landed differently from its record is REPORTED, never filed.** A gap is
+  a refusal: nothing was written. When the values DID land, but not as the
+  record says, the replay lists the act on `ReplayResult.placements.rewritten`
+  (`RewrittenPlacement`: the commit, the analysis, why, what the record says,
+  how it was placed, one sentence) — the way `tests.rejudged` lists a test whose
+  row moved. Two reasons: `recorded-by-position`, a log written before records
+  named the table (no `landsOn`, run over another table), which wrote by
+  position when it ran and is placed by key now, so its values may differ; and
+  `counts-differ`, a record whose `missing` / `unplaced` are not what this
+  replay met. An act is listed there only once its values HAVE landed; one whose
+  write the landing door refuses (a source column of that name, say) is a gap,
+  and only a gap.
+
+A table that is not a table here is not joined to: nothing can land there, and
+the landing door says so as it always did.
 
 ### A commit may only mean what JSON can carry — so cleared is spelled `null`, once
 

@@ -74,6 +74,18 @@ export interface AnalysisAct {
   /** The table it READ. Not the table its output landed in — that is the analysis's own declared data. */
   readonly table: string;
   /**
+   * The table its columns LANDED ON, when that is not the table it read — present
+   * only then, so every act that landed on the table it read is the bytes it
+   * always was. Its values were placed there by row key, never by position
+   * (`./rowPlacement.ts`): the record says which table they were computed over
+   * (`table`) and which they sit beside (this).
+   */
+  readonly landsOn?: string;
+  /** Rows of `landsOn` that got no value — no row it was computed over has their key. Present exactly with `landsOn`. */
+  readonly missing?: number;
+  /** Computed values that were not written — no row of `landsOn` has their key. Present exactly with `landsOn`. */
+  readonly unplaced?: number;
+  /**
    * The analysis's OWN DECLARATION, when it has one that is data: the builtin
    * record it was built from.
    *
@@ -115,14 +127,29 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, def, supersedes, adopts } = value as { id?: unknown; table?: unknown; def?: unknown; supersedes?: unknown; adopts?: unknown };
+  const { id, table, landsOn, missing, unplaced, def, supersedes, adopts } = value as { id?: unknown; table?: unknown; landsOn?: unknown; missing?: unknown; unplaced?: unknown; def?: unknown; supersedes?: unknown; adopts?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
   // declares is judged where it is used, by the validator that judged it when
   // it was written; a reader that guessed here would be a second judge.
   const declared = def !== null && typeof def === 'object' && !Array.isArray(def);
-  return { id, table, ...(declared ? { def: def as BuiltinAnalysisDecl } : {}), ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}), ...(adopts === true ? { adopts } : {}) };
+  const placed = typeof landsOn === 'string' && landsOn.length > 0;
+  return {
+    id,
+    table,
+    ...(placed ? { landsOn } : {}),
+    ...(placed && isCount(missing) ? { missing } : {}),
+    ...(placed && isCount(unplaced) ? { unplaced } : {}),
+    ...(declared ? { def: def as BuiltinAnalysisDecl } : {}),
+    ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),
+    ...(adopts === true ? { adopts } : {}),
+  };
+}
+
+/** A count a record may carry: a whole number, zero or more. */
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /**

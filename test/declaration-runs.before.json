@@ -959,6 +959,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -1239,6 +1242,9 @@
      "value": {
       "id": "hosted",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -1283,6 +1289,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -1313,6 +1322,9 @@
      "value": {
       "id": "rate",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -1794,6 +1806,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -2074,6 +2089,9 @@
      "value": {
       "id": "hosted",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -2118,6 +2136,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -2148,6 +2169,9 @@
      "value": {
       "id": "rate",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -2212,7 +2236,7 @@
      "a person runs the derive with rows the act hands it",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s4",
       "materialized": [
        "rate"
       ],
@@ -2223,7 +2247,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s1",
+      "commit": "s2",
       "materialized": [
        "cluster_id"
       ],
@@ -2234,7 +2258,7 @@
      "a person declares a derive over the definition's column name",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": [
        "rate"
       ],
@@ -2260,7 +2284,7 @@
      "a person runs the definition's derive",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -2272,36 +2296,6 @@
     {
      "id": "s1",
      "parent": null,
-     "viewId": "analysis:clus",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "clus",
-      "table": "other",
-      "def": {
-       "builtin": "clustering",
-       "column": "cases",
-       "k": 2,
-       "table": "cells",
-       "id": "clus"
-      }
-     },
-     "clientViewIds": [
-      "analysis:clus"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
      "viewId": "analysis:over",
      "actorMeta": {
       "actor": "system"
@@ -2339,6 +2333,39 @@
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
       "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s2",
+     "parent": "s1",
+     "viewId": "analysis:clus",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "clus",
+      "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
+      "def": {
+       "builtin": "clustering",
+       "column": "cases",
+       "k": 2,
+       "table": "cells",
+       "id": "clus"
+      }
+     },
+     "clientViewIds": [
+      "analysis:clus"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -3258,6 +3285,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -3633,6 +3663,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -3663,6 +3696,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -6319,7 +6355,7 @@
      "a person runs the aggregate",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s2",
       "materialized": null,
       "gap": null
      }
@@ -6328,7 +6364,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s3",
       "materialized": [
        "cluster_id"
       ],
@@ -6339,7 +6375,7 @@
      "a person runs the derive with rows the act hands it",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s4",
       "materialized": [
        "rate"
       ],
@@ -6409,80 +6445,6 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:clus",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "clus",
-      "table": "other",
-      "def": {
-       "builtin": "clustering",
-       "column": "cases",
-       "k": 2,
-       "table": "cells",
-       "id": "clus"
-      }
-     },
-     "clientViewIds": [
-      "analysis:clus"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s3",
-     "parent": "s2",
-     "viewId": "analysis:rate",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "rate",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "rate"
-      }
-     },
-     "clientViewIds": [
-      "analysis:rate"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s4",
-     "parent": "s3",
      "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
@@ -6518,6 +6480,83 @@
      },
      "clientViewIds": [
       "analysis:agg"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s3",
+     "parent": "s2",
+     "viewId": "analysis:clus",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "clus",
+      "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
+      "def": {
+       "builtin": "clustering",
+       "column": "cases",
+       "k": 2,
+       "table": "cells",
+       "id": "clus"
+      }
+     },
+     "clientViewIds": [
+      "analysis:clus"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "system",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s4",
+     "parent": "s3",
+     "viewId": "analysis:rate",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "rate",
+      "table": "cells",
+      "def": {
+       "builtin": "derive",
+       "table": "cells",
+       "name": "rate",
+       "column": {
+        "ops": 1,
+        "kind": "row",
+        "expr": {
+         "op": "div",
+         "args": [
+          {
+           "col": "cases"
+          },
+          {
+           "col": "population"
+          }
+         ]
+        }
+       },
+       "id": "rate"
+      }
+     },
+     "clientViewIds": [
+      "analysis:rate"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
@@ -7217,7 +7256,7 @@
      "a person declares a column over the table's own \"region\"",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [],
       "gap": {
        "code": "derive-invalid",
@@ -7240,7 +7279,7 @@
      "a person runs the derive with rows the act hands it",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s4",
       "materialized": [
        "rate"
       ],
@@ -7351,50 +7390,6 @@
     {
      "id": "s3",
      "parent": "s2",
-     "viewId": "analysis:rate",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "rate",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "rate"
-      }
-     },
-     "clientViewIds": [
-      "analysis:rate"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s4",
-     "parent": "s3",
      "viewId": "analysis:src",
      "actorMeta": {
       "actor": "system"
@@ -7428,6 +7423,50 @@
      },
      "clientViewIds": [
       "analysis:src"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s4",
+     "parent": "s3",
+     "viewId": "analysis:rate",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "rate",
+      "table": "cells",
+      "def": {
+       "builtin": "derive",
+       "table": "cells",
+       "name": "rate",
+       "column": {
+        "ops": 1,
+        "kind": "row",
+        "expr": {
+         "op": "div",
+         "args": [
+          {
+           "col": "cases"
+          },
+          {
+           "col": "population"
+          }
+         ]
+        }
+       },
+       "id": "rate"
+      }
+     },
+     "clientViewIds": [
+      "analysis:rate"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
@@ -7914,6 +7953,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -8131,7 +8173,7 @@
      "a person runs the definition's derive",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -8142,7 +8184,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s3",
       "materialized": [
        "cluster_id"
       ],
@@ -8222,36 +8264,6 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:clus",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "clus",
-      "table": "other",
-      "def": {
-       "builtin": "clustering",
-       "column": "cases",
-       "k": 2,
-       "table": "cells",
-       "id": "clus"
-      }
-     },
-     "clientViewIds": [
-      "analysis:clus"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s3",
-     "parent": "s2",
      "viewId": "analysis:rate",
      "actorMeta": {
       "actor": "system"
@@ -8289,6 +8301,39 @@
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
       "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s3",
+     "parent": "s2",
+     "viewId": "analysis:clus",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "clus",
+      "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
+      "def": {
+       "builtin": "clustering",
+       "column": "cases",
+       "k": 2,
+       "table": "cells",
+       "id": "clus"
+      }
+     },
+     "clientViewIds": [
+      "analysis:clus"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -9244,7 +9289,7 @@
      "a person declares a derive over the definition's column name",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -9277,7 +9322,7 @@
      "a person runs the aggregate on a table the run chose",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      }
@@ -9286,7 +9331,7 @@
      "a person declares \"mine\" as an aggregate",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s6",
       "materialized": null,
       "gap": null
      }
@@ -9295,7 +9340,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -9395,36 +9440,6 @@
     {
      "id": "s3",
      "parent": "s2",
-     "viewId": "analysis:clus",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "clus",
-      "table": "other",
-      "def": {
-       "builtin": "clustering",
-       "column": "cases",
-       "k": 2,
-       "table": "cells",
-       "id": "clus"
-      }
-     },
-     "clientViewIds": [
-      "analysis:clus"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s4",
-     "parent": "s3",
      "viewId": "analysis:over",
      "actorMeta": {
       "actor": "system"
@@ -9467,54 +9482,41 @@
      }
     },
     {
-     "id": "s5",
-     "parent": "s4",
-     "viewId": "analysis:mine",
+     "id": "s4",
+     "parent": "s3",
+     "viewId": "analysis:clus",
      "actorMeta": {
       "actor": "system"
      },
      "kind": "point",
      "field": "__analysis__",
      "value": {
-      "id": "mine",
-      "table": "cells",
+      "id": "clus",
+      "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
-       "builtin": "aggregate",
+       "builtin": "clustering",
+       "column": "cases",
+       "k": 2,
        "table": "cells",
-       "name": "mine_table",
-       "ops": 1,
-       "groupBy": [
-        "region"
-       ],
-       "measures": [
-        {
-         "as": "total",
-         "expr": {
-          "op": "sum",
-          "args": [
-           {
-            "col": "cases"
-           }
-          ]
-         }
-        }
-       ],
-       "id": "mine"
+       "id": "clus"
       }
      },
      "clientViewIds": [
-      "analysis:mine"
+      "analysis:clus"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "user",
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }
     },
     {
-     "id": "s6",
-     "parent": "s5",
+     "id": "s5",
+     "parent": "s4",
      "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
@@ -9557,14 +9559,60 @@
       "computedBy": "system",
       "intent": "a twin"
      }
+    },
+    {
+     "id": "s6",
+     "parent": "s5",
+     "viewId": "analysis:mine",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "mine",
+      "table": "cells",
+      "def": {
+       "builtin": "aggregate",
+       "table": "cells",
+       "name": "mine_table",
+       "ops": 1,
+       "groupBy": [
+        "region"
+       ],
+       "measures": [
+        {
+         "as": "total",
+         "expr": {
+          "op": "sum",
+          "args": [
+           {
+            "col": "cases"
+           }
+          ]
+         }
+        }
+       ],
+       "id": "mine"
+      }
+     },
+     "clientViewIds": [
+      "analysis:mine"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
     }
    ],
    "tables": [
     "cells",
     "other",
     "stats",
-    "mine_table",
-    "by_region"
+    "by_region",
+    "mine_table"
    ],
    "rows": {
     "ok": false,
@@ -10284,7 +10332,7 @@
      "a person runs the derive with rows the act hands it",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s4",
       "materialized": [
        "rate"
       ],
@@ -10295,7 +10343,7 @@
      "a person declares \"mine2\" writing \"score\" too",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "score"
       ],
@@ -10306,7 +10354,7 @@
      "a person runs the aggregate",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      }
@@ -10375,50 +10423,6 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:rate",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "rate",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "rate"
-      }
-     },
-     "clientViewIds": [
-      "analysis:rate"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s3",
-     "parent": "s2",
      "viewId": "analysis:mine2",
      "actorMeta": {
       "actor": "system"
@@ -10461,8 +10465,8 @@
      }
     },
     {
-     "id": "s4",
-     "parent": "s3",
+     "id": "s3",
+     "parent": "s2",
      "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
@@ -10498,6 +10502,50 @@
      },
      "clientViewIds": [
       "analysis:agg"
+     ],
+     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
+     "cause": {
+      "requestedBy": "user",
+      "computedBy": "system",
+      "intent": "a twin"
+     }
+    },
+    {
+     "id": "s4",
+     "parent": "s3",
+     "viewId": "analysis:rate",
+     "actorMeta": {
+      "actor": "system"
+     },
+     "kind": "point",
+     "field": "__analysis__",
+     "value": {
+      "id": "rate",
+      "table": "cells",
+      "def": {
+       "builtin": "derive",
+       "table": "cells",
+       "name": "rate",
+       "column": {
+        "ops": 1,
+        "kind": "row",
+        "expr": {
+         "op": "div",
+         "args": [
+          {
+           "col": "cases"
+          },
+          {
+           "col": "population"
+          }
+         ]
+        }
+       },
+       "id": "rate"
+      }
+     },
+     "clientViewIds": [
+      "analysis:rate"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
@@ -11681,7 +11729,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s1",
+      "commit": "s2",
       "materialized": [
        "cluster_id"
       ],
@@ -11709,7 +11757,7 @@
      "the system runs the definition's derive",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -11720,7 +11768,7 @@
      "the system runs the clustering on a table the run chose",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": [
        "cluster_id"
       ],
@@ -11731,7 +11779,7 @@
      "a person runs the derive with rows the act hands it",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s4",
       "materialized": [
        "rate"
       ],
@@ -11752,6 +11800,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -11782,6 +11833,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -11839,7 +11893,7 @@
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "user",
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -11883,7 +11937,7 @@
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "system",
+      "requestedBy": "user",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -12784,6 +12838,9 @@
      "value": {
       "id": "clus",
       "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
        "builtin": "clustering",
        "column": "cases",
@@ -20262,7 +20319,7 @@
      "a person declares a derive \"mine\" writing \"score\"",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "score"
       ],
@@ -20273,7 +20330,7 @@
      "the system declares \"mine\" writing \"score\" the other way",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s5",
       "materialized": [
        "score"
       ],
@@ -20461,10 +20518,10 @@
          "op": "div",
          "args": [
           {
-           "col": "population"
+           "col": "cases"
           },
           {
-           "col": "cases"
+           "col": "population"
           }
          ]
         }
@@ -20477,7 +20534,7 @@
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "system",
+      "requestedBy": "user",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -20505,10 +20562,10 @@
          "op": "div",
          "args": [
           {
-           "col": "cases"
+           "col": "population"
           },
           {
-           "col": "population"
+           "col": "cases"
           }
          ]
         }
@@ -20521,7 +20578,7 @@
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "user",
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }

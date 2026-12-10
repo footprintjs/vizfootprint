@@ -4,7 +4,12 @@ import { buildDashboard } from 'vizfootprint/def';
 import { memoryProvider } from 'vizfootprint/data';
 import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 
-// What the build before the name rule answered, recorded from that build with the same twins.
+// What the build before the name rule answered, recorded from that build with the same twins — re-recorded once
+// for one deliberate change since: per-row values land by row identity, never by position. A run over another
+// table lands by key (its commit says `landsOn`, `missing`, `unplaced`), and rows a run is handed are placed by
+// the table's key; the read of the target's keys before the commit moves where overlapping acts settle. Only the
+// interleavings holding such an act differ from the earlier recording (seeds 1, 3, 4, 10, 12, 13, 14, 16, 18, 21,
+// 23, 38), and only by that order and those fields; every answer, commit, table and analysis is otherwise equal.
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {
