@@ -62,7 +62,7 @@ const pair = ([lo, hi]: readonly [number, number]): string => `[${String(lo)}, $
  * WHERE ONE VALUE STANDS ON ONE AXIS, before any span — the ONE owner of what
  * a value placed by its data value can stand on. The frame asks it to decide
  * which values may widen a shared scale (`./extent.ts`, law 4), and the notes
- * layer asks it before it draws (`./notes/place.ts`), so a value that widens
+ * layer asks it before it draws (`./axisPlacement.ts`), so a value that widens
  * an axis is exactly a value that is drawn on it. What it cannot place is said,
  * never guessed: a category not on the band, a value not of the axis's kind,
  * zero or a negative number on a logarithm, a value below zero on a count, a

@@ -43,7 +43,7 @@ Notes on a view drawn alone (a single-mark renderer): the definition door refuse
 | file | one job |
 |---|---|
 | `adapter.ts` | `notesLayer`, the adapter: check, facts (with `extent`), describe, mount |
-| `place.ts` | the axis a note is placed on, and where one value stands in pixels or why it cannot (what a value can stand on is `../placeable.ts`, shared with law 4) |
+| `../axisPlacement.ts` | the axis a note is placed on, and where one value stands in pixels or why it cannot (what a value can stand on is `../placeable.ts`, shared with law 4) |
 | `draw.ts` | the SVG of each note, its words kept inside the plot, and the warnings for the notes not drawn or cut |
 | `words.ts` | the notes in words, and the sentence a warning names a note by |
 | `frame.tsx` | the notes on a frame: checked once per list, framed like a layer, drawn as the overlay |

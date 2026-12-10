@@ -1,5 +1,5 @@
 import { noteWords, type NoteDecl, type NoteValue } from 'vizfootprint/def';
-import { placeOn, type NoteAxis } from './place.js';
+import { placeOn, type LayerAxis } from '../axisPlacement.js';
 import { cutAtEdge, notDrawn } from './words.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -139,7 +139,7 @@ const middleOn = (at: number): readonly Down[] => [{ at, baseline: 'middle' }, {
  * note that fails on two axes names both (an arrow at x 500 off the span and
  * y 0 on a logarithm says the two).
  */
-function placeAll(asks: readonly (readonly [NoteAxis, NoteValue])[]): readonly Placement[] | { readonly refused: string } {
+function placeAll(asks: readonly (readonly [LayerAxis, NoteValue])[]): readonly Placement[] | { readonly refused: string } {
   const placed: Placement[] = [];
   const refused: string[] = [];
   for (const [axis, value] of asks) {
@@ -156,7 +156,7 @@ type NoteParts =
   | { readonly shapes: readonly SVGElement[]; readonly text: string; readonly along: readonly Along[]; readonly down: readonly Down[] }
   | { readonly refused: string };
 
-function noteParts(doc: Document, note: NoteDecl, x: NoteAxis, y: NoteAxis, box: Box): NoteParts {
+function noteParts(doc: Document, note: NoteDecl, x: LayerAxis, y: LayerAxis, box: Box): NoteParts {
   const text = noteWords(note);
   if (note.kind === 'text') {
     const asks = [...(note.at.x === undefined ? [] : [[x, note.at.x] as const]), ...(note.at.y === undefined ? [] : [[y, note.at.y] as const])];
@@ -210,7 +210,7 @@ function noteParts(doc: Document, note: NoteDecl, x: NoteAxis, y: NoteAxis, box:
  * its words are fitted, so the browser can measure them. Nothing is clipped
  * silently.
  */
-export function drawNotes(g: SVGGElement, notes: readonly NoteDecl[], x: NoteAxis, y: NoteAxis, box: Box): readonly string[] {
+export function drawNotes(g: SVGGElement, notes: readonly NoteDecl[], x: LayerAxis, y: LayerAxis, box: Box): readonly string[] {
   const doc = g.ownerDocument;
   const warnings: string[] = [];
   g.replaceChildren();

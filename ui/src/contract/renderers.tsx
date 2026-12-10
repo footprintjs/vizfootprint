@@ -1867,7 +1867,7 @@ function frameAxes(framed: readonly FramedLayer[], frame: Readonly<Record<string
   };
 }
 
-/** The stack's shared resolution of each axis, under the axis's own name — what the notes layer places on (`./layers/notes/place.ts`). */
+/** The stack's shared resolution of each axis, under the axis's own name — what the notes layer places on (`./layers/axisPlacement.ts`). */
 function sharedAxes(framed: readonly FramedLayer[], frame: Readonly<Record<string, ResolvedChannel>> | undefined): Readonly<Record<string, ResolvedChannel>> {
   return Object.fromEntries(AXES.flatMap((axis) => {
     const shared = sharedAxis(framed, frame, axis);

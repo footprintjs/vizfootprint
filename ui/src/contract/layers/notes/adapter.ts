@@ -3,7 +3,7 @@ import type { MarkDraw } from '../../markDraw.js';
 import type { LayeredLayerSpec } from '../spec.js';
 import type { ExtentMark, LayerAdapter, LayerFacts } from '../types.js';
 import { drawNotes } from './draw.js';
-import { noteAxis } from './place.js';
+import { layerAxis } from '../axisPlacement.js';
 import { describeNotes } from './words.js';
 
 /** What the notes layer draws from: the view's declared notes, checked. */
@@ -69,7 +69,7 @@ export const notesLayer: LayerAdapter<NotesSpec> = {
   mount(g, draw, spec, context) {
     const paint = (next: MarkDraw): void => {
       // drawn into the <g> itself, so each note is in the document when its words are measured
-      context.report(drawNotes(g, spec.notes, noteAxis(next, 'x'), noteAxis(next, 'y'), next));
+      context.report(drawNotes(g, spec.notes, layerAxis(next, 'x'), layerAxis(next, 'y'), next));
     };
     paint(draw);
     return { update: paint, unmount: () => g.replaceChildren() };
