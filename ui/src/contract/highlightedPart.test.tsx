@@ -272,11 +272,21 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
     }
   });
 
-  it('…but a total that IS a number and not a finite one (NaN, ±Infinity) is NOT KNOWN through every door, the renderers included', () => {
+  it('…but a total that IS a number and not a finite one (NaN, ±Infinity) is NOT KNOWN through every door, the renderers included (a bar: not drawn, and counted)', () => {
     for (const door of DOORS) for (const total of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       const { svg } = draw(chart, door, [{ name: 'A', total, sent: 2 }, { name: 'B', total: 2, sent: 1 }, { name: 'C', total: 1, sent: 0 }]);
+      if (chart === 'bar') {
+        // CHANGED ON PURPOSE: a bar whose count is not a finite number is not drawn (it drew a hatched bar of NaN
+        // height, labelled "NaN"): no bar, no label, and the chart's name counts it in the doors' words
+        expect(svg.querySelectorAll('.vzf-barrect')).toHaveLength(2);
+        expect(read(chart, svg, 0).name).toBe('select B (1 of 2 highlighted)');
+        expect([...svg.querySelectorAll('.vzf-barval')].map((t) => t.textContent)).not.toContain(String(total));
+        expect(svg.getAttribute('aria-label')).toContain(' — 1 row draws nothing: 1 holds a value that cannot be placed as a number');
+        reset();
+        continue;
+      }
       const a = read(chart, svg, 0);
-      expect(a.name).toBe(chart === 'bar' ? `select A (${String(total)}, highlighted part not known)` : `t 0–2 (${String(total)} rows, highlighted part not known)`);
+      expect(a.name).toBe(`t 0–2 (${String(total)} rows, highlighted part not known)`);
       expect([a.share === null, a.part]).toEqual([false, null]);
       expect(svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 3 ${NOUN[chart]}`)).toBe(true);
       reset();

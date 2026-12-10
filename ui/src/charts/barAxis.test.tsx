@@ -92,8 +92,13 @@ describe('the bar chart’s count axis', () => {
     expect(tallest).toBeCloseTo(top, 6);
   });
 
-  it('with no bars the axis is still drawn, from zero', () => {
-    expect(labels(draw([]))[0]).toBe('0');
+  // CHANGED ON PURPOSE (an empty chart invents no scale): with no bars the count axis was ticked 0 … 1, a ceiling
+  // nothing measured; now its line is drawn with no tick, and a ceiling the host gave is still ticked
+  it('with no bars the axis line is drawn with no tick, unless the host gave the ceiling', () => {
+    expect(axisOf(draw([]))).not.toBeNull();
+    expect(labels(draw([]))).toEqual([]);
+    cleanup();
+    expect(labels(draw([], { domain: { y: [0, 20] } }))).toEqual(['0', '5', '10', '15', '20']);
   });
 
   it('is drawn only as a frame’s first scale: `axes` true or false draws no count axis', () => {
