@@ -13,6 +13,7 @@ import {
   gained,
   journalKinds,
   judgeAgentCan,
+  judgeAsked,
   judgeOnScreen,
   judgeReaches,
   judgeRecorded,
@@ -23,6 +24,7 @@ import {
   screenWords,
   stateOf,
   unique,
+  type AskedOnScreen,
   type Call,
   type Measured,
   type Reach,
@@ -52,8 +54,10 @@ export interface Performance {
   /**
    * The person's gesture. May answer with one sentence about what the mounted component did on
    * its own (a sort inside the table, say): that is on the screen, and it is not in the store.
+   * A person's yes or no on an agent's held call answers what the pointer showed instead
+   * (`AskedOnScreen`): "shows on screen" is then judged by `judgeAsked`.
    */
-  readonly person: (world: World, screen: LiveScreen) => Promise<string | void>;
+  readonly person: (world: World, screen: LiveScreen) => Promise<string | void | AskedOnScreen>;
   /** True when the door the person used is handed a reason (a `cause.intent`). */
   readonly givesReason: boolean;
   /** What an agent has to be told to know what changed: each must appear in an answer it gets. */
@@ -132,7 +136,9 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
   const clausesBefore = clausesByView(person);
   const selectingBefore = person.store.getState().selections.map((s) => s.viewId);
 
-  const local = (await how.person(person, personLive)) ?? undefined;
+  const done = (await how.person(person, personLive)) ?? undefined;
+  const local = typeof done === 'string' ? done : undefined;
+  const asked = typeof done === 'object' ? done : undefined;
 
   const personScreen = await personLive.draw();
   const recordAfter = await recordNow(person);
@@ -201,7 +207,7 @@ export async function measure(row: Performance): Promise<MeasuredRow> {
     recorded: judgeRecorded(recordBefore, recordAfter, how.givesReason, how.records ?? [], agentReasonLost),
     reaches: judgeReaches(delta, page, recent, changes, how.tells, linked, whyNames, look),
     agentCan,
-    onScreen: judgeOnScreen(
+    onScreen: asked !== undefined ? judgeAsked(asked, screenBefore, personScreen) : judgeOnScreen(
       screenBefore,
       personScreen,
       { screen: agentScreen, refused: calls?.some((call) => call.refused !== undefined) ?? false, reached: agentCan.is === 'yes' },
