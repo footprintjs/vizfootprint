@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.2.0 — 2026-12-10
 
 - A frame can opt into `errorBarLayer` to draw supplied lower and upper bounds on shared axes. Each vertical error bar names its observation and endpoints. See [vertical error bars](ui/src/contract/layers/errorBars/README.md).
 
