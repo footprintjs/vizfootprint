@@ -16,7 +16,7 @@
  * as hovered, and keeps its mark `some`: never "all" unless every row is wholly
  * hovered.
  */
-import { distinctIds } from './rowIds.js';
+import { distinctIds, rowIdOf } from './rowIds.js';
 
 /** What a datum carries so a chart can ask whether it is hovered: its rows, by the host's row id. */
 export interface HoverRows {
@@ -30,7 +30,7 @@ export interface HoverRows {
 
 /** The hover a chart is drawn under, and its voice: both halves of the contract's `hover`. */
 export interface HoverPort {
-  /** The host's hovered row ids as a set, or `null` when nothing is hovered (the host sent `null` or `[]`). */
+  /** The host's hovered row ids as a set, each read once (`rowIdOf`), or `null` when nothing is hovered (the host sent `null`, `[]`, or no entry that names a row). */
   readonly hovered: ReadonlySet<string> | null;
   /** The outbound verb (`RendererCallbacks.hover`), spoken through `useHoverVoice`. Absent = the chart speaks no hover. */
   readonly say?: (keys: readonly string[] | null) => void;
@@ -43,8 +43,22 @@ export interface HoverPort {
  * host that knows it, the ids hovered only in part (absent or empty = none, and the port is the one it always was).
  */
 export function hoverPort(keys: readonly string[] | null, say?: (keys: readonly string[] | null) => void, partly?: readonly string[] | null): HoverPort {
-  const inPart = partly === undefined || partly === null || partly.length === 0 ? undefined : new Set(partly);
-  return { hovered: keys === null || keys.length === 0 ? null : new Set(keys), ...(say === undefined ? {} : { say }), ...(inPart === undefined ? {} : { partly: inPart }) };
+  const inPart = idSet(partly);
+  return { hovered: idSet(keys) ?? null, ...(say === undefined ? {} : { say }), ...(inPart === undefined ? {} : { partly: inPart }) };
+}
+
+/**
+ * The host's ids, each read once by the one reading of a row id (`rowIdOf`), so a host that sends the number `1`
+ * hovers the row a mark names `'1'`; an entry that names no row is left out. Nothing named: `undefined`.
+ */
+function idSet(keys: readonly unknown[] | null | undefined): ReadonlySet<string> | undefined {
+  if (keys === undefined || keys === null) return undefined;
+  const ids = new Set<string>();
+  for (const key of keys) {
+    const id = rowIdOf(key);
+    if (id !== undefined) ids.add(id);
+  }
+  return ids.size === 0 ? undefined : ids;
 }
 
 /** One mark's hover: the ids it says, how many of its rows are hovered, and how many rows it has. */

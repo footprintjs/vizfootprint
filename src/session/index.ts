@@ -166,6 +166,9 @@ export type { StepNode } from './stepTargets.js';
 export type { ActToSay, OmissionReason } from './orderedHistory/sentence/actSentence.js';
 export { commitWords, commitValueWords, isSelfDescribingKind, analysisLaneWords, rangeWords, rangeEndWords } from './orderedHistory/sentence/commitWords.js';
 export type { CommitWordsInput, Text } from './orderedHistory/sentence/commitWords.js';
+// a condition on a column (column, comparison, typed text) as the emission a chart would land for it, or the sentence refusing it: one rule for the screen's form and an agent's tool
+export { CONDITION_WORDS, conditionColumnName, conditionEmission, conditionsFor, conditionWords } from './columnCondition.js';
+export type { AskedCondition, ConditionAnswer, ConditionColumn, ConditionOperator } from './columnCondition.js';
 // a window act in words, with the views' labels when the caller holds them
 export { windowBoundWords, windowShownWords, windowWords, type ShownChannel, type WindowShown } from './orderedHistory/sentence/windowWords.js';
 // What a host may add to those words: a view's label, and how many values a list names before it says how many more.

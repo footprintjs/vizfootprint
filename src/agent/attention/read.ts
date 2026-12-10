@@ -15,7 +15,7 @@
  */
 import { isPlainObject } from '../plainObject.js';
 import { admit } from '../toolArguments/admit.js';
-import { admitStrings } from '../toolArguments/strings.js';
+import { admitIds } from '../toolArguments/strings.js';
 
 /** The most ids one read takes from the host's answer. Past it no count is stated, only "at least". */
 export const ATTENTION_READ_LIMIT = 10_000;
@@ -26,14 +26,16 @@ export const ATTENTION_ID_CHARACTERS = 200;
 
 /**
  * The host's reader: the rows under the person's pointer now, as ids of one
- * table of the session. `ids` is every row the pointer touches on that table;
+ * table of the session. An id is text, or a finite number read as its
+ * shortest decimal (`1` is the row `'1'`, `vizfootprint/data` · `rowIdText`).
+ * `ids` is every row the pointer touches on that table;
  * `partly` names those of them hovered only in part (a row that stands for
  * more than the mark under the pointer covers). Nothing hovered is no `hover`,
  * `hover: null` or `undefined`. Exactly these names, as plain data; it answers
  * at once (no promise).
  */
 export type VizAttentionReader = () => {
-  readonly hover?: { readonly table: string; readonly ids: readonly string[]; readonly partly?: readonly string[] } | null;
+  readonly hover?: { readonly table: string; readonly ids: readonly (string | number)[]; readonly partly?: readonly (string | number)[] } | null;
 } | undefined;
 
 /**
@@ -62,7 +64,7 @@ export type VizAttention =
 /** The notes, one per cause: authored constants, never the host's own text. */
 const NOTES: Readonly<Record<VizAttentionUnread, string>> = {
   'reader-threw': 'The reader the host gave for attention threw, so the pointer was not read.',
-  malformed: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with text ids, so the pointer was not read.',
+  malformed: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text or finite numbers, so the pointer was not read.',
   'unknown-table': 'The reader the host gave for attention named a table this session does not hold, so the pointer was not read.',
   'over-budget': 'What the pointer is on did not fit the byte budget of this reply.',
 };
@@ -109,9 +111,10 @@ export function readAttention(reader: VizAttentionReader, tables: () => readonly
   if (!isPlainObject(hover)) return unread('malformed');
   const { table, ids, partly } = hover;
   if (typeof table !== 'string') return unread('malformed');
-  const read = admitStrings(ids, ATTENTION_READ_LIMIT);
+  // each id read once by the one reading of a row id (`rowIdText`): the number 1 and the text '1' are one row
+  const read = admitIds(ids, ATTENTION_READ_LIMIT);
   if ('refused' in read) return unread('malformed');
-  const inPart = partly === undefined ? NONE : admitStrings(partly, ATTENTION_READ_LIMIT);
+  const inPart = partly === undefined ? NONE : admitIds(partly, ATTENTION_READ_LIMIT);
   if ('refused' in inPart) return unread('malformed');
   if (!tables().includes(table)) return unread('unknown-table');
   // the same id twice is one row

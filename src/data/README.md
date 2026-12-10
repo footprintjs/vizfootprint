@@ -808,6 +808,8 @@ Tests: `rowRecord.test.ts` holds both laws one name at a time against a `Map`, a
 | `tableNotes/` | which columns will mislead a picture: counted facts with one sentence each, one walk |
 | `fold.ts` | one pass, many recorders |
 | `csv.ts` | delimited text: `readCSVRecords` (the one tokenizer — records by position, their lines, an open quote), `parseCSV` (those records keyed by the header) and `parseCSVTyped` (and type-sniffed) |
+| `rowId.ts` | a row id read once into its text (`rowIdText`): text as written, a finite number as its shortest round-trip decimal, anything else no id. The hover, a table's row, attention and the session's keyed row id read it, so `1` and `'1'` name one row and `'01'` another |
+| `binCells.ts` | a column's cells binned whole (`binCells`): the domain the cells decide (numbers when any cell is a finite number, else dates when any names a moment), where a cell stands, the edges (`equalWidthBins`, or fixed edges recounted), and why a cell is in no bin (`noValue`, `notANumber`, `outside`). A chart's histogram and a headless host bin a column by it |
 | `rowRecord.ts` | a row is keyed by any text: the reading law (`cellOf`, `hasCell`, `cellReader`, `isInheritedName`) and the writing law (`setCell`, `cellWriter`, `rowFromEntries`, `copyRow`, and `nameRecord` for maps with no prototype) |
 | `cellText.ts` | the TEXT FORM of a cell (`cellString`) — one owner, below every door that reads it: the export writes it into a field, a copy puts it on a clipboard, a FIND matches against it |
 | `predicate.ts` / `clauseFromWire.ts` | the clause shape this folder evaluates, and the one translation from a commit's wire triple |

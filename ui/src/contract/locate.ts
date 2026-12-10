@@ -31,6 +31,20 @@
  * missing. A value outside the scale's domain is not clamped to its edge, and a
  * mark that is not drawn (left out, or in a slice not drawn yet) has no box.
  *
+ * A PURE READ. Asking never moves anything: no scroll, no focus, no redraw.
+ * A tour, an annotation or an agent tool that asks where a mark is leaves the
+ * person's page as it was, and a question asked twice in a row is answered
+ * from the same page. A mark that is drawn but scrolled out of the chart's own
+ * view (a table row above or below its frame) is `scrolled-out`, never a place
+ * nobody can see.
+ *
+ * BRINGING A MARK INTO VIEW is one separate, named step: `port.reveal(question)`.
+ * It is the only thing on this port that moves anything, and only the chart's
+ * own view (a table scrolls its frame so the row shows; a chart with nothing
+ * to scroll does nothing). The on-screen pointer calls it once, before its
+ * first ask of an act, never at the press: a person who scrolls while the
+ * pointer glides is told the place moved, not scrolled back.
+ *
  * WHAT IT DOES NOT ANSWER. Whether the place can be SEEN (inside the window,
  * not covered by another element) is not the chart's question: ask
  * `seenAt(element, point)` (`../onScreen`).
@@ -112,11 +126,12 @@ export interface ScreenBox {
  * - `not-drawn` — this chart holds the mark but did not draw it (its axis could not place it, or a window left it out).
  * - `not-drawn-yet` — the mark is in a slice that is not drawn yet.
  * - `other-field` — the question names a field, and the channel (or the band) shows another one, or does not say which it shows.
+ * - `scrolled-out` — the mark is drawn, but the chart's own view is scrolled so that no part of it shows (`reveal` brings it in).
  */
-export type NoPlaceReason = 'not-mounted' | 'no-plot' | 'not-laid-out' | 'not-answered' | 'no-scale' | 'not-placeable' | 'outside-domain' | 'no-mark' | 'not-drawn' | 'not-drawn-yet' | 'other-field';
+export type NoPlaceReason = 'not-mounted' | 'no-plot' | 'not-laid-out' | 'not-answered' | 'no-scale' | 'not-placeable' | 'outside-domain' | 'no-mark' | 'not-drawn' | 'not-drawn-yet' | 'other-field' | 'scrolled-out';
 
 /** Every reason, in the order the type lists them. */
-export const NO_PLACE_REASONS: readonly NoPlaceReason[] = ['not-mounted', 'no-plot', 'not-laid-out', 'not-answered', 'no-scale', 'not-placeable', 'outside-domain', 'no-mark', 'not-drawn', 'not-drawn-yet', 'other-field'];
+export const NO_PLACE_REASONS: readonly NoPlaceReason[] = ['not-mounted', 'no-plot', 'not-laid-out', 'not-answered', 'no-scale', 'not-placeable', 'outside-domain', 'no-mark', 'not-drawn', 'not-drawn-yet', 'other-field', 'scrolled-out'];
 
 /** The answer. */
 export type Place =
@@ -124,19 +139,31 @@ export type Place =
   | { readonly found: true; readonly kind: 'box'; readonly box: ScreenBox }
   | { readonly found: false; readonly reason: NoPlaceReason; readonly words: string };
 
-/** A chart's answerer: one question in, one place out. */
+/** A chart's answerer: one question in, one place out. It reads the page and never moves anything. */
 export type Locator = (question: LocateQuestion) => Place;
+
+/** A chart's revealer: scrolls the chart's own view so the asked mark shows, and nothing else. */
+export type Revealer = (question: LocateQuestion) => void;
 
 /** The port a host hands a chart (`locate={port}`) and asks. */
 export interface LocatePort {
-  /** Where is this on screen? Answered by the chart attached now; `not-mounted` when none is. A place found never holds a number that is not finite. */
+  /** Where is this on screen? Answered by the chart attached now; `not-mounted` when none is. A pure read: it moves nothing. A place found never holds a number that is not finite. */
   locate(question: LocateQuestion): Place;
   /**
-   * The chart's side: attach an answerer and get back the function that
-   * detaches it. The last one attached answers; detaching an answerer that a
-   * later one replaced changes nothing.
+   * Bring the asked mark into the chart's own view (a table scrolls its frame
+   * vertically to the row), if the chart attached now has anything to scroll;
+   * otherwise nothing happens. The one step on this port that moves anything.
+   * Optional, so a host's own port without it still serves: a pointer then
+   * reveals nothing.
    */
-  attach(locator: Locator): () => void;
+  reveal?(question: LocateQuestion): void;
+  /**
+   * The chart's side: attach an answerer (and, for a chart with a view of its
+   * own to scroll, a revealer) and get back the function that detaches them.
+   * The last one attached answers; detaching one that a later one replaced
+   * changes nothing.
+   */
+  attach(locator: Locator, revealer?: Revealer): () => void;
 }
 
 /** Whether every number in a found place is finite. */
@@ -161,13 +188,15 @@ function served(question: LocateQuestion, place: Place): Place {
 
 /** A new port, answered by no chart until one attaches. */
 export function locatePort(): LocatePort {
-  let current: Locator | undefined;
+  let current: { readonly locator: Locator; readonly revealer: Revealer | undefined } | undefined;
   return {
-    locate: (question) => (current === undefined ? noPlace(question, 'not-mounted') : served(question, current(question))),
-    attach: (locator) => {
-      current = locator;
+    locate: (question) => (current === undefined ? noPlace(question, 'not-mounted') : served(question, current.locator(question))),
+    reveal: (question) => current?.revealer?.(question),
+    attach: (locator, revealer) => {
+      const attached = { locator, revealer };
+      current = attached;
       return () => {
-        if (current === locator) current = undefined;
+        if (current === attached) current = undefined;
       };
     },
   };
@@ -185,6 +214,7 @@ const BECAUSE: Readonly<Record<NoPlaceReason, string>> = {
   'not-drawn': 'this chart holds the mark but did not draw it',
   'not-drawn-yet': 'the mark is not drawn yet',
   'other-field': 'the chart does not show that field there',
+  'scrolled-out': "the mark is scrolled out of the chart's view",
 };
 
 /** A value as a sentence prints it: a number as it is, outside text quoted by the library's one rule (`quote`: invisible and direction characters escaped, a long text cut with its length said). */

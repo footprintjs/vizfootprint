@@ -15,6 +15,7 @@ import { locatePort } from '../contract/locate.js';
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizBar } from '../charts/VizBar.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
+import { VizTable } from '../charts/VizTable.js';
 import { barData } from '../contract/barMark.js';
 import { createPointer, placementOf, type Shown } from './index.js';
 import { handFrames, recordingStage, runFrames } from './fakes.coverage.helpers.js';
@@ -152,5 +153,67 @@ describe('a cell the heatmap recorded', () => {
     const n = (name: string): number => Number(clicked.getAttribute(name));
     expect(stage.drawn.pressed?.x).toBeCloseTo(n('x') + n('width') / 2);
     expect(stage.drawn.pressed?.y).toBeCloseTo(n('y') + n('height') / 2);
+  });
+});
+
+describe('a table row, brought into the frame by the pointer\'s first ask only', () => {
+  /** The table laid out as a browser lays it: a frame at (10, 20) of 200 × 100, header cells of 24 px stuck to its top, rows of 30 px. */
+  function layTable(container: HTMLElement): HTMLElement {
+    const frame = container.querySelector<HTMLElement>('.vzf-table-scroll')!;
+    frame.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 }) as DOMRect;
+    for (const [name, value] of [['clientLeft', 0], ['clientTop', 0], ['clientWidth', 200], ['clientHeight', 100]] as const) Object.defineProperty(frame, name, { value, configurable: true });
+    [...container.querySelectorAll('thead th')].forEach((th) => (th.getBoundingClientRect = () => ({ left: 10, top: 20, width: 80, height: 24 }) as DOMRect));
+    [...container.querySelectorAll('tbody tr')].forEach((tr, i) => {
+      const box = (): DOMRect => ({ left: 10, top: 20 + 24 + i * 30 - frame.scrollTop, width: 80, height: 30 }) as DOMRect;
+      tr.getBoundingClientRect = box;
+      for (const td of tr.querySelectorAll('td')) td.getBoundingClientRect = box;
+    });
+    document.elementFromPoint = () => frame;
+    return frame;
+  }
+  const rows = Array.from({ length: 20 }, (_, i) => ({ id: `r${i}`, n: i }));
+  const placement = (port: ReturnType<typeof locatePort>, id: string) => ({ target: { on: 'chart' as const, locate: port, question: { kind: 'mark' as const, mark: { by: 'row' as const, id } }, element: '[data-chart="table"]' }, gesture: 'press' as const });
+
+  it('the first ask reveals the row; the press is made where it was revealed, and the press-time ask moves nothing', async () => {
+    const port = locatePort();
+    const view = render(<div data-chart="table"><VizTable data={rows} columns={['id']} sort={null} locate={port} /></div>);
+    const frame = layTable(view.container);
+    frame.scrollTop = 300;
+    const frames = handFrames();
+    const stage = recordingStage();
+    const playing = createPointer({ stage, frames, reducedMotion: () => false, speed: () => 'fast' }).play(placement(port, 'r2'), () => undefined);
+    // r2 stood at 44 + 60 − 300 = −196: the first ask scrolled the frame the least that shows it below the header
+    expect(frame.scrollTop).toBe(60);
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'pressed', landed: true });
+    expect(stage.drawn.pressed).toEqual({ x: 50, y: 59 });
+    expect(frame.scrollTop).toBe(60);
+  });
+
+  it('a person who scrolls during the glide is told the place moved; the press-time ask never scrolls back over them', async () => {
+    const port = locatePort();
+    const view = render(<div data-chart="table"><VizTable data={rows} columns={['id']} sort={null} locate={port} /></div>);
+    const frame = layTable(view.container);
+    frame.scrollTop = 300;
+    const frames = handFrames();
+    const stage = recordingStage();
+    const playing = createPointer({ stage, frames, reducedMotion: () => false, speed: () => 'fast' }).play(placement(port, 'r2'), () => undefined);
+    expect(frame.scrollTop).toBe(60);
+    // the person scrolls on while the pointer glides
+    frame.scrollTop = 400;
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'moved', landed: true });
+    expect(stage.log.filter((line) => line.startsWith('press'))).toHaveLength(0);
+    expect(frame.scrollTop).toBe(400);
+  });
+
+  it('a row the table does not hold is refused and nothing scrolls', async () => {
+    const port = locatePort();
+    const view = render(<div data-chart="table"><VizTable data={rows} columns={['id']} sort={null} locate={port} /></div>);
+    const frame = layTable(view.container);
+    frame.scrollTop = 300;
+    const result = await createPointer({ stage: recordingStage(), frames: handFrames(), reducedMotion: () => false, speed: () => 'fast' }).play(placement(port, 'zz'), () => undefined);
+    expect(result).toMatchObject({ status: 'no-place', says: 'the row "zz" has no place on screen: this chart holds no such mark.' });
+    expect(frame.scrollTop).toBe(300);
   });
 });

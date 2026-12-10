@@ -38,9 +38,13 @@ function unseenAt(element: Element, point: ScreenPoint): Unseen | undefined {
  * The page's answer to "where is this placement?". `first` brings the element
  * into view before measuring: at once (`behavior: 'instant'`, so a page with
  * `scroll-behavior: smooth` is measured where the scroll ends, not where it
- * starts) and by the nearest scroll that shows it. `again` measures it where
- * it is now. With no root given, the global document is read at each ask;
- * where there is none, every placement has no place.
+ * starts) and by the nearest scroll that shows it; on a chart it then asks the
+ * port's separate `reveal` step to bring the asked mark into the chart's own
+ * view (a table scrolls its frame to the row). `again` measures it where it is
+ * now and moves nothing, so a person who scrolled during the glide is told the
+ * place moved, never scrolled back (the port's `locate` is a pure read). With
+ * no root given, the global document is read at each ask; where there is none,
+ * every placement has no place.
  */
 export function whereOnPage(root?: PageRoot): Where {
   return (placement, ask): Spot => {
@@ -49,7 +53,10 @@ export function whereOnPage(root?: PageRoot): Where {
     if (page === undefined) return { found: false, status: 'no-place', says: said.noPage(target) };
     const element = page.querySelector(target.on === 'chart' ? target.element : target.selector);
     if (element === null) return { found: false, status: 'no-place', says: target.on === 'chart' ? said.noChart(target) : said.noElement(target) };
-    if (ask === 'first' && typeof element.scrollIntoView === 'function') element.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+    if (ask === 'first') {
+      if (typeof element.scrollIntoView === 'function') element.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
+      if (target.on === 'chart') target.locate.reveal?.(target.question);
+    }
     let box: ScreenBox;
     let spot: ScreenPoint | undefined;
     if (target.on === 'chart') {

@@ -47,9 +47,11 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    kind of its domain. Without `takes` the clause names no kind.
 2. **Each mark lists its rows** (`rowIds`, one entry per row, by `idField`,
    default `'id'`), so the shared hover and the locate port work from the
-   marks with no second pass. Only a string cell is an id (the hover's own
-   law, `../../charts/hover`); a row with any other id cell is still listed, as
-   a row with no id, so its mark is never "all hovered".
+   marks with no second pass. A cell is an id by the one rule (`rowIdText`
+   from `vizfootprint/data`, the hover's own reader, `../../charts/hover`): a
+   text as written, a finite number as its shortest decimal; a row with any
+   other id cell is still listed, as a row with no id, so its mark is never
+   "all hovered".
 3. **The selection is the reaching one.** The rows kept are the rows
    `keepPredicate` keeps: the filters that reach the view through the link
    graph, never the view's own clause (crossfilter). A highlight does not drop
@@ -77,8 +79,9 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    `'Jan 5 2020'` and `'hello 5'` are not dates, and are counted
    `notANumber` ("cannot be placed as a date"). A `Date` cell is a date too,
    placed at its ISO instant (`toISOString`); an invalid one, or one outside the
-   years 0001 to 9999, is not placed. Both doors ask one rule for this
-   (`walk.ts` · `dateTextOf`). A date-time with no offset is UTC, so a
+   years 0001 to 9999, is not placed. The line door reads it by `walk.ts` ·
+   `dateTextOf` and the histogram by the library's `binCells`, each over the
+   one reader, `momentOf`. A date-time with no offset is UTC, so a
    histogram's edges, counts and the rows its press selects are the same in
    every zone.
 5. **A bar counts; its order is the rows'.** One bar per category a kept row
@@ -105,7 +108,10 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
 
 ## Following the known libraries
 
-The bin rule is d3-array's `bin` (`x0` inclusive, `x1` exclusive, the last bin
+The binning is the record library's, every step (`vizfootprint/data` ·
+`binCells`): the domain the cells decide, the edges, and why a row is in no
+bin; the histogram door adds only which rows a selection keeps and each row's
+id. The bin rule is d3-array's `bin` (`x0` inclusive, `x1` exclusive, the last bin
 inclusive of its upper edge), which this repository's `bins.ts` already stated.
 d3-array's `bin` also returns each bin as the array of the input elements that
 fall in it, with `x0` and `x1` on that array, so a bin's members and its count

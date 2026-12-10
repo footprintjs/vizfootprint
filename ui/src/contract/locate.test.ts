@@ -21,6 +21,34 @@ describe('locatePort', () => {
     expect(port.locate(ASK)).toMatchObject({ reason: 'not-drawn' });
   });
 
+  it('reveal is the separate step: it reaches the attached revealer only, and locate never calls it', () => {
+    const port = locatePort();
+    const revealed: LocateQuestion[] = [];
+    expect(() => port.reveal!(ASK)).not.toThrow(); // no chart: nothing to bring into view
+    const detachPlain = port.attach(() => noPlace(ASK, 'no-mark'));
+    port.reveal!(ASK); // a chart with nothing to scroll attaches no revealer
+    detachPlain();
+    const detach = port.attach(() => noPlace(ASK, 'scrolled-out'), (question) => revealed.push(question));
+    port.locate(ASK);
+    port.locate(ASK);
+    expect(revealed).toEqual([]);
+    port.reveal!(ASK);
+    expect(revealed).toEqual([ASK]);
+    detach();
+    port.reveal!(ASK);
+    expect(revealed).toEqual([ASK]);
+  });
+
+  it('a replaced chart\'s revealer is let go with its answerer', () => {
+    const port = locatePort();
+    const revealed: string[] = [];
+    const first = port.attach(() => noPlace(ASK, 'no-mark'), () => revealed.push('first'));
+    port.attach(() => noPlace(ASK, 'not-drawn'));
+    first();
+    port.reveal!(ASK);
+    expect(revealed).toEqual([]);
+  });
+
   it.each([
     ['a box with NaN', ASK, { found: true, kind: 'box', box: { left: Number.NaN, top: 1, width: 2, height: 3 } }, 'not-drawn'],
     ['a box with an infinite height', ASK, { found: true, kind: 'box', box: { left: 0, top: 1, width: 2, height: Number.POSITIVE_INFINITY } }, 'not-drawn'],
@@ -77,6 +105,7 @@ describe('the words', () => {
     'not-drawn': 'this chart holds the mark but did not draw it',
     'not-drawn-yet': 'the mark is not drawn yet',
     'other-field': 'the chart does not show that field there',
+    'scrolled-out': "the mark is scrolled out of the chart's view",
   };
 
   it('outside text is quoted by the library\'s one rule: invisible and direction characters escaped, a long text cut with its length', () => {

@@ -42,14 +42,14 @@ const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
 const TABLE = 'data';
 const ids = (count: number, from = 0): string[] => Array.from({ length: count }, (_, i) => `d${from + i}`);
-const hovering = (list: readonly string[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list } });
+const hovering = (list: readonly (string | number)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list } });
 /** A reader that answers `value`, whatever its type: the answers a host should not give. */
 const answering = (value: unknown): VizAttentionReader => (() => value) as VizAttentionReader;
 const without = ({ attention: _attention, ...rest }: Answer): Answer => rest;
 const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
 const NOTES = {
   threw: { unread: 'reader-threw', note: 'The reader the host gave for attention threw, so the pointer was not read.' },
-  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with text ids, so the pointer was not read.' },
+  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text or finite numbers, so the pointer was not read.' },
   table: { unread: 'unknown-table', note: 'The reader the host gave for attention named a table this session does not hold, so the pointer was not read.' },
   budget: { unread: 'over-budget', note: 'What the pointer is on did not fit the byte budget of this reply.' },
 };
@@ -176,7 +176,10 @@ describe('the part', () => {
     ['an id of 200 characters is listed', ['x'.repeat(200)], { table: TABLE, rows: 1, ids: ['x'.repeat(200)], more: 0 }],
     ['an id of 201 characters is counted, not listed', ['d1', 'x'.repeat(201), 'd2'], { table: TABLE, rows: 3, ids: ['d1', 'd2'], more: 1 }],
     ['an id that is not a row of the table is the host\'s word, not checked', ['no-such-row'], { table: TABLE, rows: 1, ids: ['no-such-row'], more: 0 }],
-  ] as [string, string[], unknown][])('%s', async (_name, list, hover) => {
+    // one reading of a row id (`rowIdText`): a finite number is its shortest decimal, so 1 and '1' are one row, and '01' is another
+    ['ids named by numbers are read as their text', [1, 2.5, 1e21], { table: TABLE, rows: 3, ids: ['1', '2.5', '1e+21'], more: 0 }],
+    ['the number 1 and the text 1 are one row; the text 01 is another', [1, '1', '01'], { table: TABLE, rows: 2, ids: ['1', '01'], more: 0 }],
+  ] as [string, (string | number)[], unknown][])('%s', async (_name, list, hover) => {
     expect(await partFor(hovering(list))).toEqual({ hover });
   });
 
@@ -220,6 +223,8 @@ describe('the part', () => {
     expect(await partFor(answering({ hover: hide({ ids: ['d1', 'd2'] }, 'table', TABLE) }))).toEqual(seen);
     expect(await partFor(answering({ hover: hide({ table: TABLE }, 'ids', ['d1', 'd2']) }))).toEqual(seen);
     expect(await partFor(answering({ hover: hide({ table: TABLE, ids: ['d1', 'd2'] }, 'partly', ['d2']) }))).toEqual({ hover: { ...seen.hover, partly: 1 } });
+    // a row named in part by its number is the row the ids name by its text
+    expect(await partFor(answering({ hover: { table: TABLE, ids: ['1', '2'], partly: [1] } }))).toEqual({ hover: { table: TABLE, rows: 2, ids: ['1', '2'], more: 0, partly: 1 } });
     // a hidden name the shape does not have, and a hidden value of the wrong type, are malformed as the plain ones are
     expect(await partFor(answering(hide({}, 'focus', 'bar')))).toEqual(NOTES.malformed);
     expect(await partFor(answering(hide({}, 'hover', 'd1')))).toEqual(NOTES.malformed);
@@ -272,7 +277,7 @@ describe('left out, in words, and the call never fails', () => {
     ['hover with a name it does not take', { hover: { table: TABLE, ids: [], related: [] } }],
     ['partly that is not a list', { hover: { table: TABLE, ids: ['d1'], partly: 'd1' } }],
     ['partly: null', { hover: { table: TABLE, ids: ['d1'], partly: null } }],
-    ['a partly id that is a number', { hover: { table: TABLE, ids: ['d1'], partly: [1] } }],
+    ['a partly id that is not a finite number', { hover: { table: TABLE, ids: ['d1'], partly: [Number.NaN] } }],
     // eslint-disable-next-line no-sparse-arrays
     ['a hole in partly', { hover: { table: TABLE, ids: ['d1'], partly: [, 'd1'] } }],
     ['no table', { hover: { ids: ['d1'] } }],
@@ -280,7 +285,8 @@ describe('left out, in words, and the call never fails', () => {
     ['no ids', { hover: { table: TABLE } }],
     ['ids that are not a list', { hover: { table: TABLE, ids: 'd1' } }],
     ['ids: a set', { hover: { table: TABLE, ids: new Set(['d1']) } }],
-    ['an id that is a number', { hover: { table: TABLE, ids: ['d1', 2] } }],
+    ['an id that is an infinity', { hover: { table: TABLE, ids: ['d1', Infinity] } }],
+    ['an id that is true', { hover: { table: TABLE, ids: [true] } }],
     ['an id that is null', { hover: { table: TABLE, ids: [null] } }],
     ['an id that is an object', { hover: { table: TABLE, ids: [{ id: 'd1' }] } }],
     // eslint-disable-next-line no-sparse-arrays
@@ -296,7 +302,7 @@ describe('left out, in words, and the call never fails', () => {
   });
 
   it('the shape is judged before the table: a malformed answer on an unknown table is malformed', async () => {
-    expect(await partFor(answering({ hover: { table: 'films', ids: [1] } }))).toEqual(NOTES.malformed);
+    expect(await partFor(answering({ hover: { table: 'films', ids: [true] } }))).toEqual(NOTES.malformed);
   });
 
   it('the note is the library\'s own words: nothing the host answered or threw is in it', async () => {
