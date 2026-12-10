@@ -1132,7 +1132,7 @@ that builds its own port object, or hands one to `registerVizFrontendTools`
 
 `port.prepare(name, args, context)` reads a call and has no effect at all. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
-`{ status: 'ready', tool, act?, shows?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
+`{ status: 'ready', tool, approvable?, act?, shows?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
 `fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
@@ -1230,6 +1230,14 @@ if (prepared.status === 'ready') {
   else if (prepared.decline) prepared.decline({ by: 'user', approver: answer.who, reason: answer.why });
 }
 ```
+
+Every ready call also says whether it lands a commit: `approvable`, read
+before either door is used. It is `false` exactly when a plain `land()` of the
+call lands none, the second column below (`heldAnswer.test.ts` pins it on
+every row). On a session the library did not build a call that lands a commit
+is still `approvable: true`, though its approval and decline answer
+`NOTHING_TO_APPROVE`: a host that asks a person first must still ask
+(`vizfootprint-ui/pointer` · `onScreen` with `ask` does).
 
 Every port the library builds (`vizAsTools`, the approval port) hands `stale`
 and `decline` on every ready call. They are optional in the type because a

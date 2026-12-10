@@ -115,10 +115,22 @@ throws, or its promise rejects, `play` rejects with that error, `land` is not
 called again, and the stage is cleared; if it never settles, neither does
 `play` (the pointer holds no listener meanwhile).
 
-- **A waiting act**: `wait(placement, words)` goes to where the gesture would
-  begin and says the words; it never presses. A wait stopped (`clear()`,
-  `dispose()`) or overtaken on the way draws nothing more (`stopped`,
-  `overtaken`).
+- **A waiting act**: `wait(placement, words, options?)` goes to where the
+  gesture would begin and says the words; it never presses. A wait stopped
+  (`clear()`, `dispose()`, its `signal`) or overtaken on the way draws nothing
+  more (`stopped`, `overtaken`). With `until`, a function returning a promise,
+  it holds the pointer once the words are said, until that promise settles
+  (answered or rejected: `waiting`, the arrow and words stay); another act
+  meanwhile ends it `overtaken`, and a clear, a dispose or the signal end it
+  `stopped`. `until` is called once, at the place: never with no place, never
+  once the wait has ended. A throw from that call ends the wait with that error.
+- **A play that would no longer land**: `play(placement, land, { stale })`
+  asks `stale()` just before the act is drawn as done (the press, the drag's
+  end, the highlight with no gesture). True: nothing is pressed or highlighted
+  at the place, the sentence `The session moved on before the act on <target>
+  was performed, so nothing was pressed and nothing landed.` is shown alone,
+  and the play ends `moved` and does NOT land, whatever `landOn` says. An end
+  with no place, not seen or moved on the page does not ask it.
 - **Point, for a person**: `point(placement, words)` highlights the place with
   the words: no glide, no press, nothing lands. It answers `shown`, `no-place`
   or `not-seen` (`stopped` once the pointer is disposed). A host uses it to
@@ -271,6 +283,76 @@ it again only for a repeat of that same call.
 
 `stale` and `decline` on the prepared call are the port's own.
 
+**A call the host already prepared.** `prepare` also takes a `VizPrepared`
+the host holds from the port (`port.prepare(held)`): it is wrapped as it is,
+never prepared again, and the session is not asked a second time. A refused
+call is handed back as it is, and so is a call an `onScreen` already shows
+(this one or another), so a call is never shown twice. Anything else is read
+as a tool name, as before. Hand it before you land it yourself.
+
+### A person's yes or no: `ask`
+
+A host that wants a person's yes before an agent's act lands passes `ask`. The
+library draws no dialog: the host asks in its own way and answers.
+
+```ts
+const port = onScreen(vizAsTools(session), {
+  pointer,
+  views,
+  ask: async ({ tool, act, shows, words, signal }) => {
+    const answer = await myDialog.open({ tool, act, shows, words, signal }); // the host's own yes / no; close it when `signal` aborts
+    return answer.yes
+      ? { approval: { by: 'user', approver: answer.who } }
+      : { decline: { by: 'user', approver: answer.who, reason: answer.why } };
+  },
+  askWithin: 120_000, // optional: no answer after two minutes lands nothing (default: no limit)
+});
+```
+
+**Which calls are asked.** Every call that may land something: one the port
+says lands a commit (`VizPrepared.approvable` is not `false`; a call a host
+built by hand that does not say is asked too, when in doubt), whatever it
+shows, and one that shows an act or an item that is not a look. Only a call
+that both say lands nothing is not asked: a read, a look (`hover`). A call
+that shows nothing (`propose_chart`, a `paths` adopt) is
+asked with nothing drawn; so is an act with no place on screen. An act with no
+place that could not land anyway (`landOn` leaves `no-place` out) is not
+asked. `onScreen.menu.test.ts` runs every tool on the menu, from the port's own
+two columns, both ways.
+
+**The order.** The pointer goes to the act's place and says `Waiting for a yes
+or a no before the act on <target>.` (`wait`, holding the pointer); then `ask`
+is called with `{ tool, act?, shows?, words, signal }` (`act` and `shows` are
+the frozen copies the port prepared) and awaited. The call's turn is held
+meanwhile: a later call waits, as it waits for a play.
+
+| the answer | drawn | lands | result |
+|---|---|---|---|
+| `{ approval: { by, approver? } }` | the press, after the answer | at the press, with that approval on every commit | the tool's result plus `shown` |
+| …and the port's `stale()` says the session moved (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
+| …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }` |
+| …on a call the port has no place for a yes on (`NOTHING_TO_APPROVE`: it lands no commit, or its session has no door) | as its act is | yes, with no approval | `shown.says` adds that the yes is recorded nowhere |
+| `{ decline: { by, approver?, reason? } }` | no press: `Declined: …` at the place | NO | the port's `DECLINED` plus `shown: { status: 'declined' }` |
+| …on a port with no `decline`, or a call with no place for a no | the same | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'declined' }`, a `detail` that says the no was recorded nowhere |
+| …that the port cannot read | `No yes or no came …` | NO; nothing recorded | the port's `PAYLOAD_INVALID` plus `shown: { status: 'not-answered' }`; the call is still open in the port |
+| no answer: `askWithin` passed, `ask` threw or rejected, or the answer is neither shape | `No yes or no came …` | NO; nothing recorded | `NOT_LANDED`, `shown: { status: 'not-answered' }`; `asking.signal` aborts |
+| the host's stop, a `dispose()`, or another act on the pointer while asked | nothing more | NO | `NOT_LANDED`, `stopped` or `overtaken`; `asking.signal` aborts |
+
+The answer is read once, as plain data: an own `approval` or an own `decline`,
+never both, never behind a getter. A yes is read by the port's own reader
+(`readLandOptions`), so a yes the port could not take is no answer; a no is
+handed to the port's `decline`, which reads it. An answer that comes after the
+ask ended is not read. `askWithin` follows the reveal's timer rule: past
+2^31 − 1 ms it is waited with no timer, NaN or less than 0 is no wait.
+
+**One source of the yes.** With `ask`, the person's answer is the approval. A
+`land({ approval })` on a call this port wraps is refused (`PAYLOAD_INVALID`,
+in words), nothing is shown, and the call stays open: land it with no options.
+`land()` asks the person, once; a repeat answers the kept answer.
+
+With no `ask`, nothing above happens: every call is shown and landed as
+before, byte for byte.
+
 | the call | drawn | lands | result |
 |---|---|---|---|
 | refused at prepare | nothing | no | the refusal, unchanged |
@@ -404,7 +486,8 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | `where.ts` | `whereOnPage`: the one DOM-reading file of the order |
 | `domStage.ts` | `domStage`: the drawn layer; `ownStage`, the one a pointer makes for itself (none drawn where there is no document) |
 | `placementOf.ts` | from a recorded act to a placement; pure |
-| `onScreen.ts` | `onScreen`: an agent's tool port whose acts are shown, then landed |
+| `onScreen.ts` | `onScreen`: an agent's tool port whose acts are shown, then landed; with `ask`, after a person's yes |
+| `ask.ts` | what a host's `ask` is handed and answers, the one reader of that answer, and the wait for it |
 | `oneAtATime.ts` | the turns `onScreen` takes: one at a time, in the order asked |
 | `words.ts` | the sentences |
 | `index.ts` | the one door |

@@ -424,7 +424,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
         ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) }
         : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
-    // a call that shows nothing (a declared analysis, a proposed chart, an adopt) is asked with nothing drawn
+    // a call that shows nothing (a proposed chart, an adopt) is asked with nothing drawn
     if (asked !== undefined && (shows === undefined || shows.length === 0)) return askThenLand(ready, { placed: false, words: said.nothingShown(), lands: true }, asked, options.signal?.(), false);
     if (shows === undefined || shows.length === 0) {
       // the end of a pointing turns the host's lit rows off
