@@ -51,7 +51,7 @@ import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type Ga
 import { deriveCapabilities } from './capabilities.js';
 import { createGestureCompletion, type GestureCompletion } from './completion.js';
 import { intervalRawValue, navigateViewState, pointRawValue, type DateFormat } from './emission.js';
-import { titlePlan, titleOf, withTitleParams, type TitlePlan } from './titles.js';
+import { paramWords, titlePlan, withTitleParams, type TitlePlan } from './titles.js';
 
 /**
  * The renderer-contract version this bridge was WRITTEN AGAINST (its hello).
@@ -300,7 +300,7 @@ export function vegaLiteRenderer(spec: TopLevelSpec, options: VegaLiteRendererOp
             }
             // the declared label and unit, through the library's one title rule (titles.ts); a value
             // equal to the signal's own changes nothing in vega's dataflow
-            for (const p of titles.params) view.signal(p.param, titleOf(p.field, state.fieldLabels));
+            for (const p of titles.params) view.signal(p.param, paramWords(p.fields, state.fieldLabels));
             view.run(); // dataflow evaluates synchronously; the svg paint settles on microtasks
           } finally {
             applying = false;

@@ -19,7 +19,7 @@ import type { View } from 'vega';
 import { columnTitle } from 'vizfootprint/def';
 import type { RenderRow, RenderState, RendererCallbacks, TitledColumn } from '../../../ui/src/contract/types.js';
 import { vegaLiteRenderer } from './vegaLiteRenderer.js';
-import { fieldNameOf, titlePlan, titleOf, withTitleParams, TITLED_CHANNELS } from './titles.js';
+import { fieldNameOf, paramWords, titlePlan, titleOf, withTitleParams, TITLED_CHANNELS } from './titles.js';
 import { validateVegaLiteSpec } from './specGate.js';
 
 beforeAll(() => {
@@ -230,6 +230,57 @@ describe('fix round 1 — one title per field, a ranged axis, an escaped dot, a 
   });
 });
 
+describe('fix round 2 — no join lets one part\'s direction reach another', () => {
+  const FSI = String.fromCharCode(0x2068);
+  const PDI = String.fromCharCode(0x2069);
+  const RLO = String.fromCharCode(0x202e);
+  const ranged = (x: string, x2: string) =>
+    ({
+      mark: 'bar',
+      params: [{ name: 'vzfBrush', select: { type: 'interval', encodings: ['y'] } }],
+      encoding: { x: { field: x, type: 'quantitative' }, x2: { field: x2 }, y: { field: 'height', type: 'quantitative' } },
+    }) as unknown as TopLevelSpec;
+  /** The part of `title` before its join: each override it holds is closed (BD9) before the ", " that follows. */
+  const overrideStaysInItsPart = (title: string): boolean => {
+    const join = title.indexOf(`${PDI}, `) >= 0 ? title.indexOf(`${PDI}, `) + 1 : title.indexOf(', ');
+    const parts = [title.slice(0, join), title.slice(join + 2)];
+    return parts.every((part) => !part.includes(RLO) || (part.startsWith(FSI) && part.endsWith(PDI)));
+  };
+
+  it('an override in the FIRST field\'s name, no label, cannot run through the declared words of the second', async () => {
+    const titles = await titlesPainted(ranged(`x${RLO}`, 'end'), [{ field: 'end', label: 'End', unit: 's' }]);
+    const title = titles.find((t) => t.includes('End'))!;
+    expect(title).toBe(`${FSI}x${RLO}${PDI}, End (s)`);
+    expect(overrideStaysInItsPart(title)).toBe(true);
+  });
+
+  it('an override in the SECOND field\'s name, no label, is held in its own part', async () => {
+    const titles = await titlesPainted(ranged('start', `end${RLO}`), [{ field: 'start', label: 'Start', unit: 's' }]);
+    const title = titles.find((t) => t.includes('Start'))!;
+    expect(title).toBe(`Start (s), ${FSI}end${RLO}${PDI}`);
+    expect(overrideStaysInItsPart(title)).toBe(true);
+  });
+
+  it('a declared label holding an override is isolated twice over: in its title and as a part of the join', async () => {
+    const titles = await titlesPainted(ranged('start', 'end'), [{ field: 'start', label: `Start${RLO}` }]);
+    expect(titles.find((t) => t.includes('Start'))).toBe(`${FSI}${FSI}Start${RLO}${PDI}${PDI}, end`);
+  });
+
+  it('a ranged title with no labels and no right-to-left letter or control is byte for byte what Vega-Lite prints', async () => {
+    const spec = ranged('start', 'end');
+    expect(untitledTitles(spec)).toEqual(['height', 'start, end']);
+    expect(await titlesPainted(spec)).toEqual(['height', 'start, end']);
+  });
+
+  it.each([
+    ['one field: its title, not isolated (nothing is joined)', [`x${RLO}`], undefined, `x${RLO}`],
+    ['two plain fields: joined as Vega-Lite joins them', ['start', 'end'], undefined, 'start, end'],
+    ['two fields, one holding an override: that part isolated', [`x${RLO}`, 'end'], [{ field: 'end', label: 'End', unit: 's' }], `${FSI}x${RLO}${PDI}, End (s)`],
+  ])('paramWords: %s', (_name, fields, labels, words) => {
+    expect(paramWords(fields, labels as readonly TitledColumn[] | undefined)).toBe(words);
+  });
+});
+
 describe('titles.ts — the pieces', () => {
   const guide = (channel: string, fields: string[], signal: string) => ({ channel, guide: channel === 'x' || channel === 'y' ? 'axis' : 'legend', fields, signal });
   it.each([
@@ -243,18 +294,19 @@ describe('titles.ts — the pieces', () => {
     ['own legend title, null', { encoding: { color: { field: 'kind', legend: { title: null } } } }, [], []],
     ['no axis drawn (axis: null)', { encoding: { y: { field: 'height', axis: null } } }, [], []],
     ['no legend drawn (legend: null)', { encoding: { color: { field: 'kind', legend: null } } }, [], []],
-    ['an axis object without a title', { encoding: { x: { field: 'mass', axis: { grid: false } } } }, [guide('x', ['mass'], 'vzf_title_0')], [{ field: 'mass', param: 'vzf_title_0' }]],
-    ['two channels on one field share one param', { encoding: { color: { field: 'kind' }, shape: { field: 'kind' } } }, [guide('color', ['kind'], 'vzf_title_0'), guide('shape', ['kind'], 'vzf_title_0')], [{ field: 'kind', param: 'vzf_title_0' }]],
-    ['a ranged bar: both fields', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
-    ['a ranged bar as a mark object', { mark: { type: 'rule' }, encoding: { y: { field: 'a' }, y2: { field: 'b' } } }, [guide('y', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
-    ['a ranged bar on one field: the field once', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'a' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['an axis object without a title', { encoding: { x: { field: 'mass', axis: { grid: false } } } }, [guide('x', ['mass'], 'vzf_title_0')], [{ fields: ['mass'], param: 'vzf_title_0' }]],
+    ['two channels on one field share one param', { encoding: { color: { field: 'kind' }, shape: { field: 'kind' } } }, [guide('color', ['kind'], 'vzf_title_0'), guide('shape', ['kind'], 'vzf_title_0')], [{ fields: ['kind'], param: 'vzf_title_0' }]],
+    ['a ranged bar: both fields', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], 'vzf_title_0')], [{ fields: ['a', 'b'], param: 'vzf_title_0' }]],
+    ['a ranged bar as a mark object', { mark: { type: 'rule' }, encoding: { y: { field: 'a' }, y2: { field: 'b' } } }, [guide('y', ['a', 'b'], 'vzf_title_0')], [{ fields: ['a', 'b'], param: 'vzf_title_0' }]],
+    ['a ranged bar on one field: the field once', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'a' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ fields: ['a'], param: 'vzf_title_0' }]],
     ['the second channel titled by the spec: the axis is the spec\'s', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b', title: 'B' } } }, [], []],
-    ['a point drops x2 (Vega-Lite does)', { mark: 'point', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
-    ['a point keeps x2 over a binned x', { mark: 'point', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
-    ['…or a bin object that says binned', { mark: 'tick', encoding: { x: { field: 'a', bin: { binned: true } }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], "vzf_title_0 + ', ' + vzf_title_1")], [{ field: 'a', param: 'vzf_title_0' }, { field: 'b', param: 'vzf_title_1' }]],
-    ['a text mark drops x2', { mark: 'text', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
-    ['no mark named: x2 dropped', { mark: { filled: true }, encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
-    ['an x2 with no field', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { datum: 3 } } }, [guide('x', ['a'], 'vzf_title_0')], [{ field: 'a', param: 'vzf_title_0' }]],
+    ['a point drops x2 (Vega-Lite does)', { mark: 'point', encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ fields: ['a'], param: 'vzf_title_0' }]],
+    ['a point keeps x2 over a binned x', { mark: 'point', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], 'vzf_title_0')], [{ fields: ['a', 'b'], param: 'vzf_title_0' }]],
+    ['…or a bin object that says binned', { mark: 'tick', encoding: { x: { field: 'a', bin: { binned: true } }, x2: { field: 'b' } } }, [guide('x', ['a', 'b'], 'vzf_title_0')], [{ fields: ['a', 'b'], param: 'vzf_title_0' }]],
+    ['a text mark drops x2', { mark: 'text', encoding: { x: { field: 'a', bin: 'binned' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ fields: ['a'], param: 'vzf_title_0' }]],
+    ['no mark named: x2 dropped', { mark: { filled: true }, encoding: { x: { field: 'a' }, x2: { field: 'b' } } }, [guide('x', ['a'], 'vzf_title_0')], [{ fields: ['a'], param: 'vzf_title_0' }]],
+    ['a ranged x and a plain y on one field: the join is a param of its own', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { field: 'b' }, y: { field: 'a' } } }, [guide('x', ['a', 'b'], 'vzf_title_0'), guide('y', ['a'], 'vzf_title_1')], [{ fields: ['a', 'b'], param: 'vzf_title_0' }, { fields: ['a'], param: 'vzf_title_1' }]],
+    ['an x2 with no field', { mark: 'bar', encoding: { x: { field: 'a' }, x2: { datum: 3 } } }, [guide('x', ['a'], 'vzf_title_0')], [{ fields: ['a'], param: 'vzf_title_0' }]],
   ])('titlePlan: %s', (_name, spec, guides, params) => {
     expect(titlePlan(spec)).toEqual({ guides, params });
   });

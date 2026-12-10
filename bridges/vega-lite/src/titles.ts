@@ -11,7 +11,7 @@
  * ONE PARAM PER FIELD. The spec is compiled ONCE, at the factory, before any
  * state arrives. So each field a titled guide names gets one top-level param,
  * `vzf_title_<n>`, holding its words (first the field string, then whatever
- * `update(state)` sets), and each guide's title is a signal over those params
+ * `update(state)` sets), and each guide's title reads its param as a signal
  * (`axis.title` on x and y, `legend.title` on a legend channel). Every channel
  * on one field reads the same param, so the guide Vega-Lite merges from them
  * (a legend for `color` and `shape` on one field) gets one signal and one
@@ -23,7 +23,12 @@
  *
  * A RANGED AXIS. Where Vega-Lite draws `x2` (or `y2`) with a field, the axis
  * title names both fields, joined by ", " as Vega-Lite joins them (`mass, end`),
- * the second only when it is another field. Vega-Lite draws the second channel
+ * the second only when it is another field. That title is a JOIN, so it has a
+ * param of its own, set to each part put through the library's isolate
+ * (`vizfootprint/def` · `isolate`) and then joined: a direction control or a
+ * right-to-left word in one field's name or words cannot reach the other's.
+ * A part with no right-to-left letter and no control is unchanged, so a plain
+ * ranged title is what Vega-Lite prints, byte for byte. Vega-Lite draws the second channel
  * on the marks its `getSupportedMark` lists: always on area, bar, image, rect
  * and rule, and on circle, point, square, tick, line and trail only over a
  * binned primary; on any other mark it drops it, and so does this file.
@@ -37,7 +42,7 @@
  * added.
  */
 import { splitAccessPath } from 'vega';
-import { columnTitle, titleIsDeclared, type TitledColumn } from 'vizfootprint/def';
+import { columnTitle, isolate, titleIsDeclared, type TitledColumn } from 'vizfootprint/def';
 import { VEGA_LITE_TITLE_PARAM_PREFIX } from './specGate.js';
 
 /** The encoding channels that draw a guide with a title: the axes, then the legends. */
@@ -48,7 +53,7 @@ type TitledChannelName = (typeof TITLED_CHANNELS)[number];
 /** The guide a channel draws: an axis for x and y, a legend for the rest. */
 const guideOf = (channel: TitledChannelName): 'axis' | 'legend' => (channel === 'x' || channel === 'y' ? 'axis' : 'legend');
 
-/** One guide the bridge titles: its channel, the spec's field strings it names (one, or two on a ranged axis), and the signal its title reads. */
+/** One guide the bridge titles: its channel, the spec's field strings it names (one, or two on a ranged axis), and the param its title reads as a signal. */
 export interface TitledGuide {
   readonly channel: TitledChannelName;
   readonly guide: 'axis' | 'legend';
@@ -56,9 +61,9 @@ export interface TitledGuide {
   readonly signal: string;
 }
 
-/** One field's param: the spec's field string and the param that holds its words. */
+/** One param and the spec's field strings it holds the words of: one field, or the two of a ranged axis, joined. */
 export interface TitleParam {
-  readonly field: string;
+  readonly fields: readonly string[];
   readonly param: string;
 }
 
@@ -94,7 +99,7 @@ function titledBySpec(def: Readonly<Record<string, unknown>>, guide: 'axis' | 'l
   return isRecord(own) && 'title' in own;
 }
 
-/** The guides of `spec` the bridge titles, and one param per field they name, numbered in the order the fields are met. */
+/** The guides of `spec` the bridge titles, and their params — one per field, one per ranged axis — numbered in the order they are met. */
 export function titlePlan(spec: Readonly<Record<string, unknown>>): TitlePlan {
   const encoding = spec['encoding'];
   if (!isRecord(encoding)) return { guides: [], params: [] };
@@ -111,13 +116,15 @@ export function titlePlan(spec: Readonly<Record<string, unknown>>): TitlePlan {
       if ('title' in second) continue;
       if (second['field'] !== def['field']) fields.push(second['field'] as string);
     }
-    for (const field of fields) {
-      if (paramOf.has(field)) continue;
-      const param = `${VEGA_LITE_TITLE_PARAM_PREFIX}${String(params.length)}`;
-      paramOf.set(field, param);
-      params.push({ field, param });
+    // one param per field, shared by every guide on it; a ranged axis's join is a param of its own
+    const key = JSON.stringify(fields);
+    let param = paramOf.get(key);
+    if (param === undefined) {
+      param = `${VEGA_LITE_TITLE_PARAM_PREFIX}${String(params.length)}`;
+      paramOf.set(key, param);
+      params.push({ fields, param });
     }
-    guides.push({ channel, guide, fields, signal: fields.map((f) => paramOf.get(f)!).join(" + ', ' + ") });
+    guides.push({ channel, guide, fields, signal: param });
   }
   return { guides, params };
 }
@@ -144,6 +151,11 @@ export function titleOf(field: string, fieldLabels: readonly TitledColumn[] | un
   return entry !== undefined && titleIsDeclared(entry) ? columnTitle(entry) : field;
 }
 
+/** A param's words: one field's title, or a ranged axis's titles, each isolated, joined by ", " as Vega-Lite joins them. */
+export function paramWords(fields: readonly string[], fieldLabels: readonly TitledColumn[] | undefined): string {
+  return fields.length === 1 ? titleOf(fields[0]!, fieldLabels) : fields.map((f) => isolate(titleOf(f, fieldLabels))).join(', ');
+}
+
 /** `spec` with each titled guide's title read off its signal, and the params declared (each holding its field string until a state says more). */
 export function withTitleParams(spec: Readonly<Record<string, unknown>>, plan: TitlePlan): Record<string, unknown> {
   if (plan.guides.length === 0) return { ...spec };
@@ -153,5 +165,5 @@ export function withTitleParams(spec: Readonly<Record<string, unknown>>, plan: T
     encoding[g.channel] = { ...def, [g.guide]: { ...(def[g.guide] as Record<string, unknown> | undefined), title: { signal: g.signal } } };
   }
   const params = Array.isArray(spec['params']) ? (spec['params'] as readonly unknown[]) : [];
-  return { ...spec, encoding, params: [...params, ...plan.params.map((p) => ({ name: p.param, value: titleOf(p.field, undefined) }))] };
+  return { ...spec, encoding, params: [...params, ...plan.params.map((p) => ({ name: p.param, value: paramWords(p.fields, undefined) }))] };
 }
