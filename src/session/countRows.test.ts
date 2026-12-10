@@ -8,7 +8,7 @@ import { mulberry32 } from '../fdr/rng.js';
 import { holdsValue } from '../data/describeTable.js';
 import { buildDashboard } from '../def/index.js';
 import { keep, linkedDef, person, regionIs, SALES, type SaleRow } from './rowCount.fixture.js';
-import type { InteractionSession } from './index.js';
+import { COUNT_ROWS_READ_LIMIT, type InteractionSession } from './index.js';
 
 /** The fixture's rows with `price` left empty (null, or no cell at all) on every third row. */
 const HOLED = SALES.map((r, i) => (i % 3 === 0 ? { ...r, price: null } : i % 3 === 1 && i > 6 ? (({ price: _, ...rest }) => rest)(r) : r));
@@ -79,18 +79,42 @@ describe('countRows', () => {
     }
   });
 
-  it('an engine that hands back fewer rows than it counted is not judged: never a count of part of the rows', async () => {
+  it('the memory engine reads the column\'s cells, at most COUNT_ROWS_READ_LIMIT of them, and judges each one', async () => {
     const s = fresh();
     const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
-    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 12, rows: [{ price: 1 }] });
-    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
+    const spy = vi.spyOn(asking, 'ask');
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toMatchObject({ rows: HOLED.filter(holds).length, of: 12 });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![3]).toEqual({ mode: 'rows', columns: ['price'], limit: COUNT_ROWS_READ_LIMIT });
+    expect(COUNT_ROWS_READ_LIMIT).toBe(100_000);
   });
 
-  it('an engine that holds a NaN as NULL (a SQL engine after landing) is read by the same rule: the cells it hands back', async () => {
+  it('past the read limit the column is not judged, in words that name the limit — never a count of part of the rows', async () => {
     const s = fresh();
     const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
-    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 4, rows: [{ price: null }, { price: 1 }, { price: Number.NaN }, {}] });
-    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: 1, of: 4 });
+    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: COUNT_ROWS_READ_LIMIT + 1, rows: [{ price: 1 }] });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'over-limit',
+      note: 'the view keeps 100,001 rows, past the 100,000 cells a look at a column reads on this engine, so how many hold a value in "price" was not counted' });
+    // an engine that hands back fewer cells than it counted (its own cap) is not judged either, and says so
+    vi.spyOn(asking, 'ask').mockResolvedValue({ sql: '', count: 12, rows: [{ price: 1 }] });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'over-limit',
+      note: 'the engine handed back 1 of the view\'s 12 rows, so how many hold a value in "price" was not counted' });
+  });
+
+  it('an engine that runs SQL lands NaN and an invalid Date as NULL, so two counts are exact there: no cell is read', async () => {
+    const s = fresh();
+    const internal = s as unknown as { viewClauses(q: unknown): Promise<Record<string, unknown>>; ask(...a: unknown[]): Promise<unknown> };
+    const real = await internal.viewClauses({ viewId: 'C' });
+    const provider = real['provider'] as { capabilities: Record<string, unknown> };
+    vi.spyOn(internal, 'viewClauses').mockResolvedValue({ ...real, provider: Object.assign(Object.create(provider), { capabilities: { ...provider.capabilities, canEvaluateSQL: true } }) });
+    const spy = vi.spyOn(internal, 'ask').mockResolvedValueOnce({ sql: '', count: 12 }).mockResolvedValueOnce({ sql: '', count: 5 });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', rows: 7, of: 12 });
+    expect(spy.mock.calls.map((c) => c[3])).toEqual([{ mode: 'count' }, { mode: 'count' }]);
+    expect((spy.mock.calls[1]![2] as unknown[]).at(-1)).toEqual({ kind: 'point', field: 'price', value: null });
+    // either count refused: not judged, never half a count
+    spy.mockReset();
+    spy.mockResolvedValueOnce({ sql: '', count: 12 }).mockResolvedValueOnce({ ok: false, rejected: 'no' });
+    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
   });
 
   it('is a read: the record is what it was, however often it is asked', async () => {
@@ -141,13 +165,9 @@ describe('countRows', () => {
     vi.spyOn(internal, 'viewClauses').mockResolvedValueOnce({ ok: false, reason: 'frame', rejected: 'reads only through its layers' });
     expect(await s.countRows({ viewId: 'C' })).toEqual({ ok: false, reason: 'frame', rejected: 'reads only through its layers' });
     const asking = s as unknown as { ask(...a: unknown[]): Promise<unknown> };
-    const spy = vi.spyOn(asking, 'ask').mockResolvedValue({ ok: false, rejected: 'no' });
+    vi.spyOn(asking, 'ask').mockResolvedValue({ ok: false, rejected: 'no' });
     expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
     expect(await s.countRows({ viewId: 'C' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
-    // only the second count refused: still not judged, never half a count
-    spy.mockReset();
-    spy.mockResolvedValueOnce({ count: 12 }).mockResolvedValueOnce({ ok: false, rejected: 'no' });
-    expect(await s.countRows({ viewId: 'C', field: 'price' })).toEqual({ ok: true, viewId: 'C', table: 'sales', notJudged: 'count-refused' });
     expect(s.gaps()).toEqual([]);
   });
 

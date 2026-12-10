@@ -1776,8 +1776,17 @@ export type MarkCountResult =
   | { readonly ok: false; readonly reason: MarkCountRefusal; readonly rejected: string; readonly nearest?: readonly NearestView[] | readonly NearestColumn[] };
 
 /**
+ * What `countRows` answers: `countMark`'s answer, or a column that was not judged because judging it would read
+ * more cells than a look reads (`COUNT_ROWS_READ_LIMIT` on an engine that does not run SQL, or fewer cells than
+ * the engine counted), with `note` saying how many and which limit. Never a count of part of the rows.
+ */
+export type RowsCountResult =
+  | MarkCountResult
+  | { readonly ok: true; readonly viewId: string; readonly table: string; readonly notJudged: 'over-limit'; readonly note: string };
+
+/**
  * What `countRows` counts: the rows a view keeps under the selections that reach it and, with `field`, how many of
- * them hold a value in that column (not null). A look at a whole view or a whole column, as `countMark` is a look
+ * them hold a value in that column (`holdsValue`: not null, missing, NaN or an invalid Date). A look at a whole view or a whole column, as `countMark` is a look
  * at one mark.
  */
 export interface RowsQuery {

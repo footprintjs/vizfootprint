@@ -147,7 +147,10 @@ the look holds (`rows`):
 
 A look at a column admits any column of the view's table: the session does
 not know which columns a chart draws (a table shows columns no channel names),
-so the screen says where the column is, or that it is drawn nowhere. Neither a
+so the screen says where the column is, or that it is drawn nowhere. On the
+memory engine a column look reads at most 100,000 cells
+(`COUNT_ROWS_READ_LIMIT`); past that the answer says `notJudged: 'over-limit'`
+with a `note` naming the limit, and counts nothing. Neither a
 column look nor a view look names a row, so they light none. A frame reads no
 rows at its own address, so a look at it (whole, or at a column) is refused at
 prepare, before anything is shown, naming the layers to point at instead.

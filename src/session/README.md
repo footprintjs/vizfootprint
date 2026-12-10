@@ -1160,12 +1160,17 @@ Date hold none. With no `field`, `rows` is `of`: the whole view. The answer has
 the shape `countMark` gives: `{ ok: true, viewId, table, rows, of }`. It is a
 read with the same law: the private `viewClauses` helper, the version checked
 after the engine answers (`version-moved`), `notJudged` when the engine refuses
-or the view is not judged at the cursor. A whole view is one engine count. A
-column is that one column read back under the same clauses and judged cell by
-cell, because no clause can say "NaN" and an engine's own NULL test differs
-(the memory engine keeps a `NaN`; a SQL engine lands it as NULL). An engine
-that hands back fewer rows than it counted (a cap) is `count-refused`, never a
-count of part of the rows. The agent's `hover` tool uses it for a look at a
+or the view is not judged at the cursor. A whole view is one engine count. On
+an engine that runs SQL a column is two counts, the second under an `IS NULL`
+point: the landing writes `NaN` and an invalid Date as NULL there
+(`../data/landing.ts`), so that count is the rule and no cell leaves the
+engine. The memory engine keeps a `NaN` in the row and no clause names it, so
+there the column's cells are read back under the same clauses, at most
+`COUNT_ROWS_READ_LIMIT` (100,000) of them, and judged one by one. Past the
+limit, or when the engine hands back fewer cells than it counted, the column is
+not judged: `{ ok: true, viewId, table, notJudged: 'over-limit', note }`, the
+note naming the rows and the limit (`RowsCountResult`). Never a count of part
+of the rows. The agent's `hover` tool uses it for a look at a
 whole column or a whole view.
 
 It refuses, and never throws. The query is read as plain own data, and no
