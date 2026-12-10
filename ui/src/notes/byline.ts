@@ -44,3 +44,15 @@ export function noteByline(author: NoteAuthor): string {
   const model = modelTag(author);
   return model === undefined ? who : `${who}, ${model}`;
 }
+
+/**
+ * The author as a NAME, for a sentence that says who wrote a note (`A note by
+ * …`): `Ada` · `a person` · `the library` · `the analyst (model m-1)` ·
+ * `the analyst (model m-1), edited by Ada`. The model stays beside the analyst
+ * it belongs to, so an edit's person is never read as the model.
+ */
+export function noteAuthorName(author: NoteAuthor): string {
+  const who = author.kind === 'human' ? (author.by ?? 'a person') : author.kind === 'derived' ? 'the library' : 'the analyst';
+  const named = author.model === undefined ? who : `${who} (model ${author.model})`;
+  return author.kind === 'humanEdited' ? `${named}, edited${author.by === undefined ? '' : ` by ${author.by}`}` : named;
+}

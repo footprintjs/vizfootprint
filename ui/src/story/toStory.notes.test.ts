@@ -30,9 +30,9 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(post.sections.map((s) => [s.key, s.label, s.heading])).toEqual([
       ['note-1-big-orders', 'Note', 'Big orders'],
       ['bookmark-1-start', 'Bookmark 1', 'Start'],
-      ['note-2-untitled-note', 'Note', 'Untitled note'],
+      ['note-2-a-note-by-a-person', 'Note', 'A note by a person'],
       ['bookmark-2-end', 'Bookmark 2', 'End'],
-      ['note-3-untitled-note', 'Note', 'Untitled note'],
+      ['note-3-a-note-by-the-analyst-model-m-7-edited-by-ada', 'Note', 'A note by the analyst (model m-7), edited by Ada'],
     ]);
     expect(post.bookmarks.map((b) => [b.index, b.at, b.commitId, b.kind, b.notes?.map((n) => n.id), b.steps.map((s) => s.commitId)])).toEqual([
       [0, '1', null, 'notes', ['n1'], ['1']],
@@ -90,7 +90,7 @@ describe('toStory — the notes are told beside the moment they describe', () =>
         '>',
         '> — by Ada',
         '',
-        '<!--section:note-2-untitled-note-->',
+        '<!--section:note-2-a-note-by-a-person-->',
         'Since the previous bookmark:',
         '',
         '- write note n1 (agent)',
@@ -107,7 +107,7 @@ describe('toStory — the notes are told beside the moment they describe', () =>
         '',
         '- pick L',
         '',
-        '<!--section:note-3-untitled-note-->',
+        '<!--section:note-3-a-note-by-the-analyst-model-m-7-edited-by-ada-->',
         'Since the previous bookmark:',
         '',
         '- write note n4',
@@ -120,6 +120,10 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     );
     // a page that draws a section's words itself still gets the notes in the Markdown: they are not the section's words
     expect(storyBody(post.bookmarks, new Set(post.sections.map((s) => s.key)))).toBe(post.bodyMd);
+    // a page that draws a section's NOTES itself gets that section without them — its words and steps stay, every other section is untouched
+    const without = storyBody(post.bookmarks, new Set(), new Set(['bookmark-1-start']));
+    expect(without).toBe(post.bodyMd.replace('> Blue held at the start.\n>\n> — by Ada\n\n', ''));
+    expect(storyBody(post.bookmarks, new Set(), new Set(post.sections.map((s) => s.key)))).not.toContain('> ');
   });
 
   it('a notes’ beat’s slide names its notes and no bookmark; a bookmark’s slide names the notes that joined it', () => {
@@ -134,7 +138,7 @@ describe('toStory — the notes are told beside the moment they describe', () =>
 
   it('notes alone make a story', () => {
     const alone = toStory(mapPollState({ ...NOTES_RAW, bookmarks: [] }));
-    expect(alone.sections.map((s) => s.key)).toEqual(['note-1-big-orders', 'note-2-untitled-note', 'note-3-untitled-note', 'note-4-untitled-note']);
+    expect(alone.sections.map((s) => s.key)).toEqual(['note-1-big-orders', 'note-2-a-note-by-ada', 'note-3-a-note-by-a-person', 'note-4-a-note-by-the-analyst-model-m-7-edited-by-ada']);
     expect(alone.meta).toMatchObject({ bookmarkCount: 0, noteCount: 4 });
     // n2's bookmark is no longer held: the note is told where it was written, and its ref is named as dropped
     expect(alone.bookmarks[1]).toMatchObject({ at: '6', notes: [{ id: 'n2', dropped: [{ bookmark: 'b1', reason: 'not-held' }] }] });
@@ -153,7 +157,8 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(together.sections).toEqual([{ key: 'note-1-second', label: 'Notes', heading: 'Second', slides: ['note-1-second'] }]);
     expect(together.bookmarks[0]!.notes!.map((n) => n.id)).toEqual(['a', 'b']);
     const untitled = toStory(mapPollState(logOf(shared.records.slice(0, 3))));
-    expect(untitled.sections[0]).toMatchObject({ label: 'Notes', heading: 'Untitled notes' });
+    // two people who gave no name are not known to be one person
+    expect(untitled.sections[0]).toMatchObject({ label: 'Notes', heading: 'Notes by people who gave no name' });
 
     const twice = logOf(
       [rec('1', null, 'bar', 'category', 'A', 'pick a'), rec('2', '1', 'bookmark:0', '__bookmark__', 'First'), rec('3', '2', 'bookmark:1', '__bookmark__', 'Second'), noteRec('4', '3', 'a', 'caption', { text: 'at one', author: { kind: 'human' }, refs: [{ span: [0, 2], commit: '1' }] })],
@@ -172,6 +177,32 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(titled.bodyMd).toContain('> **Just a title**\n>\n> — by the analyst\n');
     const symbols = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'a', 'title', { text: '★★', author: { kind: 'human' } })])));
     expect(symbols.sections[0]).toMatchObject({ key: 'note-1-untitled', heading: '★★' }); // a title with nothing a key can spell keys as untitled
+  });
+
+  it('a beat whose notes have no title is headed by who wrote them, from the record’s author', () => {
+    const at = (...notes: { readonly id: string; readonly author: Record<string, string> }[]) =>
+      toStory(
+        mapPollState(
+          logOf([
+            rec('1', null, 'bar', 'category', 'A', 'pick a'),
+            ...notes.map((n, i) => noteRec(String(i + 2), String(i + 1), n.id, 'caption', { text: 'seen', author: n.author as never, refs: [{ span: [0, 4], commit: '1' }] })),
+          ]),
+        ),
+      ).sections.map((s) => s.heading);
+    const cases: [Parameters<typeof at>, string][] = [
+      [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }], 'A note by Sam'],
+      [[{ id: 'a', author: { kind: 'human' } }], 'A note by a person'],
+      [[{ id: 'a', author: { kind: 'agent' } }], 'A note by the analyst'],
+      [[{ id: 'a', author: { kind: 'agent', model: 'm-7' } }], 'A note by the analyst (model m-7)'],
+      [[{ id: 'a', author: { kind: 'derived' } }], 'A note by the library'],
+      [[{ id: 'a', author: { kind: 'humanEdited', model: 'm-7' } }], 'A note by the analyst (model m-7), edited'],
+      [[{ id: 'a', author: { kind: 'humanEdited', by: 'Ada' } }], 'A note by the analyst, edited by Ada'],
+      [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'human', by: 'Sam' } }], 'Notes by Sam'],
+      [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'agent', model: 'm-7' } }], 'Notes by Sam and the analyst (model m-7)'],
+      [[{ id: 'a', author: { kind: 'human', by: 'Sam' } }, { id: 'b', author: { kind: 'human' } }, { id: 'c', author: { kind: 'derived' } }], 'Notes by Sam, a person and the library'],
+      [[{ id: 'a', author: { kind: 'human' } }, { id: 'b', author: { kind: 'human', by: 'Ada' } }, { id: 'c', author: { kind: 'human' } }], 'Notes by people who gave no name and Ada'],
+    ];
+    for (const [notes, heading] of cases) expect(at(...notes)).toEqual([heading]);
   });
 
   it('nothing in a note can leave its quote or re-split the post', () => {

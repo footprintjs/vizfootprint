@@ -47,7 +47,7 @@ import type { BookmarkView, CommitView, ProseRefView, SessionViewState } from '.
 import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
-import { noteByline, type NoteAuthor } from '../notes/byline.js';
+import { noteAuthorName, noteByline, type NoteAuthor } from '../notes/byline.js';
 import { bookmarkByRef, bookmarkRefTarget, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
 
 /** The dashboard's words at one bookmark — the slots a `describe` on `'dashboard'` may set, as plain text. */
@@ -79,7 +79,7 @@ export interface StoryBookmark {
   readonly index: number;
   /** The section key AND the slide's join key — unique on the spine even when two bookmarks share a label (`bookmark-<n>-<slug>`, or `note-<n>-<slug>` for a notes' beat). */
   readonly key: string;
-  /** The bookmark's label; for a notes' beat, their titles (`Untitled note` when none has one). */
+  /** The bookmark's label; for a notes' beat, their titles — when none has one, who wrote them (`A note by Sam`, `Notes by Sam and the analyst (model m-7)`). */
   readonly label: string;
   /** The bookmark commit (the act of naming), when the wire carried it; null for a notes' beat. */
   readonly commitId: string | null;
@@ -409,11 +409,19 @@ function momentOf(note: LineageNote, position: ReadonlyMap<string, number>, held
   return cited >= 0 ? cited : position.get(note.at)!;
 }
 
-/** A notes' beat's heading: their titles, else plainly untitled. */
+/**
+ * A notes' beat's heading: their titles; when none has one, who wrote them, from
+ * the record's author (`A note by Sam`, `Notes by Sam and the analyst (model m-7)`).
+ */
 function notesHeading(notes: readonly LineageNote[]): string {
   const titles = notes.flatMap((n) => n.words.filter((w) => w.slot === 'title').map((w) => w.text));
   if (titles.length > 0) return titles.join(' · ');
-  return notes.length === 1 ? 'Untitled note' : 'Untitled notes';
+  const authors = notes.map(authorOf);
+  if (authors.length === 1) return `A note by ${noteAuthorName(authors[0]!)}`;
+  // a person who gave no name is not known to be the same person twice: two such notes are by people who gave no name
+  const unnamed = authors.filter((a) => a.kind === 'human' && a.by === undefined).length;
+  const names = [...new Set(authors.map((a) => (unnamed > 1 && a.kind === 'human' && a.by === undefined ? 'people who gave no name' : noteAuthorName(a))))];
+  return `Notes by ${names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`}`;
 }
 
 /** One note as the story tells it: its words, its author in words, and its refs landed on the spine by the one rule. */
@@ -424,9 +432,14 @@ function storyNote(note: LineageNote, spine: Spine): StoryNote {
     words[w.slot] = w.text;
     if (w.refs !== undefined) refs[w.slot] = w.refs;
   }
-  const by = (note.words.find((w) => w.slot === 'caption') ?? note.words[0]!).author;
-  const author: NoteAuthor = { kind: by.kind, ...(by.by !== undefined ? { by: by.by } : {}), ...(by.model !== undefined ? { model: by.model } : {}) };
+  const author = authorOf(note);
   return { id: note.id, words, author, byline: noteByline(author), written: note.at, ...landAll(refs, NOTE_SLOTS, spine) };
+}
+
+/** Who wrote a note: the caption's author, else the first slot's — the record's own fields, nothing added. */
+function authorOf(note: LineageNote): NoteAuthor {
+  const by = (note.words.find((w) => w.slot === 'caption') ?? note.words[0]!).author;
+  return { kind: by.kind, ...(by.by !== undefined ? { by: by.by } : {}), ...(by.model !== undefined ? { model: by.model } : {}) };
 }
 
 /** The tip of the lineage told: a named path's, else the head's. */
@@ -535,21 +548,26 @@ function slideHtml(bookmark: StoryBookmark, path: string | null, figure: StoryOp
  * lens that draws a section's cited phrases as controls, from
  * `bookmarks[i].words` and the section's refs, rather than as Markdown text. Their
  * words are left out here, so they are never printed twice; their steps stay.
+ * `notesDrawn` does the same for the NOTES a section tells: a page that draws
+ * them itself (each note's phrases as controls, from `bookmarks[i].notes[j].words`
+ * and that note's refs, whose spans count in its own words) has them left out.
  *
  * ```ts
  * storyBody(post.bookmarks) === post.bodyMd;                          // true
- * storyBody(post.bookmarks, new Set([post.sections[0].key]));         // the first section's steps alone
+ * storyBody(post.bookmarks, new Set([post.sections[0].key]));         // the first section's steps and notes, without its words
+ * storyBody(post.bookmarks, new Set(), new Set([post.sections[0].key])); // the first section's words and steps, without its notes
  * ```
  */
-export function storyBody(bookmarks: readonly StoryBookmark[], drawn: ReadonlySet<string> = new Set()): string {
-  return bookmarks.map((b, i) => sectionMd(b, !drawn.has(b.key), bookmarks[i - 1])).join('\n');
+export function storyBody(bookmarks: readonly StoryBookmark[], drawn: ReadonlySet<string> = new Set(), notesDrawn: ReadonlySet<string> = new Set()): string {
+  return bookmarks.map((b, i) => sectionMd(b, !drawn.has(b.key), !notesDrawn.has(b.key), bookmarks[i - 1])).join('\n');
 }
 
 /**
  * One section's Markdown: the words it shows (unless a page draws them), then the steps since the previous beat, then
- * the notes told there, each as a quote with its byline — under storydeck's `<!--section:key-->` marker, which no words may forge.
+ * the notes told there (unless a page draws them), each as a quote with its byline — under storydeck's
+ * `<!--section:key-->` marker, which no words may forge.
  */
-function sectionMd(bookmark: StoryBookmark, withWords: boolean, previous: StoryBookmark | undefined): string {
+function sectionMd(bookmark: StoryBookmark, withWords: boolean, withNotes: boolean, previous: StoryBookmark | undefined): string {
   const lines = [`<!--section:${bookmark.key}-->`];
   for (const slot of withWords ? STORY_SLOTS : []) {
     const words = bookmark.words[slot];
@@ -560,7 +578,7 @@ function sectionMd(bookmark: StoryBookmark, withWords: boolean, previous: StoryB
     for (const s of bookmark.steps) lines.push(`- ${noMarkers(s.sentence)}${s.actor === 'user' ? '' : ` (${noMarkers(s.actor)})`}`);
     lines.push('');
   }
-  for (const note of bookmark.notes ?? []) lines.push(...noteMd(note), '');
+  for (const note of withNotes ? (bookmark.notes ?? []) : []) lines.push(...noteMd(note), '');
   return lines.join('\n');
 }
 

@@ -3,7 +3,7 @@
  * the same words, and a byline never invents a name the record does not hold.
  */
 import { describe, expect, it } from 'vitest';
-import { analystTag, modelTag, noteByline } from './index.js';
+import { analystTag, modelTag, noteAuthorName, noteByline } from './index.js';
 import type { NoteAuthor } from './index.js';
 
 describe('noteByline', () => {
@@ -28,5 +28,20 @@ describe('noteByline', () => {
     expect(analystTag({ kind: 'derived' })).toBeUndefined();
     expect(modelTag({ kind: 'agent', model: 'm-1' })).toBe('model m-1');
     expect(modelTag({ kind: 'agent' })).toBeUndefined();
+  });
+});
+
+describe('noteAuthorName', () => {
+  it.each<[NoteAuthor, string]>([
+    [{ kind: 'human', by: 'Sam' }, 'Sam'],
+    [{ kind: 'human' }, 'a person'],
+    [{ kind: 'human', by: 'Sam', model: 'm-1' }, 'Sam (model m-1)'],
+    [{ kind: 'agent' }, 'the analyst'],
+    [{ kind: 'agent', by: 'ignored', model: 'm-1' }, 'the analyst (model m-1)'],
+    [{ kind: 'humanEdited' }, 'the analyst, edited'],
+    [{ kind: 'humanEdited', by: 'Ada', model: 'm-1' }, 'the analyst (model m-1), edited by Ada'],
+    [{ kind: 'derived' }, 'the library'],
+  ])('%o → %s', (author, name) => {
+    expect(noteAuthorName(author)).toBe(name);
   });
 });

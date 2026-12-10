@@ -4,5 +4,5 @@ export type { NoteCellProps, NoteSaveOutcome } from './NoteCell.js';
 export { linkablesOf, mentionWorldOf, bracketSafe, RECENT_COMMITS } from './linkables.js';
 export type { Linkable } from './linkables.js';
 // who wrote a note, in words: the cell's tags and the story's line read the same words
-export { analystTag, modelTag, noteByline } from './byline.js';
+export { analystTag, modelTag, noteAuthorName, noteByline } from './byline.js';
 export type { NoteAuthor } from './byline.js';
