@@ -8,4 +8,4 @@ export {
   replayLog,
   serializeLog,
 } from './log.js';
-export type { AgentCallIdentity, Approval, CommitInput, CommitLogParseResult, CommitRecord, StatedApproval } from './log.js';
+export type { AgentCallIdentity, Approval, ClearedSelection, CommitInput, CommitLogParseResult, CommitRecord, StatedApproval } from './log.js';

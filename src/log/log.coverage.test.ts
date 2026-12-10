@@ -15,7 +15,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { CauseSelectionSession, deserializeLog, replayLog, serializeLog, type CommitRecord } from './log.js';
+import { CauseSelectionSession, ClauseRejectedError, deserializeLog, replayLog, serializeLog, type CommitRecord } from './log.js';
+import { reject } from '../selection/index.js';
 import type { Cause } from '../cause/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
@@ -118,5 +119,51 @@ describe('replayLog — accepts an in-memory record array directly (not just a s
     expect(fromArray.records.map((r: CommitRecord) => r.id)).toEqual(fromString.records.map((r) => r.id));
     expect(serializeLog(fromArray.records)).toBe(serializeLog(fromString.records));
     expect(fromArray.records.every((r) => r.cause.replayed === true)).toBe(true);
+  });
+});
+
+describe('commit() — a clear of several selections (`clears`)', () => {
+  const select = (id: string, parent: string | null, viewId: string, value: unknown) =>
+    ({ id, parent, viewId, actorMeta: { actor: 'user' }, kind: 'point', field: 'category', value, cause }) as const;
+  const clearAll = { id: 'c3', parent: 'c2', viewId: 'selections:clear', actorMeta: { actor: 'system' }, kind: 'point', field: '*', value: null, cause,
+    clears: [{ viewId: 'A', kind: 'point', field: 'category' }, { viewId: 'B', kind: 'point', field: 'category' }] } as const;
+
+  it('mints one cleared clause per entry, answered beside the record, and keeps the list frozen on it', () => {
+    const s = new CauseSelectionSession();
+    s.commit(select('c1', null, 'A', 'Data'));
+    s.commit(select('c2', 'c1', 'B', 'Ops'));
+    const { record, cleared } = s.commit(clearAll);
+    expect(cleared!.map((c) => [c.value, c.source])).toEqual([[null, s.registry.require('A')], [null, s.registry.require('B')]]);
+    expect(record.clears).toEqual(clearAll.clears);
+    expect(record.clears).not.toBe(clearAll.clears);
+    expect(Object.isFrozen(record.clears)).toBe(true);
+    // a commit with no `clears` answers none
+    expect('cleared' in s.commit(select('c4', 'c3', 'A', 'Data'))).toBe(false);
+  });
+
+  it('a malformed list is refused before anything lands, in the judge\'s words', () => {
+    const s = new CauseSelectionSession();
+    s.commit(select('c1', null, 'A', 'Data'));
+    expect(() => s.commit({ ...clearAll, parent: 'c1', clears: [] as never })).toThrow('vizfootprint log: clears, if present, must be a non-empty list of the selections the commit cleared');
+    expect(s.records).toHaveLength(1);
+  });
+
+  it('a cleared clause the port refuses is a ClauseRejectedError, and nothing lands', () => {
+    const s = new CauseSelectionSession();
+    s.commit(select('c1', null, 'A', 'Data'));
+    s.commit(select('c2', 'c1', 'B', 'Ops'));
+    const real = s.port.clause.bind(s.port);
+    let seen = 0;
+    s.port.clause = ((spec: Parameters<typeof real>[0]) => (++seen === 2 ? reject('builtin', 'clause', 'unsupported-shape') : real(spec))) as typeof s.port.clause;
+    expect(() => s.commit(clearAll)).toThrow(ClauseRejectedError);
+    expect(s.records.map((r) => r.id)).toEqual(['c1', 'c2']);
+  });
+
+  it('a pair kind is cleared on its pair', () => {
+    const s = new CauseSelectionSession();
+    s.commit({ id: 'c1', parent: null, viewId: 'H', actorMeta: { actor: 'user' }, kind: 'cell', field: 'price × category', fields: ['price', 'category'], value: [[1, 2], 'Data'], cause });
+    s.commit(select('c2', 'c1', 'A', 'Data'));
+    const { cleared } = s.commit({ ...clearAll, clears: [{ viewId: 'H', kind: 'cell', field: 'price × category', fields: ['price', 'category'] }, { viewId: 'A', kind: 'point', field: 'category' }] });
+    expect(cleared!.map((c) => c.kind)).toEqual(['cell', 'point']);
   });
 });

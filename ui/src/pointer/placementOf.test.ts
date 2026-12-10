@@ -192,6 +192,10 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a look at a row by a value no chart places', { look: { viewId: 'table', field: 'id', value: true } }, none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
   // the acts the library knows no place for
   ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
+  // a clear of several selections in one act: the chips' clear-all button for every one; a list of one is that chip
+  ['a clear of every selection', act({ verb: 'select', viewId: 'selections:clear', clear: 'all' }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')],
+  ['a clear of the selection on one named view', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter'] }), chip('scatter')],
+  ['a clear of the selections on named views', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter', 'bar'] }), none('no-place-known', 'the library knows no place on screen where a clear of the selections on 2 named views is made')],
   // the article by the written rule: "an" before a vowel letter
   ...([['annotate', 'an'], ['link', 'a'], ['describe', 'a'], ['navigate', 'a'], ['analyze', 'an'], ['fork', 'a'], ['reencode', 'a'], ['Edit', 'an']] as const).map(([verb, article]) => [`${article} ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where ${article} ${verb} act is made`)] as const),
 ];

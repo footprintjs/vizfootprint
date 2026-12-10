@@ -68,7 +68,7 @@ describe('extentsInForce: how far each landing is read', () => {
   let n = 0;
   const rec = (parent: string | null, view: string, kind: SelectionStep['kind'] | 'other', extent?: number): CommitRecord =>
     ({ id: `c${++n}`, parent, viewId: view, kind, extents: extent === undefined ? undefined : { sales: extent } }) as unknown as CommitRecord;
-  const stepOf = (r: CommitRecord): SelectionStep | undefined => (r.kind === ('other' as string) ? undefined : { view: r.viewId, kind: r.kind as unknown as SelectionStep['kind'] });
+  const stepOf = (r: CommitRecord): readonly SelectionStep[] => (r.kind === ('other' as string) ? [] : [{ view: r.viewId, kind: r.kind as unknown as SelectionStep['kind'] }]);
   const read = (records: readonly CommitRecord[]) => new Map([...extentsInForce(records, stepOf, () => 'sales')].map(([id, e]) => [id, { extents: [...e.extents].sort((a, b) => a - b), unstamped: e.unstamped }]));
 
   it('a replaced landing is not read past the position that replaced it; the one that replaced it is', () => {

@@ -1,37 +1,35 @@
 /**
- * `clear_all` — every selection in force cleared as one gesture. The rule (which
- * acts, in which order, one group when more than one) is the session's
- * (`clearAllActions`, `../../session/clearAll.ts`); this file reads what is in
- * force at prepare, hands those clears out as `shows`, and lands them.
+ * `clear_all` — every selection in force cleared as ONE act, one commit. The
+ * rule (which selections, in which order, one commit naming them all; one
+ * selection is the ordinary clear of that one) is the session's
+ * (`clearAllAction`, `../../session/clearAll.ts`); this file reads what is in
+ * force at prepare, shows the act that lands, and lands it.
  *
- * At the land (`./position.ts`): each clear is sent with the position it
- * expects, and the session refuses it at the commit when it stands elsewhere.
- * The first refused that way stops the call: `POSITION_MOVED`, with only what
- * this call's own clears cleared. So a second land of the same prepared call,
- * or a clear a person made between two of this call's, never lands a clear of
- * nothing. The group id is made at the land, from the session.
+ * At the land (`./position.ts`): the act is sent with the position prepare
+ * read, and the session refuses it at the commit when it stands elsewhere:
+ * `POSITION_MOVED`, and nothing cleared. So a second land of the same prepared
+ * call, or a clear a person made meanwhile, never lands a clear of nothing, and
+ * the clear is never half done. Any other refusal is the session's word on the
+ * whole act: every selection is listed under `refused`, none under `cleared`.
  */
 import type { Actor, Cause } from '../../cause/index.js';
 import type { AgentCallIdentity, Approval } from '../../log/index.js';
-import { clearAllActions, type InteractionSession, type SelectionInfo } from '../../session/index.js';
+import { clearAllAction, clearAllActions, type DispatchAction, type InteractionSession, type SelectionInfo } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
 import { askedActs, readyCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
-import { positionAfter, positionMoved, positionOf } from './position.js';
+import { positionMoved, positionOf } from './position.js';
 
 /** The words a clear rides when the call gives none: the screen's own for the same gesture. */
 export const CLEAR_ALL_WORDS = 'clear all';
-
-/** The group id of a clear of several selections when the host gave none: made at the land, one per position of the log, never reused. */
-export const clearAllGroup = (session: InteractionSession): string => `clear-all#${session.log.records.length}`;
 
 export async function prepareClearAll(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizPrepared> {
   const overview = await session.overview();
   const live = overview.activeSelections;
   const cause: Cause = { requestedBy: source, computedBy: source, intent: statedIntent(args) ?? CLEAR_ALL_WORDS };
   const plan: Plan = { session, source, live, cause, at: overview.asOf, agentCall, correlationId };
-  // what is shown is what lands, but for the group id and the position, which only the land can know
-  const shown = clearAllActions(live, cause);
+  // what is shown is what lands, but for the position, which only the land names
+  const shown = actsOf(live, cause);
   // a host may land the clears with an approval, on every one of them, or decline the call
   const held = { session, at: plan.at, ...askedActs(source, agentCall, shown, 'clear_all') };
   return readyCall('clear_all', (approval) => landAll(plan, approval), held, undefined, shown.map((act) => ({ kind: 'act', act })));
@@ -48,32 +46,27 @@ interface Plan {
   readonly correlationId: string | undefined;
 }
 
+/** The one act that clears `live`: the ordinary clear of a lone selection, else one clear of them all; none for nothing in force. */
+function actsOf(live: readonly SelectionInfo[], cause: Cause): Extract<DispatchAction, { verb: 'select' | 'filter' }>[] {
+  if (live.length === 0) return [];
+  return live.length === 1 ? clearAllActions(live, cause) : [clearAllAction(cause)];
+}
+
 async function landAll(plan: Plan, approval: Approval | undefined): Promise<VizToolResult> {
   const { session, source, live, agentCall } = plan;
-  const made = clearAllActions(live, plan.cause, () => clearAllGroup(session));
-  // a host's own turn label names the group when it gave one, as it does for every act of its call
-  const acts = plan.correlationId === undefined ? made : made.map((act) => ({ ...act, correlationId: plan.correlationId }));
-  const group = acts[0]?.correlationId;
-  const grouped = group !== undefined ? { correlationId: group } : {};
-  const cleared: { viewId: string; commit: string }[] = [];
-  const refused: { viewId: string; gap: unknown }[] = [];
-  // where this call expects the session to stand: where prepare read it, then where its own last clear left it
-  let expected = plan.at;
-  for (const [i, act] of acts.entries()) {
-    const viewId = act.viewId;
-    const r = await session.dispatch({ ...act, asOf: expected }, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
-    if (!r.ok) {
-      // the session moved under this call: nothing more is sent, and only this call's own clears are claimed
-      const now = positionOf(session);
-      if (r.rejection.code === 'stale-offer' && now !== expected) return { ...positionMoved(expected, now, acts.length - i, acts.length), cleared, ...(cleared.length > 0 ? grouped : {}) };
-      // any other refusal is the session's word on that one clear: every other one is still cleared
-      refused.push({ viewId, gap: r.rejection });
-      continue;
-    }
-    /* v8 ignore next -- a clear of a live clause lands its commit; the arm keeps the type honest */
-    if (r.commit === undefined) continue;
-    cleared.push({ viewId, commit: r.commit.id });
-    expected = positionAfter(r.commit.id);
+  // a host's own turn label names the act when it gave one, as it does for every act of its call
+  const grouped = plan.correlationId !== undefined ? { correlationId: plan.correlationId } : {};
+  const [act] = actsOf(live, plan.cause);
+  if (act === undefined) return { ok: true, cleared: [] };
+  const r = await session.dispatch({ ...act, ...grouped, asOf: plan.at }, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
+  if (!r.ok) {
+    // the session moved under this call: nothing was cleared
+    const now = positionOf(session);
+    if (r.rejection.code === 'stale-offer' && now !== plan.at) return { ...positionMoved(plan.at, now, 1, 1), cleared: [] };
+    // any other refusal is the session's word on the whole act: no selection was cleared
+    return { ok: false, cleared: [], refused: live.map((s) => ({ viewId: s.viewId, gap: r.rejection })) };
   }
-  return { ok: refused.length === 0, cleared, ...grouped, ...(refused.length > 0 ? { refused } : {}) };
+  /* v8 ignore next -- a clear of a live selection lands its commit; the arm keeps the type honest */
+  const commit = r.commit?.id ?? '';
+  return { ok: true, cleared: live.map((s) => ({ viewId: s.viewId, commit })), ...grouped };
 }

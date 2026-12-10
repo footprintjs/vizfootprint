@@ -57,7 +57,7 @@ export const MENU: readonly MenuCase[] = [
   { what: 'a chart proposal', tool: 'viz.propose_chart', args: CHART, lands: 2, declined: { op: 'proposeChart', target: 'p1' } },
   { what: 'an adopt of a path of one step', tool: 'viz.paths', args: { action: 'adopt', name: 'side' }, lands: 1, declined: { op: 'adoptPath', target: 'side' }, setup: (s) => aside(s) },
   { what: 'an adopt of a path of two steps', tool: 'viz.paths', args: { action: 'adopt', name: 'side' }, lands: 2, declined: { op: 'adoptPath', target: 'side' }, setup: (s) => aside(s, 2) },
-  { what: 'clear_all with two selections in force', tool: 'viz.clear_all', args: {}, lands: 2, declined: { op: 'select', what: 'clear_all, 2 steps' }, setup: twoInForce },
+  { what: 'clear_all with two selections in force', tool: 'viz.clear_all', args: {}, lands: 1, declined: { op: 'select', target: 'selections:clear', what: 'clear_all, 1 step' }, setup: twoInForce },
   { what: 'clear_all with one selection in force', tool: 'viz.clear_all', args: {}, lands: 1, declined: { op: 'select', target: 'bar', what: 'clear_all, 1 step' }, setup: (s) => person(s, 'Formal') },
   { what: 'open of a view not in front', tool: 'viz.open', args: { viewId: 'scatter' }, lands: 2, declined: { op: 'navigate', target: 'layout:dashboard', what: 'open, 2 steps' } },
 

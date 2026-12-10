@@ -41,6 +41,8 @@ foldDiff(records, 'c7', 'c9');    // { ok: true, ancestor, changed, onlyA, onlyB
 
 Four namespaces are INERT here — an annotation, a bookmark, an agent-authored chart and a `layout:` arrangement are not data claims, so they never enter the fold, a diff, or a conflict.
 
+A clear of several selections in one commit (`CLEAR_ALL_VIEW_ID`, `selections:clear`, field `*`, the encoding-set precedent: one commit for several keys) is a clear of every view its `clears` names (`isClearAll`, `clearsOf`): `keysOf` gives `selection:<view>` for each, and `foldStateAt` drops each of those keys. Its own view id is under the reserved `selections:` prefix, so `keyOf` gives it no key of its own. A bring-over replays it as the same act (`PlanRecipe` `{ apply: 'clear-selections', viewIds }`); `planUndo` refuses it (`not-undoable`, naming the step back that has every selection back at once), because one act cannot yet put several selections back. `logFeatures` counts the kinds it cleared, never its own.
+
 ## Law 4 — plan, don't execute
 
 Bringing a commit over to another lane, or undoing one, is expressed as a RECIPE plus the conflicts it would meet. Nothing here dispatches: the session executes the recipe through ordinary verbs, with `replayedFrom` / `revertOf` on the cause — no new verb, and the plan stays auditable.

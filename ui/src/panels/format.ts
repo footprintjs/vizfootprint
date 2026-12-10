@@ -4,7 +4,7 @@
  * so the commit log, the selection chips and the history reader's sentence can
  * never say one commit two ways.
  */
-import { commitValueWords, commitWords as libraryCommitWords, formatPValue, isSelfDescribingKind } from 'vizfootprint/session';
+import { CLEAR_ALL_VIEW_ID, clearAllWords, commitValueWords, commitWords as libraryCommitWords, formatPValue, isSelfDescribingKind } from 'vizfootprint/session';
 import type { CommitView } from '../adapter/types.js';
 
 /**
@@ -33,7 +33,12 @@ export function formatCommitValue(c: Pick<CommitView, 'kind' | 'value' | 'fields
   return commitValueWords(c);
 }
 
-/** The words of one commit as its chip in the commit log reads them — the same words the history reader's sentence says. */
-export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields'>): string {
+/**
+ * The words of one commit as its chip in the commit log reads them — the same words the history reader's sentence
+ * says. A clear of several selections in one commit says how many and which ("cleared 3 selections: price, region,
+ * date"), as the history reader's sentence does.
+ */
+export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields' | 'clears'>): string {
+  if (c.viewId === CLEAR_ALL_VIEW_ID) return clearAllWords(c.clears, (text) => text) ?? 'cleared selections';
   return libraryCommitWords(c);
 }

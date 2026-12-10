@@ -45,6 +45,8 @@ import { parseAgentCall, type AgentCallIdentity } from './agentCall.js';
 export type { AgentCallIdentity } from './agentCall.js';
 import { parseApproval, type Approval } from './approval.js';
 export type { Approval, StatedApproval } from './approval.js';
+import { clearsProblems, copyClears, type ClearedSelection } from './clears.js';
+export type { ClearedSelection } from './clears.js';
 // the PAIR-kind fork is `../data`'s, which owns the clause grammar: one owner, so the next
 // two-column kind lands in one place rather than in every replica that asks about a KIND
 import { isPairKind } from '../data/types.js';
@@ -198,6 +200,14 @@ export interface CommitRecord {
    * behind the cursor to the prefix that existed then.
    */
   readonly extents?: Readonly<Record<string, number>>;
+  /**
+   * The selections this ONE commit cleared, in the order they were cleared — present only on a commit that clears
+   * several selections as one act (a "clear all", `../session/clearAll.ts`), absent on every other commit, so every
+   * record written before it is the bytes it always was. Each entry names a selection as its own clear would (view,
+   * kind, field, a pair kind's two columns); the record's own `value` is `null` and its own clause clears nothing
+   * anyone selected. The selection port hears one cleared clause per entry. See `./clears.ts`.
+   */
+  readonly clears?: readonly ClearedSelection[];
 }
 
 /** Input to author one commit. `cause` is validated before anything is built. */
@@ -227,6 +237,8 @@ export interface CommitInput {
   /** Defaults to [viewId] — a view excludes only its own clause. The log COPIES it: the record never aliases a caller's array. */
   clientViewIds?: readonly string[];
   ts?: number;
+  /** The selections this commit clears as one act — see {@link CommitRecord.clears}. Each view must already be a source of this log. */
+  clears?: readonly ClearedSelection[];
 }
 
 
@@ -253,8 +265,8 @@ export class CauseSelectionSession {
   #view: readonly CommitRecord[] | undefined;
   /** Duplicate detection and direct lookup share the canonical, frozen records from the append boundary. */
   readonly #byId = new Map<string, CommitRecord>();
-  /** Clauses landed by a wider session transition, awaiting its settled publication. */
-  readonly #unpublished = new Map<CommitRecord, CauseClause>();
+  /** Clauses landed by a wider session transition, awaiting its settled publication (a clear of several selections has one per selection after its own). */
+  readonly #unpublished = new Map<CommitRecord, readonly CauseClause[]>();
   readonly #publicationQueue: (() => void)[] = [];
   #publishing = false;
   /** Set by the session: the data versions to stamp on every commit that names none (table → version). */
@@ -338,11 +350,11 @@ export class CauseSelectionSession {
    * [`src/detach/README.md`](../detach/README.md) says must be impossible: what
    * is on screen would no longer be derived from the trace.
    */
-  commit(input: CommitInput, opts: { deferPublication?: boolean } = {}): { record: CommitRecord; clause: CauseClause } {
+  commit(input: CommitInput, opts: { deferPublication?: boolean } = {}): { record: CommitRecord; clause: CauseClause; cleared?: readonly CauseClause[] } {
     return this.#commit(input, opts);
   }
 
-  #commit(input: CommitInput, opts: { deferPublication?: boolean }, guard?: NativeAppendGuard): { record: CommitRecord; clause: CauseClause } {
+  #commit(input: CommitInput, opts: { deferPublication?: boolean }, guard?: NativeAppendGuard): { record: CommitRecord; clause: CauseClause; cleared?: readonly CauseClause[] } {
     const offeredIdentity = input.agentCall;
     const identity = offeredIdentity === undefined ? undefined : copyAgentCall(offeredIdentity);
     const offeredApproval = input.approval;
@@ -362,6 +374,9 @@ export class CauseSelectionSession {
       throw new Error(`vizfootprint log: a ${input.kind} commit needs \`fields\` — the two columns it names together`);
     }
     const cause = validateCause(input.cause); // R12 gate at the log boundary too
+    // a clear of several selections names each one well, before any source is registered
+    const clearsIssue = input.clears === undefined ? [] : clearsProblems(input.clears);
+    if (clearsIssue.length > 0) throw new Error(`vizfootprint log: ${clearsIssue.join('; ')}`);
     const source = this.registry.register(input.viewId, input.actorMeta);
     const clientViewIds = input.clientViewIds ?? [input.viewId];
     const clients = clientViewIds.map((id) =>
@@ -386,6 +401,17 @@ export class CauseSelectionSession {
     // WHY throw here and not in the port: a port never throws for a shape (its answer is a union); the
     // log's JUDGE phase is where a refused clause becomes an act that did not happen
     if (isRejection(clause)) throw new ClauseRejectedError(clause);
+    // …and one cleared clause per selection a clear of several clears, each on its own view's source (which the
+    // selection it clears registered): every view's listeners hear its clear, minted here while nothing has moved
+    const cleared = (input.clears ?? []).map((c) => {
+      const own = this.registry.require(c.viewId);
+      const one: CauseClauseSpec = isPairKind(c.kind)
+        ? { kind: c.kind, source: own, fields: c.fields!, value: null as never, cause, clients: [own] }
+        : { kind: c.kind, source: own, field: c.field, value: null as never, cause, clients: [own] };
+      const minted = this.port.clause(one);
+      if (isRejection(minted)) throw new ClauseRejectedError(minted);
+      return minted;
+    });
 
     const data = input.data ?? this.stampData?.();
     const resourceVersions = input.resources ?? this.stampResources?.();
@@ -419,6 +445,7 @@ export class CauseSelectionSession {
       ...(resourceVersions !== undefined && Object.keys(resourceVersions).length > 0 && { resources: { ...resourceVersions } }),
       // …and absent when no table declares `arrival: 'growing'`, on the same rule and for the same reason: a whole source has no extent, and inventing one would be the commit claiming what its source never declared
       ...(extents !== undefined && Object.keys(extents).length > 0 && { extents: { ...extents } }),
+      ...(input.clears !== undefined && { clears: copyClears(input.clears) }),
     };
     // R8, enforced by construction: once a commit lands, it cannot be edited
     // in place. Only `commit()` ever grows `#records` (always via push, never
@@ -442,10 +469,11 @@ export class CauseSelectionSession {
     this.#byId.set(record.id, record);
     this.#view = undefined; // the log moved: the next `records` read rebuilds the snapshot
 
-    this.#unpublished.set(record, clause);
+    this.#unpublished.set(record, [clause, ...cleared]);
     guard?.appended(record);
     if (opts.deferPublication !== true) this.publish([record]);
-    return { record, clause };
+    // a clear of several selections also hands back the cleared clause of each, in its order (`clears`)
+    return input.clears === undefined ? { record, clause } : { record, clause, cleared };
   }
 
   /**
@@ -459,10 +487,10 @@ export class CauseSelectionSession {
   publish(records: readonly CommitRecord[], afterPublication?: () => void): void {
     let queued = false;
     for (const record of records) {
-      const clause = this.#unpublished.get(record);
-      if (clause === undefined) continue; // already published, or not this log's record
+      const clauses = this.#unpublished.get(record);
+      if (clauses === undefined) continue; // already published, or not this log's record
       this.#unpublished.delete(record);
-      this.#publicationQueue.push(() => this.#publishClause(record, clause));
+      for (const clause of clauses) this.#publicationQueue.push(() => this.#publishClause(record, clause));
       queued = true;
     }
     if (queued && afterPublication !== undefined) this.#publicationQueue.push(afterPublication);
@@ -521,7 +549,7 @@ export function serializeLog(records: readonly CommitRecord[]): string {
 const RECORD_KEYS = new Set([
   'id', 'parent', 'correlationId', 'agentCall', 'approval', 'viewId', 'actorMeta', 'kind', 'field',
   'value', 'fields', 'clientViewIds', 'predicateSQL', 'cause', 'ts', 'data',
-  'resources', 'extents',
+  'resources', 'extents', 'clears',
 ]);
 
 /**
@@ -654,6 +682,7 @@ function recordProblems(raw: unknown): string[] {
       problems.push('extents, if present, must map table name to a whole row count at or above zero');
     }
   }
+  if ('clears' in raw) problems.push(...clearsProblems(raw.clears));
   return problems;
 }
 
@@ -680,6 +709,7 @@ function rebuildRecord(raw: Record<string, unknown>): CommitRecord {
     ...('data' in raw && { data: { ...(raw.data as Record<string, string>) } }),
     ...('resources' in raw && { resources: { ...(raw.resources as Record<string, string>) } }),
     ...('extents' in raw && { extents: { ...(raw.extents as Record<string, number>) } }),
+    ...('clears' in raw && { clears: copyClears(raw.clears as ClearedSelection[]) }),
   };
   return deepFreeze(record);
 }

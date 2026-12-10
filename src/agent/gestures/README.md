@@ -18,7 +18,7 @@ name, a name given twice, or a value that is not a list, throws a `TypeError`.
 | Tool | Arguments | What lands | What it shows (`shows`) |
 |---|---|---|---|
 | `step` | `{ to: 'back' \| 'forward' \| <commit id> }` | the cursor moves (`session.seek`), with the agent call | one step item: the time-travel bar's button, or the commit's chip |
-| `clear_all` | `{ intent? }` | one clear per live selection, by the session's own clear rule; more than one is one group | each clear, as an act |
+| `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it | the one act |
 | `rows` | `{ viewId \| table, sort?: { field, order }, limit? (1–50, default 10), offset? }` | nothing: a read | nothing |
 | `open` | `{ viewId, intent? }` | the layout notes on `layout:dashboard` that bring the view to the front (`preset = focus`, then `focus = <viewId>`), only those not already true; more than one is one group | each note, as an act |
 | `hover` | `{ viewId, field, value }` (`value` a text, a finite number or true/false), or `{ viewId: null }` | nothing: a read that never reaches the record | one look item |
@@ -36,7 +36,7 @@ needed. So what a host shows is what lands.
 do from where the session stands. The position is the session's own stamp,
 the one `whats_here` serves as `asOf`.
 
-**The session judges it, at the commit.** Each clear and each layout note is
+**The session judges it, at the commit.** The clear and each layout note is
 sent with the position it expects: the position prepare read for the first
 step, the position this call's previous step left for the next. The session
 refuses a stale `asOf` at its door and again just before the commit is written
@@ -50,7 +50,9 @@ answer never claims another actor's act. The `stale-offer` gap the session
 files for the refused step is the session's own record, and stays. A
 `stale-offer` refusal while the session still stands where the call expects
 (a view with no voice of that kind) is that one clear's refusal, listed under
-`refused`, and the other clears still land.
+`refused`. `clear_all` is one act: a move refuses it whole (`left: 1`,
+`cleared: []`), and any other refusal lists every selection under `refused`
+and none under `cleared` — never half a clear.
 
 So two calls started back to back cannot both land: the second's first step
 is refused by the session, with nothing landed. No queue orders the calls, so
@@ -65,11 +67,12 @@ check and the move are one, and a refused step files nothing. A `step` to a
 named commit id is not refused this way: the commit it names does not depend
 on where the cursor stands.
 
-A group id (`clear-all#<n>`, `open#<n>`) is made at the land, from the session,
-so two groups never share one. A host's own `correlationId` names the group
-when it gives one.
+A group id (`open#<n>`) is made at the land, from the session, so two groups
+never share one. A host's own `correlationId` names the group when it gives
+one; `clear_all`'s one commit carries the host's `correlationId` when it gives
+one, and none otherwise.
 
-Because each clear names the position, `clear_all` works on a session built
+Because the clear names the position, `clear_all` works on a session built
 with `createSession({ requireOffer: true })`. The layout notes `open` lands
 name it too; a session never requires one of a navigate.
 
@@ -83,12 +86,13 @@ before it lands.
 `clear_all` and `open` land commits, so a host can land a held one with an
 approval or decline it (`../README.md`, "A person's yes or no on a held
 call"). The approval is sent with every step and recorded on every commit
-the call lands. Each step is expected where the one before left the session.
+the call lands (`clear_all` lands one). Each step is expected where the one before left the session.
 If a person acts between two steps, the steps already landed stay landed,
 with the approval, the rest are not sent, and the answer is `POSITION_MOVED`
 with the landed steps (`cleared`, `landed`) and how many are `left`. A
 decline is recorded once for the whole call, and its sentence says the tool
-and its steps (`declined by user — clear_all, 2 steps`). A `clear_all` with
+and its steps (`declined by user — clear_all, 1 step`, under the identity its
+commit lands under, `selections:clear`). A `clear_all` with
 nothing to clear, an `open` with no note to land, and `step`, `rows` and
 `hover` land no commit: they answer `NOTHING_TO_APPROVE`.
 `stale()` of a relative `step` is also true when the step would now go to
@@ -161,6 +165,7 @@ at the last.
 | `step.ts`, `clearAll.ts`, `rows.ts`, `open.ts`, `hover.ts` | one tool each |
 
 The session doors they use: `seek`, `stepBackTarget`/`stepForwardTarget`,
-`clearAllActions`, `viewQuery`, `countMark` and `overview`. None of them is new
-law: `clearAllActions` is the per-kind clear rule (`clearAction`) over a list,
-and `countMark` is two engine counts.
+`clearAllAction`, `clearAllActions`, `viewQuery`, `countMark` and `overview`.
+None of them is new law: `clearAllAction` is the session's one clear of
+several selections, `clearAllActions` the per-kind clear rule (`clearAction`)
+over a list, and `countMark` is two engine counts.

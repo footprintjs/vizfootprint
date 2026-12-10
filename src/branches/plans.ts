@@ -19,7 +19,9 @@ import {
   ENCODING_VIEW_PREFIX,
   LAYOUT_VIEW_PREFIX,
   PROSE_VIEW_PREFIX,
+  clearsOf,
   encodingSetOf,
+  isClearAll,
   foldStateAt,
   isEncodingSet,
   keyOf,
@@ -69,6 +71,8 @@ function conflictsFor(
 
 /** Map a source commit onto the dispatch-shaped recipe that re-lands it. */
 function bringOverRecipe(rec: CommitRecord): PlanRecipe {
+  // a clear of several selections re-lands as one: the same views' selections, cleared in one act on the target path
+  if (isClearAll(rec)) return { apply: 'clear-selections', viewIds: clearsOf(rec).map((c) => c.viewId) };
   if (rec.viewId.startsWith(LINK_VIEW_PREFIX)) {
     // Layer 4: an edited edge re-lands as the same edit (or the same un-declare) on the target path
     const link = rec.value as LinkValue | null;
@@ -154,6 +158,16 @@ export function planUndo(records: readonly CommitRecord[], commitId: string, tip
   if (missing.length > 0) return unknown(missing);
   const rec = byId.get(commitId) as CommitRecord; // present — validated above
 
+  if (isClearAll(rec)) {
+    // the one commit is the one step: stepping back past it has every selection back at once. A new act that put them
+    // back would land several selections in one commit, which no act does yet — so it is refused, never landed by halves
+    const n = clearsOf(rec).length;
+    return {
+      ok: false,
+      reason: 'not-undoable',
+      detail: `this commit cleared ${n} selections in one step — step back to the commit before it to have all ${n} back at once; undo cannot put several selections back in one act yet`,
+    };
+  }
   const key = keyOf(rec);
   if (key === null) {
     return { ok: false, reason: 'not-undoable', detail: 'this commit is inert (an annotation, a chart registration, a layout note, or a bookmark) — there is no prior state to restore; set the layout again to change it, or name a new bookmark' };

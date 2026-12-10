@@ -24,6 +24,8 @@ import { appWords, wordsFor } from './text.js';
 import { readOptions, type ReadOptions, type WordsOptions } from './options.js';
 import { declaredAfterWords, keepsPlainly } from './declared.js';
 import { COMMIT_VERBS } from '../../../branches/features.js';
+import { CLEAR_ALL_VIEW_ID } from '../../../branches/fold.js';
+import { clearAllWords, clearedCount } from './clearAllWords.js';
 import type { SIDE_ACT_KINDS } from '../types.js';
 
 /** The record's own word for an act the reader stepped past, and why: `omitted: { value: 'too-large' }`. */
@@ -64,6 +66,8 @@ export interface ActToSay {
   readonly omitted?: unknown;
   /** The record's label for the larger request this act is one step of — the same on every step (`groupedSentences`). */
   readonly correlationId?: unknown;
+  /** What a clear of several selections in one commit cleared (`CommitRecord.clears`): there only on that act. */
+  readonly clears?: unknown;
 }
 
 const text: Text = unquoted;
@@ -159,6 +163,8 @@ function clauseKindOf(act: ActToSay): CommitWordsInput['kind'] {
 function commitActWords(act: ActToSay, left: ReadonlySet<string>, options: ReadOptions): string {
   const field = str(act.field);
   const viewId = str(act.viewId) ?? '';
+  // a clear of several selections in one commit says how many and which (`./clearAllWords.ts`); a list it cannot read, its count, or nothing more than that it cleared
+  if (viewId === CLEAR_ALL_VIEW_ID && act.kind === 'clear') return clearAllWords(act.clears, sentenceText.say, options.listed) ?? 'cleared selections';
   if (field === undefined) return `a ${text(act.kind)} act`;
   if (left.has('value')) return `${analysisLaneWords(field, viewId, text) ?? text(field)}${chartWords(viewId, sentenceText, options)}`;
   if (act.fields === undefined) {
@@ -265,7 +271,11 @@ export function groupedSentences(acts: readonly ActToSay[], options?: WordsOptio
 /** The record's clear, as the ordered history projects it: an act of kind `clear` whose value is `null`, nothing left out. */
 const isClear = (act: ActToSay): boolean => act.kind === 'clear' && act.value === null && act.omitted === undefined;
 
+/** How many selections one clear act cleared: one, or what a clear of several names; `undefined` when it names nothing these words can count. */
+const selectionsCleared = (act: ActToSay): number | undefined => (act.viewId === CLEAR_ALL_VIEW_ID ? clearedCount(act.clears) : 1);
+
 function togetherWords(steps: readonly ActToSay[], options: ReadOptions): string {
-  if (steps.every(isClear)) return `cleared ${steps.length} selections`;
+  const counts = steps.every(isClear) ? steps.map(selectionsCleared) : [undefined];
+  if (counts.every((n): n is number => n !== undefined)) return `cleared ${counts.reduce((a, b) => a + b, 0)} selections`;
   return `${steps.length} acts together: ${steps.map((step) => saidWithMeaning(step, options)).join('; ')}`;
 }

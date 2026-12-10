@@ -1204,7 +1204,7 @@ prepare then land too, with no wait between the two, but `clear_all`, `open`,
 `rows` and `hover` read the session asynchronously at prepare (`overview()` or
 a count; the session has no synchronous read of what they need), so their
 `call` waits for that read before it lands, and the session may move during
-that wait. That is why the land of `clear_all` and `open` sends each step with
+that wait. That is why the land of `clear_all` (one act) and `open` sends each step with
 the position it expects and the session refuses a stale one at the commit; a
 relative `step` checks its position and target right before its synchronous
 `seek`. A moved position answers `POSITION_MOVED`, with only what the call's
@@ -1255,8 +1255,9 @@ to record the no through, and must not report it as recorded.
   (`dispatch`, `declare_analysis`) or of one judgement (`propose_chart`, its
   two commits written together) lands nothing when the session moved, and
   answers `POSITION_MOVED`, the answer the gesture tools give
-  (`gestures/position.ts` owns it). A call of several steps (`clear_all`,
-  `open`, `paths` adopt) is judged step by step, each step expected where the
+  (`gestures/position.ts` owns it); so does `clear_all`, one act and one
+  commit however many selections it clears. A call of several steps
+  (`open`, `paths` adopt) is judged step by step, each step expected where the
   one before left the session. If a person acts between two steps, the steps
   already landed stay landed, with the approval on their commits, and the
   rest are not sent. The answer says which: a gesture tool answers
@@ -1277,9 +1278,9 @@ to record the no through, and must not report it as recorded.
   model as the call's result. The reason is cut at 300 characters and
   quoted. A decline does not depend on the position. A call that is not one
   act is declined once, and its sentence says what was declined: the tool
-  and how many steps (`declined by user — clear_all, 2 steps`). The history
-  the agent reads says the same words (`agent: was declined by user:
-  clear_all, 2 steps`): the declined act holds them as `what`. A proposal
+  and how many steps (`declined by user — open, 2 steps`; `clear_all` is
+  one step). The history the agent reads says the same words (`agent: was
+  declined by user: open, 2 steps`): the declined act holds them as `what`. A proposal
   and an adopt are filed under the session door they land through
   (`proposeChart`, `adoptPath`) and the chart's id or the path's name.
 - **Once only.** After a decline, `land` answers the decline. A second
@@ -1294,7 +1295,7 @@ to record the no through, and must not report it as recorded.
 - **Nothing to approve.** Every call that lands a commit takes an approval
   and a decline: `dispatch` of an act that lands one, `declare_analysis`,
   `propose_chart` (on both of its commits), `paths` adopt (on every step it
-  replays), a `clear_all` with clears to make and an `open` with notes to
+  replays), a `clear_all` with a clear to make (its one commit) and an `open` with notes to
   land. A call that lands no commit answers `NOTHING_TO_APPROVE` to both,
   records nothing and can still be landed with no approval: a read, `step`,
   `rows`, `hover`, `fork`, `bookmark`, a navigate to a view, every other

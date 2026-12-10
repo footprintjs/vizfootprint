@@ -42,6 +42,7 @@ export {
   familyOf,
   LINK_VIEW_PREFIX, ENCODING_SET_FIELD, isEncodingSet, encodingSetOf, keysOf,
   BOOKMARK_VIEW_PREFIX,
+  SELECTIONS_VIEW_PREFIX, CLEAR_ALL_VIEW_ID, CLEAR_ALL_FIELD, isClearAll, clearsOf,
 } from './fold.js';
 // the inert namespace as a TYPE: a layout note is a shape a filter door cannot take
 export type { LayoutViewId, DataViewId } from './fold.js';

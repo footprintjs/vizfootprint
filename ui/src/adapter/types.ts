@@ -23,6 +23,14 @@ import { cellOrderFromLayoutValue } from '../layout/arrangement.js';
 export type { Actor };
 
 /** One commit in the append-only, cause-tagged, branching provenance log. */
+/** One selection a clear of several cleared: its view, kind and field (a pair kind's joint label), and a pair kind's two columns. */
+export interface ClearedView {
+  readonly viewId: string;
+  readonly kind: 'point' | 'interval' | 'cell' | 'match' | 'neighbourhood';
+  readonly field: string;
+  readonly fields?: readonly [string, string];
+}
+
 export interface CommitView {
   readonly id: string;
   readonly parent: string | null;
@@ -34,6 +42,8 @@ export interface CommitView {
   readonly value: unknown;
   /** The two-column kinds only — a cell's x/y fields (D30), or a neighbourhood's two edge endpoints. */
   readonly fields?: readonly [string, string];
+  /** A clear of several selections in one commit (`selections:clear`): the selections it cleared, in order. Absent on every other commit. */
+  readonly clears?: readonly ClearedView[];
   /** The principal that authored the commit (`cause.requestedBy`). */
   readonly actor: Actor;
   /** Which family the commit belongs to — interaction, design, analysis, story — derived from its namespace; the log filters by it. Absent = interaction (an older adapter). */

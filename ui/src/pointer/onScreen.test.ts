@@ -680,13 +680,13 @@ describe('what the host states at the land is handed on to the port', () => {
     expect(JSON.stringify(session.log.records)).not.toContain('approval');
   });
 
-  it('an approval of a group is recorded on every commit it lands, and one on a read is refused in the port\'s words', async () => {
+  it('an approval of clear_all is recorded on its one commit, and one on a read is refused in the port\'s words', async () => {
     const { session, port } = direct();
     await port.call('viz.dispatch', PICK);
     await port.call('viz.dispatch', BRUSH);
     const cleared = held(await port.prepare('viz.clear_all', {}));
     expect(await cleared.land({ approval: yes })).toMatchObject({ ok: true });
-    expect(session.log.records.slice(2).map((record) => record.approval)).toEqual([yes, yes]);
+    expect(session.log.records.slice(2).map((record) => record.approval)).toEqual([yes]);
     const read = held(await port.prepare('viz.whats_here', {}));
     expect(await read.land({ approval: yes })).toMatchObject({ ok: false, reason: 'NOTHING_TO_APPROVE' });
   });

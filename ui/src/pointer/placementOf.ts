@@ -117,6 +117,11 @@ const onChart = (view: ViewOnScreen, question: LocateQuestion, gesture: Placemen
 /** A clear is made with the remove button on the view's selection chip. */
 const clearOf = (viewId: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view=${cssString(viewId)}] [data-vzf="selection-clear"]`);
 
+/** A clear of every selection is made with the chips' clear-all button; a clear of a named few has no one button. */
+const clearAllOf = (clear: 'all' | readonly string[]): PlacementAnswer =>
+  clear === 'all' ? press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')
+    : clear.length === 1 ? clearOf(clear[0]!) : noPlaceKnown(`a clear of the selections on ${clear.length} named views`);
+
 /** The channel that shows this field now, if one does. */
 const channelOf = (view: ViewOnScreen, field: string): LocateChannel | undefined => (['x', 'y'] as const).find((channel) => view.shows[channel] === field);
 
@@ -190,6 +195,7 @@ function cellOf(act: CellAct, values: readonly [unknown, unknown], views: ViewLo
 }
 
 function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
+  if ('clear' in act) return clearAllOf(act.clear);
   if ('fields' in act) return act.values === null ? clearOf(act.viewId) : cellOf(act, act.values, views);
   if ('seed' in act) return act.seed === null ? clearOf(act.viewId) : noPlaceKnown('a walk from a node');
   if ('values' in act) {

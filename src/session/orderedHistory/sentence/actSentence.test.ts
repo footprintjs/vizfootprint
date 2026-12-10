@@ -189,6 +189,17 @@ describe('groupedSentences — the steps of one request, one sentence', () => {
   it('says nothing for no acts', () => {
     expect(groupedSentences([])).toEqual([]);
   });
+  it('a clear of several selections in one commit is one act: said with what it cleared, and counted by it in a group', () => {
+    const all = (clears: unknown, label?: string): ActToSay => commit('clear', { viewId: 'selections:clear', field: '*', value: null, by: 'user', computedBy: 'user', clears, ...(label !== undefined ? { correlationId: label } : {}) });
+    const two = [{ viewId: 'bar', kind: 'point', field: 'category' }, { viewId: 'scatter', kind: 'interval', field: 'price' }];
+    expect(groupedSentences([all(two)])).toEqual(['user: cleared 2 selections: category, price']);
+    expect(actSentence(all(two), { listed: 1 })).toBe('user: cleared 2 selections: category, and 1 more');
+    // a list these words cannot read: that it cleared selections, and nothing it cannot count
+    expect(actSentence(all('every'))).toBe('user: cleared selections');
+    // an old one-per-selection clear and a clear of several, under one label: every selection they cleared
+    expect(groupedSentences([clear('map', 'g6'), all(two, 'g6')])).toEqual(['user: cleared 3 selections']);
+    expect(groupedSentences([clear('map', 'g7'), all('every', 'g7')])).toEqual(['user: 2 acts together: category (cleared); cleared selections']);
+  });
 });
 
 describe('a sentence for any JSON', () => {

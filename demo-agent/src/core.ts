@@ -65,11 +65,16 @@ export interface UserDispatchBody {
   readonly channel?: string;
   readonly intent?: string;
   /**
-   * The record's label for a larger request this act is one step of (the
-   * cockpit's "clear all" sends one id on each of its clears). Passed to the
-   * session as given when it is text; anything else is left off.
+   * The record's label for a larger request this act is one step of. Passed to
+   * the session as given when it is text; anything else is left off.
    */
   readonly correlationId?: string;
+  /**
+   * The cockpit's "clear all": `select` with `clear: 'all'` (or a list of view
+   * ids) clears the selections in force that it names as one act, one commit. The session
+   * judges what it names.
+   */
+  readonly clear?: unknown;
 }
 
 /** One branch tip in the branch map (a leaf of the append-only commit DAG). */
@@ -232,6 +237,9 @@ export function createAnalyst(options: CreateAnalystOptions): Analyst {
       if (body.verb === 'filter') {
         if (typeof body.viewId !== 'string' || typeof body.field !== 'string') return { ok: false, error: 'filter needs viewId and field' };
         action = { verb: 'filter', viewId: body.viewId, field: body.field, range: body.range ?? null, cause };
+      } else if (body.verb === 'select' && body.clear !== undefined) {
+        // the session reads `clear` once and refuses anything it cannot clear, in its own sentence
+        action = { verb: 'select', viewId: 'selections:clear', clear: body.clear as 'all', cause };
       } else if (body.verb === 'select') {
         if (typeof body.viewId !== 'string' || typeof body.field !== 'string') return { ok: false, error: 'select needs viewId and field' };
         action = { verb: 'select', viewId: body.viewId, field: body.field, value: body.value, cause };

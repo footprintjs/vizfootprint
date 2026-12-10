@@ -770,7 +770,9 @@ IN-list and its polarity as ONE value, or `null` to clear) through the
 
 **Adapter:** `view.clear(viewId)` clears one view KIND-FAITHFULLY (a cleared
 point / interval / cell / match commit of that view — a real act with a
-cause); `view.clearAll()` clears every live selection, one commit each;
+cause); `view.clearAll()` clears every live selection as ONE act and one
+commit naming each (one step back has them all back; one live selection is
+the ordinary clear of it);
 `view.setPolarity(viewId, exclude)` flips a point (as a one-value set) or a
 match between keep and exclude. An interval or a cell has no polarity.
 
