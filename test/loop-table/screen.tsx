@@ -135,6 +135,7 @@ async function renderStateOf(world: World, state: SessionViewState, viewId: stri
     hover: null,
     theme: {},
     size: SIZE,
+    ...(view?.annotations !== undefined ? { annotations: view.annotations, removeAnnotation: (id: string) => { void world.store.removeAnnotation!(viewId, id); } } : {}),
     ...(Object.keys(frame).length > 0 ? { frame } : {}),
     // the range the view shows, as the session serves it (a host hands it on; the chart draws it)
     ...(view?.window !== undefined ? { window: view.window } : {}),

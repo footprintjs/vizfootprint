@@ -10,6 +10,9 @@ export interface FindingMark {
   readonly cells?: Readonly<Record<string, unknown>>;
   readonly round?: boolean;
 }
+export interface FindingGeometry extends PlotGeometry {
+  readonly findingMarks?: (finding: Extract<ChartFinding, { kind: 'marks' }>) => Iterable<FindingMark>;
+}
 export interface Outline extends ScreenBox { readonly round?: boolean }
 export interface Placements { boxes: Outline[]; ids: Set<string> }
 export type FindingReader = (finding: ChartFinding & { readonly layerId?: string }) => Placements;
@@ -35,7 +38,7 @@ export function markMatcher(finding: Extract<ChartFinding, { kind: 'marks' }>, h
   };
 }
 
-export function placeFinding(finding: ChartFinding, geometry: PlotGeometry, screen: ScreenMap): Placements {
+export function placeFinding(finding: ChartFinding, geometry: FindingGeometry, screen: ScreenMap): Placements {
   const result = unplaced();
   if (finding.kind !== 'marks') {
     const placed = finding.kind === 'line'

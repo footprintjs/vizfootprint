@@ -42,6 +42,7 @@ export { HIDDEN_NOT_ERASED } from './pathActions.js';
 import { overviewReader } from './overviewReader.js';
 import { readBudgetRequest } from './overviewBudget/request.js';
 import { analysisResultProjector } from './compactAnalysis.js';
+import { statedIntent } from './toolCall/action.js';
 import { readFinding } from '../log/chartFinding.js';
 import { readChartKinds } from './chartKinds/catalog.js';
 import { catalog } from './toolMenu/catalog.js';
@@ -296,7 +297,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       case 'annotate': {
         const finding = readFinding(args.finding);
         if (typeof args.viewId !== 'string' || !finding) return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'Name a view and a valid marks, line, band or remove finding.' });
-        return preparedAct(route, { verb: 'annotate', target: args.viewId, note: finding.kind === 'remove' ? finding.id : finding.label, finding, cause: { requestedBy: source, computedBy: source }, ...(correlationId !== undefined ? { correlationId } : {}) }, agentCall);
+        const intent = statedIntent(args);
+        return preparedAct(route, { verb: 'annotate', target: args.viewId, note: finding.kind === 'remove' ? finding.id : finding.label, finding, cause: { requestedBy: source, computedBy: source, ...(intent !== undefined ? { intent } : {}) }, ...(correlationId !== undefined ? { correlationId } : {}) }, agentCall);
       }
       case 'dispatch':
         return preparedDispatch(route, args, agentCall, correlationId);

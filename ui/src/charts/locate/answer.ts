@@ -69,8 +69,6 @@ export interface LegendGeometry {
 
 /** What a chart says about itself at the moment of asking. */
 export interface PlotGeometry {
-  /** Drawn marks, including ones with the same row id, for non-interactive chart outlines. */
-  readonly findingMarks?: (finding: Extract<import('vizfootprint/session').ChartFinding, { kind: 'marks' }>) => Iterable<import('../../annotations/geometry.js').FindingMark>;
   /** The plot area, inside the margins. */
   readonly plot: SvgBox;
   /** The edge the y axis stands on. Default `'left'`. */

@@ -6,7 +6,7 @@ export const annotationDescriptor: VizTool = {
   inputSchema: {
     type: 'object', additionalProperties: false, required: ['viewId', 'finding'],
     properties: {
-      viewId: { type: 'string' },
+      viewId: { type: 'string' }, intent: { type: 'string', description: 'Why this finding is being added or removed.' },
       finding: {
         type: 'object', additionalProperties: false, required: ['kind'],
         properties: {

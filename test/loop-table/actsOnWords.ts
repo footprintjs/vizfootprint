@@ -2,7 +2,8 @@
  * ROWS ABOUT WHAT A CHART SHOWS AND SAYS: its bindings, what drives what, its words, the
  * analyses and the new data a person adds.
  */
-import { CHART_SPEC, dispatch, draft, pickSouth, proposalOf, words } from './hand.js';
+import { fireEvent } from '@testing-library/react';
+import { need, onChart, CHART_SPEC, dispatch, draft, pickSouth, proposalOf, words } from './hand.js';
 import type { Performance } from './measure.js';
 import { personCause } from './world.js';
 
@@ -87,6 +88,21 @@ export const WORD_ACTS: Readonly<Record<string, Performance>> = {
     tells: ['n1', 'Coffee sells in bigger orders.'],
     shows: { 'note n1': ['n1', 'Coffee sells in bigger orders.'] },
     agent: (w, why) => dispatch(w, { verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text: 'Coffee sells in bigger orders.', author: { kind: 'agent' }, basis: { columns: ['units'] } }, intent: why }),
+  },
+  'remove-chart-finding': {
+    setup: async (w) => {
+      const add = await w.agent.call('viz.annotate', { viewId: 'regions', finding: { kind: 'marks', field: 'region', value: 'South', label: 'Southern orders' } });
+      if (!add.ok) throw new Error('Could not seed the chart finding');
+      await w.store.refresh();
+    },
+    person: async (w, screen) => {
+      await onChart(screen, 'regions', el => fireEvent.click(need(el.querySelector('button[aria-label="Remove finding: Southern orders"]'), 'remove finding')));
+      await w.store.refresh();
+    },
+    givesReason: true,
+    tells: ['remove'],
+    shows: { 'chart regions': [], 'commit log': ['remove'] },
+    agent: (w, intent) => w.agent.call('viz.annotate', { viewId: 'regions', intent, finding: { kind: 'remove', id: w.session.log.records.at(-1)!.id } }),
   },
   'annotate': {
     person: async (w) => void (await w.session.dispatch({ verb: 'annotate', target: 'sizes', note: 'look at the top right', cause: personCause('a pointer for later') }, { as: 'user' })),

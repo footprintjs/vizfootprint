@@ -66,6 +66,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'phrase-seek': ['prop.NoteCellProps.onSeek', 'prop.ProseTextProps.onSeek', 'prop.PhraseLinkProps.onSeek'],
   'point-phrase': ['prop.NoteCellProps.onPoint', 'prop.ProseTextProps.onPoint'],
   'check-number': ['prop.NumberChecksProps.onToggle'],
+  'remove-chart-finding': ['store.removeAnnotation', 'prop.ChartFindings.onRemove', 'tool.viz.annotate', 'viz.annotate.finding.kind.remove'],
   'annotate': ['act.annotate', 'viz.dispatch.verb.annotate'],
   'analyze': ['store.analyze', 'act.analyze', 'viz.dispatch.verb.analyze', 'session.declareAnalysis', 'tool.viz.declare_analysis', 'prop.ReadinessPanelProps.onAnalyze'],
   'add-column': ['store.addColumn', 'prop.AddColumnProps.onAdd'],
@@ -150,6 +151,10 @@ export const NOT_ACTS: readonly Aside[] = [
 
 /** Acts the table does not measure yet: the reason, and the smallest change that would measure each. */
 export const NOT_MEASURED: readonly Aside[] = [
+  {
+    why: 'only an agent adds a chart finding; this paired table starts with a person. The chart finding tests perform the three adds and both axis choices on the public agent port. The remove-chart-finding row starts from an agent add and measures the person and agent removals',
+    members: ['viz.annotate.finding.kind.marks', 'viz.annotate.finding.kind.line', 'viz.annotate.finding.kind.band', 'viz.annotate.finding.axis.x', 'viz.annotate.finding.axis.y'],
+  },
   {
     why: 'refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row',
     members: ['prop.SourcesProps.onRefresh', 'prop.TableRow.onRefresh'],

@@ -147,7 +147,8 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -1280,7 +1281,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   // WHERE IS IT ON SCREEN (`./locate`): the x (a band, a run of numbers or a run of dates) and the value
   // axis above, read only when the host asks. A point's box is its dot, or the vertex itself where no dot is drawn.
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)

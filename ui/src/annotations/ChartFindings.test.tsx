@@ -46,8 +46,8 @@ it('draws the recorded findings over every matching stock point, labels unsuppor
   const update = (annotations: readonly RecordedFinding[]) => chart.update({ ...base, annotations, removeAnnotation: remove });
   const active = await findings();
   update(active);
-  const overlay = host.querySelector<SVGSVGElement>('svg[aria-hidden="true"][style*="pointer-events"]')!;
-  expect(overlay.style.pointerEvents).toBe('none');
+  const overlay = host.querySelector<SVGSVGElement>('svg.vzf-finding-overlay')!;
+  expect(overlay.getAttribute('pointer-events')).toBe('none');
   const groups = overlay.querySelectorAll('g');
   expect(groups[0]!.querySelectorAll('ellipse')).toHaveLength(2);
   expect(groups[1]!.querySelectorAll('ellipse')).toHaveLength(1);

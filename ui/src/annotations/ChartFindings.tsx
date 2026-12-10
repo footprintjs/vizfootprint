@@ -48,7 +48,7 @@ export function ChartFindings({ findings, children, onRemove }: {
   }), [painted, findings]);
   return <FindingNotes.Provider value={notes}><FindingReaders.Provider value={findings?.length ? readers : undefined}>{children}
     {findings?.length ? <>
-      <svg ref={layer} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'hidden' }}>
+      <svg ref={layer} className="vzf-finding-overlay" aria-hidden="true" pointerEvents="none">
         {findings.map(f => {
           const positions = painted.find(p => p.id === f.id)?.boxes;
           const label = positions?.[0];

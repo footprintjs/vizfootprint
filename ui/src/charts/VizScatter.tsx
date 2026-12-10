@@ -64,7 +64,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { distinctIds, hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
-import { circleBox, circleHolds, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, findMark, namesRow, topmostAt } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import { LEGEND_ROW, LegendBand, countGroups, entryBox, entryName, entryRoom, entryText, layoutLegend, legendLimit, moreName, moreWords, sharedColours, type LegendItem } from './legend/index.js';
 import { forField } from './lineSelection/selection.js';
 import { clickEmission } from '../primitives/pointSelect.js';
@@ -665,7 +666,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const legendTitle = colorField === undefined ? 'groups' : `groups by ${axisTitleOf(colorField, columns, undefined, props.fieldLabels).text}`;
   const entryAt = new Map(counts.shown.map((g, i) => [g.group, i]));
   // WHERE IS IT ON SCREEN (`./locate`): the scales above, read only when the host asks
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)

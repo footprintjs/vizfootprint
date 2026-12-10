@@ -59,16 +59,16 @@ Four things the measurement leaves out on purpose, so that they are not mistaken
 
 <!-- loop-table:start (printed from table.ts by readme.ts: do not edit by hand) -->
 
-## The table: 68 rows
+## The table: 69 rows
 
 | | yes | no | not applicable |
 |---|---|---|---|
-| recorded | 52 | 14 | 2 |
-| reaches the agent | 63 | 3 | 2 |
-| the agent can do it | 49 | 15 | 4 |
-| shows on screen | 50 | 15 | 3 |
+| recorded | 53 | 14 | 2 |
+| reaches the agent | 63 | 4 | 2 |
+| the agent can do it | 50 | 15 | 4 |
+| shows on screen | 51 | 15 | 3 |
 
-Gaps by card: L2 0, L3 16, L4 0, new 31.
+Gaps by card: L2 0, L3 16, L4 0, new 32.
 
 | row | what a person does | recorded | reaches the agent | the agent can do it | shows on screen |
 |---|---|---|---|---|---|
@@ -111,6 +111,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | `link-words` | Link words of a note to a commit, typing [words](#s1) | yes | yes | yes | yes |
 | `check-number` | Ask the record to check a number a linked phrase states | yes | yes | yes | yes |
 | `uncheck-number` | Take that check off | yes | yes | yes | yes |
+| `remove-chart-finding` | Remove an agent finding from a chart | yes | **no** (new) | yes | yes |
 | `annotate` | Leave an annotation on a chart | yes | yes | yes | yes |
 | `analyze` | Run a declared analysis | yes | yes | yes | yes |
 | `add-column` | Add a computed column | yes | yes | **no** (new) | **no** (new) |
@@ -416,6 +417,13 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 - the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1"}]} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1, commit log say what was done
 
+**`remove-chart-finding`** Remove an agent finding from a chart
+
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
+- reaches the agent: **no**, gap new. acts page: annotate by user; recent acts: annotate by user; selection changes: none; since: views, time, paths moved; not told: remove
+- the agent can do it: yes. 1 call (viz.annotate) ends in the person's state; every entry it added names agent
+- shows on screen: yes. the same 4 parts change: chart regions, commit log, time bar, branch map; chart regions, commit log say what was done
+
 **`annotate`** Leave an annotation on a chart
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: annotate by user
@@ -623,13 +631,13 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 | registry | where it is | members | in a row | not an act | not measured |
 |---|---|---|---|---|---|
-| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 42 | 37 | 5 | 0 |
+| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 43 | 38 | 5 | 0 |
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 57 | 21 | 36 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 136 | 106 | 28 | 2 |
-| tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
-| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 137 | 107 | 28 | 2 |
+| tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true, annotations: true }) and openRecentActs(...).descriptor()` | 12 | 7 | 5 | 0 |
+| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 49 | 34 | 3 | 12 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
 Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`, `approve-agent-act`, `decline-agent-act`.
@@ -645,6 +653,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are an act this table does not measure yet
 
+- only an agent adds a chart finding; this paired table starts with a person. The chart finding tests perform the three adds and both axis choices on the public agent port. The remove-chart-finding row starts from an agent add and measures the person and agent removals: `viz.annotate.finding.kind.marks`, `viz.annotate.finding.kind.line`, `viz.annotate.finding.kind.band`, `viz.annotate.finding.axis.x`, `viz.annotate.finding.axis.y`
 - refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row: `prop.SourcesProps.onRefresh`, `prop.TableRow.onRefresh`
 - what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value: `viz.dispatch.onClear.leave`, `viz.dispatch.onClear.showAll`, `viz.dispatch.onClear.excludeAll`, `viz.dispatch.response.null`
 - the other direction and the other place for missing values are settings of the row view-sort, which is measured once, sorting highest first with missing values last. To measure: one row for each value: `viz.dispatch.sort.dir.asc`, `viz.dispatch.sort.absent.first`

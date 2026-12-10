@@ -69,7 +69,8 @@ import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort, LocateValue, MarkName, NoPlaceReason } from '../contract/locate.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
@@ -384,7 +385,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
     const r = cellRect(col, row);
     return rectBox(r.x, r.y, r.width, r.height);
   };
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left: padL, right: width - PAD.r, top, bottom: plotBottom },
     // with no column and no domain a frame declared, the chart draws no bucket and no edge: no scale on x
     ...(cols.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number' as const, scale: x, ...(xKind === undefined ? {} : { kind: xKind }), read: readX, field: xField } } : {}),

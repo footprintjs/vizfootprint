@@ -36,7 +36,8 @@ import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { EMPTY_FILL, rampStep, SEQ_RAMP_STEPS } from '../primitives/scales.js';
-import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import { boundsOf, drawnBox, ringsHold, topmostAt, type MarkAnswer } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** A lon/lat ring: `[ [lon, lat], … ]`. */
@@ -206,7 +207,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
     const box = boundsOf(named.flat(2));
     return box === undefined ? { missing: 'not-drawn' } : drawnBox(box);
   };
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
     categoryField: regionField,
     findingMarks: function* () {
