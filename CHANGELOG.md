@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A host can export one mounted SVG chart with its painted marks, warning text and readable dashboard revision, cursor, source versions and export time. See [chart export](ui/src/export/README.md).
+
 ## 5.0.0 — 2026-12-10
 
 5.0.0 has the same runtime as 4.21.0. The major version corrects the compatibility classification of the clear-all change shipped in 4.21.0.

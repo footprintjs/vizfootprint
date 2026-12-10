@@ -74,3 +74,7 @@ export type { SheetCapabilities, SheetColumn, SheetData, SheetFindAnswer, SheetF
 export * from './workbook/index.js';
 // "can it be seen there?" — one DOM function of (element, point), the page's question beside the charts' locate port
 export * from './onScreen/index.js';
+
+// Standalone SVG of one mounted chart and the provenance carried inside that file.
+export { exportView, readViewExport } from './export/index.js';
+export type { ChartExportRecord, ChartExportView } from './export/index.js';
