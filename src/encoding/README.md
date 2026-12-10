@@ -365,6 +365,10 @@ and fold as whole units; [`domains.ts`](domains.ts) owns their existing domain
 type, re-exported unchanged by `frame.ts`. This avoids a type-import cycle.
 For example, mixed-offset strings are still compared by their parsed instants
 and the earliest/latest original spelling is returned, with first-read ties.
+A cell is read by the library's one reader of a date cell
+(`../data/rangeEnd.ts` · `momentOf`), the rule a range compares its ends by:
+a date-time with no zone is UTC in every zone, and text that is not a
+documented ISO 8601 spelling (`Jan 5 2020`, `2024-02-30`) is an absence.
 The initial ownership step only moved code; the witness feature below adds
 derived metadata without changing the interval law. The remaining numeric/category folds and resolution rules stay in the
 existing facade until their own extraction steps.

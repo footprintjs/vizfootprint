@@ -40,6 +40,7 @@ import { silenceOfDecl, type TableSilence } from './silence.js';
 import { parseCSVTyped } from './csv.js';
 import { columnTypes, extent, foldOnce, type RowRecorder } from './fold.js';
 import { cellOf } from './rowRecord.js';
+import { momentOf } from './rangeEnd.js';
 import type { ColumnType, Row } from './types.js';
 import type { AbsenceDecl } from '../def/types.js';
 
@@ -128,8 +129,9 @@ function dateExtent(field: string): RowRecorder<readonly [Date, Date] | null> {
   return {
     step: (row) => {
       const v = cellOf(row, field);
-      if (!(v instanceof Date) || Number.isNaN(v.getTime())) return; // an invalid date is a date that is not one
-      const t = v.getTime();
+      // an invalid date is a date that is not one, and so is one outside the years a range reads (the one reader of a date cell)
+      const t = v instanceof Date ? momentOf(v) : null;
+      if (t === null) return;
       seen = true;
       if (t < lo) lo = t;
       if (t > hi) hi = t;

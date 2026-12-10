@@ -19,7 +19,7 @@ import { buildDashboard } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { CommitRecord } from '../log/index.js';
 import { commitWords, type DispatchAction, type InteractionSession } from './index.js';
-import { windowViewOf } from './orderedHistory/sentence/windowWords.js';
+import { windowViewOf, windowWords } from './orderedHistory/sentence/windowWords.js';
 import { userCause, windowDef, windowSession } from './viewWindow.fixture.js';
 
 const cause = userCause();
@@ -118,7 +118,9 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
     ['lo not below hi', 'scatter', { x: [80, 60] }, 'needs its low end first'],
     ['equal bounds', 'scatter', { x: [60, 60] }, 'needs its low end first'],
     ['numbers on a date column', 'trend', { x: [1, 2] }, 'takes two dates'],
-    ['unreadable dates', 'trend', { x: ['soon', 'later'] }, 'takes two dates'],
+    ['unreadable dates', 'trend', { x: ['soon', 'later'] }, 'the low end of the x window is "soon", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"'],
+    ['a date only a lenient reader takes', 'trend', { x: ['2020-01-01', 'Jan 5 2020'] }, 'the high end of the x window is "Jan 5 2020", which is not a date this library reads'],
+    ['a day its month does not have', 'trend', { x: ['2020-02-30', '2020-03-05'] }, 'the low end of the x window is "2020-02-30", which is not a date this library reads'],
     ['dates out of order', 'trend', { x: ['2020-02-01', '2020-01-01'] }, 'needs its earlier date first'],
   ];
   it.each(cases)('%s', async (_name, viewId, window, detail) => {
@@ -129,6 +131,18 @@ describe('W4 — refused at the door, in a sentence, with nothing landed', () =>
     expect(res.rejection.detail).toContain(detail);
     expect(s.log.records).toHaveLength(0);
     expect((await s.overview()).currentView).toBeNull();
+  });
+
+  it('a date end a filter range refuses is refused by the window in the range\'s own words (one rule for both)', async () => {
+    const cause = userCause();
+    for (const end of ['Jan 5 2020', '2026/01/04', '2024-02-30']) {
+      const filter = await windowSession().dispatch({ verb: 'filter', viewId: 'trend', field: 'day', range: [end, '2020-01-20'], cause } as DispatchAction);
+      const window = await windowSession().dispatch({ verb: 'navigate', viewId: 'trend', window: { x: [end, '2020-01-20'] }, cause } as DispatchAction);
+      if (filter.ok || window.ok) throw new Error(`expected both to refuse ${end}`);
+      const words = `is "${end}", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"`;
+      expect(filter.rejection.detail).toContain(words);
+      expect(window.rejection.detail).toContain(`the low end of the x window ${words}`);
+    }
   });
 
   it('an unknown view carries the closest real names', async () => {
@@ -341,6 +355,31 @@ describe('V1 — one door and one judge, on the write side and the read side', (
     expect(served.window).toBeUndefined();
     expect(served.windowNote).toBe(view.windowNote);
     expect(Object.keys(here.layouts)).toEqual([]);
+  });
+
+  it('a stored window with one end no range reads drops that channel alone, in the range\'s words, and keeps the other', async () => {
+    const t = windowSession();
+    const value = '{"x":{"field":"day","lo":"2020-01-01","hi":"2020-02-30"},"y":{"field":"price","lo":1,"hi":5}}';
+    expect((await t.replay([await craftedWindow('trend', value)])).ok).toBe(true);
+    const view = await windowOf(t, 'trend');
+    expect(view.window).toEqual({ y: [1, 5] });
+    const words = 'the high end of the x window is "2020-02-30", which is not a date this library reads — write it in ISO 8601, for example "2020-01-05" or "2020-01-05T10:30:00Z"';
+    expect(view.windowNote).toBe(`the x window recorded for this view is not one it can take (${words}), so it is not applied`);
+    // the history names the refused end in the same words
+    const [record] = t.log.records;
+    expect(windowWords(record!)).toBe(`asked trend to show x (day) from 2020-01-01 to 2020-02-30 (not applied: ${words}) and y (price) from 1 to 5; nothing is filtered`);
+  });
+
+  it('a window whose ends are below one millisecond apart is taken in the order a range takes them', async () => {
+    const s = windowSession();
+    const bounds = ['2020-01-03T00:00:00.0001Z', '2020-01-03T00:00:00.0009Z'] as const;
+    const range = await s.dispatch({ verb: 'filter', viewId: 'trend', field: 'day', range: [...bounds], cause } as DispatchAction);
+    const res = await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: [...bounds] }, cause } as DispatchAction);
+    expect(range.ok).toBe(true);
+    expect(res.ok).toBe(true);
+    expect((await windowOf(s, 'trend')).window).toEqual({ x: [...bounds] });
+    const swapped = await s.dispatch({ verb: 'navigate', viewId: 'trend', window: { x: [bounds[1], bounds[0]] }, cause } as DispatchAction);
+    expect(!swapped.ok && swapped.rejection.detail).toContain('needs its earlier date first');
   });
 
   it('a bring-over re-lands a window through the window door', async () => {

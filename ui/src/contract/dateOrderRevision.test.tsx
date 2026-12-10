@@ -43,15 +43,26 @@ function stack(cells:readonly string[]=dates,kind='line',count=2,size={width:520
 }
 describe('D30 first source review regressions',()=>{
  it.each([
-  {cells:['2026-01-15','04/02/2026','2026-06-01'],bounds:['2026-01-15','2026-06-01'],kept:['2026-01-15','2026-06-01']},
-  {cells:['-000100-01-01','-000050-01-01','-000001-01-01'],bounds:['-000100-01-01','-000001-01-01'],kept:[]},
+  // CHANGED ON PURPOSE (one reader of a date cell): `04/02/2026` names no moment, so it is not drawn, not in the
+  // text-order fact, and said as not drawn; the full brush keeps exactly the two cells it draws
+  {cells:['2026-01-15','04/02/2026','2026-06-01'],bounds:['2026-01-15','2026-06-01'],kept:['2026-01-15','2026-06-01'],fact:false,undrawn:'1 value is not drawn: it cannot be placed as a date'},
+  {cells:['2026-01-15','2026-05-31T23:00:00-05:00','2026-06-01'],bounds:['2026-01-15','2026-05-31T23:00:00-05:00'],kept:['2026-01-15','2026-05-31T23:00:00-05:00','2026-06-01'],fact:true,undrawn:undefined},
    // CHANGED ON PURPOSE (one rule for a range's two ends): the note said a range matched these dates by text; it reads them as moments now
- ])('full brush keeps its predicate and says how a range reads any date: $cells',({cells,bounds,kept})=>{
+ ])('full brush keeps its predicate and says how a range reads any date: $cells',({cells,bounds,kept,fact,undrawn})=>{
   const rr=cells.map((d,i)=>({d,v:i+1}));const {el,cb}=mount(lineRenderer(),state({rows:rr}));
   drag(el.querySelector('svg.vzf-line')!);
   expect(cb.emit).toHaveBeenCalledTimes(1);expect(cb.emit.mock.calls[0]![0]).toEqual({rawValue:bounds,encoding:{kind:'interval',field:'d'}});
   expect(rr.filter(r=>matchesClause(r,{kind:'interval',field:'d',value:bounds as [string,string]})).map(r=>r.d)).toEqual(kept);
-  expect(words(el)).not.toContain('near its ends');expect(words(el)).toContain('reads each of these dates as the moment it is');
+  expect(words(el)).not.toContain('near its ends');expect(words(el).includes('reads each of these dates as the moment it is')).toBe(fact);
+  // a renderer's chart hands its notices to the view's warning list (the existing collection), in the chart's own words
+  const listed=[...el.querySelectorAll('ul.vzf-frame-warnings li')].map(li=>li.textContent??'');
+  expect(listed).toEqual(undrawn===undefined?[]:[`v — ${undrawn} (an ISO 8601 date such as 2020-01-05)`]);
+ });
+ it('years before 0001 name no moment: nothing is drawn, nothing is offered to a brush, and every cell is said as not drawn',()=>{
+  const rr=['-000100-01-01','-000050-01-01','-000001-01-01'].map((d,i)=>({d,v:i+1}));const {el,cb}=mount(lineRenderer(),state({rows:rr}));
+  drag(el.querySelector('svg.vzf-line')!);
+  expect(cb.emit).not.toHaveBeenCalled();
+  expect([...el.querySelectorAll('ul.vzf-frame-warnings li')].map(li=>li.textContent)).toEqual(['v — 3 values are not drawn: they cannot be placed as a date (an ISO 8601 date such as 2020-01-05)']);
  });
  it.each(['table','rows'] as const)('labels repeated cells as %s-basis reads across binding layers',basis=>{
   const {el}=stack(dates,'line',2,undefined,basis);

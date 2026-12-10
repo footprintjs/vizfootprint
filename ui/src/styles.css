@@ -946,6 +946,14 @@
      clear control, while the same press on `.vzf-mark-hit` landed it. */
   pointer-events: none;
 }
+/* …and the words for a date cell that names no moment (`undatedNote`): the same kind of fact, in the same
+   faint mono, and like it drawn inside the plot, so it lets the press through */
+:where(.vzf) .vzf-undated-note {
+  fill: var(--vzf-ink-faint);
+  font-family: var(--vzf-font-mono);
+  font-size: 9px;
+  pointer-events: none;
+}
 /* …and the words for marks closer together than a pointer can separate (`crowdedMarksNote`) — the same
    faint mono, because it is the same kind of fact: something the picture cannot honestly promise, said
    out loud rather than left for the reader to discover by missing. It needs the rule above MOST of the

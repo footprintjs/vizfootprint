@@ -8,7 +8,7 @@ the range of x and / or y the view shows, as the session serves it
 
 | file | owns |
 |---|---|
-| `windowSpan.ts` | which window an axis draws, the one rule: `windowSpan` is one channel's window as positions on the axis (a number as it is, a date as its `Date.parse` epoch, as the charts place a date), or `undefined` when the axis cannot draw it; `windowRefusal` is why, in words. A file of its own, with types only from the session, so the pointer asks this rule and not a copy of it |
+| `windowSpan.ts` | which window an axis draws, the one rule: `windowSpan` is one channel's window as positions on the axis (a number as it is, a date as the epoch of its moment by `momentOf`, the rule a range and the charts read a date by, so a date-time with no zone is UTC), or `undefined` when the axis cannot draw it; `windowRefusal` is why, in words (a date window the session takes inside one millisecond, `…00.0001Z` to `…00.0009Z`, is one: the axis places dates by the millisecond, and it says so). A file of its own, with types only from the session and one value, the date reader, so the pointer asks this rule and not a copy of it |
 | `chartWindow.ts` | the folder's door to that rule and to the window's words: `windowWordsNow` (the core's words, and "not recorded yet" while a window waits for its record), `isWindowed` |
 | `WindowNote.tsx` | the words a chart with a window says (the core's `windowShownWords`, `vizfootprint/session`, the one owner of a window's words; also appended to the chart's accessible name) and the reset control |
 | `WindowClip.tsx` | the clip: a nested `<svg>` over the plot box, only while a window is drawn |

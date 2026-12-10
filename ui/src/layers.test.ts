@@ -247,9 +247,9 @@ const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/sc
 
 /**
  * And from the definition door, exactly two names, each the library's one owner of a rule a sentence or a
- * place must obey: `quote` (outside text in a sentence) and `epochDayOf` (what a date is). Named imports only.
+ * place must obey: `quote` (outside text in a sentence) and `momentOf` (the moment a date cell names). Named imports only.
  */
-const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'epochDayOf']);
+const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'momentOf']);
 /** The pointer takes those two and one more: `DASHBOARD_LAYOUT`, the one address of the arrangement notes it places. */
 const POINTER_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set([...LOCATE_MAY_TAKE_FROM_DEF, 'DASHBOARD_LAYOUT']);
 const DEF = 'vizfootprint/def';
@@ -299,7 +299,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     const file = parse(
       'charts/locate/x.ts',
       [
-        "import { quote, epochDayOf as day } from 'vizfootprint/def';",
+        "import { quote, momentOf as moment } from 'vizfootprint/def';",
         "import { buildDashboard } from 'vizfootprint/def';",
         "import * as def from 'vizfootprint/def';",
         "import def2 from 'vizfootprint/def';",
@@ -330,8 +330,8 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
  * band is asked by the band's own spelling), the one rule that says which window an axis draws
  * (`charts/window/windowSpan.ts` · `windowRefusal`, so no drag is offered for a window the chart refuses; the file
- * holds that rule alone and reads the session as types only), the two named rules of the definition door the locate port may take
- * (`quote`, `epochDayOf`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
+ * holds that rule alone and reads the session as types only, and the one reader of a date cell), the two named rules of the definition door the locate port may take
+ * (`quote`, `momentOf`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
  * (`onScreen` wraps a port it is handed; it never makes one). From the agent's door it takes one value besides:
  * `readLandOptions`, the port's one reader of what a host states at `land`, so a statement `onScreen` lands for is
  * read by the same rule, in the same words, as the port reads it. A host that wires `onScreen` has already loaded
@@ -390,9 +390,10 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(pointer.filter((f) => /import \{[^}]*\breadLandOptions\b[^}]*\} from 'vizfootprint\/agent'/.test(f.tree.text)).map((f) => f.name)).toEqual(['pointer/onScreen.ts']);
   });
 
-  it('the axis\'s window rule comes alone: its file brings no value from anywhere (no chart, no component, no session)', () => {
+  it('the axis\'s window rule comes alone: its file brings no value but the one reader of a date cell (no chart, no component, no session)', () => {
     const rule = FILES.find((f) => f.name === 'charts/window/windowSpan.ts')!;
-    expect(importsOf(rule).filter((i) => i.bringsValue).map((i) => i.from)).toEqual([]);
+    expect(importsOf(rule).filter((i) => i.bringsValue).map((i) => i.from)).toEqual([DEF]);
+    expect(defOverreach(rule, new Set(['momentOf']))).toEqual([]);
     // and the pointer does read it, so the rule above is not an empty allowance
     expect(FILES.filter((f) => f.name.startsWith('pointer/') && targetsOf(f, FILES).includes(rule.name)).map((f) => f.name)).toEqual(['pointer/placementOf.ts']);
   });

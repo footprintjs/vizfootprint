@@ -50,6 +50,9 @@ describe('windowRefusal: why an axis draws no window, by the reading windowSpan 
     ['the high end first', [80, 60], 'numbers', undefined, 'the two bounds do not run low to high'],
     ['an empty span', [5, 5], 'numbers', undefined, 'the two bounds do not run low to high'],
     ['dates late to early', ['2026-05-03', '2026-05-01'], 'dates', undefined, 'the two bounds do not run low to high'],
+    // the session takes this window (a range orders it, below a millisecond); the axis cannot draw it, and says why
+    ['dates inside one millisecond', ['2026-05-01T00:00:00.0001Z', '2026-05-01T00:00:00.0009Z'], 'dates', undefined, 'its axis places dates by the millisecond, and the two bounds fall in one millisecond'],
+    ['one date twice', ['2026-05-01', '2026-05-01'], 'dates', undefined, 'its axis places dates by the millisecond, and the two bounds fall in one millisecond'],
     ['a log axis whose low end is zero', [0, 10], 'numbers', 'log', 'a logarithmic axis has no place for a low end at or below zero'],
     ['a log axis whose low end is negative', [-1, 10], 'numbers', 'log', 'a logarithmic axis has no place for a low end at or below zero'],
     ['a log axis whose bounds also run high to low: said first', [10, -1], 'numbers', 'log', 'the two bounds do not run low to high'],

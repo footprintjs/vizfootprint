@@ -71,15 +71,16 @@ undrawnWords(undrawn, { without: ['filtered'], takes: 'number' }); // → "3 row
    1 row, pressing it selects 1 (`limits.test.tsx`, with a generated check
    that each bar's rows are the rows its press keeps). A heatmap cell's press
    lands the same range on its binned side (`VizHeatmap.press.test.tsx`).
-   **A date is an ISO date that exists**, by the library's one reader of what a
-   date is (`epochDayOf`), placed at the instant the charts place it by
-   (`epochOf`): the locate port's own rule (`../../charts/locate/dateValue.ts`).
-   `'5'`, `'2026-02-30'` and `'hello 5'` are not dates. A valid `Date` cell is
-   a date too, placed at its ISO instant (`toISOString`); an invalid `Date` is
-   not placed. Both doors ask one rule for this (`walk.ts` · `dateTextOf`). A date-time with no
-   offset is read in the zone of the process that folds, so a histogram's
-   edges over such cells depend on the machine's time zone (as
-   `src/encoding/temporal.ts` says of the fold).
+   **A date is text that names a moment**, by the library's one reader of a
+   date cell (`momentOf`, the rule a range compares its ends by): the locate
+   port's own rule (`../../charts/locate/dateValue.ts`). `'5'`, `'2026-02-30'`,
+   `'Jan 5 2020'` and `'hello 5'` are not dates, and are counted
+   `notANumber` ("cannot be placed as a date"). A `Date` cell is a date too,
+   placed at its ISO instant (`toISOString`); an invalid one, or one outside the
+   years 0001 to 9999, is not placed. Both doors ask one rule for this
+   (`walk.ts` · `dateTextOf`). A date-time with no offset is UTC, so a
+   histogram's edges, counts and the rows its press selects are the same in
+   every zone.
 5. **A bar counts; its order is the rows'.** One bar per category a kept row
    holds, in the order the rows first hold it, named by the band's own rule
    (`slotName`, `String(cell)`) with the cell beside it, so a click selects the
