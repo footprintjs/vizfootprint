@@ -311,14 +311,16 @@ function lookAt(look: LookAct['look'], views: ViewLookup): PlacementAnswer {
  * The panel's form shows the column, comparison and value a person last set, not the act's, so a press on its button
  * would picture another act; the highlight says where the act is made and the words say what it is. The place is the
  * panel holding a column option that makes exactly this record (`./conditionPlace.ts`), so a panel that does not
- * offer it is no place on the page.
+ * offer it is no place on the page. The host's selector is wrapped in `:is()`, so a selector list (`#a, #b`) asks
+ * the same of each of its members.
  */
 function onPanel(act: DispatchAction, panels: ConditionPanelLookup): PlacementAnswer | undefined {
   const made = madeOnPanel(act);
   const panel = made === undefined ? undefined : panels(made.viewId);
-  if (made === undefined || panel === undefined) return undefined;
+  // an empty selector names no panel (and an empty `:is()` would match nothing, or throw)
+  if (made === undefined || panel === undefined || panel.trim() === '') return undefined;
   const offers = made.ways.map((way) => `option[data-field=${cssString(made.field)}][data-type="${way.type}"][data-conditions~="${way.is}"]`).join(', ');
-  return placed({ target: { on: 'element', selector: `${panel}:has(${offers})`, name: `the condition panel for ${quote(made.field)}` }, gesture: 'point', words: made.words });
+  return placed({ target: { on: 'element', selector: `:is(${panel}):has(${offers})`, name: `the condition panel for ${quote(made.field)}` }, gesture: 'point', words: made.words });
 }
 
 /**

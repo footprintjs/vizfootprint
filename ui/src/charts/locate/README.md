@@ -236,7 +236,7 @@ The controls a tour or a pointer most often shows carry stable data hooks:
 | clear all selections | `[data-vzf="selection-clear-all"]` |
 | a linked phrase's seek | `[data-vzf-seek]` |
 | the condition panel (`ColumnFilter`), its column select, its button, its condition in force, its clear | `[data-vzf="column-filter"]`, `[data-vzf="column-filter-column"]`, `[data-vzf="column-filter-add"]`, `[data-vzf="column-filter-in-force"]`, `[data-vzf="column-filter-clear"]` |
-| a column the condition panel offers | `option[data-field="<field>"][data-type="<declared type>"][data-conditions~="<comparison>"]` inside its column select |
+| a column the condition panel offers | `option[data-field="<field>"][data-type="<declared type>"][data-conditions~="<comparison>"]` inside its column select, only while the panel can land a condition (not `readOnly`, with `onEmit`) |
 
 A host locates such a control with `getBoundingClientRect` and asks
 `seenAt` whether it can be seen.

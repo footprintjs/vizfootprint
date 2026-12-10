@@ -39,7 +39,7 @@ describe('what is offered', () => {
   });
 
   it('each column option names its field, its declared type and the comparisons it is offered: the place a pointer shows a condition at', () => {
-    render(<ColumnFilter columns={COLUMNS} />);
+    render(<ColumnFilter columns={COLUMNS} onEmit={() => undefined} />);
     const select = screen.getByRole('combobox', { name: 'column' });
     expect(select.getAttribute('data-vzf')).toBe('column-filter-column');
     const hooks = [...select.querySelectorAll('option')].map((o) => [o.dataset['field'], o.dataset['type'], o.dataset['conditions']]);
@@ -47,6 +47,15 @@ describe('what is offered', () => {
       COLUMNS.filter((c) => conditionsFor(c.type).length > 0).map((c) => [c.field, c.type, conditionsFor(c.type).join(' ')]),
     );
     expect(hooks[1]).toEqual(['day', 'date', 'at-least at-most more-than less-than between equal']);
+  });
+
+  it.each([
+    ['read-only', { onEmit: () => undefined, readOnly: true }],
+    ['with no onEmit', {}],
+  ] as const)('%s, it lands nothing, so no option carries the hooks a pointer finds a place by', (_name, props) => {
+    render(<ColumnFilter columns={COLUMNS} {...props} />);
+    const select = screen.getByRole('combobox', { name: 'column' });
+    expect([...select.querySelectorAll('option')].map((o) => [o.dataset['field'], o.dataset['type'], o.dataset['conditions']])).toEqual(COLUMNS.filter((c) => conditionsFor(c.type).length > 0).map(() => [undefined, undefined, undefined]));
   });
 
   it.each([

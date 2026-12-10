@@ -25,9 +25,9 @@
  * | range `[v, null]`, `[{ exclusive: v }, null]` | number (a finite number), date (a `YYYY-MM-DD` day that names a moment) | at least, more than |
  * | range `[null, v]`, `[null, { exclusive: v }]` | the same | at most, less than |
  * | range `[a, b]`, either end left out | the same, both ends one kind, low first (equal ends only when both are kept) | between (a date's `[d, { exclusive: next day }]` is also "on the UTC day") |
- * | select `value: v` | number, text (not empty), true/false | equal |
+ * | select `value: v` | number, text (not empty, no line break: a text box drops one), true/false | equal |
  * | select `values: [v]`, `exclude: true` | the same | not equal |
- * | select `values: [a, …]` | number, text (each with no comma and no space around it, not empty), each value once | one of |
+ * | select `values: [a, …]` | number, text (each with no comma, no line break and no space around it, not empty), each value once | one of |
  *
  * A number is a finite one that is not `-0` (the panel lands `-0` as `0`). Nothing
  * else is made on the panel: a date's equal lands a range, never a point, and a
@@ -88,14 +88,37 @@ function boundOf(value: unknown): Bound | undefined {
 }
 
 /** A recorded range end: its bound and whether it leaves its value out; `null` for an open end; `undefined` for one the panel cannot type. */
-function endOf(end: unknown): { readonly bound: Bound; readonly out: boolean } | null | undefined {
+function endOf(end: unknown): End | null | undefined {
   if (end === null) return null;
   const out = typeof end === 'object' && end !== null && 'exclusive' in end;
   const bound = boundOf(out ? (end as { readonly exclusive: unknown }).exclusive : end);
   return bound === undefined ? undefined : { bound, out };
 }
 
-const sayBound = (bound: Bound): string => (bound.type === 'date' ? quote(bound.value) : String(bound.value));
+/**
+ * A bound as the words say it: a number as written; a day quoted, then its moment (`00:00 UTC`) where the
+ * record's own words say it.
+ */
+const sayBound = (bound: Bound, moment = false): string => (bound.type === 'date' ? `${quote(bound.value)}${moment ? ` ${DAY_START}` : ''}` : String(bound.value));
+
+/** The moment a day alone is compared as, spelled as the record's words spell it. */
+const DAY_START = '00:00 UTC';
+
+type End = { readonly bound: Bound; readonly out: boolean };
+
+/**
+ * Whether the words say an end's moment: the record's own rule (`vizfootprint/data` · `saysItsMoment`, used by the
+ * core's `rangeWords` for the chip, the log and the panel's condition in force), for ends that are days alone, as
+ * every date bound the panel makes is. A day is compared as one moment, 00:00 UTC; where a bare day would read as the
+ * whole day (a kept high end, a low end that leaves its value out) the moment is said, and two kept ends that are one
+ * day are one moment. The pointer reads the session as types only, so the rule is written here, and a test holds the
+ * two equal over every pair of day ends.
+ */
+function saysMoment(end: End, other: End | null, at: 0 | 1): boolean {
+  if (end.bound.type !== 'date') return false;
+  if (at === 0 ? end.out : !end.out) return true;
+  return other !== null && !end.out && !other.out && other.bound.value === end.bound.value;
+}
 
 /** The UTC day after a day that names a moment, as the record writes a day (asked only of a day below another, so never of 9999-12-31). */
 const nextDay = (day: string): string => new Date(momentOf(day)! + 86_400_000).toISOString().slice(0, 10);
@@ -108,11 +131,11 @@ function rangeWays(range: readonly [unknown, unknown]): Ways | undefined {
   if (lo === undefined || hi === undefined) return undefined;
   if (lo !== null && hi === null) {
     const is = lo.out ? 'more-than' : 'at-least';
-    return { ways: [{ type: lo.bound.type, is }], words: `${comparisonWords(is, lo.bound.type)} ${sayBound(lo.bound)}, no upper end` };
+    return { ways: [{ type: lo.bound.type, is }], words: `${comparisonWords(is, lo.bound.type)} ${sayBound(lo.bound, saysMoment(lo, null, 0))}, no upper end` };
   }
   if (lo === null && hi !== null) {
     const is = hi.out ? 'less-than' : 'at-most';
-    return { ways: [{ type: hi.bound.type, is }], words: `${comparisonWords(is, hi.bound.type)} ${sayBound(hi.bound)}, no lower end` };
+    return { ways: [{ type: hi.bound.type, is }], words: `${comparisonWords(is, hi.bound.type)} ${sayBound(hi.bound, saysMoment(hi, null, 1))}, no lower end` };
   }
   if (lo === null || hi === null || lo.bound.type !== hi.bound.type) return undefined;
   // both ends one kind, low first: two numbers, or two days whose text order is their date order
@@ -122,18 +145,25 @@ function rangeWays(range: readonly [unknown, unknown]): Ways | undefined {
   if (type === 'date' && !lo.out && hi.out && nextDay(a as string) === b) {
     return { ways: [{ type, is: 'between' }, { type, is: 'equal' }], words: `${comparisonWords('equal', type)} ${sayBound(lo.bound)}` };
   }
+  if (type === 'date' && a === b) {
+    // two kept ends that are one day: one moment, said once, as the record says it
+    return { ways: [{ type, is: 'between' }], words: `${comparisonWords('between', type)} ${sayBound(lo.bound)} and ${sayBound(hi.bound)}: one moment, ${sayBound(lo.bound, true)}` };
+  }
   const leftOut = lo.out && hi.out ? ', leaving out both ends' : lo.out ? ', leaving out the low end' : hi.out ? ', leaving out the high end' : '';
-  return { ways: [{ type, is: 'between' }], words: `${comparisonWords('between', type)} ${sayBound(lo.bound)} and ${sayBound(hi.bound)}${leftOut}` };
+  return { ways: [{ type, is: 'between' }], words: `${comparisonWords('between', type)} ${sayBound(lo.bound, saysMoment(lo, hi, 0))} and ${sayBound(hi.bound, saysMoment(hi, lo, 1))}${leftOut}` };
 }
 
-/** One value for equal or not equal: any text but the empty one, a number, true/false. */
+/** A line feed or a carriage return: a text box drops them from what is typed or pasted, so no text holding one can be typed there. */
+const LINE_BREAK = /[\r\n]/;
+
+/** One value for equal or not equal: any text but the empty one or one with a line break, a number, true/false. */
 function oneValue(value: unknown): Typed | undefined {
   const typed = typedOf(value);
-  return typed?.kind === 'text' && typed.value === '' ? undefined : typed;
+  return typed?.kind === 'text' && (typed.value === '' || LINE_BREAK.test(typed.value)) ? undefined : typed;
 }
 
-/** An item of one of: typed between commas, so a text with no comma, no space around it and not empty. */
-const listItem = (typed: Typed): boolean => typed.kind !== 'text' || (typed.value !== '' && !typed.value.includes(',') && typed.value.trim() === typed.value);
+/** An item of one of: typed between commas, so a text with no comma, no line break, no space around it and not empty. */
+const listItem = (typed: Typed): boolean => typed.kind !== 'text' || (typed.value !== '' && !typed.value.includes(',') && !LINE_BREAK.test(typed.value) && typed.value.trim() === typed.value);
 
 function valuesWays(values: readonly unknown[], exclude: boolean): Ways | undefined {
   if (exclude) {

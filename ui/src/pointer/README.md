@@ -202,13 +202,24 @@ chart keeps every place it has: a closed range is still its drag, one value its
 press. The panel is highlighted (`point`), never pressed: its form shows the
 column, comparison and value a person last set there, not the act's, so a
 press on its button would picture another act. The words say the act, in the
-panel's own comparison words, and an open end is said as open:
+panel's own comparison words, and an open end is said as open. A date bound
+is one moment, 00:00 UTC of its day, and the words say that moment exactly
+where the record's own words say it (`vizfootprint/session` · `rangeWords`,
+which the chip, the commit log and the panel's condition in force use): on a
+kept high end, on a low end that leaves its value out, and once for two kept
+ends that are one day. "At least" and "before" a day, and a day's UTC day,
+mean what they say and add nothing. The pointer reads the session as types
+only, so the rule is written in `conditionPlace.ts`, and a generated test
+holds it equal to `rangeWords` over every pair of day ends:
 
 | the act | the words beside the arrow |
 |---|---|
 | `filter`, range `[null, { exclusive: 3 }]` on `score` | `a condition on "score": less than 3, no lower end` |
 | `filter`, range `[3, null]` | `… at least 3, no upper end` |
-| `filter`, range `[{ exclusive: '2026-01-05' }, null]` on a date | `… after "2026-01-05", no upper end` |
+| `filter`, range `[{ exclusive: '2026-01-05' }, null]` on a date | `… after "2026-01-05" 00:00 UTC, no upper end` |
+| `filter`, range `[null, '2026-05-31']` on a date | `… at most "2026-05-31" 00:00 UTC, no lower end` |
+| `filter`, range `['2026-01-05', '2026-02-01']` | `… between "2026-01-05" and "2026-02-01" 00:00 UTC` |
+| `filter`, range `['2026-01-05', '2026-01-05']` | `… between "2026-01-05" and "2026-01-05": one moment, "2026-01-05" 00:00 UTC` |
 | `filter`, range `[3, { exclusive: 7 }]` | `… between 3 and 7, leaving out the high end` |
 | `filter`, range `['2026-01-05', { exclusive: '2026-01-06' }]` | `… on the UTC day "2026-01-05"` |
 | `select`, `value: 'Formal'` | `… equal to "Formal"` |
@@ -220,16 +231,20 @@ core's rule (`vizfootprint/session` · `conditionEmission`; a generated test
 over every form, value kind and landing holds the two together): a bound that
 is a finite number or a `YYYY-MM-DD` day that names a moment, ends of one kind
 with the low first, one value that is a number, a text that is not empty or
-true/false, values of one of with no comma and no space around a text, each
+true/false, a text with no line break (a text box drops one, so it cannot be
+typed), values of one of with no comma and no space around a text, each
 value once. A date's equal is a day range, so a `select` of one date is not
 placed there, and a true/false column is offered no `one of`. Anything else
 keeps the answer it had. Which panel makes it is the panel's to say: each of
 its column options carries `data-field`, `data-type` and `data-conditions`
 (the comparisons that type is offered), and the placement is
-`<panel>:has(option[data-field="score"][data-type="number"][data-conditions~="less-than"])`,
-named `the condition panel for "score"` in every sentence. A panel that does
-not offer that column, or not with that comparison, matches nothing, and the
-play says so (`no-place`). `:has()` is read by every current browser.
+`:is(<panel>):has(option[data-field="score"][data-type="number"][data-conditions~="less-than"])`,
+named `the condition panel for "score"` in every sentence (`:is()` keeps a
+host's selector list, `#a, #b`, one panel to ask). A panel that does not
+offer that column, or not with that comparison, matches nothing, and so does
+one nobody can land on (`readOnly`, or no `onEmit`: it carries no such hooks);
+the play says so (`no-place`). A lookup that answers an empty selector names
+no panel. `:has()` is read by every current browser.
 Without `panels` (or with none for the view) every answer is as before.
 
 A range open at one end is never drawn as a drag on a chart, to the axis's

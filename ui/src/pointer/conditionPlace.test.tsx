@@ -21,7 +21,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { conditionEmission, conditionsFor, conditionWords, type ConditionOperator, type DispatchAction } from 'vizfootprint/session';
+import { conditionEmission, conditionsFor, conditionWords, rangeEndWords, rangeWords, type ConditionOperator, type DispatchAction } from 'vizfootprint/session';
 import type { ChartEmission } from 'vizfootprint/selection';
 import { locatePort } from '../contract/locate.js';
 import { ColumnFilter } from '../panels/ColumnFilter.js';
@@ -44,7 +44,7 @@ const panels = (): string => '#panel';
 const option = (type: string, is: string, field = 'score'): string => `option[data-field="${field}"][data-type="${type}"][data-conditions~="${is}"]`;
 const onPanel = (words: string, ...ways: readonly (readonly [string, string])[]): PlacementAnswer => ({
   placed: true,
-  placement: { target: { on: 'element', selector: `#panel:has(${ways.map(([type, is]) => option(type, is)).join(', ')})`, name: 'the condition panel for "score"' }, gesture: 'point', words: `a condition on "score": ${words}` },
+  placement: { target: { on: 'element', selector: `:is(#panel):has(${ways.map(([type, is]) => option(type, is)).join(', ')})`, name: 'the condition panel for "score"' }, gesture: 'point', words: `a condition on "score": ${words}` },
 });
 
 describe('the case table: each form of condition, by hand', () => {
@@ -53,15 +53,19 @@ describe('the case table: each form of condition, by hand', () => {
     ['more than a number', { verb: 'filter', range: [{ exclusive: 3 }, null] }, onPanel('more than 3, no upper end', ['number', 'more-than'])],
     ['at most a number', { verb: 'filter', range: [null, 3] }, onPanel('at most 3, no lower end', ['number', 'at-most'])],
     ['less than a number', { verb: 'filter', range: [null, { exclusive: 3 }] }, onPanel('less than 3, no lower end', ['number', 'less-than'])],
-    ['after a day', { verb: 'filter', range: [{ exclusive: '2026-01-05' }, null] }, onPanel('after "2026-01-05", no upper end', ['date', 'more-than'])],
+    ['after a day', { verb: 'filter', range: [{ exclusive: '2026-01-05' }, null] }, onPanel('after "2026-01-05" 00:00 UTC, no upper end', ['date', 'more-than'])],
     ['before a day', { verb: 'filter', range: [null, { exclusive: '2026-01-05' }] }, onPanel('before "2026-01-05", no lower end', ['date', 'less-than'])],
     ['at least a day', { verb: 'filter', range: ['2026-01-05', null] }, onPanel('at least "2026-01-05", no upper end', ['date', 'at-least'])],
+    // a kept high end and a low end that leaves its value out are one moment, said as the record's words say it
+    ['at most a day', { verb: 'filter', range: [null, '2026-05-31'] }, onPanel('at most "2026-05-31" 00:00 UTC, no lower end', ['date', 'at-most'])],
+    ['between two equal days, both kept', { verb: 'filter', range: ['2026-01-05', '2026-01-05'] }, onPanel('between "2026-01-05" and "2026-01-05": one moment, "2026-01-05" 00:00 UTC', ['date', 'between'])],
+    ['between a day left out and a day kept', { verb: 'filter', range: [{ exclusive: '2026-01-05' }, '2026-02-01'] }, onPanel('between "2026-01-05" 00:00 UTC and "2026-02-01" 00:00 UTC, leaving out the low end', ['date', 'between'])],
     ['between two numbers', { verb: 'filter', range: [3, 7] }, onPanel('between 3 and 7', ['number', 'between'])],
     ['between, leaving out the low end', { verb: 'filter', range: [{ exclusive: 3 }, 7] }, onPanel('between 3 and 7, leaving out the low end', ['number', 'between'])],
     ['between, leaving out the high end', { verb: 'filter', range: [3, { exclusive: 7 }] }, onPanel('between 3 and 7, leaving out the high end', ['number', 'between'])],
     ['between, leaving out both ends', { verb: 'filter', range: [{ exclusive: 3 }, { exclusive: 7 }] }, onPanel('between 3 and 7, leaving out both ends', ['number', 'between'])],
     ['between equal ends, both kept', { verb: 'filter', range: [3, 3] }, onPanel('between 3 and 3', ['number', 'between'])],
-    ['between two days', { verb: 'filter', range: ['2026-01-05', '2026-02-01'] }, onPanel('between "2026-01-05" and "2026-02-01"', ['date', 'between'])],
+    ['between two days', { verb: 'filter', range: ['2026-01-05', '2026-02-01'] }, onPanel('between "2026-01-05" and "2026-02-01" 00:00 UTC', ['date', 'between'])],
     ['a date\'s UTC day', { verb: 'filter', range: ['2026-01-05', { exclusive: '2026-01-06' }] }, onPanel('on the UTC day "2026-01-05"', ['date', 'between'], ['date', 'equal'])],
     ['the last day of a year', { verb: 'filter', range: ['2025-12-31', { exclusive: '2026-01-01' }] }, onPanel('on the UTC day "2025-12-31"', ['date', 'between'], ['date', 'equal'])],
     ['equal to a number', { verb: 'select', value: 3 }, onPanel('equal to 3', ['number', 'equal'])],
@@ -109,6 +113,10 @@ describe('the case table: each form of condition, by hand', () => {
       { verb: 'filter', range: [-0, null] }, // the panel lands -0 as 0
       { verb: 'filter', range: [true, null] },
       { verb: 'select', value: '' }, // an empty text is refused
+      { verb: 'select', value: 'a\nb' }, // a text box drops a line break, so it cannot be typed
+      { verb: 'select', value: 'a\rb' },
+      { verb: 'select', values: ['a\nb'], exclude: true },
+      { verb: 'select', values: ['a', 'b\r'] },
       { verb: 'select', value: { a: 1 } },
       { verb: 'select', values: [1, 2], exclude: true }, // not equal takes one value
       { verb: 'select', values: [true, false] }, // true/false is offered no one of
@@ -152,7 +160,7 @@ describe('the case table: each form of condition, by hand', () => {
 
   it('a field is written into the selector by the CSS string rule (a browser reads it; the DOM these tests run on cannot read an escape inside `:has()`)', () => {
     const answer = placementOf(act({ verb: 'select', value: 1, field: 'a "b"\\c' }), views, panels);
-    expect(answer).toMatchObject({ placed: true, placement: { target: { selector: '#panel:has(option[data-field="a \\"b\\"\\\\c"][data-type="number"][data-conditions~="equal"])' } } });
+    expect(answer).toMatchObject({ placed: true, placement: { target: { selector: ':is(#panel):has(option[data-field="a \\"b\\"\\\\c"][data-type="number"][data-conditions~="equal"])' } } });
   });
 
   it('the words name each comparison as the panel offers it, the core\'s words for every column type', () => {
@@ -192,6 +200,9 @@ function typedTexts(a: Record<string, unknown>): string[] {
   return [write(a['value'])];
 }
 
+/** What a text box holds when a text is typed or pasted into it: the text with every line feed and carriage return dropped. */
+const boxed = (text: string): string => text.replace(/[\r\n]/g, '');
+
 /** THE ORACLE: whether some setting of a panel with a column of this type lands exactly this record, by the core's rule. */
 function panelMakes(a: Record<string, unknown>, type: string): boolean {
   const want = conditionOf(a);
@@ -200,7 +211,8 @@ function panelMakes(a: Record<string, unknown>, type: string): boolean {
     for (const text of texts) {
       for (const to of is === 'between' ? texts : ['']) {
         for (const [leavesOutLow, leavesOutHigh] of is === 'between' ? [[false, false], [true, false], [false, true], [true, true]] : [[false, false]]) {
-          const answer = conditionEmission({ column: { field: FIELD, type }, is, text, to, leavesOutLow: leavesOutLow!, leavesOutHigh: leavesOutHigh! });
+          // a text box holds what was typed with its line breaks dropped (the HTML value sanitization of `<input type=text>`)
+          const answer = conditionEmission({ column: { field: FIELD, type }, is, text: boxed(text), to: boxed(to), leavesOutLow: leavesOutLow!, leavesOutHigh: leavesOutHigh! });
           if (answer.ok && isDeepStrictEqual(conditionOf(actOfEmission(answer.emission)), want)) return true;
         }
       }
@@ -211,8 +223,8 @@ function panelMakes(a: Record<string, unknown>, type: string): boolean {
 
 const BOUNDS: readonly unknown[] = [3, 7, 1e23, -0, Number.NaN, Number.POSITIVE_INFINITY, '2026-01-05', '2026-01-06', '2026-02-30', '0000-01-01', '9999-12-31', '2026-01-05T00:00:00Z', 'Formal', true];
 const ENDS: readonly unknown[] = [null, ...BOUNDS, ...BOUNDS.map((exclusive) => ({ exclusive }))];
-const ONE: readonly unknown[] = [3, -2.5, 0, -0, 1e23, Number.NaN, 'Formal', '', ' a ', 'a,b', '2026-01-05', true, false, null, { a: 1 }];
-const POOL: readonly unknown[] = [3, 7, 'Formal', 'Work', '', ' a', 'a,b', true, false, -0, null];
+const ONE: readonly unknown[] = [3, -2.5, 0, -0, 1e23, Number.NaN, 'Formal', '', ' a ', 'a,b', 'a\nb', 'a\r', '2026-01-05', true, false, null, { a: 1 }];
+const POOL: readonly unknown[] = [3, 7, 'Formal', 'Work', '', ' a', 'a,b', 'a\nb', true, false, -0, null];
 
 function generatedActs(): Record<string, unknown>[] {
   const acts: Record<string, unknown>[] = [];
@@ -300,6 +312,67 @@ describe('generated: every form, value and landing, against the core\'s rule and
         }
       }
       expect(landed, type).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe('the review round', () => {
+  it('a date bound says the moment exactly where the record\'s words say it (`rangeWords`), over every pair of day ends', () => {
+    const DAYS = ['2026-01-05', '2026-01-06', '2026-02-01'];
+    const ENDS_OF_DAYS: readonly unknown[] = [null, ...DAYS, ...DAYS.map((exclusive) => ({ exclusive }))];
+    let judged = 0;
+    for (const lo of ENDS_OF_DAYS) {
+      for (const hi of ENDS_OF_DAYS) {
+        const range = [lo, hi];
+        const answer = placementOf(act({ verb: 'filter', range }), views, panels);
+        if (!answer.placed) continue;
+        const words = answer.placement.words!;
+        const record = rangeWords(range, String)!;
+        for (const at of [0, 1] as const) {
+          const end = range[at];
+          if (end === null) continue;
+          const day = typeof end === 'object' ? (end as { exclusive: string }).exclusive : (end as string);
+          const recordSaysMoment = rangeEndWords(range, at, String)!.endsWith(`${day} 00:00 UTC`);
+          expect(words.includes(`"${day}" 00:00 UTC`), `${JSON.stringify(range)} end ${String(at)}: ${words} / ${record}`).toBe(recordSaysMoment);
+          judged++;
+        }
+        // no moment where the record says none
+        if (!record.includes('00:00 UTC')) expect(words, JSON.stringify(range)).not.toContain('00:00 UTC');
+      }
+    }
+    expect(judged).toBeGreaterThan(20);
+  });
+
+  it('a host selector list is one panel: `:is()` keeps `:has()` on every member', () => {
+    render(
+      <>
+        <div id="a"><ColumnFilter columns={[{ field: 'price', type: 'number' }]} onEmit={() => undefined} /></div>
+        <div id="b"><ColumnFilter columns={[{ field: 'kind', type: 'string' }]} onEmit={() => undefined} /></div>
+      </>,
+    );
+    const answer = placementOf(act({ verb: 'filter', range: [null, 3] }), views, () => '#a, #b');
+    const { selector } = (answer as { placement: { target: { selector: string } } }).placement.target;
+    // neither panel offers `score`: no element matches, so nothing is highlighted
+    expect(document.querySelector(selector)).toBeNull();
+  });
+
+  it('a panel nobody can land on (read-only, or no `onEmit`) carries no place: the pointer finds nothing there', () => {
+    render(
+      <>
+        <div id="read-only"><ColumnFilter columns={[{ field: 'score', type: 'number' }]} onEmit={() => undefined} readOnly /></div>
+        <div id="no-land"><ColumnFilter columns={[{ field: 'score', type: 'number' }]} /></div>
+        <div id="live"><ColumnFilter columns={[{ field: 'score', type: 'number' }]} onEmit={() => undefined} /></div>
+      </>,
+    );
+    const at = (panel: string) => (placementOf(act({ verb: 'filter', range: [null, 3] }), views, () => panel) as { placement: { target: { selector: string } } }).placement.target.selector;
+    expect(document.querySelector(at('#read-only'))).toBeNull();
+    expect(document.querySelector(at('#no-land'))).toBeNull();
+    expect(document.querySelector(at('#live'))).toBe(document.getElementById('live'));
+  });
+
+  it('a lookup that answers an empty selector names no panel: the answer is the one without it', () => {
+    for (const empty of ['', '  ']) {
+      expect(placementOf(act({ verb: 'filter', range: [null, 3] }), views, () => empty)).toEqual(placementOf(act({ verb: 'filter', range: [null, 3] }), views));
     }
   });
 });
