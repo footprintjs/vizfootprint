@@ -96,6 +96,8 @@ describe('isolate — the cases named', () => {
     ['a right-to-left mark', 'x‏', `${FSI}x‏${PDI}`],
     ['an Arabic letter outside the main block (presentation form)', 'ﻻ', `${FSI}ﻻ${PDI}`],
     ['a supplementary right-to-left letter (Adlam)', '\u{1E900}', `${FSI}\u{1E900}${PDI}`],
+    ['the last Arabic presentation form (U+FEFC)', '\uFEFC', `${FSI}\uFEFC${PDI}`],
+    ['a byte order mark (U+FEFF), as a CSV header may begin: not a turn', '\uFEFFregion', '\uFEFFregion'],
   ])('%s', (_name, words, isolated) => {
     expect(isolate(words)).toBe(isolated);
   });

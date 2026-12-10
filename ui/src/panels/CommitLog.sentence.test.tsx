@@ -121,8 +121,9 @@ describe('the commit log and the history reader say every commit the same way', 
     const { container } = render(<CommitLog commits={view.getState().commits} families={false} />);
     const chips = [...container.querySelectorAll('.vzf-chip-body')].map((chip) => chip.textContent!.trim());
     const acts = deliveredActs(history);
-    // the chip: as given, all 100 characters, and the quote, line break and direction mark themselves
-    expect(chips).toEqual([`${long} = v`, `category = ${odd}`]);
+    // the chip: as given, all 100 characters, and the quote, line break and direction mark themselves; a value
+    // holding a direction control is set apart in an isolate, so its override ends with the value
+    expect(chips).toEqual([`${long} = v`, `category = ⁨${odd}⁩`]);
     // the sentence: cut at 60 characters with the count said, and every outside character escaped
     expect(acts.map((act) => actSentence(act as never))).toEqual([
       `user: ${'f'.repeat(60)} (the first 60 of 100 characters) = v`,

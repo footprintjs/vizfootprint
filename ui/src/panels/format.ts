@@ -4,7 +4,7 @@
  * so the commit log, the selection chips and the history reader's sentence can
  * never say one commit two ways.
  */
-import { commitValueWords, commitWords as libraryCommitWords, formatPValue, isSelfDescribingKind } from 'vizfootprint/session';
+import { commitValueWords, commitWords as libraryCommitWords, formatPValue, isSelfDescribingKind, type WordsOptions } from 'vizfootprint/session';
 import type { CommitView } from '../adapter/types.js';
 
 /**
@@ -33,7 +33,12 @@ export function formatCommitValue(c: Pick<CommitView, 'kind' | 'value' | 'fields
   return commitValueWords(c);
 }
 
-/** The words of one commit as its chip in the commit log reads them — the same words the history reader's sentence says. */
-export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields'>): string {
-  return libraryCommitWords(c);
+/**
+ * The words of one commit as its chip in the commit log reads them — the same
+ * words the history reader's sentence says. With the host's `labels` (the
+ * library's one shape, `WordsOptions`), a commit made on a labelled view names
+ * it after its words: `price = at least 150 on "Sales by month"`.
+ */
+export function commitWords(c: Pick<CommitView, 'viewId' | 'kind' | 'field' | 'value' | 'fields'>, labels?: WordsOptions['labels']): string {
+  return labels === undefined ? libraryCommitWords(c) : libraryCommitWords(c, undefined, { labels });
 }

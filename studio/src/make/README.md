@@ -71,7 +71,9 @@ Four things about that offer, and none of them are this package's ideas:
   what the table counted (`fitColumns`: `nonMissing`, `cardinality` and `rows`,
   read once per pasted text by `describeTable`) beside the person's
   declarations, so an empty, sparse or one-value column is ranked and refused
-  for what it holds. This package contributes the two facts only the wizard
+  for what it holds, and text whose values are nearly all different (a name
+  per row) is never proposed as a made bar's `category`: that bar counts rows,
+  so every bar would count one. This package contributes the two facts only the wizard
   knows: which kinds it can DRAW (`MAKE_PROPOSAL_KINDS` —
   a made bar binds `category` and counts rows, where the library's binds `x` and
   `y`, so a proposal it cannot draw is never asked for) and how many offers are

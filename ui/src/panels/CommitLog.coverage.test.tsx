@@ -22,6 +22,19 @@ describe('CommitLog edges', () => {
   });
 });
 
+describe('CommitLog — the host\'s labels name the view a commit was made on', () => {
+  const commit = { id: 'c1', parent: null, viewId: 'bar', kind: 'interval' as const, field: 'price', value: [150, null], label: 'price', actor: 'user' as const, onBranch: true, isCursor: false, isHead: false };
+
+  it('a chip names a labelled view after its words; without labels it reads as before', () => {
+    const body = (container: HTMLElement): string | null | undefined => container.querySelector('.vzf-chip-body')?.textContent;
+    const labelled = render(<CommitLog commits={[commit]} labels={{ bar: 'Sales by month' }} />);
+    expect(body(labelled.container)).toBe('price = at least 150 on "Sales by month"');
+    cleanup();
+    const plain = render(<CommitLog commits={[commit]} />);
+    expect(body(plain.container)).toBe('price = at least 150');
+  });
+});
+
 describe('CommitLog — the two analysis lanes read the ACT, never the record in the value slot', () => {
   const base = {
     parent: null,
