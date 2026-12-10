@@ -48,11 +48,27 @@
  *
  * ## What the default reads, exactly
  *
- * The facet's `type`, `scale`, `role` and `field` (the name rule), and the
- * three counts `cardinality`, `nonMissing` and `rows`. It never reads
- * `better`, `origin`, `group`, `label` or `unit`: those are declared for a
- * host's own ranking (`policyRecommender(myRules)`, or a `Recommender` of its
- * own), and a fact the default did not read is never named in its reasons.
+ * The facet's `type`, `scale`, `role` and `field` (the name rule), the three
+ * counts `cardinality`, `nonMissing` and `rows`, and two of the three facts a
+ * person may declare about a column's meaning:
+ *
+ *   - `origin` MOVES a column on one chart only, the scatter: a declared
+ *     prediction is offered first for x and a declared measurement first for
+ *     y — the observed-against-predicted plot (observed on y, predicted on x,
+ *     as Piñeiro et al. 2008 argue and scikit-learn's `PredictionErrorDisplay`
+ *     draws it). Anywhere else provenance says nothing about which channel
+ *     reads a column better, so it moves nothing there.
+ *   - `better` NEVER moves a column. A direction says which way a reader
+ *     should read the values, not which channel shows them better (CompassQL
+ *     and Draco rank a channel by what it shows, never by what the value
+ *     means). It is SAID: every reason for a column that declares it ends with
+ *     {@link READING_SENTENCES}, which says it did not move the column.
+ *   - `group` is never read. It names the family a column belongs to (an
+ *     "error" column, a "score" column), not a column whose values repeat, so
+ *     reading it as a category would claim what nobody declared.
+ *
+ * `label` and `unit` are not read either. A host's own ranking reads any of
+ * them (`policyRecommender(myRules)`, or a `Recommender` of its own).
  */
 import { nameRecord } from '../data/rowRecord.js';
 import type { ColumnFacet } from '../data/types.js';
@@ -111,6 +127,9 @@ export const CHANNEL_NAMES: Readonly<Record<string, ReadonlySet<string>>> = Obje
   region: new Set(['region', 'state', 'country', 'jurisdiction', 'area']),
 }));
 
+/** The chart kinds a scatter goes by: `point` is its VL/Mosaic name (`./requirements.ts`). */
+const SCATTER_KINDS: ReadonlySet<string> = new Set(['scatter', 'point']);
+
 /** A column with a value in fewer than this share of the rows is SPARSE, and is offered after every column that covers the rows. */
 export const SPARSE_SHARE = 0.5;
 
@@ -120,16 +139,47 @@ export const DISTINCT_SHARE = 0.9;
 /** …once at least this many cells hold a value: a few cells prove nothing about whether values repeat. */
 export const DISTINCT_AT_LEAST = 10;
 
+/**
+ * True when a text column's values are nearly all different: at least
+ * {@link DISTINCT_AT_LEAST} cells hold a value and at least
+ * {@link DISTINCT_SHARE} of them are distinct — a row name, an id written as
+ * text, a note per row. Both counts are needed; a count nobody gave says
+ * nothing. The ranking and the chart proposer read this one test.
+ */
+export function nearlyAllDifferent(facet: Pick<ColumnFacet, 'type' | 'scale' | 'cardinality' | 'nonMissing'>): boolean {
+  return (
+    facet.type === 'string' &&
+    facet.scale === 'discrete' &&
+    facet.cardinality !== undefined &&
+    facet.nonMissing !== undefined &&
+    facet.nonMissing >= DISTINCT_AT_LEAST &&
+    facet.cardinality >= DISTINCT_SHARE * facet.nonMissing
+  );
+}
+
+/**
+ * True when a channel GROUPS rows by value: its requirement in force is
+ * `discrete` and it is a hue, a shape, a panel, a category or a bar's group —
+ * a mark or a panel per distinct value, told apart by colour or place. A
+ * column whose values are nearly all different gives every row its own group
+ * there, which groups nothing. An axis is not one of these: a bar's x beside
+ * its y is one bar per named row, a labelled list a reader can still compare.
+ */
+export function groupsRows(channel: string, context?: RankContext): boolean {
+  return context?.requirement?.scale === 'discrete' && (CHANNEL_CLASSES.category.has(channel) || channel === 'group');
+}
+
 /** The sentence for a column no rule named — the default branch, and it says so out loud. */
 export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" for {channel} — it is offered among the columns no rule names, in the order the table lists them';
 
 /**
- * THE POLICY THIS LIBRARY SHIPS — nine rules, in the order they speak.
+ * THE POLICY THIS LIBRARY SHIPS — twelve rules, in the order they speak.
  *
- * Eight are facts about facets and `named-for-the-channel` is a fact about
- * spelling; where that one sits is argued at {@link CHANNEL_NAMES}. Three
- * `end` demotions first (one value, nearly all different text, a declared
- * note), then the preferences, then the identifier's demotion: a rule that PREFERS a column beats
+ * Eleven are facts about facets and `named-for-the-channel` is a fact about
+ * spelling; where that one sits is argued at {@link CHANNEL_NAMES}. Four
+ * `end` demotions first (one value, a row name on a channel that groups rows,
+ * nearly all different text, a declared note), then the preferences, then the
+ * identifier's demotion: a rule that PREFERS a column beats
  * the identifier rule that would have demoted it, which is what makes
  * "`jurisdiction` is what a map's region is" survive "an identifier is a list
  * rather than a chart".
@@ -181,6 +231,29 @@ export const DEFAULT_RANKING_REASON = 'no rule in this policy names "{column}" f
  * per node is exactly what those charts draw — so a unique `state` keeps its
  * place on a map. With no requirement handed in, the rule does not speak.
  *
+ * WHY a row name has a rule of its own where a channel GROUPS rows
+ * (`a-row-name-groups-nothing`, {@link groupsRows}): a hue, a shape, a panel
+ * or a bar's group gives each distinct value its own colour or place, so a
+ * column of nearly all different text there gives nearly every row its own —
+ * one colour per row is a label, not a series. It is the same column and the
+ * same band as `nearly-all-different-last`, and it speaks first only to say
+ * the stronger thing: the chart proposer never proposes it there
+ * (`./propose.ts`), the way CompassQL does not enumerate a nominal field past
+ * its cardinality caps for colour, facet and shape. On an axis beside a
+ * quantity (a bar's x and y) one bar per named row is still a chart — the
+ * labelled list a ranked bar is — so there it keeps `nearly-all-different-last`.
+ * The ranking never removes it: membership is the validator's, and a person
+ * may still bind it.
+ *
+ * WHY the two origin rules (`a-prediction-on-x`, `a-measurement-on-y`) speak
+ * on a scatter only, just after the date rule: a scatter of a declared
+ * prediction against a declared measurement is the observed-against-predicted
+ * plot, and its convention puts the prediction on x and the observation on y
+ * (Piñeiro et al. 2008; scikit-learn's `PredictionErrorDisplay`). They speak
+ * before the measure rule so a measured measure is offered for y ahead of a
+ * predicted one. On any other chart provenance says nothing about which
+ * channel reads a column better, so no rule reads it there.
+ *
  * WHY `an-order-on-an-axis` skips a declared dimension: a number a person
  * declared a dimension is a label written as a number (a cluster id, a tier, a
  * 0/1 flag), and "it carries an order of its own" would be false of it. The
@@ -200,15 +273,14 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
     because: 'every row of "{column}" that holds a value holds the same one, so a chart of it shows no difference — it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
   },
   {
+    id: 'a-row-name-groups-nothing',
+    when: (facet, channel, context) => groupsRows(channel, context) && nearlyAllDifferent(facet),
+    place: 'end',
+    because: '"{column}" holds {cardinality} different values in {nonMissing} cells, so nearly every row would be a {channel} of its own and the {channel} would group nothing — no chart is proposed with it on {channel}; a label or a tooltip may carry it, and here it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
+  },
+  {
     id: 'nearly-all-different-last',
-    when: (facet, _channel, context) =>
-      context?.requirement?.scale === 'discrete' &&
-      facet.type === 'string' &&
-      facet.scale === 'discrete' &&
-      facet.cardinality !== undefined &&
-      facet.nonMissing !== undefined &&
-      facet.nonMissing >= DISTINCT_AT_LEAST &&
-      facet.cardinality >= DISTINCT_SHARE * facet.nonMissing,
+    when: (facet, _channel, context) => context?.requirement?.scale === 'discrete' && nearlyAllDifferent(facet),
     place: 'end',
     because: '"{column}" holds {cardinality} different values in {nonMissing} cells, so nearly every value is different — as a category it is a label or a note rather than a group, and it is offered at the end, after the columns a rule prefers, the columns no rule names and the columns a rule offers last',
   },
@@ -224,6 +296,20 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
     when: (facet) => facet.type === 'date',
     place: 'first',
     because: '"{column}" is a date and {channel} is an ordered axis — time is the thing an axis reads best',
+  },
+  {
+    id: 'a-prediction-on-x',
+    channels: ['x'],
+    when: (facet, _channel, context) => SCATTER_KINDS.has(context?.chartKind ?? '') && facet.origin === 'predicted',
+    place: 'first',
+    because: '"{column}" is declared {origin}, and a scatter puts what was predicted on x so what was measured is read against it on y — the observed-against-predicted plot',
+  },
+  {
+    id: 'a-measurement-on-y',
+    channels: ['y'],
+    when: (facet, _channel, context) => SCATTER_KINDS.has(context?.chartKind ?? '') && facet.origin === 'measured',
+    place: 'first',
+    because: '"{column}" is declared {origin}, and a scatter puts what was measured on y, read against what was predicted on x — the observed-against-predicted plot',
   },
   {
     id: 'measure-on-a-magnitude',
@@ -260,6 +346,14 @@ export const RANKING_POLICY: readonly RankingRule[] = Object.freeze([
     because: '"{column}" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared',
   },
 ]);
+
+/**
+ * The words a declared direction is said in, on every reason for its column.
+ * `{better}` `{column}`. It moves nothing, and it says so.
+ */
+export const READING_SENTENCES = Object.freeze({
+  better: '{better} values of "{column}" are better, as declared — that says which way to read the chart, and it did not move the column',
+});
 
 /** Where a column was placed for a channel, and by whom. */
 export interface Placement {
@@ -353,6 +447,11 @@ export function coverageOf(facet: ColumnFacet): Coverage {
   return { after: false };
 }
 
+/** The reading clause for a column that declares which way is better, or undefined when it declares none. */
+function readingOf(facet: ColumnFacet): string | undefined {
+  return facet.better === undefined ? undefined : fill(READING_SENTENCES.better, { better: facet.better, column: facet.field });
+}
+
 /**
  * The `Recommender` the plane ships: it orders the columns that fit a channel
  * by {@link RANKING_POLICY} (or by a policy handed in), and stamps each `Fit`
@@ -366,8 +465,9 @@ export function coverageOf(facet: ColumnFacet): Coverage {
  *
  * The order is coverage first ({@link coverageOf}: a column that covers the
  * rows, or whose count was not given, ahead of a sparse or empty one), then the
- * rule's rank. The reason is the rule's sentence, and — for a column coverage
- * sent behind — the coverage clause, joined by "; ". Columns placed equally keep the order they arrived in — the
+ * rule's rank. The reason is the rule's sentence, then — for a column coverage
+ * sent behind — the coverage clause, then — for a column that declares which
+ * way is better — {@link READING_SENTENCES}, joined by "; ". Columns placed equally keep the order they arrived in — the
  * table's own — because a sort that reshuffles what it has nothing to say about
  * is a preference nobody declared.
  */
@@ -380,10 +480,10 @@ export function policyRecommender(rules: readonly RankingRule[] = RANKING_POLICY
           // A fit whose column the caller never described is a column no rule can
           // name: it is placed as an untyped facet, which is the default band.
           const facet = byField.get(fit.field) ?? { field: fit.field, type: 'unknown' as const };
-          return { fit, placed: placeIn(facet, channel, rules, context), coverage: coverageOf(facet) };
+          return { fit, facet, placed: placeIn(facet, channel, rules, context), coverage: coverageOf(facet) };
         })
         .sort((a, b) => Number(a.coverage.after) - Number(b.coverage.after) || a.placed.rank - b.placed.rank)
-        .map(({ fit, placed, coverage }) => ({ ...fit, reason: coverage.clause === undefined ? placed.reason : `${placed.reason}; ${coverage.clause}` }));
+        .map(({ fit, placed, coverage, facet }) => ({ ...fit, reason: [placed.reason, coverage.clause, readingOf(facet)].filter((part) => part !== undefined).join('; ') }));
     },
   };
 }

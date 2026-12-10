@@ -39,6 +39,16 @@
  *     the ranking's, and each such column is named in
  *     {@link ChartProposals.notEnumerated} with the reason. A column whose
  *     count nobody gave is not assumed empty: it is proposed.
+ *   - **a row name never groups**: text whose values are nearly all different
+ *     (`./recommend.ts` · `nearlyAllDifferent`, on the counts the host gave) is
+ *     never proposed on a channel that groups rows by value — a hue, a shape, a
+ *     panel, a category, a bar's group (`groupsRows`) — nor on any channel of a
+ *     kind whose every channel takes a discrete column, which counts rows per
+ *     value (the studio's `bar` over `category`): nearly every row would be a
+ *     group of its own. On an axis beside a quantity (a bar's x with its y) it
+ *     is still proposed, last: one bar per named row is a labelled list a
+ *     reader can compare. Each such column and channel is named in
+ *     `notEnumerated`.
  *   - **a picture that shows nothing is not proposed**: a binding whose every
  *     column holds one value in two cells or more (the host's `cardinality`
  *     and `nonMissing`, read as `one-value-last` reads them). Each such
@@ -58,7 +68,8 @@
 import { nameRecord } from '../data/rowRecord.js';
 import type { AbsenceDecl } from '../def/types.js';
 import { CHART_KIND_FOR_READING, graphReadingFor, type GraphFact, type GraphReading, type GraphReadingKind } from './graphReading.js';
-import { policyRecommender } from './recommend.js';
+import { scaleOfType } from './facets.js';
+import { groupsRows, nearlyAllDifferent, policyRecommender } from './recommend.js';
 import { KINDS_NOT_PROPOSED, channelsOf, chartKindsOf, requirementFor } from './requirements.js';
 import { fill, listOf } from './sentences.js';
 import type { Bindings, ChannelRequirements, EncodingPorts, EncodingRules, Fit } from './types.js';
@@ -90,6 +101,7 @@ export const OFFER_SENTENCES = Object.freeze({
   limited: '{n} proposals were found and the first {limit} came back — ask for a larger limit to see the rest',
   empty: '"{column}" has no value in any row, so no chart was proposed with it — every chart of it would be empty',
   note: '"{column}" is a declared note, so no chart was proposed with it — a note is free text a chart does not read',
+  rowName: 'no {chart} was proposed with "{column}" on {channel}: it holds {cardinality} different values in {nonMissing} cells, so nearly every row would be a group of its own and the {channel} would group nothing — a label or a tooltip may carry it',
   oneValue: 'no {chart} was proposed of only {columns}: every column it would bind holds one value in every row that has one, so the picture would show no difference',
 });
 
@@ -287,6 +299,19 @@ function holdsOneValue(column: FitColumn): boolean {
   return column.cardinality === 1 && (column.nonMissing ?? 0) >= 2;
 }
 
+/** The columns whose text values are nearly all different, by name — `nearlyAllDifferent` read over the host's own declarations and counts. */
+function rowNamesOf(columns: readonly FitColumn[]): Map<string, FitColumn> {
+  return new Map(
+    columns
+      .filter((column) => {
+        const type = column.type ?? 'unknown';
+        const scale = column.scale ?? scaleOfType(type);
+        return nearlyAllDifferent({ type, ...(scale === undefined ? {} : { scale }), ...(column.cardinality === undefined ? {} : { cardinality: column.cardinality }), ...(column.nonMissing === undefined ? {} : { nonMissing: column.nonMissing }) });
+      })
+      .map((column) => [column.name, column] as const),
+  );
+}
+
 /** Every proposal of ONE chart kind, best first, capped — and each of them verified by `whatFits`. */
 function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: EncodingPorts, limit: number, notEnumerated: string[], unoffered: ReadonlySet<string>): ChartProposal[] {
   const { chartKind, channels } = kind;
@@ -300,13 +325,24 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
     ports,
   };
   const oneValue = new Set(input.columns.filter(holdsOneValue).map((column) => column.name));
+  // a kind whose every channel takes a discrete column draws a mark per VALUE, so it counts rows per value
+  const countsRows = channels.every((channel) => requirementFor(chartKind, channel, overrides)?.scale === 'discrete');
   // The OPEN pass: every column judged alone on every channel, ranked. It is
   // where the candidates and their reasons come from — and where a channel
   // nothing fits ends the kind.
   const open = whatFits(asked);
   const candidates = nameRecord<readonly Fit[]>();
   for (const channel of channels) {
-    const fitting = open[channel]!.filter((fit) => fit.ok && !unoffered.has(fit.field));
+    const requirement = requirementFor(chartKind, channel, overrides);
+    const groups = countsRows || groupsRows(channel, { chartKind, ...(requirement === undefined ? {} : { requirement }) });
+    const rowNames = groups ? rowNamesOf(input.columns) : new Map<string, FitColumn>();
+    for (const fit of open[channel]!) {
+      const column = rowNames.get(fit.field);
+      if (fit.ok && column !== undefined && !unoffered.has(fit.field)) {
+        notEnumerated.push(fill(OFFER_SENTENCES.rowName, { chart: chartKind, column: column.name, channel, cardinality: String(column.cardinality), nonMissing: String(column.nonMissing) }));
+      }
+    }
+    const fitting = open[channel]!.filter((fit) => fit.ok && !unoffered.has(fit.field) && !rowNames.has(fit.field));
     if (fitting.length > PROPOSAL_CANDIDATES) {
       notEnumerated.push(fill(OFFER_SENTENCES.channelCapped, { channel, chart: chartKind, n: String(fitting.length), cap: String(PROPOSAL_CANDIDATES) }));
     }
