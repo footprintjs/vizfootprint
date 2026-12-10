@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.0 — 2026-12-10
+
+5.0.0 has the same runtime as 4.21.0. The major version corrects the compatibility classification of the clear-all change shipped in 4.21.0.
+
+- Breaking: clear-all adds a public recipe and a form of the select action. If your host has an exhaustive switch on `PlanRecipe.apply`, add a `'clear-selections'` case and use `recipe.viewIds` to clear the named views. In a `DispatchAction` handler for `verb: 'select'`, check for the `clear` field before reading selection values. It holds either `'all'` or a list of view IDs.
+- If your dashboard declares a view named `selections:clear`, rename it and update every reference to that view, including dashboard links and host dispatches. The session reserves that ID for clear-all actions.
+- Clearing several selections now records one commit. Stepping back across it restores all of those selections together. Older histories with one clear commit per view still replay with their original intermediate steps.
+
 ## 4.21.0 — 2026-12-10
 
 - The commit log and the column filter name the view an act was made on. `CommitLog` and `ColumnFilter` (`vizfootprint-ui`) take `labels` (view id → the name a person knows it by, the shape `actSentence` already takes): a chip and the filter's "in force" line read `price = at least 150 on "Sales by month"`. Without `labels` they read as before.
