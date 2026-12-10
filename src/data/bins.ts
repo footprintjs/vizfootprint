@@ -35,10 +35,15 @@
  *     column mixing offsets, a UTC instant written without milliseconds and a
  *     maximum on a UTC midnight are selected as they are counted (pinned in
  *     `bins.test.ts`). A bin reads a cell by the same rule a range reads an
- *     end (`./rangeEnd.ts` · `momentOf`): a date-time with no zone is UTC in
- *     every zone, and text only a lenient parser reads (`Jan 5 2020`,
- *     `2024-02-30`) is in no bin, as no range selects it. A histogram's bar
- *     and a heatmap cell's binned side both land it;
+ *     end, and COMPARES it as a range does, exactly (`./rangeEnd.ts` ·
+ *     `instantOfValue`, digits below a millisecond and all): a date-time with
+ *     no zone is UTC in every zone, text only a lenient parser reads
+ *     (`Jan 5 2020`, `2024-02-30`) is in no bin, as no range selects it, and
+ *     the closed last edge is the maximum written exactly
+ *     (`2020-01-02T00:00:00.000500Z`), so the last bar's range keeps every
+ *     row it counts. The inner edges are whole milliseconds, spaced from the
+ *     millisecond the minimum and maximum fall in. A histogram's bar and a
+ *     heatmap cell's binned side both land it;
  *   - unusable values (NaN, non-finite numbers, text that names no moment)
  *     are SKIPPED, never guessed; mixing numbers and dates in one call is an
  *     error (bin one column at a time);
@@ -49,7 +54,8 @@
  *
  * Pure functions, no state; types only from `./types.ts`.
  */
-import { momentOf } from './rangeEnd.js';
+import { compareInstants, type Instant } from '../derive/dates.js';
+import { instantOfValue } from './rangeEnd.js';
 import type { ExclusiveEnd } from './types.js';
 
 /**
@@ -68,19 +74,39 @@ import type { ExclusiveEnd } from './types.js';
  * boolean, an object, `null`) falls in none too.
  */
 export function binLocator(bins: Bins): (value: unknown) => number | null {
+  if (bins.bins.length === 0) return () => null;
+  // dates compare as a range compares its ends, exactly (`compareInstants`, digits below a millisecond and all), so
+  // the rows a bin counts are the rows its range keeps (`binRange`) — a floored millisecond would count a maximum
+  // written `…00.000500Z` into the last bin while the range, whose high end is that maximum, leaves out the ones above
+  return bins.domain === 'number' ? locate(bins, numberAt, (a, b) => a - b) : locate(bins, instantAt, compareInstants);
+}
+
+/** A value's position in the number domain, or null when it does not belong. */
+const numberAt = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/** A value's instant in the date domain (the one rule a range reads an end by), or null when it does not belong. */
+const instantAt = (value: unknown): Instant | null => (typeof value === 'string' ? instantOfValue(value) : null);
+
+/** {@link binLocator} over one domain's positions and its order. */
+function locate<P>(bins: Bins, at: (value: unknown) => P | null, order: (a: P, b: P) => number): (value: unknown) => number | null {
   const n = bins.bins.length;
-  if (n === 0) return () => null;
-  const edges = bins.bins.map((b) => posOfEdge(bins.domain, b.x0));
-  const hi = posOfEdge(bins.domain, bins.bins[n - 1]!.x1);
+  const edge = (value: number | string): P => {
+    const p = at(value);
+    /* v8 ignore next 2 -- equalWidthBins writes only edges that read back: finite numbers (`edgeOf` weighs from both ends when the span overflows) and ISO text of moments between its own min and max. Only a hand-built Bins with an unusable edge reaches the throw */
+    if (p === null) throw new TypeError(`bins: unusable ${bins.domain} edge ${String(value)}`);
+    return p;
+  };
+  const edges = bins.bins.map((b) => edge(b.x0));
+  const hi = edge(bins.bins[n - 1]!.x1);
   return (value) => {
-    const p = typeof value === 'number' || typeof value === 'string' ? posOf(bins.domain, value) : null;
-    if (p === null || p < edges[0]! || p > hi) return null;
+    const p = at(value);
+    if (p === null || order(p, edges[0]!) < 0 || order(p, hi) > 0) return null;
     // the last lower edge at or below p (binary search over ascending edges): [x0, x1), and the last bin also holds hi
     let lo = 0;
     let top = n - 1;
     while (lo < top) {
       const mid = (lo + top + 1) >> 1;
-      if (edges[mid]! <= p) lo = mid;
+      if (order(edges[mid]!, p) <= 0) lo = mid;
       else top = mid - 1;
     }
     return lo;
@@ -154,32 +180,50 @@ function epochToEdge(epoch: number): string {
 
 interface UsableValues {
   readonly domain: 'number' | 'date';
-  /** The usable values, as their numeric position (dates as epochs). */
+  /** The usable values, as their numeric position (dates as epochs, the millisecond each falls in). */
   readonly positions: readonly number[];
+  /** The latest date, exactly (digits below a millisecond kept): the closed last edge, so the range of the last bin keeps it. */
+  readonly latest?: Instant;
 }
 
 /** Split raw values into usable numeric positions; junk skipped; mixing throws. */
 function usable(values: readonly (number | string)[]): UsableValues {
   const nums: number[] = [];
   const epochs: number[] = [];
+  let latest: Instant | undefined;
   for (const v of values) {
     if (typeof v === 'number') {
       if (Number.isFinite(v)) nums.push(v);
       continue;
     }
-    const epoch = momentOf(v);
-    if (epoch !== null) epochs.push(epoch);
+    const at = instantOfValue(v);
+    if (at === null) continue;
+    epochs.push(at.ms);
+    if (latest === undefined || compareInstants(at, latest) > 0) latest = at;
   }
   if (nums.length > 0 && epochs.length > 0) {
     throw new TypeError('equalWidthBins: mixed numeric and date values — bin one column at a time');
   }
-  if (epochs.length > 0) return { domain: 'date', positions: epochs };
+  if (latest !== undefined) return { domain: 'date', positions: epochs, latest };
   return { domain: 'number', positions: nums };
 }
 
 /** A position back to a bin edge in the domain's own vocabulary. */
 function toEdge(domain: 'number' | 'date', position: number): number | string {
   return domain === 'date' ? epochToEdge(position) : position;
+}
+
+/**
+ * The closed last edge: the maximum itself. A date is written exactly — its
+ * digits below a millisecond kept (`2020-01-02T00:00:00.000500Z`) — so the
+ * range the last bin selects (`binRange`, high end kept) keeps the maximum's
+ * row, as the bin counts it; a whole millisecond is written as before.
+ */
+function topEdge(usable: UsableValues, hi: number): number | string {
+  const at = usable.latest;
+  if (at === undefined) return hi;
+  if (at.us === 0) return epochToEdge(at.ms);
+  return `${new Date(at.ms).toISOString().slice(0, -1)}${String(at.us).padStart(3, '0')}Z`;
 }
 
 /**
@@ -205,7 +249,8 @@ function edgeOf(lo: number, hi: number, n: number): (i: number) => number {
  */
 export function equalWidthBins(values: readonly (number | string)[], options: EqualWidthBinsOptions = {}): Bins {
   const buckets = Math.max(1, Math.floor(options.buckets ?? 10));
-  const { domain, positions } = usable(values);
+  const read = usable(values);
+  const { domain, positions } = read;
   if (positions.length === 0) return { domain, bins: [] };
 
   let lo = Infinity;
@@ -215,14 +260,14 @@ export function equalWidthBins(values: readonly (number | string)[], options: Eq
     if (p > hi) hi = p;
   }
   if (lo === hi) {
-    return { domain, bins: [{ x0: toEdge(domain, lo), x1: toEdge(domain, hi), count: positions.length }] };
+    return { domain, bins: [{ x0: toEdge(domain, lo), x1: topEdge(read, hi), count: positions.length }] };
   }
 
   const edgeAt = edgeOf(lo, hi, buckets);
   const edges: Bin[] = Array.from({ length: buckets }, (_, i) => ({
     x0: toEdge(domain, edgeAt(i)),
-    // the last upper edge is EXACTLY the maximum (no floating drift)
-    x1: toEdge(domain, i === buckets - 1 ? hi : edgeAt(i + 1)),
+    // the last upper edge is EXACTLY the maximum (no floating drift; a date's digits below a millisecond kept)
+    x1: i === buckets - 1 ? topEdge(read, hi) : toEdge(domain, edgeAt(i + 1)),
     count: 0,
   }));
   // counted by the edge rule over the edges as written, so a value printed on an edge is counted in the
@@ -242,18 +287,4 @@ export function equalWidthBins(values: readonly (number | string)[], options: Eq
 export function recountBins(bins: Bins, values: readonly (number | string)[]): Bins {
   const counts = countInto(bins, values);
   return { domain: bins.domain, bins: bins.bins.map((b, i) => ({ x0: b.x0, x1: b.x1, count: counts[i]! })) };
-}
-
-/** A stored edge's numeric position: an edge that is not one refuses, rather than miscounting. */
-function posOfEdge(domain: 'number' | 'date', edge: number | string): number {
-  const p = posOf(domain, edge);
-  /* v8 ignore next 2 -- equalWidthBins writes only edges that read back: finite numbers (`edgeOf` weighs from both ends when the span overflows) and ISO text of epochs between its own min and max. Only a hand-built Bins with an unusable edge reaches the throw */
-  if (p === null) throw new TypeError(`bins: unusable ${domain} edge ${String(edge)}`);
-  return p;
-}
-
-/** A value's numeric position under a domain, or null when it does not belong. */
-function posOf(domain: 'number' | 'date', value: number | string): number | null {
-  if (domain === 'number') return typeof value === 'number' && Number.isFinite(value) ? value : null;
-  return typeof value === 'string' ? momentOf(value) : null;
 }

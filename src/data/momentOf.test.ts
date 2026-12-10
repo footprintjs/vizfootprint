@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { binLocator, binRange, equalWidthBins } from './bins.js';
 import { boxSummary } from './boxSummary.js';
 import { clauseMatcher } from './predicate.js';
-import { instantOfValue, momentOf } from './rangeEnd.js';
+import { momentOf } from './rangeEnd.js';
 import type { IntervalClause, Row } from './types.js';
 import { temporal } from '../encoding/temporal.js';
 import { describeTable } from './describeTable.js';
@@ -38,6 +38,15 @@ function yearZero(): Date {
   const at = new Date(0);
   at.setUTCFullYear(0, 0, 1);
   return at;
+}
+
+/** A small seeded generator: `next(n)` is an integer in [0, n). */
+function seeded(start: number): (n: number) => number {
+  let seed = start;
+  return (n) => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed % n;
+  };
 }
 
 const kept = (range: unknown, values: readonly unknown[]): unknown[] =>
@@ -68,19 +77,31 @@ describe('the moment a cell names', () => {
     expect(momentOf(cell)).toBeNull();
   });
 
-  it('is the range reader, not a second rule: for 400 generated spellings it answers what `instantOfValue` answers, to the millisecond', () => {
-    let seed = 7;
-    const next = (n: number): number => {
-      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return seed % n;
-    };
+  it('for 400 generated spellings it answers the moment written out by hand with `Date.UTC`, or null for the ones no range reads', () => {
+    const next = seeded(7);
     const two = (n: number): string => String(n).padStart(2, '0');
+    const daysIn = (y: number, m: number): number => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let named = 0;
     for (let i = 0; i < 400; i++) {
-      // a day that may not exist (31 of every month), a time, a zone or none — some spellings no range reads
-      const text = `${String(1990 + next(40))}-${two(1 + next(12))}-${two(1 + next(31))}${['', `T${two(next(24))}:${two(next(60))}`, ` ${two(next(24))}:${two(next(60))}:${two(next(60))}Z`, `T${two(next(25))}:00+0${String(next(9))}:30`][next(4)]!}`;
-      const instant = instantOfValue(text);
-      expect(momentOf(text)).toBe(instant === null ? null : instant.ms);
+      // a day that may not exist (31 of every month), an hour that may not (24), 0–9 fraction digits, a zone, none,
+      // or a spelling the rule does not read (a lowercase `t`, an offset with no colon)
+      const [y, m, d] = [1990 + next(40), 1 + next(12), 1 + next(31)];
+      const [h, mi, sec] = [next(25), next(60), next(60)];
+      const fraction = '123456789'.slice(0, next(10));
+      const offsetHours = next(9);
+      const form = next(6);
+      const date = `${String(y)}-${two(m)}-${two(d)}`;
+      const clock = `${two(h)}:${two(mi)}:${two(sec)}${fraction === '' ? '' : `.${fraction}`}`;
+      const text = [date, `${date}T${two(h)}:${two(mi)}`, `${date} ${clock}Z`, `${date}T${clock}+0${String(offsetHours)}:30`, `${date}t${clock}`, `${date}T${clock}+0${String(offsetHours)}30`][form]!;
+      const timed = form > 0;
+      const readable = d <= daysIn(y, m) && (!timed || h <= 23) && (form < 2 || fraction.length <= 6) && form < 4;
+      const ms = form >= 2 ? Number(fraction.padEnd(3, '0').slice(0, 3)) : 0;
+      const offset = form === 3 ? (offsetHours * 60 + 30) * 60_000 : 0;
+      const byHand = !readable ? null : timed ? Date.UTC(y, m - 1, d, h, mi, form >= 2 ? sec : 0, ms) - offset : Date.UTC(y, m - 1, d);
+      expect(momentOf(text), text).toBe(byHand);
+      if (byHand !== null) named++;
     }
+    expect(named).toBeGreaterThan(100); // the generator reaches both answers
   });
 
   it('a zone-less date-time is UTC: the process zone moves `Date.parse` (the old reading) and never this one', () => {
@@ -134,5 +155,32 @@ describe('a column that mixes ISO cells and `Jan 5 2020`: what is binned, counte
     const rows = [{ d: new Date(Date.UTC(2020, 0, 5)) }, { d: new Date(Date.UTC(2020, 0, 9)) }, { d: new Date(Date.UTC(10000, 0, 1)) }];
     const extent = describeTable(rows).columns.find((c) => c.name === 'd')?.extent;
     expect(extent).toEqual([new Date(Date.UTC(2020, 0, 5)), new Date(Date.UTC(2020, 0, 9))]);
+  });
+});
+
+describe('a bar keeps exactly the rows it counts, below a millisecond too', () => {
+  it('a maximum with digits below a millisecond is kept by the last bar, which counts it', () => {
+    const times = ['2020-01-01T00:00:00Z', '2020-01-01T12:00:00Z', '2020-01-02T00:00:00.000500Z'];
+    const bins = equalWidthBins(times, { buckets: 2 });
+    expect(bins.bins.map((b) => b.count)).toEqual([1, 2]);
+    expect(bins.bins[1]!.x1).toBe('2020-01-02T00:00:00.000500Z');
+    expect(kept(binRange(bins.bins, 1), times)).toEqual(times.slice(1));
+    expect(kept(binRange(bins.bins, 0, 1), times)).toEqual(times);
+  });
+
+  it('for 300 generated columns of timestamps with 0–9 fraction digits: each bar keeps its count, and the bars together keep every drawn row', () => {
+    const next = seeded(11);
+    for (let c = 0; c < 300; c++) {
+      const column = Array.from({ length: 1 + next(12) }, () => {
+        const fraction = String(next(1_000_000_000)).padStart(9, '0').slice(0, next(10));
+        return `2020-01-01T00:0${String(next(3))}:0${String(next(3))}${fraction === '' ? '' : `.${fraction}`}Z`;
+      });
+      const drawn = column.filter((v) => momentOf(v) !== null);
+      const bins = equalWidthBins(column, { buckets: 1 + next(6) });
+      const bars = bins.bins.map((b, i) => ({ count: b.count, kept: kept(binRange(bins.bins, i), column) }));
+      for (const bar of bars) expect(bar.kept.length, JSON.stringify(column)).toBe(bar.count);
+      expect(bars.reduce((n, bar) => n + bar.kept.length, 0), JSON.stringify(column)).toBe(drawn.length);
+      if (bins.bins.length > 0) expect(kept(binRange(bins.bins, 0, bins.bins.length - 1), column)).toEqual(drawn);
+    }
   });
 });
