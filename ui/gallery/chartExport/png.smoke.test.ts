@@ -79,6 +79,13 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('reopens PNG pixels, visi
       return chart.readViewExport(duplicate);
     }, saved.cases[0]!.bytes);
     await expect(duplicateHeader).rejects.toThrow('Duplicate PNG header');
+    const damagedRecord = savedPage.evaluate((bytes) => {
+      const damaged = Uint8Array.from(bytes);
+      // The writer places its text chunk just before the 12-byte IEND. Flip only the last CRC byte.
+      damaged[damaged.length - 13] = damaged[damaged.length - 13]! ^ 1;
+      return chart.readViewExport(damaged);
+    }, saved.cases[0]!.bytes);
+    await expect(damagedRecord).rejects.toThrow('Invalid PNG checksum');
     const held = await host.evaluate(async () => {
       const live = await chart.mount();
       const original = HTMLCanvasElement.prototype.toBlob;

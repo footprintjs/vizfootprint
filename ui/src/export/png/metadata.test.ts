@@ -1,3 +1,4 @@
+import { crc32 as wireCrc32 } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { readViewExport } from '../../index.js';
 import { pngFile } from './metadata.js';
@@ -16,6 +17,11 @@ it('preserves pixels and prior text chunks and round-trips Unicode and scale on 
   const contents = new Uint8Array(await file.arrayBuffer());
   const chunks = [...pngChunks(contents)];
   expect(chunks.map(c => c.type)).toEqual(['IHDR','IDAT','tEXt','tEXt','IEND']);
+  const words = new DataView(contents.buffer);
+  for (const { start, payload } of chunks) {
+    const crcOffset = start + 8 + payload.length;
+    expect(words.getUint32(crcOffset)).toBe(wireCrc32(contents.subarray(start + 4, crcOffset)));
+  }
   expect(chunks[1]!.payload).toEqual([...pngChunks(image)][1]!.payload);
   expect([...chunks[3]!.payload].every(byte => byte < 127)).toBe(true);
   const held = new Uint8Array(contents.length + 8);
