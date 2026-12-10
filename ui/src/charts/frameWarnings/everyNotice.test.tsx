@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Every notice a chart draws, and where it goes. Found by searching the charts for every `<text>` and
- * part that draws words (`vzf-*-note`, `MarginNotes`, `excludedNote`, `zeroGuideNotes`, `crowdedMarksNote`,
+ * part that draws words (`vzf-*-note`, `MarginNotes`, `excludedNote`, `undatedNote`, `zeroGuideNotes`, `crowdedMarksNote`,
  * `outsideNotes`, the date-order band, the frame caption, the y-target label, the legend notes).
  *
  * | notice                                      | drawn by                               | with a collection (plain view, frame)      | used directly / static markup |
@@ -9,6 +9,7 @@
  * | a value outside the span an axis was given  | scatter, line, bar, histogram, box, heatmap | an entry, counted on the badge        | margin stack (marginNotes.test) |
  * | marks a pointer cannot separate             | bar, band line                         | an entry, counted on the badge             | margin stack                  |
  * | values a logarithmic axis cannot place      | scatter, line, histogram, heatmap      | an entry, counted on the badge (was svg text before) | margin stack        |
+ * | dated values that name no moment            | line                                   | an entry, counted on the badge             | margin stack                  |
  * | a zero guide refused in words               | scatter, line                          | an entry, counted on the badge (was svg text before) | margin stack        |
  * | a zero guide refused on the frame's own axis| VizFrame's merged guide                | the frame's own entry, first, naming no layer (was svg text and the frame's name) | the frame's top margin, and its name |
  * | text/time date order (date-order band)      | line, VizFrame                         | kept: its own reserved band above the plot, sized by the date-order model with its own refusal | same |
@@ -24,6 +25,10 @@ import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type ResolvedChannel } from '../../contract/types.js';
 import { VizFrame, type VizFrameLayer } from '../VizFrame.js';
 import { VizScatter } from '../VizScatter.js';
+import { VizLine } from '../VizLine.js';
+
+/** A line used directly, with two dates that name no moment (a lenient reader's spellings). */
+const VizLineDirect = () => <VizLine data={[{ date: '2026-04-01', value: 1 }, { date: '04/02/2026', value: 2 }, { date: '2026-04-31', value: 3 }, { date: '2026-04-05', value: 4 }]} width={520} />;
 
 const dispose: (() => void)[] = [];
 afterEach(() => { for (const fn of dispose.splice(0)) fn(); cleanup(); });
@@ -71,6 +76,21 @@ it('a plain histogram lists the bins a logarithm could not place', () => {
   expect(toggle(el)!.textContent).toBe('1 warning');
   expect(entries(el)).toEqual([`v — ${LOG}`]);
   expect(drawnNotes(el)).toHaveLength(0);
+});
+
+it('a plain line lists the dated values it could not place, and draws none of them', () => {
+  const el = mount(lineRenderer({ warningPlacement: 'badge' }), [{ d: '2026-04-01', y: 1 }, { d: 'Apr 2 2026', y: 2 }, { d: '2026-04-03', y: 3 }], { x: 'd', y: 'y' });
+  expect(toggle(el)!.textContent).toBe('1 warning');
+  expect(entries(el)).toEqual(['v — 1 value is not drawn: it cannot be placed as a date (an ISO 8601 date such as 2020-01-05)']);
+  expect(drawnNotes(el)).toHaveLength(0);
+  expect(el.querySelectorAll('circle.vzf-line-dot')).toHaveLength(2);
+});
+
+it('a line used directly draws the same sentence in its own margin, and says it in its name', () => {
+  render(<VizLineDirect />);
+  const note = document.querySelector('svg text.vzf-undated-note');
+  expect(note!.textContent).toBe('2 values are not drawn: they cannot be placed as a date (an ISO 8601 date such as 2020-01-05)');
+  expect(document.querySelector('svg.vzf-line')!.getAttribute('aria-label')).toContain(' — 2 values are not drawn: they cannot be placed as a date');
 });
 
 const dots: VizFrameLayer = { layerId: 'dots', kind: 'point', render: draw => <VizScatter width={draw.width} height={draw.height} axes={draw.axes} domain={{ x: [12, 48], y: [0, 10] }} data={[{ id: 'one', x: 20, y: 5 }]} /> };
