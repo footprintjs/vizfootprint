@@ -295,7 +295,7 @@ These are gaps between the idea above and the code today.
 - **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
 - **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
 - **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
-- **Not on npm.** The four packages in this repository are marked `private`. A GitHub release is a tag with notes and no package file.
+- **Not on npm.** The four packages in this repository are marked `private`, so none can be published to the registry by mistake. A release is a GitHub tag; from the next release on it carries the four package files and their checksums, and a host installs those files.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
 
@@ -303,7 +303,18 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 The library is in Beta. Its four packages are `vizfootprint` (the library), `vizfootprint-ui` (React components), `vizfootprint-studio` (a ready-made dashboard app built from them) and `vizfootprint-vega-lite` (draws a Vega-Lite chart inside a dashboard). None is on npm.
 
-You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on. To install today, build a package file from a checkout and install that file:
+The four packages share one version, the release's. The ui, studio and bridge each name the core of their own release as a peer (`"vizfootprint": "^<version>"`), and the studio and bridge name the ui the same way, the way `react-dom` names `react`. So npm 7 or later places them where they load that release's core and ui, even when an app's root already holds older ones. Where it cannot, the install fails instead of mixing releases: an app whose root holds an older core and adds only the new studio gets `ERESOLVE … peer vizfootprint@"^<version>" from vizfootprint-studio@<version>`; install the release's core (and ui) beside it. `--legacy-peer-deps` makes npm ignore peers and removes this protection.
+
+You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on.
+
+When the release you want carries its package files, download them with `SHA256SUMS`, check them and install them:
+
+```sh
+shasum -a 256 -c SHA256SUMS   # each line must say OK
+npm install ./vizfootprint-<version>.tgz ./vizfootprint-ui-<version>.tgz footprintjs@^14.0.0 react@^18 react-dom@^18
+```
+
+Otherwise build a package file from a checkout and install that file:
 
 ```sh
 git clone https://github.com/footprintjs/vizfootprint.git
@@ -329,6 +340,12 @@ npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^1
 ```
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each release. [PACKAGING.md](PACKAGING.md) explains the import names.
+
+### Making a release
+
+1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. In all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) it sets that version, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. Then it runs `npm install --package-lock-only`, which carries all of them into the lock; never edit the lock by hand. [`scripts/release/release.test.mjs`](scripts/release/release.test.mjs) fails until the manifests and the lock agree.
+2. After the merge, tag the merge commit and run `npm run pack:release` there. It builds the four packages and writes their package files, `SHA256SUMS` and `SHA512SUMS` into `release/`, and refuses if the four versions differ.
+3. Attach the six files in `release/` to the GitHub release. `npm run check:release-install` proves a host with an older core at its root installs them whole; the checks run it on every pull request. See [the release scripts](scripts/release/README.md).
 
 ## Reference
 

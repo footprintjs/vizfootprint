@@ -14,3 +14,6 @@ bench/step-rows/last-run.json
 
 # the story example's built page — `npm run build:story` writes it; the test builds its own in memory
 examples/story/dist/
+
+# `npm run pack:release` writes the four archives and their checksums here
+/release/
