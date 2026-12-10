@@ -90,7 +90,7 @@ export interface StoryStageProps {
    * does not carry gets no door rather than a broken one.
    */
   readonly beatDoor?: (bookmark: StoryBookmark) => ReactNode;
-  /** What the stage says when a story has no bookmarks yet. */
+  /** What the stage says when a story has no beats yet: no bookmark and no note on its lineage. */
   readonly emptyNote?: ReactNode;
   /**
    * Link the citations of SAVED SELECTIONS — in the beat's words and in the
@@ -176,7 +176,7 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
     return (
       <div className={`vzf vzf-story-stage${className ? ' ' + className : ''}`} data-vzf="story-stage" ref={root}>
         <p className="vzf-story-empty" role="status">
-          {emptyNote ?? 'No bookmarks named on this lineage yet — a story is the beats a person named, so there is nothing to scroll through.'}
+          {emptyNote ?? 'No bookmarks or notes on this lineage yet — a story is the moments a person named or noted, so there is nothing to scroll through.'}
         </p>
       </div>
     );

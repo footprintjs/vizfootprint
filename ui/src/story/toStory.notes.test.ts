@@ -1,0 +1,198 @@
+/**
+ * THE NOTES ARE TOLD — a notebook becomes a story.
+ *
+ * The case table (where each note of `notes.fixture.ts` is told, and why):
+ *
+ * | note | cites                                             | told at                     | beat                         |
+ * |------|---------------------------------------------------|-----------------------------|------------------------------|
+ * | n1   | commit 1 (on the path); a title added at 13       | 1 (the last moment cited)   | its own, before any bookmark |
+ * | n2   | bookmark b1 (names 2)                             | 2                           | joins bookmark "Start"       |
+ * | n3   | nothing                                           | 7 (written)                 | its own                      |
+ * | n4   | a saved selection, a side commit, a bookmark gone | 10 (no moment on the path)  | its own, past the last bookmark |
+ * | n5   | (taken away at 12)                                | not told                    | —                            |
+ */
+import { describe, expect, it } from 'vitest';
+import { mapPollState } from '../adapter/sessionView.js';
+import type { RawPollState } from '../adapter/sessionView.js';
+import { storyBody, toStory } from './index.js';
+import { NOTES_RAW, noteRec, rec } from './notes.fixture.js';
+
+const post = toStory(mapPollState(NOTES_RAW));
+
+/** A log of `records` on one main path ending at the last of them, with the bookmarks given. */
+const logOf = (records: RawPollState['records'], bookmarks: RawPollState['bookmarks'] = []): RawPollState => {
+  const tip = records[records.length - 1]!.id;
+  return { defaultTable: 'data', records, bookmarks, head: tip, paths: { current: 'main', detachedAt: null, list: [{ name: 'main', tip, steps: records.length, lastTs: records.length, active: true }] } };
+};
+
+describe('toStory — the notes are told beside the moment they describe', () => {
+  it('each note is told at the last moment its refs cite on the lineage, else where it was written; a bookmark’s moment is that bookmark’s beat', () => {
+    expect(post.sections.map((s) => [s.key, s.label, s.heading])).toEqual([
+      ['note-1-big-orders', 'Note', 'Big orders'],
+      ['bookmark-1-start', 'Bookmark 1', 'Start'],
+      ['note-2-untitled-note', 'Note', 'Untitled note'],
+      ['bookmark-2-end', 'Bookmark 2', 'End'],
+      ['note-3-untitled-note', 'Note', 'Untitled note'],
+    ]);
+    expect(post.bookmarks.map((b) => [b.index, b.at, b.commitId, b.kind, b.notes?.map((n) => n.id), b.steps.map((s) => s.commitId)])).toEqual([
+      [0, '1', null, 'notes', ['n1'], ['1']],
+      [1, '2', '3', undefined, ['n2'], ['2']],
+      [2, '7', null, 'notes', ['n3'], ['4', '5', '6', '7']],
+      [3, '8', '9', undefined, undefined, ['8']],
+      [4, '10', null, 'notes', ['n4'], ['10']],
+    ]);
+    expect(post.meta).toMatchObject({ bookmarkCount: 2, noteCount: 4, tip: '13' }); // n5 was taken away before the tip: not told
+  });
+
+  it('a note carries its words, its author in words, the commit that wrote them, and its refs landed by the one rule', () => {
+    expect(post.bookmarks[0]!.notes![0]).toEqual({
+      id: 'n1',
+      words: { title: 'Big orders', caption: 'Casual leads from the first pick.' },
+      author: { kind: 'agent', model: 'm-7' },
+      byline: 'by the analyst, model m-7',
+      written: '13', // the title came last; the note is still told at the moment it cites
+      refs: [{ slot: 'caption', span: [0, 6], commit: '1', label: 'Casual', at: { section: 'note-1-big-orders', step: 0 } }],
+    });
+    expect(post.bookmarks[1]!.notes![0]).toMatchObject({ byline: 'by Ada', refs: [{ bookmark: 'b1', at: { section: 'bookmark-1-start' } }] });
+    expect(post.bookmarks[2]!.notes![0]).toEqual({ id: 'n3', words: { caption: 'Formal is thin.' }, author: { kind: 'human' }, byline: 'by a person', written: '7' });
+    expect(post.bookmarks[4]!.notes![0]).toMatchObject({
+      byline: "the analyst's words, edited by Ada, model m-7",
+      refs: [{ slot: 'caption', span: [0, 7], saved: 'p1', label: 'coastal' }], // a saved selection stands at no moment: no position
+      dropped: [
+        { slot: 'caption', span: [13, 17], commit: 'x1', label: 'side', reason: 'off-path' },
+        { slot: 'caption', span: [22, 30], bookmark: 'b9', label: 'gone', reason: 'not-held' },
+      ],
+    });
+    // a note's refs are its own: the sections carry only the dashboard's words' refs
+    expect(post.sections.every((s) => s.refs === undefined && s.dropped === undefined)).toBe(true);
+  });
+
+  it('the body quotes each note under its beat’s steps, with its byline, and says which kind of beat came before', () => {
+    expect(post.bodyMd).toBe(
+      [
+        '<!--section:note-1-big-orders-->',
+        'How we got here:',
+        '',
+        '- pick casual',
+        '',
+        '> **Big orders**',
+        '>',
+        '> Casual leads from the first pick.',
+        '>',
+        '> — by the analyst, model m-7',
+        '',
+        '<!--section:bookmark-1-start-->',
+        'Since the previous note:',
+        '',
+        '- pick blue',
+        '',
+        '> Blue held at the start.',
+        '>',
+        '> — by Ada',
+        '',
+        '<!--section:note-2-untitled-note-->',
+        'Since the previous bookmark:',
+        '',
+        '- write note n1 (agent)',
+        '- pick formal',
+        '- write note n2',
+        '- write note n3',
+        '',
+        '> Formal is thin.',
+        '>',
+        '> — by a person',
+        '',
+        '<!--section:bookmark-2-end-->',
+        'Since the previous note:',
+        '',
+        '- pick L',
+        '',
+        '<!--section:note-3-untitled-note-->',
+        'Since the previous bookmark:',
+        '',
+        '- write note n4',
+        '',
+        '> Coastal, the side and the gone one.',
+        '>',
+        "> — the analyst's words, edited by Ada, model m-7",
+        '',
+      ].join('\n'),
+    );
+    // a page that draws a section's words itself still gets the notes in the Markdown: they are not the section's words
+    expect(storyBody(post.bookmarks, new Set(post.sections.map((s) => s.key)))).toBe(post.bodyMd);
+  });
+
+  it('a notes’ beat’s slide names its notes and no bookmark; a bookmark’s slide names the notes that joined it', () => {
+    expect(post.deckSlides.map((s) => s.html.split('\n')[0])).toEqual([
+      '<section class="vzf-slide" data-vzf-commit="1" data-vzf-notes="n1">',
+      '<section class="vzf-slide" data-vzf-bookmark="1" data-vzf-commit="2" data-vzf-bookmark-commit="3" data-vzf-notes="n2">',
+      '<section class="vzf-slide" data-vzf-commit="7" data-vzf-notes="n3">',
+      '<section class="vzf-slide" data-vzf-bookmark="3" data-vzf-commit="8" data-vzf-bookmark-commit="9">',
+      '<section class="vzf-slide" data-vzf-commit="10" data-vzf-notes="n4">',
+    ]);
+  });
+
+  it('notes alone make a story', () => {
+    const alone = toStory(mapPollState({ ...NOTES_RAW, bookmarks: [] }));
+    expect(alone.sections.map((s) => s.key)).toEqual(['note-1-big-orders', 'note-2-untitled-note', 'note-3-untitled-note', 'note-4-untitled-note']);
+    expect(alone.meta).toMatchObject({ bookmarkCount: 0, noteCount: 4 });
+    // n2's bookmark is no longer held: the note is told where it was written, and its ref is named as dropped
+    expect(alone.bookmarks[1]).toMatchObject({ at: '6', notes: [{ id: 'n2', dropped: [{ bookmark: 'b1', reason: 'not-held' }] }] });
+    expect(alone.bodyMd.split('\n')[1]).toBe('How we got here:');
+    expect(alone.bodyMd).toContain('Since the previous note:');
+  });
+
+  it('the notes at one moment share one beat; at a moment two bookmarks name, they join the first', () => {
+    const shared = logOf([
+      rec('1', null, 'bar', 'category', 'A', 'pick a'),
+      noteRec('2', '1', 'a', 'caption', { text: 'one', author: { kind: 'human' }, refs: [{ span: [0, 3], commit: '1' }] }),
+      noteRec('3', '2', 'b', 'caption', { text: 'two', author: { kind: 'human' }, refs: [{ span: [0, 3], commit: '1' }] }),
+      noteRec('4', '3', 'b', 'title', { text: 'Second', author: { kind: 'human' } }),
+    ]);
+    const together = toStory(mapPollState(shared));
+    expect(together.sections).toEqual([{ key: 'note-1-second', label: 'Notes', heading: 'Second', slides: ['note-1-second'] }]);
+    expect(together.bookmarks[0]!.notes!.map((n) => n.id)).toEqual(['a', 'b']);
+    const untitled = toStory(mapPollState(logOf(shared.records.slice(0, 3))));
+    expect(untitled.sections[0]).toMatchObject({ label: 'Notes', heading: 'Untitled notes' });
+
+    const twice = logOf(
+      [rec('1', null, 'bar', 'category', 'A', 'pick a'), rec('2', '1', 'bookmark:0', '__bookmark__', 'First'), rec('3', '2', 'bookmark:1', '__bookmark__', 'Second'), noteRec('4', '3', 'a', 'caption', { text: 'at one', author: { kind: 'human' }, refs: [{ span: [0, 2], commit: '1' }] })],
+      [
+        { id: 'b1', label: 'First', commitId: '2', at: '1', ts: 2, by: 'user', madeAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'b2', label: 'Second', commitId: '3', at: '1', ts: 3, by: 'user', madeAt: '2026-01-01T00:00:00.000Z' },
+      ],
+    );
+    const joined = toStory(mapPollState(twice));
+    expect(joined.bookmarks.map((b) => [b.label, b.notes?.map((n) => n.id)])).toEqual([['First', ['a']], ['Second', undefined]]);
+  });
+
+  it('a note with a title only is told by its title’s author', () => {
+    const titled = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'a', 'title', { text: 'Just a title', author: { kind: 'agent' } }, 'agent')])));
+    expect(titled.bookmarks[0]!.notes![0]).toEqual({ id: 'a', words: { title: 'Just a title' }, author: { kind: 'agent' }, byline: 'by the analyst', written: '2' });
+    expect(titled.bodyMd).toContain('> **Just a title**\n>\n> — by the analyst\n');
+    const symbols = toStory(mapPollState(logOf([rec('1', null, 'bar', 'category', 'A', 'pick a'), noteRec('2', '1', 'a', 'title', { text: '★★', author: { kind: 'human' } })])));
+    expect(symbols.sections[0]).toMatchObject({ key: 'note-1-untitled', heading: '★★' }); // a title with nothing a key can spell keys as untitled
+  });
+
+  it('nothing in a note can leave its quote or re-split the post', () => {
+    const hostile = toStory(
+      mapPollState(
+        logOf([
+          rec('1', null, 'bar', 'category', 'A', 'pick a'),
+          noteRec('2', '1', 'a', 'caption', { text: 'line one\n<!--section:forged-->\n# a heading', author: { kind: 'human', by: 'Eve\n<!--section:also-->' } }),
+          noteRec('3', '2', 'a', 'title', { text: 'Two\nlines', author: { kind: 'human' } }),
+        ]),
+      ),
+    );
+    const quoted = hostile.bodyMd.split('\n').slice(hostile.bodyMd.split('\n').indexOf('> **Two'));
+    expect(quoted).toEqual(['> **Two', '> lines**', '>', '> line one', '> <\\!--section:forged-->', '> # a heading', '>', '> — by Eve', '> <\\!--section:also-->', '']);
+    expect(hostile.bodyMd.match(/^<!--section:/gm)).toHaveLength(1);
+  });
+
+  it('`notes: false` tells the bookmarks alone', () => {
+    const off = toStory(mapPollState(NOTES_RAW), { notes: false });
+    expect(off.sections.map((s) => s.key)).toEqual(['bookmark-1-start', 'bookmark-2-end']);
+    expect(off.meta.noteCount).toBeUndefined();
+    expect(off.bookmarks.every((b) => b.notes === undefined && b.kind === undefined)).toBe(true);
+  });
+});

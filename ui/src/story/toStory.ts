@@ -10,6 +10,15 @@
  * Watch all come from this ONE export: storydeck's `assemblePost` takes it
  * as-is ({ meta, sections, bodyMd, deckSlides }).
  *
+ * THE NOTES ARE TOLD TOO — they are the findings. Each note the lineage holds
+ * at its tip (the library's fold, `../adapter/notebook.ts`) is told beside the
+ * moment it describes: the LAST moment on the lineage its refs cite, else the
+ * moment it was written. At a bookmark's moment it joins that bookmark's
+ * section; anywhere else the notes at one moment make a section of their own
+ * (`StoryBookmark.kind: 'notes'`), in lineage order. Its refs land by the same
+ * rule as the dashboard's words, and its author travels with its words. With no
+ * notes, the post is the bookmarks' alone, byte for byte.
+ *
  * THE REFS TRAVEL WITH THE WORDS. A caption's `refs` — the spans that cite a
  * commit, a bookmark or a saved picture — ride the same `describe` record the
  * words do, so the fold carries them and every section says what the words it
@@ -35,9 +44,11 @@ import { BOOKMARK_VIEW_PREFIX, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { DASHBOARD_PROSE_ID, PROSE_SLOTS } from 'vizfootprint/prose';
 import type { ProseSlot } from 'vizfootprint/prose';
 import type { BookmarkView, CommitView, ProseRefView, SessionViewState } from '../adapter/types.js';
+import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
-import { bookmarkByRef, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
+import { noteByline, type NoteAuthor } from '../notes/byline.js';
+import { bookmarkByRef, bookmarkRefTarget, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
 
 /** The dashboard's words at one bookmark — the slots a `describe` on `'dashboard'` may set, as plain text. */
 export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;
@@ -59,23 +70,56 @@ export interface StoryStep {
   readonly viewId: string;
 }
 
-/** One named bookmark on the spine, with everything a section needs. */
+/**
+ * One beat on the spine, with everything a section needs: a named bookmark, or
+ * (`kind: 'notes'`) a moment the notes told there made a beat of on their own.
+ */
 export interface StoryBookmark {
-  /** 0-based position on the spine (root → tip). */
+  /** 0-based position on the spine (root → tip), counting every beat. */
   readonly index: number;
-  /** The section key AND the slide's join key — unique on the spine even when two bookmarks share a label. */
+  /** The section key AND the slide's join key — unique on the spine even when two bookmarks share a label (`bookmark-<n>-<slug>`, or `note-<n>-<slug>` for a notes' beat). */
   readonly key: string;
+  /** The bookmark's label; for a notes' beat, their titles (`Untitled note` when none has one). */
   readonly label: string;
-  /** The bookmark commit (the act of naming), when the wire carried it. */
+  /** The bookmark commit (the act of naming), when the wire carried it; null for a notes' beat. */
   readonly commitId: string | null;
   /** The position the bookmark NAMES — the commit whose state the figure shows (every bookmark on the spine names one). */
   readonly at: string;
-  /** The commits since the previous bookmark (or since the root), up to and including the named position; bookmark commits themselves are not steps. */
+  /** The commits since the previous beat (or since the root), up to and including the named position; bookmark commits themselves are not steps. */
   readonly steps: readonly StoryStep[];
   /** The dashboard's own words as they stood at the bookmark. */
   readonly words: StoryWords;
   /** The data versions the named position was true of (table → version), when the tables declare sources. */
   readonly data?: Readonly<Record<string, string>>;
+  /**
+   * `'notes'` on a beat the notes made of their own: no bookmark names its
+   * moment, so the notes told there are its reason to be on the spine (its
+   * `label` is their titles, its `commitId` is null). Absent on a bookmark's beat.
+   */
+  readonly kind?: 'notes';
+  /** The notes told at this beat, oldest first. Absent when none is. */
+  readonly notes?: readonly StoryNote[];
+}
+
+/**
+ * One note, told beside the moment it describes: its words as they stand at the
+ * tip of the lineage told, who wrote them, and its refs landed on the spine by
+ * the same rule the dashboard's words are (`StorySection.refs`, `dropped`).
+ */
+export interface StoryNote {
+  readonly id: string;
+  /** Its words: `title` and `caption`, as the record holds them. */
+  readonly words: StoryWords;
+  /** Who wrote the words (the caption's author, else the title's): a person, or the analyst with the model the record names. */
+  readonly author: NoteAuthor;
+  /** That author in words — the line the body prints under the note (`noteByline`). */
+  readonly byline: string;
+  /** The commit that wrote the words told. */
+  readonly written: string;
+  /** Its refs, landed on the spine; a span counts in `words[slot]`. Absent when none landed. */
+  readonly refs?: readonly StoryRef[];
+  /** Its refs this story could not honour, each with its reason. Absent when there are none. */
+  readonly dropped?: readonly StoryDroppedRef[];
 }
 
 export interface StoryOptions {
@@ -95,6 +139,12 @@ export interface StoryOptions {
   readonly author?: string;
   /** The standfirst storydeck's PostView prints; default = the tip's dashboard caption. */
   readonly description?: string;
+  /**
+   * Tell the notes the lineage holds at its tip (default `true`). `false` tells
+   * the bookmarks alone — for a host that publishes its notebook beside the
+   * story, or keeps working notes it does not mean to publish.
+   */
+  readonly notes?: boolean;
 }
 
 /**
@@ -197,6 +247,8 @@ export interface StoryMeta {
   /** The tip of the lineage told, or null when the session has no commits yet. */
   readonly tip: string | null;
   readonly bookmarkCount: number;
+  /** How many notes the story tells. Absent when it tells none. */
+  readonly noteCount?: number;
 }
 
 /** storydeck's `assemblePost` input, plus the structured bookmarks it was built from. */
@@ -240,34 +292,43 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   const lineage = pathToRoot(state.commits, tip); // root-first
   const position = new Map(lineage.map((c, i) => [c.id, i] as const));
   const bookmarks = tip === null ? [] : orderedBookmarks(state.bookmarks, state.commits, tip);
+  const told = options.notes === false ? [] : notesAt(state.commits, tip);
+  const beats = beatsOf(bookmarks, told, position, state.bookmarks);
   const declared = options.declared ?? {};
-  const storyBookmarks: StoryBookmark[] = [];
-  const shown: SlotRefs[] = []; // parallel to storyBookmarks: the refs of the words each section shows
+  const drafts: StoryBookmark[] = [];
+  const eyebrows: string[] = []; // parallel to drafts: storydeck's eyebrow above each section's heading
+  const shown: SlotRefs[] = []; // parallel to drafts: the refs of the words each section shows
   const spot = new Map<string, StoryRefAt>();
   const section = new Map<BookmarkView, string>();
   let since = 0; // the first lineage index not yet told
-  let prose: FoldedProse = { words: declared, refs: {} }; // the fold carried forward — a bookmark's prose is the prefix's, never re-walked
-  bookmarks.forEach((bookmark, index) => {
-    const at = bookmarkTarget(bookmark) as string; // ordered bookmarks all name a position on the lineage
-    const end = position.get(at)! + 1;
+  let prose: FoldedProse = { words: declared, refs: {} }; // the fold carried forward — a beat's prose is the prefix's, never re-walked
+  let bookmarkNo = 0;
+  let noteNo = 0;
+  beats.forEach((beat, index) => {
+    const end = beat.at + 1;
     const span = lineage.slice(since, end);
     prose = foldProse(prose, span, declared);
     const named = lineage[end - 1]!;
-    const key = sectionKey(index, bookmark);
+    const heading = beat.bookmark !== undefined ? beat.bookmark.label : notesHeading(beat.notes);
+    const key = beat.bookmark !== undefined ? sectionKey(bookmarkNo, beat.bookmark) : `note-${noteNo + 1}-${slugify(heading) || 'untitled'}`;
+    eyebrows.push(beat.bookmark !== undefined ? `Bookmark ${bookmarkNo + 1}` : beat.notes.length === 1 ? 'Note' : 'Notes');
+    if (beat.bookmark !== undefined) bookmarkNo += 1;
+    else noteNo += 1;
     const steps = span.filter((c) => !c.viewId.startsWith(BOOKMARK_VIEW_PREFIX)).map((c) => ({ commitId: c.id, sentence: c.intent ?? c.label, actor: c.actor, viewId: c.viewId }));
     // every commit of the span lands in this section; the ones that are STEPS land on their beat
     for (const c of span) spot.set(c.id, { section: key });
     steps.forEach((s, step) => spot.set(s.commitId, { section: key, step }));
-    section.set(bookmark, key);
-    storyBookmarks.push({
+    if (beat.bookmark !== undefined) section.set(beat.bookmark, key);
+    drafts.push({
       index,
       key,
-      label: bookmark.label,
-      commitId: bookmark.commitId,
-      at,
+      label: heading,
+      commitId: beat.bookmark !== undefined ? beat.bookmark.commitId : null,
+      at: named.id,
       steps,
       words: prose.words,
       ...(named.data !== undefined ? { data: named.data } : {}),
+      ...(beat.bookmark === undefined ? { kind: 'notes' as const } : {}),
     });
     shown.push(prose.refs);
     since = end;
@@ -277,6 +338,8 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   // entirely) and would send a reader who clicked the name somewhere that has nothing to do with it.
   for (const [bookmark, key] of section) if (bookmark.commitId !== null) spot.set(bookmark.commitId, { section: key });
   const spine: Spine = { spot, lineage: new Set(position.keys()), held: new Set(state.commits.map((c) => c.id)), bookmarks: state.bookmarks, section, saved: new Set(state.saved.map((s) => s.id)) };
+  // a beat's notes are landed once the whole spine is known: a note may cite a beat that comes after it in this loop's order
+  const storyBookmarks = drafts.map((d, i) => (beats[i]!.notes.length === 0 ? d : { ...d, notes: beats[i]!.notes.map((n) => storyNote(n, spine)) }));
   const atTip = foldProse(prose, lineage.slice(since), declared).words;
   const title = options.title ?? atTip.title ?? 'Untitled story';
   const description = options.description ?? atTip.caption;
@@ -291,14 +354,79 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
       source: 'vizfootprint',
       path: pathName,
       tip,
-      bookmarkCount: storyBookmarks.length,
+      bookmarkCount: bookmarks.length,
+      ...(told.length > 0 ? { noteCount: told.length } : {}),
     },
     // storydeck prints `label` as an eyebrow above `heading` — the bookmark's name heads the section, its number is the eyebrow
-    sections: storyBookmarks.map((b) => ({ key: b.key, label: `Bookmark ${b.index + 1}`, heading: b.label, slides: [b.key], ...sectionRefs(shown[b.index]!, spine) })),
+    sections: storyBookmarks.map((b) => ({ key: b.key, label: eyebrows[b.index]!, heading: b.label, slides: [b.key], ...landAll(shown[b.index]!, STORY_SLOTS, spine) })),
     bodyMd: storyBody(storyBookmarks),
     deckSlides: storyBookmarks.map((b) => ({ label: b.key, html: slideHtml(b, pathName, options.figure) })),
     bookmarks: storyBookmarks,
   };
+}
+
+/** One moment on the spine that the story tells: a bookmark's (with the notes that joined it), or the notes' own. */
+interface Beat {
+  /** Its position on the lineage (root = 0). */
+  readonly at: number;
+  readonly bookmark?: BookmarkView;
+  readonly notes: LineageNote[];
+}
+
+/**
+ * THE BEATS, in lineage order. Every bookmark is a beat, as before. A note is
+ * told at the LAST moment on the lineage its refs cite — a cited commit, or the
+ * position a cited bookmark names — because by then the record holds everything
+ * its words rest on; a note that cites no moment on this lineage (no ref, or
+ * refs off it, or only saved selections, which stand at no moment) is told at
+ * the moment it was written. A note at a bookmark's moment joins the first
+ * bookmark's beat there; the notes at any other moment make one beat of their own.
+ */
+function beatsOf(bookmarks: readonly BookmarkView[], notes: readonly LineageNote[], position: ReadonlyMap<string, number>, held: readonly BookmarkView[]): readonly Beat[] {
+  const beats: Beat[] = bookmarks.map((bookmark) => ({ at: position.get(bookmarkTarget(bookmark) as string)!, bookmark, notes: [] }));
+  for (const note of notes) {
+    const at = momentOf(note, position, held);
+    let beat = beats.find((b) => b.at === at); // a bookmark's beat first: the notes' own beats are pushed after them
+    if (beat === undefined) {
+      beat = { at, notes: [] };
+      beats.push(beat);
+    }
+    beat.notes.push(note);
+  }
+  return beats.sort((a, b) => a.at - b.at); // stable: bookmarks at one position keep their order
+}
+
+/** Where on the lineage a note is told: the last moment its refs cite there, else the moment it was written. */
+function momentOf(note: LineageNote, position: ReadonlyMap<string, number>, held: readonly BookmarkView[]): number {
+  let cited = -1;
+  for (const words of note.words) {
+    for (const ref of words.refs ?? []) {
+      const target = ref.commit ?? (ref.bookmark !== undefined ? bookmarkRefTarget(held, ref.bookmark) : null); // the one resolver every bookmark anchor uses
+      const at = target === null ? undefined : position.get(target);
+      if (at !== undefined && at > cited) cited = at;
+    }
+  }
+  return cited >= 0 ? cited : position.get(note.at)!;
+}
+
+/** A notes' beat's heading: their titles, else plainly untitled. */
+function notesHeading(notes: readonly LineageNote[]): string {
+  const titles = notes.flatMap((n) => n.words.filter((w) => w.slot === 'title').map((w) => w.text));
+  if (titles.length > 0) return titles.join(' · ');
+  return notes.length === 1 ? 'Untitled note' : 'Untitled notes';
+}
+
+/** One note as the story tells it: its words, its author in words, and its refs landed on the spine by the one rule. */
+function storyNote(note: LineageNote, spine: Spine): StoryNote {
+  const words: Partial<Record<ProseSlot, string>> = {};
+  const refs: Partial<Record<ProseSlot, readonly ProseRefView[]>> = {};
+  for (const w of note.words) {
+    words[w.slot] = w.text;
+    if (w.refs !== undefined) refs[w.slot] = w.refs;
+  }
+  const by = (note.words.find((w) => w.slot === 'caption') ?? note.words[0]!).author;
+  const author: NoteAuthor = { kind: by.kind, ...(by.by !== undefined ? { by: by.by } : {}), ...(by.model !== undefined ? { model: by.model } : {}) };
+  return { id: note.id, words, author, byline: noteByline(author), written: note.at, ...landAll(refs, NOTE_SLOTS, spine) };
 }
 
 /** The tip of the lineage told: a named path's, else the head's. */
@@ -366,11 +494,11 @@ function land(ref: ProseRefView, spine: Spine): Landing {
   return spine.saved.has(ref.saved as string) ? {} : { reason: 'not-held' };
 }
 
-/** The refs of the words one section shows, landed: the ones it can honour, and the ones it names as dropped. Both absent when empty. */
-function sectionRefs(carried: SlotRefs, spine: Spine): { readonly refs?: readonly StoryRef[]; readonly dropped?: readonly StoryDroppedRef[] } {
+/** The refs of the words shown in `slots` (a section's, or a note's), landed: the ones the story can honour, and the ones it names as dropped. Both absent when empty. */
+function landAll(carried: SlotRefs, slots: readonly ProseSlot[], spine: Spine): { readonly refs?: readonly StoryRef[]; readonly dropped?: readonly StoryDroppedRef[] } {
   const refs: StoryRef[] = [];
   const dropped: StoryDroppedRef[] = [];
-  for (const slot of STORY_SLOTS) {
+  for (const slot of slots) {
     for (const ref of carried[slot] ?? []) {
       const landing = land(ref, spine);
       if ('reason' in landing) dropped.push({ slot, ...ref, reason: landing.reason });
@@ -387,11 +515,12 @@ function sectionKey(index: number, bookmark: BookmarkView): string {
 /** One deck slide: the audit envelope, the host's figure with the bookmark's caption — everything the library writes escaped. */
 function slideHtml(bookmark: StoryBookmark, path: string | null, figure: StoryOptions['figure']): string {
   const attrs = [
-    `data-vzf-bookmark="${bookmark.index}"`,
+    ...(bookmark.kind === undefined ? [`data-vzf-bookmark="${bookmark.index}"`] : []),
     `data-vzf-commit="${escapeHtml(bookmark.at)}"`,
     ...(bookmark.commitId !== null ? [`data-vzf-bookmark-commit="${escapeHtml(bookmark.commitId)}"`] : []),
     ...(path !== null ? [`data-vzf-path="${escapeHtml(path)}"`] : []),
     ...(bookmark.data !== undefined ? [`data-vzf-data="${escapeHtml(JSON.stringify(bookmark.data))}"`] : []),
+    ...(bookmark.notes !== undefined ? [`data-vzf-notes="${escapeHtml(bookmark.notes.map((n) => n.id).join(' '))}"`] : []),
   ];
   const caption = bookmark.words.caption ?? bookmark.label;
   return `<section class="vzf-slide" ${attrs.join(' ')}>\n<figure class="vzf-figure">${figure?.(bookmark) ?? ''}<figcaption class="vzf-caption">${escapeHtml(caption)}</figcaption></figure>\n</section>`;
@@ -413,22 +542,38 @@ function slideHtml(bookmark: StoryBookmark, path: string | null, figure: StoryOp
  * ```
  */
 export function storyBody(bookmarks: readonly StoryBookmark[], drawn: ReadonlySet<string> = new Set()): string {
-  return bookmarks.map((b) => sectionMd(b, !drawn.has(b.key))).join('\n');
+  return bookmarks.map((b, i) => sectionMd(b, !drawn.has(b.key), bookmarks[i - 1])).join('\n');
 }
 
-/** One section's Markdown: the words it shows (unless a page draws them), then the steps since the previous bookmark — under storydeck's `<!--section:key-->` marker, which no words may forge. */
-function sectionMd(bookmark: StoryBookmark, withWords: boolean): string {
+/**
+ * One section's Markdown: the words it shows (unless a page draws them), then the steps since the previous beat, then
+ * the notes told there, each as a quote with its byline — under storydeck's `<!--section:key-->` marker, which no words may forge.
+ */
+function sectionMd(bookmark: StoryBookmark, withWords: boolean, previous: StoryBookmark | undefined): string {
   const lines = [`<!--section:${bookmark.key}-->`];
   for (const slot of withWords ? STORY_SLOTS : []) {
     const words = bookmark.words[slot];
     if (words !== undefined) lines.push(noMarkers(words), '');
   }
   if (bookmark.steps.length > 0) {
-    lines.push(bookmark.index === 0 ? 'How we got here:' : 'Since the previous bookmark:', '');
+    lines.push(bookmark.index === 0 ? 'How we got here:' : previous?.kind === 'notes' ? 'Since the previous note:' : 'Since the previous bookmark:', '');
     for (const s of bookmark.steps) lines.push(`- ${noMarkers(s.sentence)}${s.actor === 'user' ? '' : ` (${noMarkers(s.actor)})`}`);
     lines.push('');
   }
+  for (const note of bookmark.notes ?? []) lines.push(...noteMd(note), '');
   return lines.join('\n');
+}
+
+/** One note as a Markdown quote: its title in bold, its words (Markdown, as a caption's are), and its byline — every line quoted, so nothing in it leaves the quote. */
+function noteMd(note: StoryNote): string[] {
+  const body: string[] = [];
+  if (note.words.title !== undefined) body.push(`**${note.words.title}**`, '');
+  if (note.words.caption !== undefined) body.push(note.words.caption, '');
+  body.push(`— ${note.byline}`);
+  return body
+    .join('\n')
+    .split('\n')
+    .map((line) => (line.length === 0 ? '>' : `> ${noMarkers(line)}`));
 }
 
 /** storydeck splits the body on `<!--section:key-->` BEFORE rendering — words that carry the opener are kept as words. */
