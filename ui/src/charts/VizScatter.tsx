@@ -347,8 +347,11 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE MARGIN THIS INSTANCE DRAWS INSIDE: `PAD` with its y-axis room on the side the axis stands
   // on (`padOnSide`, the one owner of that swap). With no side asked it IS `PAD`, so nothing moves.
   const sided = padOnSide(PAD, props.axisSide);
-  const ownX = useMemo(() => roomyExtent(drawable, (d) => d.x, xKind), [drawable, xKind]);
-  const ownY = useMemo(() => roomyExtent(drawable, (d) => d.y, yKind), [drawable, yKind]);
+  // …and it is the span of the points it PAINTS: a row it does not draw (a missing or NaN coordinate) sizes no
+  // axis, so a null is never read as 0 and an undrawn row never stretches the ticks
+  const paintedRows = useMemo(() => (painted === drawable.length ? drawable : drawable.filter(paints)), [drawable, paints, painted]);
+  const ownX = useMemo(() => roomyExtent(paintedRows, (d) => d.x, xKind), [paintedRows, xKind]);
+  const ownY = useMemo(() => roomyExtent(paintedRows, (d) => d.y, yKind), [paintedRows, yKind]);
   // THE WINDOW, when one is given and this axis can draw it (`./window`): it replaces the span the axis is drawn on
   const recordedX = windowSpan(props.window?.x, 'numbers', xKind);
   const recordedY = windowSpan(props.window?.y, 'numbers', yKind);
@@ -381,13 +384,16 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const declaredX = declaredOn(props.domain, 'x');
   const declaredY = declaredOn(props.domain, 'y');
   const outsideAxes = useMemo((): OutsideAsk[] => [
-    { channel: 'x', given: givenX0 === undefined || givenX1 === undefined ? undefined : [givenX0, givenX1], values: drawable.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredX ? {} : { undeclared: true as const }) },
-    { channel: 'y', given: givenY0 === undefined || givenY1 === undefined ? undefined : [givenY0, givenY1], values: drawable.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredY ? {} : { undeclared: true as const }) },
-  ], [drawable, givenX0, givenX1, givenY0, givenY1, xKind, yKind, declaredX, declaredY]);
+    { channel: 'x', given: givenX0 === undefined || givenX1 === undefined ? undefined : [givenX0, givenX1], values: paintedRows.map((d) => d.x), ...(xKind === undefined ? {} : { kind: xKind }), ...(declaredX ? {} : { undeclared: true as const }) },
+    { channel: 'y', given: givenY0 === undefined || givenY1 === undefined ? undefined : [givenY0, givenY1], values: paintedRows.map((d) => d.y), ...(yKind === undefined ? {} : { kind: yKind }), ...(declaredY ? {} : { undeclared: true as const }) },
+  ], [paintedRows, givenX0, givenX1, givenY0, givenY1, xKind, yKind, declaredX, declaredY]);
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
-  const notes = { excluded, zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
-  const { excluded: unheld, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  // the rows whose coordinate has no value or is not a number: ONE sentence, the doors' own, with one noun
+  // ("rows"), said in the name whether or not a point is drawn
+  const rowWords = undrawnWords({ filtered: 0, noValue: unpaintedCounts.noValue, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
+  const notes = { excluded, ...(rowWords === undefined ? {} : { undrawn: rowWords }), zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
+  const { excluded: unheld, undrawn: rowsUndrawn, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   // THE LEGEND (`./legend`, the band the line's key is drawn with too): each colour group, its points, and under a selection made
@@ -703,19 +709,15 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // THE RANGE IN FORCE AS DRAWN: its band (or box), or, for a side wholly past the drawn axis, the marker at that end
   const shownX = inForce.x ?? inForce.held?.x;
   const shownY = inForce.y ?? inForce.held?.y;
-  // the rows whose coordinate has no value or is not a number: ONE sentence, the doors' own, with one noun
-  // ("rows"), said in the name whether or not a point is drawn
-  const rowWords = undrawnWords({ filtered: 0, noValue: unpaintedCounts.noValue, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
   // the chart's own counts, said in its name while it draws a point and in its one empty sentence when it draws none
-  const ownCounts = excludedNote(unheld) + (rowWords === undefined ? '' : ` — ${rowWords}`);
+  const ownCounts = excludedNote(unheld) + (rowsUndrawn === '' ? '' : ` — ${rowsUndrawn}`);
   // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
     given: data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number',
-    said: [excludedNote(unheld)],
-    ...(rowWords === undefined ? {} : { unsaid: rowWords }),
+    said: [excludedNote(unheld), rowsUndrawn === '' ? '' : ` — ${rowsUndrawn}`],
   });
 
   return (

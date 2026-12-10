@@ -770,8 +770,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // a draw of this chart that stopped short says so with its other notes, and takes its line like them (`./markLayers`)
   const drawEnd = useDrawEnd();
   /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
-  const notesAt = (slotWidth: number) => ({ excluded, undated, noValue, zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
-  const { excluded: unheld, undated: unplaced, noValue: missing, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
+  const notesAt = (slotWidth: number) => ({ excluded, undated, noValue, ...(valueWords === undefined ? {} : { undrawn: valueWords }), zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
+  const { excluded: unheld, undated: unplaced, noValue: missing, undrawn: valuesUndrawn, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -1318,15 +1318,14 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const windowWords = windowWordsNow(windowAt, gestures.waiting);
   const onWindow = props.onWindow;
   // the chart's own counts, said in its name while it draws a point and in its one empty sentence when it draws none
-  const ownCounts = excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + (valueWords === undefined ? '' : ` — ${valueWords}`);
+  const ownCounts = excludedNote(unheld) + noValueNote(missing) + undatedNote(unplaced) + (valuesUndrawn === '' ? '' : ` — ${valuesUndrawn}`);
   // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
     given: data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number or date',
-    said: [excludedNote(unheld), noValueNote(missing), undatedNote(unplaced)],
-    ...(valueWords === undefined ? {} : { unsaid: valueWords }),
+    said: [excludedNote(unheld), noValueNote(missing), undatedNote(unplaced), valuesUndrawn === '' ? '' : ` — ${valuesUndrawn}`],
   });
 
   return (

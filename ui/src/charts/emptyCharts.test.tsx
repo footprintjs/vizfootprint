@@ -30,6 +30,7 @@ import { VizHistogram } from './VizHistogram.js';
 import { VizBar } from './VizBar.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 import { locatePort, type LocatePort } from '../contract/locate.js';
+import { ViewWarnings } from './frameWarnings/WarningList.js';
 
 afterEach(cleanup);
 
@@ -230,6 +231,52 @@ describe('a mark at a position that is not a number is never drawn, and is count
     // the means are 4 and 6, the third position holds none
     expect([...svg.querySelectorAll('circle.vzf-line-dot title')].map((t) => t.textContent!.match(/mean value (\S+)/)![1])).toEqual(['4', '6']);
     expect(svg.getAttribute('aria-label')).toBe('value over date — 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number');
+  });
+});
+
+describe('the rows that draw nothing are one sentence, said alike in the name, the margin note and the frame’s warnings', () => {
+  const plot = { left: 0, right: 400, top: 0, bottom: 300 };
+  it.each([
+    ['a scatter', (w?: number, h?: number) => <VizScatter data={[{ id: 'a', x: 1, y: null as unknown as number }, { id: 'b', x: 2, y: 3 }]} {...(w === undefined ? {} : { width: w, height: h })} />, 'scatter of y against x', '1 row draws nothing: 1 has no value to draw'],
+    ['a line', (w?: number, h?: number) => <VizLine data={[{ at: 1, value: 1 }, { at: 2, value: Number.NaN }, { at: 3, value: 3 }]} {...(w === undefined ? {} : { width: w, height: h })} />, 'value over date', '1 row draws nothing: 1 holds a value that cannot be placed as a number'],
+  ] as const)('%s', (_kind, draw, title, words) => {
+    const alone = render(draw());
+    const svg = alone.container.querySelector('svg')!;
+    expect(svg.getAttribute('aria-label')).toBe(`${title} — ${words}`);
+    expect([...svg.querySelectorAll('.vzf-undated-note')].map((t) => t.textContent)).toEqual([words]);
+    cleanup();
+    // under a frame's collection, the sentence is the collection's, not the chart's own margin
+    const framed = render(<ViewWarnings viewId="v" width={400} height={300} plot={plot}>{(height) => draw(400, height)}</ViewWarnings>);
+    expect(framed.container.querySelector('.vzf-view-warnings')!.textContent).toContain(words);
+    expect(framed.container.querySelector('.vzf-undated-note')).toBeNull();
+  });
+});
+
+describe('a scatter is sized by the points it draws, never by a row it does not', () => {
+  const yTicks = (container: HTMLElement): string[] => [...container.querySelectorAll('[data-axis-orient="left"] text.vzf-tick')].map((t) => t.textContent!);
+  it('a missing y is not read as 0: the one point drawn stands on the plot, and the ticks are its own', () => {
+    const { container } = render(<VizScatter data={[{ id: 'a', x: 1, y: null as unknown as number }, { id: 'b', x: 2, y: 3 }]} width={400} height={300} />);
+    const dots = [...container.querySelectorAll('circle.vzf-dot')];
+    expect(dots).toHaveLength(1);
+    const cy = Number(dots[0]!.getAttribute('cy'));
+    expect(cy).toBeGreaterThan(0);
+    expect(cy).toBeLessThan(300);
+    // it ticked 0 – 1.0 and drew the point at cy = -458
+    expect(yTicks(container)).not.toContain('0');
+    expect(yTicks(container).length).toBeGreaterThan(1);
+    expect(yTicks(container).map(Number).every((t) => t > 2 && t < 4)).toBe(true);
+  });
+  it('a NaN row sizes no axis: the ticks are the drawn point’s', () => {
+    const { container } = render(<VizScatter data={[{ id: 'a', x: 2, y: 3 }, { id: 'b', x: Number.NaN, y: 1 }]} width={400} height={300} />);
+    // it ticked y 1 – 3, from a row it does not draw
+    expect(yTicks(container).length).toBeGreaterThan(1);
+    expect(yTicks(container).map(Number).every((t) => t > 2 && t < 4)).toBe(true);
+    const alone = render(<VizScatter data={[{ id: 'a', x: 2, y: 3 }]} width={400} height={300} />);
+    expect(yTicks(container)).toEqual(yTicks(alone.container));
+  });
+  it('a host domain still wins', () => {
+    const { container } = render(<VizScatter data={[{ id: 'a', x: 1, y: null as unknown as number }, { id: 'b', x: 2, y: 3 }]} domain={{ y: [0, 5] }} width={400} height={300} />);
+    expect(yTicks(container)).toEqual(['0', '1', '2', '3', '4', '5']);
   });
 });
 
