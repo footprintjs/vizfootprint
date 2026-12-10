@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A host can bind a stock SVG renderer for export and save a completed paint with its marks and warnings. The file, default caption and reader identify the host as the source of its dashboard revision, cursor and versions. A newer update or disposal retires the paint handle. See [chart export](ui/src/export/README.md).
+
 ## 5.0.0 — 2026-12-10
 
 5.0.0 has the same runtime as 4.21.0. The major version corrects the compatibility classification of the clear-all change shipped in 4.21.0.
