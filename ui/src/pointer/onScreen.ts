@@ -134,10 +134,10 @@ const ASKING = new WeakSet<object>();
 /** An approval stated at `land` beside `ask`: one source of the yes. */
 const ONE_SOURCE: VizHeldRefusal = Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.oneSource });
 
-/** A held call another `onScreen` wrapped, handed to one with `ask`: refused, nothing done. */
 /** A call whose inner port already asks, reaching an `onScreen` with `ask`: refused before anyone is asked. */
 const ASKED_TWICE: VizPrepared = Object.freeze({ status: 'refused', result: Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.askedTwice }) });
 
+/** A held call another `onScreen` wrapped, handed to one with `ask`: refused, nothing done. */
 const WRAPPED_ELSEWHERE: VizPrepared = Object.freeze({ status: 'refused', result: Object.freeze({ ok: false, reason: 'PAYLOAD_INVALID', detail: ASKED_DETAIL.wrappedElsewhere }) });
 
 /** Whether `first` is a call the host already prepared (a `ready` or a `refused` one), not a tool name. */
