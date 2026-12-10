@@ -86,15 +86,17 @@ const OPEN: VizTool = {
 const HOVER: VizTool = {
   name: 'hover',
   description:
-    'Point at one mark of a view without selecting it: the mark of value on field. A read: nothing lands and nothing is ' +
-    'filtered. The answer says how many rows that mark holds now, of the view\'s rows, under the selections that reach ' +
-    'the view. viewId null ends the pointing.',
+    'Point at something on a view without selecting it, so the person sees what you are looking at: one mark (field ' +
+    'and value), a whole column (field, no value) or the whole view (viewId alone). Use it while you read or answer ' +
+    'about a column or a chart. A read: nothing lands and nothing is filtered. The answer counts the view\'s rows ' +
+    'under the selections that reach it (of) and the rows the look holds (rows): the rows of that mark, the rows that ' +
+    'hold a value in that column, or all of them for the view. viewId null ends the pointing.',
   inputSchema: {
     type: 'object',
     properties: {
-      viewId: { type: ['string', 'null'], description: 'The view the mark is on; null ends the pointing.' },
-      field: { type: 'string', description: 'A field the view shows on one of its channels.' },
-      value: { type: ['string', 'number', 'boolean'], description: 'The value whose mark to point at: a text, a number, true or false.' },
+      viewId: { type: ['string', 'null'], description: 'The view to point at; null ends the pointing.' },
+      field: { type: 'string', description: 'A column of the view\'s table. Alone: point at the whole column. With value: a field the view shows on one of its channels.' },
+      value: { type: ['string', 'number', 'boolean'], description: 'The value whose mark to point at: a text, a number, true or false. Leave it out to point at the whole column.' },
     },
     required: ['viewId'],
     additionalProperties: false,

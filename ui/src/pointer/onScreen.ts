@@ -25,7 +25,7 @@
  * person's turn is the call's: a waiting ask holds the line, as a play does.
  * With no `ask`, nothing here differs.
  */
-import { readLandOptions, type VizHeldRefusal, type VizLandOptions, type VizPrepare, type VizPrepared, type VizShowing, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
+import { readLandOptions, type VizHeldRefusal, type VizLandOptions, type VizLooksAt, type VizPrepare, type VizPrepared, type VizShowing, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
 import { askFor, LONGEST_TIMER, type AskStatus, type OnScreenAnswer, type OnScreenApproval, type OnScreenAsking, type ReadAnswer } from './ask.js';
 import { oneAtATime } from './oneAtATime.js';
@@ -465,9 +465,14 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     ask !== undefined && (ready.approvable !== false || act !== undefined || shows?.some((item) => item.kind !== 'look') === true);
 
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
-  async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined): Promise<VizToolResult> {
+  async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined, looksAt: VizLooksAt | undefined): Promise<VizToolResult> {
     const asked: Asked | undefined = isAsked(ready, act, shows) ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) } : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
+    if (looksAt !== undefined && (shows === undefined || shows.length === 0)) {
+      // a look at a whole view or column names no row: the rows a look at a mark lit go dark, as when a hover ends
+      unlight();
+      return show(ready, { looksAt }, looksAt.viewId, options.signal?.(), true, asked);
+    }
     // a call that shows nothing (a proposed chart, an adopt) is asked with nothing drawn
     if (asked !== undefined && (shows === undefined || shows.length === 0)) return askThenLand(ready, { placed: false, words: said.nothingShown(), lands: true }, asked, options.signal?.(), false);
     if (shows === undefined || shows.length === 0) {
@@ -507,7 +512,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       const asks = isAsked(prepared, prepared.act, prepared.shows);
       /** The one land this call was shown for: its answer, the approval it carried, and whether its play reached the port's own `land`. */
       let kept: { answer: Promise<VizToolResult>; readonly approval: StatedApproval; reached: boolean } | undefined;
-      const { act, shows } = prepared;
+      const { act, shows, looksAt } = prepared;
       // a prepared call takes its turn when it is landed, and is shown and landed once; it is frozen, as the port's
       // own is. What the host states at the land (who approved) is the port's to record and to answer for.
       // `stale` and `decline` are the port's own, handed on as they are.
@@ -533,7 +538,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
           const mine = { approval: stated.approval, reached: false, answer: undefined as unknown as Promise<VizToolResult> };
           // an asked call lands with the person's yes: what it hands this land replaces what was stated, which states no approval
           const reaching: Ready = { ...prepared, land: (asked?: VizLandOptions) => { mine.reached = true; return prepared.land(asked ?? landOptions); } };
-          mine.answer = inTurn(() => landOnScreen(reaching, act, shows));
+          mine.answer = inTurn(() => landOnScreen(reaching, act, shows, looksAt));
           kept = mine;
           // the port had no place for the approval and landed nothing: its answer is not kept either, so the call can
           // still be landed with no approval
@@ -551,7 +556,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       return inTurn(async () => {
         const prepared = await port.prepare(name, args, context);
         if (prepared.status === 'ready' && ask !== undefined && ASKING.has(prepared)) return (ASKED_TWICE as Extract<VizPrepared, { status: 'refused' }>).result;
-        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows);
+        if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows, prepared.looksAt);
         if (prepared.status === 'refused') return prepared.result;
         // a status this version does not know is not landed
         return { ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(undefined) };

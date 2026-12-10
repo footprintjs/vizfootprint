@@ -303,7 +303,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
       {/* a PLAIN field label — deliberately not .vzf-axis-label (that class is
           the interactive picker affordance; the map has no encoding picker,
           so it must not look like it does) */}
-      <text className="vzf-map-field" x={width - PAD.r} y={height - 6} textAnchor="end" data-map-field={regionField} aria-hidden="true">
+      <text className="vzf-map-field" x={width - PAD.r} y={height - 6} textAnchor="end" data-map-field={regionField} data-vzf="field-title" data-field={regionField} aria-hidden="true">
         {regionField}
       </text>
       {/* viewId anchors the a11y relationship between chart + emissions in tests */}

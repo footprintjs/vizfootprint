@@ -1150,6 +1150,43 @@ await session.countMark({ viewId: 'bar', field: 'category', value: 'B' });
 // → { ok: true, viewId: 'bar', table: 'data', rows: 4, of: 12 }
 ```
 
+## Counting the rows of a view, or of one column (`countRows`)
+
+`countRows({ viewId, field? })` answers how many rows a view holds under the
+selections that reach it (`of`), and how many of them hold a value in `field`
+(`rows`). A cell holds a value by the library's one rule,
+`describeTable.ts · holdsValue`: null, a missing cell, `NaN` and an invalid
+Date hold none. With no `field`, `rows` is `of`: the whole view. The answer has
+the shape `countMark` gives: `{ ok: true, viewId, table, rows, of }`. It is a
+read with the same law: the private `viewClauses` helper, the version checked
+after the engine answers (`version-moved`), `notJudged` when the engine refuses
+or the view is not judged at the cursor. A whole view is one engine count. On
+an engine that runs SQL a column is two counts, the second under an `IS NULL`
+point: the landing writes `NaN` and an invalid Date as NULL there
+(`../data/landing.ts`), so that count is the rule and no cell leaves the
+engine. The memory engine keeps a `NaN` in the row and no clause names it, so
+there the column's cells are read back under the same clauses, at most
+`COUNT_ROWS_READ_LIMIT` (100,000) of them, and judged one by one. Past the
+limit, or when the engine hands back fewer cells than it counted, the column is
+not judged: `{ ok: true, viewId, table, notJudged: 'over-limit', note }`, the
+note naming the rows and the limit (`RowsCountResult`). Never a count of part
+of the rows. The agent's `hover` tool uses it for a look at a
+whole column or a whole view.
+
+It refuses, and never throws. The query is read as plain own data, and no
+getter is run (`markQuery.ts · rowsQueryOf`): `viewId` a text, `field` a text
+when given, anything else `bad-query`. An unknown view, or a field that is no
+column of the view's table, is refused with the closest names under `nearest`.
+Any column of the table is admitted, drawn or not: the session does not know
+which columns a chart shows.
+
+```ts
+await session.countRows({ viewId: 'scatter', field: 'price' });
+// → { ok: true, viewId: 'scatter', table: 'data', rows: 30, of: 40 } (10 rows hold no price)
+await session.countRows({ viewId: 'scatter' });
+// → { ok: true, viewId: 'scatter', table: 'data', rows: 40, of: 40 }
+```
+
 ## An act that names `asOf` lands only at that position
 
 `asOf` (the stamp `whats_here` serves) is judged at the act door, and judged

@@ -31,6 +31,12 @@ export interface AxisLabelProps {
    * name. Absent = drawn as written, which is how every title was drawn before.
    */
   readonly room?: number;
+  /**
+   * The column this title names. Given, the label carries it as a hook a host finds it by
+   * (`[data-vzf="axis-title"][data-field="<field>"]`): where a pointer shows a look at the whole column. Absent =
+   * the title names no one column (a count axis), and carries `data-vzf="axis-title"` alone.
+   */
+  readonly field?: string;
   readonly onOpen: (channel: string) => void;
 }
 
@@ -48,6 +54,8 @@ export function AxisLabel(props: AxisLabelProps): JSX.Element {
       tabIndex={0}
       aria-label={`Encode the ${channel} axis (currently ${whole})`}
       data-axis-channel={channel}
+      data-vzf="axis-title"
+      data-field={props.field}
       transform={rotate ? `rotate(${rotate} ${x} ${y})` : undefined}
       onClick={() => onOpen(channel)}
       onKeyDown={onKey}

@@ -1,5 +1,5 @@
 /**
- * `hover` — a pointer at a mark is a READ.
+ * `hover` — a pointer at a mark, a whole column or a whole view is a READ.
  *
  * THE LAW: a hover never reaches the record. Twin sessions take the same acts; one also hovers between them, any
  * number of times, refusals included. After every act the commits, the gaps, `whats_here` (whole, byte for byte)
@@ -37,6 +37,7 @@ describe('hover: what the mark holds now', () => {
     const s = fresh();
     const prepared = await hoverOf(s).prepare('viz.hover', { viewId: 'bar', field: 'category', value: 'Party' });
     expect(prepared).toMatchObject({ status: 'ready', tool: 'hover', shows: [{ kind: 'look', viewId: 'bar', field: 'category', value: 'Party' }] });
+    expect('looksAt' in prepared).toBe(false);
     expect('rows' in (prepared as unknown as { shows: object[] }).shows[0]!).toBe(false);
     const def = makeDashboardDef();
     const keyedDef = { ...def, data: { data: { ...def.data['data']!, key: 'id' } } };
@@ -70,7 +71,7 @@ describe('hover: what the mark holds now', () => {
   it('viewId null ends the pointing: a read of nothing, nothing shown', async () => {
     const prepared = await hoverOf(fresh()).prepare('viz.hover', { viewId: null });
     expect(prepared).toMatchObject({ status: 'ready', tool: 'hover' });
-    expect('shows' in prepared).toBe(false);
+    expect('shows' in prepared || 'looksAt' in prepared).toBe(false);
     expect(await (prepared as { land(): Promise<unknown> }).land()).toEqual({ ok: true, hover: null });
   });
 });
@@ -78,7 +79,8 @@ describe('hover: what the mark holds now', () => {
 describe('hover: refusals are sentences, and file nothing', () => {
   const CASES: readonly (readonly [string, Record<string, unknown>, unknown])[] = [
     ['no field', { viewId: 'bar', value: 'A' }, 'PAYLOAD_INVALID'],
-    ['no value', { viewId: 'bar', field: 'category' }, 'PAYLOAD_INVALID'],
+    ['a field that is not a string, with no value', { viewId: 'bar', field: 3 }, 'PAYLOAD_INVALID'],
+    ['a null field', { viewId: 'bar', field: null }, 'PAYLOAD_INVALID'],
     ['a value that is not one value', { viewId: 'bar', field: 'category', value: ['A'] }, 'PAYLOAD_INVALID'],
     ['a view that is not a string', { viewId: 5, field: 'category', value: 'A' }, 'PAYLOAD_INVALID'],
     ['a null value', { viewId: 'bar', field: 'category', value: null }, 'PAYLOAD_INVALID'],
@@ -95,7 +97,7 @@ describe('hover: refusals are sentences, and file nothing', () => {
       const prepared = await hoverOf(s).prepare('viz.hover', args);
       expect(prepared.status).toBe('refused');
       const result = (prepared as { result: Record<string, unknown> }).result;
-      if (typeof want === 'string') expect(result).toEqual({ ok: false, reason: want, detail: 'hover requires viewId (a string, or null to end the pointing), field (a string) and value (a text, a finite number, true or false)' });
+      if (typeof want === 'string') expect(result).toEqual({ ok: false, reason: want, detail: 'hover requires viewId (a string, or null to end the pointing); then field (a string) to look at a column, and value (a text, a finite number, true or false) to look at one mark' });
       else expect(result).toEqual(want);
       expect(s.gaps()).toEqual([]);
     });
@@ -153,7 +155,78 @@ describe('hover: refusals are sentences, and file nothing', () => {
   });
 });
 
-describe('THE LAW: a hover never reaches the record', () => {
+describe('hover: a look at a whole column or a whole view', () => {
+  const holds = (field: string) => SAMPLE_ROWS.filter((r) => r[field] !== null && r[field] !== undefined);
+
+  it('a field with no value looks at the column: rows that hold a value in it, of the view\'s rows; it names no row', async () => {
+    const s = fresh();
+    const prepared = await hoverOf(s).prepare('viz.hover', { viewId: 'scatter', field: 'price' });
+    expect(prepared).toMatchObject({ status: 'ready', tool: 'hover', approvable: false, looksAt: { viewId: 'scatter', field: 'price' } });
+    // it points at no act and no mark, and the look is the port's frozen copy
+    expect('shows' in prepared || 'act' in prepared).toBe(false);
+    expect(Object.isFrozen((prepared as { looksAt: object }).looksAt)).toBe(true);
+    expect(await (prepared as { land(): Promise<unknown> }).land()).toEqual({ ok: true, viewId: 'scatter', table: 'data', rows: holds('price').length, of: 40, field: 'price' });
+    // under a selection that reaches the view: counted under it
+    await vizAsTools(s).call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' });
+    const formal = SAMPLE_ROWS.filter((r) => r['category'] === 'Formal');
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter', field: 'rating' })).toEqual({ ok: true, viewId: 'scatter', table: 'data', rows: formal.length, of: formal.length, field: 'rating' });
+  });
+
+  it('a column the view shows on no channel is still a column of its table: counted, and the screen says where it is drawn', async () => {
+    expect(await hoverOf(fresh()).call('viz.hover', { viewId: 'bar', field: 'price' })).toEqual({ ok: true, viewId: 'bar', table: 'data', rows: 40, of: 40, field: 'price' });
+  });
+
+  it('counts a column with empty cells: a null and a missing cell hold no value', async () => {
+    const rows = SAMPLE_ROWS.map((r, i) => (i % 4 === 0 ? { ...r, rating: null } : r));
+    const s = buildDashboard(makeDashboardDef({ rows: rows as never })).createSession();
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter', field: 'rating' })).toEqual({ ok: true, viewId: 'scatter', table: 'data', rows: 30, of: 40, field: 'rating' });
+  });
+
+  it('viewId alone looks at the whole view: every row it keeps', async () => {
+    const s = fresh();
+    const prepared = await hoverOf(s).prepare('viz.hover', { viewId: 'bar' });
+    expect((prepared as { looksAt: object }).looksAt).toEqual({ viewId: 'bar' });
+    expect(await (prepared as { land(): Promise<unknown> }).land()).toEqual({ ok: true, viewId: 'bar', table: 'data', rows: 40, of: 40 });
+    await vizAsTools(s).call('viz.dispatch', { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] });
+    const inRange = SAMPLE_ROWS.filter((r) => (r['price'] as number) >= 60 && (r['price'] as number) <= 100).length;
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'bar' })).toEqual({ ok: true, viewId: 'bar', table: 'data', rows: inRange, of: inRange });
+    // a view that shows nothing on a channel still keeps rows
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'display' })).toMatchObject({ ok: true, viewId: 'display' });
+    // a layer reads its own table
+    const net = buildDashboard(makeNetworkDef()).createSession();
+    expect(await hoverOf(net).call('viz.hover', { viewId: 'net~nodes', field: 'group' })).toEqual({ ok: true, viewId: 'net~nodes', table: 'nodes', rows: 3, of: 3, field: 'group' });
+  });
+
+  it('refuses an unknown view or column with the nearest real names, and files nothing', async () => {
+    const s = fresh();
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scater', field: 'price' })).toEqual({ ok: false, reason: 'UNKNOWN_VIEW', detail: 'no declared view "scater"', nearest: [{ viewId: 'scatter', label: 'Price × rating' }] });
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scater' })).toMatchObject({ ok: false, reason: 'UNKNOWN_VIEW', nearest: [{ viewId: 'scatter' }] });
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter', field: 'prise' })).toEqual({ ok: false, reason: 'UNKNOWN_COLUMN', detail: 'no column "prise" in table "data"', nearest: [{ field: 'price' }] });
+    expect(s.gaps()).toEqual([]);
+  });
+
+  it('a frame (a view that reads only through its layers) is refused at prepare, naming the layers: nothing shown, nothing landed', async () => {
+    const net = buildDashboard(makeNetworkDef()).createSession();
+    const FRAME = { ok: false, reason: 'NOT_SHOWN', detail: 'view "net" reads only through its layers, so it has no rows of its own to point at — point at one of them: net~nodes, net~edges', nearest: [{ viewId: 'net~nodes' }, { viewId: 'net~edges' }] };
+    for (const args of [{ viewId: 'net' }, { viewId: 'net', field: 'group' }, { viewId: 'net', field: 'nope' }]) {
+      const prepared = await hoverOf(net).prepare('viz.hover', args);
+      expect(prepared).toEqual({ status: 'refused', result: FRAME });
+    }
+    expect(net.gaps()).toEqual([]);
+  });
+
+  it('a count the session cannot read at the land is UNREADABLE in its words; one it cannot judge says why', async () => {
+    const s = fresh();
+    const prepared = await hoverOf(s).prepare('viz.hover', { viewId: 'scatter', field: 'price' });
+    s.countRows = async () => ({ ok: false, reason: 'version-moved', rejected: 'table "data" was refreshed while the rows were counted — ask again' });
+    expect(await (prepared as { land(): Promise<unknown> }).land()).toEqual({ ok: false, reason: 'UNREADABLE', detail: 'table "data" was refreshed while the rows were counted — ask again' });
+    s.countRows = async (q) => ({ ok: true, viewId: q.viewId, table: 'data', notJudged: 'count-refused' });
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter', field: 'price' })).toEqual({ ok: true, viewId: 'scatter', table: 'data', notJudged: 'count-refused', field: 'price' });
+    expect(await hoverOf(s).call('viz.hover', { viewId: 'scatter' })).toEqual({ ok: true, viewId: 'scatter', table: 'data', notJudged: 'count-refused' });
+  });
+});
+
+describe('THE LAW: a hover never reaches the record (a mark, a column or a view)', () => {
   const ACTS: readonly Record<string, unknown>[] = [
     { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' },
     { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] },
@@ -164,6 +237,9 @@ describe('THE LAW: a hover never reaches the record', () => {
     { viewId: 'bar', field: 'category', value: 'Party' }, { viewId: 'scatter', field: 'price', value: 62 },
     { viewId: 'barr', field: 'category', value: 'A' }, { viewId: 'bar', field: 'price', value: 1 }, { viewId: null },
     { viewId: 'bar', field: 'categry', value: 'A' }, { viewId: 5 },
+    // looks at a whole column and a whole view, and their refusals
+    { viewId: 'scatter', field: 'price' }, { viewId: 'bar', field: 'rating' }, { viewId: 'bar' }, { viewId: 'display' },
+    { viewId: 'scatter', field: 'prise' }, { viewId: 'scater' }, { viewId: 'bar', field: 7 },
   ];
 
   it('after any number of hovers, the commits, gaps, whats_here and a checkpoint equal those of a session that never hovered', async () => {

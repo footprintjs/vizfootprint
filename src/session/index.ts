@@ -52,6 +52,8 @@ export type {
   MarkQuery,
   MarkCountResult,
   MarkCountRefusal,
+  RowsQuery,
+  RowsCountResult,
   SaveSelectionSource,
   SaveSelectionResult,
   ApplySavedOptions,
@@ -137,7 +139,7 @@ export type { FdrStep, LedgerRowDifference } from '../fdr/index.js';
 // …and the one way a row's p is put into words (a bound below 0.0001, never
 // "p = 0"), so every reader that prints a ledger row prints it the same way.
 export { formatPValue } from '../fdr/index.js';
-export { VIEW_QUERY_DEFAULT_LIMIT } from './session.js';
+export { VIEW_QUERY_DEFAULT_LIMIT, COUNT_ROWS_READ_LIMIT } from './session.js';
 export { SAVED_ROWS_LIMIT } from './savedRows.js';
 // what an agent's declaration may hold, as JSON — the session refuses one past it, whichever door it came through
 export { AGENT_DECLARATION_MAX_BYTES } from './names/bounds.js';

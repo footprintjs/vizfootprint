@@ -25,7 +25,7 @@ import { actTarget, commitFree, declineAct, declinedCall, declinedDetail, readDe
 import type { DispatchAction, GapOp, InteractionSession } from '../session/index.js';
 import { positionOf } from './gestures/position.js';
 import { heldCopy } from './heldCopy.js';
-import type { VizHeldRefusal, VizPrepared, VizShowing, VizToolResult } from './port.js';
+import type { VizHeldRefusal, VizLooksAt, VizPrepared, VizShowing, VizToolResult } from './port.js';
 
 /** A call the port refuses before anything lands. */
 export const refusedCall = (result: VizToolResult): VizPrepared => Object.freeze({ status: 'refused', result });
@@ -147,7 +147,7 @@ const sameApproval = (a: Approval, b: Approval | undefined): boolean => b !== un
  * `ALREADY_LANDED` is answered only when something of the call landed, or
  * may have (its land has not answered, or failed with an error).
  */
-export function readyCall(tool: string, perform: (approval?: Approval) => VizToolResult | Promise<VizToolResult>, held: Held, act?: DispatchAction, shows?: readonly VizShowing[]): VizPrepared {
+export function readyCall(tool: string, perform: (approval?: Approval) => VizToolResult | Promise<VizToolResult>, held: Held, act?: DispatchAction, shows?: readonly VizShowing[], looksAt?: VizLooksAt): VizPrepared {
   let landed: { readonly answer: Promise<VizToolResult>; readonly approval: Approval | undefined; outcome: Outcome } | undefined;
   let declined: VizToolResult | undefined;
   const nothing = nothingToApprove(tool, held);
@@ -160,6 +160,8 @@ export function readyCall(tool: string, perform: (approval?: Approval) => VizToo
     ...(act !== undefined ? { act: heldCopy(act, true) } : {}),
     // `act` and `shows` are never set together: a tool that lands one dispatch says so with `act`
     ...(act === undefined && shows !== undefined ? { shows: heldCopy(shows, true) } : {}),
+    // a look at a whole view or column points at no act and no mark: it is set alone
+    ...(act === undefined && shows === undefined && looksAt !== undefined ? { looksAt: heldCopy(looksAt, true) } : {}),
     land: (options?: unknown) => {
       const stated = readLandOptions(options);
       if (!stated.ok) return Promise.resolve(stated.refusal);

@@ -2,7 +2,8 @@
 
 Five optional tools that let an agent do what a person does with the desk's
 controls: step through the record, clear every selection, read the rows
-behind a view, bring a view to the front, and point at a mark. A host asks for
+behind a view, bring a view to the front, and point at a mark, a whole column
+or a whole view. A host asks for
 them by name when it builds the port. A port built without `gestures` serves
 the same menu, byte for byte, as before.
 
@@ -21,7 +22,7 @@ name, a name given twice, or a value that is not a list, throws a `TypeError`.
 | `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it | the one act, naming the views it clears (`clear: ['bar', 'scatter']`), never `'all'` |
 | `rows` | `{ viewId \| table, sort?: { field, order }, limit? (1–50, default 10), offset? }` | nothing: a read | nothing |
 | `open` | `{ viewId, intent? }` | the layout notes on `layout:dashboard` that bring the view to the front (`preset = focus`, then `focus = <viewId>`), only those not already true; more than one is one group | each note, as an act |
-| `hover` | `{ viewId, field, value }` (`value` a text, a finite number or true/false), or `{ viewId: null }` | nothing: a read that never reaches the record | one look item; on the table's key field it names the row by the one reading of a row id (`rowIdText`: `-7` is the row `'-7'`), and a value that names no row (a number past 2^53 - 1 from zero) names none |
+| `hover` | `{ viewId, field, value }` (`value` a text, a finite number or true/false) for one mark, `{ viewId, field }` for a whole column, `{ viewId }` for the whole view, or `{ viewId: null }` | nothing: a read that never reaches the record | a mark: one look item; on the table's key field it names the row by the one reading of a row id (`rowIdText`: `-7` is the row `'-7'`), and a value that names no row (a number past 2^53 - 1 from zero) names none; a column or a view: no `shows`, but `looksAt` (`{ viewId, field? }`) |
 
 `intent`, when it is not a text, is no intent, as `viz.dispatch` reads it: the
 tool's own words are stored.
@@ -109,7 +110,7 @@ A refusal is `{ ok: false, reason, detail, nearest? }`. The reasons are
 | `UNKNOWN_VIEW` | no such view; `nearest` lists the closest names |
 | `UNKNOWN_TABLE` | `rows` names no such table; `nearest` lists the closest tables |
 | `UNKNOWN_COLUMN` | a field that is no column of the view's table; `nearest` lists the closest |
-| `NOT_SHOWN` | `hover` names a column the view draws on no channel now |
+| `NOT_SHOWN` | `hover` at a mark names a column the view draws on no channel now (a look at a whole column admits any column of the table); a look at a frame (a view that reads only through its layers) is refused at prepare, `nearest` listing its layer addresses |
 | `UNADDRESSABLE_VALUE` | `hover` names a value of the wrong type for its column; the sentence is the one `viz.dispatch` files for the same value |
 | `POSITION_MOVED` | the session moved since the call was prepared or since its last step; `left` steps were not sent, and `cleared`/`landed` list what this call's own steps landed |
 | `NO_STEP` | there is no step back or forward from the cursor; the answer carries `cursor`, `back` and `forward` |
@@ -134,11 +135,29 @@ narrowed answer never reads as the whole table; with none in force it is
 
 ## `hover` never reaches the record
 
-`hover` counts the rows under one mark (`session.countMark`): how many rows of
-the view's table have that value, under the selections that reach the view,
-and of how many. It adds no commit, no cursor move, no gap and no
-ordered-history entry. `hover.test.ts` ("THE LAW") pins it on twin sessions:
-the record checkpoint before and after is the same. When the field is the
+`hover` points at one mark, a whole column or a whole view. Each answer
+counts the view's rows under the selections that reach it (`of`) and the rows
+the look holds (`rows`):
+
+| the look | arguments | `rows` | the session door |
+|---|---|---|---|
+| one mark | `{ viewId, field, value }` | the rows with that value | `countMark` |
+| a whole column | `{ viewId, field }` | the rows that hold a value in that column (not null) | `countRows` |
+| the whole view | `{ viewId }` | all of them | `countRows` |
+
+A look at a column admits any column of the view's table: the session does
+not know which columns a chart draws (a table shows columns no channel names),
+so the screen says where the column is, or that it is drawn nowhere. On the
+memory engine a column look reads at most 100,000 cells
+(`COUNT_ROWS_READ_LIMIT`); past that the answer says `notJudged: 'over-limit'`
+with a `note` naming the limit, and counts nothing. Neither a
+column look nor a view look names a row, so they light none. A frame reads no
+rows at its own address, so a look at it (whole, or at a column) is refused at
+prepare, before anything is shown, naming the layers to point at instead.
+
+None of them adds a commit, no cursor move, no gap and no
+ordered-history entry. `hover.test.ts` ("THE LAW") pins it on twin sessions,
+for all three looks: the record checkpoint before and after is the same. When the field is the
 table's key and the value counts at least one row, the look carries the row
 id (`rows`), so a host can light that row elsewhere; a value that counts no
 row lights nothing. `{ viewId: null }` ends the pointing.
@@ -154,6 +173,11 @@ step (`direction` `back`, `forward` or `to`), or a look. `onScreen` in
 `vizfootprint-ui/pointer` points at each item in order and lands the call once,
 at the last.
 
+A look at a whole column or a whole view is not a `VizShowing` (a new kind
+there would break a host that reads the kinds exhaustively). Its prepared call
+carries `VizPrepared.looksAt` (`{ viewId, field? }`, frozen) and no `shows`.
+`onScreen` points at the column's title or the view, and lights no row.
+
 ## Files
 
 | File | Owns |
@@ -165,7 +189,7 @@ at the last.
 | `step.ts`, `clearAll.ts`, `rows.ts`, `open.ts`, `hover.ts` | one tool each |
 
 The session doors they use: `seek`, `stepBackTarget`/`stepForwardTarget`,
-`clearAllAction`, `clearAllActions`, `viewQuery`, `countMark` and `overview`.
+`clearAllAction`, `clearAllActions`, `viewQuery`, `countMark`, `countRows` and `overview`.
 None of them is new law: `clearAllAction` is the session's one clear of
 several selections, `clearAllActions` the per-kind clear rule (`clearAction`)
-over a list, and `countMark` is two engine counts.
+over a list, and `countMark` and `countRows` are two engine counts each.

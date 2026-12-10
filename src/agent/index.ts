@@ -43,7 +43,7 @@ export type {
   VizProposeChartResult,
   VizPortRefusal,
 } from './vizAsTools.js';
-export type { OverviewReadGrant, VizShowing } from './port.js';
+export type { OverviewReadGrant, VizLooksAt, VizShowing } from './port.js';
 export { GESTURE_TOOLS, ROWS_LIMIT, ROWS_DEFAULT_LIMIT, ROWS_CELL_CHARACTERS } from './gestures/menu.js';
 export type { VizGestureTool } from './gestures/menu.js';
 export type { VizGestureRefusal, VizGestureRefusalReason, NearestTable } from './gestures/names.js';

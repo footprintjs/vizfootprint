@@ -97,6 +97,10 @@ scatterRenderer({ selectGroups: true, legendLimit: 10 });
   the last entry is `not-drawn`; a question naming another field is
   `other-field`; a legend that takes no press is no place (`not-answered`),
   because a place is where a press acts.
+- **Which column it names.** The band carries `data-vzf="legend"`, and, given
+  `field` (the scatter's colour field, the line's series field),
+  `data-field="<field>"`: the hook a pointer shows a look at that whole column
+  on (`../../pointer`, `looksAt`). With no `field` it names no column.
 
 ## Which charts
 

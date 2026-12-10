@@ -493,8 +493,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
           );
         })}
         {/* the two interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither */}
-        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - PAD.l - PAD.r } : {})} />}
-        {axes && <AxisLabel x={14} y={(top + height - PAD.b) / 2} text={yLabel} channel="y" anchor="middle" rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: height - PAD.b - top } : {})} />}
+        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={xLabel} channel="x" field={xField} onOpen={openPicker} {...(xTitle.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {axes && <AxisLabel x={14} y={(top + height - PAD.b) / 2} text={yLabel} channel="y" field={yField} anchor="middle" rotate={-90} onOpen={openPicker} {...(yTitle.declared ? { room: height - PAD.b - top } : {})} />}
         {/* the notes no warning collection holds: one stack in the top margin, never inside the plot */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 4} />
         <desc>{`view ${viewId}: click a box to select ${xLabel}; click it again to clear`}</desc>
