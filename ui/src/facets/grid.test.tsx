@@ -35,6 +35,7 @@ async function example(
   typed: boolean,
   scales?: NonNullable<ViewEncodingDecl['facet']>['scales'],
   positional = false,
+  observations: readonly typeof rows[number][] = rows,
 ) {
   const view: ViewEncodingDecl = {
     viewId: 'dots',
@@ -48,7 +49,7 @@ async function example(
     data: {
       other: { key: 'id', rows: [...rows, { id: 'c9', cohort: 'C', dose: 9, response: 99 }] },
       t: {
-        rows,
+        rows: observations,
         ...(positional ? {} : { key: 'id' }),
         ...(typed
           ? {
@@ -445,4 +446,19 @@ it.each([
     await other.close();
     await f.close();
   }
+});
+
+it('keeps genuine zero and names the missing position only in its own panel', async () => {
+  const grid = await example(true, undefined, false, [
+    { id: 'a', cohort: 'A', dose: 0, response: 0 },
+    { id: 'absent', cohort: 'A', dose: 2, response: null as unknown as number },
+    { id: 'b', cohort: 'B', dose: 3, response: 4 },
+  ]);
+  try {
+    await grid.update();
+    const panels = Array.from(grid.el.querySelectorAll('svg.vzf-scatter'));
+    expect(panels.map(panel => panel.querySelectorAll('circle.vzf-dot').length)).toEqual([1, 1]);
+    expect(panels[0]!.closest('figure')!.textContent).toContain('1 row draws nothing');
+    expect(panels[1]!.closest('figure')!.textContent).not.toContain('no value to draw');
+  } finally { await grid.close(); }
 });

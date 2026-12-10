@@ -95,7 +95,8 @@ it('refuses incomplete pages, absent columns, unmet axes and stale evidence', ()
   }
   expect(plan(full, windowOf(full.rows, { columns: ['x'] }))).toHaveProperty('message');
   expect(plan(full, refused)).toHaveProperty('message');
-  expect(plan(windowOf([point('A', NaN)]))).toHaveProperty('message');
+  expect(plan(windowOf([point('A', Infinity)]))).toHaveProperty('message');
+  expect(cells(plan(windowOf([point('A', NaN)])))).toHaveLength(1);
   for (const bindings of [{}, { facet: 'g' }, { facet: 'g', x: 'x' }] as RenderEncodings[])
     expect(plan(full, undefined, undefined, bindings)).toHaveProperty('message');
   for (const resolution of [{ mode: 'independent' }, { mode: 'shared', basis: 'table' }] as const) {

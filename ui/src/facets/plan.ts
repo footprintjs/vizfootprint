@@ -1,3 +1,4 @@
+import { missingPosition } from '../charts/positions/missing.js';
 import { cellOf, compareSortValues, type Row } from 'vizfootprint/data';
 import { frameDomains, groupValueOf, MAX_FACETS, type FacetDecl, type ViewEncodingDecl } from 'vizfootprint/def';
 import { wholeViewWindow, type ViewQueryResult } from 'vizfootprint/session';
@@ -44,7 +45,8 @@ export function completeFacetWindow(
 
 /** Shared and independent describe panels. The axes inside one cell still use the ordinary frame fold. */
 function pointFrame(rows: readonly Row[], enc: RenderEncodings, frame: ViewEncodingDecl['frame']): Frame {
-  const axis = (field: string) => ({ type: 'number' as const, values: rows.map((r) => cellOf(r, field)) });
+  const placed = rows.filter(row => Number.isFinite(cellOf(row, enc.x!)) && Number.isFinite(cellOf(row, enc.y!)));
+  const axis = (field: string) => ({ type: 'number' as const, values: placed.map((r) => cellOf(r, field)) });
   return frameDomains([{ layerId: 'points', chartKind: 'point', channels: { x: axis(enc.x!), y: axis(enc.y!) } }], {
     x: { mode: 'shared', basis: 'rows' },
     y: { mode: 'shared', basis: 'rows' },
@@ -101,7 +103,7 @@ export function planGrid(
     const group = key.kind === 'group' && groups.get(key.id);
     if (!group)
       return { message: 'The visible rows and permitted facet groups disagree. Refresh both reads together.' };
-    if (![x, y].every((axis) => Number.isFinite(cellOf(row, axis)))) {
+    if ([cellOf(row, x), cellOf(row, y)].some(value => !missingPosition(value) && !Number.isFinite(value))) {
       return { message: 'The point grid needs a finite number on both axes for every visible row.' };
     }
     group.rows.push(visible.key === undefined ? { ...row, [keyField]: visible.rowIds[index] } : row);

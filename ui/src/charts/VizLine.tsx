@@ -135,6 +135,9 @@
  * series: each slice adds its dots and the stretch of path that reaches them,
  * and the chart says how far it has come until its last point is in.
  */
+import { lineXMissing, lineSections } from './positions/line.js';
+import { missingPosition } from './positions/missing.js';
+
 import type { TitledColumn } from 'vizfootprint/def';
 import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
 import { forField } from './lineSelection/selection.js';
@@ -505,6 +508,7 @@ interface XPosition {
 }
 
 interface SeriesPoint extends XPosition {
+  readonly section: number;
   readonly mean: number;
   readonly n: number;
   /** The rows this mean is taken over, one entry per row that listed its id (`./hover`); `n` counts them all. */
@@ -526,20 +530,24 @@ interface SeriesGeom {
  */
 function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]): readonly string[] | undefined {
   if (given === undefined && !data.some(isBandPoint)) return undefined;
-  return bandOrder(given, [...new Set(data.map(keyOf))]);
+  return bandOrder(given, [...new Set(data.filter((p) => !lineXMissing(p)).map(keyOf))]);
 }
 
 /** Sum and count per (series, x key), series and keys both in first-seen order. */
-function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>> {
-  const bySeries = new Map<string | undefined, Map<string, { sum: number; n: number; ids: (string | undefined)[] }>>();
+interface Bucket { sum: number; n: number; ids: (string | undefined)[]; section: number }
+function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, Bucket>> {
+  const bySeries = new Map<string | undefined, Map<string, Bucket>>();
+  const sections = lineSections();
   for (const p of data) {
+    const section = sections(p);
+    if (section === undefined) continue;
     let buckets = bySeries.get(p.series);
     if (!buckets) {
       buckets = new Map();
       bySeries.set(p.series, buckets);
     }
     const key = keyOf(p);
-    const b = buckets.get(key) ?? { sum: 0, n: 0, ids: [] };
+    const b = buckets.get(key) ?? { sum: 0, n: 0, ids: [], section };
     buckets.set(key, b);
     // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
     // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
@@ -554,14 +562,12 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
 
 /** Mean per (series, position): each series' points in position order, only where it has a bucket. */
 function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): SeriesGeom[] {
-  return [...bucketise(data).entries()].map(([name, buckets]) => ({
+  return [...bucketise(data)].map(([name, buckets]) => ({
     name,
-    points: positions
-      .filter((pos) => buckets.has(pos.key))
-      .map((pos) => {
-        const b = buckets.get(pos.key)!;
-        return { key: pos.key, at: pos.at, mean: b.n === 0 ? Number.NaN : b.sum / b.n, n: b.n, ids: b.ids };
-      }),
+    points: positions.flatMap((pos) => {
+      const b = buckets.get(pos.key);
+      return b ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, section: b.section }] : [];
+    }),
   }));
 }
 
@@ -577,7 +583,7 @@ function runGeometry(data: readonly LinePoint[]): { series: SeriesGeom[]; positi
   const ats = new Map<string, number>();
   for (const p of placed) ats.set(keyOf(p), runPositionOf(p)!);
   const positions = [...ats.entries()].map(([key, at]) => ({ key, at })).sort((a, b) => a.at - b.at);
-  return { series: seriesOf(placed, positions), positions };
+  return { series: seriesOf(data, positions), positions };
 }
 
 /** A BAND's geometry: one position per slot, in the band's order, and the series over those slots. */
@@ -668,11 +674,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // counted apart, in the doors' words, "no value to draw".
   const { undated, noValue } = useMemo(() => {
     const counts = { undated: 0, noValue: 0 };
-    if (band !== undefined) return counts;
     for (const p of data) {
-      if (isNumericPoint(p) || isBandPoint(p)) continue;
-      if ('cell' in p && (p.cell === null || p.cell === undefined)) counts.noValue++;
-      else if (kind === 'dates' && runPositionOf(p) === null) counts.undated++;
+      if (lineXMissing(p)) counts.noValue++;
+      else if (band === undefined && kind === 'dates' && runPositionOf(p) === null) counts.undated++;
     }
     return counts;
   }, [data, band, kind]);
@@ -681,8 +685,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const valueWords = useMemo(() => {
     const counts = { filtered: 0, noValue: 0, notANumber: 0, outside: 0 };
     for (const p of data) {
-      if (band === undefined && !isNumericPoint(p) && !isBandPoint(p) && (('cell' in p && (p.cell === null || p.cell === undefined)) || (kind === 'dates' && runPositionOf(p) === null))) continue;
-      if (p.value === null || p.value === undefined) counts.noValue++;
+      if (lineXMissing(p) || (band === undefined && kind === 'dates' && runPositionOf(p) === null)) continue;
+      if (missingPosition(p.value)) counts.noValue++;
       else if (!Number.isFinite(p.value)) counts.notANumber++;
     }
     return undrawnWords(counts, { takes: 'number' });
@@ -698,7 +702,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     const hi = bound(xDomain[1]);
     return data.filter((p) => {
       const at = runPositionOf(p);
-      return at !== null && (lo === null || at >= lo) && (hi === null || at <= hi);
+      return lineXMissing(p) || (at !== null && (lo === null || at >= lo) && (hi === null || at <= hi));
     });
   }, [data, xDomain, band, kind]);
   const { series: everySeries, positions: everyPosition } = useMemo(() => (band === undefined ? runGeometry(scoped) : bandGeometry(scoped, band)), [scoped, band]);
@@ -736,7 +740,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // GUARDED ON A LOGARITHM and not on the key's presence: `'linear'` is the axis this chart already drew
   // (`ChartDomain.transform`'s own law), so a def that declares it out loud must filter nothing — and the
   // sentence this count is said in names a logarithm, so nothing else may be counted into it.
-  const placed = useMemo(() => (yKind === 'log' ? series.map((s) => ({ ...s, points: s.points.filter((p) => placeable(yKind, p.mean)) })) : series), [series, yKind]);
+  const placed = useMemo(() => (yKind === 'log' ? series.map((s) => ({ ...s, points: s.points.filter((p) => p.n === 0 || placeable(yKind, p.mean)) })) : series), [series, yKind]);
   const allMeans = useMemo(() => placed.flatMap((s) => s.points), [placed]);
   // counted off EVERY point the chart was given, so one a logarithmic x left out is in the count too
   const excluded = everySeries.reduce((n, s) => n + s.points.length, 0) - allMeans.length;
@@ -1077,7 +1081,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const banded = band !== undefined;
   const seriesRuns = useMemo(() => {
     // the gap law (`segmentsOf`): on a run every consecutive pair connects; on a band only ADJACENT slots do
-    const joined = banded ? (a: SeriesPoint, b: SeriesPoint): boolean => b.at === a.at + 1 : (): boolean => true;
+    const joined = (a: SeriesPoint, b: SeriesPoint) => a.section === b.section && (!banded || b.at === a.at + 1);
     return placed.map((s) => ({ ...s, runs: segmentsOf(s.points, joined) }));
   }, [placed, banded]);
 

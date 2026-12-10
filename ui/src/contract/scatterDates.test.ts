@@ -115,7 +115,7 @@ it.each(['x', 'y'] as const)('uses the new %s axis reading when the same rows ar
   const { mount, draw, positions } = await chart('points', axis, days);
   const numbers = { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [0, 30] } as const;
   mount.update({ ...draw, frame: { ...draw.frame, [axis]: numbers } });
-  expect(new Set(positions()).size).toBe(1);
+  expect(positions()).toEqual([]); // dates have no position on the numeric axis
   mount.update(draw);
   expectSpacing(positions(), axis);
 });

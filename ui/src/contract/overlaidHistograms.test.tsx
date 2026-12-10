@@ -75,6 +75,13 @@ describe.each([
   ['the plain renderer', plain],
   ['a frame layer', framed],
 ] as const)('overlaid histograms, through %s', (_door, draw) => {
+  it('keeps a real zero and reports the missing count at the same bin', () => {
+    const { el } = draw([{ ...BINS[0], count: null }, { ...BINS[0], count: 0 }, ...BINS.slice(1)]);
+    expect(columns(el)[0]!.getAttribute('aria-label')).toBe('value 0–10 (2023: 0 rows, 2024: 6 rows)');
+    expect(steps(el)).toHaveLength(2);
+    expect(listed(el).some(text => text.endsWith('1 point is not drawn: it has no value to draw'))).toBe(true);
+  });
+
   it('draws each group as an outline step, no filled bar, over one column per shared bin', () => {
     const { el } = draw(BINS);
     expect(el.querySelectorAll('rect.vzf-histbar')).toHaveLength(0);

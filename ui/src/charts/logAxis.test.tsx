@@ -276,7 +276,7 @@ describe('a declared `linear` changes nothing — the default, said out loud', (
     // CHANGED ON PURPOSE: a NaN coordinate is not "zero or a negative number"; it is counted as what it is, in
     // the doors' words (it was said as 2 values a logarithm had no place for)
     const logged = render(<VizScatter data={HOLEY} domain={{ x: [1, 100], y: [1, 100], transform: { x: 'log' } }} />);
-    expect(nameOf(logged.container)).toContain('2 rows draw nothing: 2 hold a value that cannot be placed as a number');
+    expect(nameOf(logged.container)).toContain('2 rows draw nothing: 2 have no value to draw');
     expect(nameOf(logged.container)).not.toContain('logarithmic axis has no place');
     cleanup();
     // …and on the OTHER channel alone, so neither arm of the gate is the only one that works

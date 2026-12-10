@@ -260,20 +260,17 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
     expect(svg.getAttribute('aria-label')!.endsWith(` — highlighted part not known for 1 of 2 ${NOUN[chart]}`)).toBe(true);
   });
 
-  it('…and through a renderer a string total is the 0 it is on main: an empty mark, with no share and no share words', () => {
+  it('a typed renderer omits a string total and reports the missing position', () => {
     for (const door of ['renderer', 'frame'] as const) {
       const { svg } = draw(chart, door, [{ name: 'A', total: '4' as unknown as number, sent: 2 }, { name: 'B', total: 2, sent: 1 }]);
-      const a = read(chart, svg, 0);
-      expect([a.share, a.context, a.hatch]).toEqual([null, null, null]);
-      expect(num(a.own, 'height')).toBe(0);
-      expect(a.label).toBe(chart === 'bar' ? '0' : null);
-      expect(svg.getAttribute('aria-label')).not.toContain('not known');
+      expect(svg.querySelectorAll(chart === 'bar' ? '.vzf-barrect' : '.vzf-hist-hit')).toHaveLength(1);
+      expect(read(chart, svg, 0).name).toContain('1 of 2');
       reset();
     }
   });
 
-  it('…but a total that IS a number and not a finite one (NaN, ±Infinity) is NOT KNOWN through every door, the renderers included (a bar: not drawn, and counted)', () => {
-    for (const door of DOORS) for (const total of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+  it('…but an infinite total is NOT KNOWN through every door, the renderers included (a bar: not drawn, and counted)', () => {
+    for (const door of DOORS) for (const total of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       const { svg } = draw(chart, door, [{ name: 'A', total, sent: 2 }, { name: 'B', total: 2, sent: 1 }, { name: 'C', total: 1, sent: 0 }]);
       if (chart === 'bar') {
         // CHANGED ON PURPOSE: a bar whose count is not a finite number is not drawn (it drew a hatched bar of NaN

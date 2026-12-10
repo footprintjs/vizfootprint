@@ -28,7 +28,7 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('reopens PNG pixels, visi
           const bytes = [...new Uint8Array(await file.arrayBuffer())];
           cases.push({ svg: live.svg(caption), scale, caption, bytes });
         }
-        return { cases, warning: live.warning, version: live.version, revision: live.revision, commit: live.commit };
+        return { cases, warnings: live.warnings, version: live.version, revision: live.revision, commit: live.commit };
       } finally { live.dispose(); }
     });
     const savedPage = await browser.newPage();
@@ -61,6 +61,7 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('reopens PNG pixels, visi
           for (let c = 0; c < 4; c++) if (actual.data[i + c] !== reference.data[i + c]) matches = false;
         }
         return { actual: [actual.width, actual.height], expected: [width, height], matches, ink, pointPixels,
+          marks: source.querySelectorAll('circle > title').length,
           footer: [...source.children].filter(n => n.localName === 'text').map(n => n.textContent).join(''),
           record: chart.readViewExport(pngBytes) };
       }, item);
@@ -69,9 +70,12 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('reopens PNG pixels, visi
       expect(result.ink).toBeGreaterThan(0);
       expect(result.pointPixels).toBeGreaterThan(0);
       expect(result.footer.includes('Host provenance')).toBe(item.caption);
-      expect(result.footer).toContain(saved.warning);
+      expect(result.marks).toBe(2);
+      expect(saved.warnings).toHaveLength(2);
+      expect(saved.warnings.join(' ')).toContain('1 row draws nothing: 1 has no value to draw');
+      for (const warning of saved.warnings) expect(result.footer).toContain(warning);
       expect(result.record).toMatchObject({ scale: item.scale, provenanceSource: 'host', viewId: 'plot',
-        commit: saved.commit, revision: saved.revision, sources: { points: saved.version }, warnings: [saved.warning, 'Limite 🟡 — données'] });
+        commit: saved.commit, revision: saved.revision, sources: { points: saved.version }, warnings: [...saved.warnings, 'Limite 🟡 — données'] });
     }
     // The four original files decoded and returned the matching record above.
     const duplicateHeader = savedPage.evaluate((bytes) => {

@@ -1,4 +1,6 @@
 import type { RenderEncodings, RenderRow } from '../../types.js';
+import { missingPosition } from '../../../charts/positions/missing.js';
+
 import { countWords } from '../laws.js';
 
 interface Interval {
@@ -24,7 +26,7 @@ export function intervalsOf(rows: readonly RenderRow[], encodings: RenderEncodin
     const at = row[x];
     const low = row[y];
     const high = row[y2];
-    if ((!finite(at) && typeof at !== 'string') || !finite(low) || !finite(high)) invalid++;
+    if (missingPosition(at) || (!finite(at) && typeof at !== 'string') || !finite(low) || !finite(high)) invalid++;
     else if (high < low) reversed++;
     else intervals.push({ x: at, low, high });
   }

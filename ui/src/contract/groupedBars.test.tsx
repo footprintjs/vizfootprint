@@ -84,6 +84,13 @@ describe.each([
   ['the plain renderer', plain],
   ['a frame layer', framed],
 ] as const)('grouped bars, through %s', (_door, draw) => {
+  it('keeps a real zero when an earlier count is missing at the same place', () => {
+    const { el } = draw([{ ...ROWS[0], count: null }, { ...ROWS[0], count: 0 }, ...ROWS.slice(1)]);
+    expect(names(el)[0]).toBe('East, 2023: 0 — selects East');
+    expect(names(el)).toHaveLength(5);
+    expect(el.querySelector('svg')!.getAttribute('aria-label') + el.textContent).toContain('1 has no value to draw');
+  });
+
   it('places each category\'s bars side by side in their band, one sub-slot per group', () => {
     const { el } = draw(ROWS);
     expect(names(el)).toEqual([

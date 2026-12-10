@@ -30,6 +30,12 @@
  * point split in src/data/types.ts), releasing the filter. Regions are
  * keyboard-focusable; Enter/Space selects; aria labels carry name + value.
  */
+import { placedRegion } from './positions/geography.js';
+import { missingPosition } from './positions/missing.js';
+import { noValueNote } from '../primitives/scales.js';
+import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes } from './frameWarnings/MarginNotes.js';
+
 import { useRef } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
@@ -175,7 +181,7 @@ function featurePath(f: GeoFeature, project: Projector): string {
 export function VizMap(props: VizMapProps): JSX.Element {
   const {
     viewId = 'map',
-    geo,
+    geo: shapes,
     regionField,
     nameProperty = 'name',
     data,
@@ -189,8 +195,13 @@ export function VizMap(props: VizMapProps): JSX.Element {
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
 
-  const values = new Map(data.map((d) => [d.region, d.value]));
-  const max = Math.max(0, ...data.map((d) => d.value));
+  const geo = { ...shapes, features: shapes.features.filter(placedRegion) };
+  const measured = data.filter((d) => !missingPosition(d.region) && Number.isFinite(d.value));
+  const { noValue, groups, report } = useMarkWarnings([], {
+    noValue: shapes.features.length - geo.features.length + data.length - measured.length,
+  });
+  const values = new Map(measured.map((d) => [d.region, d.value]));
+  const max = Math.max(0, ...measured.map((d) => d.value));
   const project = fitProjection(geo, { x: PAD.l, y: PAD.t, w: width - PAD.l - PAD.r, h: height - PAD.t - PAD.b }, props.coordinates === 'planar');
   const nameOf = (f: GeoFeature, i: number): string => String(f.properties?.[nameProperty] ?? `region ${i + 1}`);
 
@@ -229,12 +240,12 @@ export function VizMap(props: VizMapProps): JSX.Element {
   const legendX = (i: number): number => PAD.l + i * (legendW + 2);
 
   return (
-    <svg
+    <><svg
       ref={svgRef}
       className={`vzf-chart vzf-map${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
-      aria-label={props.ariaLabel ?? `${valueLabel} by ${regionField}`}
+      aria-label={(props.ariaLabel ?? `${valueLabel} by ${regionField}`) + noValueNote(noValue)}
     >
       {geo.features.map((f, i) => {
         const name = nameOf(f, i);
@@ -308,6 +319,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
       </text>
       {/* viewId anchors the a11y relationship between chart + emissions in tests */}
       <desc>{`view ${viewId}: click a region to filter ${regionField}; click it again to clear`}</desc>
-    </svg>
+      <MarginNotes groups={groups} x={PAD.l} y={PAD.t} />
+    </svg>{report}</>
   );
 }

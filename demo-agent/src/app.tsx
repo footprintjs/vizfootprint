@@ -312,8 +312,8 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
     () =>
       rows.map((r) => ({
         id: r.id,
-        x: typeof r[xField] === 'number' ? (r[xField] as number) : 0,
-        y: typeof r[yField] === 'number' ? (r[yField] as number) : 0,
+        x: typeof r[xField] === 'number' ? (r[xField] as number) : Number.NaN,
+        y: typeof r[yField] === 'number' ? (r[yField] as number) : Number.NaN,
         category: r.category,
         row: r, // the source row — VizScatter evaluates the selection clauses against it
       })),
@@ -339,7 +339,8 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
         .filter((r) => keepPredicate(selectionForView(state.selections, 'line'))(r))
         .map((r) => ({
           date: String(r[lineX]),
-          value: typeof r[lineY] === 'number' ? (r[lineY] as number) : 0,
+          cell: r[lineX],
+          value: typeof r[lineY] === 'number' ? (r[lineY] as number) : Number.NaN,
           series: r.category,
         })),
     [rows, lineX, lineY, state.selections],

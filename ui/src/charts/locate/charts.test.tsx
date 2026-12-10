@@ -969,3 +969,20 @@ describe('overlapping dots: a press lands on the dot drawn last', () => {
     expect(row(port, 'under').found).toBe(true);
   });
 });
+
+it('a supplied heatmap tile with an unknown count has no painted or pressable rectangle', () => {
+  const port = locatePort();
+  const rows = [
+    { x0: 0, x1: 2, y: 'A', count: 0 },
+    { x0: 2, x1: 4, y: 'A', count: 2 },
+    { x0: 2, x1: 4, y: 'B', count: 1 },
+    { x0: 0, x1: 2, y: 'B', count: NaN },
+  ];
+  const { container, rerender } = render(<VizHeatmap data={rows} locate={port} />);
+  lay(container);
+  expect(container.querySelector('[data-cell="0|B"]')).toBeNull();
+  expect(port.locate(cell([0, 2], 'B'))).toMatchObject({ found: false, reason: 'not-drawn' });
+  expectBox(port.locate(cell([0, 2], 'A')), drawnBox(container.querySelector('[data-cell="0|A"]')!));
+  rerender(<VizHeatmap data={[...rows, { x0: 0, x1: 2, y: 'B', count: 0 }]} locate={port} />);
+  expect(container.querySelector('[data-cell="0|B"]')).not.toBeNull();
+});

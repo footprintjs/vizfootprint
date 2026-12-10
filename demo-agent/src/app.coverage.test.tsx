@@ -372,17 +372,20 @@ describe('boot — default/fallback fixture (STATE_B): every "??" and ternary-fa
 });
 
 describe('scatterData numeric fallback: a non-numeric xField/yField renders 0 without crashing', () => {
-  it('renders all 7 dots when the agent has reencoded BOTH axes onto a string column', async () => {
+  it('reports the seven missing numeric positions when both scatter axes use a text column', async () => {
     await boot(STATE_NONNUMERIC_XY);
     expect(screen.getByText(/Scatter — drag to brush category/)).toBeTruthy();
-    expect(document.querySelectorAll('circle.vzf-dot')).toHaveLength(7);
+    const chart = document.querySelector('svg.vzf-scatter')!;
+    expect(chart.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
+    expect(chart.getAttribute('aria-label')).toContain('7 have no value to draw');
   });
 
-  it('lineData numeric fallback: a non-numeric yField renders every point at value 0 without crashing', async () => {
+  it('reports seven missing line measures when y uses a text column', async () => {
     await boot(STATE_NONNUMERIC_XY);
     expect(screen.getByText(/mean category per date by category/)).toBeTruthy();
-    // 7 rows, all real dates -> 7 dots, every one pinned to y=0 (the `: 0` fallback arm)
-    expect(document.querySelectorAll('circle.vzf-line-dot')).toHaveLength(7);
+    const chart = document.querySelector('svg.vzf-line')!;
+    expect(chart.querySelectorAll('circle.vzf-line-dot')).toHaveLength(0);
+    expect(chart.getAttribute('aria-label')).toContain('7 have no value to draw');
   });
 });
 

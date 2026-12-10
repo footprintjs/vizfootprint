@@ -2,7 +2,7 @@ import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { boundField } from '../charts/binding.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
-import { cellOf } from './rowValues.js';
+import { cellOf, edge } from './rowValues.js';
 import { slotName } from '../primitives/slotValues.js';
 
 export interface BoxPlotRendererOptions extends WarningPlacementOption {
@@ -12,14 +12,9 @@ export interface BoxPlotRendererOptions extends WarningPlacementOption {
   readonly countLabel?: string;
 }
 
-/** A summary field from a host row — numbers and ISO strings pass through, anything else is 0. */
-function stat(v: unknown): number | string {
-  return typeof v === 'number' || typeof v === 'string' ? v : 0;
-}
-
 /** A row's outliers array, defensively typed (a malformed host row degrades to none, never a crash). */
 function outliersOf(v: unknown): readonly (number | string)[] {
-  return Array.isArray(v) ? v.filter((o): o is number | string => typeof o === 'number' || typeof o === 'string') : [];
+  return Array.isArray(v) ? v.map(edge) : [];
 }
 
 /** One layer (or one view) of host-summarized boxes. */
@@ -33,11 +28,11 @@ export function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.E
     // the clause carries the CELL, not the label (`BoxPlotDatum.cell` — the `BarDatum.cell` law on the
     // band this mark stands on, through the same one owner)
     cell: cellOf(r, categoryField),
-    q1: stat(r['q1']),
-    median: stat(r['median']),
-    q3: stat(r['q3']),
-    whiskerLo: stat(r['whiskerLo']),
-    whiskerHi: stat(r['whiskerHi']),
+    q1: edge(cellOf(r, 'q1')),
+    median: edge(cellOf(r, 'median')),
+    q3: edge(cellOf(r, 'q3')),
+    whiskerLo: edge(cellOf(r, 'whiskerLo')),
+    whiskerHi: edge(cellOf(r, 'whiskerHi')),
     outliers: outliersOf(r['outliers']),
     count: typeof r['count'] === 'number' ? r['count'] : 0,
   }));

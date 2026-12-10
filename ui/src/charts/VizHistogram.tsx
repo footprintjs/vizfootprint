@@ -44,6 +44,9 @@
  * epoch (`epochOf` — an unparseable edge's bucket is SKIPPED, never guessed)
  * and emitted through the one documented numeric-tuple cast.
  */
+import { completeBin } from './positions/aggregates.js';
+import { noValueNote } from '../primitives/scales.js';
+
 import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
@@ -178,7 +181,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'histogram',
-    data: given,
+    data: input,
     countLabel = 'rows',
     selection,
     columns = [],
@@ -201,6 +204,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // baseline, and on a logarithmic axis a bar four times as long is not four times the value (the
   // def door's law 11c, `zeroAnchorsChannel`) — so `transform.y` is ignored. Log-spaced bins on x
   // are exactly the legitimate case that law leaves open.
+  const given = useMemo(() => input.filter(completeBin), [input]);
+  const noValue = input.length - given.length;
   const xKind = props.domain?.transform?.x;
   // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bins
   // drawn — one per group and pair of edges — with the rest said, or the chart refused when the groups'
@@ -242,8 +247,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     { channel: 'y', given: props.domain?.y, values: geoms.map((g) => g.count), count: true, noun: ['bin', 'bins'], undeclared: true },
   ];
   const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
-  const notes = { excluded, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) };
-  const { excluded: unheld, outside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  const notes = { excluded, noValue, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) };
+  const { excluded: unheld, noValue: missing, outside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right; a grouped chart standing alone
   // draws its key below its notes (a frame draws it beside the plot)
@@ -409,7 +414,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   // WHY IT IS EMPTY, when no bin is placed: the host's count, or what a logarithm left out (already in the name).
   // Its x is ticked at bin edges only, so with no bin it draws no tick, whatever span it was given.
-  const empty = nothingDrawn({ drawn: geoms.length, given: given.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), said: [excludedNote(unheld)] });
+  const empty = nothingDrawn({ drawn: geoms.length, given: input.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), said: [excludedNote(unheld), noValueNote(missing)] });
 
   return (
     <>
@@ -418,7 +423,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) + noValueNote(missing) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
