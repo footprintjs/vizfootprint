@@ -8,6 +8,8 @@ A scientific figure needs marks the library does not have: a note on the chart, 
 
 The convention is Observable Plot's custom mark: a mark declares the channels it binds to the plot's scales, draws plain SVG, and is passed explicitly in the list a plot draws (`marks: [...]`), never registered. Here the declaration is `facts`, the drawing is `mount`, and the list is `adapters`.
 
+For vertical error bars from row fields, pass the [error-bar adapter](errorBars/README.md) alongside the stock adapters.
+
 ## The port
 
 ```ts

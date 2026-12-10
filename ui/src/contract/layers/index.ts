@@ -2,3 +2,4 @@
 // adapters stay inside the folder; `renderers.tsx` imports them from their files.
 export type { LayerAdapter, LayerFacts, LayerCheck, LayerContext, LayerMount, LayerRefusals, LayerKeyDraw, ColumnScale, ExtentMark } from './types.js';
 export { defaultLayerAdapters } from './defaults.js';
+export { errorBarLayer } from './errorBars/adapter.js';
