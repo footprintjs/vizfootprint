@@ -1,7 +1,7 @@
 import { EXPORT_ROW_CEILING } from 'vizfootprint/session';
 import type { DrawnRows } from './drawnRows.js';
 
-/** Stock points may draw a non-number as zero. Its original cell cannot be exported as that zero. */
+/** The chart can position a date or coerce a cell to zero. Neither turns the original cell into a numeric CSV value. */
 export const coercedCoordinate = Symbol('coerced point coordinate');
 interface Point { readonly x: number; readonly y: number; readonly [coercedCoordinate]?: true }
 
