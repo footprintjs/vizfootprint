@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.2.0 — 2026-12-10
 
 - Single-table point views can declare a facet field and use `mountFacetGrid` to draw up to 16 named panels with shared or independent numeric axes. A brush in any panel selects through the original view. The same session’s permitted, complete unfiltered read can retain empty panels after filtering. Otherwise the grid identifies membership as incomplete.
 
