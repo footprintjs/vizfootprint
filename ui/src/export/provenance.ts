@@ -24,16 +24,12 @@ function versions(readings: Readonly<Record<string, { readonly version: string }
   return Object.fromEntries(Object.entries(readings).map(([name, reading]) => [name, reading.version]));
 }
 
-export function recordAtPaint(view: ChartExportView): ChartExportRecord {
-  const { overview, element, viewId, revision } = view;
+export function recordAtPaint(view: ChartExportView, notices: readonly string[]): ChartExportRecord {
+  const { overview, viewId, revision } = view;
   if (!revision || !overview.views.some((entry) => entry.viewId === viewId)) {
     throw new Error('Chart export requires a dashboard revision and a view in the painted overview.');
   }
-  const notices = element.querySelectorAll([
-    '.vzf-frame-warnings li', '.vzf-excluded-note', '.vzf-undated-note', '.vzf-zero-note',
-    '.vzf-outside-note', '.vzf-crowded-note', '.vzf-group-note', '.vzf-draw-note', '[role="tooltip"]',
-  ].join(','));
-  const warnings = Array.from(notices, (node) => node.textContent!.trim()).filter(Boolean);
+  const warnings = [...notices];
   for (const gap of overview.time.notJudged ?? []) warnings.push(`${gap.table}: not judged (${gap.reason})`);
   return { viewId, revision, commit: overview.time.cursor,
     sources: versions(overview.sources), resources: versions(overview.resources ?? {}),

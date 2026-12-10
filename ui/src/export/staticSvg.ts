@@ -8,7 +8,7 @@ const attributes = new Set((
   'rotate pathLength aria-label aria-hidden aria-busy ' + paintProperties.join(' ')
 ).split(' '));
 
-function copyMark(from: Element, doc: Document, win: Window): Element {
+function copyMark(from: Element, doc: Document, win: Window, notices: ReadonlySet<Element>): Element {
   if (from.namespaceURI !== SVG || !tags.has(from.localName)) {
     throw new Error(`Chart export does not support the drawing element ${from.localName}.`);
   }
@@ -25,13 +25,13 @@ function copyMark(from: Element, doc: Document, win: Window): Element {
   }
   inlineAppearance(from, to, css);
   for (const child of from.childNodes) {
-    if (child.nodeType === 1) to.append(copyMark(child as Element, doc, win));
+    if (child.nodeType === 1 && !notices.has(child as Element)) to.append(copyMark(child as Element, doc, win, notices));
     if (child.nodeType === 3) to.append(child.textContent!);
   }
   return to;
 }
 
-export function staticPlot(element: Element, doc: Document) {
+export function staticPlot(element: Element, doc: Document, notices: ReadonlySet<Element>) {
   const plots = element.matches('svg') ? [element] : [...element.querySelectorAll('svg')].filter(
     (node) => !node.parentElement?.closest('svg'));
   const plot = plots[0];
@@ -46,7 +46,7 @@ export function staticPlot(element: Element, doc: Document) {
   const rect = plot.getBoundingClientRect();
   const width = rect.width || box[2]!;
   const height = rect.height || box[3]!;
-  const drawing = copyMark(plot, doc, win);
+  const drawing = copyMark(plot, doc, win, notices);
   const ids = new Set([drawing, ...drawing.querySelectorAll('[id]')].map((node) => node.id));
   for (const node of [drawing, ...drawing.querySelectorAll('*')]) {
     for (const attr of node.attributes) {
