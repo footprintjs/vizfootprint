@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { locatePort } from '../../contract/locate.js';
-import { CASES } from '../stockViews.coverage.helpers.js';
+import { CASES } from '../../../gallery/pointer/stockViews.coverage.helpers.js';
 import { createPointer, placementOf, type RecordedAct } from '../index.js';
 import { recordingStage } from '../fakes.coverage.helpers.js';
 

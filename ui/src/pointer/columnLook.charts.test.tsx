@@ -31,7 +31,7 @@ import { VizScatter } from '../charts/VizScatter.js';
 import { VizNetwork } from '../charts/VizNetwork.js';
 import { placementOf, whereOnPage, type ViewOnScreen } from './index.js';
 import { said } from './words.js';
-import { CASES, type Described } from './stockViews.coverage.helpers.js';
+import { CASES, type Described } from '../../gallery/pointer/stockViews.coverage.helpers.js';
 import { COLUMN_PLACES, placesOf } from './columnLook.js';
 
 afterEach(cleanup);

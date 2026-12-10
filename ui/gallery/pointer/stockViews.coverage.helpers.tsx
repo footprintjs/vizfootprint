@@ -1,15 +1,15 @@
 import type { ReactElement } from 'react';
-import type { LocatePort } from '../contract/locate.js';
-import type { ViewOnScreen } from './placementOf.js';
-import { VizScatter } from '../charts/VizScatter.js';
-import { VizLine } from '../charts/VizLine.js';
-import { VizBar } from '../charts/VizBar.js';
-import { VizHistogram } from '../charts/VizHistogram.js';
-import { VizHeatmap } from '../charts/VizHeatmap.js';
-import { VizBoxPlot } from '../charts/VizBoxPlot.js';
-import { VizTable } from '../charts/VizTable.js';
-import { VizMap, type GeoFeature } from '../charts/VizMap.js';
-import { VizNetwork } from '../charts/VizNetwork.js';
+import type { LocatePort } from '../../src/contract/locate.js';
+import type { ViewOnScreen } from '../../src/pointer/placementOf.js';
+import { VizScatter } from '../../src/charts/VizScatter.js';
+import { VizLine } from '../../src/charts/VizLine.js';
+import { VizBar } from '../../src/charts/VizBar.js';
+import { VizHistogram } from '../../src/charts/VizHistogram.js';
+import { VizHeatmap } from '../../src/charts/VizHeatmap.js';
+import { VizBoxPlot } from '../../src/charts/VizBoxPlot.js';
+import { VizTable } from '../../src/charts/VizTable.js';
+import { VizMap, type GeoFeature } from '../../src/charts/VizMap.js';
+import { VizNetwork } from '../../src/charts/VizNetwork.js';
 export type Described = Omit<ViewOnScreen, 'locate' | 'element'>;
 interface Case { readonly kind: string; readonly chart: (locate?: LocatePort) => ReactElement; readonly view: Described }
 
