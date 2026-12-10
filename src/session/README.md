@@ -1239,7 +1239,9 @@ not read as one.
   step left the session. If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
-  reported `applied: false` with that sentence and are not sent. With no
+  reported `applied: false` with that sentence and are not sent. The adopt
+  still answers `ok: true` — its `ok` means the adopt ran — so `applied: 0`
+  with moved reasons on its steps means nothing landed. With no
   approval the same holds (an act is bound to the position it read), in the
   sentence of a moved history: `… so the steps it adopted stay landed and the
   rest of the path was not adopted — run it again`.
@@ -2393,12 +2395,14 @@ is still running (`ended: false`), or it ended without landing (`ended: true`).
 Such a declaration is in force from the moment its act begins and stays in
 force however the act ends, as it always has; no commit stands behind it, so a
 replay of the log does not bring it back, and the name rule's sentences name
-that act, never the host. A landed act comes ahead of an unlanded one: when an
-agent's act lands the very record such an act brought (the same record, so
-the agent's commit runs it again rather than declaring anew), that commit is
+that act, never the host. A landed act comes ahead of an unlanded one: when
+any act — an agent's or not, a plain run or the same record brought again —
+lands a commit carrying the very record such an act brought, that commit is
 the first landed act that declares it, and `analysisDeclaredBy` answers
-`{ by: 'act', commitId, actor: 'agent' }` — what a replay, which never sees
-the unlanded act, reads back. The registration itself is untouched.
+`{ by: 'act', commitId, actor }` — what a replay, which never sees the
+unlanded act, reads back. A commit carrying another record (a run that began
+before the unlanded act registered its own) does not. The registration itself
+is untouched.
 
 **A declaration is copied where it is admitted.** `registerAnalysisSlot`
 judges a builtin record, copies it with `structuredClone` and freezes the copy

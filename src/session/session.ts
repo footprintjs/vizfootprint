@@ -5719,6 +5719,16 @@ class InteractionSessionImpl implements InteractionSession {
     return this.localDeclaredBy.get(id) === null && this.broughtBy.get(id)?.module === this.localAnalyses.get(id);
   }
 
+  /**
+   * Is a commit landing now, of an act that ran `ran`, the first LANDED act that declares the record in force?
+   * Yes when that record is one an act brought and has not landed, and the commit carries that very record —
+   * a plain run of it or the same record brought again, by anyone. A replay never sees the unlanded act, so it
+   * reads this commit back as the declarer; live answers the same. A commit carrying another record does not.
+   */
+  private firstLandedDeclarer(id: string, ran: RegisteredAnalysis | undefined): boolean {
+    return ran !== undefined && this.declaredByUnlandedAct(id) && this.sameDeclaration(id, ran);
+  }
+
   analysisDeclaredBy(id: string): AnalysisDeclarer | undefined {
     if (this.localAnalyses.has(id)) {
       const commitId = this.localDeclaredBy.get(id);
@@ -6079,6 +6089,7 @@ class InteractionSessionImpl implements InteractionSession {
       },
       confirm: (commitId) => {
         if (how !== 'run' && how !== 'same' && this.localAnalyses.get(id) === module) this.localDeclaredBy.set(id, commitId);
+        else if (this.firstLandedDeclarer(id, analysis)) this.localDeclaredBy.set(id, commitId);
       },
       ended: () => {
         const brought = this.broughtBy.get(id);
@@ -6141,9 +6152,7 @@ class InteractionSessionImpl implements InteractionSession {
         return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false };
       },
       confirm: (commitId) => {
-        // the same record a person's act brought and has not landed: this commit is the first LANDED act that
-        // declares it, so it is who declared it — what a replay, which never sees the unlanded act, reads back
-        if (landing === 'same' && this.declaredByUnlandedAct(id)) this.localDeclaredBy.set(id, commitId);
+        if (this.firstLandedDeclarer(id, analysis)) this.localDeclaredBy.set(id, commitId);
         if (landing !== 'new') return;
         this.localAnalyses.set(id, module!);
         this.localDeclaredBy.set(id, commitId);
