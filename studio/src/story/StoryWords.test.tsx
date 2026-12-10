@@ -15,7 +15,7 @@
  * | "east" (a saved selection), linked | words | a toggle button: pointing or focus lights the East bar on every chart that draws it; leaving clears; its tooltip and description say the scatter's three rows are filtered out |
  * | a chart pointed at East, then at one East row | — | "east" marked `all`, then `some` (one of its three rows) — never `all` for a part |
  * | a press | — | pins the rows past the pointer leaving; pressing again lets go |
- * | "North was picked" (a commit) | words | a click-to-seek button (`data-vzf-seek`): the click seeks the commit; pointing at it lights nothing |
+ * | "North was picked" (a commit) | words | a click-to-seek button (`data-vzf-seek`): the click seeks the commit; pointing at it lights the row the selection in force at that step picks (r6), and its description says so |
  * | a ref the story dropped | words | words with the sentence why; no control, lights nothing |
  * | no `linking` / rows refused | — | "east" is words, its tooltip naming it (and the session's sentence) |
  * | beat 2, which cites nothing | Markdown | Markdown, unchanged |
@@ -258,7 +258,7 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect([hover.get(), east().getAttribute('aria-pressed')]).toEqual([null, 'false']);
   });
 
-  it('"North was picked" is a click-to-seek button: it seeks its commit and lights nothing', async () => {
+  it('"North was picked" is a click-to-seek button: it seeks its commit, and pointing lights the row its step picked', async () => {
     const { s, hover, seeks } = await staged();
     const north = phrases()[1]!;
     expect([north.hasAttribute('data-vzf-seek'), north.getAttribute('data-ref-commit'), north.getAttribute('title'), north.getAttribute('aria-description'), north.getAttribute('aria-pressed')]).toEqual([
@@ -269,6 +269,9 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
       null,
     ]);
     fireEvent.pointerEnter(north);
+    expect(hover.get()).toEqual({ table: 'd', ids: ['r6'] });
+    expect(north.getAttribute('aria-description')).toBe(`go to where "${s.picked}" stands in this story; its one row is pointed at`);
+    fireEvent.pointerLeave(north);
     expect(hover.get()).toBeNull();
     seeks.length = 0;
     await act(async () => fireEvent.click(north));
