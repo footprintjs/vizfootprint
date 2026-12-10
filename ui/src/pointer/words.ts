@@ -5,9 +5,10 @@
  */
 import { questionWords } from '../contract/locate.js';
 import { quote } from 'vizfootprint/def';
+import type { ConditionOperator } from 'vizfootprint/session';
 import type { PlayStatus, PointerTarget } from './types.js';
 
-/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control was given (`the axis title of "price"`). */
+/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`, `the axis title of "price"`). */
 export function targetWords(target: PointerTarget): string {
   if (target.on === 'chart') return questionWords(target.question);
   return target.name ?? `the control ${quote(target.selector)}`;
@@ -27,6 +28,32 @@ const UNSEEN: Readonly<Record<Unseen, string>> = {
 export function withArticle(word: string): string {
   return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 }
+
+/**
+ * The words a comparison is offered under on the condition panel, for a column of this declared type: the panel's
+ * own menu, so the words beside the arrow name the choice a person makes there. The core owns them
+ * (`vizfootprint/session` · `conditionWords`); the pointer reads the session as types only, so they are written here
+ * and a test holds the two equal for every type and comparison.
+ */
+export function comparisonWords(is: ConditionOperator, type: string): string {
+  if (type === 'date') {
+    if (is === 'more-than') return 'after';
+    if (is === 'less-than') return 'before';
+    if (is === 'equal') return 'on the UTC day';
+  }
+  return COMPARISON_WORDS[is];
+}
+
+const COMPARISON_WORDS: Readonly<Record<ConditionOperator, string>> = {
+  'at-least': 'at least',
+  'at-most': 'at most',
+  'more-than': 'more than',
+  'less-than': 'less than',
+  between: 'between',
+  equal: 'equal to',
+  'not-equal': 'not equal to',
+  'one-of': 'one of',
+};
 
 /** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
 export function lookWords(field: string, value: unknown): string {
