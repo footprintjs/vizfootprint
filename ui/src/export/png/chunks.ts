@@ -35,6 +35,7 @@ export function* pngChunks(bytes: Uint8Array) {
     const crc = crc32(bytes.subarray(start + 4, end - 4));
     if (crc !== words.getUint32(end - 4)) throw new Error('Invalid PNG checksum.');
     if (start === 8 && (type !== 'IHDR' || length !== 13)) throw new Error('Invalid PNG header.');
+    if (type === 'IHDR' && start !== 8) throw new Error('Duplicate PNG header.');
     if (type === 'IDAT') pixels = true;
     if (type === 'IEND' && (!pixels || length !== 0 || end !== bytes.length)) throw new Error('Invalid PNG ending.');
     yield { type, start, payload: bytes.subarray(start + 8, end - 4) };

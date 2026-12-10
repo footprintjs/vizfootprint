@@ -73,6 +73,12 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('reopens PNG pixels, visi
       expect(result.record).toMatchObject({ scale: item.scale, provenanceSource: 'host', viewId: 'plot',
         commit: saved.commit, revision: saved.revision, sources: { points: saved.version }, warnings: [saved.warning, 'Limite 🟡 — données'] });
     }
+    // The four original files decoded and returned the matching record above.
+    const duplicateHeader = savedPage.evaluate((bytes) => {
+      const duplicate = Uint8Array.from([...bytes.slice(0, 33), ...bytes.slice(8, 33), ...bytes.slice(33)]);
+      return chart.readViewExport(duplicate);
+    }, saved.cases[0]!.bytes);
+    await expect(duplicateHeader).rejects.toThrow('Duplicate PNG header');
     const held = await host.evaluate(async () => {
       const live = await chart.mount();
       const original = HTMLCanvasElement.prototype.toBlob;

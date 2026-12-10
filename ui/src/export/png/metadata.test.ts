@@ -34,6 +34,15 @@ it('requires a single versioned chart record, a positive scale and valid provena
   expect(() => readViewExport(splice(payload({ ...entry, record: {} })))).toThrow('Invalid chart export');
 });
 
+it('requires exactly one IHDR even when a second header has a valid checksum', async () => {
+  const file = await pngFile(image.buffer, record, 1).arrayBuffer();
+  const bytes = new Uint8Array(file);
+  const header = bytes.slice(8, 33); // Four length bytes, IHDR, 13 payload bytes and its CRC.
+  const duplicate = Uint8Array.from([...bytes.slice(0, 33), ...header, ...bytes.slice(33)]);
+  expect(readViewExport(bytes)).toEqual({ ...record, scale: 1 });
+  expect(() => readViewExport(duplicate)).toThrow('Duplicate PNG header');
+});
+
 it('refuses a broken signature, checksum, framing and trailing bytes', () => {
   expect(() => readViewExport(image.subarray(1))).toThrow('Expected a PNG');
   expect(() => readViewExport(image.subarray(0, 24))).toThrow('Incomplete PNG');
