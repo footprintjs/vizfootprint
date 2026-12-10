@@ -51,6 +51,13 @@ describe('a look at a whole column', () => {
     expect(look(field, { element: '#v', shows: { x: field } })).toMatchObject({ placement: { target: { selector: `#v [data-vzf="axis-title"][data-field=${cssString(field)}]` } } });
   });
 
+  it('a look with no place is never handed to a condition panel: a look selects nothing, so no panel makes it', () => {
+    const panels = () => '#panel';
+    const view = { element: '#v', shows: { x: 'price' } };
+    expect(placementOf({ looksAt: { viewId: 'v', field: 'weight' } }, on(view), panels)).toEqual(look('weight', view));
+    expect(placementOf({ looksAt: { viewId: 'gone', field: 'weight' } }, on(view), panels)).toMatchObject({ placed: false, reason: 'unknown-view' });
+  });
+
   it('a field holding NUL has no place: a selector cannot name it (CSS reads NUL as U+FFFD), so nothing would be found', () => {
     expect(look('a\u0000b', { element: '#v', shows: { x: 'a\u0000b' } })).toEqual({
       placed: false, reason: 'no-place-known',
