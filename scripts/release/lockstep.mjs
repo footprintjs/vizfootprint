@@ -23,6 +23,15 @@ export const PACKAGES = Object.freeze([
 const FIRST_PARTY = new Set(PACKAGES.map((p) => p.name));
 const LOCK_KEY = (dir) => (dir === '.' ? '' : dir);
 
+/** The fields npm copies from each package.json into the lock's entry for that package. */
+const LOCKED_FIELDS = Object.freeze(['dependencies', 'devDependencies', 'peerDependencies']);
+
+/** The names whose range differs between a manifest's field and the lock's copy of it, sorted. */
+function staleNames(declared = {}, locked = {}) {
+  const names = new Set([...Object.keys(declared), ...Object.keys(locked)]);
+  return [...names].filter((name) => declared[name] !== locked[name]).sort();
+}
+
 /**
  * Reads what the rule needs from a checkout: each package's manifest and LICENSE text (null when
  * the folder has none), and the lock.
@@ -83,8 +92,16 @@ export function lockstepProblems(release) {
     }
     const locked = lock?.packages?.[LOCK_KEY(dir)];
     if (!locked) problems.push(`package-lock.json has no entry for ${manifest.name} (${dir})`);
-    else if (locked.version !== own) {
-      problems.push(`package-lock.json holds ${manifest.name} at ${locked.version}; its package.json says ${own}`);
+    else {
+      if (locked.version !== own) {
+        problems.push(`package-lock.json holds ${manifest.name} at ${locked.version}; its package.json says ${own}`);
+      }
+      for (const field of LOCKED_FIELDS) {
+        const stale = staleNames(manifest[field], locked[field]);
+        if (stale.length > 0) {
+          problems.push(`package-lock.json's ${field} for ${manifest.name} differ from its package.json at ${stale.join(', ')}; run npm install --package-lock-only`);
+        }
+      }
     }
   }
   if (lock && core && lock.version !== core.manifest.version) {

@@ -9,7 +9,7 @@
  * | a first-party peer at `*` or an older caret  | the range it must be                                |
  * | a sibling developed against another version  | the workspace sibling's version                     |
  * | no LICENSE, a different one, or not in files | which package                                       |
- * | the lock left behind                         | which entry, both versions                          |
+ * | the lock left behind (versions or ranges)    | which entry, and which names; npm repairs it        |
  * | a studio hoisted beside an old core          | it loads the old core and UI                        |
  */
 import { createHash } from 'node:crypto';
@@ -80,26 +80,38 @@ describe('lockstepProblems names each break', () => {
     {
       case: 'a peer left at *',
       change: (r, at) => { at('studio').manifest.peerDependencies.vizfootprint = '*'; },
-      expected: [`vizfootprint-studio names vizfootprint "*" as a peer; it ships in ${v}, so the range is "^${v}"`],
+      expected: [
+        `vizfootprint-studio names vizfootprint "*" as a peer; it ships in ${v}, so the range is "^${v}"`,
+        `package-lock.json's peerDependencies for vizfootprint-studio differ from its package.json at vizfootprint; run npm install --package-lock-only`,
+      ],
     },
     {
       case: 'a peer on an older release',
       change: (r, at) => { at('bridges/vega-lite').manifest.peerDependencies['vizfootprint-ui'] = '^5.4.0'; },
-      expected: [`vizfootprint-vega-lite names vizfootprint-ui "^5.4.0" as a peer; it ships in ${v}, so the range is "^${v}"`],
+      expected: [
+        `vizfootprint-vega-lite names vizfootprint-ui "^5.4.0" as a peer; it ships in ${v}, so the range is "^${v}"`,
+        `package-lock.json's peerDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint-ui; run npm install --package-lock-only`,
+      ],
     },
     {
       case: 'an exact peer (not the caret)',
       change: (r, at) => { at('ui').manifest.peerDependencies.vizfootprint = v; },
-      expected: [`vizfootprint-ui names vizfootprint "${v}" as a peer; it ships in ${v}, so the range is "^${v}"`],
+      expected: [
+        `vizfootprint-ui names vizfootprint "${v}" as a peer; it ships in ${v}, so the range is "^${v}"`,
+        `package-lock.json's peerDependencies for vizfootprint-ui differ from its package.json at vizfootprint; run npm install --package-lock-only`,
+      ],
     },
     {
       case: 'a sibling developed against 0.0.0',
       change: (r, at) => { at('ui').manifest.devDependencies['vizfootprint-vega-lite'] = '0.0.0'; },
-      expected: [`vizfootprint-ui develops against vizfootprint-vega-lite "0.0.0"; the workspace sibling is "${v}"`],
+      expected: [
+        `vizfootprint-ui develops against vizfootprint-vega-lite "0.0.0"; the workspace sibling is "${v}"`,
+        `package-lock.json's devDependencies for vizfootprint-ui differ from its package.json at vizfootprint-vega-lite; run npm install --package-lock-only`,
+      ],
     },
     {
       case: 'a third-party peer is not the rule\'s business',
-      change: (r, at) => { at('ui').manifest.peerDependencies.react = '*'; },
+      change: (r, at) => { at('ui').manifest.peerDependencies.react = '*'; r.lock.packages.ui.peerDependencies.react = '*'; },
       expected: [],
     },
     {
@@ -123,6 +135,17 @@ describe('lockstepProblems names each break', () => {
       expected: [`package-lock.json holds vizfootprint-ui at 0.0.0; its package.json says ${v}`],
     },
     {
+      case: 'the lock\'s copy of a range left behind, the manifest moved on',
+      change: (r, at) => {
+        at('studio').manifest.dependencies = { left: '1.0.0' };
+        r.lock.packages['bridges/vega-lite'].dependencies.vega = '6.1.0';
+      },
+      expected: [
+        `package-lock.json's dependencies for vizfootprint-studio differ from its package.json at left; run npm install --package-lock-only`,
+        `package-lock.json's dependencies for vizfootprint-vega-lite differ from its package.json at vega; run npm install --package-lock-only`,
+      ],
+    },
+    {
       case: 'a lock with no entry',
       change: (r) => { delete r.lock.packages['bridges/vega-lite']; },
       expected: ['package-lock.json has no entry for vizfootprint-vega-lite (bridges/vega-lite)'],
@@ -136,6 +159,31 @@ describe('lockstepProblems names each break', () => {
   for (const row of table) {
     it(row.case, () => expect(broken(row.change)).toEqual(row.expected));
   }
+
+  it('a release bumped by hand, with only the lock\'s versions moved, names every stale range in the lock', () => {
+    const next = '5.6.0';
+    const problems = broken((r) => {
+      for (const p of r.packages) {
+        const m = p.manifest;
+        m.version = next;
+        for (const field of ['peerDependencies', 'devDependencies']) {
+          for (const name of Object.keys(m[field] ?? {})) {
+            if (FIRST_PARTY.includes(name) && !m[field][name].startsWith('file:')) m[field][name] = field === 'peerDependencies' ? `^${next}` : next;
+          }
+        }
+        r.lock.packages[p.dir === '.' ? '' : p.dir].version = next;
+      }
+      r.lock.version = next;
+    });
+    expect(problems).toEqual([
+      `package-lock.json's devDependencies for vizfootprint-ui differ from its package.json at vizfootprint-vega-lite; run npm install --package-lock-only`,
+      `package-lock.json's peerDependencies for vizfootprint-ui differ from its package.json at vizfootprint; run npm install --package-lock-only`,
+      `package-lock.json's devDependencies for vizfootprint-studio differ from its package.json at vizfootprint-ui; run npm install --package-lock-only`,
+      `package-lock.json's peerDependencies for vizfootprint-studio differ from its package.json at vizfootprint, vizfootprint-ui; run npm install --package-lock-only`,
+      `package-lock.json's devDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint-ui; run npm install --package-lock-only`,
+      `package-lock.json's peerDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint, vizfootprint-ui; run npm install --package-lock-only`,
+    ]);
+  });
 });
 
 describe('checksumText', () => {

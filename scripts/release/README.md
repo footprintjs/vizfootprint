@@ -5,7 +5,8 @@ released together, at one version. They are not published to npm: a release atta
 
 ## The rule
 
-- All four `package.json` files carry the same `version`, and so do their entries in `package-lock.json`.
+- All four `package.json` files carry the same `version`. Their entries in `package-lock.json` hold the same version,
+  dependencies, devDependencies and peerDependencies; `npm install --package-lock-only` writes them, never a hand.
 - Every peer range on a first-party package is a caret on the release it ships in: the ui, studio and bridge
   name `"vizfootprint": "^<version>"`, and the studio and bridge name `"vizfootprint-ui": "^<version>"`. This
   is how `react-dom` names `react` (`"react": "^18.3.1"` in react-dom 18.3.1); Mosaic's and Babel's packages,
@@ -27,7 +28,7 @@ released together, at one version. They are not published to npm: a release atta
 | `checksums.mjs` | `checksumText`: the lines `sha256sum -c` and `shasum -a 512 -c` read. |
 | `placement.mjs` | `resolveFrom` (Node's lookup walk over a lock) and `placementProblems`: whether each package, from where npm put it, loads the release's core and ui. |
 | `pack.mjs` | `npm run pack:release`: refuses on any rule break, builds, packs the four archives into `release/` (git-ignored) and writes `SHA256SUMS` and `SHA512SUMS`. `-- --no-build` packs what is built. |
-| `installProof.mjs` | `npm run check:release-install`: a scratch host with a core 1.0.0 and a ui 1.0.0 at its root and a workspace asking for the four archives; `npm install --package-lock-only --offline`, with local stubs for every other package. The release must install whole. A control repacks the archives with `*` peers and must show the old fault. `-- --keep` keeps the scratch folder. |
+| `installProof.mjs` | `npm run check:release-install`: a scratch host with a core 1.0.0 and a ui 1.0.0 at its root and a workspace asking for the four archives; `npm install --package-lock-only --offline`, with local stubs for every other package. The release must install whole. A control repacks the archives with every first-party peer at `*` and must show the old fault. It proves placement for the release as a whole; a single range set back to `*` is caught by `lockstepProblems`, not here. `-- --keep` keeps the scratch folder. |
 | `release.test.mjs` | The rule on the committed manifests, tables of broken ones, the checksum vectors, and the placement walk against a second implementation on generated trees. Pure: it runs anywhere. |
 
 `ui/packaging.test.mjs` packs the ui, studio and bridge (a dry run) and checks each archive's version and

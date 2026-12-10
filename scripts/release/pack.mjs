@@ -21,7 +21,13 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const RELEASE_DIR = join(ROOT, 'release');
 
 const npm = (args, capture = false) =>
-  execFileSync('npm', args, { cwd: ROOT, encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit', shell: process.platform === 'win32' });
+  execFileSync('npm', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+    env: { ...process.env, npm_config_update_notifier: 'false' },
+    shell: process.platform === 'win32',
+  });
 
 function main(argv) {
   const release = readRelease(ROOT);

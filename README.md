@@ -299,7 +299,7 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 The library is in Beta. Its four packages are `vizfootprint` (the library), `vizfootprint-ui` (React components), `vizfootprint-studio` (a ready-made dashboard app built from them) and `vizfootprint-vega-lite` (draws a Vega-Lite chart inside a dashboard). None is on npm.
 
-The four packages share one version, the release's. The ui, studio and bridge each name the core of their own release as a peer (`"vizfootprint": "^<version>"`), and the studio and bridge name the ui the same way, the way `react-dom` names `react`. So npm 7 or later (without `--legacy-peer-deps`) places them where they load that release's core and ui, even when an app's root already holds older ones.
+The four packages share one version, the release's. The ui, studio and bridge each name the core of their own release as a peer (`"vizfootprint": "^<version>"`), and the studio and bridge name the ui the same way, the way `react-dom` names `react`. So npm 7 or later places them where they load that release's core and ui, even when an app's root already holds older ones. Where it cannot, the install fails instead of mixing releases: an app whose root holds an older core and adds only the new studio gets `ERESOLVE … peer vizfootprint@"^<version>" from vizfootprint-studio@<version>`; install the release's core (and ui) beside it. `--legacy-peer-deps` makes npm ignore peers and removes this protection.
 
 You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on.
 
@@ -339,7 +339,7 @@ npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^1
 
 ### Making a release
 
-1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. It sets that version in all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) and in the lock's entries for them, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. [`scripts/release/release.test.mjs`](scripts/release/release.test.mjs) fails until all of them agree.
+1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. In all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) it sets that version, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. Then it runs `npm install --package-lock-only`, which carries all of them into the lock; never edit the lock by hand. [`scripts/release/release.test.mjs`](scripts/release/release.test.mjs) fails until the manifests and the lock agree.
 2. After the merge, tag the merge commit and run `npm run pack:release` there. It builds the four packages and writes their package files, `SHA256SUMS` and `SHA512SUMS` into `release/`, and refuses if the four versions differ.
 3. Attach the six files in `release/` to the GitHub release. `npm run check:release-install` proves a host with an older core at its root installs them whole; the checks run it on every pull request. See [the release scripts](scripts/release/README.md).
 

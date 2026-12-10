@@ -8,9 +8,13 @@
  * other package the archives need is a local stub at the version this checkout installed. It then
  * runs `npm install --package-lock-only --offline` (no registry, no network) and reads the lock.
  *
- * The control: the same project with the UI, studio and bridge archives repacked with the old
- * `*` peers must show the fault (the studio loads the old core). If it does not, the proof
- * cannot tell, and says so. Both scratch projects are removed at the end; `--keep` keeps them.
+ * The control: the same project with the UI, studio and bridge archives repacked with EVERY
+ * first-party peer at `*` (the old manifests) must show the fault (the studio loads the old core).
+ * If it does not, the proof cannot tell, and says so. This proves placement for the release as a
+ * whole; it is not a guard on each range. A package with one peer set back to `*` and another still
+ * at the caret can still be nested by that other peer, so this proof may pass; `lockstepProblems`
+ * (`release.test.mjs`, and the refusal in `pack:release`) is what catches a single range.
+ * Both scratch projects are removed at the end; `--keep` keeps them.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
