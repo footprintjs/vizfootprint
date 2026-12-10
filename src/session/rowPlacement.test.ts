@@ -75,7 +75,7 @@ describe('planPlacement — a key is a name by its text', () => {
   it('a number key past 2^53 - 1 is refused on either side: it may be two keys made one', () => {
     for (const big of [9007199254740992, -9007199254740992, 1e21]) {
       expect(refusalOf(planPlacement('a', side('from', [{ id: 1 }, { id: big }]), side('onto', [{ id: 1 }])))).toBe(
-        `analysis "a" was run over table "from" and lands its columns on table "onto", so each value can be placed only on the row it was computed from, by that row's key — and table "from" holds the key ${String(big)} (column "id"), a number past 9007199254740991 from zero: a number that large cannot hold every whole number, so two keys may have become one, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "id" as text or as bigints.`,
+        `analysis "a" was run over table "from" and lands its columns on table "onto", so each value can be placed only on the row it was computed from, by that row's key — and table "from" holds the key ${String(big)} (column "id"), a number past 9007199254740991 from zero: a number that large cannot hold every whole number, so two keys may have become one, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "id" as text.`,
       );
       expect(refusalOf(planPlacement('a', side('from', [{ id: 1 }]), side('onto', [{ id: big }])))).toContain(`table "onto" holds the key ${String(big)} (column "id"), a number past 9007199254740991 from zero`);
     }
@@ -86,9 +86,9 @@ describe('planPlacement — a key is a name by its text', () => {
     expect(p.place(['big', 'safe'])).toEqual(['safe', 'big']);
   });
 
-  it('NaN and an infinity are number keys that name no row', () => {
+  it('NaN and an infinity are number keys that are no value: the row has no key', () => {
     for (const odd of [Number.NaN, Infinity, -Infinity]) {
-      expect(refusalOf(planPlacement('a', side('from', [{ id: odd }]), side('onto', [{ id: 1 }])))).toContain(`holds the key ${String(odd)} (column "id"), a number that names no row, and no value could be said to be that row's`);
+      expect(refusalOf(planPlacement('a', side('from', [{ id: odd }]), side('onto', [{ id: 1 }])))).toContain(`holds the key ${String(odd)} (column "id"), which is not a value, so that row has no key and no value could be said to be its own; nothing was written and nothing landed. Give every row a key on "id".`);
     }
   });
 });

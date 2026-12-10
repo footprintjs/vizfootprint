@@ -116,6 +116,24 @@ describe('a row named by an integer, through a session', () => {
     expect(made.gap?.detail).toContain('table "returns" holds the key "1" (column "id") on 2 rows (held as the number 1 and the text "1", which read as one name: a key is named by its text); a key that names two rows names neither');
   });
 
+  it('a log recorded over small integer keys, replayed over keys past 2^53 - 1, files the act as a gap in the join\'s words and lands nothing', async () => {
+    const s = buildDashboard(defOf()).createSession();
+    await s.declareAnalysis('total', { table: 'returns', cause });
+    const huge = (rows: readonly DataRow[]): DataRow[] => rows.map((r, i) => ({ ...r, id: (i + 1) * 1e21 }));
+    const fresh = buildDashboard(defOf(huge(ORDERS), huge(RETURNS))).createSession();
+    expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 0, filed: 1 });
+    const res = await fresh.viewQuery({ table: 'orders' });
+    expect(res.ok && res.columns).not.toContain('total');
+    expect(fresh.gaps()).toEqual([
+      expect.objectContaining({
+        code: 'guard-failed',
+        op: 'replay',
+        target: 'total',
+        detail: expect.stringContaining('its values could not be placed again: analysis "total" was run over table "returns" and lands its columns on table "orders", so each value can be placed only on the row it was computed from, by that row\'s key — and table "returns" holds the key 1e+21 (column "id"), a number past 9007199254740991 from zero') as unknown,
+      }),
+    ]);
+  });
+
   it('a key past 2^53 - 1 is refused in words before anything lands; the same id written as text is placed', async () => {
     // 9007199254740993 cannot be a number: it arrives as 9007199254740992, which the refusal names
     const big: DataRow[] = [{ id: 9007199254740993, qty: 1, price: 1 }];

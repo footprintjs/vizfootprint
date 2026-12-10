@@ -42,8 +42,7 @@ const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
 const TABLE = 'data';
 const ids = (count: number, from = 0): string[] => Array.from({ length: count }, (_, i) => `d${from + i}`);
-/** A reader answering `list` (a bigint is read as plain data too, past the type, which names text and numbers). */
-const hovering = (list: readonly (string | number | bigint)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list as readonly (string | number)[] } });
+const hovering = (list: readonly (string | number | bigint)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list } });
 /** A reader that answers `value`, whatever its type: the answers a host should not give. */
 const answering = (value: unknown): VizAttentionReader => (() => value) as VizAttentionReader;
 const without = ({ attention: _attention, ...rest }: Answer): Answer => rest;

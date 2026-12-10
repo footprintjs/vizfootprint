@@ -231,6 +231,59 @@ describe('VizTable — one stop whatever the rows', () => {
   });
 });
 
+describe('VizTable — a row is named by the one reading of a row id', () => {
+  it('rows 1, 1n and "1" are one name: the first holds the one stop, the arrows pass the others', () => {
+    const named: TableRow[] = [
+      { id: 1, price: 1 },
+      { id: 1n, price: 2 },
+      { id: '1', price: 3 },
+      { id: -7, price: 4 },
+    ];
+    // React warns of the shared key: unique ids stay the caller's duty
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container } = render(<VizTable data={named} columns={['price']} sort={null} />);
+    const drawn = [...container.querySelectorAll<HTMLElement>('tbody tr')];
+    expect(drawn.map((tr) => tr.getAttribute('aria-label'))).toEqual(['row 1', 'row 1', 'row 1', 'row -7']);
+    expect(stops(container)).toEqual([drawn[0]]);
+    focusOn(drawn[2]!);
+    expect(stops(container)).toEqual([drawn[0]]);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(drawn[3]);
+    warn.mockRestore();
+  });
+
+  it('a row with no name (true, null, NaN, a number past 2^53 - 1) is still a stop and a press selects its cell, but no hover lights it', () => {
+    const say = vi.fn();
+    const emitted: ChartEmission[] = [];
+    const unnamed: TableRow[] = [
+      { id: 'a', price: 1 },
+      { id: true, price: 2 },
+      { id: null, price: 3 },
+      { id: Number.NaN, price: 4 },
+      { id: 9007199254740992, price: 5 },
+    ];
+    const { container } = render(
+      <VizTable data={unnamed} columns={['price']} sort={null} hover={hoverPort(['true', 'null', 'NaN', '9007199254740992'], say)} onEmit={(e) => emitted.push(e)} />,
+    );
+    const drawn = [...container.querySelectorAll<HTMLElement>('tbody tr')];
+    // each keeps its own spelling as its name on the table, so the keyboard reaches every one
+    expect(drawn.map((tr) => tr.getAttribute('aria-label'))).toEqual(['row a', 'row true', 'row null', 'row NaN', 'row 9007199254740992']);
+    focusOn(drawn[0]!);
+    for (const next of drawn.slice(1)) {
+      press('ArrowDown');
+      expect(document.activeElement).toBe(next);
+    }
+    // the host names them, yet none is hovered, and none says its name
+    expect(drawn.slice(1).every((tr) => !tr.hasAttribute('data-hovered'))).toBe(true);
+    const unnamedNames = ['true', 'null', 'NaN', '9007199254740992'];
+    expect(say.mock.calls.flat().some((ids) => Array.isArray(ids) && ids.some((id) => unnamedNames.includes(id as string)))).toBe(false);
+    expect(say.mock.calls.flat()).toContainEqual(['a']);
+    // a press selects the row by its cell, as the column holds it
+    fireEvent.click(drawn[4]!);
+    expect(emitted.at(-1)).toMatchObject({ rawValue: 9007199254740992 });
+  });
+});
+
 describe('VizTable — the shared hover, in and out', () => {
   it('a hovered row wears the look and says so in its name; one hovered in part says that', () => {
     const { container, rerender } = render(<VizTable data={ROWS} columns={COLUMNS} hover={hoverPort(['d02'])} />);

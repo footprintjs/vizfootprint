@@ -141,11 +141,15 @@ function kindsWords(cells: readonly unknown[]): string {
   return ` (held as ${said.slice(0, -1).join(', ')} and ${said[said.length - 1]!}, which read as one name: a key is named by its text)`;
 }
 
-/** Why a number key names no row, in words. */
-function inexactWords(cell: number): string {
+/**
+ * Why a number key names no row, and the way out, in words. Past 2^53 - 1 the key may be two keys made one: hold
+ * them as text (the one exact spelling inline data can hold — a definition refuses a bigint). `NaN` or an
+ * infinity is no value at all, so the row has no key to name it by.
+ */
+function inexactWords(cell: number, column: string): string {
   return Number.isFinite(cell)
-    ? `a number past ${String(Number.MAX_SAFE_INTEGER)} from zero: a number that large cannot hold every whole number, so two keys may have become one`
-    : 'a number that names no row';
+    ? `a number past ${String(Number.MAX_SAFE_INTEGER)} from zero: a number that large cannot hold every whole number, so two keys may have become one, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "${column}" as text.`
+    : `which is not a value, so that row has no key and no value could be said to be its own; nothing was written and nothing landed. Give every row a key on "${column}".`;
 }
 
 /**
@@ -164,7 +168,7 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
     const opening = asked(analysisId, computedOver, landsOn.table);
     if ('inexact' in index) {
       return {
-        refusal: `${opening} — and ${holder} the key ${String(index.inexact)} (column "${side.key}"), ${inexactWords(index.inexact)}, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "${side.key}" as text or as bigints.`,
+        refusal: `${opening} — and ${holder} the key ${String(index.inexact)} (column "${side.key}"), ${inexactWords(index.inexact, side.key)}`,
       };
     }
     const remedy = side.handed === true ? `Make "${side.key}" unique in the rows handed in, or hand no rows so it reads table "${side.table}" itself.` : `Make "${side.key}" unique on "${side.table}", or run "${analysisId}" over "${landsOn.table}".`;

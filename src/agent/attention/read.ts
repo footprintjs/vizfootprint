@@ -37,7 +37,7 @@ export const ATTENTION_ID_CHARACTERS = 200;
  * at once (no promise).
  */
 export type VizAttentionReader = () => {
-  readonly hover?: { readonly table: string; readonly ids: readonly (string | number)[]; readonly partly?: readonly (string | number)[] } | null;
+  readonly hover?: { readonly table: string; readonly ids: readonly (string | number | bigint)[]; readonly partly?: readonly (string | number | bigint)[] } | null;
 } | undefined;
 
 /**
