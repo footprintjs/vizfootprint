@@ -34,6 +34,8 @@ function read(bounds: AskedBounds, kind: WindowAxisKind, transform: 'linear' | '
   };
   const [a, b] = [at(lo), at(hi)];
   if (a === undefined || b === undefined) return { why: kind === 'numbers' ? 'its axis places numbers, and the two bounds are not both numbers' : 'its axis places dates, and the two bounds are not both dates' };
+  // a date window the session takes (the range rule's exact order) can lie inside one millisecond, the axis's unit
+  if (kind !== 'numbers' && a === b) return { why: 'its axis places dates by the millisecond, and the two bounds fall in one millisecond' };
   if (!(a < b)) return { why: 'the two bounds do not run low to high' };
   if (transform === 'log' && a <= 0) return { why: 'a logarithmic axis has no place for a low end at or below zero' };
   return { span: [a, b] };

@@ -31,19 +31,21 @@
  * 7. the bounds are of the column's kind — two finite numbers, or two date
  *    strings that name a moment by the rule a `filter` range reads its ends by
  *    (`../data/rangeEnd.ts` · `momentOf`; an end a range would refuse is
- *    refused in the range's words) — and the low end comes strictly first.
+ *    refused in the range's words) — and the low end comes strictly first (two
+ *    dates by that rule's exact order, below a millisecond too). The words are
+ *    `./viewWindow.ts` · `boundsIssue`'s, said by the history sentence too; a
+ *    stored window is read for shape only, so each channel is judged alone.
  *
  * What this judge does NOT know: which channels the chart on screen can draw.
  * That is the renderer's (`canPanZoom`), and no route carries it to the session
  * today, so a window the session accepts is the range the view was ASKED to
  * show; a chart that cannot draw it says so on screen.
  */
-import { newRangeIssue } from '../data/rangeEnd.js';
 import type { ColumnType } from '../data/types.js';
 import { zeroAnchorsChannel } from '../encoding/index.js';
 import { Problems } from '../meaning/problems.js';
 import { readFields, readList, UNREAD } from '../meaning/readData.js';
-import { WINDOW_CHANNELS, boundsKind, parseWindow, type StoredChannel, type WindowBounds, type WindowChannel } from './viewWindow.js';
+import { WINDOW_CHANNELS, boundsIssue, boundsShape, parseWindow, type StoredChannel, type WindowBounds, type WindowChannel } from './viewWindow.js';
 
 /** What the session knows about the view, handed to the judge. */
 export interface WindowContext {
@@ -135,30 +137,12 @@ export function judgeWindowChannel(channel: WindowChannel, bounds: readonly [unk
   if (refused !== undefined) return refused;
   const field = ctx.bindings[channel]!;
   const type = ctx.typeOf(field);
-  const got = boundsKind(bounds);
-  const [lo, hi] = bounds;
-  if (type === 'number' && got !== 'number') {
-    return typeof lo === 'number' && typeof hi === 'number' && Number.isFinite(lo) && Number.isFinite(hi)
-      ? { refusal: `the ${channel} window needs its low end first: [${lo}, ${hi}] is not lo < hi`, target: field }
-      : { refusal: `the ${channel} window on "${field}" takes two finite numbers, low end first`, target: field };
-  }
-  if (type === 'date' && got !== 'date') {
-    if (typeof lo !== 'string' || typeof hi !== 'string') return { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
-    const unread = dateEndIssue(channel, lo, 0) ?? dateEndIssue(channel, hi, 1);
-    return { refusal: unread ?? `the ${channel} window needs its earlier date first: ["${lo}", "${hi}"] is not lo < hi`, target: field };
-  }
-  return { field, lo: lo as number | string, hi: hi as number | string };
-}
-
-/**
- * One end of a date window as a range would judge it, in the range's own words
- * (`../data/rangeEnd.ts` · `newRangeIssue`, asked of that end alone), or `null`
- * when it names a moment. So a window and a `filter` refuse `"Jan 5 2020"` with
- * one sentence.
- */
-function dateEndIssue(channel: WindowChannel, end: string, at: 0 | 1): string | null {
-  const names = (side: 0 | 1): string => `the ${side === 0 ? 'low' : 'high'} end of the ${channel} window`;
-  return newRangeIssue(at === 0 ? [end, null] : [null, end], names);
+  const shape = boundsShape(bounds);
+  if (type === 'number' && shape !== 'number') return { refusal: `the ${channel} window on "${field}" takes two finite numbers, low end first`, target: field };
+  if (type === 'date' && shape !== 'date') return { refusal: `the ${channel} window on "${field}" takes two dates (ISO-8601 strings, as a filter range takes), earlier first`, target: field };
+  const [lo, hi] = bounds as readonly [number, number] | readonly [string, string];
+  const issue = boundsIssue(channel, lo, hi);
+  return issue === null ? { field, lo, hi } : { refusal: issue, target: field };
 }
 
 /** Rules 3–6: can this channel of this view have a window at all? `undefined` when it can. */

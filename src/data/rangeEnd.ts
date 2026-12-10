@@ -190,6 +190,17 @@ export function momentOf(cell: unknown): number | null {
 }
 
 /**
+ * THE ORDER OF TWO DATE CELLS by the rule a range compares its ends by —
+ * exact, digits below a millisecond and all (`…00.0001Z` is before
+ * `…00.0009Z`, though {@link momentOf} gives both one millisecond): negative,
+ * zero or positive; `null` when either names no moment.
+ */
+export function momentOrder(a: unknown, b: unknown): number | null {
+  const [x, y] = [instantOfValue(a), instantOfValue(b)];
+  return x === null || y === null ? null : compareInstants(x, y);
+}
+
+/**
  * The two ends of a pair that is plain data, read by the marker rule: each
  * `null` when absent, or the sentence (with what the end is instead) for the
  * first end no door could have written.
