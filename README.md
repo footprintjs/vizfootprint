@@ -179,6 +179,8 @@ By default an agent gets a fixed list of nine tools. The *host* is your app: the
 | `viz.compare` | compares two paths or commits |
 | `viz.propose_chart` | proposes a new chart, which the host checks before it is drawn |
 
+One more tool is off by default. With `vizAsTools(session, { notes: true })` the host adds `viz.note`. It writes a finding down in the dashboard's notes, citing the commits it rests on, and it changes no chart. A host that turns it on serves ten tools.
+
 ```js
 import { vizAsTools } from 'vizfootprint';
 
@@ -219,7 +221,7 @@ onScreen.selections[1].value; // → 'South'
 onScreen.commits.at(-1).actor; // → 'agent'
 ```
 
-The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
+The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. `mcpServer(session, { notes: true })` serves `viz.note` too. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
 
 Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](ui/README.md) (the components).
 

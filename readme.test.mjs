@@ -186,6 +186,14 @@ describe('README.md: "What you can do today" keeps one example and one README li
     expect(table).toEqual(vizToolDescriptors().map((tool) => tool.name));
   });
 
+  it('names the one tool `notes: true` adds, and says it is off by default', () => {
+    const added = vizToolDescriptors({ notes: true }).map((tool) => tool.name).filter((name) => !vizToolDescriptors().some((tool) => tool.name === name));
+    expect(added).toEqual(['viz.note']);
+    expect(capabilities[3]).toContain('One more tool is off by default. With `vizAsTools(session, { notes: true })` the host adds `viz.note`.');
+    expect(capabilities[3]).toContain(`A host that turns it on serves ${word(vizToolDescriptors({ notes: true }).length)} tools.`);
+    expect(capabilities[3]).toContain('`mcpServer(session, { notes: true })` serves `viz.note` too.');
+  });
+
   it('"Eleven kinds of analysis" is the count the definition door knows, and the four it names are among them', () => {
     expect(capabilities[4]).toContain('Eleven kinds of analysis can be declared by name');
     expect(BUILTIN_ANALYSES).toHaveLength(11);
