@@ -106,6 +106,11 @@ const CASES: readonly { readonly name: string; readonly column: string; readonly
   { name: 'one of', column: 'category', is: 'one-of', text: 'Formal, Work', own: { verb: 'select', field: 'category', values: ['Formal', 'Work'] }, chip: 'category in {Formal, Work}', said: 'category in {Formal, Work}' },
   { name: 'a true/false equal to', column: 'sold', is: 'equal', text: 'false', own: { verb: 'select', field: 'sold', value: false }, chip: 'sold = false', said: 'sold = false' },
   { name: 'a column named constructor', column: 'constructor', is: 'equal', text: 'x', own: { verb: 'select', field: 'constructor', value: 'x' }, chip: 'constructor = x', said: 'constructor = x' },
+  // a number compares by value, as text does; a date's equal is its UTC day, the range a date bound already is
+  { name: 'a number equal to', column: 'price', is: 'equal', text: '120.0', own: { verb: 'select', field: 'price', value: 120 }, chip: 'price = 120', said: 'price = 120' },
+  { name: 'a number not equal to', column: 'price', is: 'not-equal', text: '-0', own: { verb: 'select', field: 'price', values: [0], exclude: true }, chip: 'price not in {0}', said: 'price not in {0}' },
+  { name: 'a number one of', column: 'price', is: 'one-of', text: '50, 2e2', own: { verb: 'select', field: 'price', values: [50, 200] }, chip: 'price in {50, 200}', said: 'price in {50, 200}' },
+  { name: 'a date on the UTC day', column: 'day', is: 'equal', text: '2026-01-12', own: { verb: 'filter', field: 'day', range: ['2026-01-12', { exclusive: '2026-01-13' }] }, chip: 'day from 2026-01-12, before 2026-01-13', said: 'day = from 2026-01-12, before 2026-01-13' },
 ];
 
 const own = async (session: ReturnType<typeof dashboard>, action: Record<string, unknown>) =>
@@ -152,6 +157,50 @@ describe('the agent tool lands the act a person\'s condition lands', () => {
     expect([person.cause.requestedBy, tool.cause.requestedBy]).toEqual(['user', 'agent']);
     const kept = (v: SessionView) => ROWS.filter(keepPredicate(selectionForView(v.getState().selections, 'bar'))).map((row) => row.id);
     expect(kept(theirs.view)).toEqual(kept(mine.view));
+  });
+});
+
+describe('the agent tool takes the comparisons a number and a date are offered', () => {
+  // the person's control (`view.emit`) and the agent's `select` / `filter` tool land one record and keep one set of rows
+  it.each([
+    ['price', 'equal', '120.0', { verb: 'select', value: 120 }, ['b']],
+    ['price', 'not-equal', '120', { verb: 'select', values: [120], exclude: true }, ['a', 'c']],
+    ['price', 'one-of', '50, 200', { verb: 'select', values: [50, 200] }, ['a', 'c']],
+    ['day', 'equal', '2026-01-12', { verb: 'filter', range: ['2026-01-12', { exclusive: '2026-01-13' }] }, ['b']],
+  ] as const)('%s %s %s', async (column, is, text, call, rows) => {
+    const mine = await opened();
+    await setCondition(mine.view, column, is, text);
+    const theirs = await opened();
+    const agent = vizAsTools(theirs.session, { as: 'agent' });
+    expect(((await agent.call('viz.dispatch', { ...call, viewId: 'conditions', field: column })) as { ok: boolean }).ok).toBe(true);
+    await theirs.view.refresh();
+    const person = mine.session.log.records.at(-1)!;
+    const tool = theirs.session.log.records.at(-1)!;
+    expect(JSON.stringify([tool.viewId, tool.kind, tool.field, tool.value, tool.predicateSQL])).toBe(JSON.stringify([person.viewId, person.kind, person.field, person.value, person.predicateSQL]));
+    const kept = (v: SessionView) => ROWS.filter(keepPredicate(selectionForView(v.getState().selections, 'bar'))).map((row) => row.id);
+    expect(kept(mine.view)).toEqual(rows);
+    expect(kept(theirs.view)).toEqual(rows);
+  });
+});
+
+describe('the control says what is in force, and clears it', () => {
+  it('the words are the history reader\'s; the clear lands the clear a chip lands', async () => {
+    const { session, history, view } = await opened();
+    await setCondition(view, 'price', 'one-of', '50, 200');
+    cleanup();
+    const held = () => view.getState().selections.find((s) => s.viewId === 'conditions');
+    render(<ColumnFilter columns={view.getState().columns['d']!} onEmit={(e) => view.emit('conditions', e)} selection={held()} onClear={() => void view.clear('conditions')} />);
+    const said = document.querySelector('[data-vzf="column-filter-in-force"]')!.textContent;
+    expect(said).toBe('in force: price in {50, 200}');
+    expect(actSentence(history.at(history.length - 1) as never)).toBe(`user: ${said!.slice('in force: '.length)}`);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'clear the condition price in {50, 200}' }));
+    });
+    await act(async () => {
+      await view.refresh();
+    });
+    expect(held()).toBeUndefined();
+    expect(actOf(session.log.records.at(-1)!)).toEqual({ viewId: 'conditions', kind: 'match', field: 'price', value: null, by: 'user' });
   });
 });
 

@@ -1,7 +1,8 @@
 /**
  * `<ColumnFilter>` — a condition on any column of a table, set by a person:
  * at least, at most, more than, less than, between (each end kept unless the
- * person leaves it out), equal to, not equal to, one of.
+ * person leaves it out), equal to, not equal to, one of; on a date, the bounds
+ * and "on the UTC day".
  *
  * An agent can set a condition on any column; a person used to be able to
  * select only through a chart that draws the column. This control closes that:
@@ -25,11 +26,18 @@
  * the dropped column, if the host sends it back, starts from its own default
  * when the person chooses it again. Every part is labelled, and the sentence
  * (a refusal here, or the session's own) is read out in a status line.
+ *
+ * WHAT IS IN FORCE IS SAID. Handed the selection the session holds on the
+ * control's address (`selection`), the control says it in the words the commit
+ * log and the history reader say for it (`commitWords`, one owner), as
+ * plain text after its status line, and offers to clear it (`onClear`, wired
+ * to `view.clear(address)`; the button's name repeats the words).
  */
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
-import type { ColumnView } from '../adapter/types.js';
+import type { ColumnView, SelectionView } from '../adapter/types.js';
+import { commitWords } from './format.js';
 import { conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
 
 /** What the person has set for one column: the typed text, and which ends a between leaves out. */
@@ -54,12 +62,16 @@ export interface ColumnFilterProps {
   readonly onEmit?: (emission: ChartEmission) => void | Promise<ColumnFilterOutcome | void>;
   /** The control's accessible name. Default `filter by a condition`. */
   readonly label?: string;
+  /** The selection the session holds on the control's address (`state.selections.find((s) => s.viewId === address)`): said in words while it is in force. */
+  readonly selection?: SelectionView;
+  /** Clear the condition in force: wire to `() => view.clear(address)`. Without it no clear button shows. */
+  readonly onClear?: () => void;
   /** Present mode: show the control, land nothing. */
   readonly readOnly?: boolean;
   readonly className?: string;
 }
 
-export function ColumnFilter({ columns, onEmit, label = 'filter by a condition', readOnly = false, className }: ColumnFilterProps): JSX.Element {
+export function ColumnFilter({ columns, onEmit, selection, onClear, label = 'filter by a condition', readOnly = false, className }: ColumnFilterProps): JSX.Element {
   // a column of no declared type is offered nothing, so it is not offered at all
   const offered = columns.filter((c) => conditionsFor(c.type).length > 0);
   const [field, setField] = useState<string | undefined>(undefined);
@@ -78,10 +90,29 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
     setEntry(EMPTY);
     setSaid('');
   }
+  // a cleared clause is no condition: nothing is in force
+  const inForce = selection === undefined || selection.value === null ? undefined : commitWords(selection);
+  // plain text, read where it stands: the control's one status line stays the sentence of its last press
+  const held = inForce !== undefined && (
+    <>
+      <span className="vzf-colfilter-inforce" data-vzf="column-filter-in-force">
+        in force: {inForce}
+      </span>
+      {onClear !== undefined && (
+        <>
+          {' '}
+          <button type="button" disabled={readOnly} onClick={onClear} aria-label={`clear the condition ${inForce}`} data-vzf="column-filter-clear">
+            clear
+          </button>
+        </>
+      )}
+    </>
+  );
   if (column === undefined) {
     return (
       <p className={`vzf vzf-colfilter vzf-soft${className ? ' ' + className : ''}`} role="note" data-vzf="column-filter">
         no column of a declared type to set a condition on
+        {held && <> {held}</>}
       </p>
     );
   }
@@ -170,6 +201,7 @@ export function ColumnFilter({ columns, onEmit, label = 'filter by a condition',
       <span id={`${id}-said`} role="status" className="vzf-colfilter-said">
         {said}
       </span>
+      {held && <> {held}</>}
     </form>
   );
 }

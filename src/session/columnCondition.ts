@@ -20,12 +20,31 @@
  * | equal to v    | point `v`                                  | `select`, value `v`                     |
  * | not equal to v| match `{ values: [v], exclude: true }`     | `select`, values, exclude               |
  * | one of a, b   | match `{ values: [a, b] }`                 | `select`, values                        |
+ * | on the UTC day d (a date) | interval `[d, { exclusive: d + 1 day }]` | `filter`, that range           |
  *
  * WHAT A COLUMN IS OFFERED is read from its declared type, and nothing else is
- * offered: a number or a date takes the bounds (a date's bounds are ISO-8601
- * text, which the session compares as the moments they name); text
- * takes equal, not equal and one of; a true/false column takes equal and not
- * equal; a column of no declared type takes nothing.
+ * offered: a number takes the bounds, then equal, not equal and one of; a date
+ * takes the bounds (ISO-8601 text, which the session compares as the moments
+ * they name), then "on the UTC day"; text takes equal, not equal and one of; a
+ * true/false column takes equal and not equal; a column of no declared type
+ * takes nothing.
+ *
+ * A NUMBER COMPARES BY VALUE: equal is a point, not equal a match that
+ * excludes, one of a match, exactly as on text. `1` and `1.0` are one value,
+ * and `-0` is recorded as `0`, so the record never holds a sign no comparison
+ * reads.
+ *
+ * A DATE IS NEVER COMPARED AS TEXT. "On 2026-01-05" is the moments of that UTC
+ * day, recorded as the half-open range `['2026-01-05', { exclusive:
+ * '2026-01-06' }]`, the one range a date bound already is: a cell is kept when
+ * the moment it names (`vizfootprint/data` · `momentOf`) falls on that day, so
+ * `2026-01-05T23:59:59Z` is kept, `2026-01-06T00:00:00Z` is not, and
+ * `2026-01-05T20:00-05:00` (01:00 UTC on the 6th) is not. Its words are the
+ * range's: "from 2026-01-05, before 2026-01-06". The last day a date can name,
+ * 9999-12-31, has no next day, so it is recorded as `['9999-12-31', null]`,
+ * which keeps the same moments. A date is NOT offered not equal or one of: a
+ * match compares a cell's own value, so it would compare text, and a set of
+ * days or a day left out is more than one range, which no clause holds today.
  *
  * MORE THAN AND LESS THAN are exact: the session holds an end that leaves its
  * value out (`{ exclusive: v }`, `vizfootprint/data` · `RangeEnd`), so "more
@@ -55,7 +74,7 @@
  * on those two bounds: "up to 2026-01-05 00:00 UTC", "after 2026-01-05 00:00 UTC".
  */
 import type { ColumnType } from '../data/types.js';
-import { epochDayOf } from '../derive/index.js';
+import { epochDayOf, isoOf } from '../derive/index.js';
 import { columnTitle, frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../encoding/index.js';
 import { quote } from '../name/quote.js';
 import type { ChartEmission } from '../selection/index.js';
@@ -96,7 +115,7 @@ function strictWord(is: 'more-than' | 'less-than', end: number | string): string
  */
 const A_DATE = '2000-01-01T00:00:00Z';
 
-/** The words each comparison is offered under (a number column's; a date column's strict bounds: {@link conditionWords}). */
+/** The words each comparison is offered under (a number column's; a date column's strict bounds and its day: {@link conditionWords}). */
 export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {
   'at-least': 'at least',
   'at-most': 'at most',
@@ -108,21 +127,30 @@ export const CONDITION_WORDS: Readonly<Record<ConditionOperator, string>> = {
   'one-of': 'one of',
 };
 
-/** The words a comparison is offered under on a column of this type: {@link CONDITION_WORDS}, except a date's "after" and "before". */
+/** A date's equal: the moments of one UTC day, never the day's text (see the file's head). */
+const ON_THE_DAY = 'on the UTC day';
+
+/** The words a comparison is offered under on a column of this type: {@link CONDITION_WORDS}, except a date's "after", "before" and "on the UTC day". */
 export function conditionWords(is: ConditionOperator, type: string): string {
-  return type === 'date' && (is === 'more-than' || is === 'less-than') ? strictWord(is, A_DATE) : CONDITION_WORDS[is];
+  if (type !== 'date') return CONDITION_WORDS[is];
+  if (is === 'more-than' || is === 'less-than') return strictWord(is, A_DATE);
+  return is === 'equal' ? ON_THE_DAY : CONDITION_WORDS[is];
 }
 
 const BOUNDS: readonly ConditionOperator[] = ['at-least', 'at-most', 'more-than', 'less-than', 'between'];
+const VALUES: readonly ConditionOperator[] = ['equal', 'not-equal', 'one-of'];
+const NUMBER: readonly ConditionOperator[] = [...BOUNDS, ...VALUES];
+const DATE: readonly ConditionOperator[] = [...BOUNDS, 'equal'];
 
 /** The comparisons a column of this declared type is offered, in the order they are shown. */
 export function conditionsFor(type: string): readonly ConditionOperator[] {
   switch (type) {
     case 'number':
+      return NUMBER;
     case 'date':
-      return BOUNDS;
+      return DATE;
     case 'string':
-      return ['equal', 'not-equal', 'one-of'];
+      return VALUES;
     case 'boolean':
       return ['equal', 'not-equal'];
     default:
@@ -153,9 +181,10 @@ export type ConditionAnswer = { readonly ok: true; readonly emission: ChartEmiss
 
 const refuse = (sentence: string): ConditionAnswer => ({ ok: false, sentence });
 
-/** A number literal, as the CSV reader types a column: some text, read whole as a finite number. */
+/** A number literal, as the CSV reader types a column: some text, read whole as a finite number; `-0` is `0`, the one value both are. */
 function numberOf(text: string): number | null {
-  return text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null;
+  const n = Number(text);
+  return text.trim() !== '' && Number.isFinite(n) ? n + 0 : null;
 }
 
 /** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
@@ -166,15 +195,17 @@ const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
  * are read after trimming the spaces around them; a text value is the text exactly as typed, spaces
  * included, except an item of `one of` (`listItem`), which is trimmed around its commas.
  */
-function valueOf(text: string, column: ConditionColumn, listItem = false): { readonly value: unknown } | { readonly sentence: string } {
+function valueOf(text: string, column: ConditionColumn, is: ConditionOperator, listItem = false): { readonly value: unknown } | { readonly sentence: string } {
   const exact = !listItem && column.type !== 'number' && column.type !== 'date' && column.type !== 'boolean';
   const typed = exact ? text : text.trim();
   const name = conditionColumnName(column);
   if (typed === '') return { sentence: `type a value for ${name}` };
+  // a bound bounds the column; equal, not equal and one of compare a value with it
+  const use = BOUNDS.includes(is) ? `bound ${name}` : `be compared with ${name}`;
   switch (column.type) {
     case 'number': {
       const n = numberOf(typed);
-      return n === null ? { sentence: `${quote(typed)} is not a number, so it cannot bound ${name}` } : { value: n };
+      return n === null ? { sentence: `${quote(typed)} is not a number, so it cannot ${use}` } : { value: n };
     }
     case 'boolean':
       if (typed === 'true') return { value: true };
@@ -182,7 +213,7 @@ function valueOf(text: string, column: ConditionColumn, listItem = false): { rea
       return { sentence: `${quote(typed)} is neither true nor false, the two values ${name} holds` };
     case 'date':
       if (DAY_ONLY.test(typed) && epochDayOf(typed) !== null) return { value: typed };
-      return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot bound ${name}` };
+      return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot ${use}` };
     default:
       return { value: typed };
   }
@@ -192,7 +223,7 @@ function valueOf(text: string, column: ConditionColumn, listItem = false): { rea
 function valuesOf(text: string, column: ConditionColumn): { readonly values: readonly unknown[] } | { readonly sentence: string } {
   const values: unknown[] = [];
   for (const piece of text.split(',')) {
-    const one = valueOf(piece, column, true);
+    const one = valueOf(piece, column, 'one-of', true);
     if ('sentence' in one) return { sentence: `${one.sentence} (one of takes values separated by commas)` };
     values.push(one.value);
   }
@@ -208,14 +239,15 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
     if ('sentence' in read) return refuse(read.sentence);
     return { ok: true, emission: { rawValue: { values: read.values }, encoding: { kind: 'match', field } } };
   }
-  const read = valueOf(asked.text, column);
+  const read = valueOf(asked.text, column, is);
   if ('sentence' in read) return refuse(read.sentence);
   const v = read.value;
+  if (is === 'equal' && column.type === 'date') return interval(field, dayOf(v as string));
   if (is === 'equal') return { ok: true, emission: { rawValue: v, encoding: { kind: 'point', field } } };
   if (is === 'not-equal') return { ok: true, emission: { rawValue: { values: [v], exclude: true }, encoding: { kind: 'match', field } } };
   let range: readonly [unknown, unknown];
   if (is === 'between') {
-    const high = valueOf(asked.to ?? '', column);
+    const high = valueOf(asked.to ?? '', column, is);
     if ('sentence' in high) return refuse(high.sentence);
     const h = high.value;
     const leavesOut = asked.leavesOutLow === true || asked.leavesOutHigh === true;
@@ -235,10 +267,25 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
   } else {
     range = [null, is === 'less-than' ? { exclusive: v } : v];
   }
-  // A HALF-OPEN OR TEXT RANGE rides the interval emission as the session's own `filter` range holds it
-  // (`IntervalClause`: a bound may be null or leave its value out, and a date's bounds are ISO text); the emission's type names
-  // the numeric pair a brush draws, so it is widened here, as `VizHistogram`'s date bins are.
+  return interval(field, range);
+}
+
+/**
+ * A HALF-OPEN OR TEXT RANGE rides the interval emission as the session's own `filter` range holds it
+ * (`IntervalClause`: a bound may be null or leave its value out, and a date's bounds are ISO text); the emission's type names
+ * the numeric pair a brush draws, so it is widened here, as `VizHistogram`'s date bins are.
+ */
+function interval(field: string, range: readonly [unknown, unknown]): ConditionAnswer {
   return { ok: true, emission: { rawValue: range as unknown as [number, number], encoding: { kind: 'interval', field } } };
+}
+
+/**
+ * The moments of one UTC day as the range a date bound already is: the day kept, the next day left out. The last
+ * day a date can name has no next day, and no moment after it can be named, so its range has no high end.
+ */
+function dayOf(day: string): readonly [unknown, unknown] {
+  const next = isoOf(epochDayOf(day)! + 1);
+  return [day, next === null ? null : { exclusive: next }];
 }
 
 /**
