@@ -183,6 +183,9 @@ host shows any recorded step, whoever made it.
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
 | a clear of several selections in one act (`select` with `clear`) | `clear: 'all'`: a `press` on the chips' clear-all button (`[data-vzf="selection-clear-all"]`); a list of one view: that chip's remove button; a list of several: the same clear-all button, which lands one clear naming each view the chips show — the act an agent's `clear_all` shows |
 | `{ step: 'back' }` / `{ step: 'forward' }` | a `press` on the time-travel bar's step button |
+| `reencode` with one binding | press the named channel’s field control and show the new field |
+| `navigate` with one sort key | press the sortable column header and show the direction |
+| inclusive `select` of multiple row keys | reveal and visit up to five rows, or light a larger group together. See [field changes, sorts and row picks](actPlaces/README.md) |
 | `bookmark` | a `press` on the bookmark button |
 | `{ seek: <commit id> }` | a `press` on that commit's chip (`[data-commit="<id>"]`) |
 | `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
@@ -257,7 +260,7 @@ recorded. With no panel it stays `open-range`.
 
 No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
-(no second edge to drag to), `many-values` (several values, or all but some),
+(no second edge to drag to), `many-values` (several non-key values, an empty list, or all but some),
 `not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell on one field
 twice, a walk, any other arrangement note or one whose value is not a text, a `navigate` on any other view with no `window`, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
 

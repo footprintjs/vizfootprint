@@ -22,56 +22,22 @@
  * | layered frame  | the merged axis titles, where every layer agrees    |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { locatePort } from '../contract/locate.js';
 import { layeredRenderer } from '../contract/renderers.js';
 import { emptySelection } from '../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type ResolvedChannel } from '../contract/types.js';
 import { VizScatter } from '../charts/VizScatter.js';
-import { VizLine } from '../charts/VizLine.js';
-import { VizBar } from '../charts/VizBar.js';
-import { VizHistogram } from '../charts/VizHistogram.js';
-import { VizHeatmap } from '../charts/VizHeatmap.js';
-import { VizBoxPlot } from '../charts/VizBoxPlot.js';
-import { VizTable } from '../charts/VizTable.js';
-import { VizMap, type GeoFeature } from '../charts/VizMap.js';
 import { VizNetwork } from '../charts/VizNetwork.js';
 import { placementOf, whereOnPage, type ViewOnScreen } from './index.js';
 import { said } from './words.js';
+import { CASES, type Described } from './stockViews.coverage.helpers.js';
 import { COLUMN_PLACES, placesOf } from './columnLook.js';
 
 afterEach(cleanup);
 
 const port = locatePort();
 const COLUMNS = ['price', 'rating', 'team', 'week', 'sales', 'id', 'name', 'state', 'weight'] as const;
-
-type Described = Omit<ViewOnScreen, 'locate' | 'element'>;
-interface Case { readonly kind: string; readonly chart: () => ReactElement; readonly view: Described }
-
-const square = (name: string): GeoFeature => ({ type: 'Feature', properties: { name }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]] } });
-const box = (category: string) => ({ category, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4, outliers: [], count: 5 });
-
-const CASES: readonly Case[] = [
-  { kind: 'scatter', view: { shows: { x: 'price', y: 'rating' }, colorField: 'team' },
-    chart: () => <VizScatter xField="price" yField="rating" colorField="team" data={[{ id: 'a', x: 1, y: 2, category: 'red', rowIds: ['a'] }, { id: 'b', x: 2, y: 3, category: 'blue', rowIds: ['b'] }]} /> },
-  { kind: 'line', view: { shows: { x: 'week', y: 'sales' }, colorField: 'team' },
-    chart: () => <VizLine dateField="week" valueField="sales" encoding={{ color: 'team' }} data={[{ at: 1, value: 2, series: 'red' }, { at: 2, value: 3, series: 'red' }, { at: 1, value: 1, series: 'blue' }, { at: 2, value: 4, series: 'blue' }]} /> },
-  { kind: 'bar', view: { shows: { x: 'team' }, bands: ['x'] },
-    chart: () => <VizBar field="team" data={[{ category: 'red', count: 2 }, { category: 'blue', count: 3 }]} /> },
-  { kind: 'histogram', view: { shows: { x: 'price' } },
-    chart: () => <VizHistogram field="price" data={[{ x0: 0, x1: 1, count: 2 }, { x0: 1, x1: 2, count: 3 }]} /> },
-  { kind: 'heatmap', view: { shows: { x: 'price', y: 'team' }, bands: ['y'] },
-    chart: () => <VizHeatmap xField="price" yField="team" data={[{ x0: 0, x1: 1, y: 'red', count: 2 }]} /> },
-  { kind: 'box plot', view: { shows: { x: 'team', y: 'price' }, bands: ['x'] },
-    chart: () => <VizBoxPlot xField="team" yField="price" data={[box('red'), box('blue')]} /> },
-  { kind: 'table', view: { shows: {}, rowField: 'id', headers: ['id', 'name'] },
-    chart: () => <VizTable data={[{ id: 'a', name: 'x' }]} columns={['id', 'name']} /> },
-  { kind: 'map', view: { shows: {}, categoryField: 'state' },
-    chart: () => <VizMap geo={{ type: 'FeatureCollection', features: [square('Ohio')] }} coordinates="planar" regionField="state" data={[]} /> },
-  { kind: 'network', view: { shows: {}, rowField: 'id' },
-    chart: () => <VizNetwork nodes={[{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 1, y: 1 }]} edges={[]} keyField="id" /> },
-];
 
 /** The column hooks a chart drew, read off the page: `place:field`, in page order. */
 const hooksOn = (root: Element): string[] =>

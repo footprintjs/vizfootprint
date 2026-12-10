@@ -45,7 +45,7 @@ const DEF: DashboardDef = {
   ],
 };
 const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
-  scatter: { locate: locatePort(), element: '#scatter', shows: { x: 'price' } },
+  scatter: { locate: locatePort(), element: '#scatter', shows: { x: 'price' }, rowField: 'id' },
   bar: { locate: locatePort(), element: '#bar', shows: { x: 'category' }, bands: ['x'] },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
@@ -203,6 +203,26 @@ describe('a yes', () => {
     expect(result['ok']).toBe(false);
     expect(result['shown']).toMatchObject({ status: 'shown' });
     expect(commits(r.session)).toHaveLength(0);
+  });
+});
+
+describe('a prepared row pick', () => {
+  const pick = { verb: 'select', viewId: 'scatter', field: 'id', values: ['d2', 'd4'] };
+
+  it('two visual presses have one approval and one landing', async () => {
+    const r = rig({ glide: true });
+    const result = await settled(r.frames, r.port.call('viz.dispatch', pick));
+    expect(result).toMatchObject({ ok: true, shown: { status: 'pressed', says: 'Showing 2 of 2 selected rows.' } });
+    expect(r.log.filter(s => s.startsWith('press '))).toHaveLength(2);
+    expect(r.log.filter(s => s.startsWith('land '))).toEqual(['land dispatch approved by user']);
+    expect(r.asked).toHaveLength(1);
+  });
+
+  it('a port without a stale check points at the rows and reports both the count and its limit', async () => {
+    const r = rig({ doors: { stale: false } });
+    const result = await r.port.call('viz.dispatch', pick);
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown', reason: 'cannot-tell-moved', says: expect.stringContaining('Showing 2 of 2 selected rows.') } });
+    expect(r.log.filter(s => s.startsWith('press '))).toHaveLength(0);
   });
 });
 

@@ -38,6 +38,8 @@ export interface Placement {
   readonly gesture: Gesture;
   /** Words shown beside the arrow and offered to the host's live region. */
   readonly words?: string;
+  /** Inclusive row-key pick. Its chart target names the first row for a waiting offer. */
+  readonly rowIds?: readonly string[];
 }
 
 /**
@@ -144,6 +146,8 @@ export interface PointerStage {
   press(at: ScreenPoint): void;
   /** A short highlight round a box with its words (with no box: the words alone). The stage takes it away a moment later. */
   highlight(box: ScreenBox | null, text: string): void;
+  /** Highlight visible members of one large row pick together. A custom stage may omit this capability. */
+  highlightMany?(boxes: readonly ScreenBox[], text: string): void;
   /** Take everything away now. */
   clear(): void;
 }

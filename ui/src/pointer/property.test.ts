@@ -29,6 +29,7 @@
  * | after the last clear and every frame run, nothing is on the stage, no frame waits |
  */
 import { describe, expect, it } from 'vitest';
+import { locatePort } from '../contract/locate.js';
 import { countingSignal, flush, handFrames, recordingStage, runFrames } from './fakes.coverage.helpers.js';
 import { createPointer, type FrameSource, type Placement, type PlayResult, type PointerOptions, type PointerStage, type PointResult, type Speed, type Spot, type WaitResult } from './index.js';
 
@@ -165,6 +166,7 @@ const PORT_CALLS = [
   'options.stage.band',
   'options.stage.clear',
   'options.stage.highlight',
+  'options.stage.highlightMany',
   'options.stage.label',
   'options.stage.press',
   'options.where',
@@ -178,6 +180,7 @@ interface Scenario {
   readonly name: string;
   readonly act: 'play' | 'wait' | 'point';
   readonly gesture: Placement['gesture'];
+  readonly rows?: readonly string[];
   readonly first: Spot;
   readonly again?: Spot;
   readonly speed?: Speed;
@@ -192,6 +195,8 @@ interface Scenario {
 const PRESS_AT: Spot = SPOTS[0]!;
 const DRAG_AT: Spot = SPOTS[1]!;
 const SCENARIOS: readonly Scenario[] = [
+  { name: 'a group of six rows', act: 'play', gesture: 'press', first: PRESS_AT, frames: null, rows: ['1', '2', '3', '4', '5', '6'] },
+  { name: 'two row presses', act: 'play', gesture: 'press', first: PRESS_AT, frames: 'honest', rows: ['1', '2'] },
   { name: 'a press', act: 'play', gesture: 'press', first: PRESS_AT, frames: 'honest' },
   { name: 'a press on a deaf frame source', act: 'play', gesture: 'press', first: PRESS_AT, frames: 'deaf' },
   { name: 'a drag', act: 'play', gesture: 'drag', first: DRAG_AT, frames: 'honest' },
@@ -239,14 +244,16 @@ function wired<T>(name: string, value: T, hook: Hook): T {
   return value;
 }
 
-const isMineText = (text: unknown): boolean => typeof text === 'string' && (text === 'mine' || text.includes('"#mine"'));
+const isMineText = (text: unknown): boolean => typeof text === 'string' && (text.startsWith('Showing ') || text === 'mine' || text.includes('"#mine"'));
 const isMineBox = (box: unknown): boolean => box !== null && typeof box === 'object' && (box as { readonly left: number }).left < 400;
 const isMinePoint = (point: unknown): boolean => point !== null && typeof point === 'object' && (point as { readonly x: number }).x < 400;
 
 /** Whether a port call, by its name and arguments, is made for the older act (once a new one began). */
 function forTheOlderAct(name: string, args: readonly unknown[]): boolean {
   switch (name) {
+    case 'options.stage.highlightMany': return true;
     case 'options.where':
+      if ((args[0] as Placement).target.on === 'chart') return true;
       return (args[0] as Placement).target.on === 'element' && (args[0] as { target: { selector: string } }).target.selector === '#mine';
     case 'options.stage.label':
     case 'options.announce':
@@ -275,7 +282,7 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
   const source = handFrames(scenario.frames === 'deaf');
   const inner = recordingStage();
   const stop = countingSignal();
-  const placement: Placement = { ...MINE, gesture: scenario.gesture };
+  const placement: Placement = scenario.rows === undefined ? { ...MINE, gesture: scenario.gesture } : { target: { on: 'chart', element: '#mine', locate: locatePort(), question: {kind: 'mark', mark: { by: 'row', id: '1' }} }, rowIds: scenario.rows, gesture: scenario.gesture };
   const thrown = { thrown: 'by a port' };
   let calls = 0;
   let interrupted = false;
@@ -362,9 +369,10 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
         band: (box) => inner.band(box),
         press: (point) => inner.press(point),
         highlight: (box, text) => inner.highlight(box, text),
+        highlightMany: (boxes, text) => inner.highlight(boxes[0]!, text),
         clear: () => inner.clear(),
       } satisfies Required<PointerStage>,
-      where: (asked: Placement, ask: 'first' | 'again'): Spot => (asked.target.on === 'element' && asked.target.selector === '#mine' ? (ask === 'first' ? scenario.first : (scenario.again ?? scenario.first)) : OTHER_SPOT),
+      where: (asked: Placement, ask: 'first' | 'again'): Spot => ((asked.target.on === 'chart' || asked.target.selector === '#mine') ? (ask === 'first' ? scenario.first : (scenario.again ?? scenario.first)) : OTHER_SPOT),
       frames: scenario.frames === null ? null : ({ now: () => source.now(), request: (run: (deadline: number) => void) => source.request(run) } satisfies Required<FrameSource>),
       speed: (): Speed => scenario.speed ?? 'fast',
       reducedMotion: () => scenario.reduced === true,

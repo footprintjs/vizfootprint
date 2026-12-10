@@ -35,6 +35,7 @@
  * and the act answers by throwing the port's own error.
  */
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
+import { playRows } from './actPlaces/rows.js';
 import { drawsNothing, ownStage, type DomStage } from './domStage.js';
 import { animate, hostFrames, hostReducedMotion, TIMES, type Motion } from './motion.js';
 import type { FrameSource, LandingStatus, Placement, PlayOptions, PlayResult, Pointer, PointerOptions, PointerStage, PointResult, Speed, Spot, WaitOptions, WaitResult } from './types.js';
@@ -195,9 +196,9 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!stale) return undefined;
         stage().clear();
         if (!live()) return ended();
-        show(null, said.sessionMoved(target), live);
+        show(null, said.sessionMoved(target, placement.rowIds), live);
         if (!live()) return ended();
-        return { status: 'moved', says: said.sessionMoved(target), landed: false };
+        return { status: 'moved', says: said.sessionMoved(target, placement.rowIds), landed: false };
       };
       const finish = async (status: LandingStatus, says: string): Promise<PlayResult> => {
         if (!live()) return ended();
@@ -216,47 +217,58 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!live()) return ended();
         const source = glideOn(speed);
         if (!live()) return ended();
-        const first = where(placement, 'first');
-        if (!live()) return ended();
-        if (!first.found) {
-          show(null, first.says, live);
-          return await finish(first.status, first.says);
-        }
-        if (source === null) {
+        const one = async <T>(placement: Placement, complete: (status: LandingStatus, says: string) => Promise<T>): Promise<T | PlayResult> => {
+          const { target } = placement;
+          const first = where(placement, 'first');
+          if (!live()) return ended();
+          if (!first.found) {
+            show(null, first.says, live);
+            return await complete(first.status, first.says);
+          }
+          if (source === null) {
+            const moved = movedOn();
+            if (moved !== undefined) return moved;
+            // no glide: a short highlight on the place, and the act lands
+            show(first.box, placement.words ?? said.shownInPlay(target), live);
+            return await complete('shown', said.shownInPlay(target));
+          }
+          if (placement.words !== undefined) {
+            stage().label(placement.words);
+            if (!live()) return ended();
+            announce(placement.words);
+          }
+          if (!live()) return ended();
+          const times = TIMES[speed];
+          await move(source, first.from, times.glide, live);
+          if (!live()) return ended();
+          await (placement.gesture === 'drag' ? move(source, first.to, times.drag, live, (at) => grown(first, at)) : move(source, first.to, times.hold, live));
+          if (!live()) return ended();
+          // the place was asked before the glide; it is asked AGAIN here, at the press: the page may have moved under the glide
+          const again = where(placement, 'again');
+          if (!live()) return ended();
+          if (!again.found || !near(again.from, first.from) || !near(again.to, first.to)) {
+            stage().clear();
+            if (!live()) return ended();
+            show(null, said.moved(target), live);
+            return await complete('moved', said.moved(target));
+          }
           const moved = movedOn();
           if (moved !== undefined) return moved;
-          // no glide: a short highlight on the place, and the act lands
-          show(first.box, placement.words ?? said.shownInPlay(target), live);
-          return await finish('shown', said.shownInPlay(target));
+          if (placement.gesture === 'point') {
+            show(first.box, placement.words ?? said.shownInPlay(target), live);
+            return await complete('shown', said.shownInPlay(target));
+          }
+          stage().press(first.to);
+          return await complete('pressed', said.pressed(target));
+        };
+        if (placement.rowIds !== undefined && target.on === 'chart') {
+          return await playRows(target, placement.gesture, placement.rowIds, {
+            where, stage: stage(), announce, finish,
+            one: (row) => one(row, async (status) => ({ status })),
+            interrupted: () => live() ? movedOn() : ended(),
+          });
         }
-        if (placement.words !== undefined) {
-          stage().label(placement.words);
-          if (!live()) return ended();
-          announce(placement.words);
-        }
-        if (!live()) return ended();
-        const times = TIMES[speed];
-        await move(source, first.from, times.glide, live);
-        if (!live()) return ended();
-        await (placement.gesture === 'drag' ? move(source, first.to, times.drag, live, (at) => grown(first, at)) : move(source, first.to, times.hold, live));
-        if (!live()) return ended();
-        // the place was asked before the glide; it is asked AGAIN here, at the press: the page may have moved under the glide
-        const again = where(placement, 'again');
-        if (!live()) return ended();
-        if (!again.found || !near(again.from, first.from) || !near(again.to, first.to)) {
-          stage().clear();
-          if (!live()) return ended();
-          show(null, said.moved(target), live);
-          return await finish('moved', said.moved(target));
-        }
-        const moved = movedOn();
-        if (moved !== undefined) return moved;
-        if (placement.gesture === 'point') {
-          show(first.box, placement.words ?? said.shownInPlay(target), live);
-          return await finish('shown', said.shownInPlay(target));
-        }
-        stage().press(first.to);
-        return await finish('pressed', said.pressed(target));
+        return await one(placement, finish);
       } catch (error) {
         return failed(hold, error);
       } finally {
