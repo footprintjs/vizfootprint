@@ -4,9 +4,10 @@
  * load the release's core and UI, not the old ones.
  *
  * It builds a scratch npm project: the root depends on a core 1.0.0 and a UI 1.0.0 (made up here,
- * the shape an older page leaves behind), a workspace depends on the four archives, and every
- * other package the archives need is a local stub at the version this checkout installed. It then
- * runs `npm install --package-lock-only --offline` (no registry, no network) and reads the lock.
+ * the shape an older page leaves behind), and a workspace (the new page) depends on the four
+ * archives and on every other package they need, each a local stub at the version this checkout
+ * installed. It then runs `npm install --package-lock-only --offline` (no registry, no network)
+ * and reads the lock.
  *
  * The control: the same project with the UI, studio and bridge archives repacked with EVERY
  * first-party peer at `*` (the old manifests) must show the fault (the studio loads the old core).
@@ -64,18 +65,21 @@ function installHost(dir, archives, stubs, cache) {
     writeJson(join(dir, 'old', name, 'package.json'), { name, version: OLD, license: 'MIT', ...extra });
     old[name] = `file:archives/${packFolder(join(dir, 'old', name), store, cache)}`;
   }
-  const stubDeps = {};
+  // The stubs are the new page's own dependencies, as a page names the packages it uses. Declared
+  // there, npm reads each peer's manifest from the stub's archive. Declared only at the root, npm
+  // 10.9 and 11.19 ask the registry for the archives' peers (react@>=18) and, offline, fail with
+  // ERESOLVE "react@undefined"; 11.21 does not ask.
+  const wanted = {};
   for (const [name, version] of Object.entries(stubs)) {
     writeJson(join(dir, 'stubs', name, 'package.json'), { name, version, license: 'MIT' });
-    stubDeps[name] = `file:archives/${packFolder(join(dir, 'stubs', name), store, cache)}`;
+    wanted[name] = `file:../../archives/${packFolder(join(dir, 'stubs', name), store, cache)}`;
   }
-  const wanted = {};
   for (const [name, archive] of Object.entries(archives)) {
     const file = archive.split(/[\\/]/).pop();
     writeFileSync(join(store, file), readFileSync(archive));
     wanted[name] = `file:../../archives/${file}`;
   }
-  writeJson(join(dir, 'package.json'), { name: 'host', version: '1.0.0', private: true, workspaces: [WORKSPACE], dependencies: { ...old, ...stubDeps } });
+  writeJson(join(dir, 'package.json'), { name: 'host', version: '1.0.0', private: true, workspaces: [WORKSPACE], dependencies: old });
   writeJson(join(dir, WORKSPACE, 'package.json'), { name: 'new-page', version: '1.0.0', private: true, dependencies: wanted });
   run('npm', ['install', '--package-lock-only', '--offline', '--ignore-scripts', '--no-audit', '--no-fund'], dir, { npm_config_cache: cache });
   return JSON.parse(readFileSync(join(dir, 'package-lock.json'), 'utf8'));
