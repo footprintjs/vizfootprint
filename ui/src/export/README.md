@@ -1,4 +1,4 @@
-# Export one stock chart as SVG
+# Export one stock chart as SVG or PNG
 
 Bind the stock renderer to a dedicated mount with `bindChartExport` from `vizfootprint-ui`. For each exportable update, the host supplies the authorized drawing state and its matching provenance together. The renderer issues a handle after that update commits a supported drawing. Use the handle with the same bound view to save the file.
 
@@ -29,3 +29,15 @@ Stock margin notices, date-order and legend warnings, and frame warning entries 
 This entry accepts a single mounted stock SVG plot made from static shapes, text and local definitions. It copies computed chart paint and uses the available local fonts. It refuses unsupported elements and unresolved paint references. Hosts can open and print the standalone SVG without a chart stylesheet or network request. Sheet-row CSV/TSV uses the existing `exportRows` entry.
 
 Start at `index.ts` for binding and `binding.ts` for paint lifetime. `file.ts` combines the detached drawing with the record. `staticSvg.ts` and `appearance.ts` copy the plotted marks, `footer.ts` lays out the caption and warnings, and `read.ts` reads the file without mounting it.
+
+## PNG at a stated scale
+
+Use the same bound view and paint handle. PNG rasterizes the complete standalone SVG, including the visible warning list. The caption defaults to visible. Hiding it preserves warnings, the export time and host-attributed provenance. SVG export still returns its string synchronously.
+
+```ts
+const png = await exportView(view, { paint, format: 'png', scale: 2, caption: false });
+const pixelsRecord = readViewExport(new Uint8Array(await png.arrayBuffer()));
+// pixelsRecord.scale is 2; pixelsRecord.warnings contains the disclosed notices.
+```
+
+Keep the binding mounted until the promise resolves. If its paint retires during rasterization the promise rejects. The scale must be positive and finite. The output dimensions are the full SVG dimensions times that scale, rounded to the nearest whole pixel. Both sides must fit within 1–16,384 pixels and the total must fit within 16,777,216 pixels. The reader opens the saved bytes independently of the renderer. See [PNG encoding and readback](png/README.md).

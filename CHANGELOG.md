@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A host can export a completed single stock chart paint as PNG at a stated scale. The bitmap includes its visible warnings. The saved bytes disclose the same host-attributed provenance even with the caption hidden. [Chart export](ui/src/export/README.md)
+
 - Single-table point views can declare a facet field and use `mountFacetGrid` to draw up to 16 named panels with shared or independent numeric axes. A brush in any panel selects through the original view. The same session’s permitted, complete unfiltered read can retain empty panels after filtering. Otherwise the grid identifies membership as incomplete.
 
 ## 5.1.0 — 2026-12-10
