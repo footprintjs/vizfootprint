@@ -39,6 +39,13 @@ import { analyzeSpecShape, type SpecShapeFacts } from 'vizfootprint/renderer';
  */
 export const UNSUPPORTED_IN_BRIDGE = 'unsupported-in-bridge';
 
+/**
+ * The prefix of the params the bridge declares for its axis and legend titles
+ * (titles.ts), beside `vzf_rows`. A spec param whose name begins with it would
+ * be a second signal of one name, so the gate refuses it in words.
+ */
+export const VEGA_LITE_TITLE_PARAM_PREFIX = 'vzf_title_';
+
 /** A typed spec-gate refusal — the reason a spec cannot ride bridge v1. */
 export interface SpecGateIssue {
   readonly code: typeof UNSUPPORTED_IN_BRIDGE;
@@ -209,6 +216,13 @@ export function validateVegaLiteSpec(spec: TopLevelSpec): SpecGateResult {
   let navigate: GatedNavigate | null = null;
   for (const p of shape.params ?? []) {
     const name = typeof p.name === 'string' ? p.name : '';
+    if (name.startsWith(VEGA_LITE_TITLE_PARAM_PREFIX)) {
+      issues.push({
+        code: UNSUPPORTED_IN_BRIDGE,
+        detail: `the param "${name}" begins with "${VEGA_LITE_TITLE_PARAM_PREFIX}", which the bridge keeps for its axis and legend titles — rename the param`,
+      });
+      continue;
+    }
     const kind = selectType(p.select);
     if (kind === null) continue; // a variable param — inert for the contract; allowed
     if (kind === 'interval' && p.bind === 'scales') {
