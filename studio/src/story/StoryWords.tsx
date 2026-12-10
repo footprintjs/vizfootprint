@@ -22,6 +22,10 @@
  *  - a saved selection not linked, or whose rows were refused, stays words,
  *    with a tooltip saying why, and lights nothing.
  *
+ * The words of ONE text are drawn by `CitedWords`, which the notes told at a beat
+ * (`./StoryNotes.tsx`) draw through too, so a note's phrase and a beat's phrase
+ * are the same control.
+ *
  * Every cursor move asks the session for a saved phrase's rows again. While it
  * answers, the phrase stays the SAME button — `aria-disabled`, lighting
  * nothing and saying so (`vizfootprint-ui` · `ROWS_BEING_READ`, worded by the
@@ -58,9 +62,6 @@ export interface StoryWordsProps {
   readonly active: boolean;
 }
 
-/** One ref of a slot's words: landed on the spine, or dropped with its reason. */
-type Cited = { readonly landed: StoryRef } | { readonly dropped: StoryDroppedRef };
-
 export function StoryWords({ bookmark, section, onGoToRef, linking, active }: StoryWordsProps): JSX.Element {
   // the beat's words are one text: one hover voice for its phrases; its moment is its section being the active beat
   const linked = useLinkedPhrases(linking, { active });
@@ -69,26 +70,61 @@ export function StoryWords({ bookmark, section, onGoToRef, linking, active }: St
       {STORY_SLOTS.map((slot) => {
         const words = bookmark.words[slot];
         if (words === undefined) return null;
-        const cited: Cited[] = [...(section.refs ?? []).filter((r) => r.slot === slot).map((landed) => ({ landed })), ...(section.dropped ?? []).filter((r) => r.slot === slot).map((dropped) => ({ dropped }))];
-        const marked = (from: number, to: number): ReactNode =>
-          marksBetween(words, from, to).map((mark, i) => (mark.kind === 'bold' ? <strong key={i}>{mark.text}</strong> : mark.kind === 'code' ? <code key={i}>{mark.text}</code> : <span key={i}>{mark.text}</span>));
         return (
           <p key={slot} className="vzf-story-words-slot" data-slot={slot}>
-            {pieces(words, cited.map((c) => ('landed' in c ? c.landed : c.dropped))).map((piece, i) => {
-              const one = cited[piece.index]; // a plain piece's index is -1, so it cites nothing
-              if (one === undefined) return <span key={i}>{marked(piece.from, piece.to)}</span>;
-              return (
-                <Phrase key={i} cited={one} onGoToRef={onGoToRef} linked={'landed' in one && one.landed.saved !== undefined ? linked(`${slot}:${String(piece.index)}`, one.landed.saved) : undefined}>
-                  {marked(piece.from, piece.to)}
-                </Phrase>
-              );
-            })}
+            <CitedWords words={words} slot={slot} refs={section.refs} dropped={section.dropped} voice={slot} linked={linked} onGoToRef={onGoToRef} />
           </p>
         );
       })}
     </div>
   );
 }
+
+/** A text's voice: the linked look of one saved phrase, by its key in that text (`useLinkedPhrases`). */
+export type PhraseVoice = (key: string, savedId: string | undefined) => LinkedPhrase | undefined;
+
+export interface CitedWordsProps {
+  /** The words, as the record holds them. */
+  readonly words: string;
+  /** Which slot they are: only the refs of that slot are theirs. */
+  readonly slot: string;
+  /** The refs landed on the spine; a span counts in `words`. */
+  readonly refs: readonly StoryRef[] | undefined;
+  /** The refs the story dropped, with their reasons; a span counts in `words`. */
+  readonly dropped: readonly StoryDroppedRef[] | undefined;
+  /** The prefix that makes each phrase's key unique in its text's voice. */
+  readonly voice: string;
+  readonly linked: PhraseVoice;
+  readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
+}
+
+/**
+ * ONE TEXT'S WORDS, each cited phrase the control its ref is — the one way the
+ * stage draws cited words, whoever wrote them: the dashboard's words at a beat
+ * (`StoryWords`) and each note told there (`./StoryNotes.tsx`). React writes the
+ * words as text, so nothing in them is markup.
+ */
+export function CitedWords({ words, slot, refs, dropped, voice, linked, onGoToRef }: CitedWordsProps): JSX.Element {
+  const cited: Cited[] = [...(refs ?? []).filter((r) => r.slot === slot).map((landed) => ({ landed })), ...(dropped ?? []).filter((r) => r.slot === slot).map((d) => ({ dropped: d }))];
+  const marked = (from: number, to: number): ReactNode =>
+    marksBetween(words, from, to).map((mark, i) => (mark.kind === 'bold' ? <strong key={i}>{mark.text}</strong> : mark.kind === 'code' ? <code key={i}>{mark.text}</code> : <span key={i}>{mark.text}</span>));
+  return (
+    <>
+      {pieces(words, cited.map((c) => ('landed' in c ? c.landed : c.dropped))).map((piece, i) => {
+        const one = cited[piece.index]; // a plain piece's index is -1, so it cites nothing
+        if (one === undefined) return <span key={i}>{marked(piece.from, piece.to)}</span>;
+        return (
+          <Phrase key={i} cited={one} onGoToRef={onGoToRef} linked={'landed' in one && one.landed.saved !== undefined ? linked(`${voice}:${String(piece.index)}`, one.landed.saved) : undefined}>
+            {marked(piece.from, piece.to)}
+          </Phrase>
+        );
+      })}
+    </>
+  );
+}
+
+/** One ref of a slot's words: landed on the spine, or dropped with its reason. */
+type Cited = { readonly landed: StoryRef } | { readonly dropped: StoryDroppedRef };
 
 interface PhraseProps {
   readonly cited: Cited;

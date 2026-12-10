@@ -150,7 +150,9 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   const [hover] = useState(createDashboardHover);
   const savedRows = useMemo<SavedRowsSource | undefined>(() => (session.savedRows === undefined ? undefined : { savedRows: (id) => session.savedRows!(id) }), [session]);
   const lensProps: StoryLens = { view, session, path: state.paths.current, hover, ...(savedRows === undefined ? {} : { savedRows }) };
-  const cited = post.sections.flatMap((s) => (s.refs ?? []).flatMap((r) => (r.saved === undefined ? [] : [r.saved])));
+  // the saved selections the story cites: in the beats' words, and in the notes told at them
+  const refs = [...post.sections.flatMap((s) => s.refs ?? []), ...post.bookmarks.flatMap((b) => (b.notes ?? []).flatMap((n) => n.refs ?? []))];
+  const cited = refs.flatMap((r) => (r.saved === undefined ? [] : [r.saved]));
   const linking = usePhraseLinking(hover, savedRows, cited, savedRowsWhen(state));
 
   /**

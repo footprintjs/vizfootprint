@@ -17,7 +17,9 @@
  * the figure into (a portal, so they keep the host's context), the strip
  * under them, and — for a beat whose words cite anything — those words in the
  * flow, each cited phrase a control (`./StoryWords.tsx`), drawn into an element
- * its section's body carries, through a portal too.
+ * its section's body carries, through a portal too. The notes told at a beat are
+ * drawn the same way when any of them cites anything (`./StoryNotes.tsx`), into
+ * an element after the section's steps, where the Markdown would print them.
  *
  * **The stage is read-only.** A reader's gesture on the figure must land no
  * commit. Every pointer and activation event is swallowed in the CAPTURE
@@ -41,6 +43,7 @@ import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'v
 import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
 import { StoryCite } from './cite.js';
 import { StoryWords } from './StoryWords.js';
+import { StoryNotes, notesCite } from './StoryNotes.js';
 import { sessionAsStoryFigure } from './sessionAsStoryFigure.js';
 import type { StoryStageSession } from './sessionAsStoryFigure.js';
 import type { StoryFigureBeat } from 'storydeck';
@@ -62,8 +65,12 @@ const DEFAULT_DWELL_MS = 420;
 
 export type { StoryStageSession };
 
-/** The element a drawn section's words go into, ahead of its steps, named by the section's key (escaped: a post is data). */
-const wordsSlot = (key: string): string => `<div class="vzf-story-words" data-vzf="story-words" data-section="${key.replace(/[&<>"']/g, (ch) => `&#${String(ch.charCodeAt(0))};`)}"></div>`;
+/** A section's key as an attribute value (escaped: a post is data). */
+const attr = (key: string): string => key.replace(/[&<>"']/g, (ch) => `&#${String(ch.charCodeAt(0))};`);
+/** The element a drawn section's words go into, ahead of its steps, named by the section's key. */
+const wordsSlot = (key: string): string => `<div class="vzf-story-words" data-vzf="story-words" data-section="${attr(key)}"></div>`;
+/** The element a section's drawn notes go into, after its steps, named by the section's key. */
+const notesSlot = (key: string): string => `<div class="vzf-story-notes" data-vzf="story-notes" data-section="${attr(key)}"></div>`;
 
 export interface StoryStageProps {
   /** The story to tell — `toStory(state)`'s answer, plain data. */
@@ -108,12 +115,14 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
   // The sections whose words cite anything: the stage draws those words itself, each cited phrase the
   // control its ref is (`./StoryWords.tsx`), so they are left out of the Markdown the lens prints.
   const drawn = useMemo(() => new Set(post.sections.filter((s) => s.refs !== undefined || s.dropped !== undefined).map((s) => s.key)), [post]);
+  // the same for the notes a section tells: when any of them cites anything, the stage draws them all, in order
+  const notesDrawn = useMemo(() => new Set(post.bookmarks.filter((b) => notesCite(b.notes)).map((b) => b.key)), [post]);
   // The assembled post: StoryDeck turns the body Markdown into per-section prose and joins the
   // slides by key. Rebuilt only when the post itself changes — a 1 Hz poll re-renders the host,
   // and re-rendering Markdown every second would be a new story every second.
   const assembled = useMemo(
-    () => assemblePost({ meta: post.meta, sections: post.sections, bodyMd: drawn.size === 0 ? post.bodyMd : storyBody(post.bookmarks, drawn), deckSlides: post.deckSlides }),
-    [post, drawn],
+    () => assemblePost({ meta: post.meta, sections: post.sections, bodyMd: drawn.size + notesDrawn.size === 0 ? post.bodyMd : storyBody(post.bookmarks, drawn, notesDrawn), deckSlides: post.deckSlides }),
+    [post, drawn, notesDrawn],
   );
   const firstBeats = useMemo(() => firstBeatIndexes(assembled.sections.map((s) => s.steps.length)), [assembled]);
   const root = useRef<HTMLDivElement | null>(null);
@@ -159,17 +168,25 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
   );
 
   // every section carries the SAME figure, so the lens mounts it once for the whole scroll; a section whose
-  // words the stage draws carries, ahead of its steps, the element they are drawn into
+  // words the stage draws carries, ahead of its steps, the element they are drawn into — and one whose notes
+  // it draws, after them, the element those go into
   const sections: Section[] = useMemo(
-    () => assembled.sections.map((section) => ({ ...section, figure, ...(drawn.has(section.key) ? { body: wordsSlot(section.key) + section.body } : {}) })),
-    [assembled, figure, drawn],
+    () =>
+      assembled.sections.map((section) => {
+        const words = drawn.has(section.key);
+        const notes = notesDrawn.has(section.key);
+        return { ...section, figure, ...(words || notes ? { body: (words ? wordsSlot(section.key) : '') + section.body + (notes ? notesSlot(section.key) : '') } : {}) };
+      }),
+    [assembled, figure, drawn, notesDrawn],
   );
-  // where each drawn section's words go: found once the lens has put the sections on the page
+  // where each drawn section's words and notes go: found once the lens has put the sections on the page
   const [wordHosts, setWordHosts] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
+  const [noteHosts, setNoteHosts] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   useLayoutEffect(() => {
-    const found = new Map<string, HTMLElement>();
-    for (const el of root.current!.querySelectorAll<HTMLElement>('[data-vzf="story-words"]')) found.set(el.dataset['section']!, el); // both arms render the root
-    setWordHosts((was) => (was.size === found.size && [...found].every(([key, el]) => was.get(key) === el) ? was : found));
+    const hosts = (kind: string): Map<string, HTMLElement> => new Map([...root.current!.querySelectorAll<HTMLElement>(`[data-vzf="${kind}"]`)].map((el) => [el.dataset['section']!, el])); // both arms render the root
+    const same = (found: ReadonlyMap<string, HTMLElement>) => (was: ReadonlyMap<string, HTMLElement>) => (was.size === found.size && [...found].every(([key, el]) => was.get(key) === el) ? was : found);
+    setWordHosts(same(hosts('story-words')));
+    setNoteHosts(same(hosts('story-notes')));
   }, [sections]);
 
   if (sections.length === 0) {
@@ -193,6 +210,12 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
         /* v8 ignore next -- a host exists only for a section this post tells, with the bookmark it was built from */
         if (words === undefined || told === undefined) return null;
         return createPortal(<StoryWords bookmark={words} section={told} onGoToRef={goToRef} linking={linking} active={now.beat?.sectionKey === key} />, el, key);
+      })}
+      {[...noteHosts].map(([key, el]) => {
+        const notes = post.bookmarks[sectionIndexOf(post, key)]?.notes;
+        /* v8 ignore next -- a host exists only for a section this post tells, with the notes it was built with */
+        if (notes === undefined) return null;
+        return createPortal(<StoryNotes notes={notes} onGoToRef={goToRef} linking={linking} active={now.beat?.sectionKey === key} />, el, `notes:${key}`);
       })}
       {host === null
         ? null

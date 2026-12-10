@@ -267,7 +267,7 @@ const writeNote = (id, commit) => session.dispatch({
 session.bookmark('Big orders in the South');
 await screen.refresh();
 const story = toStory(screen.getState());
-story.sections.map((section) => section.heading); // → ['Untitled note', 'Big orders in the South']
+story.sections.map((section) => section.heading); // → ['A note by Sam', 'Big orders in the South']
 const [noted, named] = story.bookmarks;
 noted.notes[0].words.caption; // → 'Both big orders in the South are coffee.'
 noted.notes[0].byline; // → 'by Sam'
@@ -277,7 +277,7 @@ named.steps.filter((step) => step.actor === 'agent').map((step) => step.sentence
 screen.dispose();
 ```
 
-On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
+On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; a note with no title is headed by its author, such as "A note by Sam". In the studio's story a note's cited phrases are links like any other. `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
 
 Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](studio/src/story/README.md) (the story with live charts).
 
