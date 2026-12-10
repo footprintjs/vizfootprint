@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.3.0 — 2026-12-10
 
 - A host can export a completed single stock chart paint as PNG at a stated scale. The bitmap includes its visible warnings. The saved bytes disclose the same host-attributed provenance even with the caption hidden. [Chart export](ui/src/export/README.md)
 
