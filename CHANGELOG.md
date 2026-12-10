@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.3.1 — 2026-12-10
 
 - Stock scatter points now follow folded date axes. Points drawn alone or with vertical error bars appear at the instants their dates represent.
 
