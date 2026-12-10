@@ -1312,6 +1312,11 @@ to record the no through, and must not report it as recorded.
   yes, a no, a person acting while it is held, and two held at one position.
   A held call spends nothing: an analysis or a chart proposal counts its test
   only when an approved land lands.
+- **The one move a yes is not refused for.** The position is the cursor. If a
+  person acts while the call is held and then seeks back to the very position
+  the call was read at, `stale()` is `false` again and the yes lands there, on
+  a new branch beside the person's act (the session's position rule:
+  `../session/README.md`, "An act is bound to the position it read").
 
 These refusals are `VizHeldRefusal`. `readLandOptions(options)` is the one
 reader of what a host states at `land`: it answers the approval, or the

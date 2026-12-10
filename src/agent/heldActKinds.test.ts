@@ -11,6 +11,7 @@
  * | a no                                   | no commit; one `declined` gap under the act's verb and target; one `refused` act that says who declined |
  * | a person acts while it is held         | the yes is refused (`POSITION_MOVED`, the session's `stale-offer`); nothing of the call lands; a no is still taken |
  * | two asks held at one position          | the first yes to reach its commit lands; the other is refused as moved          |
+ * | a person acts, then seeks back to where it was read | not stale: the yes lands there, on a new branch beside the person's act |
  * | an act that spends the error budget    | held, declined or refused as moved: no test is counted; a yes counts one        |
  */
 import { describe, expect, it } from 'vitest';
@@ -123,6 +124,28 @@ describe('every kind of act, held for a person\'s yes', () => {
   }
 });
 
+describe('the one move a yes is not refused for: the session seeks back to where the call was prepared', () => {
+  for (const row of ACTS.filter((one) => one.setup !== undefined)) {
+    it(`${row.what}: a person acts, then seeks back to the position the call was read at — the yes lands there, on a new branch`, async () => {
+      const history = await madeAct(row);
+      const s = history.session;
+      const at = s.head!;
+      const call = await held(s, row.args);
+      await personMoves(s);
+      const moved = s.head!;
+      expect(call.stale()).toBe(true);
+      expect(s.seek(at).ok).toBe(true);
+      // the position is the cursor: back where the call was read, it is not stale, so the yes is judged there
+      expect(call.stale()).toBe(false);
+      expect(await call.land({ approval: YES })).toMatchObject({ ok: true });
+      const landed = s.log.records.at(-1)!;
+      expect(landed).toMatchObject({ parent: at, approval: YES });
+      // the person's act stays, on the branch it was made on
+      expect(s.log.records.some((record) => record.id === moved && record.parent === at)).toBe(true);
+    });
+  }
+});
+
 describe('an act that spends the error budget is spent only by a yes that lands', () => {
   const SPENDERS: readonly { readonly what: string; readonly tool: string; readonly args: Record<string, unknown> }[] = [
     { what: 'an analysis', tool: 'viz.dispatch', args: { verb: 'analyze', analysisId: 'correlation' } },
@@ -135,7 +158,7 @@ describe('an act that spends the error budget is spent only by a yes that lands'
       const s = history.session;
       const port = vizAsTools(s);
       const counted = await tests(s);
-      ready(await port.prepare(spender.tool, spender.args)).decline({ by: 'user' });
+      expect(ready(await port.prepare(spender.tool, spender.args)).decline({ by: 'user' })).toMatchObject({ ok: false, reason: 'DECLINED' });
       const moved = ready(await port.prepare(spender.tool, spender.args));
       await personMoves(s);
       expect(await moved.land({ approval: YES })).toMatchObject({ reason: 'POSITION_MOVED' });

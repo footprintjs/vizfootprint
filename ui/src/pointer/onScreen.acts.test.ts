@@ -9,6 +9,7 @@
  * | says yes                             | the act, once                    | its commit holds `approval: { by: 'user', approver }` |
  * | says no                              | nothing                          | one `declined` gap under the act's verb and target |
  * | acts while asked, then says yes      | the person's act only            | nothing: the yes is recorded nowhere (`moved`) |
+ * | …on a session the library did not build | the person's act only         | nothing (before, the act landed with no approval) |
  * | gives no answer in time              | nothing                          | nothing                                       |
  * | is asked while a dispose ends it     | nothing                          | nothing; the ask's signal aborts              |
  * | is asked about two calls in the line | both: the second is read after the first landed | each commit holds its yes          |
@@ -16,6 +17,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { vizAsTools } from '../../../src/agent/index.js';
+import { declineAct } from '../../../src/session/approvedAct.js';
 import type { InteractionSession } from '../../../src/session/index.js';
 import { ACTS, madeAct, personMoves, type ActCase } from '../../../src/agent/heldActs.coverage.helpers.js';
 import { recordingStage, scriptedWhere } from './fakes.coverage.helpers.js';
@@ -30,14 +32,24 @@ const NEVER = (): Promise<OnScreenAnswer> => new Promise<OnScreenAnswer>(() => u
 /** What must not move when nothing lands: the log, the cursor, the paths, the gaps. */
 const standing = (s: InteractionSession): string => JSON.stringify({ log: s.log.records, head: s.head, cursor: s.cursor(), paths: s.paths({ includeArchived: true }), gaps: s.gaps() });
 
+/** A session the library did not build: it has no door to record a decline, so its port has no place for a yes. */
+const foreign = (built: InteractionSession): InteractionSession =>
+  new Proxy(built, {
+    has: (target, key) => key !== declineAct && Reflect.has(target, key),
+    get: (target, key) => {
+      const value = Reflect.get(target, key, target) as unknown;
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+
 /** The row's session, and the port over it shown by `onScreen` with an `ask` that answers as `answer` does. */
-async function shown(row: ActCase, answer: (session: InteractionSession) => Promise<OnScreenAnswer>, askWithin?: number) {
+async function shown(row: ActCase, answer: (session: InteractionSession) => Promise<OnScreenAnswer>, askWithin?: number, wrap: (s: InteractionSession) => InteractionSession = (s) => s) {
   const history = await madeAct(row);
   const session = history.session;
   const [before, still] = [session.log.records.length, standing(session)];
   const asked: { readonly asking: OnScreenAsking; readonly movedBefore: boolean }[] = [];
   const pointer = createPointer({ stage: recordingStage(), where: scriptedWhere([], () => FOUND), frames: null, reducedMotion: () => false });
-  const port = onScreen(vizAsTools(session), {
+  const port = onScreen(vizAsTools(wrap(session)), {
     pointer,
     views: () => undefined,
     ...(askWithin !== undefined ? { askWithin } : {}),
@@ -82,6 +94,19 @@ describe('every kind of act, asked on screen before it lands', () => {
       expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved' } });
       expect(session.log.records).toHaveLength(before + 1);
       expect(JSON.stringify(session.log.records)).not.toContain('approval');
+      expect(session.gaps()).toHaveLength(gaps);
+    });
+
+    it(`${row.what}: on a session the library did not build, the person acts while asked, then says yes — nothing of the call lands`, async () => {
+      const { session, before, port } = await shown(row, async (s) => {
+        await personMoves(s);
+        return YES;
+      }, undefined, foreign);
+      const gaps = session.gaps().length;
+      // its port has no place for the yes (NOTHING_TO_APPROVE), so a plain land after the move would land the act
+      // with no approval; the move is judged first, and nothing is landed
+      expect(await port.call('viz.dispatch', row.args)).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved' } });
+      expect(session.log.records).toHaveLength(before + 1);
       expect(session.gaps()).toHaveLength(gaps);
     });
 

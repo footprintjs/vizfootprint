@@ -346,8 +346,10 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     const stale = ready.stale;
     if (placement === undefined) {
       // the session moved while the person was asked: the one rule of a placed act (its press is not drawn), so the
-      // call is not landed and nothing is recorded, whether the act has a place on screen or none
-      if (stale?.() === true) return refusedWith({ status: 'moved', says: said.sessionMovedWithNoPlace() }, ASKED_DETAIL.sessionMoved);
+      // call is not landed and nothing is recorded, whether the act has a place on screen or none; the sentence keeps
+      // why nothing was drawn (no place, or a look whose rows could not be lit). Asked before `land`, so a port that
+      // has no place for the yes (`NOTHING_TO_APPROVE`) never lands the call plainly after a move.
+      if (stale?.() === true) return refusedWith({ status: 'moved', says: said.sessionMovedWithNoPlace(noPlace!.words) }, ASKED_DETAIL.sessionMoved);
       const shown = shownWithNoPlace(noPlace!);
       const answer = await land();
       // with no `stale`, a yes with no place says the session was not checked too; the reason it had no place stays
