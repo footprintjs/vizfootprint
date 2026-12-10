@@ -102,3 +102,50 @@ describe('notes', () => {
     }
   });
 });
+
+describe('the notes band, the host’s way', () => {
+  /** Save one note through the session, so the desk has a saved note to draw. */
+  const withNote = async () => {
+    const { session, view } = openLibrary();
+    await act(async () => {
+      await view.describe('note:n1', 'caption', { text: 'poetry is the one to watch', author: { kind: 'human', by: 'Ada' } });
+      await view.refresh();
+    });
+    return { session, view };
+  };
+
+  it('`notes={() => []}` takes the notes out of the charts band — the charts stay, the note is still the session’s', async () => {
+    const { view } = await withNote();
+    render(<Desk view={view} charts={twoCells} notes={() => []} />);
+    await waitFor(() => expect(document.querySelectorAll('[data-chart]').length).toBe(2));
+    expect(noteCells()).toHaveLength(0);
+    expect(screen.queryByText(/poetry is the one to watch/)).toBeNull();
+    expect(view.getState().notes!.map((n) => n.id)).toEqual(['n1']); // a host's own notebook still lists it
+  });
+
+  it('the combinator is handed the desk’s own note cells and draws what it returns', async () => {
+    const { view } = await withNote();
+    const seen: string[][] = [];
+    render(
+      <Desk
+        view={view}
+        charts={twoCells}
+        notes={(desk, own) => {
+          seen.push(own.map((c) => c.id));
+          expect(typeof desk.label).toBe('function');
+          return own;
+        }}
+      />,
+    );
+    await waitFor(() => expect(noteCells()).toHaveLength(1));
+    expect(seen[seen.length - 1]).toEqual(['note:n1']);
+    expect(screen.getByText(/poetry is the one to watch/)).toBeTruthy();
+  });
+
+  it('omitted, the desk draws its own notes after the charts, as before', async () => {
+    const { view } = await withNote();
+    render(<Desk view={view} charts={twoCells} />);
+    await waitFor(() => expect(noteCells()).toHaveLength(1));
+    expect([...document.querySelectorAll('[data-chart]')].map((e) => e.getAttribute('data-chart'))).toEqual(['shelves', 'years', 'note:n1']);
+  });
+});

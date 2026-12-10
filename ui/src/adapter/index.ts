@@ -98,6 +98,8 @@ export type {
   // A consumer drawing either had `ProseStatusView` and no name for the thing carrying it, and
   // reached around the barrel for it (PACKAGING.md, Law 2 — widen the barrel the symbol belongs to).
   DashboardWordsView, NoteView,
+  // every note on the head's lineage, whatever step is in view (`SessionViewState.notebook`), and one slot as recorded
+  NotebookNote, NoteWordsView,
   // What a person PICKED for an aggregate act: the group columns and the
   // measures, in the shape the door takes and the form fills (never a tree —
   // the tree is minted at the door).

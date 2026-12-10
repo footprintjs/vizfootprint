@@ -31,6 +31,7 @@ import type { MentionWorld, ProseRef, TypedText } from 'vizfootprint/prose';
 import type { NoteView, ProseRefView, ProseStatusView } from '../adapter/types.js';
 import type { PhraseLinking } from '../linkedPhrases/savedRows.js';
 import { ProseText } from '../panels/ProseText.js';
+import { analystTag, modelTag } from './byline.js';
 import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
 import type { DroppedLink, LinkMark } from './linkMarks.js';
@@ -115,6 +116,8 @@ function lastReads(): (typed: string) => TypedText {
 export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, linking, readOnly = false, className }: NoteCellProps): JSX.Element {
   const title = note.prose.find((p) => p.slot === 'title');
   const caption = note.prose.find((p) => p.slot === 'caption');
+  const analyst = caption === undefined ? undefined : analystTag(caption.author);
+  const model = caption === undefined ? undefined : modelTag(caption.author);
   const [editing, setEditing] = useState(fresh);
   const [draftTitle, setDraftTitle] = useState('');
   const [draft, setDraft] = useState('');
@@ -255,8 +258,13 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
             <div className="vzf-note-body vzf-soft">(no words yet)</div>
           )}
           <div className="vzf-note-meta">
-            {caption !== undefined && caption.author.kind === 'agent' && <span className="vzf-note-tag">by the analyst</span>}
-            {caption !== undefined && caption.author.kind === 'humanEdited' && <span className="vzf-note-tag">the analyst's words, edited</span>}
+            {analyst !== undefined && <span className="vzf-note-tag">{analyst}</span>}
+            {/* the model the record names, in words: who decided is read, never told by colour alone */}
+            {model !== undefined && (
+              <span className="vzf-note-tag" data-vzf="note-model">
+                {model}
+              </span>
+            )}
             {caption !== undefined && caption.status === 'stale' && <span className="vzf-note-tag vzf-note-tag-stale">stale · {caption.changed.join(', ')} moved</span>}
             {!readOnly && (
               <span className="vzf-note-actions">

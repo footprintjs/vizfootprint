@@ -52,7 +52,7 @@ flowchart LR
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
 | Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
-| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
+| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
 
@@ -239,7 +239,7 @@ Eleven kinds of analysis can be declared by name. [`src/def/README.md`](src/def/
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
-### Notes that cite the record, and a story from bookmarks
+### Notes that cite the record, and a story from bookmarks and notes
 
 Words on a dashboard are records too: each has an author and can cite the exact commit it rests on, so a reader can check a sentence against the record.
 
@@ -253,7 +253,7 @@ const writeNote = (id, commit) => session.dispatch({
   verb: 'describe', viewId: `note:${id}`, slot: 'caption', cause: person('write it down'),
   record: {
     text: words,
-    author: { kind: 'human', by: 'the analyst' },
+    author: { kind: 'human', by: 'Sam' },
     refs: [{ span: [5, 15], commit }],
   },
 });
@@ -263,17 +263,21 @@ const writeNote = (id, commit) => session.dispatch({
 (await writeNote('n2', 'no-such-step')).rejection.detail; // → '"note:n2".caption.refs[0] points at a commit the log does not hold: "no-such-step"'
 
 // A bookmark names a moment. A story tells the acts that led to each bookmark, and who made them.
+// A note is told beside the moment its refs cite: it cites the drag, so it is a beat of its own there.
 session.bookmark('Big orders in the South');
 await screen.refresh();
 const story = toStory(screen.getState());
-story.sections.map((section) => section.heading); // → ['Big orders in the South']
-const steps = story.bookmarks[0].steps;
-steps.length; // → 6
-steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
+story.sections.map((section) => section.heading); // → ['A note by Sam', 'Big orders in the South']
+const [noted, named] = story.bookmarks;
+noted.notes[0].words.caption; // → 'Both big orders in the South are coffee.'
+noted.notes[0].byline; // → 'by Sam'
+noted.steps.length; // → 1
+named.steps.length; // → 5
+named.steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
 screen.dispose();
 ```
 
-On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
+On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; a note with no title is headed by its author, such as "A note by Sam". In the studio's story a note's cited phrases are links like any other. `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
 
 Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](studio/src/story/README.md) (the story with live charts).
 
