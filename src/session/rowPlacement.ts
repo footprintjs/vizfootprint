@@ -16,8 +16,18 @@
  * key no target row holds is not written, and is counted. A table with no key,
  * or a key that names two rows on either side, cannot place anything — the act
  * is refused in a sentence before it lands, never written by position.
+ *
+ * A key is a name by its text, so the number `1`, the bigint `1n` and the text
+ * `'1'` are one key: two rows of one table holding them are a key held twice,
+ * and the refusal says which kinds of cell hold it. A key cell that is a number
+ * the one reading of a row id names no row by (`../data/rowId.ts` ·
+ * `rowIdText`: past 2^53 - 1 from zero, `NaN`, an infinity) is refused too:
+ * past 2^53 - 1 a number cannot hold every whole number, so two keys may have
+ * become one on the way in, and a value placed by it could sit on a row it was
+ * never computed from.
  */
 
+import { rowIdText } from '../data/rowId.js';
 import { cellOf } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { keyedRowId } from './rowIdentity.js';
@@ -92,35 +102,75 @@ function identityOf(row: Row, key: string): string | undefined {
   return cell === null || cell === undefined ? undefined : keyedRowId(cell);
 }
 
-/** Each identity → the one row holding it, or the first identity two rows hold. */
-function indexOf(side: PlacementSide, key: string): { readonly at: Map<string, number> } | { readonly repeated: string; readonly count: number } {
+/** Why one side's keys cannot place a value: a key two rows hold (with the cells that hold it), or a number key that names no row. */
+type Unplaceable = { readonly repeated: string; readonly cells: readonly unknown[] } | { readonly inexact: number };
+
+/** Each identity → the one row holding it, or why the side's keys cannot place a value (the first such key). */
+function indexOf(side: PlacementSide, key: string): { readonly at: Map<string, number> } | Unplaceable {
   const at = new Map<string, number>();
   for (let row = 0; row < side.rows.length; row += 1) {
-    const id = identityOf(side.rows[row]!, key);
-    if (id === undefined) continue;
-    if (at.has(id)) return { repeated: id, count: side.rows.filter((r) => identityOf(r, key) === id).length };
+    const cell = cellOf(side.rows[row]!, key);
+    // a number the one reading of a row id refuses names no row here either
+    if (typeof cell === 'number' && rowIdText(cell) === undefined) return { inexact: cell };
+    if (cell === null || cell === undefined) continue;
+    const id = keyedRowId(cell);
+    if (at.has(id)) return { repeated: id, cells: side.rows.filter((r) => identityOf(r, key) === id).map((r) => cellOf(r, key)) };
     at.set(id, row);
   }
   return { at };
 }
 
+/** One key cell's kind, in words: `the number 1`, `the text "1"`. */
+function cellWords(cell: unknown): string {
+  if (typeof cell === 'string') return `the text "${cell}"`;
+  if (typeof cell === 'number') return `the number ${String(cell)}`;
+  if (typeof cell === 'bigint') return `the bigint ${String(cell)}`;
+  if (typeof cell === 'boolean') return `the true/false value ${String(cell)}`;
+  return cell instanceof Date ? 'a date' : 'a value that is not text, a number or a bigint';
+}
+
+/** ` (held as the number 1 and the text "1", …)` when the rows hold one key as cells of different kinds; nothing when they hold it alike. */
+function kindsWords(cells: readonly unknown[]): string {
+  const kinds = new Map<string, string>();
+  for (const cell of cells) {
+    const kind = cell instanceof Date ? 'date' : typeof cell;
+    if (!kinds.has(kind)) kinds.set(kind, cellWords(cell));
+  }
+  if (kinds.size < 2) return '';
+  const said = [...kinds.values()];
+  return ` (held as ${said.slice(0, -1).join(', ')} and ${said[said.length - 1]!}, which read as one name: a key is named by its text)`;
+}
+
+/** Why a number key names no row, in words. */
+function inexactWords(cell: number): string {
+  return Number.isFinite(cell)
+    ? `a number past ${String(Number.MAX_SAFE_INTEGER)} from zero: a number that large cannot hold every whole number, so two keys may have become one`
+    : 'a number that names no row';
+}
+
 /**
  * THE JOIN — both sides keyed, one walk each. Answers the placement, or the
- * sentence a repeated key is refused in: a key that names two rows names
- * neither, so no value could be said to be that row's.
+ * sentence a key that cannot place a value is refused in: a key that names two
+ * rows names neither, and a number key past 2^53 - 1 may be two keys made one,
+ * so no value could be said to be that row's.
  */
 export function planPlacement(analysisId: string, computedOver: PlacementSide & { readonly key: string }, landsOn: PlacementSide & { readonly key: string }): Placing | { readonly refusal: string } {
   const source = indexOf(computedOver, computedOver.key);
   const target = indexOf(landsOn, landsOn.key);
   for (const [side, index] of [[computedOver, source], [landsOn, target]] as const) {
-    if ('repeated' in index) {
-      // rows handed in are not a table's: say which rows hold the key twice, and the two plain ways out
-      const holder = side.handed === true ? 'the rows handed to it hold' : `table "${side.table}" holds`;
-      const remedy = side.handed === true ? `Make "${side.key}" unique in the rows handed in, or hand no rows so it reads table "${side.table}" itself.` : `Make "${side.key}" unique on "${side.table}", or run "${analysisId}" over "${landsOn.table}".`;
+    if ('at' in index) continue;
+    // rows handed in are not a table's: say which rows hold the key, and the plain ways out
+    const holder = side.handed === true ? 'the rows handed to it hold' : `table "${side.table}" holds`;
+    const opening = asked(analysisId, computedOver, landsOn.table);
+    if ('inexact' in index) {
       return {
-        refusal: `${asked(analysisId, computedOver, landsOn.table)} — and ${holder} the key "${index.repeated}" (column "${side.key}") on ${String(index.count)} rows; a key that names two rows names neither, so nothing was written and nothing landed. ${remedy}`,
+        refusal: `${opening} — and ${holder} the key ${String(index.inexact)} (column "${side.key}"), ${inexactWords(index.inexact)}, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "${side.key}" as text or as bigints.`,
       };
     }
+    const remedy = side.handed === true ? `Make "${side.key}" unique in the rows handed in, or hand no rows so it reads table "${side.table}" itself.` : `Make "${side.key}" unique on "${side.table}", or run "${analysisId}" over "${landsOn.table}".`;
+    return {
+      refusal: `${opening} — and ${holder} the key "${index.repeated}" (column "${side.key}") on ${String(index.cells.length)} rows${kindsWords(index.cells)}; a key that names two rows names neither, so nothing was written and nothing landed. ${remedy}`,
+    };
   }
   const sourceAt = (source as { readonly at: Map<string, number> }).at;
   const targetAt = (target as { readonly at: Map<string, number> }).at;

@@ -35,9 +35,10 @@ export interface BarRendererOptions extends WarningPlacementOption {
    * of them is in `RenderState.hover`, and says them on the `hover` verb.
    * Host-aggregated like the count. An entry is read as a row id by the one
    * rule (`rowIdText` from `vizfootprint/data`, through `../charts/hover` ·
-   * `rowIdOf`): a text as written, a finite number as its shortest decimal
-   * (`7` is the row `"7"`, `1.50` the row `"1.5"`); any other entry (a
-   * boolean, `null`, `NaN`, a Date, a bigint) is a row with no id, counted
+   * `rowIdOf`): a text as written, a number no further than 2^53 - 1 from
+   * zero as its shortest decimal (`7` is the row `"7"`, `1.50` the row
+   * `"1.5"`), a bigint as its decimal; any other entry (a boolean, `null`,
+   * `NaN`, a Date, a number past 2^53 - 1) is a row with no id, counted
    * but never hovered. Default
    * `'rowIds'`; a row without a list names no rows, and its bar neither shows
    * nor says a hover.

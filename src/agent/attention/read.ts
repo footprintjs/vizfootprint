@@ -26,8 +26,10 @@ export const ATTENTION_ID_CHARACTERS = 200;
 
 /**
  * The host's reader: the rows under the person's pointer now, as ids of one
- * table of the session. An id is text, or a finite number read as its
- * shortest decimal (`1` is the row `'1'`, `vizfootprint/data` · `rowIdText`).
+ * table of the session. An id is read by the one reading of a row id
+ * (`vizfootprint/data` · `rowIdText`): text as written, a number no further than
+ * 2^53 - 1 from zero as its shortest decimal (`1` is the row `'1'`), a bigint as
+ * its decimal; a number past that may be two ids made one, and names no row.
  * `ids` is every row the pointer touches on that table;
  * `partly` names those of them hovered only in part (a row that stands for
  * more than the mark under the pointer covers). Nothing hovered is no `hover`,
@@ -64,7 +66,7 @@ export type VizAttention =
 /** The notes, one per cause: authored constants, never the host's own text. */
 const NOTES: Readonly<Record<VizAttentionUnread, string>> = {
   'reader-threw': 'The reader the host gave for attention threw, so the pointer was not read.',
-  malformed: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text or finite numbers, so the pointer was not read.',
+  malformed: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text, bigints or numbers no further than 9007199254740991 from zero, so the pointer was not read.',
   'unknown-table': 'The reader the host gave for attention named a table this session does not hold, so the pointer was not read.',
   'over-budget': 'What the pointer is on did not fit the byte budget of this reply.',
 };

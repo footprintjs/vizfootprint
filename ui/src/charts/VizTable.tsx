@@ -103,8 +103,8 @@ export interface VizTableProps {
   /**
    * The shared hover, as the charts take it (`hoverPort(keys, say, partly)`, `./hover`): rows by id, in
    * and out. A row whose id is hovered wears the hover look; pointing at a row, or focusing it, says
-   * its id. A row's id is its id cell read once (`rowIdOf`: text as written, a finite number as its shortest decimal,
-   * so `1` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
+   * its id. A row's id is its id cell read once (`rowIdOf`: text as written, a number no further than 2^53 - 1 from
+   * zero as its shortest decimal, a bigint as its decimal, so `1`, `1n` and `'1'` name one row; any other cell names none). Absent: the table neither shows nor says a hover.
    */
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows at least a press wide, below the header), and moves nothing; a row scrolled out of the frame is `scrolled-out` until the port's `reveal` scrolls the frame vertically to it. A table has no scale, so a value, a range or a box has no place in it. */

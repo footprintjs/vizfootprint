@@ -41,6 +41,58 @@ describe('planPlacement — the join by row key', () => {
   });
 });
 
+describe('planPlacement — a key is a name by its text', () => {
+  const refusalOf = (result: ReturnType<typeof planPlacement>): string => ('refusal' in result ? result.refusal : 'placed');
+
+  it('integer keys join integer keys, and the text and the bigint of one whole number are the same key', () => {
+    const p = placing(planPlacement('a', side('from', [{ id: 42 }, { id: -7 }, { id: 0 }, { id: 9007199254740993n }]), side('onto', [{ id: -0 }, { id: 42n }, { id: '-7' }, { id: '9007199254740993' }])));
+    expect(p.place(['42', '-7', '0', 'big'])).toEqual(['0', '42', '-7', 'big']);
+    expect(p.placement).toMatchObject({ rows: 4, placed: 4, missing: 0, unplaced: 0 });
+  });
+
+  it.each([
+    ['the number 1 and the text "1"', [{ id: 1 }, { id: '1' }], 'the key "1" (column "id") on 2 rows (held as the number 1 and the text "1", which read as one name: a key is named by its text)'],
+    ['the text first, then the bigint', [{ id: '7' }, { id: 7n }], 'the key "7" (column "id") on 2 rows (held as the text "7" and the bigint 7, which read as one name: a key is named by its text)'],
+    ['three kinds', [{ id: 3 }, { id: 3n }, { id: '3' }, { id: 3 }], 'the key "3" (column "id") on 4 rows (held as the number 3, the bigint 3 and the text "3", which read as one name: a key is named by its text)'],
+    ['zero and minus zero, both numbers', [{ id: 0 }, { id: -0 }], 'the key "0" (column "id") on 2 rows; a key'],
+    ['a true/false value and its text', [{ id: true }, { id: 'true' }], 'the key "true" (column "id") on 2 rows (held as the true/false value true and the text "true", which'],
+    ['a date and its text', [{ id: new Date(0) }, { id: String(new Date(0)) }], `the key "${String(new Date(0))}" (column "id") on 2 rows (held as a date and the text`],
+    ['an object and its text', [{ id: { a: 1 } }, { id: '[object Object]' }], 'the key "[object Object]" (column "id") on 2 rows (held as a value that is not text, a number or a bigint and the text "[object Object]"'],
+  ] as const)('a key held twice as %s is refused, naming the kinds of cell that hold it', (_, rows, words) => {
+    expect(refusalOf(planPlacement('a', side('from', [{ id: 'x' }]), side('onto', rows)))).toContain(`table "onto" holds ${words}`);
+  });
+
+  it('a row with an empty key cell is not counted among the rows holding a repeated key', () => {
+    expect(refusalOf(planPlacement('a', side('from', [{ id: 'x' }]), side('onto', [{ id: 2 }, { id: null }, {}, { id: '2' }])))).toContain('holds the key "2" (column "id") on 2 rows (held as the number 2 and the text "2"');
+  });
+
+  it('a key held twice in rows handed in says so in the same words', () => {
+    expect(refusalOf(planPlacement('a', { table: 'onto', key: 'id', rows: [{ id: 1 }, { id: '1' }], handed: true }, side('onto', [{ id: 1 }])))).toContain(
+      'the rows handed to it hold the key "1" (column "id") on 2 rows (held as the number 1 and the text "1", which read as one name: a key is named by its text); a key that names two rows names neither',
+    );
+  });
+
+  it('a number key past 2^53 - 1 is refused on either side: it may be two keys made one', () => {
+    for (const big of [9007199254740992, -9007199254740992, 1e21]) {
+      expect(refusalOf(planPlacement('a', side('from', [{ id: 1 }, { id: big }]), side('onto', [{ id: 1 }])))).toBe(
+        `analysis "a" was run over table "from" and lands its columns on table "onto", so each value can be placed only on the row it was computed from, by that row's key — and table "from" holds the key ${String(big)} (column "id"), a number past 9007199254740991 from zero: a number that large cannot hold every whole number, so two keys may have become one, and no value could be said to be that row's, so nothing was written and nothing landed. Hold the keys of "id" as text or as bigints.`,
+      );
+      expect(refusalOf(planPlacement('a', side('from', [{ id: 1 }]), side('onto', [{ id: big }])))).toContain(`table "onto" holds the key ${String(big)} (column "id"), a number past 9007199254740991 from zero`);
+    }
+  });
+
+  it('the same id as a bigint or as text is placed', () => {
+    const p = placing(planPlacement('a', side('from', [{ id: 9007199254740993n }, { id: Number.MAX_SAFE_INTEGER }]), side('onto', [{ id: '9007199254740991' }, { id: '9007199254740993' }])));
+    expect(p.place(['big', 'safe'])).toEqual(['safe', 'big']);
+  });
+
+  it('NaN and an infinity are number keys that name no row', () => {
+    for (const odd of [Number.NaN, Infinity, -Infinity]) {
+      expect(refusalOf(planPlacement('a', side('from', [{ id: odd }]), side('onto', [{ id: 1 }])))).toContain(`holds the key ${String(odd)} (column "id"), a number that names no row, and no value could be said to be that row's`);
+    }
+  });
+});
+
 describe('keyRefusal — judged from the declarations alone', () => {
   it('says nothing when both sides declare a key', () => {
     expect(keyRefusal('a', { table: 'from', key: 'id' }, { table: 'onto', key: 'id' })).toBeUndefined();

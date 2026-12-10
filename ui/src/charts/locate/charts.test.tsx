@@ -362,6 +362,16 @@ describe('table', () => {
     expect(port.locate({ kind: 'mark', mark: { by: 'row', id: Number.NaN as unknown as string } })).toMatchObject({ reason: 'no-mark' });
   });
 
+  it('rows named by integers: found by the number or its text; minus zero is 0; a number past 2^53 - 1 names no row', () => {
+    const port = locatePort();
+    const ask = (id: unknown): Place => port.locate({ kind: 'mark', mark: { by: 'row', id: id as string } });
+    const rows = [{ id: 101, n: 1 }, { id: -7, n: 2 }, { id: -0, n: 3 }, { id: 9007199254740992, n: 4 }, { id: 12n, n: 5 }];
+    const { container } = render(<VizTable data={rows} columns={['n']} locate={port} />);
+    layTable(container, [80], 0, 400);
+    for (const id of [101, '101', -7, '-7', 0, -0, '0', 12, 12n, '12']) expect(ask(id), String(id)).toMatchObject({ found: true });
+    for (const id of [9007199254740992, '9007199254740992', '1e2', '-0']) expect(ask(id), String(id)).toMatchObject({ reason: 'no-mark' });
+  });
+
   it('a frame with no room is not laid out; an empty table holds no row', () => {
     const port = locatePort();
     const view = render(<VizTable data={data} columns={['id']} locate={port} />);
@@ -450,6 +460,29 @@ describe('no place ever holds a number that is not finite', () => {
     lay(render(<VizLine data={[{ at: 1, value: 1, rowIds: ['a'] }, { at: 2, value: Number.NaN, rowIds: ['nan'] }, { at: 3, value: 2, rowIds: ['b'] }]} locate={port} />).container);
     expect(row(port, 'nan')).toMatchObject({ found: false, reason: 'not-drawn' });
     expect(row(port, 'b').found).toBe(true);
+  });
+});
+
+describe('a row asked by a number is the row its marks name by its text', () => {
+  const ask = (port: LocatePort, id: unknown): Place => port.locate({ kind: 'mark', mark: { by: 'row', id: id as string } });
+
+  it('a scatter point and a bar whose rows are named "7" and "-7" are found by 7 and -7; a number past 2^53 - 1 finds none', () => {
+    const points = [{ id: 'a', x: 1, y: 2, rowIds: ['7'] }, { id: 'b', x: 3, y: 4, rowIds: ['-7'] }];
+    const scatter = locatePort();
+    const one = render(<VizScatter data={points} locate={scatter} />);
+    lay(one.container);
+    const dots = [...one.container.querySelectorAll('circle.vzf-dot')];
+    expectBox(ask(scatter, 7), drawnBox(dots[0]!));
+    expectBox(ask(scatter, -7), drawnBox(dots[1]!));
+    expect(ask(scatter, 9007199254740992)).toMatchObject({ reason: 'no-mark' });
+    one.unmount();
+    const bars = locatePort();
+    const two = render(<VizBar data={[{ category: 'East', count: 2, rowIds: ['7', '-7'] }]} locate={bars} />);
+    lay(two.container);
+    const rect = two.container.querySelector('rect.vzf-barrect')!;
+    expectBox(ask(bars, -7), drawnBox(rect));
+    expectBox(ask(bars, 7n), drawnBox(rect));
+    expect(ask(bars, Number.NaN)).toMatchObject({ reason: 'no-mark' });
   });
 });
 

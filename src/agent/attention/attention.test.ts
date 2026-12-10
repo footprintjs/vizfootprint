@@ -42,14 +42,15 @@ const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
 const TABLE = 'data';
 const ids = (count: number, from = 0): string[] => Array.from({ length: count }, (_, i) => `d${from + i}`);
-const hovering = (list: readonly (string | number)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list } });
+/** A reader answering `list` (a bigint is read as plain data too, past the type, which names text and numbers). */
+const hovering = (list: readonly (string | number | bigint)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list as readonly (string | number)[] } });
 /** A reader that answers `value`, whatever its type: the answers a host should not give. */
 const answering = (value: unknown): VizAttentionReader => (() => value) as VizAttentionReader;
 const without = ({ attention: _attention, ...rest }: Answer): Answer => rest;
 const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
 const NOTES = {
   threw: { unread: 'reader-threw', note: 'The reader the host gave for attention threw, so the pointer was not read.' },
-  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text or finite numbers, so the pointer was not read.' },
+  malformed: { unread: 'malformed', note: 'The reader the host gave for attention did not answer { hover?: { table, ids, partly? } } as plain data with ids of text, bigints or numbers no further than 9007199254740991 from zero, so the pointer was not read.' },
   table: { unread: 'unknown-table', note: 'The reader the host gave for attention named a table this session does not hold, so the pointer was not read.' },
   budget: { unread: 'over-budget', note: 'What the pointer is on did not fit the byte budget of this reply.' },
 };
@@ -176,10 +177,11 @@ describe('the part', () => {
     ['an id of 200 characters is listed', ['x'.repeat(200)], { table: TABLE, rows: 1, ids: ['x'.repeat(200)], more: 0 }],
     ['an id of 201 characters is counted, not listed', ['d1', 'x'.repeat(201), 'd2'], { table: TABLE, rows: 3, ids: ['d1', 'd2'], more: 1 }],
     ['an id that is not a row of the table is the host\'s word, not checked', ['no-such-row'], { table: TABLE, rows: 1, ids: ['no-such-row'], more: 0 }],
-    // one reading of a row id (`rowIdText`): a finite number is its shortest decimal, so 1 and '1' are one row, and '01' is another
-    ['ids named by numbers are read as their text', [1, 2.5, 1e21], { table: TABLE, rows: 3, ids: ['1', '2.5', '1e+21'], more: 0 }],
+    // one reading of a row id (`rowIdText`): a number is its shortest decimal, so 1 and '1' are one row, and '01' is another
+    ['ids named by numbers are read as their text', [1, 2.5, -7, Number.MAX_SAFE_INTEGER], { table: TABLE, rows: 4, ids: ['1', '2.5', '-7', '9007199254740991'], more: 0 }],
+    ['an id named by a bigint is its decimal, and one row with the same number and text', [7n, 7, '7', 9007199254740993n], { table: TABLE, rows: 2, ids: ['7', '9007199254740993'], more: 0 }],
     ['the number 1 and the text 1 are one row; the text 01 is another', [1, '1', '01'], { table: TABLE, rows: 2, ids: ['1', '01'], more: 0 }],
-  ] as [string, (string | number)[], unknown][])('%s', async (_name, list, hover) => {
+  ] as [string, (string | number | bigint)[], unknown][])('%s', async (_name, list, hover) => {
     expect(await partFor(hovering(list))).toEqual({ hover });
   });
 
@@ -286,6 +288,8 @@ describe('left out, in words, and the call never fails', () => {
     ['ids that are not a list', { hover: { table: TABLE, ids: 'd1' } }],
     ['ids: a set', { hover: { table: TABLE, ids: new Set(['d1']) } }],
     ['an id that is an infinity', { hover: { table: TABLE, ids: ['d1', Infinity] } }],
+    ['an id that is a number past 2^53 - 1: it may be two ids made one', { hover: { table: TABLE, ids: ['d1', 9007199254740992] } }],
+    ['a partly id past 2^53 - 1 from zero', { hover: { table: TABLE, ids: ['d1'], partly: [-9007199254740992] } }],
     ['an id that is true', { hover: { table: TABLE, ids: [true] } }],
     ['an id that is null', { hover: { table: TABLE, ids: [null] } }],
     ['an id that is an object', { hover: { table: TABLE, ids: [{ id: 'd1' }] } }],

@@ -1,8 +1,10 @@
 /**
  * WHICH ROW A CELL NAMES, read off what the host sent, by the library's one
  * reading of a row id (`vizfootprint/data` · `rowIdText`): text is its own id,
- * a finite number is its shortest round-trip decimal (`1` → `'1'`), and any
- * other cell names no row. So a host whose rows are named by numbers (a key
+ * a number no further than 2^53 - 1 from zero is its shortest round-trip
+ * decimal (`1` → `'1'`, `-7` → `'-7'`), a bigint its decimal (`1n` → `'1'`),
+ * and any other cell names no row (a number past 2^53 - 1 among them: it may be
+ * two 64-bit ids made one). So a host whose rows are named by numbers (a key
  * column holding `1, 2, 3`) and a host or a session naming them `'1', '2',
  * '3'` hover the same rows, and `'01'` is never the row `1`: text is text.
  *

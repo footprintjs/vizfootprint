@@ -85,8 +85,8 @@ describe('a list of texts', () => {
 });
 
 describe('a list of row ids', () => {
-  it('text is read as written and a finite number as its shortest decimal (`rowIdText`), by the same bounded read', () => {
-    expect(admitIds(['a', '01', 1, -0, 2.5, 1e21], 10)).toEqual({ strings: ['a', '01', '1', '0', '2.5', '1e+21'], whole: true });
+  it('text is read as written, a number as its shortest decimal and a bigint as its decimal (`rowIdText`), by the same bounded read', () => {
+    expect(admitIds(['a', '01', 1, -0, 2.5, -7, 10n], 10)).toEqual({ strings: ['a', '01', '1', '0', '2.5', '-7', '10'], whole: true });
     expect(admitIds([1, 2, 3], 2)).toEqual({ strings: ['1', '2'], whole: false });
     expect(admitIds('1', 5)).toEqual({ refused: 'not-a-list' });
     // eslint-disable-next-line no-sparse-arrays
@@ -94,7 +94,7 @@ describe('a list of row ids', () => {
   });
 
   it.each([
-    ['not a number', [Number.NaN]], ['an infinity', [1, -Infinity]], ['true', [true]], ['null', [null]], ['an object', [{ id: 1 }]], ['a bigint', [1n]],
+    ['not a number', [Number.NaN]], ['an infinity', [1, -Infinity]], ['true', [true]], ['null', [null]], ['an object', [{ id: 1 }]], ['a number past 2^53 - 1', [1, 9007199254740992]], ['1e21', [1e21]],
   ] as [string, unknown[]][])('an entry that is %s names no row and refuses the list', (_name, value) => {
     expect(admitIds(value, 5)).toEqual({ refused: 'not-an-id' });
   });

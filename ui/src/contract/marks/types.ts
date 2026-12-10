@@ -28,9 +28,10 @@ export interface MarksInput {
    * (`rowIds`, one entry per row), so the shared hover and the locate port
    * work from the marks. A cell is read as an id by the one rule
    * (`rowIdText` from `vizfootprint/data`, through `../../charts/hover` ·
-   * `rowIdOf`): a text as written, a finite number as its shortest decimal
-   * (`7` is the row `"7"`); a row with any other cell (a boolean, `null`,
-   * `NaN`, a Date, a bigint) is still listed, as a row with no id. Default
+   * `rowIdOf`): a text as written, a number no further than 2^53 - 1 from
+   * zero as its shortest decimal (`7` is the row `"7"`), a bigint as its
+   * decimal; a row with any other cell (a boolean, `null`, `NaN`, a Date, a
+   * number past 2^53 - 1) is still listed, as a row with no id. Default
    * `'id'`.
    */
   readonly idField?: string;

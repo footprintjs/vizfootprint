@@ -52,6 +52,21 @@ describe('hover: what the mark holds now', () => {
     expect(await (layer as { land(): Promise<unknown> }).land()).toEqual({ ok: true, viewId: 'net~nodes', table: 'nodes', rows: 2, of: 3, field: 'group', value: 'viral' });
   });
 
+  it('names the row id of an integer key by the one reading of a row id: its plain decimal; a number past 2^53 - 1 names none', async () => {
+    const s = buildDashboard({
+      data: { orders: { rows: [{ id: 101 }, { id: -7 }, { id: 9007199254740992 }], key: 'id' } },
+      actors: { grid: { actor: 'user', label: 'Orders' } },
+      encodings: [{ viewId: 'grid', chartKind: 'bar', channels: ['x'], initial: { x: 'id' } }],
+      defaultTable: 'orders',
+    }).createSession();
+    const negative = await hoverOf(s).prepare('viz.hover', { viewId: 'grid', field: 'id', value: -7 });
+    expect(negative).toMatchObject({ shows: [{ kind: 'look', viewId: 'grid', field: 'id', value: -7, rows: { table: 'orders', ids: ['-7'] } }] });
+    const big = await hoverOf(s).prepare('viz.hover', { viewId: 'grid', field: 'id', value: 9007199254740992 });
+    expect('rows' in (big as unknown as { shows: object[] }).shows[0]!).toBe(false);
+    // still a read of the mark: it counts the row the cell holds
+    expect(await (big as { land(): Promise<unknown> }).land()).toMatchObject({ ok: true, rows: 1, of: 3 });
+  });
+
   it('viewId null ends the pointing: a read of nothing, nothing shown', async () => {
     const prepared = await hoverOf(fresh()).prepare('viz.hover', { viewId: null });
     expect(prepared).toMatchObject({ status: 'ready', tool: 'hover' });

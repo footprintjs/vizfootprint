@@ -48,8 +48,11 @@ drift. So each chart asks this folder, and only draws what it is told.
 - **An id is read once into its text, and `1` is `'1'`.** A hover key is text
   by contract, and every row id is read by the library's one reading of a row
   id (`vizfootprint/data` · `rowIdText`): text is its own id as written, a
-  finite number is its shortest round-trip decimal (`1` → `'1'`, `2.5` →
-  `'2.5'`), and any other cell names no row. The mark side (`rowIdOf`) and the
+  number no further than 2^53 - 1 from zero is its shortest round-trip decimal
+  (`1` → `'1'`, `-7` → `'-7'`, `2.5` → `'2.5'`), a bigint its decimal (`1n` →
+  `'1'`), and any other cell names no row. A number past 2^53 - 1 names no
+  row: a 64-bit id read as a number may have lost digits, so two rows could
+  share it; such ids are exact as text or bigints. The mark side (`rowIdOf`) and the
   host's list (`hoverPort`) are read by it alike, so a host whose rows are
   named by numbers links them across charts with no string ids of its own, and
   the session's `rowIds` (which spell a numeric key the same way) light them.

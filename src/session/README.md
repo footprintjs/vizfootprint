@@ -2756,7 +2756,12 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missin
   row id is spelled (`rowIdentity.ts` · `keyedRowId`). A target row no computed
   row names gets no value (missing, counted); a computed value whose key no
   target row holds is not written (counted, `unplaced`). An empty key cell names
-  no row.
+  no row. A key is a name by its text, so the number `1`, the bigint `1n` and
+  the text `'1'` are one key: two rows of one table holding them are a key on
+  two rows, and the refusal names the kinds (`held as the number 1 and the text
+  "1", which read as one name`). A number key the one reading of a row id names
+  no row by (past 2^53 - 1 from zero, `NaN`, an infinity) is refused too: past
+  2^53 - 1 two keys may have become one number on the way in.
 - **No key, or a key on two rows, is refused** after the run and before the
   commit, so nothing lands — what was asked, why it cannot be placed, and what
   would make it work:
