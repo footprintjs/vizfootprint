@@ -1081,3 +1081,7 @@ on independent y scales a target names the layer whose scale it uses.
 ## A column name is any text
 
 The def's maps keyed by column names are read by the reading law (a name `Object.prototype` also carries counts only when the map owns it): the types an aggregate's group columns keep (`builtinAnalyses.ts`, a map with no prototype), a landed column's def entry, a growing source's key cell (`growing.ts`). See `../data/README.md`, "A column name is any text".
+
+## Faceted point views
+
+An encoding surface can declare `facet: { field, columns?, scales? }` to seed the current facet binding. Each axis in `scales` can be shared (the default) or independent. The stock point grid uses one selection origin for the view. [Grid mounting, group reads and limits](../../ui/src/facets/README.md)

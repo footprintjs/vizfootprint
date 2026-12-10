@@ -29,6 +29,7 @@
  * has the table and the rule for the next cut.
  */
 
+import { settleViewQuery } from './viewQueryOrigin.js';
 import { restoreSavedInto, restoreBookmarksInto } from '../def/buildDashboard.js';
 import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, SESSION_ID_PREFIX, mintRecordId, raiseMinted } from '../def/recordIds.js';
 import type { FoldEntry } from '../branches/index.js';
@@ -3456,7 +3457,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async viewQuery(query: ViewQuery = {}): Promise<ViewQueryResult> {
-    return this.windowOf(query, []);
+    return settleViewQuery(this, query, this.windowOf(query, []));
   }
 
   /**
@@ -3464,8 +3465,7 @@ class InteractionSessionImpl implements InteractionSession {
    * beside the rows and checked after them, the ids a window names rows by, and
    * what it could not judge — with `also` ANDed onto the clauses that reach.
    * `viewQuery` asks it with none; `savedRows` with a saved picture's own
-   * conditions, so a picture's rows are read through the door every window is
-   * read through, never a second one.
+   * conditions. Both use this same window reader.
    */
   private async windowOf(query: ViewQuery, also: readonly PredicateClause[]): Promise<ViewQueryResult> {
     const reach = await this.viewClauses(query);
@@ -7507,6 +7507,7 @@ class InteractionSessionImpl implements InteractionSession {
         proposals: this.proposalsOf(view.viewId),
         // the layers, projected from the MAP with the plane's verdicts per layer: absent on a view that declares none (byte-identical to before layers existed)
         ...(view.layers !== undefined ? { layers: this.layerInfosAt(view, columns, defaultFacets) } : {}),
+        ...(view.encoding?.facet !== undefined ? { facet: view.encoding.facet } : {}),
         // the FRAME, projected verbatim off the view's encoding: words, never numbers — a host folds
         // them into domains with `frameDomains` over rows it reads at the same cursor (src/def/README.md, "The frame")
         ...(view.encoding?.frame !== undefined ? { frame: view.encoding.frame } : {}),

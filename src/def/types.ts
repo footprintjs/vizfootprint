@@ -375,6 +375,8 @@ export { MAGNITUDE_CHANNELS } from '../encoding/types.js';
  * (R14: never guess a channel vocabulary for an undeclared chart kind).
  */
 export interface ViewEncodingDecl {
+  /** Opt into one chart per discrete field value (Vega-Lite facet / facet_wrap). */
+  readonly facet?: import('./facet.js').FacetDecl;
   readonly viewId: string;
   /** Informational VL/Mosaic mark name (e.g. 'point', 'bar', 'line'). Echoed verbatim, never parsed (R12). */
   readonly chartKind: string;
