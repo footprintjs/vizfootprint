@@ -89,6 +89,7 @@ import { COCKPIT_LAYOUT_SCOPE, COCKPIT_ORDER_PROP, layoutViewId, cellOrderToLayo
 import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { citedNamesOf, mapServedRefs, nameCitedTargets } from './proseRefs.js';
+import { notebookOf } from './notebook.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import { windowAskOf, windowOf } from './viewWindow.js';
@@ -485,6 +486,8 @@ function finalize(p: StatePieces): SessionViewState {
   const views = p.views.map((v) => (v.prose === undefined ? v : { ...v, prose: nameCitedTargets(v.prose, names) }));
   const dashboard = p.dashboard === undefined ? undefined : { ...p.dashboard, prose: nameCitedTargets(p.dashboard.prose, names) };
   const notes = p.notes?.map((n) => ({ ...n, prose: nameCitedTargets(n.prose, names) }));
+  // every note on the head's lineage, whatever step is in view — the library's fold of the log (`./notebook.ts`)
+  const notebook = notebookOf(p.rawCommits, p.head, p.cursor).map((n) => ({ ...n, words: nameCitedTargets(n.words, names) }));
   const ledger: LedgerView = { ...p.ledgerBase, cursorTests: p.cursorTests, honesty: HONESTY_LINE };
   return {
     defaultTable: p.defaultTable,
@@ -501,6 +504,7 @@ function finalize(p: StatePieces): SessionViewState {
     ...(p.resources !== undefined ? { resources: p.resources } : {}),
     ...(dashboard !== undefined ? { dashboard } : {}),
     ...(notes !== undefined ? { notes } : {}),
+    notebook,
     ...(p.filters !== undefined ? { filters: p.filters } : {}),
     ...(p.tables !== undefined ? { tables: p.tables } : {}),
     ...(p.journal !== undefined ? { journal: p.journal } : {}),
