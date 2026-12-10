@@ -103,7 +103,8 @@ export function draw(chart: Chart, door: Door, marks: readonly Mark[], options: 
   const frame: Record<string, ResolvedChannel> = chart === 'bar' ? { category: SHARED('categorical', names), x: SHARED('categorical', names), y: SHARED('quantitative', [0, ceiling]) } : { x: SHARED('quantitative', [0, 2 * marks.length]), y: SHARED('quantitative', [0, ceiling]) };
   mounted.update({ ...state([], {}), size, layers, frame });
   expect(root.querySelector('.vzf-chart-refusal')?.textContent ?? '').toBe('');
-  expect(root.querySelectorAll(`[data-layer="b"] ${second === 'line' ? '.vzf-line-dot' : '.vzf-dot'}`).length).toBe(marks.length); // the second layer is drawn
+  // the second layer is drawn: a dot for every mark whose half-total has a place (one at a NaN position is not drawn)
+  expect(root.querySelectorAll(`[data-layer="b"] ${second === 'line' ? '.vzf-line-dot' : '.vzf-dot'}`).length).toBe(marks.filter((m) => Number.isFinite(Number(m.total) / 2)).length);
   return { svg: root.querySelector<SVGSVGElement>(`[data-layer="a"] svg.${chart === 'bar' ? 'vzf-bar' : 'vzf-histogram'}`)!, root, emit, canHighlight: mounted.hello.capabilities.canHighlight };
 }
 
