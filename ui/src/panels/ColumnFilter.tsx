@@ -90,7 +90,10 @@ export function ColumnFilter({ columns, onEmit, selection, onClear, label = 'fil
     setEntry(EMPTY);
     setSaid('');
   }
-  // a cleared clause is no condition: nothing is in force
+  // a cleared clause is no condition: nothing is in force. `null` at the TOP of a selection's value is the
+  // wire's one spelling of "cleared" for EVERY kind, a point included (`vizfootprint/branches` · fold's
+  // `isClearedSelection`; a point's IS NULL is the clause tier's, `pointValueFromWire`), so the session never
+  // lists a selection holding it; a host's hand-built one is read by the same law
   const inForce = selection === undefined || selection.value === null ? undefined : commitWords(selection);
   // plain text, read where it stands: the control's one status line stays the sentence of its last press
   const held = inForce !== undefined && (
@@ -111,8 +114,8 @@ export function ColumnFilter({ columns, onEmit, selection, onClear, label = 'fil
   if (column === undefined) {
     return (
       <p className={`vzf vzf-colfilter vzf-soft${className ? ' ' + className : ''}`} role="note" data-vzf="column-filter">
-        no column of a declared type to set a condition on
-        {held && <> {held}</>}
+        <span>no column of a declared type to set a condition on</span>
+        {held && <>{' · '}{held}</>}
       </p>
     );
   }

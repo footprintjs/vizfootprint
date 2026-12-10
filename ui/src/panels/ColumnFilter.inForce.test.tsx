@@ -84,6 +84,17 @@ describe('what is in force is said, and can be cleared', () => {
     expect(inForce()).toBeNull();
   });
 
+  it('null at the top of a selection is the wire\'s one spelling of cleared, for a point too: nothing in force', () => {
+    for (const kind of ['point', 'interval', 'match'] as const) {
+      render(<ColumnFilter columns={COLUMNS} selection={{ viewId: 'conditions', kind, field: 'price', value: null }} onClear={vi.fn()} />);
+      expect(inForce()).toBeNull();
+      cleanup();
+    }
+    // a null INSIDE a value is a value: a match keeping the missing cells is in force
+    render(<ColumnFilter columns={COLUMNS} selection={{ viewId: 'conditions', kind: 'match', field: 'price', value: { values: [null] } }} />);
+    expect(inForce()).toBe(`in force: ${commitWords({ viewId: 'conditions', kind: 'match', field: 'price', value: { values: [null] } })}`);
+  });
+
   it.each([
     [held, 'price = at least 150'],
     [{ viewId: 'conditions', kind: 'point', field: 'price', value: 1 }, 'price = 1'],
@@ -120,7 +131,8 @@ describe('what is in force is said, and can be cleared', () => {
   it('a table with no column to set a condition on still says what is in force', () => {
     const onClear = vi.fn();
     render(<ColumnFilter columns={[{ field: 'raw', type: 'unknown' }]} selection={held} onClear={onClear} />);
-    expect(screen.getByRole('note').textContent).toBe('no column of a declared type to set a condition on in force: price = at least 150 clear');
+    expect(screen.getByRole('note').textContent).toBe('no column of a declared type to set a condition on · in force: price = at least 150 clear');
+    expect(screen.getByRole('note').firstElementChild!.textContent).toBe('no column of a declared type to set a condition on');
     fireEvent.click(screen.getByRole('button', { name: 'clear the condition price = at least 150' }));
     expect(onClear).toHaveBeenCalledTimes(1);
   });

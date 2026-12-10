@@ -68,6 +68,15 @@ describe('a number compares by value', () => {
     ['equal', '1e2', { rawValue: 100, encoding: { kind: 'point', field: 'price' } }],
     ['not-equal', '-2.5', { rawValue: { values: [-2.5], exclude: true }, encoding: { kind: 'match', field: 'price' } }],
     ['one-of', '1, 2.50 , 3e0', { rawValue: { values: [1, 2.5, 3] }, encoding: { kind: 'match', field: 'price' } }],
+    // each value once, by value, in the order first typed
+    ['one-of', '2, 1, 1.0, 2e0, -0, 0', { rawValue: { values: [2, 1, 0] }, encoding: { kind: 'match', field: 'price' } }],
+    // hex and binary are the CSV reader's literals too; ordinary decimal rounding is the number the text names
+    ['equal', '0x1F', { rawValue: 31, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0b101', { rawValue: 5, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0.1', { rawValue: 0.1, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '0e5', { rawValue: 0, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '9007199254740991', { rawValue: 9007199254740991, encoding: { kind: 'point', field: 'price' } }],
+    ['equal', '1e300', { rawValue: 1e300, encoding: { kind: 'point', field: 'price' } }],
   ] as const)('%s %j', (is, text, emission) => {
     expect(emit(PRICE, is, text)).toEqual({ ok: true, emission });
   });
@@ -111,8 +120,9 @@ describe('a date equal is the moments of that UTC day, never the day as text', (
     ['2024-02-29', ['2024-02-29', { exclusive: '2024-03-01' }]],
     ['2025-02-28', ['2025-02-28', { exclusive: '2025-03-01' }]],
     ['2026-12-31', ['2026-12-31', { exclusive: '2027-01-01' }]],
-    // the last day a date can name has no next day, and no later moment can be named: the same moments
-    ['9999-12-31', ['9999-12-31', null]],
+    ['0001-01-01', ['0001-01-01', { exclusive: '0001-01-02' }]],
+    ['9998-12-31', ['9998-12-31', { exclusive: '9999-01-01' }]],
+    ['9999-12-30', ['9999-12-30', { exclusive: '9999-12-31' }]],
   ] as const)('on %j lands the range %j', (text, range) => {
     expect(emit(DAY, 'equal', text)).toEqual({ ok: true, emission: { rawValue: range, encoding: { kind: 'interval', field: 'day' } } });
   });
@@ -152,6 +162,50 @@ describe('a date equal is the moments of that UTC day, never the day as text', (
   });
 });
 
+describe('fixed days, on both engines, on text cells and on native DuckDB date and time columns', () => {
+  /** A day `k` days from `day`, as ten characters. */
+  const plus = (day: string, k: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + k * DAY_MS).toISOString().slice(0, 10);
+  // the first day a date names, the day before 1970, a leap day, and the last day whose next day is named
+  const DAYS = ['0001-01-01', '1969-12-31', '2024-02-29', '9998-12-31'] as const;
+
+  /** Each cell as a moment the oracle knows (`at`, ms since 1970 UTC) and, per column, the spelling it is written in. */
+  function cellsAround(day: string): { readonly at: number; readonly text: string; readonly ts: string; readonly tz: string }[] {
+    const start = Date.parse(`${day}T00:00:00Z`);
+    const hasBefore = day !== '0001-01-01'; // the day before names no moment
+    const moments = [...(hasBefore ? [start - 1, start - DAY_MS / 2] : []), start, start + 1, start + DAY_MS / 2, start + DAY_MS - 1, start + DAY_MS, start + DAY_MS + 1];
+    const wall = (ms: number, offsetMin: number) => new Date(ms + offsetMin * 60_000).toISOString().slice(0, 23).replace('T', ' ');
+    return moments.map((at) => {
+      // the TIMESTAMPTZ cell is written with an offset of its own: east of UTC early in the day, west of it late,
+      // so every wall clock stays inside the years 0001 to 9999
+      const offset = at < start + DAY_MS / 2 ? 330 : -480;
+      const zone = `${offset < 0 ? '-' : '+'}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')}:${String(Math.abs(offset) % 60).padStart(2, '0')}`;
+      return { at, text: new Date(at).toISOString(), ts: wall(at, 0), tz: `${wall(at, offset)}${zone}` };
+    });
+  }
+
+  it.each(DAYS)('on the UTC day %s: text, Date, DATE, TIMESTAMP and TIMESTAMPTZ cells keep the moments of that day', async (day) => {
+    const answer = emit(DAY, 'equal', day);
+    expect(answer).toEqual({ ok: true, emission: { rawValue: [day, { exclusive: plus(day, 1) }], encoding: { kind: 'interval', field: 'day' } } });
+    const clause = clauseOf(answer);
+    const test = clauseMatcher(clause);
+    const start = Date.parse(`${day}T00:00:00Z`);
+    const cells = cellsAround(day);
+    const keeps = cells.flatMap((c, i) => (c.at >= start && c.at < start + DAY_MS ? [`c${i}`] : []));
+    expect(keeps.length).toBeGreaterThan(0);
+    expect(keeps.length).toBeLessThan(cells.length);
+    // memory: the ISO text, and a real Date
+    expect(cells.flatMap((c, i) => (test({ day: c.text }) ? [`c${i}`] : []))).toEqual(keeps);
+    expect(cells.flatMap((c, i) => (test({ day: new Date(c.at) }) ? [`c${i}`] : []))).toEqual(keeps);
+    // a real DuckDB: text, TIMESTAMP and TIMESTAMPTZ cells, each the same moments
+    expect(await duckKeeps(cells.map((c, i) => ({ id: `c${i}`, literal: `'${c.text}'` })), clause, 'day')).toEqual([...keeps].sort());
+    expect(await duckKeeps(cells.map((c, i) => ({ id: `c${i}`, literal: `TIMESTAMP '${c.ts}'` })), clause, 'day')).toEqual([...keeps].sort());
+    expect(await duckKeeps(cells.map((c, i) => ({ id: `c${i}`, literal: `TIMESTAMPTZ '${c.tz}'` })), clause, 'day')).toEqual([...keeps].sort());
+    // a DATE cell is its day: the day kept, the days either side not
+    const dates = [...(day === '0001-01-01' ? [] : [plus(day, -1)]), day, plus(day, 1)];
+    expect(await duckKeeps(dates.map((d) => ({ id: d, literal: `DATE '${d}'` })), clause, 'day')).toEqual([day]);
+  });
+});
+
 describe('refused before anything lands, in a sentence naming the value', () => {
   it.each([
     [PRICE, 'equal', 'lots', '"lots" is not a number, so it cannot be compared with Price (USD)'],
@@ -165,11 +219,26 @@ describe('refused before anything lands, in a sentence naming the value', () => 
     [DAY, 'equal', '2026-02-30', '"2026-02-30" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
     [DAY, 'equal', '2026-01-05T10:00Z', '"2026-01-05T10:00Z" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
     [DAY, 'equal', '01/05/2026', '"01/05/2026" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
+    // year 0000 names no moment, so it would be compared as text: refused, as a day and as a bound
+    [DAY, 'equal', '0000-01-01', '"0000-01-01" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
+    [DAY, 'equal', '0000-12-31', '"0000-12-31" is not a day written YYYY-MM-DD that exists, so it cannot be compared with Day'],
+    [DAY, 'at-least', '0000-06-01', '"0000-06-01" is not a day written YYYY-MM-DD that exists, so it cannot bound Day'],
+    [DAY, 'between', '0000-01-01', '2026-01-01', '"0000-01-01" is not a day written YYYY-MM-DD that exists, so it cannot bound Day'],
+    // the last day a date names has no day after it to bound it by
+    [DAY, 'equal', '9999-12-31', 'the day after "9999-12-31" cannot be named, so that day cannot be bounded on Day'],
+    // a number literal that would land as another number is refused, naming it
+    [PRICE, 'equal', '1e-400', '"1e-400" is too close to 0 to be held as a number (it reads as 0), so it cannot be compared with Price (USD)'],
+    [PRICE, 'at-least', '-2.5e-999', '"-2.5e-999" is too close to 0 to be held as a number (it reads as 0), so it cannot bound Price (USD)'],
+    [PRICE, 'equal', '9007199254740993', '"9007199254740993" is a whole number too large to be held exactly (past 9007199254740991), so it cannot be compared with Price (USD)'],
+    [PRICE, 'less-than', '-9007199254740992', '"-9007199254740992" is a whole number too large to be held exactly (past 9007199254740991), so it cannot bound Price (USD)'],
+    [PRICE, 'equal', '0x20000000000001', '"0x20000000000001" is a whole number too large to be held exactly (past 9007199254740991), so it cannot be compared with Price (USD)'],
+    [PRICE, 'one-of', '1, 1e-400', '"1e-400" is too close to 0 to be held as a number (it reads as 0), so it cannot be compared with Price (USD) (one of takes values separated by commas)'],
     // a date is not offered a list or a day left out: a match would compare its text
     [DAY, 'not-equal', '2026-01-05', 'Day is not offered “not equal to”: its type is date'],
     [DAY, 'one-of', '2026-01-05, 2026-01-06', 'Day is not offered “one of”: its type is date'],
-  ] as const)('%o %s %j', (column, is, text, sentence) => {
-    expect(emit(column, is, text)).toEqual({ ok: false, sentence });
+  ] as const)('%o %s %j', (column, is, text, toOrSentence, sentence?: string) => {
+    const asked = sentence === undefined ? { column, is, text } : { column, is, text, to: toOrSentence };
+    expect(conditionEmission(asked)).toEqual({ ok: false, sentence: sentence ?? toOrSentence });
   });
 
   it('a bound still says it cannot bound the column', () => {

@@ -41,8 +41,10 @@
  * `2026-01-05T23:59:59Z` is kept, `2026-01-06T00:00:00Z` is not, and
  * `2026-01-05T20:00-05:00` (01:00 UTC on the 6th) is not. Its words are the
  * range's: "from 2026-01-05, before 2026-01-06". The last day a date can name,
- * 9999-12-31, has no next day, so it is recorded as `['9999-12-31', null]`,
- * which keeps the same moments. A date is NOT offered not equal or one of: a
+ * 9999-12-31, is refused: the day after it cannot be named, so the day has no
+ * end to bound it by (a range with no high end would also keep a native
+ * moment past it, such as a DuckDB `TIMESTAMP_MS` of 10000-01-01, and would
+ * read "at least"). A date is NOT offered not equal or one of: a
  * match compares a cell's own value, so it would compare text, and a set of
  * days or a day left out is more than one range, which no clause holds today.
  *
@@ -58,8 +60,12 @@
  * refused in a sentence before anything lands: a number column reads a number
  * literal (the rule the CSV reader types a column by); a true/false column
  * reads exactly `true` or `false`; a date bound is exactly `YYYY-MM-DD`, a day
- * that exists (`epochDayOf`, the library's calendar rule), with no time and no
- * offset. Those three are read after trimming the spaces around them. A text
+ * that exists (`epochDayOf`, the library's calendar rule) and names a moment
+ * (`momentOf`: year 0001 on, so year 0000 is refused, never compared as text),
+ * with no time and no offset. A number literal that would land as another
+ * number is refused, naming it: a non-zero text that reads 0 (`1e-400`), and a
+ * whole number past `Number.MAX_SAFE_INTEGER`. The items of one of land once
+ * each, by value, in the order first typed. Those three are read after trimming the spaces around them. A text
  * value is exactly what was typed, spaces included, so a cell holding spaces
  * can be selected; only the items of `one of` are trimmed around each comma. The value is then judged by the library's
  * own door rule for a selection's value (`unaddressableClause`, the session's
@@ -74,6 +80,7 @@
  * on those two bounds: "up to 2026-01-05 00:00 UTC", "after 2026-01-05 00:00 UTC".
  */
 import type { ColumnType } from '../data/types.js';
+import { momentOf } from '../data/rangeEnd.js';
 import { epochDayOf, isoOf } from '../derive/index.js';
 import { columnTitle, frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../encoding/index.js';
 import { quote } from '../name/quote.js';
@@ -187,6 +194,21 @@ function numberOf(text: string): number | null {
   return text.trim() !== '' && Number.isFinite(n) ? n + 0 : null;
 }
 
+/** A whole number typed in digits: decimal, or the hex, binary and octal literals the CSV reader reads too. */
+const WHOLE = /^[+-]?(?:\d+|0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+)$/;
+
+/**
+ * Why a number literal would land as another number, or `null` when it lands as typed (ordinary decimal
+ * rounding, as `0.1`, is the number the text names to every reader). Two literals change silently: text with a
+ * digit other than 0 before its exponent that reads 0 (`1e-400`), and a whole number past
+ * `Number.MAX_SAFE_INTEGER`, where neighbours share one value (`9007199254740993` reads `9007199254740992`).
+ */
+function changedNumber(typed: string, n: number): string | null {
+  if (n === 0 && /[1-9]/.test(typed.replace(/[eE][+-]?\d+$/, ''))) return 'is too close to 0 to be held as a number (it reads as 0)';
+  if (WHOLE.test(typed) && Math.abs(n) > Number.MAX_SAFE_INTEGER) return `is a whole number too large to be held exactly (past ${Number.MAX_SAFE_INTEGER})`;
+  return null;
+}
+
 /** Exactly an ISO-8601 calendar date, `YYYY-MM-DD`, with no time and no offset: the spelling whose text order is its date order. */
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -205,29 +227,32 @@ function valueOf(text: string, column: ConditionColumn, is: ConditionOperator, l
   switch (column.type) {
     case 'number': {
       const n = numberOf(typed);
-      return n === null ? { sentence: `${quote(typed)} is not a number, so it cannot ${use}` } : { value: n };
+      if (n === null) return { sentence: `${quote(typed)} is not a number, so it cannot ${use}` };
+      const changed = changedNumber(typed, n);
+      return changed === null ? { value: n } : { sentence: `${quote(typed)} ${changed}, so it cannot ${use}` };
     }
     case 'boolean':
       if (typed === 'true') return { value: true };
       if (typed === 'false') return { value: false };
       return { sentence: `${quote(typed)} is neither true nor false, the two values ${name} holds` };
     case 'date':
-      if (DAY_ONLY.test(typed) && epochDayOf(typed) !== null) return { value: typed };
+      // a day that exists AND names a moment (year 0001 on), so the session compares it as a moment, never as text
+      if (DAY_ONLY.test(typed) && epochDayOf(typed) !== null && momentOf(typed) !== null) return { value: typed };
       return { sentence: `${quote(typed)} is not a day written YYYY-MM-DD that exists, so it cannot ${use}` };
     default:
       return { value: typed };
   }
 }
 
-/** The values of `one of`: the typed text split at its commas, each one a value. */
+/** The values of `one of`: the typed text split at its commas, each one a value, each value once (SameValueZero, first seen first). */
 function valuesOf(text: string, column: ConditionColumn): { readonly values: readonly unknown[] } | { readonly sentence: string } {
-  const values: unknown[] = [];
+  const values = new Set<unknown>();
   for (const piece of text.split(',')) {
     const one = valueOf(piece, column, 'one-of', true);
     if ('sentence' in one) return { sentence: `${one.sentence} (one of takes values separated by commas)` };
-    values.push(one.value);
+    values.add(one.value);
   }
-  return { values };
+  return { values: [...values] };
 }
 
 /** The emission the condition is, before any value is judged. */
@@ -242,7 +267,10 @@ function emissionOf(asked: AskedCondition): ConditionAnswer {
   const read = valueOf(asked.text, column, is);
   if ('sentence' in read) return refuse(read.sentence);
   const v = read.value;
-  if (is === 'equal' && column.type === 'date') return interval(field, dayOf(v as string));
+  if (is === 'equal' && column.type === 'date') {
+    const day = dayOf(v as string);
+    return day === null ? refuse(`the day after ${quote(v as string)} cannot be named, so that day cannot be bounded on ${conditionColumnName(column)}`) : interval(field, day);
+  }
   if (is === 'equal') return { ok: true, emission: { rawValue: v, encoding: { kind: 'point', field } } };
   if (is === 'not-equal') return { ok: true, emission: { rawValue: { values: [v], exclude: true }, encoding: { kind: 'match', field } } };
   let range: readonly [unknown, unknown];
@@ -280,12 +308,12 @@ function interval(field: string, range: readonly [unknown, unknown]): ConditionA
 }
 
 /**
- * The moments of one UTC day as the range a date bound already is: the day kept, the next day left out. The last
- * day a date can name has no next day, and no moment after it can be named, so its range has no high end.
+ * The moments of one UTC day as the range a date bound already is: the day kept, the next day left out. `null`
+ * for the last day a date can name (9999-12-31), whose next day no date names.
  */
-function dayOf(day: string): readonly [unknown, unknown] {
+function dayOf(day: string): readonly [unknown, unknown] | null {
   const next = isoOf(epochDayOf(day)! + 1);
-  return [day, next === null ? null : { exclusive: next }];
+  return next === null ? null : [day, { exclusive: next }];
 }
 
 /**

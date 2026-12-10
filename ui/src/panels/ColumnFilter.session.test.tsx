@@ -204,6 +204,25 @@ describe('the control says what is in force, and clears it', () => {
   });
 });
 
+describe('a point landed with null on the address clears it, so nothing is in force', () => {
+  it('the session lists no selection there, and the record is the clear', async () => {
+    const { session, view } = await opened();
+    await setCondition(view, 'price', 'equal', '120');
+    await act(async () => {
+      await view.emit('conditions', { rawValue: null, encoding: { kind: 'point', field: 'price' } });
+    });
+    await act(async () => {
+      await view.refresh();
+    });
+    const held = view.getState().selections.find((s) => s.viewId === 'conditions');
+    expect(held).toBeUndefined();
+    expect(actOf(session.log.records.at(-1)!)).toEqual({ viewId: 'conditions', kind: 'point', field: 'price', value: null, by: 'user' });
+    cleanup();
+    render(<ColumnFilter columns={view.getState().columns['d']!} selection={held} onClear={() => undefined} />);
+    expect(document.querySelector('[data-vzf="column-filter-in-force"]')).toBeNull();
+  });
+});
+
 describe('the session holds it as any selection', () => {
   it('the chip clears it, as a commit the log and the reader say', async () => {
     const { session, history, view } = await opened();
