@@ -23,7 +23,11 @@ export function admitCsv(access: ChartCsvAccess | undefined, basis: Pick<ChartEx
   };
   if (typeof grant !== 'symbol' || current() !== grant) return undefined;
   let active = true;
-  const authorized = () => (active &&= current() === grant);
+  const authorized = () => {
+    // A nested host notification can retire this grant while current() is answering.
+    if (active && current() !== grant) active = false;
+    return active;
+  };
   let readRows: (() => DrawnRows | undefined) | undefined;
   return {
     observe<T>(element: Element, push: () => T) {
