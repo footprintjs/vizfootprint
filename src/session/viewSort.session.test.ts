@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { CommitRecord } from '../log/index.js';
-import { commitWords, sortWords, type DispatchResult, type InteractionSession } from './index.js';
+import { commitWords, sortAskWords, sortOrderWords, sortWords, type DispatchResult, type InteractionSession } from './index.js';
 import { sortDef, sortSession, userCause } from './viewSort.fixture.js';
 
 const cause = userCause();
@@ -105,6 +105,22 @@ describe('S2 — one sentence in the record’s words', () => {
     expect(sortWords(landed(two))).toBe('sorted table by category, lowest first, missing last, then by name, lowest first, missing first');
     const none = await s.dispatch({ verb: 'navigate', viewId: 'table', sort: [], cause });
     expect(commitWords(landed(none))).toBe("cleared the sort on table: its rows in the table's own order");
+  });
+
+  it('a right-to-left label and column name are each isolated ONCE, on every door the words have', () => {
+    const LABEL = '\u05de\u05d7\u05d9\u05e8\u05d9\u05dd'; // a Hebrew label
+    const FIELD = '\u05de\u05d7\u05d9\u05e8'; // a Hebrew column name
+    const once = (text: string) => `\u2068${text}\u2069`;
+    const commit = { viewId: 'layout:sort:table', kind: 'point', field: 'sort', value: JSON.stringify([{ field: FIELD, dir: 'asc', absent: 'last' }]) } as const;
+    const order = `by ${once(FIELD)}, lowest first, missing last`;
+    // the commit log, the view named by its label (`nameOf` → `words.name`)
+    expect(commitWords(commit, undefined, { labels: { table: LABEL } })).toBe(`sorted "${once(LABEL)}" ${order}`);
+    // the commit's own words, the view by its id
+    expect(sortWords({ ...commit, viewId: `layout:sort:${LABEL}` })).toBe(`sorted ${once(LABEL)} ${order}`);
+    // the words a host's sort is asked with, the order alone, and a clear
+    expect(sortAskWords({ viewId: 'table', label: LABEL }, [{ field: FIELD, dir: 'asc' }])).toBe(`sorted "${once(LABEL)}" ${order}`);
+    expect(sortAskWords({ viewId: LABEL }, [])).toBe(`cleared the sort on ${once(LABEL)}: its rows in the table's own order`);
+    expect(sortOrderWords([{ field: FIELD, dir: 'asc', absent: 'last' }])).toBe(order);
   });
 
   it('a value the words cannot read is said so; another commit has no sort words', async () => {

@@ -30,17 +30,39 @@ export function sortViewOf(viewId: unknown, field: unknown): string | undefined 
   return view.length > 0 ? view : undefined;
 }
 
-/** One key in words: `price, highest first, missing last`. */
-export function sortKeyWords(key: SortKey, say: Text = asGiven): string {
+/*
+ * ONE OWNER OF THE ISOLATE. Every door here that takes a caller's strategy
+ * (`sortOrderWords`, `sortAskWords`, `sortWords`) turns it into the shared
+ * words ONCE (`./text.ts` · `wordsFor`, which closes each name in its isolate),
+ * and everything below that point takes the words already made: a name that
+ * has passed `say` or `name` is never wrapped again. `commitWords` hands
+ * `sortSentence` its own words the same way.
+ */
+
+/** One key in words, `say` already the shared words': `price, highest first, missing last`. */
+function keyWords(key: SortKey, say: Text): string {
   return `${say(key.field)}, ${key.dir === 'desc' ? 'highest' : 'lowest'} first, missing ${key.absent}`;
 }
 
-/** A whole sort in words, first key first: `by price, highest first, missing last, then by name, …`. */
-export function sortOrderWords(sort: readonly SortKey[], say: Text = asGiven): string {
-  return sort.map((key) => `by ${sortKeyWords(key, say)}`).join(', then ');
+/** A whole order, `say` already the shared words'. */
+function orderWords(sort: readonly SortKey[], say: Text): string {
+  return sort.map((key) => `by ${keyWords(key, say)}`).join(', then ');
 }
 
-/** The words of a sort commit, or `undefined` when the commit is not one. `nameOf` names the view (a labelled view is named as a chart is). */
+/**
+ * A whole sort in words, first key first: `by price, highest first, missing
+ * last, then by name, …`. `text` is the caller's strategy (as given by
+ * default); each column name goes through it once and is isolated once.
+ */
+export function sortOrderWords(sort: readonly SortKey[], text: Text = asGiven): string {
+  return orderWords(sort, wordsFor(text).say);
+}
+
+/**
+ * The words of a sort commit, or `undefined` when the commit is not one.
+ * `say` and `nameOf` are the SHARED words already (`commitWords`' own, a
+ * labelled view named as a chart is): nothing here wraps a name again.
+ */
 export function sortSentence(
   c: { readonly viewId?: unknown; readonly field?: unknown; readonly value?: unknown },
   say: Text,
@@ -57,25 +79,28 @@ export function sortSentence(
 /** The words of one whole order on a view already named: the clear sentence for `[]`. */
 function orderSentence(named: string, sort: readonly SortKey[], say: Text): string {
   if (sort.length === 0) return `cleared the sort on ${named}: its rows in the table's own order`;
-  return `sorted ${named} ${sortOrderWords(sort, say)}`;
+  return `sorted ${named} ${orderWords(sort, say)}`;
 }
 
 /**
  * The words of a sort ABOUT to be asked, the same sentence its commit will be
- * said in: a labelled view named as a chart is (`"Items"`, cut and quoted),
- * otherwise by its id; `absent` left out is said as the record writes it,
- * `last`. For a host that sends a sort with no words of its own.
+ * said in: a labelled view named as a chart is (`"Items"`, cut, quoted and
+ * isolated), otherwise by its id; `absent` left out is said as the record
+ * writes it, `last`. For a host that sends a sort with no words of its own.
+ * `text` is the caller's strategy; the isolate is the shared words', once.
  */
 export function sortAskWords(
   view: { readonly viewId: string; readonly label?: string },
   sort: readonly { readonly field: string; readonly dir: 'asc' | 'desc'; readonly absent?: 'first' | 'last' }[],
-  say: Text = asGiven,
+  text: Text = asGiven,
 ): string {
-  const named = view.label === undefined ? say(view.viewId) : wordsFor(say).name(view.label);
-  return orderSentence(named, sort.map((key) => ({ field: key.field, dir: key.dir, absent: key.absent ?? 'last' })), say);
+  const words = wordsFor(text);
+  const named = view.label === undefined ? words.say(view.viewId) : words.name(view.label);
+  return orderSentence(named, sort.map((key) => ({ field: key.field, dir: key.dir, absent: key.absent ?? 'last' })), words.say);
 }
 
-/** {@link sortSentence} with the view named as given: the words of a sort commit, or `undefined`. */
-export function sortWords(c: { readonly viewId?: unknown; readonly field?: unknown; readonly value?: unknown }, say: Text = asGiven): string | undefined {
+/** {@link sortSentence} with the view named by its id: the words of a sort commit, or `undefined`. `text` is the caller's strategy; each name is isolated once. */
+export function sortWords(c: { readonly viewId?: unknown; readonly field?: unknown; readonly value?: unknown }, text: Text = asGiven): string | undefined {
+  const say = wordsFor(text).say;
   return sortSentence(c, say, say);
 }

@@ -52,6 +52,12 @@ describe('an order of several keys', () => {
     expect(ids()).toEqual(['r4', 'r0', 'r2', 'r1', 'r3']);
   });
 
+  it('isolates a right-to-left column name with no label in its own direction, once', () => {
+    const rows = ROWS.map((r) => ({ ...r, '\u05de\u05d7\u05d9\u05e8': r.price }));
+    render(<VizTable data={rows} columns={[...COLUMNS, '\u05de\u05d7\u05d9\u05e8']} sort={[{ field: 'kind', dir: 'asc' }, { field: '\u05de\u05d7\u05d9\u05e8', dir: 'desc' }]} />);
+    expect(screen.getByText('rows sorted by kind, lowest first, missing last, then by \u2068\u05de\u05d7\u05d9\u05e8\u2069, highest first, missing last')).toBeTruthy();
+  });
+
   it('isolates a right-to-left label in its own direction', () => {
     render(<VizTable data={ROWS} columns={COLUMNS} labels={{ price: 'מחיר' }} sort={[{ field: 'kind', dir: 'asc' }, { field: 'price', dir: 'desc' }]} />);
     expect(screen.getByText('rows sorted by kind, lowest first, missing last, then by ⁨מחיר⁩, highest first, missing last')).toBeTruthy();

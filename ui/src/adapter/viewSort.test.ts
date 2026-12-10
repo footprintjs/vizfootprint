@@ -34,7 +34,7 @@ describe('sortIntentOf', () => {
     expect(sortIntentOf({ viewId: 'table', label: 'Items' }, [])).toBe('cleared the sort on "Items": its rows in the table\'s own order');
   });
 
-  it('isolates a right-to-left label and column name in their own direction', () => {
+  it('isolates a right-to-left label and column name in their own direction, each once', () => {
     const words = sortIntentOf({ viewId: 'table', label: 'מחירים' }, [{ field: 'מחיר', dir: 'asc' }]);
     expect(words).toBe('sorted "\u2068מחירים\u2069" by \u2068מחיר\u2069, lowest first, missing last');
   });
