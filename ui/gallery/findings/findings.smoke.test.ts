@@ -27,5 +27,9 @@ it.skipIf(chrome !== undefined && !existsSync(chrome))('a physical click inside 
     await page.mouse.click(x, y);
     expect(await page.evaluate(() => chart.emissions.map(e => e.rawValue))).toEqual(['North']);
     expect(await page.getByText('Agent · Larger group').first().isVisible()).toBe(true);
+    // Sensitivity control: enabling hit testing on the overlay diverts the same physical click.
+    await page.locator('svg:has(g[data-annotation-id])').evaluate(svg => { (svg as SVGSVGElement).style.pointerEvents = 'all'; });
+    await page.mouse.click(x, y);
+    expect(await page.evaluate(() => chart.emissions.map(e => e.rawValue))).toEqual(['North']);
   } finally { await browser.close(); }
 });

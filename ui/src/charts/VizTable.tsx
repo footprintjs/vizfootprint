@@ -71,7 +71,7 @@ import { orderWords } from './VizTable/orderWords.js';
 import { orderOf, useTableSort, type TableSortOrder, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
 import { useFindingReader } from '../annotations/context.js';
-import { matchMark, unplaced } from '../annotations/geometry.js';
+import { markMatcher, unplaced } from '../annotations/geometry.js';
 import { revealRow, rowInView, useLocator, type RowLayout } from './locate/index.js';
 import { noPlace, type LocatePort, type LocateQuestion } from '../contract/locate.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
@@ -194,11 +194,12 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const layoutOf = (row: HTMLTableRowElement): RowLayout => ({ frame: frame.current!, header: header.current!.querySelectorAll('th'), row });
   useFindingReader(finding => {
     const result = unplaced();
-    if (finding.kind === 'marks') for (const [i, row] of sorted.entries()) {
-      const element = body.current?.rows[i];
-      if (!element) continue;
+    if (finding.kind !== 'marks' || !body.current) return result;
+    const matches = markMatcher(finding, result.ids);
+    for (const [i, element] of Array.from(body.current.rows).entries()) {
+      const row = sorted[i]!;
       const place = rowInView(layoutOf(element));
-      if (place.found && matchMark(finding, { ids: [rowIdOf(cellOf(row, idField))], cells: row }, result.ids)) result.boxes.push(place.box);
+      if (place.found && matches({ ids: [rowIdOf(cellOf(row, idField))], cells: row })) result.boxes.push(place.box);
     }
     return result;
   });

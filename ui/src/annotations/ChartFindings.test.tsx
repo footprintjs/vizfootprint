@@ -26,6 +26,7 @@ it('draws the recorded findings over every matching stock point, labels unsuppor
   await add({ kind: 'line', axis: 'y', field: 'rating', at: 4, label: 'Target' });
   await add({ kind: 'band', axis: 'x', field: 'price', from: 1, to: 3, label: 'Range' });
   await add({ kind: 'line', axis: 'y', field: 'price', at: 2, label: 'Different field' });
+  await add({ kind: 'line', axis: 'x', field: 'price', at: 3, label: 'Third unit' });
   const findings = async () => (await s.overview()).views.find(v => v.viewId === 'scatter')!.annotations!;
   const size = { width: 500, height: 300 };
   vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: SVGElement) {
@@ -56,6 +57,7 @@ it('draws the recorded findings over every matching stock point, labels unsuppor
   const rect = groups[3]!.querySelector('rect')!;
   expect(Number(rect.getAttribute('width'))).toBeCloseTo(Number(dots[1]!.getAttribute('cx')) - Number(dots[0]!.getAttribute('cx')));
   expect(groups[4]!.children).toHaveLength(0);
+  expect(Number(groups[5]!.querySelector('line')!.getAttribute('x1'))).toBeCloseTo(Number(dots[1]!.getAttribute('cx')));
   const notes = [...host.querySelectorAll('ul[aria-label="Chart findings"] li')];
   expect(notes.map(li => li.textContent)).toEqual(active.map((f, i) => expect.stringContaining('Agent · ' + f.label + (i === 4 ? ' No placement on this chart.' : ''))));
   notes[0]!.querySelector('button')!.click();

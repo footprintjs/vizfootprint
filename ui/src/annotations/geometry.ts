@@ -15,13 +15,24 @@ export interface Placements { boxes: Outline[]; ids: Set<string> }
 export type FindingReader = (finding: ChartFinding & { readonly layerId?: string }) => Placements;
 export const unplaced = (): Placements => ({ boxes: [], ids: new Set() });
 
-export function matchMark(finding: Extract<ChartFinding, { kind: 'marks' }>, mark: Pick<FindingMark, 'ids' | 'cells'>, held: Set<string>): boolean {
-  if ('rowIds' in finding) {
-    let hit = false;
-    for (const id of finding.rowIds) if (mark.ids?.includes(id)) { held.add(id); hit = true; }
-    return hit;
+type Members = Pick<FindingMark, 'ids' | 'cells'>;
+
+/** Index the requested IDs once per paint, then visit the members of each drawn mark. */
+export function markMatcher(finding: Extract<ChartFinding, { kind: 'marks' }>, held: Set<string>): (mark: Members) => boolean {
+  if ('field' in finding) {
+    return ({ cells }) => cells !== undefined && Object.hasOwn(cells, finding.field) && cells[finding.field] === finding.value;
   }
-  return mark.cells !== undefined && Object.hasOwn(mark.cells, finding.field) && mark.cells[finding.field] === finding.value;
+  const wanted = new Set<string | undefined>(finding.rowIds);
+  return ({ ids = [] }) => {
+    let hit = false;
+    for (const id of ids) {
+      if (id !== undefined && wanted.has(id)) {
+        held.add(id);
+        hit = true;
+      }
+    }
+    return hit;
+  };
 }
 
 export function placeFinding(finding: ChartFinding, geometry: PlotGeometry, screen: ScreenMap): Placements {
@@ -37,10 +48,11 @@ export function placeFinding(finding: ChartFinding, geometry: PlotGeometry, scre
     return result;
   }
   if (!geometry.findingMarks) return result;
+  const matches = markMatcher(finding, result.ids);
   for (const mark of geometry.findingMarks(finding)) {
     const b = mark.box, p = geometry.plot;
     const clipped = { left: Math.max(b.left, p.left), top: Math.max(b.top, p.top), right: Math.min(b.right, p.right), bottom: Math.min(b.bottom, p.bottom) };
-    if (clipped.left <= clipped.right && clipped.top <= clipped.bottom && matchMark(finding, mark, result.ids)) {
+    if (clipped.left <= clipped.right && clipped.top <= clipped.bottom && matches(mark)) {
       result.boxes.push({ ...screenBoxOf(screen, clipped), ...(mark.round ? { round: true } : {}) });
     }
   }
