@@ -54,7 +54,8 @@ describe('a plain view', () => {
   it('draws a declared logarithmic axis where no value can be placed on it, and says how many it could not place', () => {
     const rows = [{ id: 'a', x: 1, y: -3 }, { id: 'b', x: 2, y: 0 }];
     const el = drawn(scatterRenderer(), rows, XY, { y: unfolded('quantitative', { transform: 'log' }) });
-    expect(yTicks(el)).toEqual(['1', '10']);
+    // CHANGED ON PURPOSE: nothing is drawn, so no tick is made up (it drew the default 1 and 10); the warning says the axis is logarithmic
+    expect(yTicks(el)).toEqual([]);
     expect(el.querySelectorAll('circle.vzf-dot')).toHaveLength(0);
     expect(el.querySelector('ul.vzf-frame-warnings li')!.textContent).toBe('v — 2 values are not drawn: a logarithmic axis has no place for zero or a negative number');
     // with no entry, which is what the fold used to answer, the same data is a linear axis and no word

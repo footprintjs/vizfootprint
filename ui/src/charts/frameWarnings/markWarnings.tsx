@@ -38,6 +38,11 @@ export interface MarkNotes {
   readonly undated?: number;
   /** How many points an axis could not place, because their cell is missing (`noValueNote`) — never counted as undated. */
   readonly noValue?: number;
+  /**
+   * The rows that draw nothing because a cell has no value or holds one the axis cannot place as a number:
+   * ONE sentence in the doors' words (`undrawnWords`, "2 rows draw nothing: …"), without a leading separator.
+   */
+  readonly undrawn?: string;
   /** A zero guide refused in words (`zeroGuideNotes`). */
   readonly zero?: readonly string[];
   /** The crowded-marks sentence, with its leading separator (`crowdedMarksNote`). */
@@ -81,14 +86,16 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
    * names is laid out with the notices that size has.
    */
   const linesAt = (at: MarkNotes): NoteLines => {
-    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + ((at.undated ?? 0) > 0 ? 1 : 0) + ((at.noValue ?? 0) > 0 ? 1 : 0) + (at.zero ?? []).length + axes.flatMap(outsideOf).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length + (at.draw ?? []).length;
+    const lines = ((at.excluded ?? 0) > 0 ? 1 : 0) + ((at.undated ?? 0) > 0 ? 1 : 0) + ((at.noValue ?? 0) > 0 ? 1 : 0) + (at.undrawn ? 1 : 0) + (at.zero ?? []).length + axes.flatMap(outsideOf).length + (at.crowded ? 1 : 0) + (at.groups ?? []).length + (at.draw ?? []).length;
     return owner ? { room: 0, entries: lines } : { room: noteLinesRoom(lines), entries: 0 };
   };
   const excluded = notes.excluded ?? 0;
   const undated = notes.undated ?? 0;
   const noValue = notes.noValue ?? 0;
-  // what the x axis could not place: missing cells first (the doors' order, `noValue` before `notANumber`), then undatable ones
-  const unplaced = [noValueNote(noValue), undatedNote(undated)].filter((words) => words !== '').map(strip);
+  const undrawn = notes.undrawn ?? '';
+  // what the x axis could not place: missing cells first (the doors' order, `noValue` before `notANumber`), then
+  // undatable ones; then the rows whose cells draw nothing, in the doors' own sentence
+  const unplaced = [noValueNote(noValue), undatedNote(undated)].filter((words) => words !== '').map(strip).concat(undrawn === '' ? [] : [undrawn]);
   const zero = notes.zero ?? [];
   const crowded = notes.crowded ?? '';
   const grouped = notes.groups ?? [];
@@ -104,7 +111,7 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
       ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
       ...(draw.length === 0 ? [] : [{ className: 'vzf-draw-note', notes: draw }]),
     ];
-    return { excluded, undated, noValue, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
+    return { excluded, undated, noValue, undrawn, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
@@ -116,5 +123,5 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
   warnings.push(...grouped.map(plain), ...draw.map(plain));
-  return { excluded: 0, undated: 0, noValue: 0, zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
+  return { excluded: 0, undated: 0, noValue: 0, undrawn: '', zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
 }

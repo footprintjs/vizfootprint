@@ -39,6 +39,8 @@ import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, ty
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
+import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
+import { undrawnWords } from '../contract/marks/words.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
@@ -77,6 +79,12 @@ const COUNT_TICK_STEPS = 3;
 /** The room between a grouped chart's key and its plot: a value label above the tallest bar stands in it. */
 const KEY_GAP = 10;
 
+/** Does this count draw a bar? A finite number, or text that reads as one; never a missing count (`null` / `undefined`, which `Number` would read as 0). */
+function drawsCount(count: unknown): boolean {
+  if (count === null || count === undefined || count === '') return false;
+  return Number.isFinite(Number(count));
+}
+
 export function VizBar(props: VizBarProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -108,6 +116,12 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const grouping = props.groupField === undefined ? undefined : groupedBars(props.groupField, given, props.domain?.groups);
   const groupRead = grouping?.read;
   const data = grouping === undefined ? given : grouping.marks;
+  // THE BARS IT CAN DRAW: a count that is a finite number (a host's numeric text, `'4'`, is read as its number, as the bar always sized it). A count with no value (`null` / `undefined`) or one
+  // that is not a finite number draws no bar and no value label (its band stays, as a band with no bar does),
+  // and is counted apart, in the doors' words, in the chart's name
+  const counted = data.filter((d) => drawsCount(d.count));
+  const noCount = data.reduce((n, d) => n + (d.count === null || d.count === undefined ? 1 : 0), 0);
+  const uncounted = undrawnWords({ filtered: 0, noValue: noCount, notANumber: data.length - counted.length - noCount, outside: 0 }, { takes: 'number' });
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -121,10 +135,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // the frame's ceiling when a frame gave one (never below 1, so a band always has height), this chart's own
   // maximum otherwise. Through `countSpan` (zero up to the ceiling, never below one; `domainOr` inside it holds the guard): a ceiling that is
   // not a finite number is not a ceiling, and dividing by it would draw every bar at NaN.
-  const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...data.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
+  const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...counted.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
   // …and the words for a bar taller than the ceiling it was GIVEN (`outsideNotes`, the one owner): it is
   // drawn at its true length, which runs past the plot's top, so the count is what says it is there
-  const outsideAxes: OutsideAsk[] = [{ channel: 'y', given: props.domain?.y, values: data.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }];
+  const outsideAxes: OutsideAsk[] = [{ channel: 'y', given: props.domain?.y, values: counted.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }];
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its COUNT
   // axis alone (`'y'` — one scale of a two-scale frame whose x the frame draws once). Two flags, so the
   // category-side markup below reads one word and the count-side another.
@@ -138,7 +152,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // (`bandOrder`, ../primitives/scales.ts). One slot per category, holding this layer's datum for it or
   // NOTHING — so two bar layers on one frame put "Casual" over the same slot, and a category this layer
   // has no row for stays an EMPTY band instead of a bar claiming zero.
-  const bands = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]).map((category) => ({ category, datum: data.find((d) => d.category === category) }));
+  const bands = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]).map((category) => ({ category, datum: counted.find((d) => d.category === category) }));
   // WHAT THIS CHART'S SLOTS STAND FOR — its own rows as the one owner of that question reads them
   // (`../primitives/slotValues.ts`): the label a slot is drawn with, and the CELL the row holds there.
   // This chart's rows are already one per slot, so there is nothing to fold — the `cell` is simply
@@ -148,6 +162,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // the slot geometry is `bandWidth`/`bandStart`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with
   // the line's band points and the frame's merged ticks — so one category is one x on every mark that stands on it
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
+  // THE BARS IT DRAWS: with none, the count axis is ticked only over a ceiling the host gave (`ticksOn`), and the
+  // chart says why it is empty (`nothingDrawn`). A band the frame gave with no bar of this layer is a slot, not a bar.
+  const barsDrawn = counted.length;
+  const tickY = ticksOn(barsDrawn, props.domain?.y);
   // the notes this chart draws itself are decided before its plot is laid out: the top margin grows only
   // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
   const groupNotes = grouping === undefined ? [] : grouping.notes;
@@ -193,7 +211,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // host sent for the bar's category (the first entry naming it), its total, and the band its label has
   // GROUPED: one sub-slot per group in every band (`./groups/bandSlots.ts`), the bar for that category and group or nothing,
   // and each bar's highlighted part matched by its category AND its group
-  const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => data.find((d) => d.category === b.category && groupOf(groupRead, d.group) === g)));
+  const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => counted.find((d) => d.category === b.category && groupOf(groupRead, d.group) === g)));
   const hl = highlightedParts(
     slots === undefined
       ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
@@ -312,7 +330,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     return {
       plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
       x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
-      y: { type: 'number', scale: linearScale(0, max, axisY, top) },
+      // a placeholder ceiling is no scale, so a count asked there has no place (the histogram's rule)
+      ...(tickY ? { y: { type: 'number' as const, scale: linearScale(0, max, axisY, top) } } : {}),
       mark: (name) => {
         if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);
@@ -341,6 +360,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   }, view);
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
+  const empty = nothingDrawn({ drawn: barsDrawn, given: given.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), takes: 'number', ...(uncounted === undefined ? {} : { unsaid: uncounted }) });
 
   return (
     <>
@@ -349,7 +369,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `count by ${label}`) + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -364,7 +384,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             by the bars' own scale, so a tick and a bar can never be folded from two different numbers.
             Zero is always one of them while the ceiling is a number: a bar's length is read from it. */}
         {drawY && (
-          <Axis orient="left" ticks={placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY)} at={PAD.l} range={[top, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
+          <Axis orient="left" ticks={tickY ? placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY) : []} at={PAD.l} range={[top, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
         )}
         {bands.map(({ category, datum: d }, i) => {
           const cx = bandStart(PAD.l, band, i);
@@ -440,6 +460,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never over the bars or the axis labels. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
+        {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: axisY }} />}
         {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
         {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {target.mark}
