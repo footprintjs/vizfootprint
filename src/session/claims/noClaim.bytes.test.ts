@@ -30,7 +30,8 @@
  * that are taken off the same way (`../overviewAdditions.coverage.helpers.ts`).
  *
  * Historical comparisons put back the 3.x revision for the same definition
- * and the 3.x offer stamp for the same cursor. The original fixture is retained.
+ * and the 3.x offer stamp for the same cursor. They also restore the four
+ * historical prose SQL descriptors, which are now null. The original fixture is retained.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -41,6 +42,7 @@ import { makeDashboardDef } from '../dashboard.fixture.js';
 import { withNames3x } from '../../def/revision.coverage.helpers.js';
 import { withoutOverviewAdditions } from '../overviewAdditions.coverage.helpers.js';
 import type { Cause } from '../../cause/index.js';
+import type { CommitRecord } from '../../log/index.js';
 
 const FIXTURE = new URL('./noClaim.bytes.test.json', import.meta.url);
 /** 3.1.0's bytes, written by this scenario at `43f6d6c` (checked again there before this pin was set). */
@@ -63,6 +65,18 @@ const withoutKeys = (value: unknown, list: string, keys: ReadonlySet<string>): u
 const withoutRowCount = (value: unknown): unknown => withoutOverviewAdditions(withoutKeys(value, 'views', new Set(['rowCount'])));
 /** Only the keys main added since 3.1.0, and only on `activeSelections` and `views` rows; everything else as served. */
 const without310Additions = (value: unknown): unknown => withoutKeys(withoutRowCount(value), 'activeSelections', ADDED_SINCE_3_1_0);
+
+/** Compare the original fixtures with the old SQL spelling at the four known describe replies. */
+function withHistoricalProseSQL(served: Record<string, unknown>): Record<string, unknown> {
+  const result = { ...served };
+  for (const key of ['note', 'view', 'agentDescribe', 'agentPropose']) {
+    const reply = served[key] as { readonly commit: CommitRecord };
+    expect(reply.commit.predicateSQL).toBe('null');
+    const predicateSQL = `("${reply.commit.field}" IN ([object Object]))`;
+    result[key] = { ...reply, commit: { ...reply.commit, predicateSQL } };
+  }
+  return result;
+}
 
 async function scenario(): Promise<Record<string, unknown>> {
   const s = buildDashboard(makeDashboardDef()).createSession();
@@ -104,17 +118,17 @@ describe('a record with no claim keeps its bytes, and so does every reply about 
     expect(served.some((ref) => Object.hasOwn(ref, 'check'))).toBe(false);
   });
 
-  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row, the `rowCount` on a view row and the revision and offer spellings', async () => {
+  it('describe replies, a refusal, the overview and whats_here equal what 3.1.0 served, but for the `reaches` main added on a selection row, the `rowCount` on a view row and the revision, offer and prose SQL spellings', async () => {
     const served = await scenario();
     if (process.env.VZF_WRITE_BYTES === '1') writeFileSync(FIXTURE, masked(served));
-    const now = masked(without310Additions(withNames3x(served, makeDashboardDef())));
+    const now = masked(without310Additions(withNames3x(withHistoricalProseSQL(served), makeDashboardDef())));
     expect(now).toBe(readFileSync(FIXTURE, 'utf8'));
     expect(masked(served)).not.toBe(now); // this scenario's selections DO reach charts, so the narrowing is not idle
   });
 
-  it('the same replies, whole but for `views[].rowCount` and the revision and offer spellings, equal what main `fa7bd8e` served: the branch adds nothing to a record without a claim', async () => {
+  it('the same replies, whole but for `views[].rowCount` and the revision, offer and prose SQL spellings, equal what main `fa7bd8e` served', async () => {
     const served = await scenario();
-    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(served, makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
+    expect(createHash('sha256').update(masked(withoutRowCount(withNames3x(withHistoricalProseSQL(served), makeDashboardDef())))).digest('hex')).toBe(MAIN_SHA256);
     expect(masked(served)).not.toBe(masked(withoutRowCount(served))); // the pick DOES filter charts, so the narrowing is not idle
   });
 });

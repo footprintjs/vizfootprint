@@ -73,7 +73,8 @@ export function PhraseLink({ cited, children, words, cursor, describeCommit, onS
       </CitedLink>
     );
   }
-  // the tooltip names what a click reaches: a commit with its label (or the host's words for it), a bookmark or a saved selection by the name it carried
+  // The tooltip names the target. A commit uses its label or the host's words. A bookmark or
+  // saved selection uses its current name, then its recorded label, then its kind and id.
   const about = cited.commit !== undefined ? (cited.label ?? describeCommit?.(cited.commit)) : undefined;
   const title = cited.commit !== undefined ? `commit ${citedWords(cited)}${about !== undefined ? `: ${about}` : ''}` : citedWords(cited);
   const here = look.position !== undefined && look.position === cursor;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Notes and captions keep their words in the history. Their history records carry no selection predicate.
+
 ## 5.6.0 — 2026-12-10
 
 - Behaviour change: a phrase that cites a commit or a bookmark lights rows. Pointing at it, or focusing it, lights the rows the selection in force at that step picks, on every chart, and the charts pointing at any of them mark it. This holds in a note, a reply added as a note, a story's words and its citation strip. It used to light nothing. A bookmark lights the rows of its commit. The rows are the ones that stood at that step: rows a growing source received later are not lit, and a table replaced since the step lights nothing and says `pointing lights nothing: the rows of "sales" were replaced since this step, so the rows it picked are not known`. A step with nothing selected lights nothing and says `pointing lights nothing: no selection was in force at this step`. The press is still a seek, pointing records nothing, and a commit a claim judges off-branch is still drawn broken. [Linked phrases](ui/src/linkedPhrases/README.md)
