@@ -3,7 +3,6 @@
 ## Unreleased
 
 - Notes and captions keep their words in the history. Their history records carry no selection predicate.
-- Citation tooltips use the current bookmark or saved selection name when available, then the recorded label, then the kind and ID.
 
 ## 5.6.0 — 2026-12-10
 
