@@ -86,7 +86,9 @@ export function domStage(options: DomStageOptions = {}): DomStage {
     element.style.width = `${box.width}px`;
     element.style.height = `${box.height}px`;
   };
+  const extraRings: HTMLElement[] = [];
   const hideAll = (): void => {
+    for (const ring of extraRings.splice(0)) ring.remove();
     for (const element of [band, highlight, note, arrow, label]) element.hidden = true;
     delete layer.dataset['at'];
     state('idle');
@@ -172,6 +174,15 @@ export function domStage(options: DomStageOptions = {}): DomStage {
         captions.move({ x: box.left, y: box.top - RING });
       }
       lingerThenHide();
+    },
+    highlightMany(boxes, text) {
+      this.highlight(boxes[0] ?? null, text);
+      for (const box of boxes.slice(1)) {
+        const ring = part('highlight');
+        boxed(ring, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
+        layer.append(ring);
+        extraRings.push(ring);
+      }
     },
     clear() {
       stopLinger();

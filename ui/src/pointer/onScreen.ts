@@ -378,13 +378,13 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       landOn,
       ...(stale !== undefined ? { stale: () => stale() } : {}),
     });
-    if (played.status === 'moved' && played.says === said.sessionMoved(target)) return refusedWith({ status: 'moved', says: played.says }, ASKED_DETAIL.sessionMoved);
+    if (played.status === 'moved' && played.says === said.sessionMoved(target, placement.rowIds)) return refusedWith({ status: 'moved', says: played.says }, ASKED_DETAIL.sessionMoved);
     const says = look ? lookSays(played.says, target) : played.says;
     if (!played.landed) return notLanded({ status: played.status, says }, look);
     // with no `stale`, every yes that landed says the session was not checked before the act was drawn
     const shown: AtAnEnd =
       stale !== undefined ? { status: played.status, says }
-      : played.status === 'shown' ? { status: 'shown', reason: 'cannot-tell-moved', says: said.cannotTellMoved(target) }
+      : played.status === 'shown' && placement.rowIds === undefined ? { status: 'shown', reason: 'cannot-tell-moved', says: said.cannotTellMoved(target) }
       : { status: played.status, reason: 'cannot-tell-moved', says: `${says} ${said.sessionNotChecked()}` };
     return { ...(played.answer as VizToolResult), shown: { ...shown, says: told(shown.says) } };
   }
