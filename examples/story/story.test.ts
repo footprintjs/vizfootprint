@@ -22,7 +22,8 @@
  * | pointing at a saved phrase             | lit nothing        | lights its rows on the bars, the histogram and the points; the picture stays unlit                      |
  * | pointing at a bar                      | marked nothing     | marks the phrases about its rows: `all` when the bar holds every row of one, `some` when part           |
  * | rows the live filter removed           | —                  | said in the phrase's words, per view                                                                     |
- * | pointing at a commit phrase            | —                  | lights nothing: a commit is a moment, not a set of rows                                                  |
+ * | pointing at a commit phrase            | lit nothing        | lights the rows the selection in force at that step picks (`rowsAt`); its press still seeks             |
+ * | pointing at a bookmark phrase          | lit nothing        | the rows of the moment it names; a moment with no selection in force lights nothing and says so        |
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -296,18 +297,35 @@ describe('the page, opened from its own bytes with no network', () => {
     await until('the marks to go', () => (phrase('39 of them went out from Harbor').hasAttribute('data-hovered') ? undefined : true));
   });
 
-  it('a phrase says, per view, the rows the live filter removed; a commit phrase lights nothing', async () => {
+  it('a phrase says, per view, the rows the live filter removed', async () => {
     await goBeat(5);
     const harbor = phrase('the late loans at Harbor');
     const held = (await harborRows()).length;
     expect(harbor.getAttribute('aria-description')).toMatch(new RegExp(`lit on 3 of 3 views; on "Days each loan was kept" and "Every loan, by the day it went out" \\d+ of ${String(held)} rows are filtered out`));
     expect(harbor.getAttribute('title')).toBe(harbor.getAttribute('aria-description')); // the tooltip says it to a sighted reader too
-    const seek = phrase('It is not volume');
-    expect(seek.hasAttribute('data-vzf-seek')).toBe(true);
-    point(seek, 'pointerover');
+  });
+
+  it('a commit phrase lights the rows its step selected; a bookmark phrase whose moment selected nothing lights nothing and says so', async () => {
+    await goBeat(5);
+    const ladders = [...page.document.querySelectorAll<HTMLElement>('.scrolly-flow .vzf-story-phrase[data-ref-commit]')].find((p) => /^the \d+ late ladders$/.test(p.textContent!))!;
+    expect(ladders.hasAttribute('data-vzf-seek')).toBe(true);
+    const step = await session.rowsAt(ladders.getAttribute('data-ref-commit')!);
+    if (!step.ok) throw new Error(step.rejected);
+    expect(step.rowIds.length).toBe(Number(/\d+/.exec(ladders.textContent!)![0])); // the step's rows are the ones its words count
+    point(ladders, 'pointerover');
+    await until('the step’s rows to light', () => (hovered('circle.vzf-dot').length > 0 ? true : undefined));
+    expect(hovered('circle.vzf-dot')).toHaveLength(step.rowIds.length);
+    point(ladders, 'pointerout');
+    await until('the rows to go dark', () => (hovered('circle.vzf-dot').length === 0 ? true : undefined));
+    const bookmark = phrase('It is not volume');
+    expect(bookmark.hasAttribute('data-vzf-seek')).toBe(true);
+    const moment = await session.rowsAt(session.bookmarks().find((b) => b.name === BEATS[1])!.commitId);
+    expect(moment).toMatchObject({ ok: false, reason: 'no-selection' });
+    expect(bookmark.getAttribute('aria-description')).toMatch(/pointing lights nothing: no selection was in force at this step$/);
+    point(bookmark, 'pointerover');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(hovered('circle.vzf-dot')).toEqual([]);
-    point(seek, 'pointerout');
+    point(bookmark, 'pointerout');
   });
 
   it('explore from here forks a path of the reader’s own, and the story keeps its six beats', async () => {

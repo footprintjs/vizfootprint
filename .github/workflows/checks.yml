@@ -128,6 +128,12 @@ jobs:
       # workspace importing Storydeck, and keeps its independent 100% gate.
       - name: Run the studio tests with their own 100% coverage thresholds
         run: npm run test:studio
+      # The four archives a release attaches, then a scratch host with an old core at its root
+      # installs them offline: the studio and bridge must load this release's core and UI.
+      - name: Pack the release and prove a host with an old core installs it whole
+        run: |
+          npm run pack:release
+          npm run check:release-install
       - name: Prove the last-row browser property rejects an unreachable-row mutant
         if: matrix.node == 22
         run: node scripts/check-sheet-mutant.mjs

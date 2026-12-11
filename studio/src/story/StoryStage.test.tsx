@@ -476,7 +476,7 @@ describe('StoryStage — a story with no beats', () => {
     await settle();
     expect(container.querySelector('.scrolly')).toBeNull();
     expect(container.querySelector('.vzf-story-stage.mine')).not.toBeNull();
-    expect(screen.getByRole('status').textContent).toContain('No bookmarks named on this lineage yet');
+    expect(screen.getByRole('status').textContent).toContain('No bookmarks or notes on this lineage yet');
   });
 
   it('lets the host say it in its own words', async () => {

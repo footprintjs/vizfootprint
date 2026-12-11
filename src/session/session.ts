@@ -51,7 +51,9 @@ import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './ordere
 import { rowIdOf } from './rowIdentity.js';
 import { handedRowsRefusal, keyRefusal, placementDisagreement, planPlacement, rewrittenPlacement, sameRows } from './rowPlacement.js';
 import type { Placing, RewrittenPlacement } from './rowPlacement.js';
-import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { readSavedRows, type RowsReads, type RowsStanding, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { narrowerExtent, rowsAt as positionRowsAt } from './positionRows.js';
+import { readMomentRows, type MomentRowsResult } from './momentRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -618,6 +620,17 @@ export interface InteractionSession {
    * answered with fewer rows (`./savedRows.ts`).
    */
   savedRows(savedId: string): Promise<SavedRowsResult>;
+  /**
+   * THE ROWS A MOMENT SELECTED, for a pointer — a READ (nothing lands): the rows
+   * the selections in force at one commit picked, as the rows stood at THAT
+   * commit (its extent; a version moved since is refused `data-replaced`,
+   * `version-unknown` or `version-incomparable`, never answered with today's
+   * rows), by the same read `savedRows` answers with (its refusals, limit,
+   * per-view counts, relations). A commit the session does not hold is refused
+   * `not-held`; a moment with no selection in force picks no rows and is refused
+   * `no-selection`, never answered with every row (`./momentRows.ts`).
+   */
+  rowsAt(commitId: string): Promise<MomentRowsResult>;
 
   /**
    * BOOKMARKS — names on moments, beside the log. `bookmarks()` lists the
@@ -3490,7 +3503,7 @@ class InteractionSessionImpl implements InteractionSession {
    * `viewQuery` asks it with none; `savedRows` with a saved picture's own
    * conditions. Both use this same window reader.
    */
-  private async windowOf(query: ViewQuery, also: readonly PredicateClause[]): Promise<ViewQueryResult> {
+  private async windowOf(query: ViewQuery, also: readonly PredicateClause[], stood?: RowsStanding): Promise<ViewQueryResult> {
     const reach = await this.viewClauses(query);
     if (!reach.ok) return reach;
     const { table, provider, version, sorted, clauses, key } = reach;
@@ -3503,7 +3516,11 @@ class InteractionSessionImpl implements InteractionSession {
     }
     if (key !== undefined && !columns.includes(key)) columns = [...columns, key]; // identity rides every window
     const cursor = this._cursor;
+    // a moment's read (`stood`): the rows picked for nobody are the rows its commit stood on; a view's window counts what
+    // it draws of them now — the rows both then and at the cursor (an extent is a prefix, so the narrower one is both)
+    const extent = stood === undefined ? undefined : query.viewId === null ? stood.extent : narrowerExtent(stood.extent, this.extentHere(table));
     const res = await this.ask(table, provider, filters, {
+      ...(stood !== undefined ? { extent } : {}),
       mode: 'rows',
       columns,
       indices: true,
@@ -3535,7 +3552,9 @@ class InteractionSessionImpl implements InteractionSession {
     /* v8 ignore next -- `indices: true` always sets `indices` on the memory engine, the only engine that answers today */
     const indices = res.indices ?? [];
     const rowIds = rows.map((row, i) => rowIdOf(key, version, row, indices[i]));
-    const unread = this.position.unreadBy(table, clauses); // behind the head over replaced data these are today's rows: said, never hidden
+    // behind the head over replaced data these are today's rows: said, never hidden — about the CURSOR, so a moment's
+    // read (judged at its own commit before it was asked) never carries it
+    const unread = stood !== undefined ? [] : this.position.unreadBy(table, clauses);
     /* v8 ignore next -- an offset is always sent, so `start` is always answered */
     return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...(unread.length > 0 ? { notJudged: unread } : {}) };
   }
@@ -3769,18 +3788,32 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async savedRows(savedId: string): Promise<SavedRowsResult> {
+    return readSavedRows(savedId, { ...this.rowsReads(), saved: (id) => this.runtime.saved.list.find((c) => c.id === id) });
+  }
+
+  async rowsAt(commitId: string): Promise<MomentRowsResult> {
+    return readMomentRows(commitId, {
+      ...this.rowsReads(),
+      selectionsAt: (id) => (this.recordAt(id) === undefined ? undefined : this.selectionsAtTip(id)),
+      // the one rule for reading a position again (`./positionRows.ts`), asked at the CITED commit, never the cursor's;
+      // a table no source answers has no version to compare, so it reads as it stands (`PositionJudgement · rowsHere`)
+      standingAt: (id, table) => (this.runtime.sources[table] === undefined ? {} : positionRowsAt(this.recordAt(id)!, table, this.position.tableDataOf(table))),
+    });
+  }
+
+  /** What the one rows read asks of this session (`./savedRows.ts` · `RowsReads`), at the cursor. */
+  private rowsReads(): RowsReads {
     const table = this.defaultTable;
-    return readSavedRows(savedId, {
+    return {
       table,
-      saved: (id) => this.runtime.saved.list.find((c) => c.id === id),
       holdsView: (viewId) => this.holdsView(viewId),
       tableFor: (viewId) => this.tableFor(viewId),
       columns: () => this.effectiveColumnsOf(table),
       tablesHere: () => this.tablesAt(),
       relations: () => this.relationsAt(),
       places: () => this.rowPlaces(),
-      window: (query, also) => this.windowOf(query, also),
-    });
+      window: (query, also, stood) => this.windowOf(query, also, stood),
+    };
   }
 
   /**

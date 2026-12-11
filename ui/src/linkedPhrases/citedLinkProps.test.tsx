@@ -51,6 +51,15 @@ describe('citedLink', () => {
     expect(citedLink({ kind: 'seek', ref: { bookmark: 'b1' }, className: 'x' })['aria-current']).toBeUndefined();
   });
 
+  it('seek, linked to the rows of its moment: the press stays the seek; the linked look rides on it, and its words follow the place\'s own', () => {
+    const onPress = (): void => {};
+    const props = citedLink({ kind: 'seek', ref: { commit: 's2' }, className: 'x', onPress, linked: pinned(false) });
+    expect(props).toMatchObject({ type: 'button', 'data-vzf-link': 'seek', 'data-vzf-seek': '', 'data-ref-commit': 's2', onClick: onPress, 'data-hovered': 'some', 'aria-description': '2 of 4 rows of this phrase are pointed at' });
+    expect(props['aria-pressed']).toBeUndefined(); // a seek is never a toggle
+    expect(citedLink({ kind: 'seek', ref: { commit: 's2' }, className: 'x', description: 'go there', onPress, linked: pinned(false) })['aria-description']).toBe('go there; 2 of 4 rows of this phrase are pointed at');
+    expect(citedLink({ kind: 'seek', ref: { commit: 's2' }, className: 'x', description: 'go there', onPress })['aria-description']).toBe('go there');
+  });
+
   it('apply: a button that acts, never marked seek-only; the linked look and words ride on it', () => {
     const props = citedLink({ kind: 'apply', ref: { saved: 'p1' }, className: 'x', linked: pinned(false) });
     expect(props).toMatchObject({ type: 'button', 'data-vzf-link': 'apply', 'data-ref-saved': 'p1', 'data-hovered': 'some', 'aria-description': '2 of 4 rows of this phrase are pointed at' });

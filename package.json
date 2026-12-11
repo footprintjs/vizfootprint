@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint",
-  "version": "5.5.0",
+  "version": "5.6.0",
   "private": true,
   "description": "Experimental Beta: Causal/agent provenance layer for coordinated interactive visualization — cause-tagged clauses on a selection port (built-in, or Mosaic behind an optional adapter), append-only branching provenance, declared analyses with online FDR. Part of the footprintjs family.",
   "type": "module",
@@ -113,6 +113,8 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p test/loop-table/tsconfig.json",
     "check:profile-package": "node --test scripts/routing-package/*.node-test.mjs && node scripts/check-profile-package.mjs",
+    "pack:release": "node scripts/release/pack.mjs",
+    "check:release-install": "node scripts/release/installProof.mjs",
     "typecheck:demo": "tsc -p demo/tsconfig.json --noEmit",
     "typecheck:demo-agent": "tsc -p demo-agent/tsconfig.json --noEmit",
     "typecheck:examples": "tsc -p examples/figure-adapters/tsconfig.json && tsc -p examples/story/tsconfig.json",
@@ -137,6 +139,7 @@
     "bench:replay": "node bench/replay/run.mjs",
     "bench:name": "node bench/name/run.mjs",
     "bench:layers": "vitest run --config bench/layers/vitest.config.ts",
+    "bench:step-rows": "vitest run --config bench/step-rows/vitest.config.ts",
     "bench:draw": "node bench/draw/run.mjs"
   },
   "devDependencies": {

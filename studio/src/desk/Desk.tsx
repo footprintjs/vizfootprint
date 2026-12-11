@@ -237,7 +237,7 @@ function DeskBody(props: DeskProps): ReactNode {
     { id: 'commits', title: 'Commit log', icon: '🧾', badge: state.commits.length, content: <CommitLog commits={state.commits} onSeek={view.seek} /> },
     { id: 'branches', title: 'Paths', icon: '⎇', badge: state.paths.list.length, content: <PathsPanel state={state} view={view} readOnly={readOnly} /> },
     ...(props.data === undefined ? [] : [{ id: 'data', title: 'Data', icon: '▦', badge: state.tables?.length ?? 0, content: <DataPanel data={props.data} state={state} view={view} readOnly={readOnly} /> }]),
-    ...(story === undefined ? [] : [{ id: 'story', title: 'Story', icon: '📖', badge: post.meta.bookmarkCount, content: <StoryPanel post={post} session={view} cells={cells} story={story} /> }]),
+    ...(story === undefined ? [] : [{ id: 'story', title: 'Story', icon: '📖', badge: post.sections.length, content: <StoryPanel post={post} session={view} cells={cells} story={story} /> }]),
   ];
 
   const asideTabs = [
@@ -387,7 +387,7 @@ function DeskBody(props: DeskProps): ReactNode {
       // notes join AFTER the charts — the same place a saved arrangement puts
       // anything it has not seen (`orderCharts` puts unknown ids last), so a new
       // note lands in one place either way
-      charts={[...chartCells, ...notes.cells]}
+      charts={[...chartCells, ...(props.notes === undefined ? notes.cells : props.notes(desk, notes.cells))]}
       reports={props.reports === undefined ? ownReports : props.reports(desk, ownReports)}
     />
   );

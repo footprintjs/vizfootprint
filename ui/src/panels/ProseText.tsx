@@ -55,8 +55,9 @@ export interface ProseTextProps {
   readonly onPoint?: (ref: ProseRefView | null) => void;
   /**
    * Link the phrases to the charts, both ways (`../linkedPhrases`): a phrase citing a saved selection lights its rows on
-   * the dashboard's hover while pointed at or focused, and is marked when the hover holds any of its rows. Absent = no
-   * phrase is linked, and the markup is the one it always had.
+   * the dashboard's hover while pointed at or focused, and a phrase citing a commit or bookmark lights the rows the
+   * selection in force at that moment picks (its press still seeks); each is marked when the hover holds any of its
+   * rows. Absent = no phrase is linked, and the markup is the one it always had.
    */
   readonly linking?: PhraseLinking;
   /** The commit the cursor stands at, for a host that keeps words on screen while it moves: a commit phrase citing it is marked "here". */
@@ -177,7 +178,7 @@ export function ProseText({ text, refs = [], describeCommit, onSeek, onBookmark,
         piece.ref === undefined ? (
           <span key={i}>{marked(piece.from, piece.to)}</span>
         ) : (
-          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={seek} onBookmark={bookmark} onSaved={saved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined} linked={linked.has(piece.index) ? linkedPhrase(String(piece.index), piece.ref.saved) : undefined}>
+          <PhraseLink key={i} cited={piece.ref} words={map === null ? piece.text : cut(text, map, piece.from, piece.to).map((mark) => mark.text).join('')} cursor={cursor} describeCommit={describeCommit} onSeek={seek} onBookmark={bookmark} onSaved={saved} pointing={linked.has(piece.index) ? handlersFor(piece.index) : undefined} linked={linked.has(piece.index) ? linkedPhrase(String(piece.index), piece.ref) : undefined}>
             {marked(piece.from, piece.to)}
           </PhraseLink>
         ),
