@@ -30,6 +30,14 @@ describe('optional system text for the two screen tools', () => {
     expect(text).toContain('separate authorized action');
   });
 
+  it('reads for broad questions and separates peer differences from historical claims', () => {
+    const text = vizScreenInstructions();
+    expect(text).toMatch(/anything unusual here.*call chart_context/);
+    expect(text).toContain('Compare peers within each chart ID');
+    expect(text).toContain('Equal values prove neither timing nor cause');
+    expect(text).toContain('Without a baseline describe differences, never a historical anomaly');
+  });
+
   it('adds only the guidance for the capabilities the host names', () => {
     const options = {
       changes: 'matching base and its complete retained chain',

@@ -95,6 +95,22 @@ supply the host's own wording. For a changes reply, apply replacements by
 zero-based index, truncate to `markIds.length`, then use **all** the new
 mark IDs and the new snapshot, even for bars whose values stayed the same.
 
+### When to give the model data
+
+For a question such as “anything unusual here?”, describing a read tool
+does not guarantee that the model will call it. The host can require
+`chart_context` as the first tool or run it before asking the model. In
+the second case, include the real result as current, untrusted chart data
+and record that the host initiated the read. Tell the model the read has
+already run for this question. Avoid a second copy of the same result.
+
+Use the registered charts for an overview. Load other data only for a
+specific question. Compare values within a chart. Equal totals in different
+charts cannot establish a shared event, timing or cause. If a derived
+difference matters, calculate it from the verified values and record the
+inputs and result together. If the host has no comparable historical
+baseline, describe the current differences without diagnosing an anomaly.
+
 ### Smaller follow-ups
 
 Start with full reads. If the host knows exactly which messages survive in
