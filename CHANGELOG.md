@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A host can opt individual `VizBar` charts into [two screen tools](ui/src/pointer/README.md#let-a-teammate-read-a-bar-chart-and-point-at-it) with `createVizScreenTools` from `vizfootprint-ui/pointer`. `chart_context` reads up to 24 ungrouped bars. `point_at_mark` briefly highlights one of them without changing the selection or history. It refuses a stale or covered target. Existing tool menus stay the same.
+- The same entry offers optional `vizScreenInstructions` for model guidance and `createVizScreenContext` for smaller follow-up reads. Hosts can send changes when the complete prior chart context is still in the model input. Each read issues fresh pointing IDs.
 
 ## 6.0.0 — 2026-12-10
 

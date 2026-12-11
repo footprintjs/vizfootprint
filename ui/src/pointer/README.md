@@ -43,8 +43,9 @@ Keep the port outside the render function. Import the UI stylesheet once.
 ```tsx
 import 'vizfootprint-ui/styles.css';
 import { VizBar } from 'vizfootprint-ui';
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { createVizScreenTools, vizScreenInstructions } from 'vizfootprint-ui/pointer';
 
+const systemInstructions = vizScreenInstructions();
 const screen = createVizScreenTools({
   charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
   revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
@@ -67,6 +68,69 @@ browser, viewer and conversation binding on the host. For a read, send
 `{ snapshot, mark }` from that same read. Only `ok: true` with
 `display: 'shown'` means the pointer showed the mark. The ring is temporary.
 Neither call selects, filters, scrolls or adds a history entry.
+
+Optionally append `systemInstructions` to the model's system message when
+registering both tools. This fixed text works without a browser. It contains
+no chart or conversation data and changes no tool permissions. The host
+supplies the authorized conversation on each turn. For “show me that one”,
+use the conversation to identify the subject, then find it again in a fresh
+read. Ask which bar if several match. For “keep only that one”, a host
+offering only these two tools should explain it cannot filter. A separate
+session port can offer changes with its own approval flow. A temporary ring
+also leaves the viewer's hover alone.
+
+The optional flags on `vizScreenInstructions` add guidance only. Set a flag
+to `true` when the host provides that capability. No flag registers a tool.
+
+| Flag | Host support |
+|---|---|
+| `hover` | A session port with `gestures: ['hover']` and the default `viz.hover` name. The host provides the on-screen response. |
+| `proposeSelection` | A separate action that requires the viewer's confirmation before changing a selection or filter. |
+| `notes` | A session port with `notes: true` and the default `viz.note` name. Cite verified session references. |
+| `story` | A host story builder that can confirm a save separately from a note. |
+| `changes` | A host that serves `createVizScreenContext` results through the same `chart_context({})` call. Only pass `retained` when the model's next prompt contains the entire chain through that snapshot. Otherwise omit it for a full picture. |
+
+For custom or API-safe names, leave the corresponding named flags off and
+supply the host's own wording. For a changes reply, apply replacements by
+zero-based index, truncate to `markIds.length`, then use **all** the new
+mark IDs and the new snapshot, even for bars whose values stayed the same.
+
+### Smaller follow-ups
+
+Start with full reads. If the host knows exactly which messages survive in
+the next model prompt, keep one context per viewer and conversation. Use
+the same two schemas and validate arguments against them before routing.
+For example, the host can supply these executors for the port above.
+
+```ts
+import { createVizScreenContext } from 'vizfootprint-ui/pointer';
+
+const context = createVizScreenContext(screen);
+const instructions = vizScreenInstructions({ changes: true });
+
+function forTurn(scope: string, retained?: string) {
+  return {
+    chart_context: () => context.read({ scope, ...(retained && { retained }) }),
+    point_at_mark: ({ snapshot, mark }: { snapshot: string; mark: string }) =>
+      context.point(snapshot, mark),
+  };
+}
+```
+
+Only the host calls `forTurn`. Change the private `scope` when the
+conversation, viewer, dataset or permission changes. Keep the chart's
+`revision` current on every interaction. Provide `retained` from the
+**actual next prompt**, never from tool arguments or a saved chat ID.
+After summarization, a failed delivery or any doubt, call `context.reset()`
+and omit `retained`. On teardown also call `screen.dispose()`.
+
+The helper reads the mounted charts every time. It sends a full answer when
+chart metadata changes or a delta would save fewer than 64 UTF-8 bytes.
+This byte threshold is a heuristic. Measure the complete prompt with the
+target tokenizer, including instructions and retained turns. A short
+conversation or a single bar can be cheaper with plain full reads.
+
+### Bounds and lifetime
 
 - **What leaves the tab.** Register only titles, units, labels and values the
   viewer may share. Each chart has a short ID, title, unit and count of

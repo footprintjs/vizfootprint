@@ -41,7 +41,7 @@ function menu(): VizTool[] {
 
 const fail = (reason: string) => ({ ok: false as const, reason });
 const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-const MAX_BYTES = 4096;
+export const MAX_BYTES = 4096;
 interface Binding {
   readonly viewId: string;
   readonly field: string;
