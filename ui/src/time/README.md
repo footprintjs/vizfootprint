@@ -69,7 +69,7 @@ const model = timeTravelModel({ commits, cursor, head, bookmarks, pathCount, pat
 
 ## The rail
 
-The rail is one WAI-ARIA slider. With a step in view its range is 1 through the number of steps, and its current value is the displayed step. When steps exist but the cursor is absent or missing from the recording, its minimum and current value are both 0. The text says “No step in view”, and the rail draws no playhead. Home or End still requests a real step. An empty rail has no slider. The accessible value names the writer and any bookmark. The description explains the keyboard controls.
+The rail is one WAI-ARIA slider. With a step in view its range is 1 through the number of steps, and its current value is the displayed step. When steps exist but the cursor is absent or missing from the recording, its minimum and current value are both 0. The text says “No step in view”, and the rail draws no playhead. Home or End still requests a real step. An empty rail has no slider. The accessible value names the writer and any bookmark. The description explains the keyboard controls. When no step is in view it also says so, including whether the cursor is missing from the recording.
 
 - **Ticks.** One per step, placed by `railPlace(index, count)`. A person's step is a short grey tick. An agent's step is a taller tick in the accent colour. The system's step is a short darker tick. A step whose writer is not recorded is a hollow dotted tick. Hover a tick for its place, its writer, its commit and its intent.
 - **Flags.** A bookmark is a small amber flag above the step it names. The step is `bookmarkTarget`'s answer, the same one the slideshow seeks. Hover a flag for its names.

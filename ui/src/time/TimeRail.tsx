@@ -90,11 +90,13 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
   };
 
   const scope = railScope(coverage);
+  const valueText = stepValueText(explore);
   const head = bars.findIndex((b) => b.head);
   const past = current !== null && head > current;
   return (
     <>
       <span id={hint} className="vzf-sr-only">
+        {current === null && `${valueText}. `}
         {scope === null ? RAIL_KEYS_HINT : `${scope}. ${RAIL_KEYS_HINT}`}
       </span>
       <div
@@ -108,7 +110,7 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
         aria-valuemin={explore.at === null ? 0 : 1}
         aria-valuemax={count}
         aria-valuenow={explore.at ?? 0}
-        aria-valuetext={stepValueText(explore)}
+        aria-valuetext={valueText}
         aria-describedby={hint}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}

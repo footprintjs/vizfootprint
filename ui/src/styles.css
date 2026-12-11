@@ -2014,9 +2014,15 @@
     flex-basis: 100%;
   }
   :where(.vzf) .vzf-timebar-now {
+    max-width: 100%;
     padding-left: 0;
     border-left: none;
     flex-wrap: wrap;
+  }
+  :where(.vzf) .vzf-timebar-scope {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

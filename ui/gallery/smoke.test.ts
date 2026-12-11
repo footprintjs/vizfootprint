@@ -997,10 +997,22 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.emulateMedia({ colorScheme: 'light' });
   }, 30_000);
 
-  it('mobile viewport: a scroll-snap chart carousel with dots — still zero page scroll', async () => {
+  it('mobile viewport: a scroll-snap chart carousel with dots — still zero page scroll', async ({ onTestFinished }) => {
+    onTestFinished(() => page.setViewportSize({ width: 1180, height: 640 }));
     await page.setViewportSize({ width: 390, height: 740 });
     await page.waitForTimeout(250); // let the media query + ResizeObserver settle
     await expectNoPageOrShellScroll(page);
+    // This host has no overflow menu. Wider lettering must wrap the inline path and Present controls.
+    const spacing = await page.addStyleTag({ content: '.vzf-timebar-now { letter-spacing: 1.5px; }' });
+    try {
+      await expectNoPageOrShellScroll(page);
+      const inline = page.locator('[data-vzf="time-now"]');
+      const bar = (await page.locator('[data-vzf="time-travel-bar"]').boundingBox())!;
+      const present = (await inline.getByRole('button', { name: 'Present', exact: true }).boundingBox())!;
+      expect(present.x + present.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+    } finally {
+      await spacing.evaluate(el => el.remove());
+    }
     const strip = await page.evaluate(() => {
       const el = document.querySelector('[data-vzf="cockpit-charts"]') as HTMLElement;
       const cell = el.querySelector('.vzf-cockpit-cell') as HTMLElement;
@@ -1038,7 +1050,6 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.waitForSelector('[data-vzf="cockpit-dots"] .vzf-cockpit-dot.vzf-active:nth-child(2)');
     await page.waitForTimeout(150); // let the smooth scroll fully settle before shooting
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-mobile.png'), fullPage: false });
-    await page.setViewportSize({ width: 1180, height: 640 });
   }, 30_000);
 
   it('the vega-lite BRIDGE cell brushes rating, lands a REAL commit, and crossfilters both ways', async () => {

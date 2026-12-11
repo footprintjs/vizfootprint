@@ -54,15 +54,22 @@ it.each([null, 'gone'])('exposes the no-step value to Chromium when the cursor i
   const page = await browser.newPage();
   try {
     await page.setContent('<main></main>');
+    await page.addStyleTag({path: fileURLToPath(new URL('../../src/styles.css', import.meta.url))});
     await page.addScriptTag({content: script});
     await page.evaluate(c => railFixture.mount('light', c), cursor);
     const slider = page.getByRole('slider', {name: 'Step in view'});
-    await slider.focus();
+    await slider.waitFor();
+    for (let i = 0; i < 6 && !await slider.evaluate(el => el === document.activeElement); i++) {
+      await page.keyboard.press('Tab');
+    }
+    expect(await slider.evaluate(el => el === document.activeElement)).toBe(true);
     const cdp = await page.context().newCDPSession(page);
     const {nodes} = await cdp.send('Accessibility.getFullAXTree');
     const accessible = nodes.find(node => node.role?.value === 'slider')!;
     expect(accessible.value?.value).toBe(0);
-    expect(accessible.properties?.find(p => p.name === 'valuetext')?.value.value).toMatch(/^No step in view/);
+    const noStep = cursor === null ? 'No step in view' : 'No step in view: the cursor is not among the recorded steps';
+    expect(await slider.getAttribute('aria-valuetext')).toBe(noStep);
+    expect(accessible.description?.value).toContain(noStep + '.');
     expect(await page.locator('[data-vzf="rail-playhead"]').count()).toBe(0);
     await page.keyboard.press('End');
     expect(await slider.getAttribute('aria-valuenow')).toBe('0');
@@ -70,6 +77,8 @@ it.each([null, 'gone'])('exposes the no-step value to Chromium when the cursor i
     await page.keyboard.press('Home');
     expect(await slider.getAttribute('aria-valuenow')).toBe('1');
     expect(await slider.getAttribute('aria-valuetext')).toMatch(/^Step 1 of 4/);
+    const confirmed = (await cdp.send('Accessibility.getFullAXTree')).nodes.find(node => node.role?.value === 'slider')!;
+    expect(confirmed.description?.value).not.toContain('No step in view');
     expect(await page.locator('[data-vzf="rail-playhead"]').count()).toBe(1);
   } finally { await page.close(); }
 });
