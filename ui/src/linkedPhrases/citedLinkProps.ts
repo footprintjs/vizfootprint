@@ -10,7 +10,8 @@
  *  - `seek`: it cites a commit or a bookmark — a moment. A `<button>` whose
  *    press moves the dashboard there; it carries `data-vzf-seek` (it only
  *    navigates, so a surface that pauses acting leaves it working). Pointing
- *    lights nothing: a moment is not a set of rows.
+ *    lights the rows the selection in force at that moment picks, when the
+ *    words are linked; a moment with none lights nothing and says so.
  *  - `apply`: it cites a saved selection where a press may act (a note). A
  *    `<button>` whose press applies the selection; pointing lights its rows
  *    when the words are linked.
@@ -53,7 +54,7 @@ export interface CitedLinkParts {
   readonly className: string;
   /** The tooltip: what the citation reaches, or why it reaches nothing. */
   readonly title?: string;
-  /** Read after the name (`aria-description`): what the charts draw of it, for a linked phrase. */
+  /** Read after the name (`aria-description`). On a `seek` the linked phrase's own words follow it; on an `apply` it replaces them. */
   readonly description?: string;
   /** The name, where the visible text is not the phrase (`aria-label`). */
   readonly label?: string;
@@ -132,6 +133,13 @@ export function citedLink(parts: CitedLinkParts): CitedLinkProps {
     onClick: parts.onPress,
     ...bothHandlers(parts.pointing, linked?.handlers),
     'data-hovered': linked?.['data-hovered'],
-    'aria-description': parts.description ?? linked?.['aria-description'],
+    // a seek: the place's own words, then what the charts draw of its moment's rows (a step in a story carries both);
+    // an apply: the place's words when it gives them, else the linked words, as before
+    'aria-description': kind === 'seek' ? joined(parts.description, linked?.['aria-description']) : (parts.description ?? linked?.['aria-description']),
   };
+}
+
+/** Two descriptions in one, `; ` between them; `undefined` when neither is given. */
+function joined(a: string | undefined, b: string | undefined): string | undefined {
+  return a === undefined ? b : b === undefined ? a : `${a}; ${b}`;
 }

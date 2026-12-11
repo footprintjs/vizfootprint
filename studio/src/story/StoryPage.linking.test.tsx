@@ -10,7 +10,10 @@
  * |---|---|---|
  * | the lens | `view`, `session`, `path` | also `hover` (the page's one) and `savedRows` (the session's read) |
  * | pointing at the strip's `casual` citation | a name only | a button; the figure's hover = the rows `casual` holds, on its table (the session's own answer); leaving clears it |
+ * | pointing at the strip's commit citation | an anchor that lit nothing | still an anchor; the figure's hover = the rows the selection in force at that step picks (`rowsAt`, the session's own answer) |
  * | a session that does not read saved rows | — | no `savedRows` on the lens; the citation is a name only |
+ * | the lens's source | `savedRows` | also `rowsAt` and `bookmarks`, the session's own, when the session has them |
+ * | a session that reads saved rows but no step's rows | — | the source has neither; the commit's anchor lights nothing |
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -54,6 +57,9 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/** The commit the payload's `Formal` select landed, as the booted session holds it. */
+const commitOfFormal = (s: ReturnType<typeof fresh>): string => s.log.records.find((r) => r.viewId === 'bar' && r.value === 'Formal')!.id;
+
 let seen: StoryLens | undefined;
 function Figure({ lens }: { readonly lens: StoryLens }): JSX.Element {
   seen = lens;
@@ -82,9 +88,49 @@ describe('StoryPage hands one hover to its lenses and its strip', () => {
     fireEvent.pointerLeave(cite);
     expect(view.getByTestId('hovered').textContent).toBe('null');
     expect(await seen!.savedRows!.savedRows('p1')).toEqual(answer);
-    // the commit's citation stays an anchor: pointing at it lights nothing
-    fireEvent.pointerEnter(view.container.querySelector<HTMLElement>('.vzf-story-anchor')!);
+    // the commit's citation stays an anchor, and pointing at it lights the rows its step selected (`category = Formal`)
+    const step = await session!.rowsAt(commitOfFormal(session!));
+    if (!step.ok) throw new Error(step.rejected);
+    expect(step.rowIds.length).toBeGreaterThan(0);
+    const anchor = view.container.querySelector<HTMLElement>('.vzf-story-anchor')!;
+    expect(anchor.getAttribute('data-vzf-link')).toBe('seek');
+    fireEvent.pointerEnter(anchor);
+    expect(view.getByTestId('hovered').textContent).toBe(JSON.stringify({ table: step.table, ids: step.rowIds }));
+    fireEvent.pointerLeave(anchor);
     expect(view.getByTestId('hovered').textContent).toBe('null');
+  });
+
+  it('the lens\'s source hands the session\'s own `rowsAt` and `bookmarks`', async () => {
+    let session: ReturnType<typeof fresh> | undefined;
+    await page(() => (session = fresh()) as unknown as StoryPageSession);
+    const source = seen!.savedRows!;
+    expect(source.bookmarks!()).toEqual(session!.bookmarks());
+    expect(source.bookmarks!().length).toBe(1);
+    const commit = commitOfFormal(session!);
+    expect(await source.rowsAt!(commit)).toEqual(await session!.rowsAt(commit));
+  });
+
+  it('a session that reads saved rows but no step\'s rows: no `rowsAt` nor `bookmarks`, and the commit\'s anchor lights nothing', async () => {
+    const open = (): StoryPageSession => {
+      const s = fresh();
+      return new Proxy(s, {
+        get: (target, key) => {
+          if (key === 'rowsAt' || key === 'bookmarks') return undefined;
+          const value = Reflect.get(target, key) as unknown;
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      }) as unknown as StoryPageSession;
+    };
+    const view = await page(open);
+    expect(seen?.savedRows).toBeDefined();
+    expect(seen!.savedRows!.rowsAt).toBeUndefined();
+    expect(seen!.savedRows!.bookmarks).toBeUndefined();
+    const anchor = view.container.querySelector<HTMLElement>('.vzf-story-anchor')!;
+    expect(anchor.getAttribute('data-vzf-link')).toBe('seek');
+    const spy = vi.fn();
+    seen!.hover.subscribe(spy);
+    fireEvent.pointerEnter(anchor);
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('a session that does not read saved rows: no `savedRows` on the lens, and the citation is a name only', async () => {

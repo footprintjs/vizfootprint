@@ -52,7 +52,7 @@ flowchart LR
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
 | Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
-| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
+| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
 
@@ -239,7 +239,7 @@ Eleven kinds of analysis can be declared by name. [`src/def/README.md`](src/def/
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
-### Notes that cite the record, and a story from bookmarks
+### Notes that cite the record, and a story from bookmarks and notes
 
 Words on a dashboard are records too: each has an author and can cite the exact commit it rests on, so a reader can check a sentence against the record.
 
@@ -253,7 +253,7 @@ const writeNote = (id, commit) => session.dispatch({
   verb: 'describe', viewId: `note:${id}`, slot: 'caption', cause: person('write it down'),
   record: {
     text: words,
-    author: { kind: 'human', by: 'the analyst' },
+    author: { kind: 'human', by: 'Sam' },
     refs: [{ span: [5, 15], commit }],
   },
 });
@@ -263,17 +263,21 @@ const writeNote = (id, commit) => session.dispatch({
 (await writeNote('n2', 'no-such-step')).rejection.detail; // → '"note:n2".caption.refs[0] points at a commit the log does not hold: "no-such-step"'
 
 // A bookmark names a moment. A story tells the acts that led to each bookmark, and who made them.
+// A note is told beside the moment its refs cite: it cites the drag, so it is a beat of its own there.
 session.bookmark('Big orders in the South');
 await screen.refresh();
 const story = toStory(screen.getState());
-story.sections.map((section) => section.heading); // → ['Big orders in the South']
-const steps = story.bookmarks[0].steps;
-steps.length; // → 6
-steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
+story.sections.map((section) => section.heading); // → ['A note by Sam', 'Big orders in the South']
+const [noted, named] = story.bookmarks;
+noted.notes[0].words.caption; // → 'Both big orders in the South are coffee.'
+noted.notes[0].byline; // → 'by Sam'
+noted.steps.length; // → 1
+named.steps.length; // → 5
+named.steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
 screen.dispose();
 ```
 
-On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
+On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; a note with no title is headed by its author, such as "A note by Sam". In the studio's story a note's cited phrases are links like any other. `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
 
 Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](studio/src/story/README.md) (the story with live charts).
 
@@ -281,7 +285,7 @@ Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/s
 
 These are gaps between the idea above and the code today.
 
-- **The words a desk prints beside a chart are not linked to the charts.** A cited phrase in a note, in a reply added as a note, and in a story's words and strip is linked both ways. The dashboard's own words beside a chart in the studio's desk link by click only. A phrase that cites a commit or a bookmark lights nothing, because a moment is not a set of rows. On a session that a server holds, a saved selection's rows cannot be read yet, so pointing at its phrase lights nothing.
+- **The words a desk prints beside a chart are not linked to the charts.** A cited phrase in a note, in a reply added as a note, and in a story's words and strip is linked both ways. The dashboard's own words beside a chart in the studio's desk link by click only. A phrase that cites a commit or a bookmark lights the rows the selection in force at that step picked, as they stood at that step; a table replaced since then lights nothing and says so. On a session that a server holds, neither a saved selection's rows nor a step's can be read yet, so pointing at their phrases lights nothing.
 - **A line over dates cannot be zoomed by hand.** A view's window, the range of x and y it shows, is recorded (`navigate` with `window`) and drawn by `VizLine` and `VizScatter`, with a reset on the chart. A person zooms a scatter and a line over a run of numbers (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, keys), one recorded act per gesture. On a line over dates an agent or a host sets the window. No other chart has one. A `navigate` with no window is accepted and adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
 - **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](ui/src/contract/arrangement/README.md)
@@ -291,7 +295,7 @@ These are gaps between the idea above and the code today.
 - **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
 - **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
 - **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
-- **Not on npm.** The four packages in this repository are marked `private`. A GitHub release is a tag with notes and no package file.
+- **Not on npm.** The four packages in this repository are marked `private`, so none can be published to the registry by mistake. A release is a GitHub tag; from 5.6.0 on it carries the four package files and their checksums, and a host installs those files.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
 
@@ -299,7 +303,18 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 The library is in Beta. Its four packages are `vizfootprint` (the library), `vizfootprint-ui` (React components), `vizfootprint-studio` (a ready-made dashboard app built from them) and `vizfootprint-vega-lite` (draws a Vega-Lite chart inside a dashboard). None is on npm.
 
-You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on. To install today, build a package file from a checkout and install that file:
+The four packages share one version, the release's. The ui, studio and bridge each name the core of their own release as a peer (`"vizfootprint": "^<version>"`), and the studio and bridge name the ui the same way, the way `react-dom` names `react`. So npm 7 or later places them where they load that release's core and ui, even when an app's root already holds older ones. Where it cannot, the install fails instead of mixing releases: an app whose root holds an older core and adds only the new studio gets `ERESOLVE … peer vizfootprint@"^<version>" from vizfootprint-studio@<version>`; install the release's core (and ui) beside it. `--legacy-peer-deps` makes npm ignore peers and removes this protection.
+
+You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on.
+
+When the release you want carries its package files, download them with `SHA256SUMS`, check them and install them:
+
+```sh
+shasum -a 256 -c SHA256SUMS   # each line must say OK
+npm install ./vizfootprint-<version>.tgz ./vizfootprint-ui-<version>.tgz footprintjs@^14.0.0 react@^18 react-dom@^18
+```
+
+Otherwise build a package file from a checkout and install that file:
 
 ```sh
 git clone https://github.com/footprintjs/vizfootprint.git
@@ -325,6 +340,12 @@ npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^1
 ```
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each release. [PACKAGING.md](PACKAGING.md) explains the import names.
+
+### Making a release
+
+1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. In all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) it sets that version, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. Then it runs `npm install --package-lock-only`, which carries all of them into the lock; never edit the lock by hand. [`scripts/release/release.test.mjs`](scripts/release/release.test.mjs) fails until the manifests and the lock agree.
+2. After the merge, tag the merge commit and run `npm run pack:release` there. It builds the four packages and writes their package files, `SHA256SUMS` and `SHA512SUMS` into `release/`, and refuses if the four versions differ.
+3. Attach the six files in `release/` to the GitHub release. `npm run check:release-install` proves a host with an older core at its root installs them whole; the checks run it on every pull request. See [the release scripts](scripts/release/README.md).
 
 ## Reference
 

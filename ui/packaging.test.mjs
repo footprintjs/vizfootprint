@@ -5,19 +5,31 @@
  * Public entry points          | Root plus ten subpaths          | The same exports and built entry points
  * The frame scheduler          | Its own entry, used by nothing | Loaded by a big chart with import(): kept out of every ESM bundle, inlined in none
  * The pointer                  | Its own entry, used by nothing | Loaded by a host with import(): its built file holds it, the main entry's does not
+ * Release identity             | 0.0.0, no LICENSE in the archive | The core's version, and the LICENSE, in the ui, studio and bridge archives
+ *
+ * npm runs with its own cache in a temporary folder, so a host whose home cache it cannot write still packs.
  */
 import { execFileSync } from 'node:child_process';
 import esbuild from 'esbuild';
 import { lazyScheduler } from './lazyScheduler.mjs';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
+
+const cache = mkdtempSync(join(tmpdir(), 'vzf-pack-cache-'));
+afterAll(() => rmSync(cache, { recursive: true, force: true }));
+/** What `npm pack` would put in the archive of the package in `cwd`, without writing it. */
+const dryPack = (cwd) => {
+  const env = { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false' };
+  const [archive] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd, encoding: 'utf8', env }));
+  return archive;
+};
 
 it('packs the UI implementation and leaves test-only sources and declarations in the repository', () => {
   const cwd = fileURLToPath(new URL('.', import.meta.url));
-  const output = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd, encoding: 'utf8' });
-  const [archive] = JSON.parse(output);
+  const archive = dryPack(cwd);
   const paths = archive.files.map(file => file.path);
   const sources = readdirSync(join(cwd, 'src'), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile() && !/\.(?:test|fixture|coverage\.helpers)\./.test(entry.name))
@@ -64,4 +76,17 @@ it('builds the pointer into its own file, and the main entry\'s built file carri
   const main = await build('src/index.ts');
   for (const mark of MARKS) expect(main).not.toContain(mark);
   expect(main).not.toContain('pointer.js');
+});
+
+it('packs the ui, studio and bridge at the core\'s version, each with the LICENSE', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+  const license = readFileSync(join(root, 'LICENSE'), 'utf8');
+  for (const dir of ['ui', 'studio', 'bridges/vega-lite']) {
+    const archive = dryPack(join(root, dir));
+    expect(archive.version, dir).toBe(version);
+    expect(archive.filename, dir).toBe(`${archive.name}-${version}.tgz`);
+    expect(archive.files.map((file) => file.path), dir).toContain('LICENSE');
+    expect(readFileSync(join(root, dir, 'LICENSE'), 'utf8'), dir).toBe(license);
+  }
 });

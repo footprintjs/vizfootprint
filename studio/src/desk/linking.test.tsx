@@ -14,7 +14,7 @@
  * | `hoverPortOf` an address the state does not hold | — | lights nothing and says nothing: no table, no guess |
  * | `savedRows` given · pointer on the `poetry` phrase | nothing | the hover = the poetry rows: the poetry bar `all`, the others not; leaving clears it |
  * | `savedRows` given · the poetry bar pointed at | the phrase unmarked | the phrase `all`, "all 2 rows of this phrase are pointed at" |
- * | `savedRows` given · the commit phrase pointed at | a click seeks | lights nothing |
+ * | `savedRows` given · the commit phrase pointed at | a click seeks; lit nothing | a click still seeks; it lights the rows the selection in force at that step picks (`year = 1971`: b2 on the poetry bar, `some`; b3, the whole atlases bar) |
  * | no `savedRows` | — | the phrase links by click only: pointing lights nothing, the hover marks nothing |
  * | a host's own `hover` | — | the desk reads and sets that one |
  * | `DeskFigure` with a shared `hover` | — | its cells read the same hover |
@@ -76,7 +76,7 @@ describe('the desk holds one hover, and its notes link to its charts', () => {
     expect(barLooks()).toEqual(['-', '-', '-']);
   });
 
-  it('the poetry bar pointed at marks the phrase, in the look and in words; the commit phrase lights nothing', async () => {
+  it('the poetry bar pointed at marks the phrase, in the look and in words; the commit phrase lights the rows its step selected', async () => {
     const { session, view, bars } = await library();
     render(<Desk view={view} charts={cells(bars)} savedRows={session as SavedRowsSource} />);
     await waitFor(() => expect(phrase('poetry')).toBeTruthy());
@@ -85,6 +85,8 @@ describe('the desk holds one hover, and its notes link to its charts', () => {
     expect([phrase('poetry').getAttribute('data-hovered'), phrase('poetry').getAttribute('aria-description')]).toEqual(['all', 'all 2 rows of this phrase are pointed at']);
     fireEvent.pointerLeave(document.querySelector('.vzf-barrect')!);
     fireEvent.pointerEnter(phrase('step'));
+    expect(barLooks()).toEqual(['some', 'all', '-']);
+    fireEvent.pointerLeave(phrase('step'));
     expect(barLooks()).toEqual(['-', '-', '-']);
   });
 
