@@ -9,6 +9,8 @@ import { VizBar } from 'vizfootprint-ui';
   highlight={[{ category: 'East', count: 1 }]} />
 ```
 
+To let a teammate read and point at an ungrouped bar, pass `screen={tools.bar('requests')}` with the registered `viewId="requests"` and category field. The tool reads the rendered count and outline directly. The [two-tool example](../pointer/README.md#let-a-teammate-read-a-bar-chart-and-point-at-it) shows how to share the chart and retire its snapshot.
+
 The [chart index](index.ts) exports the bar, line, histogram, box plot, scatter, heatmap, map, network and table components, plus the frame and encoding picker. [Bar props](barProps.ts) describe the data and event callbacks. The [highlighted counts guide](share/README.md) explains how a missing count differs from zero, and the [table guide](VizTable/README.md) covers sort and layout decisions.
 
 The [line-end labels guide](lineEnds/README.md) describes how to label a series at its last drawn end.

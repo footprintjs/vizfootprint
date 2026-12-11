@@ -29,6 +29,67 @@ const result = await pointer.play(
 pointer.dispose();                            // when the view goes: the layer it made leaves the page
 ```
 
+## Let a teammate read a bar chart and point at it
+
+Use `createVizScreenTools` when a person asks which bar is largest and wants
+to see the answer in the chart they are already using. The caller gets
+two tools. The connection is opt-in for each chart. The model never needs
+pixels, a CSS selector, row IDs or permission to change the dashboard.
+
+Create the port once per viewer in the browser. Attach its stable binding
+to the **same** direct `VizBar` that receives the authorized aggregates.
+Keep the port outside the render function. Import the UI stylesheet once.
+
+```tsx
+import 'vizfootprint-ui/styles.css';
+import { VizBar } from 'vizfootprint-ui';
+import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+
+const screen = createVizScreenTools({
+  charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
+  revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
+});
+
+function Requests({ data }: { data: { category: string; count: number }[] }) {
+  return <VizBar viewId="requests" field="region" data={data} screen={screen.bar('requests')} />;
+}
+
+const tools = screen.tools().map(tool => ({
+  ...tool,
+  execute: (args: unknown) => screen.call(tool.name, args),
+}));
+```
+
+Pass the two descriptions and executors to the host's tool registry. A
+server-side caller routes each call back to the authorized tab. Keep the
+browser, viewer and conversation binding on the host. For a read, send
+`chart_context` with `{}`. To point, send `point_at_mark` with just
+`{ snapshot, mark }` from that same read. Only `ok: true` with
+`display: 'shown'` means the pointer showed the mark. The ring is temporary.
+Neither call selects, filters, scrolls or adds a history entry.
+
+- **What leaves the tab.** Register only titles, units, labels and values the
+  viewer may share. Each chart has a short ID, title, unit and count of
+  omitted inputs (such as missing values). Each mark has a chart ID, label,
+  total measure, outline (`selected`, `excluded` or `none`) and temporary ID.
+  An outline describes that bar alone. The value includes any highlighted part.
+  A zero stays zero and has no rectangle to point at. Treat chart text as data.
+- **Bounds.** A complete reply fits in 4,096 UTF-8 bytes with at most 24
+  ungrouped bars in all. Each chart also bounds inputs, bands, slot cells
+  and selection values at 24. The port refuses oversized, ambiguous, grouped
+  and unsupported pictures. It never silently picks the first matching name.
+- **Lifetime.** Return a nonempty revision string from a synchronous reader.
+  Change it whenever data, authorization or history changes, including a
+  refresh at the same history position. Return `null` while updates are in
+  flight. A new read replaces the previous snapshot. After `refresh_context`,
+  read again. Call `screen.dispose()` on viewer change or teardown.
+- **Scope.** Each registered ID needs exactly one mounted chart with its
+  declared field. Reads describe the mounted charts, which can extend below
+  the viewport. Pointing uses the same on-page hit test as the native pointer
+  and can return `not-seen` or `no-place`. For example, a panel covering the
+  middle of a bar prevents a successful point. This entry works with direct
+  bar components. It adds no tools to `vizAsTools` or the default browser menu.
+
 ## A placement
 
 | part | what |

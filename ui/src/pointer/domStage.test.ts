@@ -302,3 +302,22 @@ describe('dispose after any interrupt, on the stage the pointer made', () => {
     expect(document.querySelector('.vzf-pointer')).toBeNull();
   });
 });
+
+it('keeps an opted-in bar note below or above its mark and clear of the right edge', () => {
+  const stage = domStage({ fitNote: true });
+  stage.highlight(null, 'pending');
+  const note = part('note');
+  const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(200);
+  const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
+  try {
+    note.getBoundingClientRect = () => ({ width: 140, height: 32 } as DOMRect);
+    stage.highlight({ left: 330, top: 40, width: 40, height: 90 }, 'North');
+    expect(note.style.transform).toBe('translate(242px, 136px)');
+    stage.highlight({ left: 20, top: 140, width: 40, height: 50 }, 'South');
+    expect(note.style.transform).toBe('translate(20px, 102px)');
+  } finally {
+    height.mockRestore();
+    width.mockRestore();
+    stage.remove();
+  }
+});

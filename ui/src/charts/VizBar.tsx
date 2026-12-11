@@ -58,8 +58,9 @@ import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
+import { useBarScreen } from './barScreen.js';
 import type { BarDatum, VizBarProps } from './barProps.js';
-import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type PlotGeometry, type SvgBox } from './locate/index.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -307,7 +308,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
   // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
   // is the one bar whose datum names it.
-  usePlotLocator(props.locate, svgRef, () => {
+  const geometry = (): PlotGeometry => {
     const barBox = (left: number, width: number, count: number): SvgBox => rectBox(left, axisY - (count / max) * plot, width, (count / max) * plot);
     const plainBar = (i: number, d: BarDatum): SvgBox => barBox(bandStart(PAD.l, band, i) + band * 0.12, band * 0.76, d.count);
     const bandBox = (i: number): MarkAnswer => {
@@ -343,7 +344,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
         return i < 0 ? { missing: 'no-mark' } : bandBox(i);
       },
     };
-  });
+  };
+  usePlotLocator(props.locate, svgRef, geometry);
+  useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, max, geometry });
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;

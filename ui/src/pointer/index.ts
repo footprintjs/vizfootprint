@@ -40,3 +40,5 @@ export type {
   WaitResult,
   Where,
 } from './types.js';
+export { createVizScreenTools } from './screenTools.js';
+export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';

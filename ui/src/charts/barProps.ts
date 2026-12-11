@@ -8,7 +8,7 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { HoverPort, HoverRows } from './hover/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { BarScreen, LocatePort } from '../contract/locate.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface BarDatum extends HoverRows {
@@ -72,6 +72,8 @@ export interface VizBarProps {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a category, a count, a range, a box or a bar (by its category or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
+  /** Opt in to sharing the rendered category aggregates and their selection outlines with the host's screen tools. */
+  readonly screen?: BarScreen;
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them
