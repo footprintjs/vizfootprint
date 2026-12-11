@@ -76,10 +76,39 @@ describe('one landing for a row pick', () => {
     const land = vi.fn();
     const play = pointer.play(rows(['b', 'a', 'b', 'c', 'd', 'e']), land);
     await runFrames(frames);
-    expect(await play).toMatchObject({ landed: true, status: 'pressed', says: 'Showing 5 of 5 selected rows.' });
+    expect(await play).toMatchObject({ landed: true, status: 'pressed', says: 'Showing 0 of 5 selected rows. 5 not shown: "b", "a", "c", "d", "e". Pressed 5 of 5 rows individually.' });
     expect(land).toHaveBeenCalledTimes(1);
     expect(asks).toEqual(['b', 'a', 'c', 'd', 'e'].flatMap(id => ['first ' + id, 'again ' + id]));
     expect(stage.log.filter(s => s.startsWith('press '))).toHaveLength(5);
+  });
+  it('an animated custom stage presses both rows, then shows its actual closing picture', async () => {
+    const frames = handFrames();
+    const stage = recordingStage();
+    const announce = vi.fn();
+    const land = vi.fn();
+    const pointer = createPointer({ frames, stage, announce, reducedMotion: () => false, where: () => found });
+    const playing = pointer.play(rows(['a', 'b']), land, { landOn: ['pressed'] });
+    await runFrames(frames);
+    const result = await playing;
+    const says = 'Showing 0 of 2 selected rows. 2 not shown: "a", "b". Pressed 2 of 2 rows individually.';
+    expect(stage.log.filter(s => s.startsWith('press '))).toHaveLength(2);
+    expect(stage.drawn.highlight).toEqual({ box: null, text: says });
+    expect(result).toMatchObject({ landed: true, status: 'pressed', says });
+    expect(announce.mock.calls).toEqual([[says]]);
+    expect(land).toHaveBeenCalledTimes(1);
+  });
+  it('counts only completed presses when a custom stage cannot locate a row', async () => {
+    const frames = handFrames();
+    const stage = recordingStage();
+    const land = vi.fn();
+    const pointer = createPointer({ frames, stage, reducedMotion: () => false, where: ({ target }) =>
+      target.on === 'chart' && target.question.kind === 'mark' && target.question.mark.by === 'row' && target.question.mark.id === 'gone' ? missing : found });
+    const playing = pointer.play(rows(['here', 'gone']), land, { landOn: ['pressed'] });
+    await runFrames(frames);
+    expect(await playing).toMatchObject({ status: 'not-seen', landed: false,
+      says: 'Showing 0 of 2 selected rows. 2 not shown: "here", "gone". Pressed 1 of 2 rows individually.' });
+    expect(stage.log.filter(s => s.startsWith('press '))).toHaveLength(1);
+    expect(land).not.toHaveBeenCalled();
   });
   it('names an unshown row and respects the host landing policy', async () => {
     let asks = 0;

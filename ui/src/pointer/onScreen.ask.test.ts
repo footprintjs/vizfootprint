@@ -216,7 +216,7 @@ describe('a prepared row pick', () => {
   it('two visual presses have one approval and one landing', async () => {
     const r = rig({ glide: true });
     const result = await settled(r.frames, r.port.call('viz.dispatch', pick));
-    expect(result).toMatchObject({ ok: true, shown: { status: 'pressed', says: 'Showing 2 of 2 selected rows.' } });
+    expect(result).toMatchObject({ ok: true, shown: { status: 'pressed', says: 'Showing 0 of 2 selected rows. 2 not shown: "d2", "d4". Pressed 2 of 2 rows individually.' } });
     expect(r.log.filter(s => s.startsWith('press '))).toHaveLength(2);
     expect(r.log.filter(s => s.startsWith('land '))).toEqual(['land dispatch approved by user']);
     expect(r.asked).toHaveLength(1);

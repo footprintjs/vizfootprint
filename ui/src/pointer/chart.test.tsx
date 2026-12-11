@@ -199,7 +199,7 @@ describe('a table row, brought into the frame by the pointer\'s first ask only',
     const stage = recordingStage();
     const play = createPointer({ stage, frames, reducedMotion: () => false }).play({ ...placement(port, 'r0'), rowIds: ['r0','r12'] }, landed);
     await runFrames(frames);
-    expect(await play).toMatchObject({status:'pressed',says:'Showing 2 of 2 selected rows.'});
+    expect(await play).toMatchObject({status:'pressed',says:'Showing 0 of 2 selected rows. 2 not shown: "r0", "r12". Pressed 2 of 2 rows individually.'});
     expect(stage.log.filter(s => s.startsWith('press '))).toHaveLength(2);
     expect(frame.scrollTop).toBeGreaterThan(0);
     expect(landed).toHaveBeenCalledTimes(1);
