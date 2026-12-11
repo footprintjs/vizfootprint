@@ -46,6 +46,21 @@ describe('a control is offered by its view', () => {
     expect(act({ verb: 'reencode', channel: nul, field: 'value' }, { ...host, fieldControls: [nul] })).toMatchObject({ reason: 'no-place-known' });
     expect(act({ verb: 'select', field: 'id', values: ['x', null] })).toMatchObject({ placed: false });
   });
+  it.each([
+    ['no sort list', null],
+    ['a list that is not one', { length: 1, 0: { field: 'date', dir: 'asc' } }],
+    ['a null key', [null]],
+    ['a key that is not an object', ['date']],
+    ['a key with no field', [{ dir: 'asc' }]],
+    ['a key with no direction', [{ field: 'date' }]],
+    ['an unknown direction', [{ field: 'date', dir: 'sideways' }]],
+    ['an inherited direction', [{ field: 'date', dir: 'toString' }]],
+  ])('an unprepared sort has no place, never a throw: %s', (_, sort) => {
+    expect(act({ verb: 'navigate', sort })).toMatchObject({ placed: false, reason: 'no-place-known' });
+  });
+  it('a known direction is said as itself', () => {
+    expect(act({ verb: 'navigate', sort: [{ field: 'date', dir: 'asc' }] })).toMatchObject({ placed: true, placement: { words: 'Sort by "date", ascending.' } });
+  });
 });
 
 describe('one landing for a row pick', () => {
@@ -68,10 +83,11 @@ describe('one landing for a row pick', () => {
   });
   it('names an unshown row and respects the host landing policy', async () => {
     let asks = 0;
-    const land = vi.fn(), pointer = createPointer({ frames: null, stage: recordingStage(), where: () => ++asks === 1 ? missing : found });
+    const stage = domStage(), land = vi.fn(), pointer = createPointer({ frames: null, stage, where: () => ++asks === 1 ? missing : found });
     const result = await pointer.play(rows(['gone', 'here']), land, { landOn: ['pressed'] });
     expect(result).toMatchObject({ landed: false, status: 'not-seen', says: 'Showing 1 of 2 selected rows. 1 not shown: "gone".' });
     expect(land).not.toHaveBeenCalled();
+    stage.remove();
   });
   it('groups visible boxes together, without reveal or individual presses, and clears the rings', async () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
@@ -99,8 +115,61 @@ describe('one landing for a row pick', () => {
     expect(stage.log.filter(line => line.startsWith('press '))).toHaveLength(1);
     expect(land).not.toHaveBeenCalled();
   });
+  it('with no glide, several rows on a stage that cannot light a group are counted as not shown', async () => {
+    const stage = recordingStage(), said: string[] = [];
+    const result = await createPointer({ stage, where: () => found, frames: null, announce: text => said.push(text) }).play(rows(['a', 'b']), vi.fn());
+    expect(result).toMatchObject({ status: 'not-seen', says: 'Showing 0 of 2 selected rows. 2 not shown: "a", "b".' });
+    expect(stage.log.filter(line => line.startsWith('press '))).toHaveLength(0);
+    expect(said).toEqual([result.says]);
+  });
   it('reports no drawn rows if a host stage cannot light a group', async () => {
     const result = await createPointer({ stage: recordingStage(), where: () => found, frames: null }).play(rows(['0', '1', '2', '3', '4', '5']), vi.fn());
     expect(result.says).toContain('0 of 6 selected rows. 6 not shown: "0", "1", "2", "3", "4" and more');
+  });
+});
+
+describe('a row pick never claims more rows than it lights', () => {
+  // Each row is at its own place; `gone` rows are never found, and `late` rows are found while visited but gone when
+  // the closing picture measures them. The oracle: the count the words claim, and the rings a person sees.
+  const place = (id: string) => {
+    const n = Number(id.slice(1));
+    const box = { left: 10 + 30 * n, top: 20, width: 20, height: 20 };
+    const at = { x: box.left + 10, y: 30 };
+    return { found: true, box, from: at, to: at } as const;
+  };
+  const cases = [
+    ...[1, 2, 5, 7].flatMap(n => (['reduced motion', 'glide'] as const).map(motion => ({ motion, n, gone: [] as number[], late: [] as number[] }))),
+    { motion: 'reduced motion' as const, n: 4, gone: [1], late: [] },
+    { motion: 'glide' as const, n: 4, gone: [1], late: [2] },
+    { motion: 'glide' as const, n: 3, gone: [0, 1, 2], late: [] },
+    { motion: 'reduced motion' as const, n: 8, gone: [3], late: [] },
+  ];
+  it.each(cases)('$motion, $n rows, gone $gone, late $late', async ({ motion, n, gone, late }) => {
+    const ids = Array.from({ length: n }, (_, i) => `r${i}`);
+    const stage = domStage(), said: string[] = [], frames = handFrames(), visited = new Set<string>();
+    const where = ({ target }: Placement, ask: 'first' | 'again') => {
+      if (target.on !== 'chart' || target.question.kind !== 'mark' || target.question.mark.by !== 'row') throw new Error('a row');
+      const id = target.question.mark.id, i = Number(id.slice(1));
+      if (gone.includes(i)) return missing;
+      // a late row is found through its visit (first, then again at the press), and gone at the closing measure
+      if (late.includes(i) && ask === 'again' && visited.has(id)) return missing;
+      if (ask === 'again') visited.add(id);
+      return place(id);
+    };
+    const pointer = createPointer({ stage, where, frames: motion === 'glide' ? frames : null, reducedMotion: () => false, announce: text => said.push(text) });
+    try {
+      // a single row is reached by naming it twice: a pick of one distinct key
+      const playing = pointer.play(rows(n === 1 ? [...ids, ...ids] : ids), vi.fn());
+      await runFrames(frames);
+      const result = await playing;
+      const claimed = Number(/^Showing (\d+) of \d+ selected rows\./.exec(result.says)?.[1]);
+      const lit = document.querySelectorAll('.vzf-pointer-highlight:not([hidden])').length;
+      expect(lit).toBe(claimed);
+      expect(claimed).toBe(n - gone.length - late.length);
+      expect(said).toEqual([result.says]);
+    } finally {
+      pointer.dispose();
+      stage.remove();
+    }
   });
 });

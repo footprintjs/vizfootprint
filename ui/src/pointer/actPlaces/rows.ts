@@ -8,44 +8,66 @@ const INDIVIDUAL = 5;
 interface RowPlay {
   readonly where: Where;
   readonly stage: PointerStage;
+  /** Whether the arrow glides this act. With no glide a visit is only a highlight, and the next one would replace it. */
+  readonly glides: boolean;
+  /** One row's visit, which tells the live region nothing: the pick is announced once, by its summary. */
   readonly one: (placement: Placement) => Promise<{ readonly status: LandingStatus } | PlayResult>;
   readonly interrupted: () => PlayResult | undefined;
   readonly announce: (words: string) => void;
   readonly finish: (status: LandingStatus, words: string) => Promise<PlayResult>;
 }
 
+/**
+ * A row pick. THE LAW: the words never count more rows than the picture lights when they are said.
+ *
+ * - Up to five rows with a glide: each row is visited and pressed in turn; then, on a stage that can draw a group,
+ *   the visited rows are measured again and lit together under the summary (a row gone by then is not shown).
+ * - One row with no glide: its own highlight is the picture.
+ * - Any other pick (more than five rows, or several with no glide): the rows are measured at one scroll position and
+ *   lit together. A stage with no `highlightMany` lights none, so the summary says 0 shown and names them.
+ */
 export async function playRows(
   target: Extract<PointerTarget, { on: 'chart' }>, gesture: Placement['gesture'], ids: readonly string[], play: RowPlay,
 ): Promise<PlayResult> {
-  const group = ids.length > INDIVIDUAL;
-  const boxes: ScreenBox[] = [];
-  const missed: string[] = [];
+  const visits = ids.length <= INDIVIDUAL && (play.glides || ids.length === 1);
+  const together = play.stage.highlightMany !== undefined && (!visits || play.glides);
+  const placementOf = (id: string): Placement => ({ target: { ...target, question: { kind: 'mark', mark: { by: 'row', id } } }, gesture });
+  const missed = new Set<string>();
   let status: LandingStatus = 'shown';
-  for (const id of ids) {
-    const placement: Placement = { target: { ...target, question: { kind: 'mark', mark: { by: 'row', id } } }, gesture };
-    if (group) {
-      // All boxes in this picture must refer to the same scroll position.
-      const spot = play.where(placement, 'again');
-      if (spot.found && play.stage.highlightMany !== undefined) boxes.push(spot.box);
-      else missed.push(id);
-    } else {
-      const row = await play.one(placement);
+  if (visits) {
+    for (const id of ids) {
+      const row = await play.one(placementOf(id));
       if ('landed' in row) return row;
       if (row.status === 'pressed' || row.status === 'shown') status = row.status;
-      else missed.push(id);
+      else missed.add(id);
+      const interrupted = play.interrupted();
+      if (interrupted !== undefined) return interrupted;
     }
-    const interrupted = play.interrupted();
-    if (interrupted !== undefined) return interrupted;
   }
-  const names = missed.slice(0, INDIVIDUAL).map(id => quote(id)).join(', ');
-  const more = missed.length > INDIVIDUAL ? ' and more' : '';
-  const count = ids.length - missed.length;
-  const words = `Showing ${count} of ${ids.length} selected rows.${missed.length ? ` ${missed.length} not shown: ${names}${more}.` : ''}${group ? ' More than five rows were selected, so none were pressed individually.' : ''}`;
-  if (group && boxes.length > 0) play.stage.highlightMany!(boxes, words);
+  const boxes: ScreenBox[] = [];
+  if (together) {
+    for (const id of ids) {
+      if (missed.has(id)) continue;
+      // All boxes in this picture must refer to the same scroll position.
+      const spot = play.where(placementOf(id), 'again');
+      if (spot.found) boxes.push(spot.box);
+      else missed.add(id);
+      const interrupted = play.interrupted();
+      if (interrupted !== undefined) return interrupted;
+    }
+  } else if (!visits) {
+    for (const id of ids) missed.add(id);
+  }
+  const unshown = ids.filter(id => missed.has(id));
+  const names = unshown.slice(0, INDIVIDUAL).map(id => quote(id)).join(', ');
+  const more = unshown.length > INDIVIDUAL ? ' and more' : '';
+  const count = ids.length - unshown.length;
+  const words = `Showing ${count} of ${ids.length} selected rows.${unshown.length ? ` ${unshown.length} not shown: ${names}${more}.` : ''}${ids.length > INDIVIDUAL ? ' More than five rows were selected, so none were pressed individually.' : ''}`;
+  if (boxes.length > 0) play.stage.highlightMany!(boxes, words);
   else if (count === 0) play.stage.highlight(null, words);
   else play.stage.label(words);
   const interrupted = play.interrupted();
   if (interrupted !== undefined) return interrupted;
   play.announce(words);
-  return play.interrupted() ?? play.finish(missed.length > 0 ? 'not-seen' : status, words);
+  return play.interrupted() ?? play.finish(unshown.length > 0 ? 'not-seen' : status, words);
 }

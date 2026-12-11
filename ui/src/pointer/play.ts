@@ -217,19 +217,21 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         if (!live()) return ended();
         const source = glideOn(speed);
         if (!live()) return ended();
-        const one = async <T>(placement: Placement, complete: (status: LandingStatus, says: string) => Promise<T>): Promise<T | PlayResult> => {
+        const one = async <T>(placement: Placement, complete: (status: LandingStatus, says: string) => Promise<T>, speak = true): Promise<T | PlayResult> => {
           const { target } = placement;
+          // a quiet visit (one row of a pick) draws, but tells the live region nothing: its act announces once
+          const told = speak ? live : (): boolean => false;
           const first = where(placement, 'first');
           if (!live()) return ended();
           if (!first.found) {
-            show(null, first.says, live);
+            show(null, first.says, told);
             return await complete(first.status, first.says);
           }
           if (source === null) {
             const moved = movedOn();
             if (moved !== undefined) return moved;
             // no glide: a short highlight on the place, and the act lands
-            show(first.box, placement.words ?? said.shownInPlay(target), live);
+            show(first.box, placement.words ?? said.shownInPlay(target), told);
             return await complete('shown', said.shownInPlay(target));
           }
           if (placement.words !== undefined) {
@@ -249,13 +251,13 @@ export function createPointer(options: PointerOptions = {}): Pointer {
           if (!again.found || !near(again.from, first.from) || !near(again.to, first.to)) {
             stage().clear();
             if (!live()) return ended();
-            show(null, said.moved(target), live);
+            show(null, said.moved(target), told);
             return await complete('moved', said.moved(target));
           }
           const moved = movedOn();
           if (moved !== undefined) return moved;
           if (placement.gesture === 'point') {
-            show(first.box, placement.words ?? said.shownInPlay(target), live);
+            show(first.box, placement.words ?? said.shownInPlay(target), told);
             return await complete('shown', said.shownInPlay(target));
           }
           stage().press(first.to);
@@ -263,8 +265,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
         };
         if (placement.rowIds !== undefined && target.on === 'chart') {
           return await playRows(target, placement.gesture, placement.rowIds, {
-            where, stage: stage(), announce, finish,
-            one: (row) => one(row, async (status) => ({ status })),
+            where, stage: stage(), announce, finish, glides: source !== null,
+            one: (row) => one(row, async (status) => ({ status }), false),
             interrupted: () => live() ? movedOn() : ended(),
           });
         }

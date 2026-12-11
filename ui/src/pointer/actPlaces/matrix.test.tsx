@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { locatePort } from '../../contract/locate.js';
 import { CASES } from '../../../gallery/pointer/stockViews.coverage.helpers.js';
-import { createPointer, placementOf, type RecordedAct } from '../index.js';
-import { recordingStage } from '../fakes.coverage.helpers.js';
+import { createPointer, domStage, placementOf, type RecordedAct } from '../index.js';
 
 /** The oracle comes from the mounted stock controls and chart row-identity contracts.
  * Each row is [field control channel, two row marks, sortable header]. */
@@ -55,9 +54,15 @@ describe.each(CASES)('the pointer on a stock $kind', ({ kind, chart }) => {
       const hit = target.on === 'element' ? root.querySelector(target.selector) : root;
       expect(hit).toBeTruthy();
       document.elementFromPoint = () => visible ? hit : document.body;
-      const answer = await createPointer({ frames: null, stage: recordingStage() }).play(result.placement, () => undefined);
+      const stage = domStage();
+      const answer = await createPointer({ frames: null, stage }).play(result.placement, () => undefined);
       expect(answer.status).toBe(visible && (verb !== 'pick' || hasRows) ? 'shown' : 'not-seen');
-      if (verb === 'pick') expect(answer.says).toContain(visible && hasRows ? '2 of 2' : '0 of 2');
+      if (verb === 'pick') {
+        expect(answer.says).toContain(visible && hasRows ? '2 of 2' : '0 of 2');
+        // with no glide the two rows are lit together: as many rings as the words count
+        expect(document.querySelectorAll('.vzf-pointer-highlight:not([hidden])')).toHaveLength(visible && hasRows ? 2 : 0);
+      }
+      stage.remove();
     });
   }
 });

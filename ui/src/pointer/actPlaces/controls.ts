@@ -20,12 +20,21 @@ export function changePlace(act: Change, view: ViewOnScreen, css: Css): Placemen
   return control(view, `[role="button"][data-axis-channel=${css(channel)}]`, `the ${quote(channel)} field control for ${quote(field)}`, `Change ${quote(channel)} to ${quote(field)}.`);
 }
 
-export function sortPlace(sort: NonNullable<Sort['sort']>, view: ViewOnScreen, css: Css): Placement | undefined {
-  if (sort.length !== 1) return undefined;
-  const { field, dir } = sort[0]!;
+const DIRECTIONS: Readonly<Record<string, string>> = { asc: 'ascending', desc: 'descending' };
+
+/**
+ * `placementOf` is public, so the act may not have been prepared: a sort that is not one `{ field, dir }` with a
+ * known direction has no place (never a throw, and never a direction it does not say).
+ */
+export function sortPlace(sort: Sort['sort'] | null, view: ViewOnScreen, css: Css): Placement | undefined {
+  if (!Array.isArray(sort) || sort.length !== 1) return undefined;
+  const entry: unknown = sort[0];
+  if (typeof entry !== 'object' || entry === null) return undefined;
+  const { field, dir } = entry as { field?: unknown; dir?: unknown };
+  if (typeof field !== 'string' || typeof dir !== 'string' || !Object.hasOwn(DIRECTIONS, dir)) return undefined;
   if (!view.sortableHeaders?.includes(field) || field.includes('\0')) return undefined;
   const header = `[data-vzf="column-header"][data-field=${css(field)}]`;
-  const direction = dir === 'asc' ? 'ascending' : 'descending';
+  const direction = DIRECTIONS[dir]!;
   return control(view, `:is(${header}[tabindex], ${header} > button.vzf-sheet-sort)`,
     `the column header of ${quote(field)} for ${direction} order`, `Sort by ${quote(field)}, ${direction}.`);
 }

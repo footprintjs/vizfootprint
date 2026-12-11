@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The pointer can show a field change on its field control and a sort on its column header. A pick on a row key visits up to five rows in order. For a longer pick it highlights the visible rows together and reports how many it could show. [Pointer placements](ui/src/pointer/actPlaces/README.md).
+- The pointer can show a field change on its field control and a sort on its column header. A pick on a row key visits up to five rows in order, then lights the rows it visited together. With reduced motion, or for a longer pick, it lights the visible rows together. It reports how many rows it lit and announces the pick once. [Pointer placements](ui/src/pointer/actPlaces/README.md).
 
 ## 5.6.0 — 2026-12-10
 
