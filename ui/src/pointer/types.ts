@@ -136,6 +136,9 @@ export interface WaitOptions {
  * from assistive technology. `domStage()` is the one built in.
  */
 export interface PointerStage {
+  /** Measured press target to leave visible while drawing a caption. */
+  captionTarget?(box: ScreenBox): void;
+  caption?(data: import('./captions.js').StepCaption | null): void;
   /** Show the arrow at a point (called on every frame of a glide), or take it away. */
   arrow(at: ScreenPoint | null): void;
   /** Words beside the arrow, or none. */
@@ -182,6 +185,8 @@ export interface PointerOptions {
 }
 
 export interface Pointer {
+  /** Optional step display used by onScreen. */
+  caption?(data: import('./captions.js').StepCaption | null): void;
   /** Show an act where it happens and call `land` at the press; what `land` answers comes back as `answer`. */
   play(placement: Placement, land: (shown: Shown) => unknown, options?: PlayOptions): Promise<PlayResult>;
   /**

@@ -89,10 +89,17 @@ export function createPointer(options: PointerOptions = {}): Pointer {
   let disposed = false;
   const stage = (): PointerStage => options.stage ?? (made ??= ownStage());
   let pageWhere: ReturnType<typeof whereOnPage> | undefined;
-  const where = (placement: Placement, ask: 'first' | 'again'): Spot => (options.where ?? (pageWhere ??= whereOnPage()))(placement, ask);
+  let captionWords: string | undefined;
+  const where = (placement: Placement, ask: 'first' | 'again'): Spot => {
+    const owner = holding;
+    const spot = (options.where ?? (pageWhere ??= whereOnPage()))(placement, ask);
+    if (owner === holding && captionWords !== undefined && spot.found) stage().captionTarget?.(spot.box);
+    return spot;
+  };
   const frames = options.frames === undefined ? hostFrames() : options.frames;
   const reducedMotion = options.reducedMotion ?? hostReducedMotion;
-  const announce = (text: string): void => options.announce?.(text);
+  // while the stage shows a step caption, its status region is the step's one voice: the pointer adds no second message
+  const announce = (text: string): void => { if (captionWords === undefined) options.announce?.(text); };
   let here: ScreenPoint | undefined = options.start;
   let holding: Hold | undefined;
   let moving: Motion | undefined;
@@ -167,7 +174,21 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     await motion.done;
   }
 
+  const caption: NonNullable<Pointer['caption']> = (data) => {
+    if (disposed) return;
+    const surface = stage();
+    if (surface.caption) {
+      try {
+        surface.caption(data);
+        captionWords = data?.words;
+      } catch {
+        // a host stage's caption is best effort: it never ends the pointer, nor the act it shows; one not shown is not the step's voice
+        captionWords = undefined;
+      }
+    }
+  };
   return {
+    caption,
     async play(placement: Placement, land, playOptions: PlayOptions = {}): Promise<PlayResult> {
       const { target } = placement;
       if (disposed) return { status: 'stopped', says: said.disposed(target), landed: false };
@@ -380,6 +401,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
 
     clear(): void {
       if (disposed) return;
+      if (captionWords !== undefined) caption(null);
       const hold = holding;
       // nothing is made only to be cleared
       const clearStage = (): void => (options.stage ?? made)?.clear();
@@ -391,6 +413,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     dispose(): void {
       if (disposed) return;
       // marked first: nothing a host call below sets going can make a stage again
+      if (captionWords !== undefined) caption(null);
       disposed = true;
       const hold = holding;
       // the stage the pointer made is taken off the page; a stage the host handed in is the host's, and is only cleared
