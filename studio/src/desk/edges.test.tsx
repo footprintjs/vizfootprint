@@ -34,6 +34,13 @@ async function pickMenu(id: string): Promise<void> {
   });
 }
 
+/** Press the time bar's Present. */
+async function present(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(document.querySelector('[data-vzf="present"]')!);
+  });
+}
+
 describe('the projection’s edges', () => {
   it('reads a view’s ACCESSIBLE name and its words off the session, once it has them', async () => {
     const { view } = openLibrary();
@@ -100,7 +107,7 @@ describe('the slideshow’s edges', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    await pickMenu('present');
+    await present();
     const bar = await waitFor(() => document.querySelector('.vzf-slide-bar') as HTMLElement);
     const next = within(bar).getByRole('button', { name: 'next bookmark' });
     // two clicks before the first seek has settled: the second asks for a beat
@@ -130,7 +137,7 @@ describe('the slideshow’s edges', () => {
     });
     const refusing = { ...view, seek: () => Promise.reject(new Error('nothing there')) };
     render(<Desk view={refusing as typeof view} charts={twoCells} />);
-    await pickMenu('present');
+    await present();
     const bar = await waitFor(() => document.querySelector('.vzf-slide-bar') as HTMLElement);
     await act(async () => {
       fireEvent.click(within(bar).getByRole('button', { name: 'next bookmark' }));
@@ -140,7 +147,7 @@ describe('the slideshow’s edges', () => {
 });
 
 describe('Present mode pauses the acts', () => {
-  it('Save selection is off in Present mode even with something selected, and Start fresh with it', async () => {
+  it('while presenting, Save as… is off even with something selected, and Start fresh and the Text tool with it', async () => {
     const { session, view } = openLibrary();
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
@@ -148,10 +155,10 @@ describe('Present mode pauses the acts', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} onReset={() => undefined} />);
-    await pickMenu('present');
-    fireEvent.click(document.querySelector('[data-slide="exit"]')!);
+    await present();
+    await waitFor(() => expect(document.querySelector('.vzf-slide-bar')).toBeTruthy());
+    expect((document.querySelector('[data-vzf="save-picture"]') as HTMLButtonElement).disabled).toBe(true);
     const items = openMenu();
-    expect(items.get('save')!.getAttribute('aria-disabled')).toBe('true');
     expect(items.get('reset')!.getAttribute('aria-disabled')).toBe('true');
     expect(items.get('text')!.getAttribute('aria-disabled')).toBe('true');
   });
@@ -168,9 +175,9 @@ describe('Present mode pauses the acts', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    const present = openMenu().get('present')!;
-    expect(present.getAttribute('aria-disabled')).toBe('true');
-    expect(present.textContent).toContain('your bookmarks are on another path');
+    const button = document.querySelector('[data-vzf="present"]') as HTMLElement;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.textContent).toContain('Your bookmarks are on another path');
   });
 });
 

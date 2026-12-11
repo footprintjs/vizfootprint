@@ -4,7 +4,7 @@
  * headless Chromium, the repo's pinned chrome-headless-shell 1208; the whole
  * scripted session runs in-browser, no server API). The gallery now mounts the
  * FLAGSHIP cockpit. It proves, end to end:
- *   - every layer renders (fill-height charts, compact time bar, live-badged
+ *   - every layer renders (fill-height charts, the time bar, live-badged
  *     report chips, status readout) against the scripted real session;
  *   - ZERO page/shell scroll at a desktop viewport — the cockpit locks to the
  *     viewport and the charts scale to their measured container (viewBox ==
@@ -203,7 +203,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await handle?.close();
   });
 
-  it('every layer renders against the scripted session (charts, compact bar, badged chips)', async () => {
+  it('every layer renders against the scripted session (charts, time bar, badged chips)', async () => {
     // fill-height charts — all FIVE first-party cells
     expect(await page.locator('svg.vzf-scatter circle.vzf-dot').count()).toBe(60);
     expect(await page.locator('svg.vzf-bar rect.vzf-barrect').count()).toBe(5);
@@ -225,9 +225,10 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     expect((await isles.locator('title').textContent()) ?? '').toContain('no rows');
     await maybeElementShot(page, '[data-chart="line"]', path.join(SHOTS, 'gallery-line.png'));
     await maybeElementShot(page, '[data-chart="map"]', path.join(SHOTS, 'gallery-map.png'));
-    // the compact time bar rides the top strip
-    await page.waitForSelector('[data-vzf="cockpit-top"] [data-vzf="time-travel-bar"][data-mode="explore"]');
-    expect(await page.locator('.vzf-timebar.vzf-compact').count()).toBe(1);
+    // the time bar rides the top strip: a slider rail, no mode tabs, no "go to #" box
+    await page.waitForSelector('[data-vzf="cockpit-top"] [data-vzf="time-travel-bar"] [role="slider"]');
+    expect(await page.locator('[data-vzf="time-travel-bar"] [role="tab"]').count()).toBe(0);
+    expect(await page.locator('[aria-label="commit number"]').count()).toBe(0);
     // status strip: the readout + one chip per report, badges live while closed
     expect((await page.locator('[data-vzf="cockpit-status"] .vzf-cockpit-readout').textContent()) ?? '').toContain('rows selected');
     expect(await page.locator('.vzf-report-chip').count()).toBe(5);
@@ -589,7 +590,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
   }, 30_000);
 
   it('⚑ opens the bookmark naming modal; Enter lands a REAL bookmark at the cursor', async () => {
-    const flagsBefore = await page.locator('[data-vzf="timeline"] .vzf-tl-flag', { hasText: '⚑' }).count();
+    const flagsBefore = await page.locator('[data-vzf="timeline"] [data-bookmark-flag]').count();
     await page.locator('[data-vzf="bookmark-open"]').click();
     await page.waitForSelector('[data-vzf-modal="bookmark"] [role="dialog"]');
     // the field is autofocused and the prompt names the commit it will mark
@@ -600,29 +601,28 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').fill('after reencode');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-vzf-modal="bookmark"]', { state: 'detached' });
-    // a new ⚑ flies on the timeline — the bookmark went through the real adapter action
+    // a new flag stands on the rail — the bookmark went through the real adapter action
     await page.waitForFunction(
-      (n) =>
-        Array.from(document.querySelectorAll('[data-vzf="timeline"] .vzf-tl-flag')).filter((el) => el.textContent === '⚑').length > n,
+      (n) => document.querySelectorAll('[data-vzf="timeline"] [data-bookmark-flag]').length > n,
       flagsBefore,
       { timeout: 8000 },
     );
   }, 30_000);
 
-  it('present mode = bookmark-ONLY traversal, read-only shell', async () => {
+  it('Present = bookmark-ONLY slideshow, read-only shell', async () => {
     // how much story there is BEFORE the show: nothing below may add to it
     const dotsBefore = await page.locator('[data-vzf="timeline"] [data-commit]').count();
-    await page.locator('[data-vzf="time-travel-bar"] [role="tab"]:has-text("Present")').click();
-    await page.waitForSelector('[data-vzf="present"]');
-    // the full commit timeline is GONE; only the named bookmarks remain
-    expect(await page.locator('[data-vzf="timeline"]').count()).toBe(0);
+    await page.locator('[data-vzf="time-travel-bar"] [data-vzf="present"]').click();
+    await page.waitForSelector('[data-vzf="slide-bar"]');
+    // the time bar steps aside for the show; only the named bookmarks remain, on the slide bar
+    expect(await page.locator('[data-vzf="cockpit-top"]').isVisible()).toBe(false);
     // Bookmarks are ordered by the presented LINEAGE (the head's), keyed on the position
     // each bookmark NAMES: 'opening brush' names #1, an ancestor of the fork the story
     // is standing on, so it stays; 'first test' names a commit on the OTHER path,
     // so it belongs to that path's tour; plus the one named above at the head.
-    expect(await page.locator('[data-bookmark-dot]').count()).toBe(2);
+    expect((await page.locator('.vzf-slide-count').textContent()) ?? '').toMatch(/ of 2$/);
     // the current bookmark's title shows
-    expect(((await page.locator('.vzf-bookmark-title').textContent()) ?? '').length).toBeGreaterThan(0);
+    expect(((await page.locator('.vzf-slide-title').textContent()) ?? '').length).toBeGreaterThan(0);
     // the shell dims the band and takes the mouse off it — except the
     // seek-only controls, which navigate and never act (see styles.css)
     await page.waitForSelector('[data-vzf="cockpit"][data-readonly="true"]');
@@ -673,26 +673,26 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     ).toBe(false);
 
     // prev/next traverse the bookmarks
-    const title0 = await page.locator('.vzf-bookmark-title').textContent();
-    const nextBtn = page.locator('[data-bookmark="next"]');
-    const prevBtn = page.locator('[data-bookmark="prev"]');
+    const title0 = await page.locator('.vzf-slide-title').textContent();
+    const nextBtn = page.locator('[data-slide="next"]');
+    const prevBtn = page.locator('[data-slide="prev"]');
     if (await nextBtn.isEnabled()) {
       await nextBtn.click();
-      await page.waitForFunction((t) => document.querySelector('.vzf-bookmark-title')?.textContent !== t, title0, { timeout: 8000 });
+      await page.waitForFunction((t) => document.querySelector('.vzf-slide-title')?.textContent !== t, title0, { timeout: 8000 });
     } else {
       await prevBtn.click();
-      await page.waitForFunction((t) => document.querySelector('.vzf-bookmark-title')?.textContent !== t, title0, { timeout: 8000 });
+      await page.waitForFunction((t) => document.querySelector('.vzf-slide-title')?.textContent !== t, title0, { timeout: 8000 });
     }
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-present.png'), fullPage: false });
     // still a single screen in present mode
     await expectNoPageOrShellScroll(page);
-    // back to explore — acting returns
-    await page.locator('[data-vzf="time-travel-bar"] [role="tab"]:has-text("Explore")').click();
+    // leaving the show — acting returns
+    await page.locator('[data-slide="exit"]').click();
     await page.waitForSelector('[data-vzf="cockpit"][data-readonly="false"]');
     expect(await page.locator('[data-vzf="timeline"] [data-commit]').count(), 'the paused show landed NO commit').toBe(dotsBefore);
     expect(
       await page.evaluate(() => document.querySelector('[data-vzf="cockpit-charts"] .vzf-barrect')?.getAttribute('tabindex')),
-      'and Explore gives the marks their tab order back',
+      'and leaving the show gives the marks their tab order back',
     ).toBe('0');
   }, 30_000);
 
@@ -735,7 +735,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
 
     // …and wherever the cursor stands, it is DRAWN. Jump onto ANOTHER lane (a
     // commit that is not on this path): the rail used to redraw the head's
-    // path with no mark on it at all — `.vzf-tl-dot.vzf-cursor` matched
+    // path with no mark on it at all — no cursor mark on the rail matched
     // nothing, and "where am I standing?" had no answer on screen.
     const onRail = await page.evaluate(() => [...document.querySelectorAll('[data-vzf="timeline"] [data-commit]')].map((d) => d.getAttribute('data-commit')));
     await page.locator('[data-report="branches"]').click();
@@ -753,7 +753,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.locator('[data-vzf="ctx-menu"] [data-ctx="jump"]').click();
     await page.locator('[data-vzf-modal="report-branches"] [aria-label="Close"]').click();
     await page.waitForSelector('[data-vzf-modal="report-branches"]', { state: 'detached' });
-    await page.waitForFunction((id: string) => document.querySelector('.vzf-tl-dot.vzf-cursor')?.getAttribute('data-commit') === id, offLane!, { timeout: 8000 });
+    await page.waitForFunction((id: string) => document.querySelector('[data-vzf="timeline"] [data-cursor="true"]')?.getAttribute('data-commit') === id, offLane!, { timeout: 8000 });
     expect(await page.locator('[data-vzf="timeline"] [data-commit]').count(), 'the rail follows the cursor onto its own lane').toBeGreaterThan(0);
     expect((await page.locator('[data-vzf="rail-scope"]').textContent()) ?? '', 'and still says how much of the story it is showing').toMatch(/of \d+ steps/);
     // …and back onto the path the story was standing on, for the tests that

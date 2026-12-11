@@ -164,7 +164,7 @@ describe('boot — rich fixture (STATE_A): renders every "has value" branch', ()
   });
 
   it('the time-travel bar reads the same commit/branch/bookmark state; the branch-map and commit-log chips carry it into their report modals', async () => {
-    expect(screen.getByText(/1 branch\b/)).toBeTruthy();
+    expect(document.querySelector('[data-vzf="step-count"]')!.textContent).toBe('Step 2of 2');
     expect(document.querySelector('[data-report="branches"] .vzf-report-badge')?.textContent).toBe('1');
     expect(document.querySelector('[data-report="commits"] .vzf-report-badge')?.textContent).toBe('2');
 
@@ -515,7 +515,11 @@ describe('dashboard interactions — time travel', () => {
     await click(document.querySelector('[data-vzf="commit-log"] [data-commit="c2"]'));
     expect(api.callsTo('/api/seek').at(-1)?.body).toMatchObject({ commitId: 'c2' });
 
-    await click(document.querySelector('.vzf-timeline [data-commit="c1"]'));
+    // the rail is a slider: one step back from the cursor (c2) is c1
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole('slider', { name: 'Step in view' }), { key: 'ArrowLeft' });
+      await flush();
+    });
     expect(api.callsTo('/api/seek').at(-1)?.body).toMatchObject({ commitId: 'c1' });
   });
 
@@ -546,13 +550,30 @@ describe('dashboard interactions — time travel', () => {
     expect(api.callsTo('/api/bookmark').at(-1)?.body).toMatchObject({ label: 'my bookmark' });
   });
 
-  it('toggling Present/Explore flips the dashboard\'s readOnly flag', async () => {
-    await boot(STATE_A);
+  it('Present and Stop presenting flip the dashboard\'s readOnly flag, and the slide bar walks the bookmarks', async () => {
+    await boot({ ...STATE_A, bookmarks: [{ label: 'start', commitId: 'c1', ts: 1000 }, { label: 'end', commitId: 'c2', ts: 2000 }] });
     expect(cockpit().getAttribute('data-readonly')).toBe('false');
-    await click(screen.getByRole('tab', { name: 'Present' }));
+    await click(screen.getByRole('button', { name: /^Present/ }));
     expect(cockpit().getAttribute('data-readonly')).toBe('true');
-    await click(screen.getByRole('tab', { name: 'Explore' }));
+    expect(document.querySelector('.vzf-slide-bar')!.textContent).toContain('end');
+    const seeks = api.callsTo('/api/seek').length;
+    await click(document.querySelector('[data-slide="next"]')); // past the last bookmark: asks for nothing
+    expect(api.callsTo('/api/seek')).toHaveLength(seeks);
+    await click(document.querySelector('[data-slide="prev"]'));
+    expect(api.callsTo('/api/seek').at(-1)?.body).toMatchObject({ commitId: 'c1' });
+    await click(screen.getByRole('button', { name: /Stop presenting/ }));
     expect(cockpit().getAttribute('data-readonly')).toBe('false');
+    await click(screen.getByRole('button', { name: /^Present/ }));
+    await click(document.querySelector('[data-slide="exit"]'));
+    expect(cockpit().getAttribute('data-readonly')).toBe('false');
+  });
+
+  it('from the first bookmark, the slide bar\'s next seeks the next one', async () => {
+    await boot({ ...STATE_VIEWING_PAST, bookmarks: [{ label: 'start', commitId: 'c1', ts: 1000 }, { label: 'end', commitId: 'c2', ts: 2000 }] });
+    await click(screen.getByRole('button', { name: /^Present/ }));
+    expect(document.querySelector('.vzf-slide-bar')!.textContent).toContain('start');
+    await click(document.querySelector('[data-slide="next"]'));
+    expect(api.callsTo('/api/seek').at(-1)?.body).toMatchObject({ commitId: 'c2' });
   });
 });
 
@@ -768,7 +789,7 @@ describe('TL-1 — the trail lifecycle in the demo cockpit', () => {
 
   it('Present mode pauses the lifecycle: no discard / adopt items in the map menu', async () => {
     await boot(STATE_WITH_ARCHIVED);
-    await click(screen.getByRole('tab', { name: 'Present' }));
+    await click(screen.getByRole('button', { name: /^Present/ }));
     await openReport('branches');
     await click(document.querySelector('[data-vzf="branch-map"] [data-commit="c1"]'));
     expect(document.querySelector('[data-ctx="discard-from"]')).toBeNull();

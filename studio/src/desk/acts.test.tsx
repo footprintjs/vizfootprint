@@ -30,15 +30,18 @@ function menu(): Map<string, HTMLElement> {
 /** The drawer, once something has opened it. */
 const drawer = (): HTMLElement => document.querySelector('aside') as HTMLElement;
 
+/** The time bar's Present button (Stop presenting while the show runs). */
+const presentButton = (): HTMLElement => document.querySelector('[data-vzf="present"]') as HTMLElement;
+
 describe('the ☰ menu', () => {
-  it('brings six acts of its own — and Start fresh only when the host has a door for it', async () => {
+  it('brings its own acts — and Start fresh only when the host has a door for it; Save and Present have their own doors', async () => {
     const { view } = openLibrary();
     await view.refresh();
     const { rerender } = render(<Desk view={view} charts={twoCells} />);
-    expect([...menu().keys()]).toEqual(['edit', 'save', 'paths', 'present', 'text']);
+    expect([...menu().keys()]).toEqual(['edit', 'paths', 'text']);
     fireEvent.keyDown(document, { key: 'Escape' });
     rerender(<Desk view={view} charts={twoCells} onReset={() => undefined} />);
-    expect([...menu().keys()]).toEqual(['edit', 'save', 'paths', 'present', 'text', 'reset']);
+    expect([...menu().keys()]).toEqual(['edit', 'paths', 'text', 'reset']);
   });
 
   it('hands its own list to the host, which decides the ORDER', async () => {
@@ -47,21 +50,24 @@ describe('the ☰ menu', () => {
     render(<Desk view={view} charts={twoCells} menu={(_desk, own) => [{ id: 'mine', label: 'Mine', onSelect: () => undefined }, ...own]} />);
     expect([...menu().keys()][0]).toBe('mine');
   });
+});
 
-  it('Save selection says WHY it is off when nothing is selected, and prompts when something is', async () => {
+describe('the In force row', () => {
+  it('is not drawn while nothing is in force, and offers Save as… once something is', async () => {
     const { session, view } = openLibrary();
     await view.refresh();
     render(<Desk view={view} charts={twoCells} />);
-    expect(menu().get('save')!.getAttribute('aria-disabled')).toBe('true');
-    expect(menu().get('save')!.textContent).toContain('nothing is selected');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.querySelector('[data-vzf="cockpit-below"]')).toBeNull();
+    expect(document.querySelector('[data-vzf="save-picture"]')).toBeNull();
 
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       await view.refresh();
     });
+    const row = document.querySelector('[data-vzf="cockpit-below"]') as HTMLElement;
+    expect(row.textContent).toContain('In force');
     vi.spyOn(window, 'prompt').mockReturnValue('  the poetry shelf  ');
-    fireEvent.click(menu().get('save')!);
+    fireEvent.click(within(row).getByRole('button', { name: 'Save as…' }));
     await waitFor(() => expect(view.getState().saved.map((s) => s.name)).toContain('the poetry shelf'));
   });
 
@@ -73,28 +79,38 @@ describe('the ☰ menu', () => {
     });
     render(<Desk view={view} charts={twoCells} />);
     vi.spyOn(window, 'prompt').mockReturnValue('   ');
-    fireEvent.click(menu().get('save')!);
+    fireEvent.click(document.querySelector('[data-vzf="save-picture"]')!);
     expect(view.getState().saved).toHaveLength(0);
   });
 
-  it('Present says which of two true things is true: no bookmarks at all, or none on THIS path', async () => {
+  it('the saved selections are a report of their own', async () => {
+    const { view } = openLibrary();
+    await view.refresh();
+    render(<Desk view={view} charts={twoCells} />);
+    expect(screen.getByRole('button', { name: /Saved selections/ })).toBeTruthy();
+  });
+});
+
+describe('Present, on the time bar', () => {
+  it('says which of two true things is true: no bookmarks at all, or none on THIS path', async () => {
     const { session, view } = openLibrary();
     await view.refresh();
     render(<Desk view={view} charts={twoCells} />);
-    expect(menu().get('present')!.textContent).toContain('name a bookmark first');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(presentButton().getAttribute('aria-disabled')).toBe('true');
+    expect(presentButton().textContent).toContain('Name a bookmark first');
+    fireEvent.click(presentButton());
+    expect(document.querySelector('.vzf-slide-bar')).toBeNull();
 
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       session.bookmark('the poetry shelf');
       await view.refresh();
     });
-    const present = menu().get('present')!;
-    expect(present.getAttribute('aria-disabled')).toBeNull();
-    expect(present.textContent).toContain('Present the bookmarks');
+    expect(presentButton().getAttribute('aria-disabled')).toBeNull();
+    expect(presentButton().getAttribute('title')).toBe('Present the bookmarks, in story order');
   });
 
-  it('the slideshow walks the beats and comes back to Explore', async () => {
+  it('the slideshow walks the beats, and leaving it is the way back to acting', async () => {
     const { session, view } = openLibrary();
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
@@ -104,12 +120,12 @@ describe('the ☰ menu', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    const presentItem = menu().get('present')!;
     await act(async () => {
-      fireEvent.click(presentItem);
+      fireEvent.click(presentButton());
     });
     await waitFor(() => expect(document.querySelector('.vzf-slide-bar')).toBeTruthy());
     expect(document.querySelector('[data-vzf="cockpit"]')!.getAttribute('data-readonly')).toBe('true');
+    expect(presentButton().textContent).toContain('Stop presenting');
 
     await act(async () => {
       fireEvent.click(document.querySelector('[data-slide="next"]')!);
@@ -121,10 +137,26 @@ describe('the ☰ menu', () => {
       fireEvent.click(document.querySelector('[data-slide="exit"]')!);
     });
     await waitFor(() => expect(document.querySelector('.vzf-slide-bar')).toBeNull());
-    const backToExplore = menu().get('present')!;
+    expect(document.querySelector('[data-vzf="cockpit"]')!.getAttribute('data-readonly')).toBe('false');
+    expect(presentButton().textContent).toContain('Present');
+  });
+
+  it('Stop presenting on the bar ends the show too', async () => {
+    const { session, view } = openLibrary();
     await act(async () => {
-      fireEvent.click(backToExplore); // Back to Explore
+      await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
+      session.bookmark('one');
+      await view.refresh();
     });
+    render(<Desk view={view} charts={twoCells} />);
+    await act(async () => {
+      fireEvent.click(presentButton());
+    });
+    await waitFor(() => expect(document.querySelector('.vzf-slide-bar')).toBeTruthy());
+    await act(async () => {
+      fireEvent.click(presentButton());
+    });
+    expect(document.querySelector('.vzf-slide-bar')).toBeNull();
     expect(document.querySelector('[data-vzf="cockpit"]')!.getAttribute('data-readonly')).toBe('false');
   });
 
@@ -138,15 +170,16 @@ describe('the ☰ menu', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    const presentItem = menu().get('present')!;
     await act(async () => {
-      fireEvent.click(presentItem);
+      fireEvent.click(presentButton());
     });
     await waitFor(() => expect(document.querySelector('.vzf-slide-bar')).toBeTruthy());
     // the slide bar names the first beat, because that is the one the charts show
     expect(document.querySelector('.vzf-slide-bar')!.textContent).toContain('one');
   });
+});
 
+describe('the ☰ menu, its doors', () => {
   it('Start fresh ASKS first — and a "no" changes nothing', async () => {
     const { view } = openLibrary();
     await view.refresh();

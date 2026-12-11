@@ -312,7 +312,7 @@ export const TABLE: readonly Row[] = [
     no('L3', 'bookmark store: 1 entry by user, no reason; the reason an agent\'s call gives is not kept; opt-in journal: bookmark by user'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks, time moved'),
     yes('1 call (viz.bookmark) ends in the person\'s state; every entry it added names agent'),
-    yes('the same 3 parts change: time bar, bookmark tour, branch map; bookmark tour says what was done')),
+    yes('the same 2 parts change: time bar, branch map; time bar says what was done')),
   row('bookmark-rename', 'Rename a bookmark',
     yes('bookmark store: 1 entry by user, no reason; opt-in journal: bookmark by user'),
     yes('acts page: bookmark by user; recent acts: bookmark by user; selection changes: none; since: bookmarks moved'),
@@ -392,5 +392,5 @@ export const TABLE: readonly Row[] = [
     yes('gap declined, by user, with the reason; opt-in journal: refused by agent'),
     yes('acts page: refused by agent; recent acts: refused by agent; selection changes: none; since: gaps moved; the default port alone does not tell it (since does not say "declinedBy":"user", not the South); the opt-in acts page does'),
     na(BY_LAW, 'no sequence of the port\'s tools reaches it: no tool takes an approval or a decline, and one named in a tool\'s arguments never reaches the record'),
-    yes('onScreen shows the held act: the pointer waits at its place, the person is asked, nothing lands before the answer; then no press, the pointer says it was declined, nothing lands, and 2 parts change: time bar, gaps')),
+    yes('onScreen shows the held act: the pointer waits at its place, the person is asked, nothing lands before the answer; then no press, the pointer says it was declined, nothing lands, and 1 parts change: gaps')),
 ];

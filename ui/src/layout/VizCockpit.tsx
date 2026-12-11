@@ -3,9 +3,11 @@
  * scroll. The shell locks itself to the viewport (100dvh) and never overflows;
  * neither the page nor the shell ever scrolls at desktop sizes.
  *
- *   top strip     — time travel (a compact {@link TimeTravelBar} fits here),
- *                   plus the LAYOUT SWITCHER (LY-1) when a `layout` is given:
- *                   Flow / Grid / Focus as a keyboard-accessible radiogroup.
+ *   top strip     — time travel (a {@link TimeTravelBar} fits here), then the
+ *                   LAYOUT SWITCHER (LY-1) when a `layout` is given: Flow / Grid /
+ *                   Focus as a keyboard-accessible radiogroup of icons, then the
+ *                   ⋯ menu; all in the one control style (`.vzf-control`). A
+ *                   second row (`topBelow`) appears under them only when given.
  *   charts        — fill ALL remaining height; each chart is a render prop that
  *                   receives its cell's measured size ({@link ChartFrame}), so
  *                   the SVG scales to its container while staying crisp.
@@ -52,6 +54,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { tokensToCSSVars, type ThemeMode, type ThemeTokens } from '../theme/index.js';
 import type { LayoutChange, LayoutPreset, LayoutView } from '../adapter/types.js';
 import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
+import { Icon } from '../primitives/icons.js';
 import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
 import { cockpitSlots, homeSaid } from './arrangement.js';
@@ -91,7 +94,7 @@ export interface CockpitChart {
   readonly onEdit?: () => void;
 }
 
-/** One entry of the cockpit's menu (☰): the host's acts, in the host's words. */
+/** One entry of the cockpit's menu (⋯): the host's acts, in the host's words. */
 export interface CockpitMenuItem {
   readonly id: string;
   readonly label: ReactNode;
@@ -149,6 +152,12 @@ export interface CockpitAside {
 export interface VizCockpitProps {
   /** The time-travel strip (pinned top). */
   readonly top?: ReactNode;
+  /**
+   * A second row inside the top strip, under the time bar, the layout choice
+   * and the menu (the desk's "In force" chips). Omitted or null, no row is
+   * drawn: a row that is always there stops being read.
+   */
+  readonly topBelow?: ReactNode;
   readonly charts?: readonly CockpitChart[];
   readonly reports?: readonly CockpitReport[];
   /**
@@ -176,7 +185,7 @@ export interface VizCockpitProps {
   readonly layout?: LayoutView;
   /** LY-1: every arrangement gesture lands here — wire to `view.setLayout`. */
   readonly onLayoutChange?: (change: LayoutChange) => void;
-  /** The cockpit's menu (☰) at the top right: the host's acts. Omitted → no menu. */
+  /** The cockpit's menu (⋯) at the top right: the host's acts. Omitted → no menu. */
   readonly menu?: readonly CockpitMenuItem[];
   /** Present mode as a fullscreen slideshow over the bookmarks (see {@link CockpitSlideshow}). */
   readonly slideshow?: CockpitSlideshow;
@@ -515,9 +524,10 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
     const i = PRESETS.indexOf(preset);
     pick(PRESETS[(i + (e.key === 'ArrowRight' ? 1 : PRESETS.length - 1)) % PRESETS.length]!);
   };
+  const hasBelow = props.topBelow !== undefined && props.topBelow !== null && props.topBelow !== false;
   const switcher =
     layout !== undefined ? (
-      <div className="vzf-layout-switch" role="radiogroup" aria-label="Cockpit layout" data-vzf="layout-switch">
+      <div className="vzf-layout-switch vzf-segmented" role="radiogroup" aria-label="Cockpit layout" data-vzf="layout-switch">
         {PRESETS.map((p) => (
           <button
             key={p}
@@ -528,10 +538,12 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
             disabled={!canArrange}
             className={`vzf-layout-option${preset === p ? ' vzf-active' : ''}`}
             data-preset-option={p}
+            title={PRESET_LABELS[p]}
             onClick={() => pick(p)}
             onKeyDown={onSwitchKey}
           >
-            {PRESET_LABELS[p]}
+            <Icon name={p} />
+            <span className="vzf-sr-only">{PRESET_LABELS[p]}</span>
           </button>
         ))}
       </div>
@@ -642,10 +654,10 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
       <div className={`vzf-cockpit${readOnly ? ' vzf-readonly' : ''}`} data-vzf="cockpit" data-readonly={readOnly ? 'true' : 'false'}>
         {readOnly && (
           <div className="vzf-readonly-note" role="status">
-            {props.readOnlyNote ?? '👁 Present mode — acting is paused; navigate the bookmarks. Switch to Explore to act.'}
+            {props.readOnlyNote ?? '👁 Presenting — acting is paused; navigate the bookmarks. Stop presenting to act.'}
           </div>
         )}
-        {(props.top !== undefined || switcher !== null || (props.menu !== undefined && props.menu.length > 0)) && (
+        {(props.top !== undefined || switcher !== null || (props.menu !== undefined && props.menu.length > 0) || hasBelow) && (
           <div className="vzf-cockpit-top" data-vzf="cockpit-top">
             {props.top !== undefined && (
               <div className="vzf-cockpit-top-main" data-vzf="cockpit-top-main">
@@ -655,8 +667,18 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
             {switcher}
             {props.menu !== undefined && props.menu.length > 0 && (
               <div className="vzf-cockpit-menu" ref={menuRef} data-vzf="cockpit-menu">
-                <button type="button" ref={menuButtonRef} className="vzf-menu-button" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="vzf-cockpit-menu-list" aria-label="Dashboard menu" onClick={() => setMenuOpen((o) => !o)}>
-                  ☰
+                <button
+                  type="button"
+                  ref={menuButtonRef}
+                  className="vzf-menu-button vzf-control vzf-control-icon"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  aria-controls="vzf-cockpit-menu-list"
+                  aria-label="Dashboard menu"
+                  title="More"
+                  onClick={() => setMenuOpen((o) => !o)}
+                >
+                  <Icon name="more" />
                 </button>
                 {menuOpen && (
                   <div className="vzf-menu-list" id="vzf-cockpit-menu-list" ref={menuListRef} role="menu" aria-label="Dashboard menu">
@@ -685,6 +707,11 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+            {hasBelow && (
+              <div className="vzf-cockpit-below" data-vzf="cockpit-below">
+                {props.topBelow}
               </div>
             )}
           </div>
@@ -772,7 +799,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     // means inert — a `disabled` button, not one the mouse
                     // merely cannot reach (the keyboard could, and did)
                     disabled={readOnly}
-                    title={readOnly ? 'Present mode — acting is paused; switch to Explore to clear this selection' : "Clear this view's selection (a commit, like any act)"}
+                    title={readOnly ? 'Presenting — acting is paused; stop presenting to clear this selection' : "Clear this view's selection (a commit, like any act)"}
                     onClick={c.onClear}
                   >
                     ✕ clear

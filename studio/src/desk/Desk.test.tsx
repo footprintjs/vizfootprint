@@ -39,7 +39,9 @@ describe('a second definition, two cells', () => {
     expect(screen.getByRole('button', { name: /Commit log/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Paths/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Dashboard menu' })).toBeTruthy();
-    expect(screen.getByLabelText('commit number')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Time travel' })).toBeTruthy();
+    // the old "go to #" box is gone: the rail is the one way to a step
+    expect(screen.queryByLabelText('commit number')).toBeNull();
 
     // …and nothing whose input it was not given: no Data tab, no Story tab,
     // no silences, no proposals. An empty panel is furniture, not information.

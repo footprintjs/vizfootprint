@@ -231,7 +231,7 @@ describe('the cells, drawn', () => {
     expect(desk.view.getState().views.find((v) => v.viewId === 'residues')!.window).toBeUndefined();
   });
 
-  it('in Present mode a made line still draws its window, and offers no reset: nothing may be authored', async () => {
+  it('while presenting, a made line still draws its window, and offers no reset: nothing may be authored', async () => {
     const csv = 'region,resnum,sales\nNorth,10,10\nNorth,9,20\nNorth,107,30\n';
     const def = assembleDef(
       salesDraft({
@@ -251,8 +251,7 @@ describe('the cells, drawn', () => {
     await waitFor(() => {
       expect(document.querySelector('.vzf-window-words')).not.toBeNull();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }));
-    fireEvent.click(document.querySelector('[data-menu-item="present"]')!);
+    fireEvent.click(document.querySelector('[data-vzf="present"]')!);
     await waitFor(() => {
       expect(document.querySelector('.vzf-window-words')!.textContent).toBe('showing x 8 – 12; nothing is filtered');
       expect(screen.queryByRole('button', { name: 'Reset the window: show the whole range' })).toBeNull();

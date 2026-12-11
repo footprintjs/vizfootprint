@@ -46,7 +46,6 @@ import {
   type ViewView,
   type SessionView,
   type SessionViewState,
-  type TimeMode,
 } from '../src/index.js';
 import { buildScriptedSession } from './scripted.js';
 import { CATEGORIES, CATEGORY_COLORS, GALLERY_GEO, REGIONS, type GalleryRow } from './data.js';
@@ -80,8 +79,22 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
   const { view, rows } = props;
   const state: SessionViewState = useSessionView(view);
   const time = useTimeTravel(view);
-  const [mode, setMode] = useState<TimeMode>('explore');
-  const readOnly = mode === 'present';
+  // Present: the bookmarks of the path in view, as a slideshow the cockpit draws; acting is paused while it runs
+  const [presenting, setPresenting] = useState(false);
+  const readOnly = presenting;
+  const tour = time.model.present;
+  const slideshow =
+    presenting && tour.stops.length > 0
+      ? {
+          active: true,
+          title: tour.stops[tour.index]!.label,
+          index: tour.index,
+          count: tour.stops.length,
+          onPrev: () => void (tour.previous !== null && time.onSeek(tour.previous)),
+          onNext: () => void (tour.next !== null && time.onSeek(tour.next)),
+          onExit: () => setPresenting(false),
+        }
+      : undefined;
 
   // ── BR-2: the named-paths loop (pill → paths modal; map menu → compare modal) ──
   const [pathsOpen, setPathsOpen] = useState(false);
@@ -252,6 +265,7 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
   return (
     <VizCockpit
       readOnly={readOnly}
+      slideshow={slideshow}
       // LY-1: the arrangement is SESSION state — the cockpit renders state.layout
       // (the fold at the cursor) and every gesture lands through view.setLayout,
       // so presets/order/focus time-travel, fork, and present like everything else.
@@ -260,9 +274,9 @@ function App(props: { view: SessionView; rows: readonly GalleryRow[] }): JSX.Ele
       top={
         <TimeTravelBar
           {...time}
-          compact
-          mode={mode}
-          onModeChange={setMode}
+          presenting={presenting}
+          onPresent={() => setPresenting(true)}
+          onStopPresenting={() => setPresenting(false)}
           pathPill={<BranchPill paths={state.paths} onClick={() => setPathsOpen(true)} />}
         />
       }

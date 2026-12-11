@@ -422,15 +422,18 @@ function byPart(paths: readonly string[]): string {
 }
 
 /**
- * A screen with who acted, and React's generated ids, taken out. Who acted is drawn in four
+ * A screen with who acted, and React's generated ids, taken out. Who acted is drawn in five
  * ways: the actors `agent` and `user`, the author kind `human`, the screen's name for an agent
- * author (`the analyst`), and the tag a note carries only when an agent wrote it.
+ * author (`the analyst`), the tag a note carries only when an agent wrote it, and the time
+ * bar's writer of a step (`data-writer`, and its words `by a person` / `by an agent`).
  */
 function comparable(screen: Screen): Record<string, string> {
   const plain = (html: string): string =>
     html
       .replace(/:r[0-9a-z]+:/g, ':r:')
       .replace(/<span class="vzf-note-tag">by the analyst<\/span>/g, '')
+      .replace(/\bdata-writer="(?:person|agent)"/g, 'data-writer="who"')
+      .replace(/\bby (?:a person|an agent)\b/g, 'who')
       .replace(/\b(?:by )?(?:the analyst|agent|user|human)\b/g, 'who');
   return Object.fromEntries(Object.entries(screen).map(([part, html]) => [part, plain(html)]));
 }

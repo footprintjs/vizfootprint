@@ -57,7 +57,7 @@ describe('the menu, in its other arms', () => {
     expect(openMenu().get('paths')!.textContent).toContain('Paths (2)');
   });
 
-  it('Present needs no hint once there is a beat to present', async () => {
+  it('Present needs no reason once there is a beat to present', async () => {
     const { session, view } = openLibrary();
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
@@ -65,7 +65,9 @@ describe('the menu, in its other arms', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    expect(openMenu().get('present')!.querySelector('.vzf-menu-hint')).toBeNull();
+    const button = document.querySelector('[data-vzf="present"]') as HTMLElement;
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(button.querySelector('.vzf-sr-only')).toBeNull();
   });
 
   it('opens the editor on nothing at all, on a desk that has no cells', async () => {
@@ -99,7 +101,9 @@ describe('the slideshow, from off the story', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    await pickMenu('present');
+    await act(async () => {
+      fireEvent.click(document.querySelector('[data-vzf="present"]')!);
+    });
     const bar = await waitFor(() => document.querySelector('.vzf-slide-bar') as HTMLElement);
     expect(bar.textContent).toContain('the last beat');
     expect(bar.textContent).toContain('a desk about books');

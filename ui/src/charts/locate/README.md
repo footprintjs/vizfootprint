@@ -227,10 +227,11 @@ The controls a tour or a pointer most often shows carry stable data hooks:
 |---|---|
 | step back / step forward (`TimeTravelBar`) | `[data-step="back"]`, `[data-step="forward"]` |
 | name a bookmark at the cursor | `[data-vzf="bookmark-open"]` |
-| previous / next bookmark (present mode) | `[data-bookmark="prev"]`, `[data-bookmark="next"]` |
-| a bookmark on the rail | `[data-bookmark-dot="<commit id>"]` |
-| a commit on the rail | `[data-commit="<commit id>"]` |
-| return to now / play | `[data-vzf="return-now"]`, `[data-vzf="play"]` |
+| the rail (a slider) | `[data-vzf="timeline"]` |
+| a step on the rail | `[data-commit="<commit id>"]` |
+| a bookmark flag on the rail | `[data-bookmark-flag="<commit id>"]` |
+| return to now / present (stop presenting) | `[data-vzf="return-now"]`, `[data-vzf="present"]` |
+| previous / next bookmark in the slideshow | `[data-slide="prev"]`, `[data-slide="next"]` |
 | the selection chips | `[data-vzf="selection-chips"]`, one chip per `[data-view="<view id>"]` |
 | a chip's remove button | `[data-vzf="selection-clear"]` inside its chip |
 | clear all selections | `[data-vzf="selection-clear-all"]` |

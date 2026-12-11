@@ -69,16 +69,26 @@ describe('the selection chips', () => {
 
   it('clear all empties every live clause at once — it appears only once there are two', async () => {
     const { session, view } = await deskWithAClause();
-    const chips = (): ReturnType<typeof within> => within(screen.getByRole('group', { name: 'live selections' }));
-    expect(chips().queryByRole('button', { name: 'clear all selections' })).toBeNull();
+    const row = (): ReturnType<typeof within> => within(document.querySelector('[data-vzf="cockpit-below"]') as HTMLElement);
+    expect(row().queryByRole('button', { name: 'Clear all' })).toBeNull();
     await act(async () => {
       await session.dispatch({ verb: 'select', viewId: 'years', field: 'year', value: 1971, cause });
       await view.refresh();
     });
     await act(async () => {
-      fireEvent.click(chips().getByRole('button', { name: 'clear all selections' }));
+      fireEvent.click(row().getByRole('button', { name: 'Clear all' }));
     });
     await waitFor(() => expect(view.getState().selections.every((s) => s.value === null)).toBe(true));
+  });
+
+  it('the In force row leaves once nothing is in force', async () => {
+    const { view } = await deskWithAClause();
+    expect(document.querySelector('[data-vzf="cockpit-below"]')!.textContent).toContain('In force');
+    await act(async () => {
+      await view.clearAll();
+      await view.refresh();
+    });
+    await waitFor(() => expect(document.querySelector('[data-vzf="cockpit-below"]')).toBeNull());
   });
 });
 
@@ -96,14 +106,32 @@ describe('the arrangement', () => {
 });
 
 describe('the paths door', () => {
-  it('the ⎇ pill opens the modal, and the modal closes', async () => {
+  it('one path: no pill on the bar, and the ☰ Paths item opens the modal, which closes', async () => {
     const { view } = openLibrary();
     await view.refresh();
     render(<Desk view={view} charts={twoCells} />);
-    fireEvent.click(screen.getByRole('button', { name: /main/ }));
+    expect(document.querySelector('[data-vzf="branch-pill"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }));
+    fireEvent.click(document.querySelector('[data-menu-item="paths"]')!);
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('two paths: the ⎇ pill names the one in view and opens the modal', async () => {
+    const { session, view } = openLibrary();
+    await act(async () => {
+      await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
+      await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
+      await view.refresh();
+      await view.newPathAt(view.getState().commits[0]!.id);
+      await view.refresh();
+    });
+    render(<Desk view={view} charts={twoCells} />);
+    const pill = document.querySelector('[data-vzf="branch-pill"]') as HTMLElement;
+    expect(pill).toBeTruthy();
+    fireEvent.click(pill);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 });
 
@@ -178,10 +206,8 @@ describe('the slideshow, step by step', () => {
       await view.refresh();
     });
     render(<Desk view={view} charts={twoCells} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }));
-    const present = document.querySelector('[data-menu-item="present"]') as HTMLElement;
     await act(async () => {
-      fireEvent.click(present);
+      fireEvent.click(document.querySelector('[data-vzf="present"]')!);
     });
     const bar = await waitFor(() => document.querySelector('.vzf-slide-bar') as HTMLElement);
     // the show starts where the cursor already stands — the last beat named
@@ -212,9 +238,8 @@ describe('the slideshow, step by step', () => {
     });
     const refusing = { ...view, seek: () => Promise.reject(new Error('nothing there')) };
     render(<Desk view={refusing as typeof view} charts={twoCells} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }));
     await act(async () => {
-      fireEvent.click(document.querySelector('[data-menu-item="present"]') as HTMLElement);
+      fireEvent.click(document.querySelector('[data-vzf="present"]')!);
     });
     const bar = await waitFor(() => document.querySelector('.vzf-slide-bar') as HTMLElement);
     // with one beat both steps are off the end; the bar is still standing on it

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * The place that tells a person they are viewing the past says, too, when the
- * data moved since that point (`./notJudgedWords.ts`): the banner, and the
- * compact strip's mark (its hover text and what a screen reader reads). One
- * sentence per table the session lists; nothing more when it lists none.
+ * data moved since that point (`./notJudgedWords.ts`): the "n steps behind
+ * now" chip's hover text and what a screen reader reads. One sentence per
+ * table the session lists; nothing more when it lists none.
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -32,29 +32,32 @@ describe('the past banner says when the data moved since this point', () => {
     expect(notJudgedSentence({ table: 'sales', reason: 'version-unknown' })).toBe(UNKNOWN);
   });
 
-  it('the banner adds the sentence, carried from the wire through the state', () => {
+  const said = (container: HTMLElement): { title: string | null; spoken: string | null | undefined; shown: string | null | undefined } => {
+    const mark = container.querySelector('[data-vzf="past-mark"]')!;
+    return { title: mark.getAttribute('title'), spoken: mark.querySelector('.vzf-sr-only')?.textContent, shown: mark.firstChild?.textContent };
+  };
+
+  it('the chip adds the sentence, carried from the wire through the state, on hover and to a screen reader', () => {
     const state = mapPollState({ ...RAW, notJudged: [{ table: 'sales', reason: 'data-replaced' }] });
     const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={state.notJudged} />);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toBe(`⏱ ${PAST} ${REPLACED}`);
+    expect(said(container)).toEqual({ title: `${PAST} ${REPLACED}`, spoken: `${PAST} ${REPLACED}`, shown: '1 step behind now' });
   });
 
-  it('the compact mark says it on hover and to a screen reader', () => {
+  it('an unfamiliar-version reason is said the same way', () => {
     const state = mapPollState(RAW);
-    const { container } = render(<RawBar compact commits={state.commits} cursor="r" head="a" viewingPast notJudged={[{ table: 'sales', reason: 'version-unknown' }]} />);
-    const mark = container.querySelector('[data-vzf="past-mark"]')!;
-    expect(mark.getAttribute('title')).toBe(`${PAST} ${UNKNOWN}`);
-    expect(mark.querySelector('.vzf-sr-only')?.textContent).toBe(`${PAST} ${UNKNOWN}`);
+    const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={[{ table: 'sales', reason: 'version-unknown' }]} />);
+    expect(said(container).title).toBe(`${PAST} ${UNKNOWN}`);
   });
 
-  it('labels the 3.x version in the past banner', () => {
+  it('labels the 3.x version', () => {
     const state = mapPollState(RAW);
     const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={[{ table: 'sales', reason: 'version-incomparable' }]} />);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('3.x check and cannot be compared.');
+    expect(said(container).spoken).toContain('3.x check and cannot be compared.');
   });
 
-  it('with nothing listed the banner says exactly what it said before', () => {
+  it('with nothing listed the chip says exactly the past sentence', () => {
     const state = mapPollState(RAW);
     const { container } = render(<RawBar commits={state.commits} cursor="r" head="a" viewingPast notJudged={state.notJudged} />);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toBe(`⏱ ${PAST}`);
+    expect(said(container).title).toBe(PAST);
   });
 });

@@ -1,0 +1,143 @@
+/**
+ * `<TimeRail>` — the steps of one path as a slider (the WAI-ARIA slider pattern).
+ *
+ * One tick per step: a person's is short and grey, an agent's taller and in the
+ * accent, the system's short and darker, and one whose writer the record does
+ * not name is a hollow tick, never a person's. A bookmark is a small flag above
+ * its step. The playhead marks the step in view; behind now, the steps after it
+ * dim and now is a hollow dot at its own step.
+ *
+ * Press or drag anywhere on the rail to seek to the nearest step; with the
+ * focus on it the keys move one step (Left, Right, Up, Down), a page
+ * (Page Up, Page Down) or to an end (Home, End), and every move seeks.
+ *
+ * RENDERING ONLY: the steps, the step in view and how far it is from now all
+ * arrive in `explore`; `railPlace`, `railIndexAt` and `railKeyTarget` are the
+ * pure rules. The rail never marks a step the model did not.
+ */
+import { useEffect, useId, useRef } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
+import type { ExploreModel } from './model.js';
+import { railIndexAt, railPlace, railScope } from './rail.js';
+import { railKeyTarget } from './railKeys.js';
+import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
+
+export interface TimeRailProps {
+  readonly explore: ExploreModel;
+  readonly onSeek?: (commitId: string) => void;
+}
+
+/** A place along the rail, as the stylesheet reads it (`--vzf-x`, 0 to 1). */
+const at = (place: number): CSSProperties => ({ ['--vzf-x' as string]: place }) as CSSProperties;
+
+export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
+  const { bars, coverage } = explore;
+  const count = bars.length;
+  const hint = useId();
+  const track = useRef<HTMLSpanElement | null>(null);
+  const dragging = useRef(false);
+  // A seek is asynchronous: a second key press before the state comes back moves on from the step
+  // already asked for, never from the one still drawn. A new model is the answer, so it starts again.
+  const pending = useRef<number | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [explore]);
+
+  if (count === 0) {
+    // "no commits yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
+    return (
+      <div className="vzf-rail vzf-rail-empty" data-vzf="timeline">
+        {coverage.total === 0 ? 'no commits yet — brush, click a bar, or ask the analyst to start the timeline' : `none of the ${String(coverage.total)} recorded steps is on a path that can be drawn here`}
+      </div>
+    );
+  }
+
+  const current = explore.at === null ? null : explore.at - 1;
+  const go = (index: number): void => {
+    if (index === (pending.current ?? current)) return;
+    pending.current = index;
+    onSeek?.(bars[index]!.id);
+  };
+  const seekAt = (clientX: number): void => {
+    const box = track.current!.getBoundingClientRect();
+    if (box.width <= 0) return; // not laid out: no point on the rail can be named
+    go(railIndexAt((clientX - box.left) / box.width, count)!);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser's or the system's, never the rail's
+    // with no step in view the keys move on from the step the keyboard would enter on (the model's stop)
+    const from = pending.current ?? current ?? bars.findIndex((b) => b.id === explore.stop);
+    const to = railKeyTarget(count, from, event.key);
+    if (to === null) return;
+    event.preventDefault();
+    event.stopPropagation(); // a host's own arrow-key handler does not also act on a key the rail took
+    go(to);
+  };
+  const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
+    if (event.button !== 0) return;
+    dragging.current = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.currentTarget.focus();
+    seekAt(event.clientX);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLElement>): void => {
+    if (dragging.current) seekAt(event.clientX);
+  };
+  const endDrag = (): void => {
+    dragging.current = false;
+  };
+
+  const scope = railScope(coverage);
+  const head = bars.findIndex((b) => b.head);
+  const past = current !== null && head > current;
+  return (
+    <>
+      <span id={hint} className="vzf-sr-only">
+        {scope === null ? RAIL_KEYS_HINT : `${scope}. ${RAIL_KEYS_HINT}`}
+      </span>
+      <div
+        className="vzf-rail"
+        data-vzf="timeline"
+        data-past={past ? 'true' : undefined}
+        role="slider"
+        tabIndex={0}
+        aria-label="Step in view"
+        aria-orientation="horizontal"
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={explore.at ?? undefined}
+        aria-valuetext={stepValueText(explore)}
+        aria-describedby={hint}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <span className="vzf-rail-track" ref={track}>
+          <span className="vzf-rail-line" />
+          {current !== null && <span className="vzf-rail-done" style={at(railPlace(current, count))} />}
+          {bars.map((bar, i) => (
+            <span
+              key={bar.id}
+              className="vzf-rail-tick"
+              data-commit={bar.id}
+              data-writer={bar.writer}
+              data-cursor={bar.cursor ? 'true' : undefined}
+              data-head={bar.head ? 'true' : undefined}
+              data-ahead={bar.ahead ? 'true' : undefined}
+              style={at(railPlace(i, count))}
+              title={tickTitle(bar)}
+            >
+              <span className="vzf-rail-mark" />
+              {bar.bookmarked && <span className="vzf-rail-flag" data-bookmark-flag={bar.id} title={flagTitle(bar)} />}
+            </span>
+          ))}
+          {past && <span className="vzf-rail-now" data-vzf="rail-now" style={at(railPlace(head, count))} />}
+          {current !== null && <span className="vzf-rail-playhead" data-vzf="rail-playhead" style={at(railPlace(current, count))} />}
+        </span>
+      </div>
+    </>
+  );
+}

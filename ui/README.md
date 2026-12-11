@@ -27,8 +27,11 @@ npm run gallery    # http://localhost:5177 — the cockpit on a scripted real se
 `<VizCockpit>` puts everything on ONE screen; neither the page nor the shell
 ever scrolls. Three bands:
 
-- **top strip** — time travel: the compact `<TimeTravelBar>` (Explore/Present
-  toggle, the commit timeline, and the ⚑ bookmark button).
+- **top strip** — time travel: the `<TimeTravelBar>` (step back and forward,
+  "Step n of N", the rail, the bookmark button, and on the right only what
+  applies: "n steps behind now" and Return to now, Present), then the layout
+  choice and the ⋯ menu. A second row (`topBelow`) holds what is in force,
+  only while something is.
 - **charts** — fill ALL remaining height. Each chart is a render prop that
   receives its cell's measured size (`<ChartFrame>` does the measuring), so the
   SVG viewBox matches the on-screen box 1:1 — charts scale with the window and
@@ -49,7 +52,7 @@ itself with `dvh` units so mobile browser chrome is accounted for.
 
 ```tsx
 <VizCockpit
-  top={<TimeTravelBar compact {...useTimeTravel(view)} />}
+  top={<TimeTravelBar {...useTimeTravel(view)} />}
   charts={[
     { id: 'scatter', weight: 3, caption: 'drag to brush',
       render: ({ width, height }) => <VizScatter width={width} height={height} … /> },
@@ -174,7 +177,7 @@ starts a second line of work — now with a NAME (like branches in git, but in
 plain words). The `branches/` component family makes that loop visible:
 
 - **`<BranchPill>`** — the always-visible "which path am I on?" chip, made for
-  the time bar's `pathPill` slot (it sits beside Explore/Present). Violet with
+  the time bar's `pathPill` slot (it sits first on the bar's right side). Violet with
   the path's name while you are on one; amber "viewing past" while you have
   travelled back (acting there starts a new path automatically); quiet before
   the first step. Clicking it opens the Paths list.
@@ -1402,7 +1405,7 @@ The package is being split into four layers: **theme** (design tokens), **compon
 | `primitives/` | the chart-building tier (see above): `<ChartFrame>`, scales + date handling, `<AxisLabel>`/`useReencodePicker`/`defaultCompat`, `useHorizontalBrush`/`<BrushOverlay>`, `pointEmission`/`togglePointEmission`/`keyActivates`, `useKeepPredicate`/`selectedValue`/`dimClass` — compose a chart from these and it is born contract-conformant |
 | `layout/` | `<VizCockpit>` (the flagship — and only — single-screen shell) + `<VizModal>` (the one modal system) + `<VizPanel>`/`<VizCard>` |
 | `charts/` | `<VizScatter>`, `<VizBar>` (category ticks slant and clip to their band when they would collide; values that would collide are omitted — the full label rides a `<title>`), `<VizLine>` (a run of dates, a run of numbers or a band — the drag emits the clause its own axis can answer), `<VizMap>` (SVG choropleth, region click; `coordinates="planar"` for shapes already projected to a screen plane, e.g. us-atlas), `<VizTable>` (sortable rows, click-to-select), `<VizHistogram>` (host-computed buckets, edge-snapped brush), `<VizHeatmap>` (host-computed 2-D cells, one-click compound cell selection — D30), `<VizBoxPlot>` (host-summarized quartiles/whiskers/outliers, click-to-select a category), `<VizNetwork>` (a node-link: TWO tables on one frame — nodes over the layout act's positions, links over `bringOver`'s endpoints — sharing ONE pair of scales computed over the union of both; hover brightens a neighbourhood and records nothing) — controlled; emit the R3 `{rawValue, encoding}` shape (charts never build clauses); dimming/outlines ride the contract's clause-addressable `selection`; axis labels open `<EncodingPicker>` (on VizModal; disabled-with-reason) firing `onReencode(viewId, channel, field)` — or ask the HOST via `onReencodeRequest(channel)` in contract mode |
-| `time/` | three layers: `timeTravelModel` (data logic, no React), `useTimeTravel(view)` (the door: a model, `viewingPast` and five actions that hand back what the session said) and `<TimeTravelBar>` (renders the model, derives nothing) with `explore` (full commit timeline + fork-safe ⟵/⟶ step rules, `compact` for the cockpit) and `present` (bookmark-ONLY traversal, acting disabled, `onReadOnlyChange` up to the shell) + `<BookmarkModal>` + `<BranchMap>` |
+| `time/` | three layers: `timeTravelModel` (data logic, no React), `useTimeTravel(view)` (the door: a model, `viewingPast` and five actions that hand back what the session said) and `<TimeTravelBar>` (renders the model, derives nothing): fork-safe step back/forward, its rail (`TimeRail.tsx`: one WAI-ARIA slider: a tick per step drawn by who wrote it, bookmark flags, press or drag to seek), "n steps behind now" + Return to now, and Present / Stop presenting for a host's slideshow (`presenting`, `onPresent`, `onStopPresenting`) + `<BookmarkModal>` + `<BranchMap>` |
 | `panels/` | `<CommitLog>` (cause badges, click-to-seek, off-branch dimming), `<FdrLedger>` (two truths + the verbatim honesty line), `<GapsPanel>`, `<ReadinessPanel>` — cockpit hosts these inside report modals, unchanged |
 | `linkedPhrases/` | the dashboard's ONE hover (`createDashboardHover`: the rows every view is drawn under, on a named table) and the words linked to the charts through it. `attentionOf(hover)` turns that hover into the reader an agent port asks for where the person's pointer is now, wired in one line: `vizAsTools(session, { attention: attentionOf(hover) })`. That is the person's pointer read by the agent; `vizfootprint-ui/pointer` and its `OnScreenOptions.hover` go the other way, the agent pointing and the host lighting what it points at. The store holds one transient hover per actor (`set(next, actor?)`, `of(actor)`), so rows lit for the agent's look never overwrite or wipe the person's hover, and `attentionOf` answers the person's own. See [`src/linkedPhrases/README.md`](src/linkedPhrases/README.md) |
 | `onScreen/` | `seenAt(element, point)` — can an element be seen at a point on the page: inside the window and not covered by another element (`document.elementFromPoint`), with what covers it, or `unknown` where the page cannot hit-test. The page's question, kept apart from the charts' locate port. See [`src/onScreen/README.md`](src/onScreen/README.md) |
@@ -1428,7 +1431,7 @@ function App() {
   const time = useTimeTravel(view); // the model to draw + the view's own actions
   return (
     <VizCockpit
-      top={<TimeTravelBar compact {...time} />}
+      top={<TimeTravelBar {...time} />}
       charts={[{ id: 'scatter', render: ({ width, height }) => (
         <VizScatter width={width} height={height} data={points}
           columns={state.columns[state.defaultTable]}
@@ -1497,14 +1500,16 @@ inside an iframe (a real document boundary); CSS alone cannot promise it.
 
 ## Present mode semantics
 
-`present` is the read-only storytelling mode: prev/next traverse only the
-**named bookmarks** (in lineage order), the current bookmark's title renders
-large, ordinary commits are hidden, the bookmark composer disappears, and the
-bar reports `readOnly` upward so the shell dims and pointer-blocks the acting
-surfaces (the cockpit dims its charts band; navigation and the read-only report
-chips stay live). The current bookmark is the bookmark at the cursor, or — when
-the cursor sits between bookmarks — the most recent bookmark on the cursor's own
-lineage.
+Presenting is the read-only storytelling mode. The bar's **Present** button
+calls the host's `onPresent`; the host sets `presenting`, makes the cockpit
+`readOnly`, and draws the slideshow from `time.model.present`: prev/next
+traverse only the **named bookmarks** (in lineage order), and the bookmark's
+title is the slide's title. While presenting, the bar offers **Stop
+presenting** and its bookmark button is off; the slide bar's ✕ is the same way
+out. The cockpit dims its charts band and pointer-blocks the acting surfaces;
+navigation and the read-only report chips stay live. The current bookmark is
+the bookmark at the cursor, or — when the cursor sits between bookmarks — the
+most recent bookmark on the cursor's own lineage.
 
 ### When date text and time order differ
 

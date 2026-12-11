@@ -73,12 +73,12 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'propose-chart': ['session.proposeChart', 'tool.viz.propose_chart', 'act.commit'],
   'go-back': [
     'store.seek', 'session.seek', 'act.seek', 'act.fork', 'tool.viz.fork',
-    'prop.CommitLogProps.onSeek', 'prop.BranchMapProps.onSeek', 'prop.TimeTravelBarProps.onSeek', 'prop.ExploreBodyProps.onSeek', 'prop.PresentBodyProps.onSeek',
+    'prop.CommitLogProps.onSeek', 'prop.BranchMapProps.onSeek', 'prop.TimeTravelBarProps.onSeek', 'prop.TimeRailProps.onSeek',
     'prop.NoteCellProps.onBookmark', 'prop.ProseTextProps.onBookmark', 'prop.PhraseLinkProps.onBookmark',
   ],
-  'step-back': ['store.stepBack', 'viz.dispatch.verb.fork', 'prop.TimeTravelBarProps.onStepBack', 'prop.ExploreBodyProps.onStepBack'],
-  'go-forward': ['store.stepForward', 'prop.TimeTravelBarProps.onStepForward', 'prop.ExploreBodyProps.onStepForward'],
-  'return-to-now': ['store.returnToNow', 'prop.TimeTravelBarProps.onReturnToNow', 'prop.ExploreBodyProps.onReturnToNow'],
+  'step-back': ['store.stepBack', 'viz.dispatch.verb.fork', 'prop.TimeTravelBarProps.onStepBack'],
+  'go-forward': ['store.stepForward', 'prop.TimeTravelBarProps.onStepForward'],
+  'return-to-now': ['store.returnToNow', 'prop.TimeTravelBarProps.onReturnToNow'],
   'undo': ['store.undo', 'session.undo', 'prop.BranchMapProps.onUndo'],
   'bring-over': ['store.bringOver', 'session.bringOver', 'prop.BranchMapProps.onBringOver'],
   'bookmark': ['store.bookmark', 'session.bookmark', 'act.bookmark', 'tool.viz.bookmark', 'prop.BookmarkModalProps.onSave', 'prop.TimeTravelBarProps.onNameBookmark'],
@@ -132,9 +132,9 @@ export const NOT_ACTS: readonly Aside[] = [
     ],
   },
   {
-    why: 'a mode of the screen the host keeps (explore or present, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back',
+    why: 'a mode of the screen the host keeps (presenting or not, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back',
     members: [
-      'prop.TimeTravelBarProps.onModeChange', 'prop.TimeTravelBarProps.onReadOnlyChange', 'prop.TimeTravelBarProps.onPlay', 'prop.PresentBodyProps.onPlay',
+      'prop.TimeTravelBarProps.onPresent', 'prop.TimeTravelBarProps.onStopPresenting',
       'prop.CockpitSlideshow.onPrev', 'prop.CockpitSlideshow.onNext', 'prop.CockpitSlideshow.onExit',
     ],
   },
