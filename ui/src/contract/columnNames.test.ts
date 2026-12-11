@@ -47,8 +47,8 @@ describe('a mark prepares a hostile column from its own cells', () => {
       const bars = barData(rows, { category: name }, { countField: counted, rowIdsField: 'id' });
       expect(bars.map((bar) => bar.cell)).toEqual(truth.map((row) => row.get(name)));
       expect(bars.map((bar) => bar.category)).toEqual(truth.map((row) => String(row.get(name))));
-      // a cell that is not a number counts as 0 in a bar — the mark's own rule, never the inherited member
-      expect(bars.map((bar) => bar.count)).toEqual(truth.map((row) => (typeof row.get(counted) === 'number' ? row.get(counted) : 0)));
+      // a cell that is not a number has no drawable count — the mark's own rule, never the inherited member
+      expect(bars.map((bar) => bar.count)).toEqual(truth.map((row) => (typeof row.get(counted) === 'number' ? row.get(counted) : Number.NaN)));
 
       expect(cellsFor(rows, name, silenceOfNothing())).toEqual(truth.map((row) => row.get(name)));
 

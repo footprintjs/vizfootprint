@@ -54,7 +54,7 @@ export interface HistogramBinDatum extends HoverRows {
 
 /** A bucket edge's position on the linear axis — numbers as-is, ISO dates by epoch. */
 export function edgePos(edge: number | string): number | null {
-  return typeof edge === 'number' ? edge : epochOf(edge);
+  return typeof edge === 'number' ? (Number.isFinite(edge) ? edge : null) : epochOf(edge);
 }
 
 /** A bucket edge's short label — numbers to ≤2 decimals, dates to their day. */

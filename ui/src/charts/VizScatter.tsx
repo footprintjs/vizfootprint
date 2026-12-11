@@ -36,6 +36,8 @@
  * is done in slices through the frame scheduler, and the chart says how far
  * it has come until its last point is in.
  */
+import { missingPosition } from './positions/missing.js';
+
 import type { TitledColumn } from 'vizfootprint/def';
 import { useCallback, useMemo, useRef } from 'react';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
@@ -331,7 +333,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     const counts = { noValue: 0, notANumber: 0, refused: 0 };
     for (const d of data) {
       if (paints(d)) continue;
-      if (d.x === null || d.x === undefined || d.y === null || d.y === undefined) counts.noValue++;
+      if (missingPosition(d.x) || missingPosition(d.y)) counts.noValue++;
       else if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) counts.notANumber++;
       else counts.refused++;
     }

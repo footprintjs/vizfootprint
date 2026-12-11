@@ -200,7 +200,11 @@ export const chartViewId = (id: string): string => `${CHART_VIEW_PREFIX}${id}`;
 
 /** The dashboard subject's registry meta: its words are the system's, its label the cockpit's. */
 export const DASHBOARD_ACTOR_META = { actor: 'system', label: 'the dashboard' } as const;
-/** A note's registry meta: words a person (or an accepted reply) put on the dashboard. */
+/**
+ * A note lane's registry meta: the LABEL of the lane `prose:note:<id>`, the same on every note commit — NOT who wrote
+ * the commit. The log keeps one meta per lane, ever (`SourceRegistry`), so it cannot name a writer per commit. Who
+ * wrote each commit is its `cause.requestedBy`; whose words they are is the record's `author` (`human` or `agent`).
+ */
 export const NOTE_ACTOR_META = { actor: 'user', label: 'a note' } as const;
 
 /**

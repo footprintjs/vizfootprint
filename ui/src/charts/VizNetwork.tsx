@@ -49,6 +49,11 @@
  * First customers: `networkRenderer` (the first first-party renderer to
  * declare `canLayer`) and the CDC demo's disease network.
  */
+import { placedEdge, placedNode } from './positions/network.js';
+import { noValueNote } from '../primitives/scales.js';
+import { useMarkWarnings } from './frameWarnings/markWarnings.js';
+import { MarginNotes } from './frameWarnings/MarginNotes.js';
+
 import { useMemo, useRef, useState } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';
@@ -391,7 +396,12 @@ function descGesture(question: NetworkWalkQuestion | undefined): string {
 }
 
 export function VizNetwork(props: VizNetworkProps): JSX.Element {
-  const { viewId = 'network', nodes, edges, keyField, selection, edgeSelection, onEmit, walk, width = 420, height = 340 } = props;
+  const nodes = useMemo(() => props.nodes.filter(placedNode), [props.nodes]);
+  const edges = useMemo(() => props.edges.filter(placedEdge), [props.edges]);
+  const { noValue, groups, report } = useMarkWarnings([], {
+    noValue: props.nodes.length - nodes.length + props.edges.length - edges.length,
+  });
+  const { viewId = 'network', keyField, selection, edgeSelection, onEmit, walk, width = 420, height = 340 } = props;
   const question = walk?.question;
   const radius = radiusOf(props.nodeRadius);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -553,7 +563,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
     mark: (name): MarkAnswer => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const node = nodes.find((n) => n.id === name.id);
-      return node === undefined ? { missing: 'no-mark' } : drawnBox(circleBox(frame.x(node.x), frame.y(node.y), radius));
+      return node === undefined ? { missing: props.nodes.some((n) => n.id === name.id) ? 'not-drawn' : 'no-mark' } : drawnBox(circleBox(frame.x(node.x), frame.y(node.y), radius));
     },
     // nodes may overlap: a press lands on the last drawn circle that holds the point, and acts on its id
     onTop: (name, at) => nodes[topmostAt(nodes, at, (n, p) => circleHolds(frame.x(n.x), frame.y(n.y), radius, p))]?.id === (name as { readonly id: string }).id,
@@ -567,12 +577,12 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   };
 
   return (
-    <svg
+    <><svg
       ref={svgRef}
       className={`vzf-chart vzf-network${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
-      aria-label={props.ariaLabel ?? `node-link of ${nodes.length} ${keyField} nodes and ${edges.length} links`}
+      aria-label={(props.ariaLabel ?? `node-link of ${nodes.length} ${keyField} nodes and ${edges.length} links`) + noValueNote(noValue)}
     >
       {/* WHY the GESTURE and not the counts: a node's own `aria-label` wins over
           its `<title>` under accname, so "click to clear" reaches a tooltip and
@@ -687,6 +697,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
           })}
         </g>
       )}
-    </svg>
+      <MarginNotes groups={groups} x={PAD.l} y={PAD.t} />
+    </svg>{report}</>
   );
 }

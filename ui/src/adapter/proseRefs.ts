@@ -87,3 +87,40 @@ export function mapServedRefs(raw: unknown): ProseRefView[] {
     return [{ ...ref, ...(claim !== undefined ? { claim } : {}), ...(check !== undefined ? { check } : {}) }];
   });
 }
+
+/** The names ONE read holds for the bookmarks and saved selections a ref may cite, by id. */
+export interface CitedNames {
+  readonly bookmarks: ReadonlyMap<string, string>;
+  readonly saved: ReadonlyMap<string, string>;
+}
+
+/** The names a read's own lists hold: a bookmark by its label, a saved selection by its name (a bookmark with no id, on an older wire, names nothing). */
+export function citedNamesOf(bookmarks: readonly { readonly id?: string; readonly label: string }[], saved: readonly { readonly id: string; readonly name: string }[]): CitedNames {
+  return {
+    bookmarks: new Map(bookmarks.flatMap((b) => (b.id === undefined ? [] : [[b.id, b.label] as const]))),
+    saved: new Map(saved.map((p) => [p.id, p.name] as const)),
+  };
+}
+
+/**
+ * Each slot's refs with `named` — the name the SAME read holds now for the
+ * bookmark or saved selection a ref cites — so a sentence about the link
+ * names it as the reader knows it, never by its internal id. A join of two
+ * lists of one read, judging nothing: a target the read does not hold, and a
+ * commit ref, are left as they were.
+ */
+export function nameCitedTargets<T extends { readonly refs?: readonly ProseRefView[] }>(prose: readonly T[], names: CitedNames): readonly T[] {
+  if (names.bookmarks.size === 0 && names.saved.size === 0) return prose;
+  const nameOf = (r: ProseRefView): string | undefined => (r.bookmark !== undefined ? names.bookmarks.get(r.bookmark) : r.saved !== undefined ? names.saved.get(r.saved) : undefined);
+  return prose.map((p) =>
+    p.refs === undefined
+      ? p
+      : {
+          ...p,
+          refs: p.refs.map((r) => {
+            const named = nameOf(r);
+            return named === undefined ? r : { ...r, named };
+          }),
+        },
+  );
+}

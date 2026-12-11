@@ -51,7 +51,9 @@ import { dispatchNativeUndo, takeNativeUndo, type UndoOperation } from './ordere
 import { rowIdOf } from './rowIdentity.js';
 import { handedRowsRefusal, keyRefusal, placementDisagreement, planPlacement, rewrittenPlacement, sameRows } from './rowPlacement.js';
 import type { Placing, RewrittenPlacement } from './rowPlacement.js';
-import { readSavedRows, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { readSavedRows, type RowsReads, type RowsStanding, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
+import { narrowerExtent, rowsAt as positionRowsAt } from './positionRows.js';
+import { readMomentRows, type MomentRowsResult } from './momentRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { findingsByView, readFinding, type FindingAct } from '../log/chartFinding.js';
@@ -109,7 +111,7 @@ import { frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '..
 import { ENCODING_KIND } from '../links/index.js';
 import { DASHBOARD_PROSE_ID, NOTE_PROSE_PREFIX, isNoteSubject, PROPOSAL_LANE, PROSE_SLOTS, fillProse, PROSE_SENTENCES, proseRefuses, proseStatus, validateProseRecord } from '../prose/index.js';
 import type { ClaimCheck, ProseProposal, ProseRecord, ProseSlot, ProseStatus, ProposalStatus, ProseWorld } from '../prose/index.js';
-import { ClaimChecker, claimKey, claimSubjectsAt, filterTravelsTo, type ClaimPort } from './claims/index.js';
+import { ClaimChecker, citingSubjectsAt, claimKey, claimSubjectsAt, filterTravelsTo, type ClaimPort } from './claims/index.js';
 import type { LinkGraph, TableReach } from '../links/index.js';
 import type { Bindings, EncodingProblem, Fit } from '../encoding/index.js';
 import { GapLedger, messageOf } from './gapLedger.js';
@@ -620,6 +622,17 @@ export interface InteractionSession {
    * answered with fewer rows (`./savedRows.ts`).
    */
   savedRows(savedId: string): Promise<SavedRowsResult>;
+  /**
+   * THE ROWS A MOMENT SELECTED, for a pointer — a READ (nothing lands): the rows
+   * the selections in force at one commit picked, as the rows stood at THAT
+   * commit (its extent; a version moved since is refused `data-replaced`,
+   * `version-unknown` or `version-incomparable`, never answered with today's
+   * rows), by the same read `savedRows` answers with (its refusals, limit,
+   * per-view counts, relations). A commit the session does not hold is refused
+   * `not-held`; a moment with no selection in force picks no rows and is refused
+   * `no-selection`, never answered with every row (`./momentRows.ts`).
+   */
+  rowsAt(commitId: string): Promise<MomentRowsResult>;
 
   /**
    * BOOKMARKS — names on moments, beside the log. `bookmarks()` lists the
@@ -3493,7 +3506,7 @@ class InteractionSessionImpl implements InteractionSession {
    * `viewQuery` asks it with none; `savedRows` with a saved picture's own
    * conditions. Both use this same window reader.
    */
-  private async windowOf(query: ViewQuery, also: readonly PredicateClause[]): Promise<ViewQueryResult> {
+  private async windowOf(query: ViewQuery, also: readonly PredicateClause[], stood?: RowsStanding): Promise<ViewQueryResult> {
     const reach = await this.viewClauses(query);
     if (!reach.ok) return reach;
     const { table, provider, version, sorted, clauses, key } = reach;
@@ -3506,7 +3519,11 @@ class InteractionSessionImpl implements InteractionSession {
     }
     if (key !== undefined && !columns.includes(key)) columns = [...columns, key]; // identity rides every window
     const cursor = this._cursor;
+    // a moment's read (`stood`): the rows picked for nobody are the rows its commit stood on; a view's window counts what
+    // it draws of them now — the rows both then and at the cursor (an extent is a prefix, so the narrower one is both)
+    const extent = stood === undefined ? undefined : query.viewId === null ? stood.extent : narrowerExtent(stood.extent, this.extentHere(table));
     const res = await this.ask(table, provider, filters, {
+      ...(stood !== undefined ? { extent } : {}),
       mode: 'rows',
       columns,
       indices: true,
@@ -3538,7 +3555,9 @@ class InteractionSessionImpl implements InteractionSession {
     /* v8 ignore next -- `indices: true` always sets `indices` on the memory engine, the only engine that answers today */
     const indices = res.indices ?? [];
     const rowIds = rows.map((row, i) => rowIdOf(key, version, row, indices[i]));
-    const unread = this.position.unreadBy(table, clauses); // behind the head over replaced data these are today's rows: said, never hidden
+    // behind the head over replaced data these are today's rows: said, never hidden — about the CURSOR, so a moment's
+    // read (judged at its own commit before it was asked) never carries it
+    const unread = stood !== undefined ? [] : this.position.unreadBy(table, clauses);
     /* v8 ignore next -- an offset is always sent, so `start` is always answered */
     return { ok: true, columns, rows, rowIds, positional: key === undefined, ...(key !== undefined ? { key } : {}), count: res.count, start: res.start ?? 0, version, cursor, clauses, ...(unread.length > 0 ? { notJudged: unread } : {}) };
   }
@@ -3772,18 +3791,32 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   async savedRows(savedId: string): Promise<SavedRowsResult> {
+    return readSavedRows(savedId, { ...this.rowsReads(), saved: (id) => this.runtime.saved.list.find((c) => c.id === id) });
+  }
+
+  async rowsAt(commitId: string): Promise<MomentRowsResult> {
+    return readMomentRows(commitId, {
+      ...this.rowsReads(),
+      selectionsAt: (id) => (this.recordAt(id) === undefined ? undefined : this.selectionsAtTip(id)),
+      // the one rule for reading a position again (`./positionRows.ts`), asked at the CITED commit, never the cursor's;
+      // a table no source answers has no version to compare, so it reads as it stands (`PositionJudgement · rowsHere`)
+      standingAt: (id, table) => (this.runtime.sources[table] === undefined ? {} : positionRowsAt(this.recordAt(id)!, table, this.position.tableDataOf(table))),
+    });
+  }
+
+  /** What the one rows read asks of this session (`./savedRows.ts` · `RowsReads`), at the cursor. */
+  private rowsReads(): RowsReads {
     const table = this.defaultTable;
-    return readSavedRows(savedId, {
+    return {
       table,
-      saved: (id) => this.runtime.saved.list.find((c) => c.id === id),
       holdsView: (viewId) => this.holdsView(viewId),
       tableFor: (viewId) => this.tableFor(viewId),
       columns: () => this.effectiveColumnsOf(table),
       tablesHere: () => this.tablesAt(),
       relations: () => this.relationsAt(),
       places: () => this.rowPlaces(),
-      window: (query, also) => this.windowOf(query, also),
-    });
+      window: (query, also, stood) => this.windowOf(query, also, stood),
+    };
   }
 
   /**
@@ -5294,21 +5327,28 @@ class InteractionSessionImpl implements InteractionSession {
    * The CHECK of every ref of every slot at the cursor whose record carries a
    * claim, keyed by `claimKey(subject, slot)` — derived here, at a read, never
    * stored (`./claims/README.md`). Reads counts at the cited positions; never
-   * moves the cursor and lands nothing. No claim at the cursor = an empty map
-   * and no work, so every record without one is served as it always was.
+   * moves the cursor and lands nothing. No ref at the cursor = an empty map
+   * and no work. A record without a claim is served as it always was unless a
+   * ref names something the session no longer holds — a lookup per ref, no
+   * fold and no lineage (`./claims/checkClaims.ts` · `held`).
    */
   private async claimChecksHere(): Promise<ReadonlyMap<string, readonly ClaimCheck[]>> {
+    const citing = citingSubjectsAt(this.activeProse);
     const subjects = claimSubjectsAt(this.log.records, this._cursor, this.activeProse);
-    return subjects.length === 0 ? NO_CHECKS : this.claimChecker.check(subjects, this.claimPort());
+    if (citing.length === 0 && subjects.length === 0) return NO_CHECKS;
+    const port = this.claimPort();
+    const broken = this.claimChecker.held(citing, port);
+    if (subjects.length === 0) return broken;
+    const claimed = await this.claimChecker.check(subjects, port);
+    return broken.size === 0 ? claimed : new Map([...broken, ...claimed]);
   }
 
   /** What the claim reader may ask of this session: facts of the record and one count, nothing that moves or lands. */
   private claimPort(): ClaimPort {
-    let byId: ReadonlyMap<string, CommitRecord> | undefined;
     return {
       defaultTable: this.defaultTable,
       tables: this.runtime.tables,
-      commit: (id) => (byId ??= new Map(this.log.records.map((r) => [r.id, r]))).get(id as string),
+      commit: (id) => recordById(this.log, id as string), // the log's own index: a stored id that is not a string is simply not a key
       bookmark: (id) => this.runtime.bookmarks.list.find((b) => b.id === id)?.commitId,
       savedHeld: (id) => this.runtime.saved.list.some((p) => p.id === id),
       tableNow: (table) => {

@@ -1,4 +1,5 @@
 import type { BarDatum } from '../barProps.js';
+import { completeBar, completeBin } from '../positions/aggregates.js';
 import { edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from '../histogramBins.js';
 import type { ScaleKind } from '../../primitives/scales.js';
 import { firstOfEach, groupOf, groupRefusal, groupWords, readGroups, repeatNote, unplacedNotes, type GroupRead } from './groups.js';
@@ -30,7 +31,8 @@ function planOf<T extends { readonly group?: unknown }>(read: GroupRead, marks: 
 }
 
 /** A grouped bar chart's plan: one bar per category and group, the first row's where rows repeat one. Groups in the `given` order (`ChartDomain.groups`), else sorted. */
-export function groupedBars(field: string, data: readonly BarDatum[], given: readonly string[] | undefined): GroupPlan<BarDatum> {
+export function groupedBars(field: string, input: readonly BarDatum[], given: readonly string[] | undefined): GroupPlan<BarDatum> {
+  const data = input.filter(completeBar);
   const read = readGroups(field, data.map((d) => d.group), given);
   return planOf(read, data, (d, group) => `${d.category}\u0000${group}`, (d, group) => `${d.category} · ${group}: ${String(d.count)}`, ['bar', 'bars'], 'category and group', 'bar chart');
 }
@@ -45,7 +47,8 @@ export function groupedBars(field: string, data: readonly BarDatum[], given: rea
  * which edges instead (`binOverlap`). A group missing a bin the others have is
  * not an overlap: that bin is drawn missing.
  */
-export function overlaidBins(field: string, data: readonly HistogramBinDatum[], given: readonly string[] | undefined, kind?: ScaleKind): { readonly plan: GroupPlan<BinGeom>; readonly excluded: number } {
+export function overlaidBins(field: string, input: readonly HistogramBinDatum[], given: readonly string[] | undefined, kind?: ScaleKind): { readonly plan: GroupPlan<BinGeom>; readonly excluded: number } {
+  const data = input.filter(completeBin);
   const read = readGroups(field, data.map((d) => d.group), given);
   // the bins naming no group leave first, so the transform counts only the bins it could not place
   const { geoms, excluded } = toGeoms(data.filter((d) => groupOf(read, d.group) !== undefined), kind);

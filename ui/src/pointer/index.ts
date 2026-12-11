@@ -18,6 +18,7 @@ export type { LooksAtAct, NoPlacementReason, PlacementAnswer, RecordedAct, StepA
 export type { ConditionPanelLookup } from './conditionPlace.js';
 export { onScreen } from './onScreen.js';
 export type { OnScreenOptions, OnScreenPort, ShownOnScreen } from './onScreen.js';
+export type { StepCaption, StepCount } from './captions.js';
 export type { AskStatus, OnScreenAnswer, OnScreenApproval, OnScreenAsking } from './ask.js';
 export type {
   FrameSource,

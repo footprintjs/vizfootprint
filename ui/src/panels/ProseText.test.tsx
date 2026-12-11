@@ -47,7 +47,7 @@ describe('ProseText', () => {
     const onSeek = vi.fn();
     render(<ProseText text="ab" refs={[{ span: [0, 1] }]} onSeek={onSeek} />);
     const a = screen.getByRole('button', { name: 'a' });
-    expect(a.getAttribute('title')).toBe('bookmark ""');
+    expect(a.getAttribute('title')).toBe('bookmark'); // no id to name, and never an empty name in quotes
     expect(a.hasAttribute('data-vzf-seek')).toBe(false); // it goes nowhere, so it promises no navigation
     fireEvent.click(a);
     expect(onSeek).not.toHaveBeenCalled();

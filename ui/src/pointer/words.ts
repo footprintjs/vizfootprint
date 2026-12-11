@@ -101,7 +101,9 @@ export const said = {
   lookOvertakenWithNoPlace: (): string => 'Another act took the pointer over before the look was shown: it had no place on screen, and nothing was shown.',
   notReached: (): string => 'Not shown: the call ended before this item.',
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
-  sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
+  sessionMoved: (target: PointerTarget, rows?: readonly string[]): string => rows !== undefined
+    ? 'The session moved before the row pick landed. The pick was stopped and nothing was changed.'
+    : `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
   sessionMovedWithNoPlace: (why: string): string => `The session moved on before the act was performed, so nothing landed. ${why}`,
   asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
   askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',

@@ -258,6 +258,40 @@ export interface NoteView {
   readonly proposals: readonly ProposalView[];
 }
 
+/**
+ * One slot of a note AS ITS COMMIT RECORDED IT: the words, who wrote them and
+ * what they cite. Not judged at the cursor — no staleness and no check, because
+ * words written after the step in view have nothing there to be judged against.
+ */
+export interface NoteWordsView {
+  readonly slot: 'title' | 'caption';
+  readonly text: string;
+  /** The record's author, as stored: a person, the analyst (with its model when the record names one), or a person's edit of the analyst's words. */
+  readonly author: ProseStatusView['author'];
+  /** The spans that cite a commit, a bookmark or a saved selection, as stored (no `check`: that is a read at the cursor). Absent when there are none. */
+  readonly refs?: readonly ProseRefView[];
+  /** The commit that wrote these words. */
+  readonly commitId: string;
+}
+
+/**
+ * One note on the head's lineage, with the words it holds at the head
+ * (`SessionViewState.notebook`) — whatever step is in view.
+ */
+export interface NotebookNote {
+  readonly id: string;
+  /** Its words, title first, as the commits recorded them. */
+  readonly words: readonly NoteWordsView[];
+  /** The commit that wrote the words listed: the later of its slots' commits on the head's lineage. */
+  readonly at: string;
+  /**
+   * True when the step in view does not hold `at` — these words were written
+   * after it. A note whose EARLIER words stand at the step in view is also in
+   * `notes`, with those words and their judgement.
+   */
+  readonly afterCursor: boolean;
+}
+
 /** The dashboard's own words (`describe` with viewId `'dashboard'`): the same slots a view carries, judged the same way. */
 export interface DashboardWordsView {
   readonly prose: readonly ProseStatusView[];
@@ -285,6 +319,12 @@ export interface ProseRefView {
   readonly bookmark?: string;
   /** The target's name as it read when the link was made, shown in the phrase's tooltip (a later rename may leave it stale). */
   readonly label?: string;
+  /**
+   * The name the session holds NOW for the bookmark or saved selection this ref cites, joined from the same read's
+   * own lists (`./proseRefs.ts` · `nameCitedTargets`). Absent for a commit ref, and when the session no longer holds
+   * the target — the words then fall back to {@link ProseRefView.label}.
+   */
+  readonly named?: string;
   /** A saved selection by its ID (`p1`, …) — a click applies the saved logic, it never seeks. */
   readonly saved?: string;
   /** The number the ref's words state about the commit it cites (src/prose `ProseClaim`), as stored — read so an edit can keep it. Absent when the ref carries none, or the stored one is not a claim's shape. */
@@ -975,6 +1015,15 @@ export interface SessionViewState {
   readonly dashboard?: DashboardWordsView;
   /** The notes on the dashboard (the Text tool): every `note:<id>` with words at the cursor, oldest first. Absent on an older wire. */
   readonly notes?: readonly NoteView[];
+  /**
+   * Every note on the head's lineage, oldest first, whatever step is in view:
+   * each with the words it holds at the head, the commit that wrote them, and
+   * whether they were written after the step in view. A notebook lists these,
+   * so seeking back to the step a note cites does not take the later notes off
+   * the list. Read off the log by the library's own fold (`foldStateAt`).
+   * Absent on a state built by hand.
+   */
+  readonly notebook?: readonly NotebookNote[];
   /** The live selections in the shape a prose basis states them (`overview.filters`) — what an agent-authored note copies as its basis. Absent on an older wire. */
   readonly filters?: Readonly<Record<string, unknown>>;
   /** Every declared table as the def states it (the Sources tab's rows). Absent on an older wire. */

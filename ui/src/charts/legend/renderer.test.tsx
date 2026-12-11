@@ -60,7 +60,7 @@ describe('scatterRenderer', () => {
     expect(legend()!.querySelector('.vzf-legend-note')).toBeNull();
   });
 
-  it('a row with no colour is a group of its own, named, counted and pressed as the bar names and presses a missing cell', () => {
+  it('a row with no colour is a group of its own, named, counted and pressed while a bar needs a present positional category', () => {
     const root = document.createElement('div');
     document.body.appendChild(root);
     const emit = vi.fn();
@@ -72,8 +72,8 @@ describe('scatterRenderer', () => {
     // the bar drawn for the same cell lands the same value
     const barEmit = vi.fn();
     const bar = render(<VizBar viewId="b" field="team" data={[{ category: 'null', cell: null, count: 2 }, { category: '7', cell: 7, count: 2 }]} onEmit={barEmit} />);
-    fireEvent.click(within(bar.container).getByRole('button', { name: /^select null / }));
-    expect(emit.mock.calls).toEqual(barEmit.mock.calls);
+    expect(within(bar.container).queryByRole('button', { name: /^select null / })).toBeNull();
+    expect(barEmit).not.toHaveBeenCalled();
     expect(emit.mock.calls).toEqual([[{ rawValue: 'null', encoding: { kind: 'point', field: 'team' } }]]);
   });
 

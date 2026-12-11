@@ -8,7 +8,7 @@
  * itself recorded on a number field is shown on the bar it was made on, and a
  * cell the heatmap recorded on the cell it was made on.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { DispatchAction } from 'vizfootprint/session';
 import { locatePort } from '../contract/locate.js';
@@ -188,6 +188,21 @@ describe('a table row, brought into the frame by the pointer\'s first ask only',
     expect(await playing).toMatchObject({ status: 'pressed', landed: true });
     expect(stage.drawn.pressed).toEqual({ x: 50, y: 59 });
     expect(frame.scrollTop).toBe(60);
+  });
+
+  it('reveals both rows of a key pick through the table and lands once', async () => {
+    const port = locatePort();
+    const view = render(<div data-chart="table"><VizTable data={rows} columns={['id']} sort={null} locate={port} /></div>);
+    const frame = layTable(view.container);
+    const landed = vi.fn();
+    const frames = handFrames();
+    const stage = recordingStage();
+    const play = createPointer({ stage, frames, reducedMotion: () => false }).play({ ...placement(port, 'r0'), rowIds: ['r0','r12'] }, landed);
+    await runFrames(frames);
+    expect(await play).toMatchObject({status:'pressed',says:'Showing 0 of 2 selected rows. 2 not shown: "r0", "r12". Pressed 2 of 2 rows individually.'});
+    expect(stage.log.filter(s => s.startsWith('press '))).toHaveLength(2);
+    expect(frame.scrollTop).toBeGreaterThan(0);
+    expect(landed).toHaveBeenCalledTimes(1);
   });
 
   it('a person who scrolls during the glide is told the place moved; the press-time ask never scrolls back over them', async () => {

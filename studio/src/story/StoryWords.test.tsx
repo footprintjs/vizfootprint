@@ -15,7 +15,7 @@
  * | "east" (a saved selection), linked | words | a toggle button: pointing or focus lights the East bar on every chart that draws it; leaving clears; its tooltip and description say the scatter's three rows are filtered out |
  * | a chart pointed at East, then at one East row | — | "east" marked `all`, then `some` (one of its three rows) — never `all` for a part |
  * | a press | — | pins the rows past the pointer leaving; pressing again lets go |
- * | "North was picked" (a commit) | words | a click-to-seek button (`data-vzf-seek`): the click seeks the commit; pointing at it lights nothing |
+ * | "North was picked" (a commit) | words | a click-to-seek button (`data-vzf-seek`): the click seeks the commit; pointing at it lights the row the selection in force at that step picks (r6), and its description says so |
  * | a ref the story dropped | words | words with the sentence why; no control, lights nothing |
  * | no `linking` / rows refused | — | "east" is words, its tooltip naming it (and the session's sentence) |
  * | beat 2, which cites nothing | Markdown | Markdown, unchanged |
@@ -38,7 +38,7 @@ import { buildDashboard } from 'vizfootprint/def';
 import { VizBar, VizScatter, createDashboardHover, createSessionView, hoverPortOn, savedRowsWhen, sessionSource, useDashboardHover, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import { toStory, type StoryPost } from 'vizfootprint-ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
-import { READING } from './cite.js';
+import { ROWS_BEING_READ as READING } from 'vizfootprint-ui';
 import { StoryStage } from './StoryStage.js';
 
 polyfillPointerEvent();
@@ -258,7 +258,7 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
     expect([hover.get(), east().getAttribute('aria-pressed')]).toEqual([null, 'false']);
   });
 
-  it('"North was picked" is a click-to-seek button: it seeks its commit and lights nothing', async () => {
+  it('"North was picked" is a click-to-seek button: it seeks its commit, and pointing lights the row its step picked', async () => {
     const { s, hover, seeks } = await staged();
     const north = phrases()[1]!;
     expect([north.hasAttribute('data-vzf-seek'), north.getAttribute('data-ref-commit'), north.getAttribute('title'), north.getAttribute('aria-description'), north.getAttribute('aria-pressed')]).toEqual([
@@ -269,25 +269,28 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
       null,
     ]);
     fireEvent.pointerEnter(north);
+    expect(hover.get()).toEqual({ table: 'd', ids: ['r6'] });
+    expect(north.getAttribute('aria-description')).toBe(`go to where "${s.picked}" stands in this story; its one row is pointed at`);
+    fireEvent.pointerLeave(north);
     expect(hover.get()).toBeNull();
     seeks.length = 0;
     await act(async () => fireEvent.click(north));
     expect(seeks).toEqual([s.picked]);
   });
 
-  it('a ref the story dropped is words with the sentence why — no control, and it lights nothing', async () => {
+  it('a ref the story dropped is a broken link: its words with the sentence why drawn beside them — no control, and it lights nothing', async () => {
     const { hover } = await staged({
       post: (s) => ({ ...s.post, sections: s.post.sections.map((section, i) => (i === 0 ? { ...section, refs: section.refs!.slice(0, 1), dropped: [{ slot: 'caption', span: span('North was picked'), commit: 'gone', label: 'North', reason: 'not-held' }] } : section)) }),
     });
     const dropped = phrases()[1]!;
-    expect(dropped.outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-commit="gone" title="cited and not shown — this session no longer holds &quot;North&quot; (gone)"><span>North was picked</span></span>');
+    expect(dropped.outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="broken" data-ref-commit="gone"><span>North was picked</span><span class="vzf-phrase-status"> (cited and not shown — this session no longer holds "North" (gone))</span></span>');
     fireEvent.pointerEnter(dropped);
     expect(hover.get()).toBeNull();
   });
 
   it('no linking: "east" is words, named in its tooltip; rows the session refused: words, the tooltip adding why', async () => {
     await staged({ linked: false });
-    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
+    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="words" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
     cleanup();
     const refusing: SavedRowsSource = { savedRows: async (savedId) => ({ ok: false, savedId, reason: 'not-held', rejected: 'no saved selection "east" is held' }) };
     await staged({ source: refusing });
@@ -332,8 +335,8 @@ describe('a beat’s words in the flow: their citations are controls, linked to 
       await settle();
     };
     await firstBeat();
-    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
-    expect(document.querySelector('.vzf-story-cite-nowhere')!.outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
+    expect(east().outerHTML).toBe('<span class="vzf-phrase vzf-phrase-plain vzf-story-phrase" data-vzf-link="words" data-ref-saved="p1" title="the saved selection &quot;east&quot;"><strong>east</strong></span>');
+    expect(document.querySelector('.vzf-story-cite-nowhere')!.outerHTML).toBe('<span class="vzf-story-cite vzf-story-cite-nowhere" data-vzf-link="words" data-ref-saved="p1" title="cited, and it stands at no moment on this spine — a saved picture is logic, not a step"><span class="vzf-story-cite-n">1</span>east</span>');
     expect(document.querySelectorAll('[aria-disabled]')).toHaveLength(0);
   });
 

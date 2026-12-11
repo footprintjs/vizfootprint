@@ -3,7 +3,8 @@
  *
  * | case | before | after |
  * |---|---|---|
- * | a commit or bookmark phrase (no saved id) | a click seeks | `seek`: lights nothing |
+ * | a phrase citing nothing to read (no saved id, no ref, a ref with no target) | a click seeks | `seek`: lights nothing |
+ * | a commit or bookmark phrase | `seek`: lit nothing | read like a saved one: `reading`, `refused` (a moment with no selection in force says so), or `rows` with the same per-view words |
  * | a saved phrase, rows not read yet | — | `reading`: lights nothing |
  * | a saved phrase the session refused | — | `refused`, lights nothing, says "pointing lights nothing: <the session's sentence>" |
  * | a saved phrase with rows | bare ids | `rows` ON ITS TABLE, plus the rows a relation carried (only when there are any) |
@@ -24,7 +25,8 @@
  * | pointed words, rows pointed at only in part | — | "its one row is pointed at only in part"; "K of N rows … , P of them only in part" — never "all" |
  */
 import { describe, expect, it } from 'vitest';
-import type { SavedRowsInView, SavedRowsResult } from 'vizfootprint/session';
+import type { MomentRowsResult, SavedRowsInView, SavedRowsResult } from 'vizfootprint/session';
+import type { MomentRows } from './momentRows.js';
 import { hoverPort, markHover } from '../charts/hover/index.js';
 import { drawnWords, filteredWords, partlyWords, phraseRows, pointedWords } from './phraseRows.js';
 
@@ -43,6 +45,21 @@ describe('phraseRows', () => {
     ['some filtered out on one view', 'p1', ok(['r1', 'r2', 'r3'], [view('v', 3, 1)]), { kind: 'rows', rows: { table: 'books', ids: ['r1', 'r2', 'r3'] }, said: 'lit on 1 of 1 view; on "v" 2 of 3 rows are filtered out' }],
   ] as const)('%s', (_name, savedId, answer, expected) => {
     expect(phraseRows(savedId, answer)).toEqual(expected);
+  });
+
+  const step = (rowIds: string[], views: SavedRowsInView[] = [view('v', rowIds.length, rowIds.length)]): MomentRowsResult => ({ ok: true, commitId: 's2', table: 'books', rowIds, related: [], views });
+  it.each([
+    ['no ref', undefined, step(['r1']), { kind: 'seek' }],
+    ['a ref with no target', {}, step(['r1']), { kind: 'seek' }],
+    ['a step, not read yet', { commit: 's2' }, undefined, { kind: 'reading' }],
+    ['a bookmark, not read yet', { bookmark: 'b1' }, undefined, { kind: 'reading' }],
+    ['a step with no selection in force', { commit: 's2' }, { ok: false, commitId: 's2', reason: 'no-selection', rejected: 'no selection was in force at this step' } as MomentRowsResult, { kind: 'refused', said: 'pointing lights nothing: no selection was in force at this step' }],
+    ['a bookmark the page does not hold', { bookmark: 'b9' }, { ok: false, bookmarkId: 'b9', reason: 'not-held', rejected: 'no bookmark "b9" is held' } as MomentRows, { kind: 'refused', said: 'pointing lights nothing: no bookmark "b9" is held' }],
+    ['a step with rows', { commit: 's2' }, step(['r1', 'r2']), { kind: 'rows', rows: { table: 'books', ids: ['r1', 'r2'] } }],
+    ['a bookmark, some filtered out', { bookmark: 'b1' }, step(['r1', 'r2', 'r3'], [view('v', 3, 1)]), { kind: 'rows', rows: { table: 'books', ids: ['r1', 'r2', 'r3'] }, said: 'lit on 1 of 1 view; on "v" 2 of 3 rows are filtered out' }],
+    ['the saved ref form', { saved: 'p1' }, ok(['r1']), { kind: 'rows', rows: { table: 'books', ids: ['r1'] } }],
+  ] as const)('a ref: %s', (_name, ref, answer, expected) => {
+    expect(phraseRows(ref, answer)).toEqual(expected);
   });
 });
 

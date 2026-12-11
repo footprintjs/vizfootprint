@@ -128,7 +128,7 @@ describe('README.md: the examples are one script, and it runs', () => {
   });
 
   it('holds exactly the checks it was written with — one that loses its arrow or its line is a check nobody runs', () => {
-    expect(checks.length, 'a `// →` line was added or removed: change this number on purpose').toBe(22);
+    expect(checks.length, 'a `// →` line was added or removed: change this number on purpose').toBe(25);
     expect(new Set(checks).size, 'two identical check lines would share one result').toBe(checks.length);
     const afterCode = lines.filter((line) => /\S.*\/\/ /.test(line) && !line.trim().startsWith('//') && !CHECK.test(line));
     expect(afterCode, 'a comment after an expression must be a `// →` check; put any other comment on its own line').toEqual([]);
@@ -163,7 +163,7 @@ describe('README.md: "What you can do today" keeps one example and one README li
       'The record, named paths and branches',
       'What an agent can read and do',
       'Analyses and new columns without writing code',
-      'Notes that cite the record, and a story from bookmarks',
+      'Notes that cite the record, and a story from bookmarks and notes',
     ]);
   });
 
@@ -184,6 +184,14 @@ describe('README.md: "What you can do today" keeps one example and one README li
   it('the tool table names exactly the tools a default port serves', () => {
     const table = [...capabilities[3].matchAll(/^\| `(viz\.[a-z_]+)` \|/gm)].map((m) => m[1]);
     expect(table).toEqual(vizToolDescriptors().map((tool) => tool.name));
+  });
+
+  it('names the one tool `notes: true` adds, and says it is off by default', () => {
+    const added = vizToolDescriptors({ notes: true }).map((tool) => tool.name).filter((name) => !vizToolDescriptors().some((tool) => tool.name === name));
+    expect(added).toEqual(['viz.note']);
+    expect(capabilities[3]).toContain('One more tool is off by default. With `vizAsTools(session, { notes: true })` the host adds `viz.note`.');
+    expect(capabilities[3]).toContain(`A host that turns it on serves ${word(vizToolDescriptors({ notes: true }).length)} tools.`);
+    expect(capabilities[3]).toContain('`mcpServer(session, { notes: true })` serves `viz.note` too.');
   });
 
   it('"Eleven kinds of analysis" is the count the definition door knows, and the four it names are among them', () => {

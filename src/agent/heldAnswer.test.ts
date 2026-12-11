@@ -829,10 +829,11 @@ describe('no argument of any tool, and nothing in the host context, can state an
     'viz.why': { target: 'price' },
     'viz.compare': { a: 'main', b: 'main' },
     'viz.chart_kinds': {},
+    'viz.note': { text: 'Prices fell.' },
   };
 
   /** Commits each tool's call lands in the session made below (two acts of a person first), from the run. */
-  const LANDS: Record<string, number> = { 'viz.dispatch': 1, 'viz.declare_analysis': 1, 'viz.propose_chart': 2, 'viz.clear_all': 1, 'viz.open': 2 };
+  const LANDS: Record<string, number> = { 'viz.dispatch': 1, 'viz.declare_analysis': 1, 'viz.propose_chart': 2, 'viz.clear_all': 1, 'viz.open': 2, 'viz.note': 1 };
   const twoActs = async (): Promise<InteractionSession> => {
     const s = fresh();
     await person(s);

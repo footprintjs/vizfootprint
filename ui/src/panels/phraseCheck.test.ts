@@ -20,9 +20,11 @@ describe('phraseCheck', () => {
     ['a saved selection with a stray `at` (by hand): never a position', { span: [0, 1], saved: 'p1', check: { status: 'cites', at: 's3' } }, { linked: true, tone: 'cites', sentence: 'cites #s3' }],
     ['a saved selection cited: no position, so its name', { span: [0, 1], saved: 'p1', label: 'coastal', check: { status: 'cites' } }, { linked: true, tone: 'cites', sentence: 'cites saved selection "coastal"' }],
     ['a commit not held', { span: [0, 1], commit: 's9', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited #s9, not held' }],
-    ['a saved selection not held, named by its id when it carried no name', { span: [0, 1], saved: 'p4', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited saved selection "p4", not held' }],
-    ['off the path', { span: [0, 1], commit: 's5', check: { status: 'off-branch', at: 's5' } }, { linked: false, tone: 'off-branch', sentence: 'cites #s5, on another path' }],
-    ['off the path with no position served (by hand)', { span: [0, 1], bookmark: 'b2', label: 'Later', check: { status: 'off-branch' } }, { linked: false, tone: 'off-branch', sentence: 'cites bookmark "Later", on another path' }],
+    ['a saved selection not held, with no name known: its kind beside its id, never the id alone', { span: [0, 1], saved: 'p4', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited saved selection p4, not held' }],
+    ['a bookmark not held, named by the name its ref carried', { span: [0, 1], bookmark: 'b4', label: 'Start', check: { status: 'not-held' } }, { linked: false, tone: 'not-held', sentence: 'cited bookmark "Start", not held' }],
+    ['a commit off the path: a broken link', { span: [0, 1], commit: 's5', check: { status: 'off-branch', at: 's5' } }, { linked: false, tone: 'off-branch', sentence: 'cites #s5, on another path' }],
+    ['a bookmark off the path: still a live seek (a bookmark is a named position on any path), its name and the path said', { span: [0, 1], bookmark: 'b2', named: 'Later', label: 'Old name', check: { status: 'off-branch', at: 's5' } }, { linked: true, tone: 'off-branch', sentence: 'bookmark "Later" is on another path' }],
+    ['a bookmark off the path, no name known', { span: [0, 1], bookmark: 'b2', check: { status: 'off-branch' } }, { linked: true, tone: 'off-branch', sentence: 'bookmark b2 is on another path' }],
     ['not checked, a reason', { span: [0, 1], commit: 's2', check: { status: 'not-checked', at: 's2', reason: 'data-replaced' } }, { linked: true, tone: 'not-checked', sentence: 'not checked: the data was replaced since this point', position: 's2' }],
     ['not checked, no reason', { span: [0, 1], commit: 's2', check: { status: 'not-checked' } }, { linked: true, tone: 'not-checked', sentence: 'not checked', position: 's2' }],
   ];
@@ -59,8 +61,10 @@ describe('phraseCheck', () => {
 
   it('names what a ref cites', () => {
     expect(citedWords({ span: [0, 1], commit: 's1' })).toBe('#s1');
-    expect(citedWords({ span: [0, 1], bookmark: 'b1' })).toBe('bookmark "b1"');
+    expect(citedWords({ span: [0, 1], bookmark: 'b1' })).toBe('bookmark b1');
     expect(citedWords({ span: [0, 1], bookmark: 'b1', label: 'Start' })).toBe('bookmark "Start"');
-    expect(citedWords({ span: [0, 1] })).toBe('bookmark ""');
+    expect(citedWords({ span: [0, 1], bookmark: 'b1', label: 'Start', named: 'Opening' })).toBe('bookmark "Opening"'); // the name the session holds now wins over the one the ref carried
+    expect(citedWords({ span: [0, 1], saved: 'p1', label: '' })).toBe('saved selection p1');
+    expect(citedWords({ span: [0, 1] })).toBe('bookmark');
   });
 });

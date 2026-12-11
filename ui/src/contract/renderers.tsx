@@ -55,6 +55,8 @@
  *     cannot drift from the charts it wraps.
  */
 
+import { placedEdge, placedNode } from '../charts/positions/network.js';
+
 import { tableSortProps } from './arrangement/tableSort.js';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -107,6 +109,7 @@ import { frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
 import { bandOrder, countSpan, epochOf, type ChartDomain, type AxisSide, type ScaleKind } from '../primitives/scales.js';
 import { withYTarget } from '../primitives/yTarget.js';
+import { missingPosition } from '../charts/positions/missing.js';
 import { slotName } from '../primitives/slotValues.js';
 import { targetScaleRefusal } from './yTarget.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
@@ -379,7 +382,10 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
     render(state, handshake) {
       const regionField = boundField(state.encodings, 'region', 'region');
       const valueField = options.valueField ?? 'value';
-      const data = state.rows.map((r) => ({ region: String(cellOf(r, regionField)), value: num(cellOf(r, valueField)) }));
+      const data = state.rows.map((r) => {
+        const key = cellOf(r, regionField);
+        return { region: missingPosition(key) ? '' : String(key), value: num(cellOf(r, valueField)) };
+      });
       return (
         <VizMap
           viewId={handshake.viewId}
@@ -405,12 +411,11 @@ export type { HistogramRendererOptions } from './histogramMark.js';
 /**
  * A ROW-LABEL CELL as the y side of a cell clause can carry it — `CellSide`'s
  * point arm (`vizfootprint/data`), which is a scalar. Anything else offers
- * NOTHING rather than a fabricated 0 the way {@link edge} must (an edge is a
- * position and has to exist; a clause value does not, and the label then
- * stands as the value — `../primitives/slotValues.ts` · `slotValue`).
+ * no typed clause value. A present non-scalar keeps its existing display label.
  */
 function rowCell(v: unknown): number | string | boolean | undefined {
-  return typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' ? v : undefined;
+  if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
+  return v == null ? undefined : slotName(v);
 }
 
 /**
@@ -667,18 +672,6 @@ function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, keyFiel
 }
 
 /**
- * One endpoint cell as a real coordinate, or null. WHY not `num`: `bringOver`
- * writes `null` for an endpoint that names nothing in the related table and
- * COUNTS it, so coercing that to 0 would draw a link from the origin — a hub
- * where no node is — and drag the shared frame's extent to it. The absence
- * stays an absence, the way a highlighted count no row carries does (`sentCount`, `../charts/share`).
- */
-function coordinateAt(row: RenderRow, field: string): number | null {
-  const value = cellOf(row, field);
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-/**
  * The edges layer's endpoint IDENTITY columns — what each link NAMES, as
  * against the four position columns it is drawn by. One spelling, because two
  * readers ask for them now: the links (whose ends these are) and the walk
@@ -698,11 +691,10 @@ function edgesOf(layer: RenderLayer, endpoints: EndpointFields): NetworkEdge[] {
   const [sourceField, targetField] = endpointKeysOf(layer);
   const edges: NetworkEdge[] = [];
   for (const row of layer.rows) {
-    const sx = coordinateAt(row, endpoints.sx);
-    const sy = coordinateAt(row, endpoints.sy);
-    const tx = coordinateAt(row, endpoints.tx);
-    const ty = coordinateAt(row, endpoints.ty);
-    if (sx === null || sy === null || tx === null || ty === null) continue;
+    const sx = num(cellOf(row, endpoints.sx));
+    const sy = num(cellOf(row, endpoints.sy));
+    const tx = num(cellOf(row, endpoints.tx));
+    const ty = num(cellOf(row, endpoints.ty));
     edges.push({ source: String(cellOf(row, sourceField)), target: String(cellOf(row, targetField)), sx, sy, tx, ty, row });
   }
   return edges;
@@ -938,7 +930,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       const walk = edge === null || edgeVoice === undefined ? undefined : { field: endpointKeysOf(edge.layer)[0], emit: edgeVoice.emit };
       const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === null ? [] : edgesOf(edge.layer, edge.endpoints) };
       // the substrate both groups are placed by — the library's fold, or the host's when it pushed one
-      const domain = substrateOf(marks.nodes, marks.edges, layers, state.frame);
+      const domain = substrateOf(marks.nodes.filter(placedNode), marks.edges.filter(placedEdge), layers, state.frame);
       return (
         <NetworkFrame
           viewId={handshake.viewId}

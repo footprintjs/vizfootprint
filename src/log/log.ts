@@ -15,7 +15,7 @@
  * R# satisfied (SPEC.md §3):
  *  - R2  replay is a MODE — replayLog only ADDS `cause.replayed = true`.
  *  - R5  commits carry DATA-space values (not pixels); replay rebuilds
- *        identical predicate SQL in a fresh selection.
+ *        the data predicate in a fresh selection. Prose has no predicate.
  *  - R8  append-only branching via parent pointers. There is deliberately NO
  *        delete/remove/edit API on the log — enforced by construction, in
  *        three layers (see src/log/README.md, "the trace is tamper-evident"):
@@ -37,6 +37,7 @@
 import { registerRecordIndex } from './recordIndex.js';
 import { NativeAppendRefused, registerGuardedWriter, type NativeAppendGuard } from './appendGuard.js';
 import { replayInput } from './replayInput.js';
+import { PROSE_VIEW_PREFIX } from './proseLane.js';
 export { replayInput } from './replayInput.js';
 export { recordById } from './recordIndex.js';
 import { ACTORS, isActor, parseCause, validateCause, type Cause } from '../cause/index.js';
@@ -153,7 +154,7 @@ export interface CommitRecord {
   readonly fields?: readonly [string, string];
   /** Registry ids whose sources form the cross-filter self-exclusion set. */
   readonly clientViewIds: readonly string[];
-  /** Predicate SQL string — a descriptor for verification / replay determinism. */
+  /** Predicate SQL descriptor for verification and replay. "null" means the act has no predicate. */
   readonly predicateSQL: string;
   /** The two-slot cause (+ `replayed:true` once re-emitted by a replay). */
   readonly cause: Cause;
@@ -391,13 +392,15 @@ export class CauseSelectionSession {
     // the selection that is already standing.
     const value = copyValue(input.value);
 
+    // Prose keeps its record value for the fold, with no data predicate for the port.
+    const selectionValue = input.kind === 'point' && input.viewId.startsWith(PROSE_VIEW_PREFIX) ? null : value;
     const spec: CauseClauseSpec =
       isPairKind(input.kind)
         // `fields!` — the refusal at the top of this method already proved it
         // present; `CommitInput` is one interface rather than a discriminated
         // union, so the compiler cannot carry that proof down here.
         ? { kind: input.kind, source, fields: input.fields!, value: value as never, cause, clients }
-        : { kind: input.kind, source, field: input.field, value: value as never, cause, clients };
+        : { kind: input.kind, source, field: input.field, value: selectionValue as never, cause, clients };
     const clause = this.port.clause(spec);
     // WHY throw here and not in the port: a port never throws for a shape (its answer is a union); the
     // log's JUDGE phase is where a refused clause becomes an act that did not happen

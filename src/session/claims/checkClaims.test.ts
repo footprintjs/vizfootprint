@@ -21,6 +21,9 @@
  * | a stored claim whose span's digits disagree with its value (`8` claimed 3, Arabic-Indic `٣` claimed 8, `1.204` claimed 1204) | `not-checked`, `claim-not-read`, never `holds` or `differs` |
  * | a stored claim whose span is outside the text, or that names no target, or two | `not-checked`, `claim-not-read` |
  * | a bookmark ref with NO claim, in a record that carries one | `cites` at its commit when held, `not-held` when not |
+ * | a record with NO claim whose every target is held (on any path) | left out: served as stored; no lineage asked |
+ * | a record with NO claim holding a ref the session no longer holds | every ref served: `cites` or `not-held`, never `off-branch`; nothing counted |
+ * | a commit cited from a record with a claim that descends from the words' tip | on the path: judged (`holds`/`differs`, `cites`), never `off-branch` |
  * | a stored claim on a table the dashboard does not hold, or with no table where there are several | `not-checked`, `table-missing` |
  */
 import { describe, expect, it } from 'vitest';
@@ -58,7 +61,7 @@ function portWith(answers: (number | null)[], now: TableNow = PLAIN): ClaimPort 
 const claimed = (value: number, commitId = 's1'): ProseRef => ({ span: [0, 1], commit: commitId, claim: { measure: 'rows', value } });
 /** No digit in the text: the digit rule agrees with any value, so these cases test the rest. */
 const TEXT = 'x';
-const subject = (refs: readonly ProseRef[]) => [{ key: claimKey('note:n1', 'caption'), refs, text: TEXT, lineage: new Set(['s1', 's2']) }];
+const subject = (refs: readonly ProseRef[]) => [{ key: claimKey('note:n1', 'caption'), refs, text: TEXT, lineage: new Set(['s1', 's2']), tip: 's2' }];
 
 describe('the one engine read', () => {
   it('an engine that gives no count is unreadable — and is asked again on the next read, never cached', async () => {
@@ -83,12 +86,72 @@ describe('the one engine read', () => {
     const counts: Record<string, number> = { t: 8, u: 3 };
     const port = { ...portWith([]), tables: ['t', 'u'], count: async (table: string) => counts[table]! };
     const refs = [{ span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 't' } }, { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 3, table: 'u' } }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'holds', recorded: 8, at: 's1' }, { status: 'holds', recorded: 3, at: 's1' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']), tip: 's1' }], port)).get('k')).toEqual([{ status: 'holds', recorded: 8, at: 's1' }, { status: 'holds', recorded: 3, at: 's1' }]);
     expect(CountCache.key('rows', 't', 's1', undefined, undefined)).not.toBe(CountCache.key('rows', 'u', 's1', undefined, undefined));
   });
 
-  it('a record with no claim is left out of the answer', async () => {
+  it('a record with no claim whose every ref reaches its target is left out of the answer', async () => {
     expect((await new ClaimChecker().check(subject([{ span: [0, 1], commit: 's1' }]), portWith([]))).size).toBe(0);
+  });
+});
+
+/**
+ * A record with NO claim is asked one question: does the session still hold what each ref cites? Served as stored
+ * while every target is held; when one is not, every ref is served — `cites` or `not-held`, never `off-branch` (such
+ * words say nothing about a path). Each row: the refs, and what is served (`undefined` = left out). `s9` is a commit
+ * held on another path; `gone` is not held; bookmark `b1` marks s2, `b9` marks s9, `bx` is let go; saved `p1` is held,
+ * `px` is let go. No lineage is asked, and nothing counted.
+ */
+describe('a record with no claim, judged only for a target no longer held', () => {
+  const port = {
+    ...portWith([]),
+    commit: (id: unknown) => (id === 'gone' ? undefined : commit(id as string)),
+    bookmark: (id: unknown) => (id === 'b1' ? 's2' : id === 'b9' ? 's9' : undefined),
+    savedHeld: (id: unknown) => id === 'p1',
+  };
+  const HELD = [{ span: [0, 1], commit: 's1' }, { span: [0, 1], bookmark: 'b1' }, { span: [0, 1], saved: 'p1' }] as const;
+  const CITES = [{ status: 'cites', at: 's1' }, { status: 'cites', at: 's2' }, { status: 'cites' }];
+  it.each([
+    ['every ref held', [...HELD], undefined],
+    ['a commit held on another path', [...HELD, { span: [0, 1], commit: 's9' }], undefined],
+    ['a bookmark marking a commit on another path', [...HELD, { span: [0, 1], bookmark: 'b9' }], undefined],
+    ['a bookmark let go', [...HELD, { span: [0, 1], bookmark: 'bx' }], [...CITES, { status: 'not-held' }]],
+    ['a saved selection let go', [...HELD, { span: [0, 1], saved: 'px' }], [...CITES, { status: 'not-held' }]],
+    ['a commit not held, beside one on another path', [...HELD, { span: [0, 1], commit: 's9' }, { span: [0, 1], commit: 'gone' }], [...CITES, { status: 'cites', at: 's9' }, { status: 'not-held' }]],
+    ['a stored ref that is not a record, beside a broken one', ['x', { span: [0, 1], saved: 'px' }], [{ status: 'not-checked', reason: 'claim-not-read' }, { status: 'not-held' }]],
+    ['a stored ref that is not a record, alone', ['x'], undefined],
+  ] as const)('%s', (_name, refs, served) => {
+    expect(new ClaimChecker().held([{ key: 'k', refs }], port).get('k')).toEqual(served);
+    expect(port.asked).toBe(0); // a lookup, never a count
+  });
+
+  it('a record with no claim handed to the claim check is left out of the answer', async () => {
+    expect((await new ClaimChecker().check(subject([{ span: [0, 1], commit: 'gone' }]), port)).size).toBe(0);
+  });
+});
+
+/**
+ * A commit is on the words' path when it is on their lineage or descends from its tip — the words were written (or
+ * declared) before the session went there. The log here: s1 → s2 (the tip), s2 → s3 → s4, s1 → s9; `loop` is its own
+ * parent, `orphan`'s parent is not held. The empty lineage (a cursor before any act) has no tip: every held commit
+ * descends from the root.
+ */
+describe('on the path: the lineage, and what descends from its tip', () => {
+  const PARENTS: Record<string, string | null> = { s1: null, s2: 's1', s3: 's2', s4: 's3', s9: 's1', loop: 'loop', orphan: 'missing' };
+  const port = { ...portWith([8, 8, 8, 8, 8]), commit: (id: unknown) => (typeof id === 'string' && id in PARENTS ? commit(id, { parent: PARENTS[id] }) : undefined) };
+  const at = (lineage: string[], tip: string | null, target: string) =>
+    new ClaimChecker().check([{ key: 'k', refs: [claimed(8, target), { span: [0, 1], commit: target }], text: TEXT, lineage: new Set(lineage), tip }], port).then((m) => m.get('k')!.map((c) => c.status));
+  it.each([
+    ['on the lineage', ['s1', 's2'], 's2', 's1', ['holds', 'cites']],
+    ['the tip itself', ['s1', 's2'], 's2', 's2', ['holds', 'cites']],
+    ['a child of the tip', ['s1', 's2'], 's2', 's3', ['holds', 'cites']],
+    ['a grandchild of the tip', ['s1', 's2'], 's2', 's4', ['holds', 'cites']],
+    ['a sibling branch off the lineage below the tip', ['s1', 's2'], 's2', 's9', ['off-branch', 'off-branch']],
+    ['a cycle never on the lineage', ['s1', 's2'], 's2', 'loop', ['off-branch', 'off-branch']],
+    ['a parent the log does not hold', ['s1', 's2'], 's2', 'orphan', ['off-branch', 'off-branch']],
+    ['no lineage yet: every held commit descends from the root', [], null, 's9', ['holds', 'cites']],
+  ] as const)('%s', async (_name, lineage, tip, target, statuses) => {
+    expect(await at([...lineage], tip, target)).toEqual(statuses);
   });
 });
 
@@ -115,7 +178,7 @@ describe('the status table, one ref of each kind in one record', () => {
       claimed(4, 's9'),
     ];
     const lineage = new Set(['s1', 's2', 's9']);
-    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage }], port)).get('k')).toEqual([
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage, tip: 's9' }], port)).get('k')).toEqual([
       { status: 'holds', recorded: 4, at: 's1' },
       { status: 'differs', recorded: 5, at: 's2' },
       { status: 'cites', at: 's2' },
@@ -144,7 +207,7 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
       'a ref',
     ];
     const many = Array.from({ length: CLAIMS_PER_READ }, () => odd[0]);
-    const checks = (await new ClaimChecker().check([{ key: 'k', refs: [...odd, ...many, claimed(8)], text: TEXT, lineage: new Set(['s1']) }], port)).get('k')!;
+    const checks = (await new ClaimChecker().check([{ key: 'k', refs: [...odd, ...many, claimed(8)], text: TEXT, lineage: new Set(['s1']), tip: 's1' }], port)).get('k')!;
     expect(checks.slice(0, 7)).toEqual(Array.from({ length: 7 }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
     expect(checks.at(-1)).toEqual({ status: 'holds', recorded: 8, at: 's1' }); // past 16 malformed claims: none of them used the limit
     expect(port.asked).toBe(1);
@@ -155,7 +218,7 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
     const port = { ...portWith([8]), savedHeld: (id: unknown) => (asked.push(id), id === 'p1'), bookmark: (id: unknown) => (asked.push(id), id === 'b1' ? 's1' : undefined) };
     const claim = { measure: 'rows', value: 8 };
     const refs = [{ span: [0, 1], saved: 'p1', claim }, { span: [0, 1], saved: 'p0', claim }, { span: [0, 1], bookmark: 'b1', claim }, { span: [0, 1], bookmark: 'b0', claim }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual(Array.from({ length: 4 }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']), tip: 's1' }], port)).get('k')).toEqual(Array.from({ length: 4 }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
     expect([asked, port.asked]).toEqual([[], 0]);
   });
 
@@ -172,7 +235,7 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
     for (const [text, value, read] of CASES) {
       const port = portWith([value]);
       const end = text.indexOf(' ');
-      const checks = (await new ClaimChecker().check([{ key: 'k', refs: [{ span: [0, end], commit: 's1', claim: { measure: 'rows', value } }], text, lineage: new Set(['s1']) }], port)).get('k');
+      const checks = (await new ClaimChecker().check([{ key: 'k', refs: [{ span: [0, end], commit: 's1', claim: { measure: 'rows', value } }], text, lineage: new Set(['s1']), tip: 's1' }], port)).get('k');
       expect(checks).toEqual([read ? { status: 'holds', recorded: value, at: 's1' } : { status: 'not-checked', reason: 'claim-not-read' }]);
       expect(port.asked).toBe(read ? 1 : 0);
     }
@@ -189,17 +252,17 @@ describe('a stored claim is never trusted: judged with the door\'s own shape rul
       { span: [-1, 1], commit: 's1', claim },
       { commit: 's1', claim },
     ];
-    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']) }], portWith([8]))).get('k')).toEqual(Array.from({ length: refs.length }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
+    expect((await new ClaimChecker().check([{ key: 'k', refs, text: TEXT, lineage: new Set(['s1']), tip: 's1' }], portWith([8]))).get('k')).toEqual(Array.from({ length: refs.length }, () => ({ status: 'not-checked', reason: 'claim-not-read' })));
     // no text stored at all: no span is inside it
-    expect((await new ClaimChecker().check([{ key: 'k', refs: [claimed(8)], text: undefined, lineage: new Set(['s1']) }], portWith([8]))).get('k')).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [claimed(8)], text: undefined, lineage: new Set(['s1']), tip: 's1' }], portWith([8]))).get('k')).toEqual([{ status: 'not-checked', reason: 'claim-not-read' }]);
   });
 
   it('a table the dashboard does not hold — or none named where there are several — is table-missing, never computed or unreadable', async () => {
     const port = { ...portWith([]), tableNow: (table: string) => (table === 't' ? PLAIN : undefined) };
     const refs = [claimed(8), { span: [0, 1], commit: 's1', claim: { measure: 'rows', value: 8, table: 'nope' } }];
-    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[1]], text: TEXT, lineage: new Set(['s1']) }], port)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[1]], text: TEXT, lineage: new Set(['s1']), tip: 's1' }], port)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
     const several = { ...port, tables: ['t', 'u'] };
-    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], text: TEXT, lineage: new Set(['s1']) }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
+    expect((await new ClaimChecker().check([{ key: 'k', refs: [refs[0]], text: TEXT, lineage: new Set(['s1']), tip: 's1' }], several)).get('k')).toEqual([{ status: 'not-checked', at: 's1', reason: 'table-missing' }]);
     expect(port.asked).toBe(0);
   });
 });

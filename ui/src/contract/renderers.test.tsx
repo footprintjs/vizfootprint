@@ -102,17 +102,16 @@ const ROWS: RenderRow[] = [
 ];
 
 describe('scatterRenderer', () => {
-  it('encodes via the state encodings; a custom idField wins; a row without it falls back to its index; non-numbers draw at 0; colorOf colours by the color encoding', () => {
+  it('encodes via the state encodings; a custom idField wins; a row without it falls back to its index; non-numbers have no position; colorOf colours by the color encoding', () => {
     const colorOf = vi.fn((c: string | undefined) => (c === 'Casual' ? '#111111' : '#222222'));
     const r = scatterRenderer({ idField: 'key', colorOf });
     const { el, m } = mounted(r);
     m.update(state(ROWS, { x: 'price', y: 'rating', color: 'category' }));
     const dots = el.querySelectorAll('circle.vzf-dot');
-    expect(dots).toHaveLength(2);
+    expect(dots).toHaveLength(1);
     expect(colorOf).toHaveBeenCalledWith('Casual');
     expect(dots[0]!.getAttribute('fill')).toBe('#111111');
-    // row 2's price is not a number → x renders at the 0 coordinate, honestly
-    expect(el.querySelector('svg')!.getAttribute('aria-label')).toBe('scatter of rating against price');
+    expect(el.textContent).toContain('1 row draws nothing');
     m.unmount();
   });
 
@@ -302,9 +301,12 @@ describe('the renderers carry the SLOT’S OWN CELL beside its label — a band�
     m.unmount();
   });
 
-  it('a row CELL nothing a clause can carry leaves the LABEL standing — a `null` point clause is IS NULL and an `undefined` one CLEARS, and a cell click gestured for neither', () => {
+  it('a missing categorical position offers no cell; the literal category is still selectable', () => {
     const { el, m, emit } = mountedWith(heatmapRenderer({ yRowField: 'inStock' }));
-    m.update(state([{ x0: 0, x1: 50, inStock: null, count: 3 }], { x: 'price', y: 'inStock' }));
+    const update = (value: unknown) => m.update(state([{ x0: 0, x1: 50, inStock: value, count: 3 }], { x: 'price', y: 'inStock' }));
+    update(null);
+    expect(el.querySelector('[data-cell]')).toBeNull();
+    update('null');
     actFireEvent.click(el.querySelector('[data-cell="0|null"]')!);
     expect(emit).toHaveBeenCalledWith({ rawValue: [[0, 50], 'null'], encoding: { kind: 'cell', fields: ['price', 'inStock'] } });
     m.unmount();
@@ -329,14 +331,14 @@ describe('the renderers carry the SLOT’S OWN CELL beside its label — a band�
 });
 
 describe('barRenderer', () => {
-  it('reads the category from the encoding and the count from a custom countField; non-numbers count 0', () => {
+  it('reads the category from the encoding and the count from a custom countField; a non-numeric count omits the bar', () => {
     const r = barRenderer({ countField: 'n' });
     const { el, m } = mounted(r);
     m.update(state([{ kind: 'A', n: 7 }, { kind: 'B', n: 'oops' }], { category: 'kind' }));
     const bars = el.querySelectorAll('rect.vzf-barrect');
-    expect(bars).toHaveLength(2);
+    expect(bars).toHaveLength(1);
     expect(bars[0]!.getAttribute('aria-label')).toBe('select A (7)');
-    expect(bars[1]!.getAttribute('aria-label')).toBe('select B (0)');
+    expect(el.textContent).toContain('1 row draws nothing');
     m.unmount();
   });
 
@@ -381,23 +383,23 @@ describe('mapRenderer', () => {
 });
 
 describe('histogramRenderer', () => {
-  it('reads bucket edges/counts from custom fields and the emit field from the x encoding; junk edges fall to 0, junk counts to 0', () => {
+  it('reads bucket edges/counts from custom fields and the emit field from the x encoding; unreadable edges or counts omit the bin', () => {
     const r = histogramRenderer({ x0Field: 'lo', x1Field: 'hi', countField: 'n', countLabel: 'sales' });
     const { el, m } = mounted(r);
     m.update(
       state(
         [
           { lo: 0, hi: 10, n: 4 },
-          { lo: 10, hi: 20, n: 'oops' }, // junk count → 0 (an honest empty bucket)
-          { lo: { bad: true }, hi: 30, n: 9 }, // junk edge → 0 (still a positionable number)
+          { lo: 10, hi: 20, n: 'oops' }, // unreadable count omits this bucket
+          { lo: { bad: true }, hi: 30, n: 9 }, // unreadable edge omits this bucket
         ],
         { x: 'price' },
       ),
     );
     const hits = el.querySelectorAll('rect.vzf-hist-hit');
-    expect(hits).toHaveLength(3);
+    expect(hits).toHaveLength(1);
     expect(hits[0]!.getAttribute('aria-label')).toBe('price 0–10 (4 sales)');
-    expect(hits[1]!.getAttribute('aria-label')).toBe('price 10–20 (0 sales)');
+    expect(el.textContent).toContain('2 points are not drawn');
     m.unmount();
   });
 
@@ -419,15 +421,15 @@ describe('heatmapRenderer (D30 — the cell renderer)', () => {
       state(
         [
           { lo: 0, hi: 10, cat: 'A', n: 4 },
-          { lo: 0, hi: 10, cat: 'B', n: 'oops' }, // junk count → 0 (an honest empty cell)
+          { lo: 0, hi: 10, cat: 'B', n: 'oops' }, // unreadable count omits this cell
         ],
         { x: 'price', y: 'category' },
       ),
     );
     const cells = el.querySelectorAll('rect.vzf-heatcell');
-    expect(cells).toHaveLength(2);
+    expect(cells).toHaveLength(1);
     expect(cells[0]!.getAttribute('aria-label')).toBe('price 0–10 and category A · 4 sales');
-    expect(cells[1]!.getAttribute('aria-label')).toBe('price 0–10 and category B · no sales');
+    expect(el.textContent).toContain('1 point is not drawn');
     m.unmount();
   });
 
@@ -456,7 +458,7 @@ describe('boxPlotRenderer', () => {
     m.unmount();
   });
 
-  it('a date-domain stat (an ISO string) passes through; a non-number/string stat degrades to 0', () => {
+  it('a date-domain stat (an ISO string) passes through; an unreadable statistic leaves the box out', () => {
     const r = boxPlotRenderer();
     const { el, m } = mounted(r);
     m.update(
@@ -467,14 +469,15 @@ describe('boxPlotRenderer', () => {
           median: '2026-04-05',
           q3: '2026-04-07',
           whiskerLo: '2026-04-01',
-          whiskerHi: { bad: true }, // junk stat → 0, honestly, never guessed
+          whiskerHi: { bad: true },
           outliers: [],
           count: 5,
         },
       ]),
     );
     const hit = el.querySelector('rect.vzf-box-hit')!;
-    expect(hit.getAttribute('aria-label')).toBe('category A · 5 rows · median 2026-04-05');
+    expect(hit).toBeNull();
+    expect(el.textContent).toContain('1 point is not drawn');
     m.unmount();
   });
 

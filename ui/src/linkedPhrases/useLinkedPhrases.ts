@@ -56,10 +56,13 @@
  * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { hoverAttrs, hoverPort, markHover, rowsOn, useHoverVoice } from '../charts/hover/index.js';
+import { hoverAttrs, hoverPort, markHover, useHoverVoice } from '../charts/hover/index.js';
 import type { FocusHover, PointerHover, TableHover } from '../charts/hover/index.js';
-import { phraseRows, pointedWords } from './phraseRows.js';
+import { phraseMark, phraseRows, pointedWords } from './phraseRows.js';
 import type { PhraseLinking } from './savedRows.js';
+import type { SavedRowsResult } from 'vizfootprint/session';
+import type { CitedTarget } from './citedLinkProps.js';
+import type { MomentRows } from './momentRows.js';
 
 /** What one linked phrase wears: the voice's handlers, the hover's look, and its words. */
 export interface LinkedPhrase {
@@ -103,13 +106,16 @@ interface Mine {
 
 /**
  * The text's voice: call once per render, before its phrases are drawn. Each
- * phrase is then asked by its key and the saved-selection id it cites; a
- * commit or bookmark phrase, a text with no linking, or a saved phrase on a
- * page that reads no rows (`rowsOf` absent), answers `undefined` —
- * its markup is the one it always had; one whose rows are being read answers
- * `reading`.
+ * phrase is then asked by its key and what it cites: a saved-selection id, or
+ * the ref itself (`{ saved }`, `{ commit }`, `{ bookmark }`). A commit or
+ * bookmark phrase lights the rows its moment selects, and its press stays the
+ * host's seek (only `pin` is a press of this voice). A text with no linking, a
+ * saved phrase on a page that reads no rows (`rowsOf` absent), a step phrase
+ * on a page that reads no moments (`momentRowsOf` absent), or a ref that cites
+ * nothing, answers `undefined` — its markup is the one it always had; one
+ * whose rows are being read answers `reading`.
  */
-export function useLinkedPhrases(linking: PhraseLinking | undefined, options: LinkedPhrasesOptions = {}): (key: string, savedId: string | undefined) => LinkedPhrase | undefined {
+export function useLinkedPhrases(linking: PhraseLinking | undefined, options: LinkedPhrasesOptions = {}): (key: string, cites: string | CitedTarget | undefined) => LinkedPhrase | undefined {
   // the rows each phrase drawn THIS render stands for, by the ids its mark speaks: the voice says one held
   // mark's ids, and every mark it can hold was drawn this render, so the lookup always answers
   const spoken = useRef(new Map<string, TableHover>());
@@ -187,14 +193,12 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
           linking.setHover(said.current);
         };
   const voice = useHoverVoice(say === undefined ? undefined : hoverPort(null, say));
-  // the look reads the hover on ITS table: a phrase's rows there, its own or carried
-  const look = hoverPort(hover?.ids ?? null, undefined, hover?.partly);
-  return (key, savedId) => {
+  return (key, cites) => {
     if (linking === undefined) return undefined;
-    // a page that reads no rows (`rowsOf` absent): a saved phrase lights nothing, so it is the words it always was
-    const read = linking.rowsOf;
-    if (savedId !== undefined && read === undefined) return undefined;
-    const rows = phraseRows(savedId, savedId === undefined ? undefined : read!(savedId));
+    const answer = answerFor(linking, typeof cites === 'string' ? { saved: cites } : cites);
+    // a page that reads no rows (`rowsOf` absent) or no moments (`momentRowsOf` absent): the phrase is what it always was
+    if (answer === NOT_READ) return undefined;
+    const rows = phraseRows(cites, answer);
     if (rows.kind === 'seek') return undefined;
     if (rows.kind === 'reading') {
       waiting.current.add(key);
@@ -204,7 +208,8 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
     if (rows.kind === 'refused') return { handlers: {}, 'aria-description': rows.said };
     spoken.current.set(keyOf(rows.rows.ids), rows.rows);
     drawn.current.set(key, rows.rows);
-    const h = markHover(look, rowsOn(rows.rows, hover?.table)?.ids ?? []);
+    // the look reads the hover on ITS table: a phrase's rows there, its own or carried
+    const h = phraseMark(rows.rows, hover);
     const said = [rows.said, pointedWords(h)].filter((w) => w !== undefined).join('; ');
     // pinned on the dashboard by this phrase, or this phrase's pin waiting for these rows (pinned again just after this render)
     const pressed = (ours(linking.pinned) && linking.pinned!.key === key) || (mine.current?.waiting === true && mine.current.key === key);
@@ -230,6 +235,16 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
 }
 
 const keyOf = (ids: readonly string[]): string => ids.join('\u001f');
+
+/** The page reads nothing for this phrase: no rows for a saved selection, no moments for a step. */
+const NOT_READ = Symbol('not read');
+
+/** The session's answer for what a phrase cites, `undefined` while it is read, or {@link NOT_READ}. */
+function answerFor(linking: PhraseLinking, ref: CitedTarget | undefined): SavedRowsResult | MomentRows | undefined | typeof NOT_READ {
+  if (ref?.saved !== undefined) return linking.rowsOf === undefined ? NOT_READ : linking.rowsOf(ref.saved);
+  if (ref?.commit === undefined && ref?.bookmark === undefined) return undefined;
+  return linking.momentRowsOf === undefined ? NOT_READ : linking.momentRowsOf(ref);
+}
 
 type Handlers = Readonly<Record<string, ((e: never) => void) | undefined>>;
 
