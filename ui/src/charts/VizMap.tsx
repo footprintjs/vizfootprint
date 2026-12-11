@@ -224,8 +224,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
     categoryField: regionField,
     findingMarks: function* () {
-      for (const [i, feature] of geo.features.entries()) {
-        const name = nameOf(feature, i);
+      for (const { feature, name } of regions) {
         const box = boundsOf(drawnRings(feature, project).flat());
         if (box) yield { box, cells: { [regionField]: name } };
       }

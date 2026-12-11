@@ -12,7 +12,7 @@ it('outlines an observed zero and reports a finding on a missing scatter positio
     { id: 'gap', price: 1, rating: null },
     { id: 'last', price: 2, rating: 3 },
   ];
-  const definition = makeDashboardDef({ rows });
+  const definition = makeDashboardDef();
   const session = buildDashboard({ ...definition, data: { data: { rows, key: 'id' } } }).createSession();
   const tools = vizAsTools(session, { annotations: true });
   for (const [id, label] of [['zero', 'Observed zero'], ['gap', 'Missing ordinate'], ['last', 'Observed later']] as const) {
