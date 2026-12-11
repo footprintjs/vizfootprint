@@ -57,9 +57,9 @@ describe('useTimeTravel — the door over a session view', () => {
 
     expect(seen[0]!.model).toEqual(timeTravelModel({ commits: state.commits, cursor: 'r', head: 'a', bookmarks: [], pathCount: 1 }));
     expect(seen[0]!.viewingPast).toBe(true);
-    expect(container.querySelectorAll('.vzf-tl-dot')).toHaveLength(2);
+    expect(container.querySelectorAll('.vzf-rail-tick')).toHaveLength(2);
 
-    fireEvent.click(container.querySelector('[data-commit="a"]')!);
+    fireEvent.keyDown(container.querySelector('[role="slider"]')!, { key: 'ArrowRight' });
     fireEvent.click(container.querySelector('[data-step="forward"]')!);
     fireEvent.click(container.querySelector('[data-vzf="return-now"]')!);
     void seen[0]!.onStepBack();
@@ -78,7 +78,7 @@ describe('useTimeTravel — the door over a session view', () => {
     };
     const state = mapPollState(wire);
     const { container } = render(<Bar view={fakeView(state).view} seen={[]} />);
-    const banner = container.querySelector('.vzf-past-banner')!.textContent!;
+    const banner = container.querySelector('[data-vzf="past-mark"]')!.getAttribute('title')!;
     expect(banner).toContain('"visits"');
     expect(banner).toContain('"sales"');
     expect(banner).toContain('Rows in "visits" are not judged here: reason not stated.');
@@ -87,11 +87,11 @@ describe('useTimeTravel — the door over a session view', () => {
     expect(state.views.find(v => v.viewId === 'orders')?.rowCount).toBe(7);
   });
 
-  it('shows an unknown-only reply in the compact accessible mark with no legacy field', () => {
+  it('shows an unknown-only reply in the accessible past chip with no legacy field', () => {
     const state = mapPollState({ ...RAW, viewingPast: true, notJudged: [{ table: 'stock', reason: 'private-future-code' }] });
     expect(state).not.toHaveProperty('notJudged');
     function CompactBar(): JSX.Element {
-      return <TimeTravelBar compact {...useTimeTravel(view)} />;
+      return <TimeTravelBar {...useTimeTravel(view)} />;
     }
     const view = fakeView(state).view;
     const { container } = render(<CompactBar />);
@@ -107,7 +107,7 @@ describe('useTimeTravel — the door over a session view', () => {
     const seen: TimeTravel[] = [];
     const { container } = render(<Bar view={fakeView(listed).view} seen={seen} />);
     expect(seen[0]!.notJudged).toEqual(listed.notJudged);
-    expect(container.querySelector('.vzf-past-banner')?.textContent).toContain('Rows in "sales" are not judged here: the data was replaced since this point');
+    expect(container.querySelector('[data-vzf="past-mark"]')?.getAttribute('title')).toContain('Rows in "sales" are not judged here: the data was replaced since this point');
     cleanup();
     const none: TimeTravel[] = [];
     render(<Bar view={fakeView({ ...mapPollState(RAW), viewingPast: true }).view} seen={none} />);
@@ -144,39 +144,42 @@ describe('TimeTravelBar — renders the model it is given', () => {
 
   it('an empty log says there are no commits yet', () => {
     const { container } = render(<TimeTravelBar model={timeTravelModel({ commits: [], cursor: null, head: null })} />);
-    expect(container.querySelector('.vzf-tl-empty')!.textContent).toContain('no commits yet');
+    expect(container.querySelector('.vzf-rail-empty')!.textContent).toContain('no commits yet');
   });
 
   it('a log with steps and no lineage to draw does not claim it is empty', () => {
     const { container } = render(<TimeTravelBar model={timeTravelModel({ commits, cursor: null, head: null })} />);
-    expect(container.querySelector('.vzf-tl-empty')!.textContent).toBe('none of the 2 recorded steps is on a path that can be drawn here');
+    expect(container.querySelector('.vzf-rail-empty')!.textContent).toBe('none of the 2 recorded steps is on a path that can be drawn here');
   });
 
   it('a cursor that is not in the log leaves no bar marked and says so beside the rail', () => {
     const { container } = render(<TimeTravelBar model={timeTravelModel({ commits, cursor: 'gone', head: 'a' })} />);
-    expect(container.querySelectorAll('.vzf-tl-dot')).toHaveLength(2);
-    expect(container.querySelector('.vzf-cursor')).toBeNull();
+    expect(container.querySelectorAll('.vzf-rail-tick')).toHaveLength(2);
+    expect(container.querySelector('[data-cursor]')).toBeNull();
+    expect(container.querySelector('[role="slider"]')!.getAttribute('aria-valuenow')).toBe('0');
+    expect(container.querySelector('[role="slider"]')!.getAttribute('aria-valuetext')).toBe('No step in view: the cursor is not among the recorded steps');
     expect(container.querySelector('[data-vzf="rail-scope"]')!.textContent).toBe('2 of 2 steps · this path · the cursor is not among the recorded steps');
   });
 
-  it('a present-mode dot seeks to the moment its bookmark NAMES, not to the act of naming it', () => {
-    const onSeek = vi.fn();
+  it('a flag stands on the moment its bookmark NAMES, not on the act of naming it', () => {
     const bookmarks = [{ label: 'named', commitId: 'a', at: 'r', ts: 1, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' }];
-    const { container } = render(<TimeTravelBar mode="present" model={timeTravelModel({ commits, cursor: 'a', head: 'a', bookmarks })} onSeek={onSeek} />);
-    fireEvent.click(container.querySelector('[data-bookmark-dot="a"]')!);
-    expect(onSeek).toHaveBeenCalledWith('r');
+    const { container } = render(<TimeTravelBar model={timeTravelModel({ commits, cursor: 'a', head: 'a', bookmarks })} />);
+    expect(container.querySelector('[data-bookmark-flag="r"]')).not.toBeNull();
+    expect(container.querySelector('[data-bookmark-flag="a"]')).toBeNull();
+    expect(container.querySelector('[data-commit="r"]')!.getAttribute('title')).toContain('⚑ named');
   });
 
-  it('a bar with no intent ends its title at the actor', () => {
-    const { container } = render(<TimeTravelBar model={timeTravelModel({ commits: commits.map((c) => ({ ...c, intent: '' })), cursor: 'a', head: 'a' })} />);
-    expect(container.querySelector('[data-commit="a"]')!.getAttribute('title')).toMatch(/\(agent\)$/);
+  it('a step with no intent says no intent in its title', () => {
+    const plain = commits.map((c) => ({ ...c, intent: '' }));
+    const { container } = render(<TimeTravelBar model={timeTravelModel({ commits: plain, cursor: 'a', head: 'a' })} />);
+    expect(container.querySelector('[data-commit="a"]')!.getAttribute('title')).toBe(`Step 2 · by an agent · #a ${plain[1]!.label} · now`);
   });
 
   it('draws only what the model says: a hand-made model is rendered as given', () => {
     const model = timeTravelModel({ commits, cursor: 'r', head: 'a' });
     const edited = { ...model, explore: { ...model.explore, back: 'elsewhere', bars: model.explore.bars.slice(0, 1) } };
     const { container } = render(<TimeTravelBar model={edited} />);
-    expect(container.querySelectorAll('.vzf-tl-dot')).toHaveLength(1);
+    expect(container.querySelectorAll('.vzf-rail-tick')).toHaveLength(1);
     expect((container.querySelector('[data-step="back"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });

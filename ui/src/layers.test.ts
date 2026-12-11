@@ -230,10 +230,14 @@ describe('rule 3 — a component chooses no colour, and no number in an inline s
   });
 
   // not converted yet — each leaves this list when its numbers become tokens or classes
-  const NOT_YET = ['charts/VizFrame.tsx', 'layout/VizCockpit.tsx', 'layout/VizPanel.tsx', 'panels/CommitLog.tsx', 'panels/GapsPanel.tsx', 'panels/ReadinessPanel.tsx', 'time/BranchMap.tsx', 'time/TimeTravelBar.tsx'];
+  const NOT_YET = ['charts/VizFrame.tsx', 'layout/VizCockpit.tsx', 'layout/VizPanel.tsx', 'panels/CommitLog.tsx', 'panels/GapsPanel.tsx', 'panels/ReadinessPanel.tsx', 'time/BranchMap.tsx'];
 
   it('only the listed files still write a number in an inline style, and every listed file still does', () => {
     expect(verdict(COMPONENTS.flatMap(inlineStyleNumbers), NOT_YET)).toEqual(CLEAN);
+  });
+
+  it('the time bar and its rail are not on the list: a place on the rail is a token the stylesheet reads', () => {
+    expect(NOT_YET.filter((f) => f.startsWith('time/') && f !== 'time/BranchMap.tsx')).toEqual([]);
   });
 });
 

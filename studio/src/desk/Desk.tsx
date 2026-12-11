@@ -1,8 +1,9 @@
 /**
  * THE DESK — a whole provenance dashboard, driven by one session view.
  *
- * What it owns: the time strip and the jump box, the dashboard summary and its
- * drafts, the live-selection chips and the saved pictures, the charts band and
+ * What it owns: the time bar, the "In force" row (the live-selection chips, and
+ * the two acts over them), the dashboard summary and its drafts, the saved
+ * pictures (a report), the charts band and
  * every affordance on a cell (the ✎, the ✕, the drag grip, the layout), the
  * editor drawer, the notes, the fork toast and the paths modal, present mode and
  * the slideshow, and the report panels whose words are about the SESSION rather
@@ -25,6 +26,7 @@ import {
   bookmarkTarget,
   createDashboardHover,
   currentBookmarkIndex,
+  keptClauses,
   orderedBookmarks,
   useSessionView,
   useTimeTravel,
@@ -34,9 +36,8 @@ import {
   type SessionView,
 } from 'vizfootprint-ui';
 import { ChartEditor } from 'vizfootprint-ui/editor';
-import { JumpBox } from './JumpBox.js';
 import { WindowReadout } from './WindowReadout.js';
-import { DashboardSummary } from './prose.js';
+import { DashboardSummary, hasDashboardSummary } from './prose.js';
 import { useDeskLinking } from './linking.js';
 import { useNoteCells } from './notes.js';
 import { useDeskProjection } from './projection.js';
@@ -93,7 +94,7 @@ function DeskBody(props: DeskProps): ReactNode {
   // are on, the toast says one was just born, and this modal is the way back.
   const [pathsOpen, setPathsOpen] = useState(false);
   const readOnly = mode === 'present';
-  /** The one act two affordances share: the pill in the time strip and the fork toast. */
+  /** The one act two affordances share: the pill in the time bar and the fork toast. */
   const openPaths = (): void => setPathsOpen(true);
 
   const openAside = (tabId: string): void => {
@@ -160,6 +161,11 @@ function DeskBody(props: DeskProps): ReactNode {
     if (rawBookmarkIndex < 0) void goBookmark(0).then(() => setShowing(true));
     else setShowing(true);
   };
+  // the way out of the show is the way back to acting: leaving the slides leaves Present
+  const stopShow = (): void => {
+    setShowing(false);
+    setMode('explore');
+  };
   const dashCaption = state.dashboard?.prose.find((p) => p.slot === 'caption');
   const slideshow =
     showing && mode === 'present' && bookmarks.length > 0
@@ -172,7 +178,7 @@ function DeskBody(props: DeskProps): ReactNode {
           count: bookmarks.length,
           onPrev: () => stepBookmark(-1),
           onNext: () => stepBookmark(1),
-          onExit: () => setShowing(false),
+          onExit: stopShow,
         }
       : undefined;
 
@@ -191,39 +197,22 @@ function DeskBody(props: DeskProps): ReactNode {
       .catch((e: unknown) => desk.say(`the reset did not run: ${e instanceof Error ? e.message : String(e)}`));
   };
 
+  // ── what is in force: the live clauses, and the cleared ones an edge keeps ──
+  const labels = Object.fromEntries(state.views.map((v) => [v.viewId, desk.label(v.viewId)]));
+  const live = state.selections.filter((s) => s.value !== null);
+  const cleared = state.cleared ?? [];
+  const inForce = live.length > 0 || keptClauses(cleared, state.links, live).length > 0;
+  // the WHOLE picture, every live clause of it — a saved selection is one condition per view, not one view's clause
+  const savePicture = (): void => {
+    const name = window.prompt('Save everything selected as…');
+    if (name?.trim()) desk.savePicture(name.trim());
+  };
+
   // ── the desk's own menu ──
   const editable = state.views.filter((v) => chartCells.some((c) => c.id === v.viewId));
   const ownMenu: CockpitMenuItem[] = [
     { id: 'edit', label: 'Edit a chart', icon: '✎', hint: 'or hover a chart and press its ✎', onSelect: () => editChart(editing ?? editable[0]?.viewId ?? chartCells[0]?.id ?? '') },
-    // the WHOLE picture, every live clause of it — a saved selection is one condition per view, not one view's clause
-    {
-      id: 'save',
-      label: 'Save selection',
-      icon: '💾',
-      disabled: state.selections.length === 0 || readOnly,
-      hint: state.selections.length === 0 ? 'nothing is selected' : `keep all ${String(state.selections.length)} live selections as one named picture`,
-      onSelect: () => {
-        const name = window.prompt('Save everything selected as…');
-        if (name?.trim()) desk.savePicture(name.trim());
-      },
-    },
     { id: 'paths', label: `Paths${state.paths.list.length > 1 ? ` (${String(state.paths.list.length)})` : ''}`, icon: '⎇', hint: 'every line of work on this desk — switch back to any of them', onSelect: openPaths },
-    // A bookmark is only a slide on ITS OWN path: "name a bookmark first" is a
-    // lie when you have named three and walked onto another lane, so say which
-    // of the two is actually true.
-    {
-      id: 'present',
-      label: mode === 'present' ? 'Back to Explore' : 'Present the bookmarks',
-      icon: '▶',
-      disabled: mode !== 'present' && bookmarks.length === 0,
-      hint: mode === 'present' || bookmarks.length > 0 ? undefined : state.bookmarks.length > 0 ? 'your bookmarks are on another path — switch to it (⎇ Paths) to present them' : 'name a bookmark first — the bookmarks are the slides',
-      onSelect: () => {
-        if (mode === 'present') {
-          setShowing(false);
-          setMode('explore');
-        } else startShow();
-      },
-    },
     { id: 'text', label: 'Text tool', icon: '¶', disabled: readOnly, hint: 'a note on the dashboard — its words link to selections, bookmarks and commits', onSelect: notes.open },
     ...(props.onReset === undefined ? [] : [{ id: 'reset', label: 'Start fresh', icon: '↺', disabled: readOnly, hint: 'clear every commit and begin again — the data stays, the log is emptied', onSelect: startFresh } as CockpitMenuItem]),
   ];
@@ -236,6 +225,7 @@ function DeskBody(props: DeskProps): ReactNode {
     ...(props.proposals === undefined ? [] : [{ id: 'proposals', title: 'Agent proposals', icon: '⚖️', badge: props.proposals.rows.length, content: <ProposalsPanel proposals={props.proposals} readOnly={readOnly} onDone={() => void view.refresh()} /> }]),
     { id: 'commits', title: 'Commit log', icon: '🧾', badge: state.commits.length, content: <CommitLog commits={state.commits} onSeek={view.seek} /> },
     { id: 'branches', title: 'Paths', icon: '⎇', badge: state.paths.list.length, content: <PathsPanel state={state} view={view} readOnly={readOnly} /> },
+    { id: 'saved', title: 'Saved selections', icon: '💾', badge: state.saved.length, content: <SavedSelections saved={state.saved} selections={state.selections} labels={labels} readOnly={readOnly} onApply={desk.applyPicture} /> },
     ...(props.data === undefined ? [] : [{ id: 'data', title: 'Data', icon: '▦', badge: state.tables?.length ?? 0, content: <DataPanel data={props.data} state={state} view={view} readOnly={readOnly} /> }]),
     ...(story === undefined ? [] : [{ id: 'story', title: 'Story', icon: '📖', badge: post.sections.length, content: <StoryPanel post={post} session={view} cells={cells} story={story} /> }]),
   ];
@@ -262,7 +252,7 @@ function DeskBody(props: DeskProps): ReactNode {
             <ChartEditor
               view={state.views.find((v) => v.viewId === editing)!}
               links={state.links}
-              labels={Object.fromEntries(state.views.map((v) => [v.viewId, desk.label(v.viewId)]))}
+              labels={labels}
               by="you"
               readOnly={readOnly}
               onDescribe={view.describe}
@@ -315,45 +305,56 @@ function DeskBody(props: DeskProps): ReactNode {
       layout={state.layout}
       onLayoutChange={(change) => void view.setLayout(change)}
       top={
-        <div style={{ display: 'flex', alignItems: 'center', gap: T.gap, flexWrap: 'wrap' }}>
-          <TimeTravelBar
-            {...time}
-            compact
-            mode={mode}
-            onModeChange={setMode}
-            pathPill={<BranchPill paths={state.paths} onClick={openPaths} />}
-            onPlay={startShow}
-          />
-          <JumpBox commitIds={state.commits.map((c) => c.id)} onSeek={view.seek} />
-          <DashboardSummary
-            dashboard={state.dashboard}
-            readOnly={readOnly}
-            anchors={anchors}
-            onAccept={(proposal) => void view.acceptProposal('dashboard', 'caption', proposal)}
-            onDecline={(proposal, reason) => void view.declineProposal('dashboard', 'caption', proposal, reason)}
-          />
-          <SelectionChips
-            selections={state.selections}
-            cleared={state.cleared}
-            links={state.links}
-            labels={Object.fromEntries(state.views.map((v) => [v.viewId, desk.label(v.viewId)]))}
-            readOnly={readOnly}
-            onClear={(id) => void view.clear(id, `clear ${desk.label(id)}`)}
-            // NOT point-free, and the one place in this file that is not. The
-            // chip strip wires this straight to a DOM handler, so a bare
-            // `view.clearAll` receives the click EVENT as its first argument —
-            // which `clearAll(intent?)` then tries to file as the commit's
-            // words. A forwarding wrapper is only safe where the caller passes
-            // the arguments the door actually takes.
-            onClearAll={() => void view.clearAll()}
-            onSetPolarity={(id, exclude) => void view.setPolarity(id, exclude, `${exclude ? 'exclude' : 'keep'} the ${desk.label(id)} selection`)}
-            onSave={(id) => {
-              const name = window.prompt(`Save the ${desk.label(id)} selection as…`);
-              if (name && name.trim()) desk.savePicture(name.trim(), { viewId: id });
-            }}
-          />
-          <SavedSelections saved={state.saved} selections={state.selections} labels={Object.fromEntries(state.views.map((v) => [v.viewId, desk.label(v.viewId)]))} readOnly={readOnly} onApply={desk.applyPicture} />
-        </div>
+        <TimeTravelBar
+          {...time}
+          presenting={mode === 'present'}
+          onPresent={startShow}
+          onStopPresenting={stopShow}
+          // which path: worth a control only once there is more than one to be on
+          pathPill={state.paths.list.length > 1 ? <BranchPill paths={state.paths} onClick={openPaths} /> : undefined}
+        />
+      }
+      // the second row is drawn only while something is in force, or the dashboard has words to show
+      topBelow={
+        inForce || hasDashboardSummary(state.dashboard) ? (
+          <>
+            {inForce && (
+              <>
+                <span className="vzf-strip-label">In force</span>
+                <SelectionChips
+                  selections={state.selections}
+                  cleared={cleared}
+                  links={state.links}
+                  labels={labels}
+                  readOnly={readOnly}
+                  onClear={(id) => void view.clear(id, `clear ${desk.label(id)}`)}
+                  onSetPolarity={(id, exclude) => void view.setPolarity(id, exclude, `${exclude ? 'exclude' : 'keep'} the ${desk.label(id)} selection`)}
+                  onSave={(id) => {
+                    const name = window.prompt(`Save the ${desk.label(id)} selection as…`);
+                    if (name && name.trim()) desk.savePicture(name.trim(), { viewId: id });
+                  }}
+                />
+                <span className="vzf-strip-gap" />
+                <button type="button" className="vzf-control" data-vzf="save-picture" disabled={readOnly || live.length === 0} title="Keep every live selection as one named picture" onClick={savePicture}>
+                  Save as…
+                </button>
+                {live.length > 1 && (
+                  // one clause has its own ✕ on its chip; a wrapper on purpose: a bare `view.clearAll` would receive the click EVENT as its intent
+                  <button type="button" className="vzf-control vzf-control-quiet" data-vzf="selection-clear-all" disabled={readOnly} onClick={() => void view.clearAll()}>
+                    Clear all
+                  </button>
+                )}
+              </>
+            )}
+            <DashboardSummary
+              dashboard={state.dashboard}
+              readOnly={readOnly}
+              anchors={anchors}
+              onAccept={(proposal) => void view.acceptProposal('dashboard', 'caption', proposal)}
+              onDecline={(proposal, reason) => void view.declineProposal('dashboard', 'caption', proposal, reason)}
+            />
+          </>
+        ) : null
       }
       toast={
         <>

@@ -1,37 +1,46 @@
 /**
- * THE RAIL'S KEYS — where a key press moves along a rail of bars.
+ * THE RAIL'S KEYS — where a key press moves the rail's value.
  *
- * A rail is ONE stop in the tab order. Inside it the arrow keys walk the bars,
- * Home and End jump to the ends, and Enter or Space (the bar is a button) goes
- * to the bar the keyboard is on. Moving along the rail does not travel: a
- * person can read their way along a history without changing where they stand.
- *
- * Why not one tab stop per bar: a history of two hundred steps put two hundred
- * stops between the mode switch and the bookmark button.
+ * The rail is a slider over the steps (the WAI-ARIA slider pattern): ONE stop in
+ * the tab order, whose value is the step in view. Left and Down go one step
+ * back, Right and Up one step forward, Page Down and Page Up a bigger jump
+ * ({@link RAIL_PAGE} steps), Home the first step and End the last.
  *
  * A key pressed with Alt, Ctrl or Meta is the browser's or the system's (Alt+Left
  * is Back), never the rail's: the caller does not ask about those.
  *
- * Data logic only: an index in, an index out. The component moves the focus.
+ * Data logic only: an index in, an index out. The component seeks.
  */
 
 /** The keys a rail answers. Anything else is not the rail's. */
-export type RailKey = 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End';
+export type RailKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'PageUp' | 'PageDown' | 'Home' | 'End';
 
-const isRailKey = (key: string): key is RailKey => key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End';
+const RAIL_KEYS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'] satisfies readonly RailKey[];
+
+const isRailKey = (key: string): key is RailKey => RAIL_KEYS.includes(key);
+
+/** How many steps Page Up and Page Down move. */
+export const RAIL_PAGE = 10;
 
 /**
- * The bar a key moves to, by index, or `null` when the key is not the rail's,
- * the rail is empty, or `at` names no bar. The ends do not wrap: a rail is a
+ * The step a key moves to, by index, or `null` when the key is not the rail's,
+ * the rail is empty, or `at` names no step. The ends do not wrap: a rail is a
  * line with a first step and a last one, and stopping at an end says so.
  */
 export function railKeyTarget(count: number, at: number, key: string): number | null {
   if (!isRailKey(key) || !Number.isInteger(count) || count <= 0 || !Number.isInteger(at) || at < 0 || at >= count) return null;
+  const clamp = (i: number): number => Math.min(count - 1, Math.max(0, i));
   switch (key) {
     case 'ArrowLeft':
-      return Math.max(0, at - 1);
+    case 'ArrowDown':
+      return clamp(at - 1);
     case 'ArrowRight':
-      return Math.min(count - 1, at + 1);
+    case 'ArrowUp':
+      return clamp(at + 1);
+    case 'PageDown':
+      return clamp(at - RAIL_PAGE);
+    case 'PageUp':
+      return clamp(at + RAIL_PAGE);
     case 'Home':
       return 0;
     case 'End':
@@ -40,7 +49,8 @@ export function railKeyTarget(count: number, at: number, key: string): number | 
 }
 
 /**
- * The bar that holds the rail's ONE place in the tab order.
+ * The bar that holds a rail's ONE place in the tab order, for a host that
+ * draws its own rail as a row of buttons instead of a slider.
  *
  * It is the bar the keyboard is on while the keyboard is inside the rail, and
  * the model's stop otherwise. It has to follow the focus: a browser's Tab moves

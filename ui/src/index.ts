@@ -17,7 +17,7 @@
  *   • layout/   — `<VizCockpit>` shell + `<VizModal>` + `<VizPanel>`/`<VizCard>`.
  *   • charts/   — `<VizScatter>`, `<VizBar>`, `<VizLine>`, `<VizMap>`,
  *                 `<VizHistogram>`, `<EncodingPicker>` (axis affordance).
- *   • time/     — `<TimeTravelBar>` (explore/present) + `<BranchMap>`.
+ *   • time/     — `<TimeTravelBar>` (seek left, what applies now right) + `<BranchMap>`.
  *   • branches/ — `<BranchPill>`, `<PathsModal>`, `<CompareModal>`, `<ForkToast>`
  *                 (the NAMED-paths family over the adapter's BR-1 actions).
  *   • panels/   — `<CommitLog>`, `<FdrLedger>`, `<GapsPanel>`, `<ReadinessPanel>`.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mapPollState, type RawPollState } from '../adapter/sessionView.js';
-import { timeTravelModel } from './model.js';
+import { stepWriter, timeTravelModel } from './model.js';
 import { timeTravelOf } from './useTimeTravel.js';
 import { railScope } from './rail.js';
 
@@ -94,8 +94,8 @@ describe('timeTravelModel — explore', () => {
 
   it('an empty log, and a log with no head, draw nothing and count what exists', () => {
     const empty = timeTravelModel({ commits: [], cursor: null, head: null });
-    expect(empty.explore).toEqual({ bars: [], stop: null, back: null, forward: null, coverage: { shown: 0, total: 0, pathCount: 0, offLane: false, cursorMissing: false } });
-    expect(empty.present).toEqual({ stops: [], index: -1, exact: false, previous: null, next: null });
+    expect(empty.explore).toEqual({ bars: [], stop: null, at: null, behind: null, back: null, forward: null, coverage: { shown: 0, total: 0, pathCount: 0, offLane: false, cursorMissing: false } });
+    expect(empty.present).toEqual({ stops: [], index: -1, exact: false, previous: null, next: null, elsewhere: 0 });
     expect(empty.suggestedBookmarkName).toBe('bookmark-1');
     const headless = timeTravelModel({ commits: S.commits, cursor: null, head: null });
     expect(headless.explore.coverage).toMatchObject({ shown: 0, total: 4 });
@@ -149,8 +149,49 @@ describe('timeTravelModel — present', () => {
   it('bookmarks off the presented lineage are not stops; with no head the cursor is the tip', () => {
     const off = timeTravelModel({ ...base, cursor: 'b', bookmarks: [{ label: 'elsewhere', commitId: 'c', ts: 1, ...at }] });
     expect(off.present.stops).toEqual([]);
+    expect(off.present.elsewhere, 'the one bookmark belongs to another path\'s tour').toBe(1);
     const headless = timeTravelModel({ commits: S.commits, head: null, cursor: 'c', bookmarks: [{ label: 'elsewhere', commitId: 'c', ts: 1, ...at }] });
     expect(headless.present.stops.map((s) => s.label)).toEqual(['elsewhere']);
+  });
+});
+
+describe('timeTravelModel — where the step in view stands, who wrote each step, the flags', () => {
+  it('says the step in view by its place, counted from 1, and how far it is behind now', () => {
+    expect(timeTravelModel({ ...base, cursor: 'b' }).explore).toMatchObject({ at: 3, behind: 0 });
+    expect(timeTravelModel({ ...base, cursor: 'a' }).explore).toMatchObject({ at: 2, behind: 1 });
+    expect(timeTravelModel({ ...base, cursor: 'r' }).explore).toMatchObject({ at: 1, behind: 2 });
+  });
+
+  it('counts nothing it cannot count on this rail: another lane, no cursor, a cursor not in the log, no head', () => {
+    expect(timeTravelModel({ ...base, cursor: 'c' }).explore).toMatchObject({ at: 3, behind: null }); // now is on another lane
+    expect(timeTravelModel({ ...base, cursor: null }).explore).toMatchObject({ at: null, behind: null });
+    expect(timeTravelModel({ ...base, cursor: 'gone' }).explore).toMatchObject({ at: null, behind: null });
+    expect(timeTravelModel({ commits: S.commits, head: null, cursor: 'b' }).explore).toMatchObject({ at: 3, behind: null });
+  });
+
+  it('a generated history: "behind" is the head\'s place minus the cursor\'s, wherever the cursor stands', () => {
+    for (const length of [1, 2, 5, 23]) {
+      const line = Array.from({ length }, (_, i) => ({ ...S.commits[0]!, id: `s${String(i)}`, parent: i === 0 ? null : `s${String(i - 1)}` }));
+      for (let cursor = 0; cursor < length; cursor += 1) {
+        const m = timeTravelModel({ commits: line, head: `s${String(length - 1)}`, cursor: `s${String(cursor)}` });
+        expect(m.explore.at).toBe(cursor + 1);
+        expect(m.explore.behind).toBe(length - 1 - cursor);
+        expect(m.explore.bars.filter((b) => b.ahead)).toHaveLength(length - 1 - cursor);
+      }
+    }
+  });
+
+  it('names the writer of each step from the record, and a writer the record does not name is unknown, never a person', () => {
+    expect(timeTravelModel({ ...base, cursor: 'b' }).explore.bars.map((b) => b.writer)).toEqual(['person', 'agent', 'person']);
+    const table: [unknown, string][] = [['user', 'person'], ['agent', 'agent'], ['system', 'system'], [undefined, 'unknown'], ['', 'unknown'], ['robot', 'unknown'], [null, 'unknown']];
+    for (const [actor, writer] of table) expect(stepWriter(actor)).toBe(writer);
+    const odd = S.commits.map((c) => (c.id === 'a' ? { ...c, actor: 'robot' as never } : c));
+    expect(timeTravelModel({ ...base, commits: odd, cursor: 'b' }).explore.bars[1]!.writer).toBe('unknown');
+  });
+
+  it('carries the names of the bookmarks on each step, in the order they were given', () => {
+    const two = [...S.bookmarks, { label: 'again', commitId: 'b', ts: 30, ...at }];
+    expect(timeTravelModel({ ...base, cursor: 'b', bookmarks: two }).explore.bars.map((b) => b.bookmarkNames)).toEqual([['start'], [], ['mid', 'again']]);
   });
 });
 

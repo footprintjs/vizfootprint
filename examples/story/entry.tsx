@@ -47,7 +47,7 @@ function Explore({ lens }: { readonly lens: StoryLens }): JSX.Element {
   const time = useTimeTravel(lens.view);
   return (
     <div className="story-explore">
-      <TimeTravelBar compact {...time} />
+      <TimeTravelBar {...time} />
       <LoanCharts view={lens.view} desk={desk!} lens="explore" hover={lens.hover} />
     </div>
   );

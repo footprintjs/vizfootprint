@@ -398,6 +398,127 @@
 :where(.vzf) .vzf-btn.vzf-btn-ghost:hover:not(:disabled) {
   background: var(--vzf-surface-2);
 }
+
+/* ── THE ONE CONTROL STYLE: the time bar, the cockpit's layout choice and its
+   menu, and the desk's top strip all wear it. One height, one corner, one
+   hover, one focus ring, one pressed look; every colour is a theme token, so
+   light and dark follow. The two sizes are dials a host may tune. ── */
+:where(.vzf) .vzf-control {
+  --vzf-control-h: 36px;
+  --vzf-control-r: 8px;
+  box-sizing: border-box;
+  height: var(--vzf-control-h);
+  min-width: var(--vzf-control-h);
+  padding: 0 var(--vzf-space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--vzf-ink);
+  background: var(--vzf-surface);
+  border: 1px solid var(--vzf-line);
+  border-radius: var(--vzf-control-r);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+:where(.vzf) .vzf-control:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--vzf-surface-2);
+}
+:where(.vzf) .vzf-control:focus-visible {
+  outline: none;
+  box-shadow: var(--vzf-focus);
+}
+:where(.vzf) .vzf-control:active:not(:disabled):not([aria-disabled="true"]),
+:where(.vzf) .vzf-control[aria-pressed="true"],
+:where(.vzf) .vzf-control[aria-expanded="true"] {
+  background: var(--vzf-surface-3);
+}
+:where(.vzf) .vzf-control:disabled,
+:where(.vzf) .vzf-control[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* an icon alone: a square */
+:where(.vzf) .vzf-control.vzf-control-icon {
+  width: var(--vzf-control-h);
+  padding: 0;
+}
+/* the one act the moment asks for (Return to now) */
+:where(.vzf) .vzf-control.vzf-control-primary {
+  color: var(--vzf-on-brand);
+  background: var(--vzf-brand);
+  border-color: var(--vzf-brand);
+}
+:where(.vzf) .vzf-control.vzf-control-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--vzf-brand-deep);
+}
+/* a secondary act beside others: no box until hovered */
+:where(.vzf) .vzf-control.vzf-control-quiet {
+  color: var(--vzf-ink-soft);
+  background: transparent;
+  border-color: transparent;
+}
+:where(.vzf) .vzf-icon {
+  flex: none;
+  display: block;
+}
+/* a few choices of one kind, side by side: the group is one control high */
+:where(.vzf) .vzf-segmented {
+  box-sizing: border-box;
+  height: 36px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--vzf-surface-2);
+  border-radius: 9px;
+}
+:where(.vzf) .vzf-segmented > button {
+  height: 30px;
+  min-width: 34px;
+  padding: 0 var(--vzf-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--vzf-ink-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+:where(.vzf) .vzf-segmented > button:hover:not(:disabled) {
+  color: var(--vzf-ink);
+}
+:where(.vzf) .vzf-segmented > button[aria-checked="true"],
+:where(.vzf) .vzf-segmented > button[aria-pressed="true"] {
+  background: var(--vzf-surface);
+  color: var(--vzf-ink);
+  box-shadow: var(--vzf-shadow-sm);
+}
+:where(.vzf) .vzf-segmented > button:focus-visible {
+  outline: none;
+  box-shadow: var(--vzf-focus);
+}
+:where(.vzf) .vzf-segmented > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.vzf) .vzf-control,
+  :where(.vzf) .vzf-segmented > button {
+    transition: none;
+  }
+}
 :where(.vzf) .vzf-input {
   font: inherit;
   font-size: 0.9em;
@@ -507,6 +628,7 @@
   flex: none;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap; /* the row below (`topBelow`) takes a line of its own */
   align-items: center;
   gap: var(--vzf-space-3);
   background: var(--vzf-surface);
@@ -519,46 +641,29 @@
   flex: 1;
   min-width: 0;
 }
-/* ── LY-1: the layout switcher (Flow / Grid / Focus) — a segmented radiogroup ── */
-:where(.vzf) .vzf-layout-switch {
-  flex: none;
-  display: inline-flex;
+/* a second row inside the top strip (`topBelow`): drawn only when the host gives one */
+:where(.vzf) .vzf-cockpit-below {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  background: var(--vzf-paper);
-  border: 1px solid var(--vzf-line);
-  border-radius: var(--vzf-r-pill);
+  flex-wrap: wrap;
+  gap: var(--vzf-space-2);
+  padding-top: 10px;
+  border-top: 1px solid var(--vzf-line-soft);
 }
-:where(.vzf) .vzf-layout-option {
-  font: inherit;
-  font-size: 0.78em;
-  font-weight: 500;
-  color: var(--vzf-ink-soft);
-  background: transparent;
-  border: none;
-  border-radius: var(--vzf-r-pill);
-  padding: 2px 10px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.12s ease, background 0.12s ease;
-}
-:where(.vzf) .vzf-layout-option:hover:not(:disabled) {
-  color: var(--vzf-ink);
-}
-:where(.vzf) .vzf-layout-option.vzf-active {
-  color: var(--vzf-brand-deep);
-  background: var(--vzf-brand-tint);
+/* the word that names such a row ("In force") */
+:where(.vzf) .vzf-strip-label {
+  flex: none;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--vzf-ink-soft);
 }
-:where(.vzf) .vzf-layout-option:disabled {
-  cursor: default;
-  opacity: 0.55;
+/* pushes what follows it to the row's right end */
+:where(.vzf) .vzf-strip-gap {
+  flex: 1;
 }
-:where(.vzf) .vzf-layout-option:focus-visible {
-  outline: none;
-  box-shadow: var(--vzf-focus);
-}
+/* ── LY-1: the layout switcher (Flow / Grid / Focus) — a radiogroup in the segmented style (`.vzf-segmented`) ── */
 :where(.vzf) .vzf-cockpit-charts {
   flex: 1;
   min-height: 0;
@@ -680,8 +785,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :where(.vzf) .vzf-drag-handle,
-  :where(.vzf) .vzf-layout-option {
+  :where(.vzf) .vzf-drag-handle {
     transition: none;
   }
 }
@@ -1662,320 +1766,264 @@
    TIME TRAVEL BAR + BRANCH MAP
    ============================================================ */
 :where(.vzf) .vzf-timebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vzf-space-3);
-}
-:where(.vzf) .vzf-timebar-top {
+  /* ONE ROW: moving through time on the left (always there, always in the same
+     place), what applies right now on the right (appearing and going away).
+     On a phone the right side takes a line of its own. */
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--vzf-space-3);
   flex-wrap: wrap;
-}
-:where(.vzf) .vzf-mode-toggle {
-  display: inline-flex;
-  border: 1px solid var(--vzf-line);
-  border-radius: var(--vzf-r-pill);
-  padding: 2px;
-  background: var(--vzf-surface-2);
-}
-:where(.vzf) .vzf-mode-toggle button {
-  font: inherit;
-  font-size: 0.82em;
-  font-weight: 500;
-  border: none;
-  background: transparent;
-  color: var(--vzf-ink-soft);
-  padding: var(--vzf-space-1) var(--vzf-space-3);
-  border-radius: var(--vzf-r-pill);
-  cursor: pointer;
-}
-:where(.vzf) .vzf-mode-toggle button.vzf-active {
-  background: var(--vzf-surface);
-  color: var(--vzf-ink);
-  box-shadow: var(--vzf-shadow-sm);
-}
-:where(.vzf) .vzf-timeline-row {
-  display: flex;
-  align-items: stretch;
-  gap: var(--vzf-space-2);
-}
-:where(.vzf) .vzf-timeline {
-  /* THE RAIL IS FIXED — it OWNS its width. `--vzf-rail-w` is the rail's width
-     wherever it sits: a flex basis with no grow and no shrink, so neither the
-     header's free space nor the bars inside can change it — the count only
-     decides how the bars share it (see time/rail.ts). (A `flex: 1` rail was
-     content-sized whenever its header cell was content-sized, and shrink-
-     wrapped the bars — the width must come from here, not from a parent.)
-     Only a strip narrower than the rail (a phone) clamps it, via max-width.
-     Its height is fixed too, so neither the count nor the density moves the
-     dashboard beneath it. */
-  --vzf-rail-w: 360px; /* a dial: the rail's width everywhere */
-  --vzf-tl-h: 36px; /* the bar stack: flag slot + bar + id slot */
-  --vzf-tl-slot: 10px; /* the flag row and the id row — fixed boxes, so hiding an id only makes the BAR taller */
-  --vzf-tl-pad: var(--vzf-space-2);
-  /* THE RAIL'S GREYS — deliberately NEUTRAL. No chart on the dashboard draws
-     in them, so the timeline never competes with the data it sits above. The
-     one distinction a bar carries is WHO did it. Tune them here; each points
-     at a neutral token, so both themes follow without a second palette. */
-  --vzf-tl-bar: var(--vzf-ink-faint); /* a commit the person made — the light grey */
-  --vzf-tl-bar-agent: var(--vzf-ink-soft); /* a commit that was NOT the person's (the analyst, the system) — the darker grey */
-  --vzf-tl-bar-ahead: var(--vzf-line); /* after the cursor: the future one is looking back from — dimmer still */
-  --vzf-tl-bar-head: var(--vzf-ink); /* now — a thin rim on the tip of this lineage */
-  --vzf-tl-bar-cursor: var(--vzf-ink); /* where one stands — the rail's ONE strong mark, filled */
-  --vzf-tl-bar-line: var(--vzf-line); /* the 1px edge every bar carries, so colouring one never resizes it */
-  flex: 0 0 var(--vzf-rail-w);
-  width: var(--vzf-rail-w);
-  max-width: 100%;
+  gap: var(--vzf-space-2) var(--vzf-space-3);
   min-width: 0;
-  box-sizing: border-box;
-  height: calc(var(--vzf-tl-h) + var(--vzf-tl-pad) * 2);
+}
+:where(.vzf) .vzf-timebar-seek {
+  flex: 1 1 420px;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--vzf-space-1); /* 4px — the same gap time/rail.ts subtracts before it shares the width */
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: var(--vzf-tl-pad) var(--vzf-space-1);
-  background: var(--vzf-surface-2);
-  border-radius: var(--vzf-r-md);
+  gap: 6px;
 }
-:where(.vzf) .vzf-tl-dot {
-  flex: 0 0 auto;
+:where(.vzf) .vzf-timebar-now {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--vzf-space-2);
+  padding-left: var(--vzf-space-3);
+  border-left: 1px solid var(--vzf-line);
+}
+:where(.vzf) [data-time-overflow]:not(:empty) {
+  display: grid;
+  gap: var(--vzf-space-1);
+  padding: var(--vzf-space-1);
+  border-bottom: 1px solid var(--vzf-line);
+}
+:where(.vzf) [data-time-overflow] .vzf-timebar-scope { white-space: normal; }
+:where(.vzf) .vzf-timebar-count[data-short] { min-width: 0; }
+@media (max-width: 440px) {
+  :where(.vzf) .vzf-cockpit-top-main { flex-basis: 100%; }
+}
+/* "Step n of N" — two short lines, numbers that do not jump as they change */
+:where(.vzf) .vzf-timebar-count {
+  flex: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  /* FIXED height, whatever the count: the flag slot and the id slot are fixed
-     boxes and the bar takes the rest, so a dense rail (ids hidden) is exactly
-     as tall as a labelled one — the strip never jumps. */
-  height: var(--vzf-tl-h);
-  gap: 1px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 1px var(--vzf-space-1);
+  min-width: 76px;
+  padding: 0 6px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
-:where(.vzf) .vzf-tl-node {
-  /* THE BAR: the full width of its share of the rail, the full height left
-     over inside the tick — a rectangle, never a dot. */
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 4px;
-  border-radius: 2px;
-  background: var(--vzf-tl-bar);
-  border: 1px solid var(--vzf-tl-bar-line); /* every bar carries one, so marking a bar never resizes it */
-}
-/* WHO did this — the one distinction the rail carries. Anything that was not
-   the person (the analyst, the system) is the darker grey. */
-:where(.vzf) .vzf-tl-dot:not([data-actor="user"]) .vzf-tl-node {
-  background: var(--vzf-tl-bar-agent);
-}
-/* the future one is looking back FROM: everything after the cursor on this lineage, dimmer */
-:where(.vzf) .vzf-tl-dot.vzf-ahead .vzf-tl-node {
-  background: var(--vzf-tl-bar-ahead);
-  border-color: var(--vzf-tl-bar-ahead);
-}
-/* now: the tip of this lineage — a thin neutral rim, never a colour */
-:where(.vzf) .vzf-tl-dot.vzf-head .vzf-tl-node {
-  border-color: var(--vzf-tl-bar-head);
-}
-/* where one is standing — filled, and it wins over head and ahead */
-:where(.vzf) .vzf-tl-dot.vzf-cursor .vzf-tl-node {
-  background: var(--vzf-tl-bar-cursor);
-  border-color: var(--vzf-tl-bar-cursor);
-}
-:where(.vzf) .vzf-tl-dot:focus-visible {
-  outline: none;
-}
-:where(.vzf) .vzf-tl-dot:focus-visible .vzf-tl-node {
-  box-shadow: var(--vzf-focus);
-}
-:where(.vzf) .vzf-tl-cid {
-  font-family: var(--vzf-font-mono);
-  font-variant-numeric: tabular-nums; /* ids line up under the bars — every digit the same width */
-  font-size: 9px;
-  line-height: var(--vzf-tl-slot);
-  height: var(--vzf-tl-slot);
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--vzf-ink-faint);
-}
-:where(.vzf) .vzf-tl-flag {
-  font-size: 9px;
-  line-height: var(--vzf-tl-slot);
-  color: var(--vzf-brand);
-  height: var(--vzf-tl-slot);
-}
-:where(.vzf) .vzf-tl-empty {
-  color: var(--vzf-ink-faint);
-  font-size: 0.85em;
-  /* the same box a bar stack occupies, so the rail is exactly as tall with no
-     commits as with one — the strip never jumps when the first commit lands */
-  height: var(--vzf-tl-h);
-  line-height: var(--vzf-tl-h);
-  padding: 0 var(--vzf-space-2);
-  /* ONE LINE, always. As a flex item the hint's min-width is its content by
-     default, and its text may wrap — at narrow (mobile) widths the compact
-     bar squeezes the empty track to a sliver, and without these rules the
-     long hint wraps into a tall one-word-wide column that (via the row's
-     align-items: stretch) balloons the whole top strip to ~250px. Shrinkable
-     (min-width: 0) + nowrap + ellipsis keeps the empty state the same slim
-     single row as the with-commits state at every width. */
-  flex: 1 1 0;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:where(.vzf) .vzf-present-bookmark {
-  text-align: center;
-  padding: var(--vzf-space-3);
-}
-:where(.vzf) .vzf-present-bookmark .vzf-bookmark-title {
-  font-family: var(--vzf-font-display);
-  font-size: 1.5em;
+:where(.vzf) .vzf-timebar-step {
+  font-size: 13px;
   font-weight: 600;
   color: var(--vzf-ink);
 }
-:where(.vzf) .vzf-present-bookmark .vzf-bookmark-meta {
-  font-size: 0.82em;
-  color: var(--vzf-ink-faint);
-  margin-top: var(--vzf-space-1);
+:where(.vzf) .vzf-timebar-of {
+  font-size: 11px;
+  color: var(--vzf-ink-soft);
 }
-:where(.vzf) .vzf-present-empty {
-  text-align: center;
-  color: var(--vzf-ink-faint);
-  padding: var(--vzf-space-4);
-  font-size: 0.9em;
-}
-:where(.vzf) .vzf-past-banner {
-  font-size: 0.84em;
-  color: var(--vzf-clay);
-  background: var(--vzf-clay-tint);
-  border: 1px solid var(--vzf-clay);
-  border-radius: var(--vzf-r-sm);
-  padding: var(--vzf-space-2) var(--vzf-space-3);
-}
-:where(.vzf) .vzf-time-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--vzf-space-2);
-  flex-wrap: wrap;
-}
-/* WHAT THE RAIL IS SHOWING (see time/rail.ts railScope) — one path of several,
-   said beside the bars. Small and quiet, but never hidden: it is the sentence
-   that turns "fifty-three bars became eleven" from data loss into a fork. */
-:where(.vzf) .vzf-tl-scope {
+/* what the rail is showing when it is not the whole story on one path (time/rail.ts railScope): quiet, never hidden */
+:where(.vzf) .vzf-timebar-scope {
   flex: none;
-  align-self: center;
-  font-size: 0.74em;
+  font-size: 12px;
   line-height: 1.3;
   color: var(--vzf-ink-soft);
   white-space: nowrap;
   cursor: help;
 }
-
-/* ── compact bar (the cockpit's top strip): everything on one line ── */
-:where(.vzf) .vzf-timebar.vzf-compact {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap; /* phones: the carousel layout, the strip may wrap */
-  gap: var(--vzf-space-2) var(--vzf-space-3);
-  min-width: 0;
-}
-@media (min-width: 701px) {
-  /* ONE row, always: the rail's ticks shrink instead of the strip growing (the header never jumps) */
-  :where(.vzf) .vzf-timebar.vzf-compact { flex-wrap: nowrap; }
-}
-:where(.vzf) .vzf-past-mark {
+/* how far the step in view is from now: the clay of the past, a few words, the sentence on hover */
+:where(.vzf) .vzf-timebar-where {
   flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--vzf-r-pill);
-  background: var(--vzf-clay-tint);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--vzf-clay);
+  background: var(--vzf-clay-tint);
   border: 1px solid var(--vzf-clay);
-  font-size: 0.85em;
+  border-radius: var(--vzf-r-pill);
+  padding: 6px 10px;
   cursor: help;
 }
-:where(.vzf) .vzf-compact .vzf-section-head {
-  display: none;
+
+/* ── THE RAIL: a slider over the steps of one path (time/TimeRail.tsx) ──
+   One tick per step, spread evenly over whatever width the bar gives it: the
+   first step at the left end, the last at the right. A step is never dropped.
+   The tick says WHO wrote the step; every colour points at a theme token, so
+   light and dark follow without a second palette. */
+:where(.vzf) .vzf-rail {
+  --vzf-rail-h: 44px;
+  --vzf-rail-person: var(--vzf-ink-faint); /* a person's step: short and grey */
+  --vzf-rail-agent: var(--vzf-brand); /* an agent's step: taller, in the accent */
+  --vzf-rail-system: var(--vzf-ink-soft); /* the system's step: short, darker */
+  --vzf-rail-future: var(--vzf-line); /* after the step in view: the future one is looking back from */
+  --vzf-rail-fill: var(--vzf-brand-tint); /* the path walked so far */
+  --vzf-rail-flag: var(--vzf-agent); /* a bookmark: the one warm mark */
+  --vzf-rail-flag-pole: var(--vzf-agent-deep);
+  --vzf-rail-playhead: var(--vzf-brand);
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: var(--vzf-rail-h);
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none; /* a drag on the rail seeks; it does not scroll the page */
+  user-select: none;
 }
-:where(.vzf) .vzf-compact .vzf-timebar-top {
-  flex: none;
+:where(.vzf) .vzf-rail:hover {
+  background: var(--vzf-surface-2);
 }
-:where(.vzf) .vzf-compact .vzf-timeline-row {
+:where(.vzf) .vzf-rail:focus-visible {
+  outline: none;
+  box-shadow: var(--vzf-focus);
+}
+:where(.vzf) .vzf-rail-track {
+  position: relative;
   flex: 1;
   min-width: 0;
 }
-:where(.vzf) .vzf-compact .vzf-timeline {
-  /* the cockpit strip breathes less; the rail's fixed height follows the pad it is given */
-  --vzf-tl-pad: 2px;
-  padding: var(--vzf-tl-pad) var(--vzf-space-1);
+:where(.vzf) .vzf-rail-line,
+:where(.vzf) .vzf-rail-done,
+:where(.vzf) .vzf-rail-flag,
+:where(.vzf) .vzf-rail-now,
+:where(.vzf) .vzf-rail-playhead {
+  position: absolute;
+  pointer-events: none; /* a press anywhere is the rail's: it seeks to the nearest step */
+}
+:where(.vzf) .vzf-rail-line {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--vzf-rail-future);
+}
+:where(.vzf) .vzf-rail-done {
+  left: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  width: calc(var(--vzf-x) * 100%);
+  border-radius: 2px;
+  background: var(--vzf-rail-fill);
+}
+:where(.vzf) .vzf-rail-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--vzf-x) * 100%);
+  width: 12px;
+  margin-left: -6px;
+}
+:where(.vzf) .vzf-rail-mark {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--vzf-rail-person);
+}
+:where(.vzf) .vzf-rail-tick[data-writer="agent"] .vzf-rail-mark {
+  top: 13px;
+  bottom: 13px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--vzf-rail-agent);
+}
+:where(.vzf) .vzf-rail-tick[data-writer="system"] .vzf-rail-mark {
+  background: var(--vzf-rail-system);
+}
+/* the record does not say who wrote it: a hollow tick, never a person's */
+:where(.vzf) .vzf-rail-tick[data-writer="unknown"] .vzf-rail-mark {
+  width: 0;
+  margin-left: -1px;
+  background: none;
+  border-left: 2px dotted var(--vzf-rail-system);
+}
+:where(.vzf) .vzf-rail-tick[data-ahead="true"] .vzf-rail-mark {
+  background: var(--vzf-rail-future);
+  border-color: var(--vzf-rail-future);
+}
+/* a bookmark: a small amber flag on a pole above its step */
+:where(.vzf) .vzf-rail-flag {
+  left: 50%;
+  top: 2px;
+  height: 11px;
+  width: 9px;
+  border-left: 1.5px solid var(--vzf-rail-flag-pole);
+}
+:where(.vzf) .vzf-rail-flag::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 9px;
+  height: 7px;
+  background: var(--vzf-rail-flag);
+  clip-path: polygon(0 0, 100% 0, 70% 50%, 100% 100%, 0 100%);
+}
+:where(.vzf) .vzf-rail[data-past="true"] .vzf-rail-line {
+  background: repeating-linear-gradient(90deg, var(--vzf-rail-future) 0 3px, transparent 3px 7px);
+}
+/* now, while the step in view is behind it: a hollow dot */
+:where(.vzf) .vzf-rail-now {
+  top: 50%;
+  left: calc(var(--vzf-x) * 100%);
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--vzf-surface);
+  border: 2px solid var(--vzf-ink-faint);
+}
+/* the step in view: the rail's one strong mark */
+:where(.vzf) .vzf-rail-playhead {
+  top: 50%;
+  left: calc(var(--vzf-x) * 100%);
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--vzf-rail-playhead);
+  border: 3px solid var(--vzf-surface);
+  box-shadow: 0 0 0 1px var(--vzf-brand-deep);
+}
+:where(.vzf) .vzf-rail.vzf-rail-empty {
+  height: 36px;
+  line-height: 36px;
+  display: block;
+  padding: 0 var(--vzf-space-2);
+  color: var(--vzf-ink-faint);
+  font-size: 0.85em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+:where(.vzf) .vzf-rail.vzf-rail-empty:hover {
+  background: none;
 }
 @media (max-width: 700px) {
-  /* phones: the strip is already allowed to wrap here, so the rail takes a
-     full line of its own (its fixed width would push the shell sideways) and
-     gives up a few pixels of bar to keep the whole band slim — still ONE
-     fixed height, and the width is fixed by the line, not by the bars.
-
-     THE ROW HAS TO WRAP FOR THAT TO MEAN ANYTHING. `flex: 1 1 100%` on the
-     rail cannot start a new line by itself: its parent `.vzf-timeline-row` is
-     a nowrap flex row, so the basis was simply shrunk away. At 390px the row
-     was squeezed to ~50px, its (flex: none) ⟵/⟶ buttons overflowed it and
-     drew on top of the ⚑ Bookmark control beside it, and the rail was left
-     EIGHT PIXELS wide holding thirty bars. So: the row wraps, the rail is the
-     item that claims a whole line of it, and it may never be a sliver. */
-  :where(.vzf) .vzf-timeline-row {
+  /* phones: the seek row takes a whole line; what applies now wraps under it */
+  :where(.vzf) .vzf-timebar-seek {
+    flex-basis: 100%;
+  }
+  :where(.vzf) .vzf-timebar-now {
+    max-width: 100%;
+    padding-left: 0;
+    border-left: none;
     flex-wrap: wrap;
   }
-  :where(.vzf) .vzf-compact .vzf-timeline-row {
-    flex: 1 1 100%;
+  :where(.vzf) .vzf-timebar-scope {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-  :where(.vzf) .vzf-timeline,
-  /* two classes on purpose: the bookmark rail's own `flex: 1` rule sits LATER in
-     this file, and a media query adds no specificity — one class would lose */
-  :where(.vzf) .vzf-timeline.vzf-bookmark-rail {
-    /* grows into whatever the row has left, never below a rail's worth of
-       pixels: at 140px it wraps onto its own line instead of shrinking to the
-       sliver this rule exists to prevent */
-    flex: 1 1 140px;
-    width: auto;
-    min-width: 140px;
-  }
-  :where(.vzf) .vzf-compact .vzf-timeline {
-    --vzf-tl-h: 30px;
-  }
-}
-:where(.vzf) .vzf-compact .vzf-time-controls {
-  flex: none;
-  flex-wrap: nowrap;
-}
-:where(.vzf) .vzf-compact .vzf-time-controls .vzf-muted {
-  display: none;
-}
-:where(.vzf) .vzf-compact .vzf-past-banner {
-  order: 10;
-  flex: 1 1 100%;
-  padding: 2px var(--vzf-space-2);
-  font-size: 0.78em;
-}
-:where(.vzf) .vzf-compact [data-vzf='present'] {
-  flex: 1;
-  min-width: 0;
-}
-:where(.vzf) .vzf-compact .vzf-present-bookmark {
-  padding: 2px var(--vzf-space-2);
-}
-:where(.vzf) .vzf-compact .vzf-present-bookmark .vzf-bookmark-title {
-  font-size: 1.05em;
-}
-:where(.vzf) .vzf-compact .vzf-present-bookmark .vzf-bookmark-meta {
-  font-size: 0.74em;
-  margin-top: 0;
 }
 
 /* ── bookmark naming modal (small glass prompt) ───────────── */
@@ -1991,14 +2039,6 @@
 :where(.vzf) .vzf-bookmark-target {
   font-size: 0.84em;
   color: var(--vzf-ink-soft);
-}
-
-/* ── the timebar's right cluster: the branch pill + the mode toggle ── */
-:where(.vzf) .vzf-timebar-side {
-  display: flex;
-  align-items: center;
-  gap: var(--vzf-space-2);
-  min-width: 0;
 }
 
 /* ============================================================
@@ -2958,25 +2998,11 @@
 /* a waiting or read-only refresh door: told to assistive tech by aria-disabled, shown to everyone else here */
 :where(.vzf) .vzf-sources-refresh[aria-disabled="true"] { cursor: default; opacity: 0.55; }
 
-/* ── the timeline rail: the rail's width is FIXED, the bars share it (N commits ⇒ each (width − gaps)/N; see time/rail.ts) ── */
+/* ── a pair of step buttons (the slideshow's prev and next) ── */
 :where(.vzf) .vzf-step-group { display: inline-flex; gap: 2px; flex: none; }
-:where(.vzf) .vzf-timeline .vzf-tl-dot { flex: 0 0 var(--vzf-tick, 28px); width: var(--vzf-tick, 28px); min-width: 0; padding: 1px 0; }
-:where(.vzf) .vzf-tl-flagslot { font-size: 9px; line-height: var(--vzf-tl-slot); height: var(--vzf-tl-slot); } /* byte-for-byte the flag's box, so flagged and plain bars share one baseline */
-/* the bookmark rail's bars are all bookmarks and carry no actor — the same neutral
-   grey, and the bookmark being shown takes the rail's one strong mark. The ⚑ keeps
-   its brand colour: the flag is the bookmark, the bar is only its place. */
-:where(.vzf) .vzf-bookmark-rail .vzf-tl-dot .vzf-tl-node { background: var(--vzf-tl-bar); border-color: var(--vzf-tl-bar-line); }
-:where(.vzf) .vzf-bookmark-rail .vzf-tl-dot.vzf-cursor .vzf-tl-node { background: var(--vzf-tl-bar-cursor); border-color: var(--vzf-tl-bar-cursor); }
-:where(.vzf) .vzf-bookmark-rail { flex: 1; min-width: 0; }
-:where(.vzf) .vzf-present-bookmark { min-width: 0; }
-:where(.vzf) .vzf-compact .vzf-present-bookmark { flex: none; max-width: 32ch; overflow: hidden; }
-:where(.vzf) .vzf-compact .vzf-bookmark-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where(.vzf) .vzf-play { flex: none; }
 
-/* ── the cockpit menu (☰): the host's acts, one popover ── */
+/* ── the cockpit menu (⋯, a `.vzf-control`): the host's acts, one popover ── */
 :where(.vzf) .vzf-cockpit-menu { position: relative; flex: none; }
-:where(.vzf) .vzf-menu-button { font: inherit; font-size: 15px; line-height: 1; padding: 4px 9px; border-radius: var(--vzf-r-md); border: 1px solid var(--vzf-line); background: var(--vzf-surface); cursor: pointer; }
-:where(.vzf) .vzf-menu-button[aria-expanded="true"] { background: var(--vzf-surface-2); }
 :where(.vzf) .vzf-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; padding: 4px; background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); box-shadow: var(--vzf-shadow-md, 0 6px 24px rgba(0,0,0,.12)); }
 :where(.vzf) .vzf-menu-item { display: grid; grid-template-columns: 1.4em 1fr; align-items: center; column-gap: 6px; text-align: left; font: inherit; font-size: 13px; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--vzf-ink); cursor: pointer; }
 :where(.vzf) .vzf-menu-item:hover, :where(.vzf) .vzf-menu-item:focus-visible { background: var(--vzf-surface-2); outline: none; }

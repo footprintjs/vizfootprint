@@ -84,10 +84,18 @@ export interface DashboardSummaryProps {
  * table. Nothing at all when there is neither: an empty slot with a label is
  * furniture, not information.
  */
+const captionOf = (dashboard: DashboardSummaryProps['dashboard']) => dashboard?.prose.find((p) => p.slot === 'caption');
+const draftsOf = (dashboard: DashboardSummaryProps['dashboard']) => (dashboard?.proposals ?? []).filter((p) => p.slot === 'caption' && p.status === 'open');
+
+/** Whether {@link DashboardSummary} draws anything: a caption, or an open draft of one. The one rule, asked by the desk before it makes room. */
+export function hasDashboardSummary(dashboard: DashboardSummaryProps['dashboard']): boolean {
+  return captionOf(dashboard) !== undefined || draftsOf(dashboard).length > 0;
+}
+
 export function DashboardSummary({ dashboard, readOnly, anchors, onAccept, onDecline }: DashboardSummaryProps): ReactNode {
-  const caption = dashboard?.prose.find((p) => p.slot === 'caption');
-  const drafts = (dashboard?.proposals ?? []).filter((p) => p.slot === 'caption' && p.status === 'open');
-  if (caption === undefined && drafts.length === 0) return null;
+  const caption = captionOf(dashboard);
+  const drafts = draftsOf(dashboard);
+  if (!hasDashboardSummary(dashboard)) return null;
   return (
     <div role="note" style={{ flexBasis: '100%', fontSize: T.textMd, lineHeight: 1.45, display: 'flex', flexWrap: 'wrap', gap: T.gap, alignItems: 'baseline' }} aria-label="dashboard summary">
       {caption !== undefined ? (

@@ -75,24 +75,27 @@ function sources(dir: string): string[] {
  */
 const COMPONENT_VARS = new Set([
   // set at run time from a measurement or a data binding — never a theme's to choose
-  '--vzf-tick',
   '--vzf-scale-hue',
   '--vzf-aside-w',
   // a flow band cell's place once the band wraps onto rows (VizCockpit · flowCellStyles)
   '--vzf-flow-grow',
   '--vzf-flow-basis',
   '--vzf-flow-height',
-  // the time-travel rail's own dials, declared on `.vzf-timeline`
-  '--vzf-rail-w',
-  '--vzf-tl-h',
-  '--vzf-tl-slot',
-  '--vzf-tl-pad',
-  '--vzf-tl-bar',
-  '--vzf-tl-bar-agent',
-  '--vzf-tl-bar-ahead',
-  '--vzf-tl-bar-head',
-  '--vzf-tl-bar-cursor',
-  '--vzf-tl-bar-line',
+  // a time-rail tick's place along the rail, set per tick from the model (TimeRail)
+  '--vzf-x',
+  // the one control style's two dials, declared on `.vzf-control`
+  '--vzf-control-h',
+  '--vzf-control-r',
+  // the time rail's own dials, declared on `.vzf-rail`: each reads a theme token
+  '--vzf-rail-h',
+  '--vzf-rail-person',
+  '--vzf-rail-agent',
+  '--vzf-rail-system',
+  '--vzf-rail-future',
+  '--vzf-rail-fill',
+  '--vzf-rail-flag',
+  '--vzf-rail-flag-pole',
+  '--vzf-rail-playhead',
   // a scroll box's height ceiling: declared nowhere, read by `.vzf-scroll-y` with a 320px fallback, for a host to set
   '--vzf-scroll-max',
 ]);

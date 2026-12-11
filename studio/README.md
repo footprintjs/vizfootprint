@@ -40,7 +40,7 @@ import 'vizfootprint-ui/styles.css';
 
 That is a working desk. It has time travel, named paths with a fork toast, an
 editor drawer, notes with mentions, saved pictures, present mode as a slideshow,
-a commit log, a branch map, a jump box and the layout presets — and not one of
+a commit log, a branch map and the layout presets — and not one of
 those was configured, because none of them is about the books.
 
 ---
@@ -117,9 +117,9 @@ carries StoryDeck, and a host that never tells a story never loads it.
 
 | the desk brings | you bring |
 |---|---|
-| the time strip, the jump box, the bookmark namer, present mode and the slideshow | — |
+| the time strip, the bookmark namer, Present and the slideshow | — |
 | the summary line, its drafts and their accept/decline | — |
-| the selection chips, the saved pictures, the ✕ on a live cell | — |
+| the "In force" row (the selection chips, Save as…, Clear all), the saved pictures report, the ✕ on a live cell | — |
 | the charts band, the layout presets, drag-to-reorder, the ✎ on every cell | `charts` — the cells themselves |
 | the editor drawer | extra `aside` tabs, if you have an analyst or a debugger |
 | notes, their mentions and their anchors, drawn after the charts in the band | `notes(desk, own)` — the note cells the band draws (`() => []` when your own notebook lists them) |
@@ -168,7 +168,7 @@ custom properties, and overridable one at a time:
 ```
 
 They govern **only what the desk itself draws**: a view's words and their stale
-mark, the summary and its drafts, the aside's tabs, the jump box, the notice
+mark, the summary and its drafts, the aside's tabs, the notice
 line, and the two report panels whose words are the desk's.
 
 They do **not** govern the charts, the cockpit shell, the modals, the time strip,

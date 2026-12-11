@@ -6,8 +6,8 @@ import { dispatch, need, paths, pickSouth, savedBig, twoPaths, twoSteps } from '
 import type { Performance } from './measure.js';
 import { openReplacingWorld } from './world.js';
 
-/** Where the cursor is said: the time bar's own words, and the pill that says the past is being viewed. */
-export const cursorAt = (id: string): Pick<Performance, 'drawn' | 'shows'> => ({ drawn: { [`"cursor":"${id}"`]: `cursor #${id}` }, shows: { 'time bar': [`"cursor":"${id}"`], 'path pill': [] } });
+/** Where the cursor is said: the time bar's own words (the step in view, named on hover), and the pill that says the past is being viewed. */
+export const cursorAt = (id: string): Pick<Performance, 'drawn' | 'shows'> => ({ drawn: { [`"cursor":"${id}"`]: `In view: #${id}` }, shows: { 'time bar': [`"cursor":"${id}"`], 'path pill': [] } });
 
 export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
   // ── the history ──
@@ -29,7 +29,7 @@ export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.seek('s1')),
     givesReason: false,
     tells: ['"cursor":"s1"', '"reason":"data-replaced"'],
-    drawn: { '"cursor":"s1"': 'cursor #s1', '"reason":"data-replaced"': 'was replaced since this point' },
+    drawn: { '"cursor":"s1"': 'In view: #s1', '"reason":"data-replaced"': 'was replaced since this point' },
     shows: { 'time bar': ['"cursor":"s1"', '"reason":"data-replaced"'], 'path pill': [] },
     agent: (w, why) => w.agent.call('viz.fork', { fromCommitId: 's1', intent: why }),
   },
@@ -92,7 +92,7 @@ export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
     givesReason: false,
     tells: ['first look', '"commitId":"s1"'],
     drawn: { '"commitId":"s1"': '#s1' },
-    shows: { 'bookmark tour': ['first look', '"commitId":"s1"'] },
+    shows: { 'time bar': ['first look', '"commitId":"s1"'] },
     agent: (w, why) => w.agent.call('viz.bookmark', { label: 'first look', intent: why }),
   },
   'bookmark-rename': {
@@ -179,7 +179,7 @@ export const HISTORY_ACTS: Readonly<Record<string, Performance>> = {
     person: async (w) => void (await w.store.discardFromHere('s1')),
     givesReason: false,
     tells: ['"tip":"s1"'],
-    drawn: { '"tip":"s1"': 'step 1 of 1: #s1 region, now' },
+    drawn: { '"tip":"s1"': '#s1 region · the South · now' },
     shows: { 'time bar': ['"tip":"s1"'] },
     agent: (w) => paths(w, { action: 'discard', commitId: 's1' }),
   },

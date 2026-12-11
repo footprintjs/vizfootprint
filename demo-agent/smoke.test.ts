@@ -308,14 +308,14 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('UX-2: axis click -
     await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').fill('after reencode');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-vzf-modal="bookmark"]', { state: 'detached' });
-    await page.waitForSelector('[data-vzf="timeline"] .vzf-tl-flag', { timeout: 8000 });
+    await page.waitForSelector('[data-vzf="timeline"] [data-bookmark-flag]', { timeout: 8000 });
 
-    await page.locator('[data-vzf="time-travel-bar"] [role="tab"]:has-text("Present")').click();
-    await page.waitForSelector('[data-vzf="present"]', { timeout: 8000 });
+    await page.locator('[data-vzf="time-travel-bar"] [data-vzf="present"]').click();
+    await page.waitForSelector('[data-vzf="slide-bar"]', { timeout: 8000 });
 
-    // the full commit timeline is GONE; only the named bookmark(s) remain
-    expect(await page.locator('[data-vzf="timeline"]').count()).toBe(0);
-    expect(await page.locator('.vzf-bookmark-title').count()).toBe(1);
+    // the time bar steps aside for the show; only the named bookmark(s) remain, on the slide bar
+    expect(await page.locator('[data-vzf="cockpit-top"]').isVisible()).toBe(false);
+    expect(await page.locator('.vzf-slide-title').count()).toBe(1);
 
     // the shell dims + blocks acting surfaces
     await page.waitForSelector('[data-vzf="cockpit"][data-readonly="true"]');
@@ -323,8 +323,8 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('UX-2: axis click -
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'present-mode.png'), fullPage: false });
 
-    // back to explore — acting returns
-    await page.locator('[data-vzf="time-travel-bar"] [role="tab"]:has-text("Explore")').click();
+    // leaving the show — acting returns
+    await page.locator('[data-slide="exit"]').click();
     await page.waitForSelector('[data-vzf="cockpit"][data-readonly="false"]');
   }, 30_000);
 
@@ -977,8 +977,9 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('time-travel bar (r
     await page.waitForFunction(() => document.querySelectorAll('[data-vzf="timeline"] [data-commit]').length >= 1);
     await brush(page, 0.55, 0.85);
     await page.waitForFunction(() => document.querySelectorAll('[data-vzf="timeline"] [data-commit]').length >= 2);
-    // exactly ONE branch so far (linear)
-    await page.waitForFunction(() => (document.querySelector('[data-vzf="time-travel-bar"] .vzf-muted')?.textContent ?? '').includes('1 branch'));
+    // exactly ONE path so far (linear): the rail draws the whole story, so it says no scope
+    await page.waitForFunction(() => (document.querySelector('[data-vzf="step-count"]')?.textContent ?? '').includes('of 2'));
+    expect(await page.locator('[data-vzf="rail-scope"]').count()).toBe(0);
     await openReport(page, 'branches');
     expect(await page.locator('[data-vzf-modal="report-branches"] .vzf-bm-node').count()).toBe(2);
     await page.keyboard.press('Escape');
@@ -992,13 +993,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('time-travel bar (r
     expect(await page.locator('[data-vzf="past-mark"]').isVisible()).toBe(true);
     // the cursor marker is on the first commit in both timeline + branch map
     await page.waitForFunction(
-      (id) => document.querySelector(`[data-vzf="timeline"] [data-commit="${id}"]`)?.classList.contains('vzf-cursor') === true,
+      (id) => document.querySelector(`[data-vzf="timeline"] [data-commit="${id}"]`)?.getAttribute('data-cursor') === 'true',
       firstId,
     );
 
     // act from the PAST → brush again → a SIBLING branch sprouts (two lineages)
     await brush(page, 0.6, 0.92);
-    await page.waitForFunction(() => (document.querySelector('[data-vzf="time-travel-bar"] .vzf-muted')?.textContent ?? '').includes('2 branch'), undefined, {
+    await page.waitForFunction(() => (document.querySelector('[data-vzf="rail-scope"]')?.textContent ?? '').startsWith('2 of 3 steps'), undefined, {
       timeout: 8000,
     });
     await openReport(page, 'branches');
@@ -1199,26 +1200,15 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport �
   });
 
   it('the EMPTY session (a fresh visitor) keeps the top strip a slim one-or-two-row band — the "no commits yet" hint never wraps into a tall column', async () => {
-    // regression: .vzf-tl-empty used to wrap its long hint into a one-word-wide
+    // regression: the empty rail's hint (.vzf-rail-empty since the slider rail) used to wrap its long hint into a one-word-wide
     // column inside the squeezed compact track, ballooning the (stretch-aligned)
     // top strip to ~250px at 390px width until the first commit landed.
     //
-    // BR-3: the always-visible BranchPill now rides the pathPill slot beside
-    // the Explore/Present toggle (measured ~71px at "no paths yet"). At the
-    // narrowest (390px) width with zero commits, pill+toggle (~223px) no
-    // longer fit alongside the timeline row and the ⚑ Bookmark control on
-    // one line, so `.vzf-time-controls` wraps to a SECOND row — still clean
-    // extra rows, not the historical wrapped-column collapse this test
-    // guards against.
-    //
-    // The band grew again (measured ~143px) when the ≤700px rail fix landed:
-    // the timeline ROW now wraps and the rail claims a real width instead of
-    // being squeezed to 8px with the ⟵/⟶ buttons OVERFLOWING onto the ⚑
-    // Bookmark beside them. That overlap is what used to keep this number
-    // small — three honest rows beat two rows drawn on top of each other.
+    // At phone widths the bar may wrap its controls. The empty rail still gets
+    // enough width for a single-line hint, and the strip stays within its budget.
     const m = await page.evaluate(() => {
       const top = document.querySelector('[data-vzf="cockpit-top"]')!.getBoundingClientRect();
-      const empty = document.querySelector('.vzf-tl-empty')!.getBoundingClientRect();
+      const empty = document.querySelector('.vzf-rail-empty')!.getBoundingClientRect();
       return { topH: top.height, emptyH: empty.height };
     });
     expect(m.topH, 'empty-state top strip stays a slim few-row band (was ~250px before the original fix)').toBeLessThan(155);
@@ -1300,14 +1290,19 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport �
         return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
       };
       const rail = document.querySelector('[data-vzf="timeline"]')!;
-      const bars = [...rail.querySelectorAll('.vzf-tl-dot')];
+      const bars = [...rail.querySelectorAll('.vzf-rail-tick')];
+      const railBox = rail.getBoundingClientRect();
       return {
         forward: box('[data-step="forward"]')!,
         back: box('[data-step="back"]')!,
         bookmark: box('[data-vzf="bookmark-open"]')!,
         rail: box('[data-vzf="timeline"]')!,
         bars: bars.length,
-        narrowestBar: Math.min(...bars.map((b) => b.getBoundingClientRect().width)),
+        // the rail is one slider: a tick is a mark on it, and every mark sits inside it
+        ticksInside: bars.every((b) => {
+          const r = b.getBoundingClientRect();
+          return r.x + r.width / 2 >= railBox.x - 1 && r.x + r.width / 2 <= railBox.right + 1;
+        }),
         viewportW: window.innerWidth,
       };
     });
@@ -1317,9 +1312,9 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport �
     expect(m.rail.w, 'the rail is a rail, not a sliver (it was 8px)').toBeGreaterThanOrEqual(140);
     expect(m.rail.right, 'and it stays inside the phone').toBeLessThanOrEqual(m.viewportW);
     expect(m.bars).toBeGreaterThanOrEqual(2);
-    expect(m.narrowestBar, 'every bar is wide enough to hit with a thumb-ish tap (TICK_MIN)').toBeGreaterThanOrEqual(6);
+    expect(m.ticksInside, 'every step is drawn on the rail, where a press seeks to it').toBe(true);
     // the cursor is DRAWN, wherever it stands (defect 4's other half)
-    expect(await page.locator('[data-vzf="timeline"] .vzf-tl-dot.vzf-cursor').count()).toBe(1);
+    expect(await page.locator('[data-vzf="timeline"] [data-cursor="true"]').count()).toBe(1);
     await expectNoPageOrShellScroll(page);
     await maybeScreenshot(page, { path: path.join(SHOTS, 'mobile-rail.png'), fullPage: false });
   }, 30_000);

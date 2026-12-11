@@ -4,8 +4,8 @@
  * per-commit GLASS CONTEXT MENU (Jump here · New path here · Bring this step
  * over · Undo this step · Compare with current) with disabled-with-reason
  * honesty. Also: the menu is strictly opt-in — with no menu handlers the old
- * click-to-seek behavior is untouched — and the TimeTravelBar's new `pathPill`
- * slot renders beside the Explore/Present toggle.
+ * click-to-seek behavior is untouched — and the TimeTravelBar's `pathPill`
+ * slot renders first on the right side of the bar.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
@@ -179,18 +179,17 @@ describe('BranchMap — the per-commit glass context menu (opt-in)', () => {
 });
 
 describe('TimeTravelBar — the pathPill slot (BR-2 cockpit integration)', () => {
-  it('renders the pill beside the Explore/Present toggle', () => {
+  it('renders the pill first on the right side, with what applies now', () => {
     const { container } = render(
       <RawBar
-        compact
         commits={S.commits}
         cursor="b"
         head="b"
         pathPill={<BranchPill paths={{ ...emptyPaths(), current: 'main', list: [{ name: 'main', tip: 'b', steps: 3, lastTs: 2, active: true }] }} />}
       />,
     );
-    const side = container.querySelector('.vzf-timebar-side')!;
-    expect(side.querySelector('[data-vzf="branch-pill"]')).not.toBeNull();
-    expect(side.querySelector('.vzf-mode-toggle')).not.toBeNull();
+    const side = container.querySelector('[data-vzf="time-now"]')!;
+    expect(side.firstElementChild?.getAttribute('data-vzf')).toBe('branch-pill');
+    expect(container.querySelector('[role="tablist"]'), 'no Explore/Present switch').toBeNull();
   });
 });

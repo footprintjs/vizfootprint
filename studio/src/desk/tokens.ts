@@ -21,7 +21,7 @@
  * strip, the branch map, the sheet — all of that is `vizfootprint-ui`'s look and
  * wears `--vzf-*` from its own stylesheet. These tokens govern only what the
  * DESK itself draws: a view's words, the dashboard summary and its drafts, the
- * aside's tabs, the jump box, the notice line, and the two report panels the
+ * aside's tabs, the notice line, and the two report panels the
  * desk owns the words of.
  */
 import type { CSSProperties } from 'react';
@@ -45,7 +45,7 @@ export type DeskTokenName =
   | 'danger'
   /** The smallest type: a slot name, a readout, a hint. */
   | 'textXs'
-  /** Small type: the jump box, a chip. */
+  /** Small type: a chip, a figure's refusal. */
   | 'textSm'
   /** The desk's own prose size. */
   | 'textMd'

@@ -1,41 +1,51 @@
 /**
- * The rail's width is FIXED by the header; the bars share it. One commit
- * fills the rail, two take half each, four a quarter each — no upper limit.
- * Ids hide under 18px, no bar goes under 6px (past that the rail scrolls),
- * and a bar is never dropped.
+ * Where a step sits on the rail, and which step a point on the rail names:
+ * the first step at the left end, the last at the right, the rest evenly
+ * between; a point names the nearest step; a point past either end names
+ * that end. Checked against an independent oracle over many counts.
  */
 import { describe, expect, it } from 'vitest';
-import { railTick, railScope, TICK_UNMEASURED, TICK_MIN, TICK_LABELLED } from './rail.js';
+import { railIndexAt, railPlace, railScope } from './rail.js';
 
-describe('railTick', () => {
-  it('N commits share the fixed rail: one fills it, two take half, four take a quarter — the gaps are the only difference', () => {
-    expect(railTick(400, 1)).toEqual({ tick: 400, dense: false }); // one bar IS the rail — no gap to give away
-    expect(railTick(400, 2)).toEqual({ tick: 198, dense: false }); // (400 - 1*4) / 2 = 198 → half each
-    expect(railTick(400, 4)).toEqual({ tick: 97, dense: false }); // (400 - 3*4) / 4 = 97 → a quarter each
-    expect(railTick(400, 8)).toEqual({ tick: 46, dense: false }); // (400 - 7*4) / 8 = 46.5 → 46, an eighth each
-    // the bars always add back up to the rail (bars + gaps), which is why the rail never grows
-    expect(2 * 198 + 1 * 4).toBe(400);
-    expect(4 * 97 + 3 * 4).toBe(400);
+describe('railPlace — where a step sits', () => {
+  it('the first step at the left end, the last at the right, a lone step at the right (it is now)', () => {
+    expect(railPlace(0, 5)).toBe(0);
+    expect(railPlace(4, 5)).toBe(1);
+    expect(railPlace(2, 5)).toBe(0.5);
+    expect(railPlace(0, 1)).toBe(1);
+    expect(railPlace(0, 0)).toBe(1);
   });
 
-  it('there is NO upper clamp — a wide rail with few commits gives each of them a wide bar', () => {
-    expect(railTick(1200, 1).tick).toBe(1200);
-    expect(railTick(1200, 3).tick).toBe(397); // (1200 - 8) / 3 = 397.3 → 397
-    expect(railTick(600, 5).tick).toBe(116); // (600 - 16) / 5 = 116.8 → 116, far past the old 28px cap
+  it('never leaves the rail', () => {
+    expect(railPlace(-3, 5)).toBe(0);
+    expect(railPlace(9, 5)).toBe(1);
+  });
+});
+
+describe('railIndexAt — which step a point names', () => {
+  it('an empty rail names nothing; a lone step is every point; a point that is not a number names nothing', () => {
+    expect(railIndexAt(0.4, 0)).toBe(null);
+    expect(railIndexAt(0.4, 1.5)).toBe(null);
+    expect(railIndexAt(0.9, 1)).toBe(0);
+    expect(railIndexAt(Number.NaN, 1)).toBe(0);
+    expect(railIndexAt(Number.NaN, 4)).toBe(null);
   });
 
-  it('ids hide under 18px, and 6px is the floor past which the rail scrolls instead', () => {
-    expect(railTick(440, 20)).toEqual({ tick: 18, dense: false }); // (440 - 76) / 20 = 18.2 → 18, exactly wide enough for an id
-    expect(railTick(360, 20)).toEqual({ tick: 14, dense: true }); // (360 - 76) / 20 = 14.2 → 14, too narrow for an id
-    expect(railTick(300, 200)).toEqual({ tick: TICK_MIN, dense: true }); // the share went under the floor — the bars hold 6px and the rail scrolls
-    expect(railTick(100, 40)).toEqual({ tick: TICK_MIN, dense: true }); // the share is NEGATIVE here; the floor still answers 6px
-    expect(TICK_MIN).toBeLessThan(TICK_LABELLED);
+  it('past either end names that end', () => {
+    expect(railIndexAt(-2, 7)).toBe(0);
+    expect(railIndexAt(3, 7)).toBe(6);
   });
 
-  it('before layout (width 0) or with nothing to draw (count 0) the answer is the unmeasured placeholder, labelled', () => {
-    expect(railTick(0, 40)).toEqual({ tick: TICK_UNMEASURED, dense: false });
-    expect(railTick(500, 0)).toEqual({ tick: TICK_UNMEASURED, dense: false });
-    expect(TICK_LABELLED).toBeLessThan(TICK_UNMEASURED); // the placeholder is a labelled width, so nothing flickers dense before the first measure
+  it('every point names the nearest step, and every step is named by its own place (oracle: the least distance)', () => {
+    for (const count of [2, 3, 7, 34, 200]) {
+      for (let k = 0; k <= 400; k += 1) {
+        const fraction = k / 400;
+        const distances = Array.from({ length: count }, (_, i) => Math.abs(railPlace(i, count) - fraction));
+        const least = Math.min(...distances);
+        expect(distances[railIndexAt(fraction, count)!]).toBeCloseTo(least, 12);
+      }
+      for (let i = 0; i < count; i += 1) expect(railIndexAt(railPlace(i, count), count)).toBe(i);
+    }
   });
 });
 
