@@ -993,13 +993,13 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('time-travel bar (r
     expect(await page.locator('[data-vzf="past-mark"]').isVisible()).toBe(true);
     // the cursor marker is on the first commit in both timeline + branch map
     await page.waitForFunction(
-      (id) => document.querySelector(`[data-vzf="timeline"] [data-commit="${id}"]`)?.classList.contains('vzf-cursor') === true,
+      (id) => document.querySelector(`[data-vzf="timeline"] [data-commit="${id}"]`)?.getAttribute('data-cursor') === 'true',
       firstId,
     );
 
     // act from the PAST → brush again → a SIBLING branch sprouts (two lineages)
     await brush(page, 0.6, 0.92);
-    await page.waitForFunction(() => (document.querySelector('[data-vzf="time-travel-bar"] .vzf-muted')?.textContent ?? '').includes('2 branch'), undefined, {
+    await page.waitForFunction(() => (document.querySelector('[data-vzf="rail-scope"]')?.textContent ?? '').startsWith('2 of 3 steps'), undefined, {
       timeout: 8000,
     });
     await openReport(page, 'branches');
@@ -1204,19 +1204,8 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport �
     // column inside the squeezed compact track, ballooning the (stretch-aligned)
     // top strip to ~250px at 390px width until the first commit landed.
     //
-    // BR-3: the always-visible BranchPill now rides the pathPill slot beside
-    // the Explore/Present toggle (measured ~71px at "no paths yet"). At the
-    // narrowest (390px) width with zero commits, pill+toggle (~223px) no
-    // longer fit alongside the timeline row and the ⚑ Bookmark control on
-    // one line, so `.vzf-time-controls` wraps to a SECOND row — still clean
-    // extra rows, not the historical wrapped-column collapse this test
-    // guards against.
-    //
-    // The band grew again (measured ~143px) when the ≤700px rail fix landed:
-    // the timeline ROW now wraps and the rail claims a real width instead of
-    // being squeezed to 8px with the ⟵/⟶ buttons OVERFLOWING onto the ⚑
-    // Bookmark beside them. That overlap is what used to keep this number
-    // small — three honest rows beat two rows drawn on top of each other.
+    // At phone widths the bar may wrap its controls. The empty rail still gets
+    // enough width for a single-line hint, and the strip stays within its budget.
     const m = await page.evaluate(() => {
       const top = document.querySelector('[data-vzf="cockpit-top"]')!.getBoundingClientRect();
       const empty = document.querySelector('.vzf-rail-empty')!.getBoundingClientRect();

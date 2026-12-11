@@ -15,7 +15,7 @@
  * arrive in `explore`; `railPlace`, `railIndexAt` and `railKeyTarget` are the
  * pure rules. The rail never marks a step the model did not.
  */
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from './model.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
@@ -36,12 +36,10 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
   const hint = useId();
   const track = useRef<HTMLSpanElement | null>(null);
   const dragging = useRef(false);
-  // A seek is asynchronous: a second key press before the state comes back moves on from the step
-  // already asked for, never from the one still drawn. A new model is the answer, so it starts again.
-  const pending = useRef<number | null>(null);
-  useEffect(() => {
-    pending.current = null;
-  }, [explore]);
+  // The step a drag last asked for, so a drag asks once per step it crosses. A key or a new press
+  // keeps no target: it moves from the step the rail SHOWS, so a seek that was refused, failed or
+  // changed nothing leaves nothing behind, and pressing again asks again.
+  const dragged = useRef<number | null>(null);
 
   if (count === 0) {
     // "no commits yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
@@ -53,30 +51,33 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
   }
 
   const current = explore.at === null ? null : explore.at - 1;
-  const go = (index: number): void => {
-    if (index === (pending.current ?? current)) return;
-    pending.current = index;
+  const ask = (index: number): void => {
     onSeek?.(bars[index]!.id);
   };
   const seekAt = (clientX: number): void => {
     const box = track.current!.getBoundingClientRect();
     if (box.width <= 0) return; // not laid out: no point on the rail can be named
-    go(railIndexAt((clientX - box.left) / box.width, count)!);
+    const index = railIndexAt((clientX - box.left) / box.width, count)!;
+    // the step this drag last asked for, else the step in view: asking for it again would change nothing
+    if (index === (dragged.current ?? current)) return;
+    dragged.current = index;
+    ask(index);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser's or the system's, never the rail's
     // with no step in view the keys move on from the step the keyboard would enter on (the model's stop)
-    const from = pending.current ?? current ?? bars.findIndex((b) => b.id === explore.stop);
+    const from = current ?? bars.findIndex((b) => b.id === explore.stop);
     const to = railKeyTarget(count, from, event.key);
     if (to === null) return;
     event.preventDefault();
     event.stopPropagation(); // a host's own arrow-key handler does not also act on a key the rail took
-    go(to);
+    if (to !== current) ask(to);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
     if (event.button !== 0) return;
     dragging.current = true;
+    dragged.current = null; // a new press asks again, even for the step the last one asked for
     event.currentTarget.setPointerCapture?.(event.pointerId);
     event.currentTarget.focus();
     seekAt(event.clientX);

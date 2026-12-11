@@ -21,7 +21,10 @@
  * bookmarks there are. The bar derives nothing from the log, and every
  * navigation is a callback: the bar never changes state itself.
  */
-import { useId, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { TimeMenu } from '../layout/timeMenu.js';
+import { useBarWidth } from './useBarWidth.js';
 import type { ReactNode } from 'react';
 import type { TimeTravelModel } from './model.js';
 import { railScope } from './rail.js';
@@ -61,21 +64,51 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   const { explore, present } = model;
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
   const presentReason = useId();
+  const bar = useRef<HTMLDivElement>(null);
+  const width = useBarWidth(bar);
+  const menu = useContext(TimeMenu);
+  const compact = width !== null && width < 720 && menu !== undefined;
+  const shortCount = width !== null && width < 410;
+  const hideCount = width !== null && width < 310;
 
   const where = presenting ? null : whereWords(explore, viewingPast);
   const moved = (props.notJudgedReports ?? props.notJudged ?? []).map(notJudgedSentence);
-  const whereSaid = ['Viewing the past — act now (or step forward) to branch here.', ...moved].join(' ');
+  const whereSaid = ['Viewing the past. A new edit here starts a path.', ...moved].join(' ');
   // what the rail is showing when it is not the whole story on one path: said out loud, it is a fork; in silence it reads as data loss
   const scope = railScope(explore.coverage);
   const presentOff = presentOffWords(present.stops.length, present.elsewhere);
   const count = explore.bars.length;
   const inView = explore.at === null ? undefined : explore.bars[explore.at - 1];
 
+  const presentButton = props.onPresent !== undefined && (
+    <button
+      type="button"
+      className="vzf-control"
+      data-vzf="present"
+      role={compact ? 'menuitem' : undefined}
+      // off, but still focusable and readable: the reason says what to do instead
+      aria-disabled={presentOff !== null ? 'true' : undefined}
+      aria-describedby={presentOff !== null ? presentReason : undefined}
+      title={presentOff ?? 'Present the bookmarks, in story order'}
+      onClick={() => {
+        if (presentOff === null) props.onPresent?.();
+      }}
+    >
+      <Icon name="play" />
+      Present
+      {presentOff !== null && (
+        <span id={presentReason} className="vzf-sr-only">
+          {presentOff}
+        </span>
+      )}
+    </button>
+  );
+
   const right =
-    props.pathPill !== undefined || scope !== null || where !== null || props.onPresent !== undefined || presenting ? (
+    (!compact && (props.pathPill !== undefined || scope !== null || props.onPresent !== undefined)) || where !== null || presenting ? (
       <div className="vzf-timebar-now" data-vzf="time-now">
-        {props.pathPill}
-        {scope !== null && (
+        {!compact && props.pathPill}
+        {!compact && scope !== null && (
           <span className="vzf-timebar-scope" data-vzf="rail-scope" title="The rail draws the path you are standing on. The other steps are on other paths: open Paths to see them all.">
             {scope}
           </span>
@@ -98,34 +131,13 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
             Stop presenting
           </button>
         ) : (
-          props.onPresent !== undefined && (
-            <button
-              type="button"
-              className="vzf-control"
-              data-vzf="present"
-              // off, but still focusable and readable: the reason says what to do instead
-              aria-disabled={presentOff !== null ? 'true' : undefined}
-              aria-describedby={presentOff !== null ? presentReason : undefined}
-              title={presentOff ?? 'Present the bookmarks, in story order'}
-              onClick={() => {
-                if (presentOff === null) props.onPresent?.();
-              }}
-            >
-              <Icon name="play" />
-              Present
-              {presentOff !== null && (
-                <span id={presentReason} className="vzf-sr-only">
-                  {presentOff}
-                </span>
-              )}
-            </button>
-          )
+          !compact && presentButton
         )}
       </div>
     ) : null;
 
   return (
-    <div className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}>
+    <div ref={bar} className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}>
       <div className="vzf-timebar-seek" role="group" aria-label="Time travel">
         <button type="button" className="vzf-control vzf-control-icon" data-step="back" aria-label="Step back" title="Step back" disabled={explore.back === null} onClick={() => props.onStepBack?.()}>
           <Icon name="back" />
@@ -133,11 +145,13 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
         <button type="button" className="vzf-control vzf-control-icon" data-step="forward" aria-label="Step forward" title="Step forward" disabled={explore.forward === null} onClick={() => props.onStepForward?.()}>
           <Icon name="forward" />
         </button>
-        {count > 0 && (
+        {count > 0 && !hideCount && (
           // the slider says the same in words; the hover names the commit in view
-          <span className="vzf-timebar-count" data-vzf="step-count" aria-hidden="true" title={inView === undefined ? 'No step in view' : `In view: #${inView.id} ${inView.label}`}>
-            <span className="vzf-timebar-step">{explore.at === null ? 'No step' : `Step ${String(explore.at)}`}</span>
-            <span className="vzf-timebar-of">of {count}</span>
+          <span className="vzf-timebar-count" data-short={shortCount || undefined} data-vzf="step-count" aria-hidden="true" title={inView === undefined ? 'No step in view' : `In view: #${inView.id} ${inView.label}`}>
+            {shortCount ? `${explore.at ?? '–'}/${count}` : <>
+              <span className="vzf-timebar-step">{explore.at === null ? 'No step' : `Step ${String(explore.at)}`}</span>
+              <span className="vzf-timebar-of">of {count}</span>
+            </>}
           </span>
         )}
         <TimeRail explore={explore} {...(props.onSeek !== undefined ? { onSeek: props.onSeek } : {})} />
@@ -154,6 +168,14 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
         </button>
       </div>
       {right}
+      {compact && menu?.slot && createPortal(<div data-time-overflow="" onClick={event => {
+        const button = (event.target as Element).closest('button');
+        if (button !== null && button.getAttribute('aria-disabled') !== 'true' && !button.disabled) menu.close();
+      }}>
+        {props.pathPill}
+        {scope !== null && <span className="vzf-timebar-scope" data-vzf="rail-scope">{scope}</span>}
+        {!presenting && presentButton}
+      </div>, menu.slot)}
       <BookmarkModal
         open={bookmarkModalOpen}
         commitId={model.cursor}

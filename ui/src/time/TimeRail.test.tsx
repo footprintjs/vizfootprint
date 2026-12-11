@@ -12,7 +12,7 @@
  * | a writer the record omits    | `data-writer="unknown"`, never a person's tick                   |
  * | each key                     | seeks the step the pattern names; an end seeks nothing           |
  * | Alt / Ctrl / Meta + key      | left to the browser                                              |
- * | two keys before the answer   | the second moves on from the first's target                      |
+ * | two keys before the answer   | each moves from the step shown: a refused seek leaves no target  |
  * | press, drag, release         | seeks the nearest step as it moves; nothing after the release    |
  * | a rail not laid out          | a press seeks nothing                                            |
  */
@@ -111,7 +111,7 @@ describe('the slider', () => {
     const explore = timeTravelModel({ commits: SEVEN, head: 'c7', cursor: 'c7', pathCount: 2, pathName: 'main' }).explore;
     const { container } = render(<TimeRail explore={explore} />);
     const slider = container.querySelector('[role="slider"]')!;
-    expect(container.ownerDocument.getElementById(slider.getAttribute('aria-describedby')!)!.textContent).toMatch(/^7 of 7 steps · path “main” of 2\. Left and Right/);
+    expect(container.ownerDocument.getElementById(slider.getAttribute('aria-describedby')!)!.textContent).toMatch(/^7 of 7 steps · path “main” of 2\. Left or Down/);
   });
 
   // the WAI-ARIA slider table, from step 4 of 7: where each key lands
@@ -154,15 +154,23 @@ describe('the slider', () => {
     expect(onSeek).not.toHaveBeenCalled();
   });
 
-  it('two keys before the session answers: the second moves on from the first one’s target; the answer starts again', () => {
-    const { slider, onSeek, rerender } = draw({ cursor: 'c4' });
+  it('a key moves from the step the rail shows: a seek that brought no new state leaves no phantom target', () => {
+    // a polled view whose seek was refused or never arrived: no new model comes back
+    const { slider, onSeek, rerender } = draw({ cursor: 'c2' });
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
     fireEvent.keyDown(slider, { key: 'ArrowRight' });
-    expect(onSeek.mock.calls).toEqual([['c5'], ['c6']]);
-    // the session answered: the cursor is at c6 now
-    rerender(<TimeRail explore={timeTravelModel({ commits: SEVEN, head: 'c7', cursor: 'c6' }).explore} onSeek={onSeek} />);
-    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
-    expect(onSeek).toHaveBeenLastCalledWith('c5');
+    expect(onSeek.mock.calls).toEqual([['c3'], ['c3']]); // never c4 while the rail still shows c2
+    // the session answered: the cursor is at c3 now, and the next key moves from there
+    rerender(<TimeRail explore={timeTravelModel({ commits: SEVEN, head: 'c7', cursor: 'c3' }).explore} onSeek={onSeek} />);
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(onSeek).toHaveBeenLastCalledWith('c4');
+  });
+
+  it('a repeated press retries a seek that failed', () => {
+    const { slider, onSeek } = draw({ cursor: 'c2' });
+    fireEvent.keyDown(slider, { key: 'End' });
+    fireEvent.keyDown(slider, { key: 'End' });
+    expect(onSeek.mock.calls).toEqual([['c7'], ['c7']]);
   });
 
   it('no step in view: the keys move on from the step the keyboard enters on (the model’s stop)', () => {
@@ -208,11 +216,14 @@ describe('press and drag', () => {
     expect(document.activeElement).toBe(slider);
     pointer(slider, 'pointermove', { clientX: 100 + 0.37 * 600 }); // still c3: no second seek
     pointer(slider, 'pointermove', { clientX: 100 + 0.52 * 600 }); // c4
-    pointer(slider, 'pointermove', { clientX: 900 }); // past the right end: c7
+    pointer(slider, 'pointermove', { clientX: 900 }); // past the right end: back to c7, the step still drawn in view
     expect(onSeek.mock.calls.map((c) => c[0])).toEqual(['c3', 'c4', 'c7']);
     pointer(slider, 'pointerup');
     pointer(slider, 'pointermove', { clientX: 100 });
     expect(onSeek).toHaveBeenCalledTimes(3);
+    // a new press asks again, even for the step the last drag asked for: a seek that failed is retried
+    pointer(slider, 'pointerdown', { button: 0, clientX: 100 + 0.36 * 600 });
+    expect(onSeek.mock.calls.map((c) => c[0])).toEqual(['c3', 'c4', 'c7', 'c3']);
   });
 
   it('a press on the step already in view seeks nothing; a cancelled drag ends the drag', () => {

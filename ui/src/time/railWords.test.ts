@@ -80,5 +80,5 @@ describe('presentOffWords — why Present is off', () => {
 });
 
 it('the keys hint names every key the rail answers', () => {
-  for (const words of ['Left and Right', 'Page Up and Page Down 10 steps', 'Home and End']) expect(RAIL_KEYS_HINT).toContain(words);
+  for (const words of ['Left or Down goes back one step', 'Right or Up goes forward one step', 'Page Up and Page Down 10 steps', 'Home and End']) expect(RAIL_KEYS_HINT).toContain(words);
 });

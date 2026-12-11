@@ -59,4 +59,4 @@ export function presentOffWords(stops: number, elsewhere: number): string | null
 }
 
 /** How the rail's keys work, said once and kept out of the rail's own name so it is not read on every entry. */
-export const RAIL_KEYS_HINT = `Left and Right arrow keys go one step, Page Up and Page Down ${String(RAIL_PAGE)} steps, Home and End to the first and the last step.`;
+export const RAIL_KEYS_HINT = `Left or Down goes back one step, Right or Up goes forward one step, Page Up and Page Down ${String(RAIL_PAGE)} steps, Home and End to the first and the last step.`;

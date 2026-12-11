@@ -22,7 +22,7 @@ const RAW: RawPollState = {
   head: 'a',
   viewingPast: true,
 };
-const PAST = 'Viewing the past — act now (or step forward) to branch here.';
+const PAST = 'Viewing the past. A new edit here starts a path.';
 const REPLACED = 'Rows in "sales" are not judged here: the data was replaced since this point. The charts show today\'s rows.';
 const UNKNOWN = 'Rows in "sales" are not judged here: this point does not record which data it saw. The charts show today\'s rows.';
 

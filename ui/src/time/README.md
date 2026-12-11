@@ -74,7 +74,7 @@ The rail is one WAI-ARIA slider (`role="slider"`). Its value is the step in view
 - **Ticks.** One per step, placed by `railPlace(index, count)`. A person's step is a short grey tick. An agent's step is a taller tick in the accent colour. The system's step is a short darker tick. A step whose writer is not recorded is a hollow dotted tick. Hover a tick for its place, its writer, its commit and its intent.
 - **Flags.** A bookmark is a small amber flag above the step it names. The step is `bookmarkTarget`'s answer, the same one the slideshow seeks. Hover a flag for its names.
 - **The playhead** marks the step in view. While viewing the past, the steps after it are dimmed and "now" is a hollow dot at the end of the line.
-- **Keys.** Left and Down go one step back, Right and Up one step on, Page Down and Page Up ten steps (`RAIL_PAGE`), Home and End to the first and the last step. Each key seeks at once, as a slider's keys change its value. With Alt, Ctrl or Meta held a key is the browser's and the rail leaves it alone. A key the rail handles goes no further up the page. A second key pressed before the first seek lands goes on from the step already asked for.
+- **Keys.** Left and Down go one step back, Right and Up one step on, Page Down and Page Up ten steps (`RAIL_PAGE`), Home and End to the first and the last step. Each key seeks at once, as a slider's keys change its value. With Alt, Ctrl or Meta held a key is the browser's and the rail leaves it alone. A key the rail handles goes no further up the page. Each press starts at the displayed step. If the view refuses a seek or its answer is still pending, pressing End again requests the same last step.
 - **Pointer.** Press anywhere on the rail to seek to the nearest step (`railIndexAt`); drag to scrub. The rail captures the pointer, so a drag that leaves it still scrubs.
 - **The rail draws one path.** When it is not the whole story, the right side says so (`railScope`: "3 of 7 steps · path “b”").
 
@@ -91,6 +91,8 @@ The bar does not run the slideshow. **Present** calls the host's `onPresent`; th
 Bookmarks are ordered along the presented lineage (root → tip, see `presentBookmark.ts`), never by arrival.
 
 **Which commit a bookmark names is answered in exactly one place**, and `presentBookmark.ts` is it: `bookmarkTarget(record)` for a record you already hold, `bookmarkRefTarget(bookmarks, ref)` for the id a note's `@[bookmark]` link carries (a label is accepted second, for words written before bookmarks had ids). They are one rule called two ways. A consumer that finds the record itself and reads `.commitId` off it has written a second, different resolver: for a legacy `bookmark:` commit `commitId` is the ACT of naming and `at` is the moment NAMED. The rail's flags and the slideshow use the one rule.
+
+When the bar has less than 720 CSS pixels and the cockpit supplies a Dashboard menu, Present, the path control and the path description move into that menu. Return to now and Stop presenting stay on the bar. In narrower spaces the step count shortens and then the slider supplies it in words. A standalone bar keeps its controls inline and wraps.
 
 ## One control style
 

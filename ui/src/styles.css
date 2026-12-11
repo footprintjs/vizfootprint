@@ -1790,6 +1790,17 @@
   padding-left: var(--vzf-space-3);
   border-left: 1px solid var(--vzf-line);
 }
+:where(.vzf) [data-time-overflow]:not(:empty) {
+  display: grid;
+  gap: var(--vzf-space-1);
+  padding: var(--vzf-space-1);
+  border-bottom: 1px solid var(--vzf-line);
+}
+:where(.vzf) [data-time-overflow] .vzf-timebar-scope { white-space: normal; }
+:where(.vzf) .vzf-timebar-count[data-short] { min-width: 0; }
+@media (max-width: 440px) {
+  :where(.vzf) .vzf-cockpit-top-main { flex-basis: 100%; }
+}
 /* "Step n of N" — two short lines, numbers that do not jump as they change */
 :where(.vzf) .vzf-timebar-count {
   flex: none;

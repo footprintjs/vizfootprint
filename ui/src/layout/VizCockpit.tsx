@@ -55,6 +55,7 @@ import { tokensToCSSVars, type ThemeMode, type ThemeTokens } from '../theme/inde
 import type { LayoutChange, LayoutPreset, LayoutView } from '../adapter/types.js';
 import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
 import { Icon } from '../primitives/icons.js';
+import { TimeMenu } from './timeMenu.js';
 import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
 import { cockpitSlots, homeSaid } from './arrangement.js';
@@ -340,6 +341,8 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [timeSlot, setTimeSlot] = useState<HTMLDivElement | null>(null);
+  const hasMenu = props.menu !== undefined && props.menu.length > 0;
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuListRef = useRef<HTMLDivElement | null>(null);
@@ -360,7 +363,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
       const list = menuListRef.current;
       /* v8 ignore next -- the host emptied the menu while it was open: the list is gone */
       if (list === null) return [];
-      return [...list.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      return [...list.querySelectorAll<HTMLElement>('[role="menuitem"], [data-time-overflow] button')];
     };
     items()[0]?.focus();
     const onKey = (e: KeyboardEvent): void => {
@@ -661,7 +664,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
           <div className="vzf-cockpit-top" data-vzf="cockpit-top">
             {props.top !== undefined && (
               <div className="vzf-cockpit-top-main" data-vzf="cockpit-top-main">
-                {props.top}
+                <TimeMenu.Provider value={hasMenu ? { slot: timeSlot, close: closeMenu } : undefined}>{props.top}</TimeMenu.Provider>
               </div>
             )}
             {switcher}
@@ -682,6 +685,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                 </button>
                 {menuOpen && (
                   <div className="vzf-menu-list" id="vzf-cockpit-menu-list" ref={menuListRef} role="menu" aria-label="Dashboard menu">
+                    <div ref={setTimeSlot} />
                     {props.menu.map((item) => (
                       <button
                         key={item.id}
