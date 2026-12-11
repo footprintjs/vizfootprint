@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Behaviour change: A stock chart leaves out marks with missing positions and reports how many were omitted. A missing observation breaks its line. A genuine zero keeps its position.
 - Notes and captions keep their words in the history. Their history records carry no selection predicate.
 - An on-screen step shows a caption beside the arrow. A host can add the step count, render its own caption or turn captions off. A polite status announces the step once.
 - The pointer can show a field change on its field control and a sort on its column header. A pick on a row key visits up to five rows in order, then lights the rows it visited together. With reduced motion, or for a longer pick, it lights the visible rows together. It reports how many rows it lit and announces the pick once. [Pointer placements](ui/src/pointer/actPlaces/README.md).

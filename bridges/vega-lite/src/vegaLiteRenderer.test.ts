@@ -511,3 +511,42 @@ describe('foldKeep — parity with ui keepPredicate (the fold is contract semant
     expect(ROWS.every((r) => keep(r))).toBe(true);
   });
 });
+
+it('the optional area bridge paints two filled runs across a missing measure', async () => {
+  const { el, mounted, view } = mountBridge({ mark: 'area', data: { name: 'rows' }, params: [{ name: 'pick', select: { type: 'point', fields: ['t'] } }], encoding: {
+    x: { field: 't', type: 'quantitative' }, y: { field: 'amount', type: 'quantitative' },
+  } });
+  try {
+    mounted.update(state({ rows: [0, 1, null, 3, 4].map((amount, t) => ({ t, amount })) }));
+    await view().runAsync();
+    const path = el.querySelector('.mark-area path')!.getAttribute('d')!;
+    expect(path.match(/M/g)).toHaveLength(2);
+    expect(path.match(/Z/g)).toHaveLength(2);
+  } finally { mounted.unmount(); }
+});
+
+it('a host can keep area runs separate when the missing observation has no x', async () => {
+  const { el, mounted, view } = mountBridge({
+    mark: 'area', data: { name: 'rows' },
+    params: [{ name: 'pick', select: { type: 'point', fields: ['t'] } }],
+    encoding: {
+      x: { field: 't', type: 'quantitative' },
+      y: { field: 'amount', type: 'quantitative', stack: null },
+      detail: { field: 'run', type: 'nominal' },
+    },
+  });
+  try {
+    mounted.update(state({ rows: [
+      { t: 0, amount: 0, run: 0 }, { t: 1, amount: 1, run: 0 },
+      { t: null, amount: null, run: 0 },
+      { t: 3, amount: 3, run: 1 }, { t: 4, amount: 4, run: 1 },
+    ] }));
+    await view().runAsync();
+    const paths = Array.from(el.querySelectorAll('.mark-area path'), mark => mark.getAttribute('d')!);
+    expect(paths).toHaveLength(2);
+    for (const path of paths) {
+      expect(path.match(/M/g)).toHaveLength(1);
+      expect(path.match(/Z/g)).toHaveLength(1);
+    }
+  } finally { mounted.unmount(); }
+});

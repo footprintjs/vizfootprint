@@ -44,6 +44,9 @@
  * (`defaultCompat`), y to category/numeric columns (its own compat — a
  * boolean/unknown column has no honest row vocabulary).
  */
+import { heatmapPositions } from './positions/heatmap.js';
+import { noValueNote } from '../primitives/scales.js';
+
 import { useRef } from 'react';
 import type { CellSide } from 'vizfootprint/data';
 import type { TitledColumn } from 'vizfootprint/def';
@@ -213,7 +216,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const {
     viewId = 'heatmap',
-    data,
+    data: input,
     countLabel = 'rows',
     selection,
     columns = [],
@@ -242,6 +245,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const xKind = props.domain?.transform?.x;
   // x columns, one per distinct low edge, skipping any whose edge cannot be placed (unparseable date —
   // never guessed); y rows in first-appearance order. The columns are put in EDGE ORDER below.
+  const { data, unknown, noValue } = heatmapPositions(input);
   const found: ColumnGeom[] = [];
   // the buckets the TRANSFORM could not place — a separate skip from the unparseable edge above,
   // because that one is an absence the adapter owns and this one is a cell the data speaks plainly
@@ -286,7 +290,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
   // the input cells whose bucket the transform could not place: the marks not drawn
   const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
-  const { excluded: unheld, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded });
+  const { excluded: unheld, noValue: missing, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded, noValue });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -378,6 +382,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       const [low, high] = [Math.min(d0, d1), Math.max(d0, d1)];
       return lo < low || hi > high ? { missing: 'outside-domain' } : { missing: 'no-mark' };
     }
+    if (unknown.has(`${col.x0}|${ySide}`)) return { missing: 'not-drawn' };
     return seenRows.has(ySide) ? { col, row: ySide } : { missing: 'no-mark' };
   };
   const boxOfCell = (col: ColumnGeom, row: string): SvgBox => {
@@ -399,7 +404,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       // asked only of a mark `mark` above answered with a box, so a cell this chart draws
       const asked = name as Extract<MarkName, { readonly by: 'cell' }>;
       const cell = cellOf(asked.x, asked.y) as DrawnCell;
-      const drawn = rows.flatMap((row) => cols.map((col): DrawnCell => ({ col, row })));
+      const drawn = rows.flatMap((row) => cols.filter((col) => !unknown.has(`${col.x0}|${row}`)).map((col): DrawnCell => ({ col, row })));
       const on = drawn[topmostAt(drawn, at, (d, p) => rectHolds(boxOfCell(d.col, d.row), p))];
       return on !== undefined && on.col === cell.col && on.row === cell.row;
     },
@@ -435,11 +440,12 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
         className={`vzf-chart vzf-heatmap${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `${countLabel} by ${xName} and ${yName}`) + excludedNote(unheld) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={(props.ariaLabel ?? `${countLabel} by ${xName} and ${yName}`) + excludedNote(unheld) + noValueNote(missing) + outside.map((note) => ` — ${note}`).join('')}
       >
         {/* cells: color = count on the shared ramp; 0 = the honest neutral */}
         {rows.map((yLabel) =>
           cols.map((c) => {
+            if (unknown.has(`${c.x0}|${yLabel}`)) return null;
             const count = counts.get(`${c.x0}|${yLabel}`) ?? 0;
             const hasData = count > 0 && max > 0;
             const drawn = isDrawnInForce(c, yLabel);

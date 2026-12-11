@@ -238,7 +238,7 @@ export const STATE_VIEWING_PAST = { ...STATE_A, cursor: 'c1', viewingPast: true 
 /**
  * BOTH scatter axes reencoded onto a NON-numeric column (agent-driven;
  * bypasses the picker's own gate) — plus the line's own y channel reencoded
- * onto a non-numeric column too (lineData's `typeof r[lineY] === 'number' ? … : 0` false arm).
+ * onto a non-numeric column too. The stock charts must report its missing numeric positions.
  */
 export const STATE_NONNUMERIC_XY = {
   ...STATE_B,

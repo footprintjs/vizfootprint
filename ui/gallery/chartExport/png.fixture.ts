@@ -4,7 +4,7 @@ import { bindChartExport, emptySelection, exportView, readViewExport, scatterRen
 export { readViewExport };
 
 export async function mount() {
-  const rows = [{ id: 'a', x: 1, y: 5 }, { id: 'b', x: 3, y: 12 }];
+  const rows = [{ id: 'a', x: 1, y: 5 }, { id: 'b', x: 3, y: 12 }, { id: 'missing', x: 0, y: null }];
   const session = buildDashboard({ defaultTable: 'points', actors: { plot: { actor: 'user' } },
     data: { points: { source: { via: 'inline', format: 'rows', at: rows } } } }).createSession();
   await session.dispatch({ verb: 'select', viewId: 'plot', field: 'x', value: 1,
@@ -23,6 +23,6 @@ export async function mount() {
   return { svg: (caption: boolean) => exportView(view, { format: 'svg', paint, caption }),
     png: (scale: number, caption: boolean) => exportView(view, { format: 'png', paint, scale, caption }),
     update: () => view.update(state), dispose: () => view.unmount(),
-    warning: element.querySelector('.vzf-frame-warnings li')!.textContent!, version: overview.sources.points!.version,
+    warnings: [...element.querySelectorAll('.vzf-frame-warnings li')].map(li => li.textContent!), version: overview.sources.points!.version,
     commit: overview.time.cursor!, revision: session.revision };
 }

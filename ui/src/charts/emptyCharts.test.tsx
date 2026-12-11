@@ -56,13 +56,13 @@ const CASES: readonly Case[] = [
     name: 'a scatter whose cells are not numbers',
     draw: () => <VizScatter data={[{ id: 'a', x: Number.NaN, y: 1 }, { id: 'b', x: 2, y: Number.NaN }]} />,
     ticks: [],
-    says: 'scatter of y against x — nothing is drawn: 2 rows draw nothing: 2 hold a value that cannot be placed as a number',
-    shows: 'nothing is drawn: 2 rows draw nothing: 2 hold a value that cannot be placed as a number',
+    says: 'scatter of y against x — nothing is drawn: 2 rows draw nothing: 2 have no value to draw',
+    shows: 'nothing is drawn: 2 rows draw nothing: 2 have no value to draw',
     titles: ['x', 'y'],
   },
   {
     name: 'a scatter whose cells are missing or not numbers, counted apart',
-    draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 2, y: undefined as unknown as number }, { id: 'c', x: Number.NaN, y: 1 }]} />,
+    draw: () => <VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: 2, y: undefined as unknown as number }, { id: 'c', x: Number.NEGATIVE_INFINITY, y: 1 }]} />,
     ticks: [],
     says: 'scatter of y against x — nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
     shows: 'nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
@@ -123,8 +123,8 @@ const CASES: readonly Case[] = [
     name: 'a line whose values are not numbers',
     draw: () => <VizLine data={[{ date: '2026-01-04', value: Number.NaN }, { date: '2026-01-05', value: Number.NaN }]} />,
     ticks: [],
-    says: 'value over date — nothing is drawn: 2 rows draw nothing: 2 hold a value that cannot be placed as a number',
-    shows: 'nothing is drawn: 2 rows draw nothing: 2 hold a value that cannot be placed as a number',
+    says: 'value over date — nothing is drawn: 2 rows draw nothing: 2 have no value to draw',
+    shows: 'nothing is drawn: 2 rows draw nothing: 2 have no value to draw',
     titles: ['date', 'value'],
   },
   { name: 'a line with no rows on the host’s value span', draw: () => <VizLine data={[]} domain={{ y: [0, 5] }} />, ticks: ['0', '1', '2', '3', '4', '5'], says: 'value over date — nothing is drawn: no rows', shows: 'nothing is drawn: no rows', titles: ['date', 'value'] },
@@ -153,8 +153,8 @@ const CASES: readonly Case[] = [
     name: 'a bar chart whose counts are missing or not numbers, counted apart',
     draw: () => <VizBar data={[{ category: 'a', count: null as unknown as number }, { category: 'b', count: Number.NaN }, { category: 'c', count: Number.POSITIVE_INFINITY }]} axes="y" />,
     ticks: [],
-    says: 'count by category — nothing is drawn: 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number',
-    shows: 'nothing is drawn: 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number',
+    says: 'count by category — nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
+    shows: 'nothing is drawn: 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number',
     titles: [],
   },
   { name: 'a bar chart with no rows on a zero-width host ceiling', draw: () => <VizBar data={[]} axes="y" domain={{ y: [0, 0] }} />, ticks: [], says: 'count by category — nothing is drawn: no rows', shows: 'nothing is drawn: no rows', titles: [] },
@@ -197,7 +197,7 @@ describe('a chart that draws a mark says nothing of the kind, and ticks its own 
 describe('a mark at a position that is not a number is never drawn, and is counted in the doors’ words, beside marks that are', () => {
   const nan = (svg: Element): Element[] => [...svg.querySelectorAll('*')].filter((el) => [...el.attributes].some((a) => a.value.includes('NaN')));
   it('a bar: only a finite count draws a bar and a value label; a missing one and one that is not a number are counted apart', () => {
-    const { container } = render(<VizBar data={[{ category: 'a', count: null as unknown as number }, { category: 'b', count: Number.NaN }, { category: 'c', count: 3 }]} />);
+    const { container } = render(<VizBar data={[{ category: 'a', count: null as unknown as number }, { category: 'b', count: Number.NEGATIVE_INFINITY }, { category: 'c', count: 3 }]} />);
     const svg = container.querySelector('svg')!;
     expect(svg.querySelectorAll('rect.vzf-barrect')).toHaveLength(1);
     expect([...svg.querySelectorAll('text.vzf-barval')].map((t) => t.textContent)).toEqual(['3']);
@@ -207,14 +207,15 @@ describe('a mark at a position that is not a number is never drawn, and is count
     expect([...svg.querySelectorAll('.vzf-tick')].map((t) => t.textContent).filter((t) => /^[abc]$/.test(t!))).toEqual(['a', 'b', 'c']);
   });
   it('a scatter: no circle at a position that is not a number; the missing and the unplaceable counted apart, in one sentence with one noun', () => {
-    const { container } = render(<VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: Number.NaN, y: 2 }, { id: 'c', x: 3, y: 4 }, { id: 'd', x: 5, y: 6 }]} />);
+    const { container } = render(<VizScatter data={[{ id: 'a', x: null as unknown as number, y: 1 }, { id: 'b', x: Number.NEGATIVE_INFINITY, y: 2 }, { id: 'c', x: 3, y: 4 }, { id: 'd', x: 5, y: 6 }]} />);
     const svg = container.querySelector('svg')!;
     expect(svg.querySelectorAll('circle.vzf-dot')).toHaveLength(2);
     expect(nan(svg)).toEqual([]);
     expect(svg.getAttribute('aria-label')).toBe('scatter of y against x — 2 rows draw nothing: 1 has no value to draw, 1 holds a value that cannot be placed as a number');
   });
   it.each([
-    ['not a number', Number.NaN, '1 row draws nothing: 1 holds a value that cannot be placed as a number'],
+    ['not a number', Number.NEGATIVE_INFINITY, '1 row draws nothing: 1 holds a value that cannot be placed as a number'],
+    ['missing (NaN)', Number.NaN, '1 row draws nothing: 1 has no value to draw'],
     ['missing', null, '1 row draws nothing: 1 has no value to draw'],
   ] as const)('a line: a value %s breaks the path, has no dot, and is counted while the line draws (d3’s `line.defined`)', (_how, value, words) => {
     const { container } = render(<VizLine data={[{ at: 1, value: 1 }, { at: 2, value: value as unknown as number }, { at: 3, value: 3 }, { at: 4, value: 4 }]} dots="all" />);
@@ -230,7 +231,7 @@ describe('a mark at a position that is not a number is never drawn, and is count
     const svg = container.querySelector('svg')!;
     // the means are 4 and 6, the third position holds none
     expect([...svg.querySelectorAll('circle.vzf-line-dot title')].map((t) => t.textContent!.match(/mean value (\S+)/)![1])).toEqual(['4', '6']);
-    expect(svg.getAttribute('aria-label')).toBe('value over date — 3 rows draw nothing: 1 has no value to draw, 2 hold a value that cannot be placed as a number');
+    expect(svg.getAttribute('aria-label')).toBe('value over date — 3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number');
   });
 });
 
@@ -238,7 +239,7 @@ describe('the rows that draw nothing are one sentence, said alike in the name, t
   const plot = { left: 0, right: 400, top: 0, bottom: 300 };
   it.each([
     ['a scatter', (w?: number, h?: number) => <VizScatter data={[{ id: 'a', x: 1, y: null as unknown as number }, { id: 'b', x: 2, y: 3 }]} {...(w === undefined ? {} : { width: w, height: h })} />, 'scatter of y against x', '1 row draws nothing: 1 has no value to draw'],
-    ['a line', (w?: number, h?: number) => <VizLine data={[{ at: 1, value: 1 }, { at: 2, value: Number.NaN }, { at: 3, value: 3 }]} {...(w === undefined ? {} : { width: w, height: h })} />, 'value over date', '1 row draws nothing: 1 holds a value that cannot be placed as a number'],
+    ['a line', (w?: number, h?: number) => <VizLine data={[{ at: 1, value: 1 }, { at: 2, value: Number.NaN }, { at: 3, value: 3 }]} {...(w === undefined ? {} : { width: w, height: h })} />, 'value over date', '1 row draws nothing: 1 has no value to draw'],
   ] as const)('%s', (_kind, draw, title, words) => {
     const alone = render(draw());
     const svg = alone.container.querySelector('svg')!;
