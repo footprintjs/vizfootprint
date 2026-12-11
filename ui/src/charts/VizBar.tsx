@@ -27,6 +27,8 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
+import { missingPosition, missingSlot } from './positions/missing.js';
+
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
@@ -81,7 +83,7 @@ const KEY_GAP = 10;
 
 /** Does this count draw a bar? A finite number, or text that reads as one; never a missing count (`null` / `undefined`, which `Number` would read as 0). */
 function drawsCount(count: unknown): boolean {
-  if (count === null || count === undefined || count === '') return false;
+  if (missingPosition(count)) return false;
   return Number.isFinite(Number(count));
 }
 
@@ -91,7 +93,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const frameFormat = useFrameYFormat();
   const {
     viewId = 'bar',
-    data: given,
+    data: input,
     highlight,
     colorOf,
     selection,
@@ -113,6 +115,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // GROUPED (`groupField`): the groups in the order the frame gave (`domain.groups`), else sorted, and the bars
   // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
   // one owner the adapter's words read too). Ungrouped, `data` is what was given, untouched.
+  const given = input.filter((d) => !missingSlot(d.category, d));
+  const absentSlot = input.length - given.length;
   const grouping = props.groupField === undefined ? undefined : groupedBars(props.groupField, given, props.domain?.groups);
   const groupRead = grouping?.read;
   const data = grouping === undefined ? given : grouping.marks;
@@ -120,8 +124,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // that is not a finite number draws no bar and no value label (its band stays, as a band with no bar does),
   // and is counted apart, in the doors' words, in the chart's name
   const counted = data.filter((d) => drawsCount(d.count));
-  const noCount = data.reduce((n, d) => n + (d.count === null || d.count === undefined ? 1 : 0), 0);
-  const uncounted = undrawnWords({ filtered: 0, noValue: noCount, notANumber: data.length - counted.length - noCount, outside: 0 }, { takes: 'number' });
+  const noCount = given.reduce((n, d) => n + (missingPosition(d.count) ? 1 : 0), 0);
+  const uncounted = undrawnWords({ filtered: 0, noValue: noCount + absentSlot, notANumber: data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length, outside: 0 }, { takes: 'number' });
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -170,7 +174,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // when it draws more than one line (`noteRoom`, the one owner), so the first render is already right
   const groupNotes = grouping === undefined ? [] : grouping.notes;
   /** The notices at a band width: the crowded-marks sentence comes and goes with the slots' width. */
-  const notesAt = (slot: number) => ({ crowded: crowdedMarksNote(slot), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
+  const notesAt = (slot: number) => ({ ...(uncounted === undefined ? {} : { undrawn: uncounted }), crowded: crowdedMarksNote(slot), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
   const { outside, crowded, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(band));
   // a grouped chart standing alone draws its key at the top of its own box, below its notes (a frame draws it beside the plot)
   const keyAt = (w: number) => (groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, w - PAD.l - PAD.r, 'fill') : undefined);
@@ -360,7 +364,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   }, view);
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
-  const empty = nothingDrawn({ drawn: barsDrawn, given: given.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), takes: 'number', ...(uncounted === undefined ? {} : { unsaid: uncounted }) });
+  const empty = nothingDrawn({ drawn: barsDrawn, given: input.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), takes: 'number', ...(uncounted === undefined ? {} : { unsaid: uncounted }) });
 
   return (
     <>

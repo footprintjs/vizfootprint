@@ -19,9 +19,7 @@ export function lineData(d: Pick<MarkDraw, 'rows' | 'encodings' | 'domain' | 'ca
   // value type where it did not — read per ROW, so the chart's `xKindOf` stays the only thing that
   // decides which axis a mixed bag lands on
   const onNumber = (v: unknown): boolean => lineCellIsNumber(v, scale);
-  // …and the number itself, or NaN for a cell holding nothing a number can be read from. NOT `num`,
-  // which answers 0: a position is not a magnitude, and an unplaceable x drawn AT ZERO is a value the
-  // row does not have. NaN is what the chart SKIPS (`runPositionOf`, its own never-guess law).
+  // A declared numeric axis accepts numeric text; an empty cell has no position.
   const xOf = (r: RenderRow): { category: string; cell: unknown } | { at: number } | { date: string; cell: unknown } => {
     const v = cellOf(r, dateField);
     // A BAND'S LABEL IS `slotName(cell)` (`String(cell)`) AND THE CLAUSE CARRIES THE CELL, so the row's own value rides

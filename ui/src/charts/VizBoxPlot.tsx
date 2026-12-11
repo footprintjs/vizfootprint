@@ -42,6 +42,10 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
+import { edgeLabel, edgePos } from './histogramBins.js';
+import { missingSlot, missingPosition } from './positions/missing.js';
+import { noValueNote } from '../primitives/scales.js';
+
 import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
@@ -50,7 +54,7 @@ import { useMemo, useRef } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
+import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
@@ -170,16 +174,6 @@ export interface VizBoxPlotProps {
  */
 export const PAD = { l: 48, r: 16, t: 16, b: 48 };
 
-/** A value's position on the linear axis — numbers as-is, ISO dates by epoch. */
-function edgePos(v: number | string): number | null {
-  return typeof v === 'number' ? v : epochOf(v);
-}
-
-/** A value's short display label — numbers to ≤2 decimals, dates to their day. */
-function edgeLabel(v: number | string): string {
-  return typeof v === 'number' ? String(Math.round(v * 100) / 100) : dayOf(v);
-}
-
 /**
  * The x-channel compat: a box-plot category wants a string OR numeric column
  * (the VizHeatmap `y`-channel precedent, one chart over) — boolean/date have
@@ -260,7 +254,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const {
     viewId = 'boxplot',
-    data,
+    data: input,
     countLabel = 'rows',
     selection,
     columns = [],
@@ -283,6 +277,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
 
+  const data = useMemo(() => input.filter((d) => !missingSlot(d.category, d) && ![d.q1, d.median, d.q3, d.whiskerLo, d.whiskerHi].some(missingPosition)), [input]);
   const geoms = useMemo(() => toGeoms(data), [data]);
   // NO LOGARITHMIC AXIS AT ALL (protocol 1.6), on either channel — the same answer `VizBar` gives,
   // and for the same reason: this chart's x is a band per category, and its y is the value column's
@@ -317,7 +312,8 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
       ...(isDate ? { format: dateOfEpoch } : {}),
     },
   ];
-  const { outside, groups, report, linesAt } = useMarkWarnings(outsideAxes);
+  const missingOutliers = geoms.reduce((count, box) => count + box.outliers.filter(missingPosition).length, 0);
+  const { outside, noValue, groups, report, linesAt } = useMarkWarnings(outsideAxes, { noValue: input.length - data.length + missingOutliers });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -415,7 +411,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         className={`vzf-chart vzf-boxplot${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`) + outside.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={(props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`) + noValueNote(noValue) + outside.map((note) => ` — ${note}`).join('') + target.words}
       >
         {/* axes frame — absent while the FRAME draws one merged guide for the stack */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={height - PAD.b} x2={width - PAD.r} y2={height - PAD.b} />}
