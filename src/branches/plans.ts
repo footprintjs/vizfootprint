@@ -27,6 +27,7 @@ import {
   keyOf,
   keysOf,
 } from './fold.js';
+import { storedFinding } from '../log/chartFinding.js';
 import { indexById, lcaOf } from './walk.js';
 
 /** Honest miss for ids the records don't contain. */
@@ -103,6 +104,8 @@ function bringOverRecipe(rec: CommitRecord): PlanRecipe {
   if (rec.viewId.startsWith(ANNOTATION_VIEW_PREFIX)) {
     // The note's `field` names WHAT it annotates (a commit id, a view, a
     // column); `__annotation__` is a loose note under the actor namespace.
+    const finding = storedFinding(rec.value);
+    if (finding) return { apply: 'annotation', target: rec.field, note: finding.kind === 'remove' ? finding.id : finding.label, finding };
     return { apply: 'annotation', target: rec.field === '__annotation__' ? '' : rec.field, note: String(rec.value) };
   }
   if (rec.viewId.startsWith(LAYOUT_VIEW_PREFIX)) {

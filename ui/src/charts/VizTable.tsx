@@ -70,6 +70,8 @@ import { missingSortField, sortRows } from './VizTable/sortRows.js';
 import { orderWords } from './VizTable/orderWords.js';
 import { orderOf, useTableSort, type TableSortOrder, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
+import { useFindingReader } from '../annotations/context.js';
+import { markMatcher, unplaced } from '../annotations/geometry.js';
 import { revealRow, rowInView, useLocator, type RowLayout } from './locate/index.js';
 import { noPlace, type LocatePort, type LocateQuestion } from '../contract/locate.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
@@ -190,6 +192,17 @@ export function VizTable(props: VizTableProps): JSX.Element {
   // a drawn row is inside the frame and below the header, so both are on the page with it; the header's
   // CELLS are what stick (`.vzf-table thead th { position: sticky }`), so they are what is measured
   const layoutOf = (row: HTMLTableRowElement): RowLayout => ({ frame: frame.current!, header: header.current!.querySelectorAll('th'), row });
+  useFindingReader(finding => {
+    const result = unplaced();
+    if (finding.kind !== 'marks' || !body.current) return result;
+    const matches = markMatcher(finding, result.ids);
+    for (const [i, element] of Array.from(body.current.rows).entries()) {
+      const row = sorted[i]!;
+      const place = rowInView(layoutOf(element));
+      if (place.found && matches({ ids: [rowIdOf(cellOf(row, idField))], cells: row })) result.boxes.push(place.box);
+    }
+    return result;
+  });
   useLocator(
     props.locate,
     (question) => {

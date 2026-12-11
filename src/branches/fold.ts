@@ -25,6 +25,7 @@
  */
 
 import type { LinkValue, ProseValue } from './types.js';
+import { ANNOTATION_VIEW_PREFIX } from '../log/chartFinding.js';
 import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection, type CommitRecord } from '../log/index.js';
 import { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
 export { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
@@ -50,7 +51,7 @@ export function encodingSetOf(record: Pick<CommitRecord, 'value'>): Readonly<Rec
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, f]) => typeof f === 'string')) as Record<string, string>;
 }
 export const ANALYSIS_VIEW_PREFIX = 'analysis:';
-export const ANNOTATION_VIEW_PREFIX = 'annotation:';
+export { ANNOTATION_VIEW_PREFIX };
 /** RP-3: an agent-proposed chart's registration + ledgered-hypothesis commits. */
 export const CHART_VIEW_PREFIX = 'chart:';
 /**

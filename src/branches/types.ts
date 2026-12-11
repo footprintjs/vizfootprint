@@ -209,7 +209,7 @@ export type PlanRecipe =
   /** Encoding plane: re-land a binding SET in one act; a null field means "the view's declared initial" for that channel. */
   | { readonly apply: 'encoding-set'; readonly viewId: string; readonly bindings: Readonly<Record<string, string | null>> }
   | { readonly apply: 'analysis'; readonly analysisId: string }
-  | { readonly apply: 'annotation'; readonly target: string; readonly note: string }
+  | { readonly apply: 'annotation'; readonly target: string; readonly note: string; readonly finding?: import('../log/chartFinding.js').FindingAct }
   /** LY-1: re-land a cockpit-layout prop (`navigate` verb, `layout:${scope}` identity). */
   | { readonly apply: 'layout'; readonly scope: string; readonly prop: string; readonly value: string }
   /** Layer 4: re-land an edited edge (`link` verb). */

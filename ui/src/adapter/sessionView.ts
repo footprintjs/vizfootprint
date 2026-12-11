@@ -560,6 +560,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       facet?: unknown;
       /** The notes: `views[].notes` serialized — the def's list, carried as it is (the frame's notes layer judges it). Absent on a view that declares none. */
       notes?: unknown;
+      annotations?: readonly import('vizfootprint/session').RecordedFinding[];
       canProbe?: boolean;
       /** Why no clause can be about this view (`views[].silent` serialized). Absent on a view with a voice, and on an older wire. */
       silent?: unknown;
@@ -575,6 +576,7 @@ function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       // carried AS IT IS: the frame judges notes with the def door's rule and says each refusal, so dropping a
       // malformed entry here would hide a word the author wrote; only a wire that is not a list carries none
       ...(Array.isArray(o.notes) ? { notes: o.notes as readonly NoteDecl[] } : {}),
+      ...(Array.isArray(o.annotations) ? { annotations: o.annotations } : {}),
       selectionKinds: o.selectionKinds ?? [],
       canProbe: o.canProbe ?? true,
       ...(mapSilence(o.silent) !== undefined ? { silent: mapSilence(o.silent)! } : {}),
@@ -1580,6 +1582,8 @@ export interface SessionView {
    * recorded act through `navigate` with `sort`, served back on `views[].sort`. It filters nothing; undo, a
    * step back and a replay restore the order before it. The words default to the session's words for the order.
    */
+  /** Remove one finding by the commit that added it to this view. */
+  removeAnnotation?(viewId: string, id: string): Promise<DescribeOutcome>;
   setSort(viewId: string, sort: SortAsk, intent?: string): Promise<DescribeOutcome>;
   /**
    * LY-1: set the cockpit arrangement — preset (Flow / Grid / Focus), cell
@@ -2078,6 +2082,12 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       return dispatch({ verb: 'navigate', viewId, window, cause: cause(intent) }, { verb: 'navigate', viewId, window, intent });
     },
 
+    async removeAnnotation(viewId, id) {
+      const layer = state.views.find(v => v.viewId === viewId)?.annotations?.find(f => f.id === id)?.layerId;
+      const target = layer === undefined ? viewId : layerAddress(viewId, layer);
+      const body = { verb: 'annotate', target, note: 'Remove finding', finding: { kind: 'remove', id } } as const;
+      return dispatch({ ...body, cause: cause('remove finding') }, body);
+    },
     async setSort(viewId, sort, intent) {
       // the whole order rides as asked: the session's sort door reads it once and judges it (`vizfootprint/session` · sortAsk)
       const label = state.views.find((v) => v.viewId === viewId)?.label;

@@ -175,6 +175,7 @@ export interface ViewView {
    * none and on an older wire.
    */
   readonly notes?: readonly NoteDecl[];
+  readonly annotations?: readonly import('vizfootprint/session').RecordedFinding[];
   /**
    * THE WINDOW: the range of x and / or y the view is asked to show (`views[].window`), set by a person's zoom or an
    * agent's `navigate`; it filters nothing. A host hands it to the renderer on `RenderState.window`. Absent

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An agent can leave a labelled finding on a chart with `viz.annotate`. Stock chart renderers show the agent’s mark outlines, reference lines and bands, and say when a finding has no placement. People can remove individual findings. Clearing selections preserves them.
 - Behaviour change: A stock chart leaves out marks with missing positions and reports how many were omitted. A missing observation breaks its line. A genuine zero keeps its position.
 - Notes and captions keep their words in the history. Their history records carry no selection predicate.
 - An on-screen step shows a caption beside the arrow. A host can add the step count, render its own caption or turn captions off. A polite status announces the step once.

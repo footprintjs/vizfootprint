@@ -226,7 +226,7 @@ export interface Registry {
 
 /** Every registry, each member under a name no other registry uses. */
 export function readRegistries(journal: OrderedHistory): Readonly<Record<string, Registry>> {
-  const tools = [...vizToolDescriptors({ selectionHistory: true }), openRecentActs(journal).descriptor()];
+  const tools = [...vizToolDescriptors({ selectionHistory: true, annotations: true }), openRecentActs(journal).descriptor()];
   const props = handlerProps(UI, join(ROOT, 'ui', 'tsconfig.json'));
   return {
     store: {
@@ -261,7 +261,7 @@ export function readRegistries(journal: OrderedHistory): Readonly<Record<string,
     },
     tool: {
       what: "the agent's tools",
-      where: 'vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()',
+      where: 'vizfootprint/agent · vizToolDescriptors({ selectionHistory: true, annotations: true }) and openRecentActs(...).descriptor()',
       members: tools.map((tool) => `tool.${tool.name}`),
       unreadable: [],
     },

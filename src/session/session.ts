@@ -56,6 +56,8 @@ import { narrowerExtent, rowsAt as positionRowsAt } from './positionRows.js';
 import { readMomentRows, type MomentRowsResult } from './momentRows.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
+import { findingsByView, readFinding, type FindingAct } from '../log/chartFinding.js';
+import { checkFinding } from './chartFindingRead.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
 import { listSessionPaths, pathToRewind } from './pathQueries.js';
 import { recordById, replayInput } from '../log/log.js';
@@ -2282,6 +2284,7 @@ class InteractionSessionImpl implements InteractionSession {
       case 'analysis':
         return { verb: 'analyze', analysisId: recipe.analysisId, cause };
       case 'annotation':
+        if (recipe.finding) return { verb: 'annotate', target: recipe.target, note: recipe.note, finding: recipe.finding, cause };
         return { verb: 'annotate', target: recipe.target, note: recipe.note, cause };
       case 'prose':
         // the plan layer types the record structurally (it imports only the log); doDescribe judges it again before landing
@@ -4431,8 +4434,33 @@ class InteractionSessionImpl implements InteractionSession {
           approved,
         );
       }
-      case 'annotate':
+      case 'annotate': {
+        if ('finding' in action) {
+          const target = action.target, cause = stampCause(action.cause, 'annotate', as), correlationId = action.correlationId;
+          const refuse = (why: string) => this.reject('annotate', intent, this.gapLedger.file('guard-failed', 'annotate', why, target), as);
+          const finding = readFinding(action.finding);
+          if (!finding) return refuse('Name marks, a line or a band with a label of 1–80 characters, or remove an annotation by its id.');
+          if (!this.holdsView(target)) return this.reject('annotate', intent, this.missingView('annotate', target), as);
+          let label: string;
+          if (finding.kind === 'remove') {
+            const current = findingsByView(this.branchPath(this._cursor)).get(target)?.find(a => a.id === finding.id);
+            if (!current) return refuse('This view holds no active annotation with that id.');
+            label = current.label;
+          } else {
+            if (cause.requestedBy !== 'agent') return refuse('Only an agent can add an agent finding.');
+            const readAt = this._cursor, table = this.tableFor(target), version = this.sourceVersion(table);
+            const why = await checkFinding(finding, offset => this.windowOf({ viewId: target, offset, limit: 256 }, []));
+            const moved = this.heldGuard('annotate', target, shown, readAt, intent, as);
+            if (moved) return moved;
+            if (version !== this.sourceVersion(table)) return refuse('The table changed while checking the finding. Ask again.');
+            if (why) return refuse(why);
+            label = finding.label;
+          }
+          return this.doAnnotate(target, label, cause, as, intent, correlationId, agentCall, approved, finding);
+        }
+        if (typeof action.note !== 'string') return this.reject('annotate', intent, this.gapLedger.file('guard-failed', 'annotate', 'An annotation note must be text.'), as);
         return this.doAnnotate(action.target, action.note, action.cause, as, intent, action.correlationId, agentCall, approved);
+      }
       case 'link':
         return this.#doLink(action, as, intent, agentCall, approved);
       case 'describe':
@@ -5587,9 +5615,10 @@ class InteractionSessionImpl implements InteractionSession {
     correlationId: string | undefined,
     agentCall?: AgentCallIdentity,
     approved?: Approved,
+    finding?: FindingAct,
   ): DispatchResult {
     return this.withPublication('annotate', (publication) => {
-      // An annotation is an INERT note (R12): stored as commit data, never parsed.
+      // Free text remains inert. Only a separately validated finding is stored as structured commit data.
       // Its `field` names WHAT it annotates (a commit id, a view, a column) — so a
       // note on a selection commit is a SAVED SELECTION the log can find again.
       const stamped = stampCause(cause, 'annotate', as);
@@ -5604,7 +5633,7 @@ class InteractionSessionImpl implements InteractionSession {
         actorMeta: { actor: stamped.requestedBy },
         kind: 'point',
         field: target.length > 0 ? target : ANNOTATION_FIELD,
-        value: note,
+        value: finding === undefined ? note : { chartFinding: finding },
         cause: stamped,
       });
       this.landed(record);
@@ -7581,7 +7610,12 @@ class InteractionSessionImpl implements InteractionSession {
     // `activeSelections[].keeps` only when the caller asks (`./selectionKeeps.ts`): each live selection's own count, of its table's rows
     const keeps = options?.selectionCounts === true ? await keepsOf(this.activeFilters, this.keepsPort) : undefined;
 
+    const findings = findingsByView(this.branchPath(this._cursor));
     const views = [...this.runtime.views.values()].map((view) => {
+      const annotations = [...(findings.get(view.viewId) ?? [])];
+      for (const [address, layer] of layerAddressesOf(view)) {
+        for (const finding of findings.get(address) ?? []) annotations.push({ ...finding, layerId: layer.layerId });
+      }
       const cap = this.probeCapability(view.viewId);
       const picture = view.picture !== undefined; // a picture makes no selection (`../def/pictures.ts`): an empty voice, said in words
       const silent = this.silenceOf(cap, picture);
@@ -7626,6 +7660,7 @@ class InteractionSessionImpl implements InteractionSession {
         // the NOTES, projected verbatim off the view's encoding, the way the frame is: the host hands them to
         // the renderer on `RenderState.notes`, so a def's notes reach every host with no hand wiring (src/def/notes.ts)
         ...(view.encoding?.notes !== undefined ? { notes: view.encoding.notes } : {}),
+        ...(annotations.length ? { annotations } : {}),
         // the WINDOW: the one layout fold, projected against the columns the view holds now (`./viewWindow.ts`); absent when none is set
         ...windowOfView(this.activeLayouts.get(windowScope(view.viewId))?.[WINDOW_FIELD], this.windowContextOf(view.viewId, defaultFacets)),
         // the SORT: the same fold, projected against the view's table now (`./viewSort.ts`); absent when the rows are in the table's own order

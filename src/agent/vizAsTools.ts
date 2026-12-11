@@ -42,6 +42,8 @@ export { HIDDEN_NOT_ERASED } from './pathActions.js';
 import { overviewReader } from './overviewReader.js';
 import { readBudgetRequest } from './overviewBudget/request.js';
 import { analysisResultProjector } from './compactAnalysis.js';
+import { statedIntent } from './toolCall/action.js';
+import { readFinding } from '../log/chartFinding.js';
 import { readChartKinds } from './chartKinds/catalog.js';
 import { catalog } from './toolMenu/catalog.js';
 import { coerceWhyTarget } from './toolCall/whyTarget.js';
@@ -89,7 +91,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const notes = readNoteOptions(opts?.notes);
 
   const { names, served: staticTools } = catalog({
-    namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
+    namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds, annotations: opts?.annotations,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
     attention: opts?.attention !== undefined, notes: notes !== undefined,
   });
@@ -175,6 +177,10 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   /** A dispatch-shaped call prepared: refused by the port, or ready with the one act it lands. */
   function preparedDispatch(tool: string, args: Record<string, unknown>, agentCall?: AgentCallIdentity, correlationId?: string, declared?: AnalyzeDeclaration): VizPrepared {
     const act = dispatchAct(args, correlationId, declared);
+    return preparedAct(tool, act, agentCall);
+  }
+
+  function preparedAct(tool: string, act: DispatchAction | VizPortRefusal, agentCall?: AgentCallIdentity): VizPrepared {
     if ('ok' in act) return refusedCall(act);
     // the one act a host may land with an approval, or decline: who asked it, and in which call
     const held = heldAt(session, askedActs(source, agentCall, [act]));
@@ -295,6 +301,12 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     switch (route) {
       case 'whats_here':
         return readyCall(route, () => callWhatsHere(args), heldAt(session));
+      case 'annotate': {
+        const finding = readFinding(args.finding);
+        if (typeof args.viewId !== 'string' || !finding) return refusedCall({ ok: false, reason: 'PAYLOAD_INVALID', detail: 'Name a view and a valid marks, line, band or remove finding.' });
+        const intent = statedIntent(args);
+        return preparedAct(route, { verb: 'annotate', target: args.viewId, note: finding.kind === 'remove' ? finding.id : finding.label, finding, cause: { requestedBy: source, computedBy: source, ...(intent !== undefined ? { intent } : {}) }, ...(correlationId !== undefined ? { correlationId } : {}) }, agentCall);
+      }
       case 'dispatch':
         return preparedDispatch(route, args, agentCall, correlationId);
       case 'declare_analysis': {

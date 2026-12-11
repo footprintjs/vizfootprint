@@ -62,7 +62,8 @@ import { linearScale, extent, domainOr, type ChartDomain } from '../primitives/s
 import { dimClass, useBrightPredicate, selectedSet, inSet, markClass } from '../primitives/useSelection.js';
 import { clickEmission, toggleInSetEmission, toggleWalkEmission, walkEmission } from '../primitives/pointSelect.js';
 import { isWalk, selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../contract/selection.js';
-import { circleBox, circleHolds, drawnBox, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import { circleBox, circleHolds, drawnBox, topmostAt, type MarkAnswer } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
@@ -554,8 +555,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // The positions are the layout's, not a scale the chart draws, so a value or a range has no place here; a link
   // takes no press, so it is no mark. A press lands where the node is drawn on top: a node a later one covers
   // at its centre would hand that press to the other, so it is not answered.
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
+    findingMarks: function* () {
+      for (const node of nodes) yield { box: circleBox(frame.x(node.x), frame.y(node.y), radius), ids: [node.id], cells: node.row, round: true };
+    },
     mark: (name): MarkAnswer => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const node = nodes.find((n) => n.id === name.id);

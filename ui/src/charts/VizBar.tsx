@@ -59,7 +59,8 @@ import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import type { BarDatum, VizBarProps } from './barProps.js';
-import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { drawnBox, namesRow, rectBox, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -307,7 +308,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
   // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
   // is the one bar whose datum names it.
-  usePlotLocator(props.locate, svgRef, () => {
+  useChartGeometry(props.locate, svgRef, () => {
     const barBox = (left: number, width: number, count: number): SvgBox => rectBox(left, axisY - (count / max) * plot, width, (count / max) * plot);
     const plainBar = (i: number, d: BarDatum): SvgBox => barBox(bandStart(PAD.l, band, i) + band * 0.12, band * 0.76, d.count);
     const bandBox = (i: number): MarkAnswer => {
@@ -336,6 +337,14 @@ export function VizBar(props: VizBarProps): JSX.Element {
       x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
       // a placeholder ceiling is no scale, so a count asked there has no place (the histogram's rule)
       ...(tickY ? { y: { type: 'number' as const, scale: linearScale(0, max, axisY, top) } } : {}),
+      findingMarks: function* () {
+        const cells = (d: BarDatum) => ({ [field]: d.cell ?? d.category, ...(props.groupField ? { [props.groupField]: d.group } : {}) });
+        for (const [i, b] of bands.entries()) {
+          if (slots) {
+            for (const slot of slots[i]!) if (slot.datum) yield { box: barBox(slot.x, slot.width, slot.datum.count), cells: cells(slot.datum), ids: slot.datum.rowIds };
+          } else if (b.datum) yield { box: plainBar(i, b.datum), cells: cells(b.datum), ids: b.datum.rowIds };
+        }
+      },
       mark: (name) => {
         if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);

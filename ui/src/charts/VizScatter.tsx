@@ -66,7 +66,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { distinctIds, hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort, type HoverRows } from './hover/index.js';
-import { circleBox, circleHolds, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, findMark, namesRow, topmostAt } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import { LEGEND_ROW, LegendBand, countGroups, entryBox, entryName, entryRoom, entryText, layoutLegend, legendLimit, moreName, moreWords, sharedColours, type LegendItem } from './legend/index.js';
 import { forField } from './lineSelection/selection.js';
 import { clickEmission } from '../primitives/pointSelect.js';
@@ -667,12 +668,17 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const legendTitle = colorField === undefined ? 'groups' : `groups by ${axisTitleOf(colorField, columns, undefined, props.fieldLabels).text}`;
   const entryAt = new Map(counts.shown.map((g, i) => [g.group, i]));
   // WHERE IS IT ON SCREEN (`./locate`): the scales above, read only when the host asks
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
     ...(tickX ? { x: { type: 'number' as const, scale: x, kind: xKind, field: xField } } : {}),
     ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: yField } } : {}),
+    findingMarks: function* () {
+      for (const d of drawable.slice(0, drawnMarks.current)) {
+        yield { box: circleBox(x(d.x), y(d.y), DOT_RADIUS), round: true, ids: d.rowIds, cells: d.row ?? { [xField]: d.x, [yField]: d.y } };
+      }
+    },
     mark: (name) => name.by !== 'row' ? { missing: 'not-answered' }
       : findMark(drawable, drawnMarks.current, (d) => namesRow(d.rowIds, name.id), (d) => circleBox(x(d.x), y(d.y), DOT_RADIUS), () => data.some((d) => namesRow(d.rowIds, name.id))),
     // dots overlap: a press lands on the last drawn dot that holds the point, and acts on the rows it names

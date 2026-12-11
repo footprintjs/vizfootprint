@@ -5,7 +5,7 @@
  * bucket lands ({@link pressedRange}, {@link isRangeInForce}) is read by
  * `VizHeatmap` too, for the binned side of a cell.
  */
-import { binRange, sameRange } from 'vizfootprint/data';
+import { binRange, matchesClause, sameRange, type IntervalClause } from 'vizfootprint/data';
 import { epochOf, dayOf, placeable, type ScaleKind } from '../primitives/scales.js';
 import type { HoverRows } from './hover/index.js';
 
@@ -24,6 +24,11 @@ export function pressedRange(buckets: readonly { readonly x0: number | string; r
  */
 export function inEdgeOrder<T extends { readonly p0: number; readonly p1: number }>(buckets: readonly T[]): T[] {
   return [...buckets].sort((a, b) => a.p0 - b.p0 || a.p1 - b.p1);
+}
+
+/** Whether this actual observation belongs to this drawn bin. Use the same edges as a press. */
+export function binHoldsFinding(edges: readonly { x0: number | string; x1: number | string }[], i: number, value: unknown): boolean {
+  return matchesClause({ v: value }, { kind: 'interval', field: 'v', value: binRange(edges, i) as IntervalClause['value'] });
 }
 
 /** Is the range in force the range a press lands? Structural, end by end (`sameRange`; anything that is not a pair is not): a press on its own range clears it. */

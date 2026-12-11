@@ -18,6 +18,7 @@
  * | network   | none                             | every node by its id                 |
  * | map       | none                             | every region by its name             |
  */
+import { layTable } from './tableLayout.fixture.js';
 import { describe, expect, it, afterEach } from 'vitest';
 import { Suspense, startTransition, useState, type ReactElement } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -267,33 +268,7 @@ describe('bar', () => {
 describe('table', () => {
   const data = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
 
-  /**
-   * Lay the table out by hand, as a browser lays it: its scroll frame at (10, 20), 200 × `height` px of client
-   * area, rows of 30 px and cells of the widths given, the frame scrolled `scrollLeft` px sideways and by its own
-   * `scrollTop` down (read each time a box is asked). The header is 24 px, and as the stylesheet makes it
-   * (`.vzf-table thead th { position: sticky; top: 0 }`) its CELLS stick to the frame's top while the `thead`'s
-   * own box scrolls away with the rows.
-   */
-  function layTable(container: HTMLElement, widths: readonly number[], scrollLeft = 0, height = 100): HTMLElement {
-    const frame = container.querySelector<HTMLElement>('.vzf-table-scroll')!;
-    frame.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height }) as DOMRect;
-    for (const [name, value] of [['clientLeft', 0], ['clientTop', 0], ['clientWidth', 200], ['clientHeight', height]] as const) Object.defineProperty(frame, name, { value, configurable: true });
-    const total = widths.reduce((a, b) => a + b, 0);
-    container.querySelector('thead')!.getBoundingClientRect = () => ({ left: 10 - scrollLeft, top: 20 - frame.scrollTop, width: total, height: 24 }) as DOMRect;
-    [...container.querySelectorAll('thead th')].forEach((th, j) => {
-      const left = 10 - scrollLeft + widths.slice(0, j).reduce((a, b) => a + b, 0);
-      th.getBoundingClientRect = () => ({ left, top: 20, width: widths[j]!, height: 24 }) as DOMRect;
-    });
-    [...container.querySelectorAll('tbody tr')].forEach((tr, i) => {
-      const top = (): number => 20 + 24 + i * 30 - frame.scrollTop;
-      tr.getBoundingClientRect = () => ({ left: 10 - scrollLeft, top: top(), width: total, height: 30 }) as DOMRect;
-      [...tr.querySelectorAll('td')].forEach((td, j) => {
-        const left = 10 - scrollLeft + widths.slice(0, j).reduce((a, b) => a + b, 0);
-        td.getBoundingClientRect = () => ({ left, top: top(), width: widths[j]!, height: 30 }) as DOMRect;
-      });
-    });
-    return frame;
-  }
+
 
   it('a row is its first cell in view, in the order drawn; a table has no scale', () => {
     const port = locatePort();

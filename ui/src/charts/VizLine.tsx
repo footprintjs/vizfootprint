@@ -150,7 +150,8 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
+import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPieces, useDrawEnd, useMarkDraw, useSliceHovers, useSliceSelections, type MarkBuilder, type MarkDrawOptions, type PathBuilder } from './markLayers/index.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -1287,7 +1288,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const endDescription = labels?.length ? `Named line series: ${labels.map(label => label.name).join(', ')}` : undefined;
   // WHERE IS IT ON SCREEN (`./locate`): the x (a band, a run of numbers or a run of dates) and the value
   // axis above, read only when the host asks. A point's box is its dot, or the vertex itself where no dot is drawn.
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left, right, top, bottom },
     yAxis: props.axisSide ?? 'left',
     // a placeholder span is no scale, so a value asked there has no place (the histogram's rule)
@@ -1296,6 +1297,27 @@ export function VizLine(props: VizLineProps): JSX.Element {
       : kind === 'numbers' ? { x: { type: 'number' as const, scale: x, kind: xKind, field: dateField } }
       : { x: { type: 'number' as const, scale: x, read: dateValue, field: dateField } }),
     ...(tickY ? { y: { type: 'number' as const, scale: y, kind: yKind, field: valueField } } : {}),
+    findingMarks: function* (finding) {
+      const held = new Map<string | undefined, Set<string>>();
+      const sections = lineSections();
+      if ('field' in finding) for (const p of scoped) {
+        const section = sections(p);
+        if (section === undefined || !Number.isFinite(p.value)) continue;
+        const cell = finding.field === valueField ? p.value : finding.field === dateField ?
+          ('cell' in p ? p.cell : isNumericPoint(p) ? p.at : keyOf(p)) :
+          finding.field === encoding.color ? ('seriesValue' in p ? p.seriesValue : p.series) : undefined;
+        if (cell !== finding.value) continue;
+        let positions = held.get(p.series);
+        if (!positions) held.set(p.series, positions = new Set());
+        positions.add(sectionKey(section, keyOf(p)));
+      }
+      let drawn = 0;
+      for (const run of placed) for (const p of run.points) {
+        if (drawn++ >= draw.marks) return;
+        const cells = 'field' in finding && held.get(run.name)?.has(sectionKey(p.section, p.key)) ? { [finding.field]: finding.value } : undefined;
+        yield { box: circleBox(place.x(p.at), place.y(p.mean), 3.5), ids: p.ids, cells, round: true };
+      }
+    },
     mark: (name) => {
       if (name.by !== 'row') return { missing: 'not-answered' };
       const points = placed.flatMap((s, run) => s.points.map((p) => ({ p, run })));

@@ -56,11 +56,12 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
-import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
+import { dateValue, findMark, namesRow, rectBox } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, noBucketsCoveredNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { announce } from '../primitives/announce.js';
-import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
+import { binHoldsFinding, edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
@@ -389,12 +390,21 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   const target = drawYTarget(props.domain?.yTarget, [0, max], y, PAD.l, width - PAD.r, 4, undefined, frameFormat);
   // WHERE IS IT ON SCREEN (`./locate`): the bin axis and the count axis above, read only when the host asks.
   // A bin's box is the bar it is drawn as; an overlaid group's outlines answer no bin.
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: plotBottom },
     // with no bins and no domain a frame declared, the chart draws nothing on either scale (no edge ticks, no bar):
     // the fallback span it sizes itself by is not a scale, so a value asked there has no place
     ...(spans.length > 0 || props.domain?.x !== undefined ? { x: { type: 'number', scale: x, kind: xKind, read: dateValue, field } } : {}),
     ...(spans.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number', scale: linearScale(0, max, plotBottom, top) } } : {}),
+    findingMarks: function* (finding) {
+      const ask = 'field' in finding && finding.field === field ? finding : undefined;
+      const bins = new Set(ask ? spans.filter((_, i) => binHoldsFinding(spans, i, ask.value)).map(b => b.p0) : []);
+      const pad = groupRead ? 0 : 1;
+      for (const g of geoms) {
+        const cells = { ...(props.groupField ? { [props.groupField]: g.group } : {}), ...(ask && bins.has(g.p0) ? { [field]: ask.value } : {}) };
+        yield { ids: g.rowIds, cells, box: rectBox(x(g.p0) + pad, y(g.count), Math.max(1, x(g.p1) - x(g.p0) - 2 * pad), countHeight(g.count)) };
+      }
+    },
     mark: (name) => {
       if (name.by === 'category' || name.by === 'cell' || groupRead !== undefined) return { missing: 'not-answered' };
       const matches = (g: { readonly x0: number | string; readonly rowIds?: readonly (string | undefined)[] }): boolean => (name.by === 'bin' ? g.x0 === name.x0 : namesRow(g.rowIds, name.id));

@@ -69,7 +69,8 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator } from './locate/index.js';
+import { dateValue, drawnBox, rectBox, rectHolds, topmostAt } from './locate/index.js';
+import { useChartGeometry } from '../annotations/useChartGeometry.js';
 import type { LocatePort } from '../contract/locate.js';
 
 /** One HOST-computed box-plot summary for a category (`src/data`'s `boxSummary` is the canonical source). */
@@ -371,10 +372,16 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // WHERE IS IT ON SCREEN (`./locate`): the band of categories and the value axis, read only when the host asks.
   // A category's mark is its box (first to third quartile), the rect drawn for it, as visx's and Vega-Lite's box
   // plot draw it; a press in it lands on that category's column. With no box and no frame domain, no scale is drawn.
-  usePlotLocator(props.locate, svgRef, () => ({
+  useChartGeometry(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: height - PAD.b },
     ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
     ...(geoms.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number' as const, scale: y, ...(isDate ? { read: dateValue } : {}), field: yField } } : {}),
+    findingMarks: function* () {
+      for (const [i, g] of geoms.entries()) {
+        const r = boxRect(g, i);
+        yield { box: rectBox(r.x, r.y, r.width, r.height), cells: { [xField]: g.cell ?? g.category } };
+      }
+    },
     mark: (name) => {
       if (name.by !== 'category') return { missing: 'not-answered' };
       const i = geoms.findIndex((g) => g.category === name.category);

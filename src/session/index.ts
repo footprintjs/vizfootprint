@@ -4,6 +4,7 @@
  * A session is opened by `buildDashboard(def).createSession()` (see `../def`).
  */
 
+export type { ChartFinding, FindingAct, RecordedFinding } from '../log/chartFinding.js';
 export { createInteractionSession } from './session.js';
 export type { InteractionSession } from './session.js';
 export { GapLedger } from './gapLedger.js';
