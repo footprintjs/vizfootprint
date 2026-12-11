@@ -533,8 +533,9 @@ function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]
   return bandOrder(given, [...new Set(data.filter((p) => !lineXMissing(p)).map(keyOf))]);
 }
 
-/** Sum and count per (series, x key), series and keys both in first-seen order. */
-interface Bucket { sum: number; n: number; ids: (string | undefined)[]; section: number }
+/** A missing x ends one section. Equal x values share a mean only inside that section. */
+const sectionKey = (section: number, key: string): string => JSON.stringify([section, key]);
+interface Bucket { key: string; sum: number; n: number; ids: (string | undefined)[]; section: number }
 function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, Bucket>> {
   const bySeries = new Map<string | undefined, Map<string, Bucket>>();
   const sections = lineSections();
@@ -547,8 +548,9 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
       bySeries.set(p.series, buckets);
     }
     const key = keyOf(p);
-    const b = buckets.get(key) ?? { sum: 0, n: 0, ids: [], section };
-    buckets.set(key, b);
+    const id = sectionKey(section, key);
+    const b = buckets.get(id) ?? { key, sum: 0, n: 0, ids: [], section };
+    buckets.set(id, b);
     // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
     // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
     // position stays, with no mean where it holds no other value, so the line breaks there (d3's `line.defined`)
@@ -562,12 +564,13 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
 
 /** Mean per (series, position): each series' points in position order, only where it has a bucket. */
 function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): SeriesGeom[] {
+  const byKey = new Map(positions.map(pos => [pos.key, pos]));
   return [...bucketise(data)].map(([name, buckets]) => ({
     name,
-    points: positions.flatMap((pos) => {
-      const b = buckets.get(pos.key);
-      return b ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, section: b.section }] : [];
-    }),
+    points: [...buckets.values()].flatMap((b) => {
+      const pos = byKey.get(b.key);
+      return pos ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, section: b.section }] : [];
+    }).sort((a, b) => a.section - b.section || a.at - b.at),
   }));
 }
 
@@ -1188,7 +1191,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
       const lineSaid = hoverWords(line);
       return pieces.flatMap((piece, at) => spelled[at] === '' ? [] : [(
         <path
-          key={`seg${s.points[piece.from]!.key}`}
+          key={piece.from}
           className={`vzf-line-path${hoverClass(line)}`}
           {...hoverAttrs(line)}
           {...speak.current.pointerAsked(seriesMark)}
@@ -1204,7 +1207,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
       const hovered = look.hover ?? markHover(undefined, p.ids, p.n);
       const said = hoverWords(hovered);
       return (
-        <circle key={p.key} className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, p.key])) : {})} cx={place.x(p.at)} cy={place.y(p.mean)} r={3.5} fill={stroke}>
+        <circle key={sectionKey(p.section, p.key)} className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, sectionKey(p.section, p.key)])) : {})} cx={place.x(p.at)} cy={place.y(p.mean)} r={3.5} fill={stroke}>
           <title>{`${nameOf(p.key)}${s.name ? ' · ' + s.name : ''} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
         </circle>
       );
@@ -1221,7 +1224,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     const dotAt = (name: string | null, key: string): { readonly run: number; readonly at: number } | undefined => {
       const run = runOf(name);
       if (run === undefined) return undefined;
-      const at = (keys[run] ??= new Map(placed[run]!.points.map((p, i) => [p.key, i]))).get(key);
+      const at = (keys[run] ??= new Map(placed[run]!.points.map((p, i) => [sectionKey(p.section, p.key), i]))).get(key);
       return at === undefined ? undefined : { run, at };
     };
     return { runOf, dotAt };
@@ -1378,7 +1381,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         })}
         </WindowClip>
         {labels && <LineEndLabels labels={labels} plot={labelPlot} />}
-        {showLegend && <LegendBand className="vzf-line-legend" label="Series" layout={legend.items} left={pad.l} top={pad.t}
+        {showLegend && <LegendBand className="vzf-line-legend" label="Series" field={encoding.color} layout={legend.items} left={pad.l} top={pad.t}
           items={names.map((name) => ({ key: name ?? '__single__', text: name ?? 'all', ink: seriesColor(name), ...(name === undefined ? {} : { action: inlineActions?.get(name) }) }))} />}
         {/* the live drag rectangle — the SAME overlay on a run and on a band (law 13): what differs is the
             clause the release lands, never whether a reader can see the drag they are making */}
@@ -1389,8 +1392,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={dateField} onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={valueField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down, above the date-order band and the legend: what a logarithm could
             not place, a zero guide refused in words (never a line clamped to an edge), a mean or position

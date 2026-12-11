@@ -38,7 +38,7 @@
  * every time — which is what lets it be tested without a screen.
  */
 import type { CommitRecord } from 'vizfootprint/log';
-import type { RestorableBookmark, RestorableSaved, ReplayResult, RestoreResult, NewPathResult, SavedRowsResult } from 'vizfootprint/session';
+import type { MomentRowsResult, RestorableBookmark, RestorableSaved, ReplayResult, RestoreResult, NewPathResult, SavedRowsResult } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionLike, type SessionView } from '../../adapter/sessionView.js';
 import { toStory, type StoryOptions, type StoryPost } from '../toStory.js';
 import { formatBytes, type StoryPayload, type StoryDataNote } from './payload.js';
@@ -63,6 +63,10 @@ export interface StoryPageSession extends SessionLike {
   newPathAt(commitId: string, name?: string): NewPathResult;
   /** The rows a saved selection holds — what a story's linked citation lights on the charts. Absent = its citations link by click only. */
   savedRows?(savedId: string): Promise<SavedRowsResult>;
+  /** The rows the selection in force at a step picks — what a story's cited step lights. Absent = its steps link by click only. */
+  rowsAt?(commitId: string): Promise<MomentRowsResult>;
+  /** The bookmarks the session holds, so a cited bookmark is read at the step it names. */
+  bookmarks?(): readonly { readonly id: string; readonly commitId: string }[];
 }
 
 /** What the page says about itself above the story — every number of it measured, none written down. */

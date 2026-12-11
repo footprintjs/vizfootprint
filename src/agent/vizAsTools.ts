@@ -58,6 +58,7 @@ import { declaredActs } from './declaredActs/table.js';
 import { MEANINGS_PART } from './surfaceParts.js';
 import { withDeclared } from './declaredActs/answer.js';
 import { attentionOn } from './attention/answer.js';
+import { noteRoute, readNoteOptions } from './note/route.js';
 export type { VizAnalysisResult, VizDispatchOk, VizDispatchRefusal, VizDispatchResult, VizProposeChartResult, VizServedAnalysisResult, VizServedDispatchResult } from './toolCall/results.js';
 export { vizToolDescriptors, vizToolNames } from './toolMenu/catalog.js';
 export type { VizDescriptorOptions } from './toolMenu/catalog.js';
@@ -84,11 +85,13 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const acts = opts?.meanings === undefined ? undefined : declaredActs(session, opts.meanings);
   // the part it adds to `whats_here`, which `of` may then name
   const addedParts: ReadonlySet<string> | undefined = acts === undefined ? undefined : new Set([MEANINGS_PART.part]);
+  // the host's word on the notes the agent writes, read once: the tool is on the menu only when it was given
+  const notes = readNoteOptions(opts?.notes);
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
-    attention: opts?.attention !== undefined,
+    attention: opts?.attention !== undefined, notes: notes !== undefined,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;
@@ -190,6 +193,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     }, held);
   }
   const gesture = gestureRoute(session, source, opts?.gestures);
+  // a note is one describe, landed as `dispatch` lands an act: with the approval and the position it was prepared at
+  const note = notes && noteRoute(session, source, notes, landDispatch);
 
   const overviewMaxBytes = opts?.overviewMaxBytes;
   // where the person's pointer is now: asked of the host after each overview answer is made, so no base a `since` is
@@ -285,6 +290,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     // a gesture tool the host asked for reads what it needs at prepare (the session's own reads, nothing lands)
     const gestureCall = gesture(route, args, agentCall, correlationId);
     if (gestureCall !== undefined) return gestureCall;
+    // `note` reads the session's overview at prepare (the selections its basis states), so its prepare waits on it
+    if (route === 'note' && note) return note(args, agentCall, correlationId);
     switch (route) {
       case 'whats_here':
         return readyCall(route, () => callWhatsHere(args), heldAt(session));

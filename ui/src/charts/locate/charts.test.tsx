@@ -20,7 +20,7 @@
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { Suspense, startTransition, useState, type ReactElement } from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { locatePort, type LocatePort, type Place, type ScreenBox } from '../../contract/locate.js';
 import { createScheduler, manual } from '../../scheduler/index.js';
 import { evenSlices } from '../markLayers/index.js';
@@ -843,6 +843,23 @@ describe('map', () => {
     ],
   };
   const region = (category: string, field?: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'category', category, ...(field === undefined ? {} : { field }) } });
+
+  it('locates and selects the surviving unnamed feature by its original ordinal', () => {
+    const port = locatePort();
+    const invalid = { ...square('', NaN, 0, 1, 1), properties: {} };
+    const valid = { ...square('', 0, 0, 1, 1), properties: {} };
+    const picks: unknown[] = [];
+    const { container } = render(<VizMap geo={{ type: 'FeatureCollection', features: [invalid, valid] }}
+      coordinates="planar" regionField="state" data={[{region: 'region 1', value: 9}, {region: 'region 2', value: 4}]}
+      locate={port} onEmit={pick => picks.push(pick)} />);
+    lay(container);
+    const survivor = container.querySelector('path[data-region="region 2"]')!;
+    expect(survivor.getAttribute('aria-label')).toContain('region 2 · 4');
+    expectBox(port.locate(region('region 2', 'state')), pathBox(survivor));
+    expect(port.locate(region('region 1', 'state'))).toMatchObject({ found: false, reason: 'no-mark' });
+    fireEvent.click(survivor);
+    expect(picks).toMatchObject([{rawValue: 'region 2', encoding: {field: 'state'}}]);
+  });
 
   it('a region, by its name, is the box round the path drawn for it', () => {
     const port = locatePort();

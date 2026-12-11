@@ -24,6 +24,7 @@
 import type { ReactNode } from 'react';
 import type {
   ChartSize,
+  CockpitChart,
   CockpitMenuItem,
   CockpitReport,
   ColumnView,
@@ -295,10 +296,11 @@ export interface DeskProps {
   readonly hover?: DashboardHover;
   /**
    * Where a saved selection's rows are read — the host's session satisfies it
-   * as it is (`session.savedRows`). Given one, a note's phrase citing a saved
-   * selection lights its rows on the charts while pointed at or focused, and is
-   * marked when the charts point at any of them. Omitted = the words link by
-   * click only, as before.
+   * as it is (`session.savedRows`, and `session.rowsAt` with `session.bookmarks`
+   * for a step). Given one, a note's phrase citing a saved selection lights its
+   * rows on the charts while pointed at or focused, a phrase citing a step the
+   * rows the selection in force there picks, and each is marked when the charts
+   * point at any of them. Omitted = the words link by click only, as before.
    */
   readonly savedRows?: SavedRowsSource;
   /** The landing page. Given one, the desk shows it and mounts nothing else until the reader goes in. */
@@ -318,6 +320,15 @@ export interface DeskProps {
   readonly reports?: (desk: DeskProjection, own: readonly CockpitReport[]) => readonly CockpitReport[];
   /** The ☰ menu, the same way: the desk's own acts in, the host's list out. */
   readonly menu?: (desk: DeskProjection, own: readonly CockpitMenuItem[]) => readonly CockpitMenuItem[];
+  /**
+   * The note cells in the charts band, the same way: the desk hands you its own
+   * (the saved notes, then the ones still being written, each `note:<id>`) and
+   * you return the cells you want drawn there. `() => []` takes the notes out of
+   * the band — for a host that lists them in its own notebook, which would
+   * otherwise draw each note twice; drop the `text` item in `menu` with them,
+   * or the Text tool opens a note nobody sees. Omitted = the desk's own.
+   */
+  readonly notes?: (desk: DeskProjection, own: readonly CockpitChart[]) => readonly CockpitChart[];
   /** Aside tabs of the host's own, drawn before the desk's editor tab. */
   readonly aside?: readonly DeskAsideTab[];
   readonly silences?: DeskSilences;

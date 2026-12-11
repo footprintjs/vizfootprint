@@ -502,7 +502,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: plotBottom }} />}
         {brushEdges}
         {/* the interactive x axis label — the re-encode affordance */}
-        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never inside the plot or over an axis label. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />

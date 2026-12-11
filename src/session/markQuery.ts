@@ -1,5 +1,5 @@
 /**
- * HOW `countMark` READS ITS QUERY — as plain own data, each field once. A
+ * HOW `countMark` AND `countRows` READ THEIR QUERY — as plain own data, each field once. A
  * getter is not run and a Proxy that throws is a refusal: the session's
  * public doors read what crosses a wire, and a hover is called from a pointer
  * that moves many times a second, so a caller's object must never make it
@@ -37,6 +37,28 @@ export function markQueryOf(query: unknown): ReadMarkQuery {
   } catch {
     // only reading the caller's object can throw here: a Proxy trap, or a revoked Proxy
     return { reason: 'bad-query', rejected: BAD_QUERY };
+  }
+}
+
+const BAD_ROWS_QUERY = 'countRows takes { viewId, field? }: viewId is a text, field a text when given, and each is plain data (no getter)';
+
+/** What `countRows` reads, or why it could not: the same plain own data, with no value. */
+export type ReadRowsQuery =
+  | { readonly viewId: string; readonly field?: string }
+  | { readonly reason: 'bad-query'; readonly rejected: string };
+
+/** A `countRows` query as plain data, or why not. Never throws. */
+export function rowsQueryOf(query: unknown): ReadRowsQuery {
+  try {
+    if (query === null || typeof query !== 'object' || Array.isArray(query)) return { reason: 'bad-query', rejected: BAD_ROWS_QUERY };
+    const viewId = own(query, 'viewId');
+    const field = own(query, 'field');
+    // a field that is there and not a text, or not plain data, is refused: absent (or undefined) is the whole view
+    const fieldOk = field.held ? field.value === undefined || typeof field.value === 'string' : Object.getOwnPropertyDescriptor(query, 'field') === undefined;
+    if (typeof viewId.value !== 'string' || !fieldOk) return { reason: 'bad-query', rejected: BAD_ROWS_QUERY };
+    return typeof field.value === 'string' ? { viewId: viewId.value, field: field.value } : { viewId: viewId.value };
+  } catch {
+    return { reason: 'bad-query', rejected: BAD_ROWS_QUERY };
   }
 }
 

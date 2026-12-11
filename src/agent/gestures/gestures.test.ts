@@ -71,9 +71,9 @@ describe('the menu', () => {
     const pinned = Object.fromEntries([...ALL.map((g) => [g, digest(vizToolDescriptors({ gestures: [g] }))]), ['all', digest(vizToolDescriptors({ gestures: ALL }))]]);
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "513838301dfd937348edee185edc921c35607f8631437921554f12153ce2ee46",
+        "all": "f2f52d28229a37bfc786aa0b8048dd7629e37dd8a27c43117087f34239acc66e",
         "clear_all": "45b92a599bf73ca9f5371c66cb245b482daaa2d0a2e26ec2efd2e568e275c7b2",
-        "hover": "c38f91f84722440830a7728f2ff7cf6d25f2a5da6d81ca56153433cc026df04f",
+        "hover": "377859f8b5044fd3c46af954904ddf35ed4b8597446f19531f57588cbf1a338a",
         "open": "3072d55ed36eba51d41369fc7bb42301400ae5143f1928f7021aa3bfbe1a9e93",
         "rows": "a3a0a927363d59666e58b15afc0c0ade358ae293eee62fc36c50abaeacee9f56",
         "step": "42cd9600e868b889bc48243abcbe2cd41565ca625f6f6d07a3c5c7ac370dd07a",
@@ -87,9 +87,9 @@ describe('the menu', () => {
     const meanings = vizToolDescriptors({ meanings: true });
     const both = vizToolDescriptors({ gestures: ALL, meanings: true });
     expect(digest(off)).toBe('94ce7134511d47d109c7dafb4462195edb5058308f8071b9a13ab373400d8b96');
-    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('513838301dfd937348edee185edc921c35607f8631437921554f12153ce2ee46');
+    expect(digest(vizToolDescriptors({ gestures: ALL }))).toBe('f2f52d28229a37bfc786aa0b8048dd7629e37dd8a27c43117087f34239acc66e');
     expect(digest(meanings)).toBe('1f5d59a3d007f3a99530b9131470e5c298bb93483a718238b961e234765206d7');
-    expect(digest(both)).toBe('fbfaee1a9bdad16b312cdb5686057a51ada71b51c9d73a907e214b970211e5d8');
+    expect(digest(both)).toBe('ea7a6d0474780dadbd8294b791385e662e530c94d3a50f0736ab2025bc690e39');
     expect(both).toEqual([...meanings, ...vizToolDescriptors({ gestures: ALL }).slice(off.length)]);
   });
 

@@ -31,6 +31,7 @@ import type { MentionWorld, ProseRef, TypedText } from 'vizfootprint/prose';
 import type { NoteView, ProseRefView, ProseStatusView } from '../adapter/types.js';
 import type { PhraseLinking } from '../linkedPhrases/savedRows.js';
 import { ProseText } from '../panels/ProseText.js';
+import { analystTag, modelTag } from './byline.js';
 import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
 import type { DroppedLink, LinkMark } from './linkMarks.js';
@@ -60,16 +61,17 @@ export interface NoteCellProps {
   readonly fresh?: boolean;
   /** Cancel on a fresh note: the host drops the unsaved cell. */
   readonly onDiscard?: () => void;
-  readonly onSeek?: (commitId: string) => void;
+  /** A ref to a commit: go there. A refusal it answers (`{ ok: false, sentence }`, as `view.seek` does) is shown under the words (`ProseText`). */
+  readonly onSeek?: (commitId: string) => unknown;
   /** A ref to a bookmark, by its ID (`b1`, …) — never its name, so a renamed bookmark keeps working. The host resolves the id and goes to the moment. */
-  readonly onBookmark?: (bookmarkId: string) => void;
+  readonly onBookmark?: (bookmarkId: string) => unknown;
   /**
    * A ref to a saved selection, by its ID (`p1`, …) — never its name, so a
    * renamed picture keeps working. Clicking it APPLIES the saved logic (the
    * same act the panel's apply button performs, `view.applySaved(id)`); it
    * never seeks, because a picture is logic, not a moment.
    */
-  readonly onSaved?: (savedId: string) => void;
+  readonly onSaved?: (savedId: string) => unknown;
   readonly describeCommit?: (commitId: string) => string | undefined;
   /** The one ref the note's words point at, on each change (pointer, else focus, else `null` — `ProseText`'s rule). Never an act — the cursor does not move. */
   readonly onPoint?: (ref: ProseRefView | null) => void;
@@ -114,6 +116,8 @@ function lastReads(): (typed: string) => TypedText {
 export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh = false, onDiscard, onSeek, onBookmark, onSaved, describeCommit, onPoint, linking, readOnly = false, className }: NoteCellProps): JSX.Element {
   const title = note.prose.find((p) => p.slot === 'title');
   const caption = note.prose.find((p) => p.slot === 'caption');
+  const analyst = caption === undefined ? undefined : analystTag(caption.author);
+  const model = caption === undefined ? undefined : modelTag(caption.author);
   const [editing, setEditing] = useState(fresh);
   const [draftTitle, setDraftTitle] = useState('');
   const [draft, setDraft] = useState('');
@@ -254,8 +258,13 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
             <div className="vzf-note-body vzf-soft">(no words yet)</div>
           )}
           <div className="vzf-note-meta">
-            {caption !== undefined && caption.author.kind === 'agent' && <span className="vzf-note-tag">by the analyst</span>}
-            {caption !== undefined && caption.author.kind === 'humanEdited' && <span className="vzf-note-tag">the analyst's words, edited</span>}
+            {analyst !== undefined && <span className="vzf-note-tag">{analyst}</span>}
+            {/* the model the record names, in words: who decided is read, never told by colour alone */}
+            {model !== undefined && (
+              <span className="vzf-note-tag" data-vzf="note-model">
+                {model}
+              </span>
+            )}
             {caption !== undefined && caption.status === 'stale' && <span className="vzf-note-tag vzf-note-tag-stale">stale · {caption.changed.join(', ')} moved</span>}
             {!readOnly && (
               <span className="vzf-note-actions">

@@ -23,6 +23,8 @@ import { slotName } from '../primitives/slotValues.js';
 import { madeOnPanel, type ConditionPanelLookup } from './conditionPlace.js';
 import type { Placement } from './types.js';
 import { lookWords, withArticle } from './words.js';
+import { changePlace, sortPlace } from './actPlaces/controls.js';
+import { looksAtPlace } from './columnLook.js';
 
 /** A step through the record, made with the time-travel bar's buttons. */
 export interface StepAct {
@@ -39,8 +41,17 @@ export interface LookAct {
   readonly look: { readonly viewId: string; readonly field: string; readonly value: unknown };
 }
 
-/** What a host may hand in: an act as the session records it, a step, a move to a commit, or a look at a mark. */
-export type RecordedAct = DispatchAction | StepAct | SeekAct | LookAct;
+/**
+ * A pointer at a whole view, or at one whole column of it (`field`), which selects nothing (an agent's hover with no
+ * value, `VizPrepared.looksAt`): pointed at where the view names the column (its axis title, its legend, its header),
+ * or at the view's own element (`./columnLook.ts`).
+ */
+export interface LooksAtAct {
+  readonly looksAt: { readonly viewId: string; readonly field?: string };
+}
+
+/** What a host may hand in: an act as the session records it, a step, a move to a commit, a look at a mark, or a look at a whole view or column. */
+export type RecordedAct = DispatchAction | StepAct | SeekAct | LookAct | LooksAtAct;
 
 /** How a channel's axis places its values: what the chart's own rule reads to say whether it draws a window there. */
 export interface ZoomAxis {
@@ -80,6 +91,12 @@ export interface ViewOnScreen {
    * a reset control too (`[data-vzf="window-reset"]`), which is where a reset is pressed. Absent = the whole range.
    */
   readonly window?: ViewWindow;
+  /** The fields it draws as column headers, a table's columns: where a look at a whole column is pointed at (`[data-vzf="column-header"]`). Absent = none. */
+  readonly headers?: readonly string[];
+  /** Channels with an actionable field picker in this mounted view or layer. */
+  readonly fieldControls?: readonly string[];
+  /** Columns with a live sort control, excluding read-only or refused columns. */
+  readonly sortableHeaders?: readonly string[];
 }
 
 /** The host's lookup from a view id to the view on screen; `undefined` = no such view is drawn. */
@@ -213,6 +230,21 @@ function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
   if ('seed' in act) return act.seed === null ? clearOf(act.viewId) : noPlaceKnown('a walk from a node');
   if ('values' in act) {
     if (act.values === null) return clearOf(act.viewId);
+    if (act.exclude !== true && act.values.length > 1) {
+      const view = views(act.viewId);
+      if (view?.rowField === act.field) {
+        const ids = new Set<string>();
+        for (const value of act.values) {
+          const id = rowIdText(value);
+          if (id === undefined) return namesNoRow(act.field, value);
+          ids.add(id);
+        }
+        const rowIds = [...ids];
+        const target = { on: 'chart' as const, locate: view.locate, element: view.element,
+          question: { kind: 'mark' as const, mark: { by: 'row' as const, id: rowIds[0]! } } };
+        return placed({ target, gesture: 'press', rowIds });
+      }
+    }
     if (act.exclude === true || act.values.length !== 1) return none('many-values', `the pick names ${act.exclude === true ? 'all values but some' : `${act.values.length} values`}, so it has no one place to press`);
     return pick(act.viewId, act.field, act.values[0], views);
   }
@@ -330,7 +362,7 @@ function onPanel(act: DispatchAction, panels: ConditionPanelLookup): PlacementAn
  */
 export function placementOf(act: RecordedAct, views: ViewLookup, panels?: ConditionPanelLookup): PlacementAnswer {
   const onView = placementOnView(act, views);
-  if (onView.placed || panels === undefined || 'step' in act || 'seek' in act || 'look' in act) return onView;
+  if (onView.placed || panels === undefined || 'step' in act || 'seek' in act || 'look' in act || 'looksAt' in act) return onView;
   return onPanel(act, panels) ?? onView;
 }
 
@@ -339,6 +371,7 @@ function placementOnView(act: RecordedAct, views: ViewLookup): PlacementAnswer {
   if ('step' in act) return press(`[data-step="${act.step}"]`);
   if ('seek' in act) return press(`[data-commit=${cssString(act.seek)}]`);
   if ('look' in act) return lookAt(act.look, views);
+  if ('looksAt' in act) return looksAtPlace(act.looksAt, views, cssString);
   switch (act.verb) {
     case 'filter': {
       if (act.range === null) return clearOf(act.viewId);
@@ -355,7 +388,19 @@ function placementOnView(act: RecordedAct, views: ViewLookup): PlacementAnswer {
       return select(act, views);
     case 'bookmark':
       return press('[data-vzf="bookmark-open"]');
+    case 'reencode': {
+      const view = views(act.viewId);
+      if (view === undefined) return unknownView(act.viewId);
+      const place = changePlace(act, view, cssString);
+      return place === undefined ? noPlaceKnown('a reencode act') : placed(place);
+    }
     case 'navigate':
+      if (act.sort !== undefined) {
+        const view = views(act.viewId);
+        if (view === undefined) return unknownView(act.viewId);
+        const place = sortPlace(act.sort, view, cssString);
+        return place === undefined ? noPlaceKnown('this sort') : placed(place);
+      }
       if (act.viewId === DASHBOARD_LAYOUT) return layoutNote(act.field, act.value);
       return act.window === undefined ? noPlaceKnown(`${withArticle(act.verb)} act`) : windowOf(act.viewId, act.window, views);
     default:

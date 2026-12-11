@@ -47,7 +47,7 @@ existing result shapes. See `src/session/types.ts` and
 `src/session/identityBoundary.test.ts` for the exact contract.
 
 `vizAsTools(session)` hands a
-model nine tools whose bytes never change, and everything the model learns
+model nine tools by default (more when the host turns optional tools on) whose bytes never change, and everything the model learns
 arrives as the RESULT of calling one — never as a change to the tool list, so a
 prompt cache downstream stays warm and the library stays a plain MCP server.
 
@@ -1136,7 +1136,7 @@ that builds its own port object, or hands one to `registerVizFrontendTools`
 
 `port.prepare(name, args, context)` reads a call and has no effect at all. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
-`{ status: 'ready', tool, approvable?, act?, shows?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
+`{ status: 'ready', tool, approvable?, act?, shows?, looksAt?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
 landing hands the session one `DispatchAction` (`dispatch`, `declare_analysis`,
 `fork`, `bookmark`), and it equals what the session receives. A read, a `paths`
@@ -1203,7 +1203,9 @@ to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
 
 A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
 hands `shows` instead of `act`: a frozen list of acts, steps and looks, in the
-order they are shown. A prepared call never carries both. Their `call` is
+order they are shown. A prepared call never carries both. A `hover` at a
+whole column or a whole view carries neither: it carries `looksAt`
+(`{ viewId, field? }`, frozen), what the look points at. Their `call` is
 prepare then land too, with no wait between the two, but `clear_all`, `open`,
 `rows` and `hover` read the session asynchronously at prepare (`overview()` or
 a count; the session has no synchronous read of what they need), so their
@@ -1510,6 +1512,11 @@ each read by name (`toolCall/ownVerb.ts`).
 | Where the person's pointer is now: asking the host and reading its answer | `attention/read.ts` | `ATTENTION_READ_LIMIT`, `ATTENTION_IDS_LISTED`, `ATTENTION_ID_CHARACTERS`, `VizAttentionReader`, `VizAttentionHover`, `VizAttentionUnread`, `VizAttention`, `unread`, `readAttention` |
 | `attention` on an answer of `whats_here` | `attention/answer.ts` | `attentionOn` |
 | The menu sentences the pointer adds | `attention/description.ts` | `WHATS_HERE_ATTENTION_SENTENCE`, `withAttentionDescription` |
+| The `note` tool: its description and schema | `note/menu.ts` | `NOTE_DESCRIPTION`, `NOTE_SCHEMA`, `NOTE_TOOL` |
+| The `note` tool: the call, its refusals and the check at land | `note/route.ts` | `VizNoteOptions`, `VizNoteRefusal`, `readNoteOptions`, `noteRoute` |
+| The `note` tool: words and refs, read as data | `note/words.ts` | `NOTE_REFS_LIMIT`, `noteWords` |
+| The `note` tool: which notes stand and who wrote them | `note/writers.ts` | `noteLane`, `notesAt`, `noteAt`, `heldNotes`, `noteIdUsed`, `freshNoteId` |
+| An answer's step markers, as note words and refs | `note/markers.ts` | `StepCommits`, `UnlinkedMarker`, `MarkedNote`, `noteFromMarkers` |
 | Identity admission, the budgeted `whats_here`, routing | `vizAsTools.ts` | `vizAsTools`, holding `dispatchAct`, `landDispatch`, `preparedDispatch`, `callWhatsHere`, `budgetedWhatsHere`, `prepareNow` and `admittedThen`; the re-exports |
 
 `toolMenu/README.md`, `toolCall/README.md` and `toolArguments/README.md` say
@@ -1520,3 +1527,5 @@ A host can enable [chart discovery](./chartKinds/README.md) with `vizAsTools(ses
 A host can enable the [gesture tools](./gestures/README.md) with `vizAsTools(session, { gestures: ['step', 'clear_all', 'rows', 'open', 'hover'] })`, any of the five.
 
 A host can let the agent read [where the person's pointer is now](./attention/README.md) with `vizAsTools(session, { attention })`.
+
+A host can let the agent [write notes](./note/README.md) with `vizAsTools(session, { notes: true })`, or `{ notes: { model: 'model-7' } }` to name the model on each note. `viz.note` writes a finding into the dashboard's notes, citing the commits it rests on. A note changes no chart. `noteFromMarkers` turns an answer with step markers such as `[2]` into the note's words and refs. Who wrote a note is its commit's `cause.requestedBy` and the record's `author`; a note commit's `actorMeta` is the lane's label, not its writer.

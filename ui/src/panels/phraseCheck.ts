@@ -15,6 +15,15 @@
  *  - a `cites` sentence that would only repeat the phrase (a `#s2` that cites
  *    `#s2`) is `echo`: read in the phrase's name, not drawn a second time.
  *
+ * A bookmark or saved selection is NAMED by the name the session holds for it
+ * now, else the name its ref carried; with neither, by its kind beside its id —
+ * never the bare id, which reads like a name and is not one.
+ *
+ * A bookmark on another path stays a link: a bookmark is a named position on
+ * ANY path, so pressing it moves there; the sentence beside it says it is on
+ * another path. A COMMIT on another path is a broken link (the words cite a
+ * moment of a lineage they were not written on).
+ *
  * "Here" belongs to a commit ref alone: `position` is the ref's own commit,
  * never a check's `at` (a bookmark or saved ref names no commit of its own).
  */
@@ -26,7 +35,7 @@ import type { ClaimCheckView, ProseRefView } from '../adapter/types.js';
 export type PhraseTone = ClaimCheckView['status'] | 'quiet';
 
 export interface PhraseCheck {
-  /** False when the cited target is not held or not on the words' path: the phrase is then plain words, not a control. */
+  /** False when the cited target is not held, or is a commit not on the words' path: the phrase is then plain words, not a control. */
   readonly linked: boolean;
   /** The words about the record, or undefined when the ref carries no check. */
   readonly sentence?: string;
@@ -37,11 +46,14 @@ export interface PhraseCheck {
   readonly echo?: true;
 }
 
-/** The thing a ref cites, in words: a commit by its id, a bookmark or a saved selection by the name it carried (else its id). */
+/** The thing a ref cites, in words: a commit by its id; a bookmark or a saved selection by its name (the session's now, else the one it carried), else its kind beside its id. */
 export function citedWords(ref: ProseRefView): string {
   if (ref.commit !== undefined) return `#${ref.commit}`;
-  const named = ref.label ?? ref.saved ?? ref.bookmark ?? '';
-  return ref.saved !== undefined ? `saved selection "${named}"` : `bookmark "${named}"`;
+  const kind = ref.saved !== undefined ? 'saved selection' : 'bookmark';
+  const name = [ref.named, ref.label].find((n) => n !== undefined && n !== '');
+  if (name !== undefined) return `${kind} "${name}"`;
+  const id = ref.saved ?? ref.bookmark;
+  return id === undefined ? kind : `${kind} ${id}`;
 }
 
 /** Read one ref's check into what its phrase shows; `words` is the phrase as the reader sees it (used only to spot an echo). */
@@ -60,7 +72,10 @@ export function phraseCheck(ref: ProseRefView, words?: string): PhraseCheck {
     case 'not-held':
       return { linked: false, tone: 'not-held', sentence: `cited ${citedWords(ref)}, not held` };
     case 'off-branch':
-      return { linked: false, tone: 'off-branch', sentence: `cites ${where}, on another path` };
+      // a bookmark names a position on any path: still a seek, the path said; a commit off the path is a broken link
+      return ref.bookmark !== undefined
+        ? { linked: true, tone: 'off-branch', sentence: `${citedWords(ref)} is on another path` }
+        : { linked: false, tone: 'off-branch', sentence: `cites ${where}, on another path` };
     default: {
       // `not-checked`, and any status a host hands over by hand that this build does not know
       const reason = check.reason === undefined && !check.reasonUnstated ? undefined

@@ -8,7 +8,7 @@ import { quote } from 'vizfootprint/def';
 import type { ConditionOperator } from 'vizfootprint/session';
 import type { PlayStatus, PointerTarget } from './types.js';
 
-/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`). */
+/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`, `the axis title of "price"`). */
 export function targetWords(target: PointerTarget): string {
   if (target.on === 'chart') return questionWords(target.question);
   return target.name ?? `the control ${quote(target.selector)}`;
@@ -60,6 +60,16 @@ export function lookWords(field: string, value: unknown): string {
   return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
 }
 
+/** The words a look at a whole column shows beside the arrow: `pointing at the column "price"`. */
+export function columnLookWords(field: string): string {
+  return `pointing at the column ${quote(field)}`;
+}
+
+/** The words a look at a whole view shows beside the arrow: `pointing at the view "scatter"`. */
+export function viewLookWords(viewId: string): string {
+  return `pointing at the view ${quote(viewId)}`;
+}
+
 export const said = {
   pressed: (target: PointerTarget): string => `The arrow performed the act on ${targetWords(target)} at its place on screen.`,
   shownInPlay: (target: PointerTarget): string => `${targetWords(target)} was highlighted at its place on screen, with no gesture.`,
@@ -91,7 +101,9 @@ export const said = {
   lookOvertakenWithNoPlace: (): string => 'Another act took the pointer over before the look was shown: it had no place on screen, and nothing was shown.',
   notReached: (): string => 'Not shown: the call ended before this item.',
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
-  sessionMoved: (target: PointerTarget): string => `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
+  sessionMoved: (target: PointerTarget, rows?: readonly string[]): string => rows !== undefined
+    ? 'The session moved before the row pick landed. The pick was stopped and nothing was changed.'
+    : `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
   sessionMovedWithNoPlace: (why: string): string => `The session moved on before the act was performed, so nothing landed. ${why}`,
   asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
   askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',

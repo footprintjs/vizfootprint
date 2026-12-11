@@ -8,7 +8,7 @@ import { vizAsTools } from './index.js';
 import type { VizGestureTool } from './gestures/menu.js';
 
 export const GESTURES: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
-export const portOf = (session: InteractionSession) => vizAsTools(session, { gestures: GESTURES, chartKinds: true });
+export const portOf = (session: InteractionSession) => vizAsTools(session, { gestures: GESTURES, chartKinds: true, notes: true });
 export const FORMAL = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
 export const MID = { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 100] };
 export const person = (s: InteractionSession, value = 'Work') => s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value, cause: { requestedBy: 'user', computedBy: 'user' } }, { as: 'user' });
@@ -38,6 +38,7 @@ export const twoInForce = async (s: InteractionSession): Promise<void> => {
  * | `paths` adopt (one commit a replayed step)                          | `paths` list, switch, rename, new, archive, restore, discard |
  * | `clear_all` with something in force                                 | `clear_all` with nothing in force                       |
  * | `open` of a view not in front                                       | `open` of the view in front; `step`, `rows`, `hover`    |
+ * | `note` (one commit, the note's words)                               |                                                         |
  */
 export interface MenuCase {
   readonly what: string;
@@ -59,6 +60,7 @@ export const MENU: readonly MenuCase[] = [
   { what: 'an adopt of a path of two steps', tool: 'viz.paths', args: { action: 'adopt', name: 'side' }, lands: 2, declined: { op: 'adoptPath', target: 'side' }, setup: (s) => aside(s, 2) },
   { what: 'clear_all with two selections in force', tool: 'viz.clear_all', args: {}, lands: 1, declined: { op: 'select', target: 'selections:clear', what: 'clear_all, 1 step' }, setup: twoInForce },
   { what: 'clear_all with one selection in force', tool: 'viz.clear_all', args: {}, lands: 1, declined: { op: 'select', target: 'bar', what: 'clear_all, 1 step' }, setup: (s) => person(s, 'Formal') },
+  { what: 'a note', tool: 'viz.note', args: { text: 'Prices fell.' }, lands: 1, declined: { op: 'describe', target: 'note:n1' } },
   { what: 'open of a view not in front', tool: 'viz.open', args: { viewId: 'scatter' }, lands: 2, declined: { op: 'navigate', target: 'layout:dashboard', what: 'open, 2 steps' } },
 
   { what: 'a read', tool: 'viz.whats_here', args: {}, lands: 0 },

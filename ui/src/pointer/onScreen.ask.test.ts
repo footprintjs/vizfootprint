@@ -45,7 +45,7 @@ const DEF: DashboardDef = {
   ],
 };
 const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
-  scatter: { locate: locatePort(), element: '#scatter', shows: { x: 'price' } },
+  scatter: { locate: locatePort(), element: '#scatter', shows: { x: 'price' }, rowField: 'id' },
   bar: { locate: locatePort(), element: '#bar', shows: { x: 'category' }, bands: ['x'] },
 };
 const views = (id: string): ViewOnScreen | undefined => VIEWS[id];
@@ -106,6 +106,8 @@ interface Rig {
 
 interface RigOptions extends Partial<Omit<OnScreenOptions, 'pointer' | 'views'>> {
   readonly glide?: boolean;
+  /** A stage that can light a group of rows together (logged as `rings <count> <words>`). Default: it cannot. */
+  readonly rings?: boolean;
   readonly where?: (ask: 'first' | 'again', placement: Placement, session: InteractionSession) => Spot;
   readonly doors?: Doors;
   /** The person's answer; logged as `ask` when asked. Default: the yes. */
@@ -117,7 +119,9 @@ function rig(options: RigOptions = {}): Rig {
   const frames = handFrames();
   const session = buildDashboard(DEF).createSession();
   const pointer = createPointer({
-    stage: recordingStage(log),
+    stage: options.rings === true
+      ? Object.assign(recordingStage(log), { highlightMany: (boxes: readonly unknown[], text: string) => void log.push(`rings ${boxes.length} ${text}`) })
+      : recordingStage(log),
     where: scriptedWhere(log, (ask, placement) => (options.where ?? (() => FOUND))(ask, placement, session)),
     frames: options.glide === true ? frames : null,
     reducedMotion: () => false,
@@ -126,7 +130,7 @@ function rig(options: RigOptions = {}): Rig {
   const asked: OnScreenAsking[] = [];
   const prepares = { count: 0 };
   const inner = logged(vizAsTools(session), log, options.doors, prepares);
-  const { glide: _glide, where: _where, doors: _doors, answer, ...rest } = options;
+  const { glide: _glide, rings: _rings, where: _where, doors: _doors, answer, ...rest } = options;
   const ask = async (asking: OnScreenAsking): Promise<OnScreenAnswer> => {
     log.push('ask');
     asked.push(asking);
@@ -203,6 +207,28 @@ describe('a yes', () => {
     expect(result['ok']).toBe(false);
     expect(result['shown']).toMatchObject({ status: 'shown' });
     expect(commits(r.session)).toHaveLength(0);
+  });
+});
+
+describe('a prepared row pick', () => {
+  const pick = { verb: 'select', viewId: 'scatter', field: 'id', values: ['d2', 'd4'] };
+
+  it('two visual presses have one approval and one landing', async () => {
+    const r = rig({ glide: true });
+    const result = await settled(r.frames, r.port.call('viz.dispatch', pick));
+    expect(result).toMatchObject({ ok: true, shown: { status: 'pressed', says: 'Showing 0 of 2 selected rows. 2 not shown: "d2", "d4". Pressed 2 of 2 rows individually.' } });
+    expect(r.log.filter(s => s.startsWith('press '))).toHaveLength(2);
+    expect(r.log.filter(s => s.startsWith('land '))).toEqual(['land dispatch approved by user']);
+    expect(r.asked).toHaveLength(1);
+  });
+
+  it('a port without a stale check points at the rows and reports both the count and its limit', async () => {
+    const r = rig({ doors: { stale: false }, rings: true });
+    const result = await r.port.call('viz.dispatch', pick);
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown', reason: 'cannot-tell-moved', says: expect.stringContaining('Showing 2 of 2 selected rows.') } });
+    expect(r.log.filter(s => s.startsWith('press '))).toHaveLength(0);
+    // with no glide the two rows are lit together, as many rings as the words count
+    expect(r.log.filter(s => s.startsWith('rings '))).toEqual(['rings 2 Showing 2 of 2 selected rows.']);
   });
 });
 

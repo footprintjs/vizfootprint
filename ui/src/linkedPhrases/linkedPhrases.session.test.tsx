@@ -18,7 +18,7 @@
  * | pointer leaves | — | hover `null`: no mark, no row, no phrase marked |
  * | keyboard focus on `west`, then blur | nothing | focus = hover r4 r5; blur = `null` |
  * | a touch tap on `east` | the tap applies the selection | it still applies it, once; the hover is never set (enter, focus) |
- * | pointer on the commit phrase, the bookmark phrase | a click seeks | still a click-to-seek link; pointing lights nothing |
+ * | pointer on the commit phrase, the bookmark phrase | a click seeks; pointing lit nothing | still a click-to-seek link; pointing lights the row the selection in force at that step picks (North: r6) |
  * | a chart points at the East bar | phrases unmarked | `east` `all` ("all 3 rows of this phrase are pointed at"), `pair` `some` ("1 of 2 …"), `west` unmarked |
  * | two phrases citing overlapping selections (`pair` pointed) | — | `east` and `west` are each marked `some`: 1 of 3, 1 of 2 |
  * | a live filter on `hist` removes some of a phrase's rows | the phrase said nothing | said PER VIEW: `east` "lit on 1 of 7 views; on "scatter", … all 3 rows are filtered out" (`hist`, the filtered view, draws them all — its own clause is left off); `pair` "lit on 7 of 7 views; on … 1 of 2 rows …"; `west` nothing; its hover still lights every row it holds |
@@ -183,16 +183,21 @@ describe.each([
     expect(d.onSaved).toHaveBeenCalledWith(d.ids[0]);
   });
 
-  it.each(['step', 'Start'])('the %s phrase (a commit, a bookmark) lights nothing on the charts; it stays a click-to-seek link', async (words) => {
+  it.each(['step', 'Start'])('the %s phrase (a commit, a bookmark) lights the rows its step selected (North: r6); it stays a click-to-seek link', async (words) => {
     const d = await desk(typed);
-    const said = vi.fn();
-    d.hover.subscribe(said);
     const p = d.phrase(words);
     fireEvent.pointerEnter(p);
-    fireEvent.focus(p);
-    expect(said).not.toHaveBeenCalled();
+    expect(d.hover.get()).toEqual(onD(['r6']));
+    expect(looks(d)).toEqual({ bars: ['-', '-', 'all'], scatter: ['-', '-', '-', '-', '-', 'all'], line: ['-', 'some'], sheet: ['-', '-', '-', '-', '-', 'all'] });
     expect(p.hasAttribute('data-vzf-seek')).toBe(true);
-    expect(p.hasAttribute('aria-description')).toBe(false);
+    expect(p.getAttribute('aria-description')).toBe('its one row is pointed at'); // every view draws it, so no view's words
+    fireEvent.pointerLeave(p);
+    expect(d.hover.get()).toBeNull();
+    // the press is still the seek, and the hover was never recorded
+    const commits = d.session.log.records.length;
+    fireEvent.click(p);
+    expect(d.session.log.records.length).toBe(commits);
+    expect(d.hover.pinned()).toBeNull();
   });
 
   it('charts → text: a chart pointing at the East bar marks `east` all, `pair` some, `west` not at all — in the look and in words', async () => {

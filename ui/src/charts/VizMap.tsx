@@ -195,7 +195,10 @@ export function VizMap(props: VizMapProps): JSX.Element {
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
 
-  const geo = { ...shapes, features: shapes.features.filter(placedRegion) };
+  const regions = shapes.features.flatMap((feature, index) => placedRegion(feature)
+    ? [{ feature, name: String(feature.properties?.[nameProperty] ?? `region ${index + 1}`) }]
+    : []);
+  const geo = { ...shapes, features: regions.map(region => region.feature) };
   const measured = data.filter((d) => !missingPosition(d.region) && Number.isFinite(d.value));
   const { noValue, groups, report } = useMarkWarnings([], {
     noValue: shapes.features.length - geo.features.length + data.length - measured.length,
@@ -203,7 +206,6 @@ export function VizMap(props: VizMapProps): JSX.Element {
   const values = new Map(measured.map((d) => [d.region, d.value]));
   const max = Math.max(0, ...measured.map((d) => d.value));
   const project = fitProjection(geo, { x: PAD.l, y: PAD.t, w: width - PAD.l - PAD.r, h: height - PAD.t - PAD.b }, props.coordinates === 'planar');
-  const nameOf = (f: GeoFeature, i: number): string => String(f.properties?.[nameProperty] ?? `region ${i + 1}`);
 
   // WHERE IS IT ON SCREEN (`./locate`): a region by its name, read only when the host asks. Its box is the box
   // round its drawn path (D3's `path.bounds`), answered only where a press in that box's middle lands on the
@@ -211,7 +213,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
   // land on the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
   const svgRef = useRef<SVGSVGElement | null>(null);
   const regionBox = (name: string): MarkAnswer => {
-    const named = geo.features.flatMap((f, i) => (nameOf(f, i) === name ? [drawnRings(f, project)] : []));
+    const named = regions.flatMap(region => (region.name === name ? [drawnRings(region.feature, project)] : []));
     if (named.length === 0) return { missing: 'no-mark' };
     // bounded by a loop, never a spread: a region may hold any number of points
     const box = boundsOf(named.flat(2));
@@ -224,7 +226,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
     // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
     onTop: (mark, at) => {
       const on = topmostAt(geo.features, at, (f, p) => ringsHold(drawnRings(f, project), p));
-      return on >= 0 && nameOf(geo.features[on]!, on) === (mark as { readonly category: string }).category;
+      return on >= 0 && regions[on]!.name === (mark as { readonly category: string }).category;
     },
   }));
 
@@ -247,8 +249,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
       role="group"
       aria-label={(props.ariaLabel ?? `${valueLabel} by ${regionField}`) + noValueNote(noValue)}
     >
-      {geo.features.map((f, i) => {
-        const name = nameOf(f, i);
+      {regions.map(({ feature: f, name }) => {
         const value = values.get(name);
         const hasData = value !== undefined && value > 0 && max > 0;
         const isSel = inSet(name, set);
@@ -314,7 +315,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
       {/* a PLAIN field label — deliberately not .vzf-axis-label (that class is
           the interactive picker affordance; the map has no encoding picker,
           so it must not look like it does) */}
-      <text className="vzf-map-field" x={width - PAD.r} y={height - 6} textAnchor="end" data-map-field={regionField} aria-hidden="true">
+      <text className="vzf-map-field" x={width - PAD.r} y={height - 6} textAnchor="end" data-map-field={regionField} data-vzf="field-title" data-field={regionField} aria-hidden="true">
         {regionField}
       </text>
       {/* viewId anchors the a11y relationship between chart + emissions in tests */}
