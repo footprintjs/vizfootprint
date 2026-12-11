@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Notes and captions keep their words in the history. Their history records carry no selection predicate.
+- An on-screen step shows a caption beside the arrow. A host can add the step count, render its own caption or turn captions off. A polite status announces the step once.
 
 ## 5.6.0 — 2026-12-10
 

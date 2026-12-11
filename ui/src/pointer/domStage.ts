@@ -11,6 +11,7 @@
  * `data-at`, `data-presses`), so a test reads the facts a person sees.
  */
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
+import { captionStage } from './captionStage.js';
 import type { PointerStage } from './types.js';
 
 /** How long a press or a highlight stays before the stage takes it away, in milliseconds. */
@@ -65,6 +66,9 @@ export function domStage(options: DomStageOptions = {}): DomStage {
   arrow.append(shape);
   const label = part('label');
   layer.append(band, highlight, note, arrow, label);
+  // the step caption covers nothing else the stage draws: the arrow, its label, a highlighted place and its note
+  const captions = captionStage(doc, () => options.container ?? doc.body, () =>
+    [arrow, label, highlight, note].filter((element) => !element.hidden && element.isConnected).map((element) => element.getBoundingClientRect()));
 
   let linger: ReturnType<typeof setTimeout> | undefined;
   const mount = (): void => {
@@ -102,6 +106,8 @@ export function domStage(options: DomStageOptions = {}): DomStage {
   };
 
   return {
+    caption: captions.show,
+    captionTarget: captions.avoid,
     arrow(point) {
       if (point === null) {
         arrow.hidden = true;
@@ -113,6 +119,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       arrow.hidden = false;
       moveTo(arrow, point);
       placeLabel();
+      captions.move(point);
       layer.dataset['at'] = `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
       if (layer.dataset['pointer'] === 'idle') state('moving');
     },
@@ -125,6 +132,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       label.textContent = text;
       label.hidden = false;
       placeLabel();
+      captions.refresh();
     },
     band(box) {
       if (box === null) {
@@ -141,6 +149,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       arrow.hidden = false;
       moveTo(arrow, point);
       placeLabel();
+      captions.move(point);
       state('pressed');
       layer.dataset['presses'] = String(Number(layer.dataset['presses'] ?? '0') + 1);
       lingerThenHide();
@@ -155,10 +164,12 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       if (box === null) {
         note.dataset['alone'] = '';
         note.style.transform = '';
+        captions.refresh();
       } else {
         delete note.dataset['alone'];
         boxed(highlight, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
         moveTo(note, { x: box.left, y: box.top + box.height + RING * 2 });
+        captions.move({ x: box.left, y: box.top - RING });
       }
       lingerThenHide();
     },
@@ -167,6 +178,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       hideAll();
     },
     remove() {
+      captions.remove();
       stopLinger();
       hideAll();
       layer.remove();

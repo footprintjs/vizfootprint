@@ -35,7 +35,13 @@ import { LANDS_ON } from './play.js';
 import type { LandingStatus, Placement, PlayStatus, Pointer, PointerTarget, WaitResult } from './types.js';
 import { ASKED_DETAIL, notLandedDetail, said } from './words.js';
 
+import { createCaptions, type StepCaption, type StepCount } from './captions.js';
+
 export interface OnScreenOptions {
+  /** Default: the pointer's stage. Pass false to hide progress, or render each update (null clears it). */
+  readonly captions?: false | ((data: StepCaption | null) => void);
+  /** Host-owned position in the larger task, sampled once per shown act. */
+  readonly stepCount?: (act: RecordedAct) => StepCount | undefined;
   /** The pointer that shows each act. */
   readonly pointer: Pointer;
   /** The host's lookup from a view id to the view on screen. */
@@ -222,6 +228,7 @@ const sameApproval = (a: NonNullable<StatedApproval>, b: StatedApproval): boolea
 
 export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptions): OnScreenPort {
   const { pointer, views, ask, conditionPanels } = options;
+  const captions = createCaptions(options.captions === false ? undefined : options.captions ?? pointer.caption, options.stepCount);
   const landOn = options.landOn ?? LANDS_ON;
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const askWithin = options.askWithin ?? Infinity;
@@ -238,6 +245,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
    * look in every sentence: its stop names the look, not an act.
    */
   async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined, look = false, asked?: Asked): Promise<VizToolResult> {
+    if (!signal?.aborted) captions.start(act);
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
     if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
     const place = placementOf(act, views, conditionPanels);
@@ -420,6 +428,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       return shows.length > 1 ? { ...result, shown: { ...shown, items } } : result;
     };
     for (const item of shows.slice(0, -1)) {
+      if (!signal?.aborted) captions.start(recordedOf(item));
       const viewId = viewToReveal(item);
       if (await revealed(viewId, signal)) {
         const stopped: AtAnEnd = { status: 'stopped', says: said.stoppedRevealing(viewId!) };
@@ -446,6 +455,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     let result: VizToolResult;
     // a call already stopped lights nothing: it would only flash, then go dark with the stop
     if (rows !== undefined && signal?.aborted !== true && !light(rows)) {
+      captions.start(recordedOf(last));
       // the host could not light the rows: the look is not shown, and the call goes on as an item with no place does
       result = asked !== undefined ? await askThenLand(ready, { placed: false, words: said.notLit() }, asked, signal, true) : await unplaced(ready, { status: 'no-place', says: said.notLit() }, true);
     } else {
@@ -465,7 +475,19 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     ask !== undefined && (ready.approvable !== false || act !== undefined || shows?.some((item) => item.kind !== 'look') === true);
 
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
-  async function landOnScreen(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined, looksAt: VizLooksAt | undefined): Promise<VizToolResult> {
+  async function landOnScreen(...args: Parameters<typeof perform>): Promise<VizToolResult> {
+    let answer: VizToolResult;
+    try {
+      answer = await perform(...args);
+    } catch (error) {
+      captions.clear();
+      throw error;
+    }
+    // after the answer, outside its try: the caption follows the act's outcome and never changes it
+    captions.finish(answer);
+    return answer;
+  }
+  async function perform(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined, looksAt: VizLooksAt | undefined): Promise<VizToolResult> {
     const asked: Asked | undefined = isAsked(ready, act, shows) ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) } : undefined;
     if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
     if (looksAt !== undefined && (shows === undefined || shows.length === 0)) {
@@ -557,7 +579,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
         const prepared = await port.prepare(name, args, context);
         if (prepared.status === 'ready' && ask !== undefined && ASKING.has(prepared)) return (ASKED_TWICE as Extract<VizPrepared, { status: 'refused' }>).result;
         if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows, prepared.looksAt);
-        if (prepared.status === 'refused') return prepared.result;
+        if (prepared.status === 'refused') { captions.finish(prepared.result); return prepared.result; }
         // a status this version does not know is not landed
         return { ok: false, reason: 'NOT_LANDED', detail: notLandedDetail(undefined) };
       });

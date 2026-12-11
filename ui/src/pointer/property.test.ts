@@ -357,6 +357,8 @@ async function interruptRun(scenario: Scenario, at: number, depth: number, inter
     'options',
     {
       stage: {
+        caption: () => undefined,
+        captionTarget: () => undefined,
         arrow: (point) => inner.arrow(point),
         label: (text) => inner.label(text),
         band: (box) => inner.band(box),
