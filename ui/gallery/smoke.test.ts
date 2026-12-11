@@ -1011,7 +1011,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
       const present = (await inline.getByRole('button', { name: 'Present', exact: true }).boundingBox())!;
       expect(present.x + present.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
     } finally {
-      await spacing.evaluate(el => el.remove());
+      await spacing.evaluate(el => el.parentNode?.removeChild(el));
     }
     const strip = await page.evaluate(() => {
       const el = document.querySelector('[data-vzf="cockpit-charts"]') as HTMLElement;
