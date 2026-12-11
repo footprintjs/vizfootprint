@@ -476,14 +476,16 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
 
   /** A read lands as it is; an act is shown first, and so is what a tool that is not one dispatch shows. Each is read once, here, from what prepare handed out. */
   async function landOnScreen(...args: Parameters<typeof perform>): Promise<VizToolResult> {
+    let answer: VizToolResult;
     try {
-      const answer = await perform(...args);
-      captions.finish(answer);
-      return answer;
+      answer = await perform(...args);
     } catch (error) {
       captions.clear();
       throw error;
     }
+    // after the answer, outside its try: the caption follows the act's outcome and never changes it
+    captions.finish(answer);
+    return answer;
   }
   async function perform(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined, looksAt: VizLooksAt | undefined): Promise<VizToolResult> {
     const asked: Asked | undefined = isAsked(ready, act, shows) ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) } : undefined;

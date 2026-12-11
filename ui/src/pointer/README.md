@@ -211,7 +211,7 @@ where the record's own words say it (`vizfootprint/session` · `rangeWords`,
 which the chip, the commit log and the panel's condition in force use): on a
 kept high end, on a low end that leaves its value out, and once for two kept
 ends that are one day. "At least" and "before" a day, and a day's UTC day,
-mean what they say and add nothing. Placement reads the session as types
+mean what they say and add nothing. The pointer reads the session as types
 only, so the rule is written in `conditionPlace.ts`, and a generated test
 holds it equal to `rangeWords` over every pair of day ends:
 
@@ -604,12 +604,21 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 | `ask.ts` | what a host's `ask` is handed and answers, the one reader of that answer, and the wait for it |
 | `oneAtATime.ts` | the turns `onScreen` takes: one at a time, in the order asked |
 | `words.ts` | the sentences |
+| `captions.ts` | a port's step caption: the act's words, the host's count, when it shows and clears |
+| `captionStage.ts` | the default stage's caption: the tag, where it is placed, and its one status region |
+| `recordWords.ts` | the record's words for a plain select or filter, held equal to `actWords` by a generated test |
 | `index.ts` | the one door |
 
 ### Step captions
 
-While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room. If no side fits, the visual caption is hidden. A separate polite status announces the step once, even as the arrow moves.
+While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room, and never covers the arrow, its label, a highlighted place or its note. If no side fits, the visual caption is hidden.
+
+One polite status region announces each step once, even as the arrow moves. It is mounted, empty, at the first step and kept until the stage is removed; only its text changes. While the stage shows a caption, the pointer does not also call its `announce`, so a screen reader hears one message per step.
+
+A plain select or filter (numbers, or plain text) is said in the record's own words, as the commit chip says it. The pointer reads the session as types only, so that rule is written in `recordWords.ts`, and a generated test holds it equal to `actWords`. Any other act of those verbs is said in general words ("Changing the filter on …").
 
 Use `stepCount: () => ({ current: 2, total: 4 })` when the host knows the position in the task. Without a valid count, only the act's words appear. A land or stop clears the caption. A refusal replaces it with the tool's sentence for 1,400 ms. A new step takes its place immediately.
 
 Pass `captions: false` to turn step captions off, or pass a function to place them in your own UI. It receives `{ phase, words, step? }` and receives `null` when the caption clears. A custom renderer owns its live region and placement. A custom pointer stage can implement `caption` and `captionTarget` to use the default delivery path.
+
+Caption code is best effort, as `hover` is. A renderer, a stage's `caption` or a `stepCount` that throws changes nothing about the act: a landed act is answered as landed, once, and a count that throws shows no step number.

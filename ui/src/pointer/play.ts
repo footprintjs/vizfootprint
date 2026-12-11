@@ -97,7 +97,8 @@ export function createPointer(options: PointerOptions = {}): Pointer {
   };
   const frames = options.frames === undefined ? hostFrames() : options.frames;
   const reducedMotion = options.reducedMotion ?? hostReducedMotion;
-  const announce = (text: string): void => { if (text !== captionWords) options.announce?.(text); };
+  // while the stage shows a step caption, its status region is the step's one voice: the pointer adds no second message
+  const announce = (text: string): void => { if (captionWords === undefined) options.announce?.(text); };
   let here: ScreenPoint | undefined = options.start;
   let holding: Hold | undefined;
   let moving: Motion | undefined;
@@ -176,8 +177,13 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     if (disposed) return;
     const surface = stage();
     if (surface.caption) {
-      captionWords = data?.words;
-      surface.caption(data);
+      try {
+        surface.caption(data);
+        captionWords = data?.words;
+      } catch {
+        // a host stage's caption is best effort: it never ends the pointer, nor the act it shows; one not shown is not the step's voice
+        captionWords = undefined;
+      }
     }
   };
   return {

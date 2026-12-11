@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { locatePort } from '../contract/locate.js';
 import { createPointer, domStage, onScreen } from './index.js';
@@ -21,7 +21,7 @@ it('shows the prepared act once, before reveal, and clears it at land; a plain r
   const pointer = createPointer({ stage, frames:null, where:() => found });
   const seen: string[] = [];
   const port = onScreen(inner(), {pointer, views, stepCount:() => ({current:2,total:4}), reveal:() => {
-    seen.push(document.querySelector('[role=status]')!.textContent!);
+    seen.push(document.querySelector('.vzf-step-caption')!.textContent!);
   }});
   const held = await port.prepare('viz.dispatch', pick);
   expect(document.querySelector('[role=status]')).toBeNull();
@@ -30,11 +30,15 @@ it('shows the prepared act once, before reveal, and clears it at land; a plain r
   expect(a).toEqual(b);
   expect(a.ok).toBe(true);
   expect(seen).toEqual(['Step 2 of 4 · score = 2']);
-  expect(document.querySelector('[role=status]')).toBeNull();
+  expect(document.querySelector('.vzf-step-caption')).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.querySelector('[role=status]')!.textContent).toBe('Step 2 of 4 · score = 2');
   await port.call('viz.whats_here');
   expect(seen).toHaveLength(1);
   pointer.dispose();
   pointer.caption!({phase:'showing',words:'Too late'});
+  expect(document.querySelector('.vzf-step-caption')).toBeNull();
+  stage.remove();
   expect(document.querySelector('[role=status]')).toBeNull();
 });
 
@@ -77,10 +81,14 @@ it('repeated motion leaves the live words alone, including when the target canno
   spot = {found:false,status:'no-place',says:'A score'};
   await pointer.play(place, () => {});
   expect(live.firstChild).toBe(node);
-  expect(announce.mock.calls.flat()).not.toContain('A score');
+  expect(announce).not.toHaveBeenCalled();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   pointer.clear();
-  expect(live.isConnected).toBe(false);
+  expect(container.querySelector('.vzf-step-caption')).toBeNull();
+  expect(live.textContent).toBe('A score');
   pointer.dispose();
+  stage.remove();
+  expect(live.isConnected).toBe(false);
 });
 
 it('a stopped multi-item call shows no first step, and disposing an active caption clears it', async () => {
@@ -97,5 +105,95 @@ it('a stopped multi-item call shows no first step, and disposing an active capti
   expect(draw).not.toHaveBeenCalled();
   pointer.caption!({phase:'showing',words:'Reading'});
   pointer.dispose();
+  expect(document.querySelector('.vzf-step-caption')).toBeNull();
+  stage.remove();
   expect(document.querySelector('[role=status]')).toBeNull();
+});
+
+describe('a host\'s caption code never changes what an act did, or the answer about it', () => {
+  /** The inner port, with its lands counted: the act is written once or not at all. */
+  const counted = () => {
+    const base = inner();
+    const lands = { n: 0 };
+    const port: typeof base = {
+      ...base,
+      prepare: async (...args: Parameters<typeof base.prepare>) => {
+        const prepared = await base.prepare(...args);
+        return prepared.status === 'ready' ? { ...prepared, land: (...rest: Parameters<typeof prepared.land>) => { lands.n++; return prepared.land(...rest); } } : prepared;
+      },
+    };
+    return { port, lands };
+  };
+  const throwing = (when: (data: unknown) => boolean) => vi.fn((data: unknown) => { if (when(data)) throw new Error('renderer broke'); });
+  const cases = [
+    ['a renderer that throws on show', { captions: throwing((d) => d !== null) }],
+    ['a renderer that throws on clear', { captions: throwing((d) => d === null) }],
+    ['a renderer that always throws', { captions: throwing(() => true) }],
+    ['a step count that throws', { captions: vi.fn(), stepCount: () => { throw new Error('count broke'); } }],
+    ['a step count whose fields throw', { captions: vi.fn(), stepCount: () => ({ get current(): number { throw new Error('getter broke'); }, total: 2 }) }],
+  ] as const;
+
+  it.each(cases)('%s: a landed act is answered as landed, once', async (_, host) => {
+    const clean = counted();
+    const expected = await onScreen(clean.port, { pointer: createPointer({ stage: domStage(), frames: null, where: () => found }), views, captions: false }).call('viz.dispatch', pick);
+    expect(expected.ok).toBe(true);
+    const { port, lands } = counted();
+    const pointer = createPointer({ stage: domStage(), frames: null, where: () => found });
+    const answer = await onScreen(port, { pointer, views, ...host }).call('viz.dispatch', pick);
+    expect(answer).toEqual(expected);
+    expect(lands.n).toBe(1);
+    expect(host.captions).toHaveBeenCalled();
+    pointer.dispose();
+  });
+
+  it('a refusal and a failed land are answered as they are, whatever the renderer does', async () => {
+    const captions = throwing(() => true);
+    const pointer = createPointer({ stage: domStage(), frames: null, where: () => found });
+    const port = onScreen(inner(), { pointer, views, captions });
+    expect((await port.call('viz.dispatch', { verb: 'not-a-verb' })).ok).toBe(false);
+    const failing = onScreen({ ...inner(), prepare: async () => ({ status: 'ready', tool: 'viz.dispatch', act: pick, land: async () => { throw new Error('land broke'); } }) } as never, { pointer, views, captions });
+    await expect(failing.call('viz.dispatch', pick)).rejects.toThrow('land broke');
+    pointer.dispose();
+  });
+
+  it('a host stage whose caption throws leaves the pointer working, and the pointer speaks for itself', async () => {
+    const inner = domStage();
+    const announce = vi.fn();
+    const stage = { ...inner, caption: () => { throw new Error('stage broke'); } };
+    const pointer = createPointer({ stage, frames: null, where: () => found, announce });
+    pointer.caption!({ phase: 'showing', words: 'A score' });
+    await pointer.play({ target: { on: 'element', selector: '#plot' }, gesture: 'point', words: 'A score' }, () => {});
+    expect(announce).toHaveBeenCalledWith('A score');
+    pointer.clear();
+    pointer.dispose();
+    inner.remove();
+  });
+});
+
+it('a step is announced once: the caption\'s status speaks, the pointer adds no second message; with no caption the pointer speaks', async () => {
+  vi.useFakeTimers();
+  for (const captions of [undefined, false] as const) {
+    const stage = domStage();
+    const announce = vi.fn();
+    const pointer = createPointer({ stage, frames: null, where: () => found, announce });
+    const port = onScreen(inner(), { pointer, views, stepCount: () => ({ current: 1, total: 3 }), ...(captions === false ? { captions } : {}) });
+    const statusSaid: string[] = [];
+    const status = () => document.querySelector('[role=status]');
+    const watch = new MutationObserver(() => { const text = status()?.textContent; if (text) statusSaid.push(text); });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    const landing = port.call('viz.dispatch', pick);
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await landing).ok).toBe(true);
+    await Promise.resolve();
+    watch.disconnect();
+    if (captions === false) {
+      expect(status()).toBeNull();
+      expect(announce).toHaveBeenCalledTimes(1);
+    } else {
+      expect(announce).not.toHaveBeenCalled();
+      expect(statusSaid).toEqual(['Step 1 of 3 · score = 2']);
+    }
+    pointer.dispose();
+    stage.remove();
+  }
 });
