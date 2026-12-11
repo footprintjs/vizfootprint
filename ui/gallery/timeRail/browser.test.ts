@@ -49,3 +49,27 @@ it.each(['light', 'dark'] as const)('keeps the mobile rail usable and retries fr
     if (shots) await page.locator('[data-vzf="cockpit-top"]').screenshot({path: resolve(shots, 'time-bar-desktop-' + mode + '.png')});
   } finally { await page.close(); }
 });
+
+it.each([null, 'gone'])('exposes the no-step value to Chromium when the cursor is %s, then announces the confirmed step', async cursor => {
+  const page = await browser.newPage();
+  try {
+    await page.setContent('<main></main>');
+    await page.addScriptTag({content: script});
+    await page.evaluate(c => railFixture.mount('light', c), cursor);
+    const slider = page.getByRole('slider', {name: 'Step in view'});
+    await slider.focus();
+    const cdp = await page.context().newCDPSession(page);
+    const {nodes} = await cdp.send('Accessibility.getFullAXTree');
+    const accessible = nodes.find(node => node.role?.value === 'slider')!;
+    expect(accessible.value?.value).toBe(0);
+    expect(accessible.properties?.find(p => p.name === 'valuetext')?.value.value).toMatch(/^No step in view/);
+    expect(await page.locator('[data-vzf="rail-playhead"]').count()).toBe(0);
+    await page.keyboard.press('End');
+    expect(await slider.getAttribute('aria-valuenow')).toBe('0');
+    await page.evaluate(() => railFixture.allowSeek());
+    await page.keyboard.press('Home');
+    expect(await slider.getAttribute('aria-valuenow')).toBe('1');
+    expect(await slider.getAttribute('aria-valuetext')).toMatch(/^Step 1 of 4/);
+    expect(await page.locator('[data-vzf="rail-playhead"]').count()).toBe(1);
+  } finally { await page.close(); }
+});

@@ -16,9 +16,9 @@ const commits = ['One', 'Two', 'Three', 'Four'].map((label, i): CommitView => ({
   viewId: 'chart', kind: 'point', field: 'x', value: i,
 } as CommitView));
 
-export function mount(mode: 'light' | 'dark'): void {
+export function mount(mode: 'light' | 'dark', initialCursor: string | null = '2'): void {
   function Dashboard() {
-    const [cursor, seek] = useState('2');
+    const [cursor, seek] = useState(initialCursor);
     const model = timeTravelModel({ commits, cursor, head: '4', bookmarks: [{label: 'Review', commitId: '2', ts: 1, by: 'user', madeAt: ''}] });
     return <VizCockpit mode={mode} menu={[{ id: 'options', label: 'Options', onSelect: () => actions.push('options') }]}
       top={<TimeTravelBar model={model} viewingPast={cursor !== '4'} onSeek={async id => {

@@ -173,9 +173,11 @@ describe('the slider', () => {
     expect(onSeek.mock.calls).toEqual([['c7'], ['c7']]);
   });
 
-  it('no step in view: the keys move on from the step the keyboard enters on (the model’s stop)', () => {
-    const { slider, onSeek } = draw({ cursor: 'gone' });
-    expect(slider.hasAttribute('aria-valuenow')).toBe(false);
+  it.each([null, 'gone'])('a cursor outside the rail (%s) has an explicit no-step value and stays keyboard reachable', cursor => {
+    const { container, slider, onSeek } = draw({ cursor });
+    expect([slider.tabIndex, slider.getAttribute('aria-valuemin'), slider.getAttribute('aria-valuenow'), slider.getAttribute('aria-valuemax')]).toEqual([0, '0', '0', '7']);
+    expect(slider.getAttribute('aria-valuetext')).toBe(cursor === null ? 'No step in view' : 'No step in view: the cursor is not among the recorded steps');
+    expect(container.querySelector('[data-vzf="rail-playhead"], [data-cursor="true"]')).toBeNull();
     fireEvent.keyDown(slider, { key: 'ArrowLeft' });
     expect(onSeek).toHaveBeenCalledWith('c6'); // the stop is now's step, c7
   });

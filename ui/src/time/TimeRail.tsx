@@ -105,9 +105,9 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
         tabIndex={0}
         aria-label="Step in view"
         aria-orientation="horizontal"
-        aria-valuemin={1}
+        aria-valuemin={explore.at === null ? 0 : 1}
         aria-valuemax={count}
-        aria-valuenow={explore.at ?? undefined}
+        aria-valuenow={explore.at ?? 0}
         aria-valuetext={stepValueText(explore)}
         aria-describedby={hint}
         onKeyDown={onKeyDown}

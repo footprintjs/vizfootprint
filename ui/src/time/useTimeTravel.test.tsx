@@ -156,7 +156,7 @@ describe('TimeTravelBar — renders the model it is given', () => {
     const { container } = render(<TimeTravelBar model={timeTravelModel({ commits, cursor: 'gone', head: 'a' })} />);
     expect(container.querySelectorAll('.vzf-rail-tick')).toHaveLength(2);
     expect(container.querySelector('[data-cursor]')).toBeNull();
-    expect(container.querySelector('[role="slider"]')!.hasAttribute('aria-valuenow')).toBe(false);
+    expect(container.querySelector('[role="slider"]')!.getAttribute('aria-valuenow')).toBe('0');
     expect(container.querySelector('[role="slider"]')!.getAttribute('aria-valuetext')).toBe('No step in view: the cursor is not among the recorded steps');
     expect(container.querySelector('[data-vzf="rail-scope"]')!.textContent).toBe('2 of 2 steps · this path · the cursor is not among the recorded steps');
   });
