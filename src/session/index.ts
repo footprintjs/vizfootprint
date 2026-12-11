@@ -143,7 +143,8 @@ export { VIEW_QUERY_DEFAULT_LIMIT, COUNT_ROWS_READ_LIMIT } from './session.js';
 export { SAVED_ROWS_LIMIT } from './savedRows.js';
 // what an agent's declaration may hold, as JSON — the session refuses one past it, whichever door it came through
 export { AGENT_DECLARATION_MAX_BYTES } from './names/bounds.js';
-export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal } from './savedRows.js';
+export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal, RowsRefusal, RowsPicked } from './savedRows.js';
+export type { MomentRowsResult, MomentRowsRefusal } from './momentRows.js';
 
 // Export is a READ that carries its address (see `./export.ts`, and README.md's
 // "Export is a read that carries its address"). A pure formatter + a walk over

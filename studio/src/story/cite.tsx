@@ -7,8 +7,9 @@
  * attributes and its press — the same one a note's phrase is), wherever the
  * stage draws it:
  *  - LANDED on the spine (a commit, a bookmark): a click-to-seek button, marked
- *    `data-vzf-seek` (it only navigates; it never acts). It lights nothing: a
- *    commit is a moment and a bookmark names one, neither is a set of rows.
+ *    `data-vzf-seek` (it only navigates; it never acts). Linked, its pointer
+ *    and focus light the rows the selection in force at that moment picks, and
+ *    it is marked when the charts point at them; its press stays the seek.
  *  - A SAVED SELECTION, linked (`linking`): a TOGGLE BUTTON (WAI-ARIA button
  *    pattern, `aria-pressed`) whose pointer and focus light the rows it holds on
  *    the dashboard's one hover, whose press pins that lighting, and which is
@@ -46,7 +47,7 @@ interface StoryCiteProps {
   readonly n: number;
   readonly cite: StoryRef;
   readonly onGoToRef: (ref: StoryRef, at: StoryRefAt) => void;
-  /** A saved selection's citation linked to the charts: its hover voice, look and words. Absent = a name only. */
+  /** The citation linked to the charts: its hover voice, look and words. Absent = a saved selection is a name only, a landed one a seek only. */
   readonly linked?: LinkedPhrase;
 }
 
@@ -83,5 +84,5 @@ export function StoryCite({ n, cite, onGoToRef, linked }: StoryCiteProps): JSX.E
     return <CitedLink link={{ kind: 'words', ref, className: 'vzf-story-cite vzf-story-cite-nowhere', title: refused === undefined ? NOWHERE : `${NOWHERE}; ${refused}` }}>{words}</CitedLink>;
   }
   const go = goToWords(cite);
-  return <CitedLink link={{ kind: 'seek', ref, className: 'vzf-story-cite vzf-story-anchor', title: go, label: go, onPress: () => onGoToRef(cite, at) }}>{words}</CitedLink>;
+  return <CitedLink link={{ kind: 'seek', ref, className: 'vzf-story-cite vzf-story-anchor', title: go, label: go, onPress: () => onGoToRef(cite, at), linked }}>{words}</CitedLink>;
 }

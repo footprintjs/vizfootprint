@@ -89,6 +89,7 @@ import { COCKPIT_LAYOUT_SCOPE, COCKPIT_ORDER_PROP, layoutViewId, cellOrderToLayo
 import type { DataViewId } from 'vizfootprint/branches';
 import { mapCompareResult, type RawCompareResult } from './compareView.js';
 import { citedNamesOf, mapServedRefs, nameCitedTargets } from './proseRefs.js';
+import { notebookOf, rememberedNotebook, type NotebookReader } from './notebook.js';
 import { activePath, pathToRoot } from './stepNav.js';
 import { own, reachesOf, releasedOf, rowCountOf } from './linkedView.js';
 import { windowAskOf, windowOf } from './viewWindow.js';
@@ -413,6 +414,8 @@ function commitLabel(field: string, viewId: string, clears: CommitView['clears']
 
 interface StatePieces {
   defaultTable: string;
+  /** How the notebook is read: a view's remembered reader (folded once per log change), else afresh. */
+  notebook?: NotebookReader;
   rawCommits: RawCommit[];
   views: ViewView[];
   encodings: Record<string, ViewEncoding>;
@@ -485,6 +488,8 @@ function finalize(p: StatePieces): SessionViewState {
   const views = p.views.map((v) => (v.prose === undefined ? v : { ...v, prose: nameCitedTargets(v.prose, names) }));
   const dashboard = p.dashboard === undefined ? undefined : { ...p.dashboard, prose: nameCitedTargets(p.dashboard.prose, names) };
   const notes = p.notes?.map((n) => ({ ...n, prose: nameCitedTargets(n.prose, names) }));
+  // every note on the head's lineage, whatever step is in view — the library's fold of the log (`./notebook.ts`)
+  const notebook = (p.notebook ?? notebookOf)(p.rawCommits, p.head, p.cursor).map((n) => ({ ...n, words: nameCitedTargets(n.words, names) }));
   const ledger: LedgerView = { ...p.ledgerBase, cursorTests: p.cursorTests, honesty: HONESTY_LINE };
   return {
     defaultTable: p.defaultTable,
@@ -501,6 +506,7 @@ function finalize(p: StatePieces): SessionViewState {
     ...(p.resources !== undefined ? { resources: p.resources } : {}),
     ...(dashboard !== undefined ? { dashboard } : {}),
     ...(notes !== undefined ? { notes } : {}),
+    notebook,
     ...(p.filters !== undefined ? { filters: p.filters } : {}),
     ...(p.tables !== undefined ? { tables: p.tables } : {}),
     ...(p.journal !== undefined ? { journal: p.journal } : {}),
@@ -1312,11 +1318,12 @@ function encodingsFromViews(views: readonly ViewView[]): Record<string, ViewEnco
 }
 
 /** Map a live session's async projection into `SessionViewState`. */
-async function mapSession(session: SessionLike, defaultLayout?: LayoutPreset): Promise<SessionViewState> {
+async function mapSession(session: SessionLike, defaultLayout: LayoutPreset | undefined, notebook: NotebookReader): Promise<SessionViewState> {
   const overview: Overview = await Promise.resolve(session.overview());
   const rawCommits = mapCommits(session.commits('anywhere'));
   const views = mapViews(overview.views);
   return finalize({
+    notebook,
     defaultTable: overview.defaultTable,
     rawCommits,
     views,
@@ -1362,9 +1369,15 @@ async function mapSession(session: SessionLike, defaultLayout?: LayoutPreset): P
 
 /** Map a raw `/api/state` payload into `SessionViewState`. */
 export function mapPollState(raw: RawPollState, defaultLayout?: LayoutPreset): SessionViewState {
+  return pollState(raw, defaultLayout);
+}
+
+/** `mapPollState`, reading the notebook through a view's remembered reader when it has one. */
+function pollState(raw: RawPollState, defaultLayout?: LayoutPreset, notebook?: NotebookReader): SessionViewState {
   const rawCommits = mapCommits(raw.records);
   const views = mapViews(raw.views);
   return finalize({
+    ...(notebook !== undefined ? { notebook } : {}),
     defaultTable: raw.defaultTable ?? 'data',
     rawCommits,
     views,
@@ -1810,9 +1823,11 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   // re-render every subscriber every second (the whole log rides each poll).
   let pollSeq = 0;
   let lastPollText = '';
+  // the notebook is folded once per log change, not once per state build (`./notebook.ts` · `rememberedNotebook`)
+  const notebook = rememberedNotebook();
   async function refresh(): Promise<void> {
     if (source.kind === 'session') {
-      setState(await mapSession(source.session, options.defaultLayout));
+      setState(await mapSession(source.session, options.defaultLayout, notebook));
       return;
     }
     const mine = ++pollSeq;
@@ -1824,7 +1839,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       const text = JSON.stringify(raw);
       if (text === lastPollText) return; // nothing changed — no re-render
       lastPollText = text;
-      setState(mapPollState(raw, options.defaultLayout));
+      setState(pollState(raw, options.defaultLayout, notebook));
     } catch {
       /* swallow — keep the last good snapshot */
     }

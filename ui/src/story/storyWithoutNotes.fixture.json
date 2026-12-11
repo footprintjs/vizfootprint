@@ -1,0 +1,448 @@
+{
+ "notes turned off": {
+  "meta": {
+   "title": "Untitled story",
+   "slug": "untitled-story",
+   "source": "vizfootprint",
+   "path": null,
+   "tip": "13",
+   "bookmarkCount": 2
+  },
+  "sections": [
+   {
+    "key": "bookmark-1-start",
+    "label": "Bookmark 1",
+    "heading": "Start",
+    "slides": [
+     "bookmark-1-start"
+    ]
+   },
+   {
+    "key": "bookmark-2-end",
+    "label": "Bookmark 2",
+    "heading": "End",
+    "slides": [
+     "bookmark-2-end"
+    ]
+   }
+  ],
+  "bodyMd": "<!--section:bookmark-1-start-->\nHow we got here:\n\n- pick casual\n- pick blue\n\n<!--section:bookmark-2-end-->\nSince the previous bookmark:\n\n- write note n1 (agent)\n- pick formal\n- write note n2\n- write note n3\n- pick L\n",
+  "deckSlides": [
+   {
+    "label": "bookmark-1-start",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"0\" data-vzf-commit=\"2\" data-vzf-bookmark-commit=\"3\">\n<figure class=\"vzf-figure\"><figcaption class=\"vzf-caption\">Start</figcaption></figure>\n</section>"
+   },
+   {
+    "label": "bookmark-2-end",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"1\" data-vzf-commit=\"8\" data-vzf-bookmark-commit=\"9\">\n<figure class=\"vzf-figure\"><figcaption class=\"vzf-caption\">End</figcaption></figure>\n</section>"
+   }
+  ],
+  "bookmarks": [
+   {
+    "index": 0,
+    "key": "bookmark-1-start",
+    "label": "Start",
+    "commitId": "3",
+    "at": "2",
+    "steps": [
+     {
+      "commitId": "1",
+      "sentence": "pick casual",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "2",
+      "sentence": "pick blue",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {}
+   },
+   {
+    "index": 1,
+    "key": "bookmark-2-end",
+    "label": "End",
+    "commitId": "9",
+    "at": "8",
+    "steps": [
+     {
+      "commitId": "4",
+      "sentence": "write note n1",
+      "actor": "agent",
+      "viewId": "prose:note:n1"
+     },
+     {
+      "commitId": "5",
+      "sentence": "pick formal",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "6",
+      "sentence": "write note n2",
+      "actor": "user",
+      "viewId": "prose:note:n2"
+     },
+     {
+      "commitId": "7",
+      "sentence": "write note n3",
+      "actor": "user",
+      "viewId": "prose:note:n3"
+     },
+     {
+      "commitId": "8",
+      "sentence": "pick L",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {}
+   }
+  ]
+ },
+ "notes turned off, every option": {
+  "meta": {
+   "title": "Desk",
+   "slug": "desk",
+   "date": "2026-09-02",
+   "author": "the desk",
+   "description": "Every category.",
+   "source": "vizfootprint",
+   "path": null,
+   "tip": "13",
+   "bookmarkCount": 2
+  },
+  "sections": [
+   {
+    "key": "bookmark-1-start",
+    "label": "Bookmark 1",
+    "heading": "Start",
+    "slides": [
+     "bookmark-1-start"
+    ]
+   },
+   {
+    "key": "bookmark-2-end",
+    "label": "Bookmark 2",
+    "heading": "End",
+    "slides": [
+     "bookmark-2-end"
+    ]
+   }
+  ],
+  "bodyMd": "<!--section:bookmark-1-start-->\nEvery category.\n\nHow we got here:\n\n- pick casual\n- pick blue\n\n<!--section:bookmark-2-end-->\nEvery category.\n\nSince the previous bookmark:\n\n- write note n1 (agent)\n- pick formal\n- write note n2\n- write note n3\n- pick L\n",
+  "deckSlides": [
+   {
+    "label": "bookmark-1-start",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"0\" data-vzf-commit=\"2\" data-vzf-bookmark-commit=\"3\">\n<figure class=\"vzf-figure\"><svg data-at=\"2\"></svg><figcaption class=\"vzf-caption\">Every category.</figcaption></figure>\n</section>"
+   },
+   {
+    "label": "bookmark-2-end",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"1\" data-vzf-commit=\"8\" data-vzf-bookmark-commit=\"9\">\n<figure class=\"vzf-figure\"><svg data-at=\"8\"></svg><figcaption class=\"vzf-caption\">Every category.</figcaption></figure>\n</section>"
+   }
+  ],
+  "bookmarks": [
+   {
+    "index": 0,
+    "key": "bookmark-1-start",
+    "label": "Start",
+    "commitId": "3",
+    "at": "2",
+    "steps": [
+     {
+      "commitId": "1",
+      "sentence": "pick casual",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "2",
+      "sentence": "pick blue",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {
+     "title": "Desk",
+     "caption": "Every category."
+    }
+   },
+   {
+    "index": 1,
+    "key": "bookmark-2-end",
+    "label": "End",
+    "commitId": "9",
+    "at": "8",
+    "steps": [
+     {
+      "commitId": "4",
+      "sentence": "write note n1",
+      "actor": "agent",
+      "viewId": "prose:note:n1"
+     },
+     {
+      "commitId": "5",
+      "sentence": "pick formal",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "6",
+      "sentence": "write note n2",
+      "actor": "user",
+      "viewId": "prose:note:n2"
+     },
+     {
+      "commitId": "7",
+      "sentence": "write note n3",
+      "actor": "user",
+      "viewId": "prose:note:n3"
+     },
+     {
+      "commitId": "8",
+      "sentence": "pick L",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {
+     "title": "Desk",
+     "caption": "Every category."
+    }
+   }
+  ]
+ },
+ "no note, dashboard words that cite": {
+  "meta": {
+   "title": "Big orders",
+   "slug": "big-orders",
+   "source": "vizfootprint",
+   "path": null,
+   "tip": "13",
+   "bookmarkCount": 2
+  },
+  "sections": [
+   {
+    "key": "bookmark-1-start",
+    "label": "Bookmark 1",
+    "heading": "Start",
+    "slides": [
+     "bookmark-1-start"
+    ]
+   },
+   {
+    "key": "bookmark-2-end",
+    "label": "Bookmark 2",
+    "heading": "End",
+    "slides": [
+     "bookmark-2-end"
+    ]
+   }
+  ],
+  "bodyMd": "<!--section:bookmark-1-start-->\nHow we got here:\n\n- pick casual\n- pick blue\n\n<!--section:bookmark-2-end-->\nFormal is thin.\n\nSince the previous bookmark:\n\n- write note n1 (agent)\n- pick formal\n- write note n2\n- write note n3\n- pick L\n",
+  "deckSlides": [
+   {
+    "label": "bookmark-1-start",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"0\" data-vzf-commit=\"2\" data-vzf-bookmark-commit=\"3\">\n<figure class=\"vzf-figure\"><figcaption class=\"vzf-caption\">Start</figcaption></figure>\n</section>"
+   },
+   {
+    "label": "bookmark-2-end",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"1\" data-vzf-commit=\"8\" data-vzf-bookmark-commit=\"9\">\n<figure class=\"vzf-figure\"><figcaption class=\"vzf-caption\">Formal is thin.</figcaption></figure>\n</section>"
+   }
+  ],
+  "bookmarks": [
+   {
+    "index": 0,
+    "key": "bookmark-1-start",
+    "label": "Start",
+    "commitId": "3",
+    "at": "2",
+    "steps": [
+     {
+      "commitId": "1",
+      "sentence": "pick casual",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "2",
+      "sentence": "pick blue",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {}
+   },
+   {
+    "index": 1,
+    "key": "bookmark-2-end",
+    "label": "End",
+    "commitId": "9",
+    "at": "8",
+    "steps": [
+     {
+      "commitId": "4",
+      "sentence": "write note n1",
+      "actor": "agent",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "5",
+      "sentence": "pick formal",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "6",
+      "sentence": "write note n2",
+      "actor": "user",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "7",
+      "sentence": "write note n3",
+      "actor": "user",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "8",
+      "sentence": "pick L",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {
+     "caption": "Formal is thin."
+    }
+   }
+  ]
+ },
+ "no note, every option": {
+  "meta": {
+   "title": "Big orders",
+   "slug": "big-orders",
+   "date": "2026-09-02",
+   "author": "the desk",
+   "description": "Every category.",
+   "source": "vizfootprint",
+   "path": null,
+   "tip": "13",
+   "bookmarkCount": 2
+  },
+  "sections": [
+   {
+    "key": "bookmark-1-start",
+    "label": "Bookmark 1",
+    "heading": "Start",
+    "slides": [
+     "bookmark-1-start"
+    ]
+   },
+   {
+    "key": "bookmark-2-end",
+    "label": "Bookmark 2",
+    "heading": "End",
+    "slides": [
+     "bookmark-2-end"
+    ]
+   }
+  ],
+  "bodyMd": "<!--section:bookmark-1-start-->\nEvery category.\n\nHow we got here:\n\n- pick casual\n- pick blue\n\n<!--section:bookmark-2-end-->\nFormal is thin.\n\nSince the previous bookmark:\n\n- write note n1 (agent)\n- pick formal\n- write note n2\n- write note n3\n- pick L\n",
+  "deckSlides": [
+   {
+    "label": "bookmark-1-start",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"0\" data-vzf-commit=\"2\" data-vzf-bookmark-commit=\"3\">\n<figure class=\"vzf-figure\"><svg data-at=\"2\"></svg><figcaption class=\"vzf-caption\">Every category.</figcaption></figure>\n</section>"
+   },
+   {
+    "label": "bookmark-2-end",
+    "html": "<section class=\"vzf-slide\" data-vzf-bookmark=\"1\" data-vzf-commit=\"8\" data-vzf-bookmark-commit=\"9\">\n<figure class=\"vzf-figure\"><svg data-at=\"8\"></svg><figcaption class=\"vzf-caption\">Formal is thin.</figcaption></figure>\n</section>"
+   }
+  ],
+  "bookmarks": [
+   {
+    "index": 0,
+    "key": "bookmark-1-start",
+    "label": "Start",
+    "commitId": "3",
+    "at": "2",
+    "steps": [
+     {
+      "commitId": "1",
+      "sentence": "pick casual",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "2",
+      "sentence": "pick blue",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {
+     "title": "Desk",
+     "caption": "Every category."
+    }
+   },
+   {
+    "index": 1,
+    "key": "bookmark-2-end",
+    "label": "End",
+    "commitId": "9",
+    "at": "8",
+    "steps": [
+     {
+      "commitId": "4",
+      "sentence": "write note n1",
+      "actor": "agent",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "5",
+      "sentence": "pick formal",
+      "actor": "user",
+      "viewId": "bar"
+     },
+     {
+      "commitId": "6",
+      "sentence": "write note n2",
+      "actor": "user",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "7",
+      "sentence": "write note n3",
+      "actor": "user",
+      "viewId": "prose:dashboard"
+     },
+     {
+      "commitId": "8",
+      "sentence": "pick L",
+      "actor": "user",
+      "viewId": "bar"
+     }
+    ],
+    "words": {
+     "title": "Desk",
+     "caption": "Formal is thin."
+    }
+   }
+  ]
+ },
+ "no note, the side path": {
+  "meta": {
+   "title": "Untitled story",
+   "slug": "untitled-story",
+   "source": "vizfootprint",
+   "path": "side",
+   "tip": "x1",
+   "bookmarkCount": 0
+  },
+  "sections": [],
+  "bodyMd": "",
+  "deckSlides": [],
+  "bookmarks": []
+ }
+}
