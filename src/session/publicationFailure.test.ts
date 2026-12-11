@@ -47,7 +47,7 @@ const scenarios: Scenario[] = [
 ];
 
 describe('B2 — every live semantic door owns its landed records through exceptions', () => {
-  it.each(scenarios)('$name releases once after a post-land callback fails', async ({ create, setup, invoke }) => {
+  it.each(scenarios)('$name releases once after a post-land callback fails', async ({ name, create, setup, invoke }) => {
     const s = (create ?? fresh)();
     await setup?.(s);
     const before = s.log.records.length;
@@ -61,7 +61,9 @@ describe('B2 — every live semantic door owns its landed records through except
     expect(s.log.records).toHaveLength(before + 1);
     const commit = s.log.records.at(-1)!;
     expect(seen).toEqual([{ cursor: commit.id, head: commit.id, commit: commit.id }]);
-    expect(s.log.port.clauses().some(c => c.source.viewId === commit.viewId)).toBe(true);
+    const prose = name.startsWith('prose ');
+    if (prose) expect(commit.predicateSQL).toBe('null');
+    expect(s.log.port.clauses().some(c => c.source.viewId === commit.viewId)).toBe(!prose);
     expect(s.gaps().at(-1)).toMatchObject({ code: 'effect-failed', target: commit.id });
     if (commit.viewId === 'bar') expect(s.clausesFor('scatter').map(r => r.clause)).toEqual([commit.kind === 'match' ? { kind: commit.kind, field: commit.field, ...(commit.value as Record<string, unknown>) } : { kind: commit.kind, field: commit.field, value: commit.value }]);
     if (commit.viewId === 'encoding:scatter') expect(s.viewEncodings('scatter').x).toBe('rating');

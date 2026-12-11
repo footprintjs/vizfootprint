@@ -26,6 +26,8 @@
 
 import type { LinkValue, ProseValue } from './types.js';
 import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection, type CommitRecord } from '../log/index.js';
+import { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
+export { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
 import type { DiffChange, DiffOnly, FoldDiffResult, FoldEntry, FoldState } from './types.js';
 import { chainToRoot, indexById, lcaOf } from './walk.js';
 
@@ -90,13 +92,6 @@ export type LayoutViewId = `${typeof LAYOUT_VIEW_PREFIX}${string}`;
  * infers from the argument.
  */
 export type DataViewId<Id extends string> = Id extends LayoutViewId ? never : Id;
-/**
- * The prose plane: a `describe` commit lands under `prose:${viewId}` with
- * `field` = the slot and `value` = the record (or null = back to the def's
- * own words). A keyed namespace like `link:` — last-wins per (view, slot) —
- * so undo, bring-over and compare see every slot.
- */
-export const PROSE_VIEW_PREFIX = 'prose:';
 /**
  * A bookmark commit (`bookmark:${n}` synthetic identity). The session lands NO
  * such commits any more — a bookmark is a name on a moment, kept BESIDE the log
