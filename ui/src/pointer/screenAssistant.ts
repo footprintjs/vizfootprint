@@ -12,7 +12,7 @@ const investigations = {
 export type Investigation = keyof typeof investigations;
 
 /** Structural subset of DashboardContext. The optional pointer import keeps React out of its dependency graph. */
-type Summary = { readonly revision: number; readonly charts: readonly { readonly viewId: string }[]; readonly omittedCharts: number };
+type Summary = { readonly revision: number; readonly charts: readonly { readonly viewId: string; readonly kind?: string }[]; readonly omittedCharts: number };
 type Update = { readonly revision: number };
 type Dashboard<S extends Summary, U extends Update> = {
   read(): S;
@@ -26,10 +26,17 @@ type Dashboard<S extends Summary, U extends Update> = {
  */
 export function createVizDashboardAssistant<S extends Summary, U extends Update>(
   dashboard: Dashboard<S, U>,
-  options: ScreenToolsOptions & { readonly investigation?: Investigation },
+  options: ScreenToolsOptions & {
+    readonly investigation?: Investigation;
+    /** Allow these frame descriptions only. Register each interactive layer separately in charts. */
+    readonly frames?: readonly string[];
+  },
 ) {
   const { charts, revision, investigation } = options;
   const allowed = new Set(charts.map(chart => chart.viewId));
+  const frames = new Set(options.frames);
+  const admitted = (chart: Summary['charts'][number]) =>
+    allowed.has(chart.viewId) || (chart.kind === 'frame' && frames.has(chart.viewId));
   let closed = false;
   let generation = 0;
   let retained: { grant: string; snapshot: S } | undefined;
@@ -51,7 +58,7 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     const grant = revision();
     if (closed || !text(grant)) throw Error('View unavailable');
     const snapshot = dashboard.read();
-    if (snapshot.omittedCharts || snapshot.charts.some(chart => !allowed.has(chart.viewId))) throw Error('View unavailable');
+    if (snapshot.omittedCharts || snapshot.charts.some(chart => !admitted(chart))) throw Error('View unavailable');
     const packet = dashboard.forTurn(hasHistory && prior?.grant === grant ? prior.snapshot : undefined);
     const current = () => revision() === grant && dashboard.read() === snapshot && ticket === generation;
     if (packet.revision !== snapshot.revision || !current()) throw Error('View unavailable');

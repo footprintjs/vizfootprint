@@ -221,6 +221,15 @@ charts. Review the packet's metadata separately. `includeValues: false`
 limits the description, while `chart_context` still shares approved
 measurements. Use a fresh tool read for values.
 
+### Layered charts
+
+Give the frame and each visible layer distinct view IDs. Put the frame's
+ID in `frames: ['overview']` on `createVizDashboardAssistant` to share its
+axes and summary. Give each layer its own `charts` entry and bind its own
+`assistant.marks(viewId)` or `assistant.bar(viewId)`. A frame grant covers
+only that frame description. A hidden lower point returns `not-seen` even
+when a visible point above it has the same value.
+
 ### Bounds and lifetime
 
 - **Access.** Register only approved titles, units, labels, measures and
@@ -235,9 +244,19 @@ measurements. Use a fresh tool read for values.
   and 512 with paging.
 - **Paging.** Opt in with `pages: true`. Call `chart_context` with
   `{ chart: 'c1', offset: 0, limit: 12 }` for the first registered view.
-  Follow `nextOffset` until null. Keep `total` and `omitted` distinct.
-  A page cannot establish the overall maximum. Every read replaces the
-  previous IDs, so reread the target page before pointing.
+  If a full read exceeds the limit, the refusal lists registered chart
+  titles and units for single bindings when those fit. Only a fresh read
+  confirms that a particular chart is available. Use the registered order for a larger
+  directory. For each subsequent page pass the same `chart`, its
+  `nextOffset` as `offset` and the **latest** `snapshot` as `after`.
+  Omitting `after` starts an independent read. Keep `total` and `omitted`
+  distinct. A partial page cannot establish the overall maximum.
+  A change of grant, mark identity, order, value or selection invalidates
+  the continuation. Discard accumulated pages on any failure. Each read
+  replaces earlier IDs, so reread the target page with `after` before
+  pointing. For `reduce_limit_or_filter`, try a smaller page. For
+  `narrow_source`, the host needs a smaller authorized view. Report the
+  narrower scope and get a fresh picture before drawing conclusions.
 - **Lifetime.** A chart can extend below the viewport. A covered or
   offscreen target can return `not-seen`. After `refresh_context`, obtain
   a current turn and read again. Use `reset()` to retire a cue and snapshot

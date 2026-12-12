@@ -25,6 +25,8 @@ Open [the local dashboard](http://127.0.0.1:5254/education). Chat sends the ques
 4. Ask “How did men and women compare across these five years?” Review the proposed chart before approving it. Ask “What was the gap in the final year?” Save the answer. Ask to remove the comparison. Either decline to keep it or approve the change.
 5. Open **Story**. Try slides, the full-page reader and print. Focus a linked phrase to light its evidence. **Open live view** restores that finding’s dashboard. Findings stay in the current tab until reload. A host can preload reviewed snapshots through the build option `findings`. Keep response tokens, provider requests and temporary screen handles out of saved findings.
 
+With the map beside the bars, the guide points directly to the measured emirate and highlights the matching bar. It checks the name, count and selection in the same screen read. **Unlisted** and compact layouts use the bar alone. Opening the full directory suspends guide access and retires outstanding pointers. The chat endpoint still receives just the eight comparison bars as chart measurements.
+
 ## Evidence and boundaries
 
 - [School Explorer](https://www.mohesr.gov.ae/EN/OpenData/Pages/home.aspx) supplies six school-sector totals without an academic year. Students per teacher does not measure class size.

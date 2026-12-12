@@ -9,7 +9,7 @@ if (!core || !ui) throw Error('Pass the local core and UI npm archives, followed
 const cwd = mkdtempSync(join(tmpdir(), 'viz-renderer-'));
 const run = (command, args) => execFileSync(command, args, { cwd, stdio: ['ignore', 2, 2] });
 try {
-  for (const name of ['run.mjs', 'dashboard.js', 'highcharts.js', 'visx.jsx', 'native.jsx', 'page.html', 'contract.tsx']) {
+  for (const name of ['run.mjs', 'checks.mjs', 'measure.mjs', 'dashboard.js', 'highcharts.js', 'visx.jsx', 'native.jsx', 'page.html', 'contract.tsx']) {
     cpSync(new URL(name, import.meta.url), join(cwd, name));
   }
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
