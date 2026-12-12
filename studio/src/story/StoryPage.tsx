@@ -44,7 +44,7 @@ import type { StoryOptions, StoryBookmark } from 'vizfootprint-ui/story';
 import { bootStory, frontMatterLine, type PageLens, type StoryBoot, type StoryFront, type StoryPageOpen } from 'vizfootprint-ui/story/page';
 import { readStoryPayload } from 'vizfootprint-ui/story/payload';
 import { StoryStage } from './StoryStage.js';
-import type { InlineStoryOptions } from '../report/index.js';
+import type { InlineStoryOptions, ReportTemplate } from '../report/index.js';
 
 const Report = lazy(async () => ({ default: (await import('../report/index.js')).FindingReport }));
 
@@ -76,7 +76,7 @@ export interface StoryPageProps<Data = unknown> {
   /** Turn this page's payload into a live session. The host's, because its def is code. */
   readonly open: StoryPageOpen<Data>;
   /** Present saved findings with their own read-only figures instead of the scrolling stage. */
-  readonly inline?: InlineStoryOptions;
+  readonly inline?: InlineStoryOptions & { readonly template?: ReportTemplate };
   /** The story lens's charts, bound to the session. */
   readonly figure: (lens: StoryLens) => ReactNode;
   /** The explore lens — the host's cockpit over the same session. */
@@ -133,7 +133,7 @@ export function StoryPage<Data = unknown>({ open, figure, explore, story, inline
 }
 
 interface StoryPageDeskProps {
-  readonly inline: InlineStoryOptions | undefined;
+  readonly inline: StoryPageProps['inline'];
   readonly boot: StoryBoot & { readonly ok: true };
   readonly figure: (lens: StoryLens) => ReactNode;
   readonly explore: (lens: StoryLens) => ReactNode;

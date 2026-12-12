@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
-import { CitedLink } from 'vizfootprint-ui';
+import { CitedLink } from 'vizfootprint-ui/phrases';
 import { grantFor, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
 
 /** One saved finding. Focusing its words is strictly local, even while a story is being explored. */
@@ -38,7 +39,7 @@ export function InlineFinding(props: InlineFindingProps): JSX.Element {
   }, [request]);
   const value = answer?.request === request ? answer.value : 'Reading the saved evidence…';
   if (typeof value === 'string') return <p role="status">{request.current() ? value : 'The finding is unavailable for this reader.'}</p>;
-  return <Paragraph finding={value} current={request.current} options={props} />;
+  return <Paragraph key={props.layout} finding={value} current={request.current} options={props} />;
 }
 
 // Grid decisions follow the actual reading column, even in a narrow panel on a wide page.
@@ -52,10 +53,8 @@ function grid(columns: number) {
 function Paragraph({ finding, current, options }: { finding: Finding; current: () => boolean; options: InlineFindingProps }): JSX.Element {
   // A title and a caption can have identical refs, even identical spans.
   // Point at a phrase's position in this finding, never at ref equality.
-  const [pointer, point] = useState<number | null>(null);
-  const [focus, focusOn] = useState<number | null>(null);
+  const { active, enter, leave, dismiss } = useEmphasis();
   if (!current()) return <p role="status">The finding is unavailable for this reader.</p>;
-  const active = pointer ?? focus;
   const lit = active === null ? undefined : [...finding.title, ...finding.caption][active]!.evidence;
   function words(part: Finding['caption'][number], i: number) {
     if (!part.ref) return part.text;
@@ -64,17 +63,16 @@ function Paragraph({ finding, current, options }: { finding: Finding; current: (
       // survive as a commit, bookmark or saved-selection ID in the DOM.
       return <CitedLink key={i} link={{ kind: 'broken', ref: {}, className: 'vzf-phrase vzf-phrase-plain' }} sentence={part.gap}>{part.text}</CitedLink>;
     }
-    const leave = () => point((held) => held === i ? null : held);
+    const exit = () => leave('pointer', i);
     return (
       <button key={i} type="button" className="vzf-phrase vzf-story-phrase" data-vzf="inline-phrase"
         data-hovered={i === active ? 'all' : undefined} aria-description={`Highlights the cited marks in ${part.evidence.chart.label}`}
-        onPointerEnter={() => point(i)} onPointerLeave={leave} onPointerCancel={leave}
-        onFocus={() => focusOn(i)} onBlur={() => focusOn((held) => held === i ? null : held)}
+        onPointerEnter={() => enter('pointer', i)} onPointerLeave={exit} onPointerCancel={exit}
+        onFocus={() => enter('focus', i)} onBlur={() => leave('focus', i)}
         onClick={(e) => e.currentTarget.focus()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
-            point(null);
-            focusOn(null);
+            dismiss();
             e.currentTarget.blur();
           }
         }}>

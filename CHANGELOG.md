@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- [Load a linked report](studio/src/report/README.md) on demand from `vizfootprint-studio/report`. Each saved note can keep a figure in view while its paragraphs scroll, show up to three charts per row and repeat a view for separate citations. `StoryPage` also supports this layout through `inline`. Hover or focus a cited phrase to light its verified mark. The viewer's filters and history stay in place.
+- [Load a linked report](studio/src/report/README.md) on demand from `vizfootprint-studio/report`. Let readers switch between Scroll, Compare and Column with the optional `ReportTemplatePicker`. Each saved note can keep a figure in view while its paragraphs scroll, show up to three charts per row and repeat a view for separate citations. `StoryPage` also supports this layout through `inline`. Hover or focus a cited phrase to light its verified mark. The viewer's filters and history stay in place.
 - [Resolve a note citation](src/session/noteCitation/README.md) with `readNoteCitation` in `vizfootprint/session`. Enable `recordNoteCitations` before authoring to record point sources and original bookmark targets. Older readers can reject these opt-in fields. The reader checks the original chart or layer, keyed table and saved position under the current grant. Missing or ambiguous evidence leaves the phrase unlinked.
 
 ## 6.1.0 — 2026-12-11

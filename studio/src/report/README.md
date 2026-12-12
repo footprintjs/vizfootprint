@@ -50,7 +50,42 @@ The page loads this module only when it needs that layout.
    authorized storage. Reopen it with the same dashboard definition,
    session options and data revision. Give the reader the restored session
    and a fresh immutable grant for that reader. See the
-   [source checking rules](../../../src/session/noteCitation/README.md).
+   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/main/src/session/noteCitation/README.md).
+
+## Let the reader switch templates
+
+An app can fix a template, bring its own layout controls or put the native
+radio group inside its lazy report module. Choosing a template has no tool
+call, model request or new dashboard action. Keep the chart maps and reader
+grant stable when changing the layout.
+
+```tsx
+import { useState } from 'react';
+import { FindingReport, ReportTemplatePicker } from 'vizfootprint-studio/report';
+import type { FindingReportProps, ReportTemplate } from 'vizfootprint-studio/report';
+
+export function Reader(props: FindingReportProps) {
+  const [template, setTemplate] = useState<ReportTemplate>('scroll');
+  return <>
+    <ReportTemplatePicker value={template} onChange={setTemplate} />
+    <FindingReport {...props} template={template} />
+  </>;
+}
+```
+
+| Template | Reading experience |
+| --- | --- |
+| `scroll` | Keep charts beside longer passages. Use the paragraph's explicit layout for exceptions such as a short introduction or three charts in one row. |
+| `compare` | Put the words first, then the figures together in a responsive grid. Respect the requested column limit. |
+| `column` | Stack each figure in one centered reading column up to 42 rem wide. |
+| Omitted | Keep the author's layouts with automatic placement for notes without a layout. |
+
+The same `template` option works inside `StoryPage.inline`. It never changes
+the order of notes, which charts qualify, or whether a view repeats. Within
+a report, hovering a different chapter temporarily takes precedence over
+keyboard focus. Moving off the phrase restores the keyboard highlight.
+Escape clears both. The picker uses native radio buttons and arrow keys.
+Style its `[data-vzf="report-templates"]` fieldset to match the host.
 
 ## Choose the layout per paragraph
 

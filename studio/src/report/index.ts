@@ -5,3 +5,5 @@ export type { FindingReportProps, ReportParagraph } from './FindingReport.js';
 export type {
   ChartCitation, InlineChart, InlineFindingProps, InlineStoryOptions, ParagraphLayout,
 } from './inlineEvidence.js';
+export { ReportTemplatePicker } from './ReportTemplatePicker.js';
+export type { ReportTemplate, ReportTemplatePickerProps } from './ReportTemplatePicker.js';

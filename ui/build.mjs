@@ -72,6 +72,15 @@ await esbuild.build({
   plugins: [lazyScheduler],
 });
 
+// Only the prose helpers needed by a linked report.
+await esbuild.build({
+  ...base,
+  entryPoints: ['src/phrases/index.ts'],
+  format: 'esm',
+  outfile: 'dist/phrases.js',
+  external: [...REACT, ...LIBRARY],
+});
+
 // the link matrix as its own entry point — an app that never edits links never bundles it
 await esbuild.build({
   ...base,

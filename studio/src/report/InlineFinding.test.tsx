@@ -5,7 +5,8 @@ import { buildDashboard, layerAddress } from 'vizfootprint/def';
 import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
 import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
 import { StoryPage } from '../story/index.js';
-import { FindingReport, InlineFinding, type InlineChart } from './index.js';
+import { useState } from 'react';
+import { FindingReport, InlineFinding, ReportTemplatePicker, type ReportTemplate, type InlineChart } from './index.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const ledger = layerAddress('ledger', 'loans');
@@ -375,6 +376,60 @@ describe('inline StoryPage', () => {
 });
 
 describe('FindingReport', () => {
+  it('lets one report switch templates without reading the source again, changing the story or coupling pickers', async () => {
+    const { session, noteCommitId, access, charts } = await published();
+    const before = JSON.stringify([session.log.records, session.cursor(), session.head, session.bookmarks()]);
+    const grant = access.currentGrant();
+    const read = vi.spyOn(grant, 'allowsRows');
+    function Pane() {
+      const [template, change] = useState<ReportTemplate>('scroll');
+      return <>
+        <ReportTemplatePicker value={template} onChange={change} />
+        <FindingReport session={session} access={access} charts={charts} template={template}
+          paragraphs={[{ id: 'one', noteCommitId }, { id: 'two', noteCommitId, layout: 'beside' }]} />
+      </>;
+    }
+    const { container } = render(<><Pane /><ReportTemplatePicker value="scroll" onChange={vi.fn()} /></>);
+    await screen.findAllByRole('button', { name: 'June' });
+    const groups = screen.getAllByRole('group', { name: 'Story layout' });
+    const report = container.querySelector<HTMLElement>('[data-vzf=inline-story]')!;
+    const count = read.mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    const sections = () => screen.getAllByRole('article');
+    expect(sections().map(s => s.dataset.layout)).toEqual(['sticky', undefined]);
+    for (const mode of ['compare', 'column', 'scroll']) {
+      fireEvent.click(groups[0]!.querySelector('input[value=' + mode + ']')!);
+      expect(groups[1]!.querySelector('input:checked')!.getAttribute('value')).toBe('scroll');
+      expect(report.dataset.template).toBe(mode);
+      expect(sections().map(s => s.id)).toEqual(['one', 'two']);
+      expect(screen.getAllByRole('figure')).toHaveLength(4);
+      if (mode !== 'scroll') {
+        expect(sections().map(s => s.querySelector('header')!.style.gridColumn)).toEqual(['1 / -1', '1 / -1']);
+        expect(report.style.maxWidth).toBe(mode === 'column' ? '42rem' : '');
+        expect(sections()[0]!.style.gridTemplateColumns).toContain(mode === 'column' ? '/ 1)' : '/ 2)');
+      }
+    }
+    expect(sections().map(s => s.dataset.layout)).toEqual(['sticky', undefined]);
+    expect(read).toHaveBeenCalledTimes(count);
+    expect(JSON.stringify([session.log.records, session.cursor(), session.head, session.bookmarks()])).toBe(before);
+  });
+
+  it('temporarily replaces keyboard emphasis when the pointer enters a different chapter', async () => {
+    const { session, noteCommitId, access, charts } = await published();
+    const { unmount } = render(<FindingReport session={session} access={access} charts={charts}
+      paragraphs={[{ noteCommitId }, { noteCommitId }]} />);
+    await screen.findAllByRole('button', { name: 'June' });
+    const poetry = screen.getAllByRole('button', { name: 'Poetry' })[0]!;
+    const june = screen.getAllByRole('button', { name: 'June' })[1]!;
+    const lit = () => screen.getAllByRole('figure').map(el => el.lastElementChild!.textContent);
+    fireEvent.focus(poetry);
+    fireEvent.pointerEnter(june);
+    expect(lit()).toEqual(['', '', '', 'k1']);
+    fireEvent.pointerLeave(june);
+    expect(lit()).toEqual(['k1', '', '', '']);
+    unmount();
+  });
+
   it('repeats a view for separate phrases and isolates the same view in another paragraph', async () => {
     const { session, picked, second, noteCommitId, access, charts } = await published();
     await commit(session, { verb: 'select', viewId: ledger, field: 'month', value: null, cause });

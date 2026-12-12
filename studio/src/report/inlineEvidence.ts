@@ -4,7 +4,7 @@ import { foldStateAt, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { isNoteSubject, type ProseRecord } from 'vizfootprint/prose';
 import * as sessionApi from 'vizfootprint/session';
 import type { InteractionSession } from 'vizfootprint/session';
-import { noteByline, pieces, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint-ui';
+import { noteByline, pieces, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint-ui/phrases';
 
 export interface ChartCitation {
   /** The paragraph and the exact original slot and reference in its saved words. */
@@ -105,6 +105,8 @@ export async function readFinding(session: InteractionSession, { noteCommitId, a
     ? slotsByline(title.record.author, words.record.author)
     : noteByline(words.record.author);
 
+  // Validate an immutable figure inventory once, but authorize each reference independently.
+  const inventories = new Map<InlineChart, Set<string>>();
   async function read(slot: typeof title, name: ChartCitation['slot']): Promise<readonly Part[]> {
     if (!slot) return [];
     return Promise.all(pieces(slot.record.text!, slot.record.refs).map(async ({ text, ref, index }): Promise<Part> => {
@@ -115,7 +117,8 @@ export async function readFinding(session: InteractionSession, { noteCommitId, a
       const chart = charts.get(viewId);
       if (!chart || chart.table !== table) return { text, ref, gap: 'The cited chart is unavailable.' };
       if ((chart.version ?? null) !== version || chart.extent !== extent) return { text, ref, gap: 'The chart shows a different data snapshot.' };
-      const keys = new Set(chart.rowIds);
+      const keys = inventories.get(chart) ?? new Set(chart.rowIds);
+      inventories.set(chart, keys);
       if (keys.size !== chart.rowIds.length || !rowIds.length || rowIds.some((id) => !keys.has(id))) {
         return { text, ref, gap: 'The cited rows have no matching individual marks in this chart.' };
       }
