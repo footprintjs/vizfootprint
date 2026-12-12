@@ -79,6 +79,7 @@ await esbuild.build({
   format: 'esm',
   outfile: 'dist/phrases.js',
   external: [...REACT, ...LIBRARY],
+  plugins: [lazyScheduler],
 });
 
 // the link matrix as its own entry point — an app that never edits links never bundles it
