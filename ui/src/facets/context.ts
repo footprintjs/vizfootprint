@@ -51,7 +51,9 @@ export function facetContext(dashboard: DashboardContext, viewId: string) {
       store.detach(slot);
     },
     unavailable(reason: string) {
-      store.commit(slot, describe({ viewId, kind: 'scatter', channels: {}, unavailable: reason }, store.options));
+      // A notice can name the number of groups. It still belongs to the grid.
+      const parent = describe({ viewId, kind: 'scatter', channels: {}, unavailable: reason }, store.options);
+      store.commit(slot, { ...parent, facets: null });
     },
     mount(handshake: HostHandshake): Panel {
       const context = createDashboardContext({ includeValues });

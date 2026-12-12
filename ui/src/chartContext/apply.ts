@@ -1,11 +1,11 @@
-import { MAX_CONTEXT_CHARTS, type DashboardUpdate } from './store.js';
+import { isContextViewId, MAX_CONTEXT_CHARTS, type DashboardUpdate } from './store.js';
 import type { ChartDescription, DashboardSnapshot } from './types.js';
 
 const revision = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const stamp = (value: unknown) => value === undefined || typeof value === 'string' || Number.isFinite(value);
 const cursor = (value: unknown) => value === null || stamp(value);
 const chartSlot = (chart: ChartDescription) =>
-  typeof chart?.viewId === 'string' && typeof chart.kind === 'string';
+  isContextViewId(chart?.viewId) && typeof chart.kind === 'string';
 
 function complete(picture: DashboardSnapshot) {
   return stamp(picture.dataVersion) && cursor(picture.cursor) && picture.omittedCharts === 0 && Array.isArray(picture.charts) &&

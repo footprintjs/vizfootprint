@@ -2,6 +2,10 @@ import type { DashboardContextOptions, DashboardSnapshot, ChartDescription } fro
 
 export const MAX_CONTEXT_CHARTS = 32;
 
+export function isContextViewId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 160;
+}
+
 type Position = Pick<DashboardSnapshot, 'cursor' | 'dataVersion'>;
 type Listener = () => void;
 
@@ -60,7 +64,7 @@ function registry(options: DashboardContextOptions) {
       const current: ChartDescription[] = [];
       for (const chart of charts.values()) {
         if (current.length === MAX_CONTEXT_CHARTS) break;
-        current.push(chart);
+        if (isContextViewId(chart.viewId)) current.push(chart);
       }
       const next = { revision: snapshot.revision, charts: current, omittedCharts: charts.size - current.length, ...position };
       if (JSON.stringify(next) !== JSON.stringify(snapshot)) {

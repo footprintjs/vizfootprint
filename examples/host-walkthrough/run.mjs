@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Build only against the supplied packages, in a clean consumer directory.
-if (!process.argv[2]) throw Error('Pass the directory containing the three 6.3.0 archives');
-const archives = ['', '-ui', '-studio'].map(part => resolve(process.argv[2], 'vizfootprint' + part + '-6.3.0.tgz'));
+const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+if (!process.argv[2]) throw Error(`Pass the directory containing the three ${version} archives`);
+const archives = ['', '-ui', '-studio'].map(part => resolve(process.argv[2], `vizfootprint${part}-${version}.tgz`));
 const cwd = mkdtempSync(join(tmpdir(), 'viz-host-'));
 let browser;
 try {

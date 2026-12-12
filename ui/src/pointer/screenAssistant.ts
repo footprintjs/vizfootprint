@@ -44,7 +44,7 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
   const grids = new Set(options.facets);
   function admitted(chart: Summary['charts'][number]) {
     if (chart.kind === 'frame') return frames.has(chart.viewId);
-    if (chart.kind === 'scatter' && chart.facets) return grids.has(chart.viewId);
+    if (chart.kind === 'scatter' && chart.facets !== undefined) return grids.has(chart.viewId);
     return allowed.has(chart.viewId);
   }
   let closed = false;

@@ -4,7 +4,7 @@ Run one host in Chromium with two synthetic service desks. The conversation and 
 
 ## Run
 
-Use Node 22 or 24 and npm. Set `CHROME` to the full path of your Chrome executable, or use Chromium installed by Playwright 1.61.1. Put `vizfootprint-6.3.0.tgz`, `vizfootprint-ui-6.3.0.tgz` and `vizfootprint-studio-6.3.0.tgz` from the same release in one directory. From the source checkout run
+Use Node 22 or 24 and npm. Set `CHROME` to the full path of your Chrome executable, or use Chromium installed by Playwright 1.61.1. Put the core, UI and Studio archives in one directory. The runner reads the version from the [root manifest](../../package.json) and uses only those matching filenames. From the source checkout run
 
 ```sh
 node examples/host-walkthrough/run.mjs /path/to/archives
@@ -15,7 +15,7 @@ node examples/host-walkthrough/run.mjs /path/to/archives
 ## Follow the session
 
 1. Declining leaves zero steps. Renewing access before approval invalidates a second proposal. Approving a fresh comparison adds the chart at step 1.
-2. “Which desk had the longest wait?” reads both bars. Clicking North creates step 2. “Did I choose that desk?” checks the current selection against the retained answer. Each turn measures the mounted chart with `chart_context`.
+2. “Which desk had the longest wait?” reads both bars. Clicking North creates step 2. “Did I choose that desk?” checks the current selection against the retained answer. Each turn measures the mounted chart with `chart_context`. The picture revision advances on each step. The private scope stays stable for the same viewer, conversation, grant and data.
 3. **Save finding** links the word “North” to step 2. The note is step 3. Approving removal creates step 4.
 4. A new session opens the checkpoint with the chart absent. The citation refuses a read without a grant. With a new grant it resolves row `n`. Seeking back restores the chart at the selection, then the note.
 

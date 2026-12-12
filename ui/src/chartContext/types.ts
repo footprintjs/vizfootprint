@@ -64,7 +64,8 @@ export interface FacetDescription {
 }
 
 export interface ChartDescription extends Omit<ChartDescriptionInput, 'fieldLabels' | 'columns' | 'hover' | 'selection'> {
-  readonly facets?: FacetDescription;
+  /** A grid without a usable picture reports null. An ordinary chart omits this field. */
+  readonly facets?: FacetDescription | null;
   readonly selections: readonly ChartSelection[];
   readonly resolve?: 'union' | 'intersect';
   /** Row identifiers carried by the hover port. Neither count is a count of marks. */

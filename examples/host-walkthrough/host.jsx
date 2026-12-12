@@ -33,7 +33,8 @@ const charts = dashboardChartTools({
 const dashboard = createDashboardContext();
 const assistant = createVizDashboardAssistant(dashboard, {
   charts: [{ viewId: 'waits', field: 'desk', title: 'Wait by desk', unit: 'min' }],
-  revision: () => String(access),
+  revision,
+  scope: () => String(access), // The viewer and dataset are fixed in this example.
 });
 const dialogue = [];
 let pending, noteId;

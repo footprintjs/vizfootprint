@@ -114,7 +114,8 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
   const outline = include && input.outline ? capture(() => match(input.outline!)) : undefined;
   const details = readDetails(input, include, text, () => { partial = true; });
   return {
-    viewId: text(viewId), kind: input.kind, title: words(meta?.title ?? input.title),
+    // The registry omits an overlong address. Shortening it could identify another view.
+    viewId, kind: input.kind, title: words(meta?.title ?? input.title),
     channels: Object.fromEntries(channels), details, selections, resolve: input.selection?.resolve, outline,
     marks: input.unavailable ? undefined : input.marks, omitted: input.omitted, unavailable: !include && input.unavailable ? 'unavailable' : words(input.unavailable),
     actions: input.unavailable ? [] : input.actions && limited(input.actions).map(text),

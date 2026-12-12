@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { flushSync } from 'react-dom';
+import { createVizDashboardAssistant } from '../pointer/screenAssistant.js';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { buildDashboard, type ViewEncodingDecl } from 'vizfootprint/def';
@@ -204,4 +205,40 @@ it('bounds panel labels and counts, and reports unavailable or incomplete pictur
     expect(f.chart()?.unavailable).toContain('incomplete');
     expect(f.panels()).toBeUndefined();
   } finally { await f.close(); }
+});
+
+it('keeps the grid grant when a seventeenth group replaces the panels with a notice', async () => {
+  const f = await mount();
+  const control = { viewId: 'control', field: 'cohort', title: 'Control', unit: 'rows' };
+  const plain = createVizDashboardAssistant(f.ctx, {
+    charts: [control, { ...control, viewId: 'dots' }], revision: () => 'now',
+  });
+  const grid = createVizDashboardAssistant(f.ctx, {
+    charts: [control], facets: ['dots'], revision: () => 'now',
+  });
+  try {
+    await f.grid.update(f.state);
+    const first = grid.prepare();
+    expect(() => plain.prepare()).toThrow('unavailable');
+    const many = Array.from({ length: MAX_FACETS + 1 }, (_, i) => ({
+      id: String(i), cohort: 'group-' + i, dose: i, response: i,
+    }));
+    f.show({ ...f.all, rows: many, rowIds: many.map(row => row.id), count: many.length });
+    await f.grid.update(f.state);
+    expect(first.current()).toBe(false);
+    expect(f.chart()?.unavailable).toContain('17 facet groups');
+    expect(() => plain.prepare()).toThrow('unavailable');
+    await expect(plain.prepareWithMeasurements()).rejects.toThrow('unavailable');
+    expect(grid.prepare().packet).toMatchObject({ charts: [expect.anything(), {
+      viewId: 'dots', facets: null, unavailable: expect.stringContaining('17 facet groups'),
+    }] });
+    f.show(f.all);
+    await f.grid.update(f.state);
+    expect(grid.prepare().current()).toBe(true);
+    expect(() => plain.prepare()).toThrow('unavailable');
+  } finally {
+    grid.dispose();
+    plain.dispose();
+    await f.close();
+  }
 });

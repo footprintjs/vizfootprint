@@ -27,6 +27,7 @@ it('rejects lost, non-contiguous and ambiguous updates', () => {
     { ...update, charts: [] }, { ...update, dataVersion: 'v5' }, { ...update, omittedCharts: 4 },
     { ...update, cursor: {} }, { ...update, cursor: Infinity },
     { ...full, omittedCharts: 1 }, { ...full, charts: null }, { ...full, charts: Array(33).fill(line) },
+    { ...full, charts: [{ ...line, viewId: '' }] }, { ...full, charts: [{ ...line, viewId: 'x'.repeat(161) }] },
     { ...full, charts: [null] }, { ...full, charts: [{}] }, { ...full, charts: [{viewId: 'a'}] },
     { ...update, base: 2 }, { ...update, revision: 2 }, { ...update, changed: null },
     { ...update, revision: 3 }, { ...update, revision: 3, changed: [] },
