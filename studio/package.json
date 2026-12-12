@@ -26,6 +26,11 @@
       "import": "./dist/story.js",
       "default": "./dist/story.js"
     },
+    "./dashboard-charts": {
+      "types": "./types/dashboardCharts/index.d.ts",
+      "import": "./dist/dashboardCharts.js",
+      "default": "./dist/dashboardCharts.js"
+    },
     "./report": {
       "types": "./types/report/index.d.ts",
       "import": "./dist/report.js",

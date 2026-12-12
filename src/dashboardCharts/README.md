@@ -1,0 +1,94 @@
+# Let an agent suggest dashboard charts
+
+Load `vizfootprint/dashboard-charts` only for a host that offers chart suggestions.
+A host registers the fields, units, aggregation and data source for each allowed
+chart. The model chooses a goal and an optional recipe ID. Only the viewer can
+accept a change. Existing charts, saved findings and filters stay intact.
+
+| Request | Goal | Appearance |
+| --- | --- | --- |
+| Compare service times by desk and shift | `compare` | Bars with one zero-based scale, optionally split by group |
+| Show where waits are concentrated | `distribution` | Histogram with shared edges and optional groups |
+| See which measurements move together | `correlation` | Signed Pearson matrix with a sample size for each pair |
+
+## Connect a host
+
+```ts
+import { dashboardChartTools, type DashboardChartHost } from 'vizfootprint/dashboard-charts';
+
+function deskCharts(host: Pick<DashboardChartHost, 'current' | 'commit'>) {
+  const wait = { field: 'minutes', label: 'Wait', unit: 'min' };
+  return dashboardChartTools({
+    names: 'api-safe',
+    recipes: [
+      { id: 'by-desk', title: 'Mean wait by desk', goal: 'compare',
+        category: { field: 'desk' }, group: { field: 'shift' },
+        measure: wait, aggregate: 'mean' },
+      { id: 'spread', title: 'Wait times', goal: 'distribution',
+        measure: wait, bins: 8, group: { field: 'shift' } },
+      { id: 'pairs', title: 'Service measurements', goal: 'correlation',
+        fields: [wait, { field: 'queueLength' }, { field: 'staff' }] },
+    ],
+    current: host.current,
+    commit: host.commit,
+  });
+}
+```
+
+Give the model `port.instructions` and the current `port.tools` alongside your
+other tools. The default names are `viz.add_chart` and `viz.remove_chart`.
+The example uses `add_chart` and `remove_chart` for providers requiring simple
+names. Recompute the menu on every change. It describes eligible recipes and
+visible IDs without sending raw observations. The port never accepts raw rows,
+calculated expressions, arbitrary rendering code or consent from a tool input.
+
+```ts
+const held = port.prepare(name, args);
+if (held.status === 'refused') return held;
+// The model can see held.result. The host alone has the two callbacks.
+if (!await askViewer(held.result)) return held.decline();
+return await held.approve();
+```
+
+A goal alone selects a chart when only one recipe fits. When several match,
+provide a specific ID or ask the viewer. A removal requires the ID of a panel
+on this shelf. Only six panels can be visible at a time. The registrar accepts
+1–24 recipes. Selecting one leaves the original dashboard untouched.
+
+## Authorization and history
+
+- Create one port per authorized catalog. Only put model-visible fields and
+  titles here. Make the old port's `current()` return `undefined` immediately
+  when the viewer, grants or catalog changes.
+- Return a non-reusable `revision`, the ordered `visible` panel IDs and
+  `rowsFor(id)` from `current()`. Include a generation for every selection,
+  path, seek, layout or data change, even when the cursor moves away and back.
+  Prepare each complete, authorized slice before offering tools. Return
+  `undefined` for a stale, truncated, partial or withheld slice.
+- In `commit` compare the revision, current grants and prior visible IDs at
+  the write itself. Return true only when the write succeeded. A thrown write
+  reports an unknown outcome. Refresh before considering another request.
+  Approval and decline consume the proposal before any asynchronous work.
+- Use an ordinary non-filtering layout action with the approved panel order
+  to enable undo, branch changes and replay. [Session example](session.test.ts)
+  shows the native selection, checked query, approval and serialized replay.
+  Only interpret known IDs from your own trusted layout records. A layout
+  string never grants access. Recheck every data read on reopen.
+- Render `port.panels()` with the optional [Studio chart](../../studio/src/dashboardCharts/README.md).
+  Discard old readings on every revision. A panel with `data: null` needs a
+  visible unavailable state. Removal remains available for that panel.
+
+## Calculation rules
+
+Use complete slices of 1–100,000 rows. Missing measurements and numeric strings
+are excluded and counted. Comparisons use nonnegative values with one observed
+value per category/group or a declared sum or unweighted mean. The limit is
+24 categories and eight groups. Histograms accept 1–32 equal-width bins. All
+groups use identical edges. Only the last interval includes its upper bound.
+
+The matrix uses 2–8 numeric fields and at least three finite same-row pairs
+per cell. It reports missing pairs, constant fields and unsupported ranges.
+A coefficient is descriptive. It cannot show cause, confirm an anomaly or
+establish statistical significance. A host that wants to test a hypothesis
+should use its declared analysis and evidence policy. The chart tools change
+display state and make no inferential claim.

@@ -16,6 +16,10 @@
       "types": "./dist/agent/index.d.ts",
       "default": "./dist/agent/index.js"
     },
+    "./dashboard-charts": {
+      "types": "./dist/dashboardCharts/index.d.ts",
+      "default": "./dist/dashboardCharts/index.js"
+    },
     "./browser": {
       "types": "./dist/browser/index.d.ts",
       "default": "./dist/browser/index.js"
