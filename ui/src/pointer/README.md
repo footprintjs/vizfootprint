@@ -69,6 +69,10 @@ browser, viewer and conversation binding on the host. For a read, send
 `display: 'shown'` means the pointer showed the mark. The ring is temporary.
 Neither call selects, filters, scrolls or adds a history entry.
 
+To lead the eye to a bar, [enable a moving pointer](GLIDE.md) with
+`glide: true`. Pass `signal` to stop a cue when a turn is cancelled.
+The default and reduced-motion presentations show the ring immediately.
+
 Optionally append `systemInstructions` to the model's system message when
 registering both tools. This fixed text works without a browser. It contains
 no chart or conversation data and changes no tool permissions. The host

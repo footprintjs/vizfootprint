@@ -48,8 +48,8 @@ import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
-import { hoverWords, markHover, useHoverVoice } from './hover/index.js';
-import { BarButton, BarHit } from './barMarks.js';
+import { hoverWords, useHoverVoice } from './hover/index.js';
+import { BarButton, BarHit, barHover } from './barMarks.js';
 import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
@@ -447,7 +447,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const { share, label: shareLabel } = hl.parts[i]!;
           const colour = colorOf ? colorOf(category) : markInk;
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
-          const hovered = markHover(props.hover, d?.rowIds, d?.count);
+          const hovered = barHover(props.hover, d);
           const said = hoverWords(hovered);
           const tip = `click to select ${category}${shareTip(share)}${said === undefined ? '' : ` · ${said}`}`;
           return (

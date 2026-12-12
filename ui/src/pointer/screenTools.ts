@@ -12,6 +12,10 @@ export interface ScreenToolsOptions {
   readonly charts: readonly { readonly viewId: string; readonly field: string; readonly title: string; readonly unit: string }[];
   /** Current viewer, data and history revision. Return null while sharing is unavailable. Never sent to the model. */
   readonly revision: () => string | null;
+  /** Glide to the bar before highlighting it. Defaults to an immediate ring. Respects reduced motion. */
+  readonly glide?: boolean;
+  /** Host cancellation for a point, sampled once per request. */
+  readonly signal?: () => AbortSignal | undefined;
 }
 
 export interface VizScreenTools extends VizToolsPort {
@@ -103,16 +107,26 @@ interface Snapshot {
   readonly revision: string;
   readonly json: string;
   readonly elements: SVGSVGElement[];
+  /** Present only while the guided point owns this snapshot. */
+  inFlight?: () => boolean;
+}
+
+type Picture = ReturnType<typeof project>;
+function matches(saved: Snapshot, picture: Picture): picture is Extract<Picture, { ok: true }> {
+  return picture.ok && picture.json === saved.json && picture.elements.every((el, i) => el === saved.elements[i]);
 }
 
 /** One port per viewer. The pointer is lazy and has no session, history or model dependency. */
-export function createVizScreenTools({ charts, revision }: ScreenToolsOptions): VizScreenTools {
+export function createVizScreenTools({ charts, revision, glide = false, signal }: ScreenToolsOptions): VizScreenTools {
   let held: Snapshot | undefined;
   let closed = false;
   let busy = false;
   const cue = screenCue();
   let generation = 0;
   function changed() {
+    // VizBar publishes every committed render. Keep an in-flight glide only
+    // if the same picture can supply a fresh locator for its original SVG.
+    if (held?.inFlight?.()) return;
     generation++;
     cue.clear();
   }
@@ -152,26 +166,57 @@ export function createVizScreenTools({ charts, revision }: ScreenToolsOptions): 
     return result.answer;
   }
 
-  function point(snapshot: string, mark: string): VizToolResult {
+  async function point(snapshot: string, mark: string): Promise<VizToolResult> {
     const version = generation;
     const saved = held;
     if (!saved || saved.token !== snapshot) return fail('refresh_context');
-    if (revision() !== saved.revision) return stale();
-    const now = project(bindings, snapshot);
-    if (!now.ok || now.json !== saved.json || now.elements.some((el, i) => el !== saved.elements[i])) return stale();
-    const bar = now.targets.get(mark);
-    if (!bar) return fail('unknown_mark');
-    const current = () => revision() === saved.revision && version === generation;
-    if (!current()) return stale();
-    const display = cue.show(bar.frame, bar.label, bar.measure, bar.unit, current);
-    if (!current()) return stale();
-    if (display !== 'shown') return fail(display);
-    return { ok: true, mark, display, action: 'point_only' };
-  }
-
-  function stale() {
-    reset();
-    return fail('refresh_context');
+    // A new read may replace this picture during a glide. Only its own call can retire it.
+    const stale = (reason = 'refresh_context') => {
+      if (held === saved) reset();
+      return fail(reason);
+    };
+    try {
+      const stop = signal?.();
+      if (stop?.aborted) return fail('stopped');
+      if (revision() !== saved.revision) return stale();
+      const now = project(bindings, snapshot);
+      if (!matches(saved, now)) return stale();
+      const bar = now.targets.get(mark);
+      if (!bar) return fail('unknown_mark');
+      const current = () => revision() === saved.revision && version === generation;
+      if (!current()) return stale();
+      let frame = bar.frame;
+      let valid = true;
+      // A sibling's input can change without a React render. Check the
+      // complete bounded picture at the hit test and at the landing. A
+      // refused check cannot be revived by a later matching projection.
+      const fresh = () => {
+        if (!glide) return current();
+        if (!valid) return false;
+        valid = false;
+        try {
+          if (!current()) return false;
+          const next = project(bindings, snapshot);
+          if (!matches(saved, next) || !current()) return false;
+          frame = next.targets.get(mark)!.frame;
+          valid = true;
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (glide) saved.inFlight = fresh;
+      const cueResult = cue.show(() => frame, bar.label, bar.measure, bar.unit, fresh, glide, stop);
+      const display = typeof cueResult === 'string' ? cueResult : await cueResult;
+      if (held !== saved || !fresh()) return stale();
+      if (display !== 'shown') return fail(display);
+      if (!cue.visible()) return fail('stopped');
+      return { ok: true, mark, display, action: 'point_only' };
+    } catch {
+      return stale('unavailable');
+    } finally {
+      saved.inFlight = undefined;
+    }
   }
 
   return {
@@ -183,7 +228,7 @@ export function createVizScreenTools({ charts, revision }: ScreenToolsOptions): 
     },
     async call(name, args = {}) {
       if (closed) return fail('closed');
-      if (busy) return fail('busy');
+      if (busy || (name === 'point_at_mark' && held?.inFlight)) return fail('busy');
       busy = true;
       try {
         cue.clear();

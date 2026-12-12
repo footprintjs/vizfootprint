@@ -15,6 +15,13 @@ export interface BarDatum extends HoverRows {
   readonly category: string;
   readonly count: number;
   /**
+   * How many rows this bar represents when its height measures something
+   * else. For a latency of 7312 µs from one row, pass `count: 7312` and
+   * `rowCount: 1`. Hover uses this nonnegative safe integer, or `count`
+   * when omitted or invalid. It always counts at least the listed rows.
+   */
+  readonly rowCount?: number;
+  /**
    * THE CATEGORY CELL AS THE ROW HOLDS IT, when the label is not it — `true`
    * under the slot `"true"`, `63` under the slot `"63"`. A band's labels are
    * `String(cell)` all the way down and a clause carries the COLUMN's own

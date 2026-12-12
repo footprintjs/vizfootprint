@@ -8,7 +8,7 @@
  * Covered, absent or zero bar   | A read alone proves no cue    | No success without a visible mark
  * More than 24 bars or 4 KiB    | Host manages the prompt       | Refuse the whole read
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { VizBar } from '../charts/VizBar.js';
 import { createVizScreenTools } from './index.js';
@@ -44,6 +44,160 @@ async function ask(port: Tools, index = 0) {
   return { snapshot, mark: marks[index]!.mark };
 }
 const ring = () => document.querySelector<HTMLElement>('.vzf-pointer-highlight:not([hidden])');
+
+describe('an opt-in guided point', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const guided = (revision = open, signal?: () => AbortSignal | undefined) =>
+    createVizScreenTools({ charts: [chart], revision, glide: true, signal });
+  const stage = () => document.querySelector<HTMLElement>('.vzf-pointer');
+  const advance = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
+
+  it('moves the native arrow before one ring across an identical repaint, without scrolling, pressing or selecting', async () => {
+    const { port, emit, props, svg, rerender } = mount(guided());
+    const scroll = svg.scrollIntoView = vi.fn();
+    const args = await ask(port);
+    const result = port.call('point_at_mark', args);
+    await advance(200);
+    expect(stage()!.dataset.pointer).toBe('moving');
+    const at = stage()!.dataset.at;
+    expect(at).toBeTruthy();
+    expect(ring()).toBeNull();
+    expect(await port.call('point_at_mark', args)).toEqual({ ok: false, reason: 'busy' });
+    rerender(<VizBar {...props} data={data.map(d => ({ ...d }))} />);
+    await advance(300);
+    expect(stage()!.dataset.at).not.toBe(at);
+    expect(ring()).toBeNull();
+    await advance();
+    expect(await result).toEqual({ ok: true, mark: args.mark, display: 'shown', action: 'point_only' });
+    expect(ring()).toBeTruthy();
+    expect(stage()!.dataset.presses).toBeUndefined();
+    expect(emit).not.toHaveBeenCalled();
+    expect(scroll).not.toHaveBeenCalled();
+    rerender(<VizBar {...props} />);
+    expect(stage()).toBeNull();
+  });
+
+  it('keeps the immediate ring for reduced motion and removes it when the host ends the request', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+    const controller = new AbortController();
+    const { port } = mount(guided(open, () => controller.signal));
+    const result = port.call('point_at_mark', await ask(port));
+    expect(ring()).toBeTruthy();
+    expect(await result).toMatchObject({ ok: true, display: 'shown' });
+    controller.abort();
+    expect(stage()).toBeNull();
+  });
+
+  it.each(['scroll', 'resize', 'abort', 'dispose', 'remount', 'repaint', 'revision', 'cover', 'move'])('interrupts a flight on %s', async cause => {
+    let grant = 'first';
+    const controller = new AbortController();
+    const { port, svg, props, rerender, unmount } = mount(guided(() => grant, () => controller.signal));
+    const result = port.call('point_at_mark', await ask(port));
+    await advance(220);
+    expect(stage()!.dataset.pointer).toBe('moving');
+    switch (cause) {
+      case 'scroll': svg.dispatchEvent(new Event('scroll')); break;
+      case 'resize': window.dispatchEvent(new Event('resize')); break;
+      case 'abort': controller.abort(); break;
+      case 'dispose': port.dispose(); break;
+      case 'remount': unmount(); mount(port); break;
+      case 'repaint': rerender(<VizBar {...props} selected="East" />); break;
+      case 'revision': grant = 'second'; break;
+      case 'cover': document.elementFromPoint = () => document.body; break;
+      case 'move': svg.getBoundingClientRect = () => ({ left: 70, top: 0, width: 360, height: 340 }) as DOMRect; break;
+    }
+    if (!['revision', 'cover', 'move'].includes(cause)) expect(stage()).toBeNull();
+    await advance();
+    const reason = ['scroll', 'resize', 'abort'].includes(cause) ? 'stopped' : ['cover', 'move'].includes(cause) ? 'moved' : 'refresh_context';
+    expect(await result).toEqual({ ok: false, reason });
+    expect(stage()).toBeNull();
+  });
+
+  it('refuses a sibling whose input changed silently, even at the final hit test', async () => {
+    const { port, svg } = mount(createVizScreenTools({ charts: [chart, other], revision: open, glide: true }));
+    const sibling = { category: 'South', count: 6 };
+    const second = render(<VizBar viewId="w" screen={port.bar('w')} data={[sibling]} />);
+    second.container.querySelector('svg')!.getBoundingClientRect = svg.getBoundingClientRect;
+    const result = port.call('point_at_mark', await ask(port));
+    await advance(300);
+    document.elementFromPoint = () => { sibling.count++; return svg; };
+    await advance();
+    expect(await result).toEqual({ ok: false, reason: 'refresh_context' });
+    expect(stage()).toBeNull();
+  });
+
+  it('lets a fresh read and point take over before the old promise settles', async () => {
+    const { port } = mount(guided());
+    const old = port.call('point_at_mark', await ask(port));
+    await advance(200);
+    const next = await ask(port);
+    const fresh = port.call('point_at_mark', next);
+    expect(await old).toEqual({ ok: false, reason: 'refresh_context' });
+    await advance();
+    expect(await fresh).toMatchObject({ ok: true, mark: next.mark, display: 'shown' });
+    expect(ring()).toBeTruthy();
+  });
+
+  it('does not start after abort, including a stop raised while measuring', async () => {
+    const controller = new AbortController();
+    const { port, svg } = mount(guided(open, () => controller.signal));
+    const args = await ask(port);
+    const bounds = svg.getBoundingClientRect;
+    svg.getBoundingClientRect = () => { controller.abort(); return bounds(); };
+    for (let i = 0; i < 2; i++) {
+      expect(await port.call('point_at_mark', args)).toEqual({ ok: false, reason: 'stopped' });
+      expect(stage()).toBeNull();
+    }
+  });
+
+  it('retires a glide if permission cannot be rechecked', async () => {
+    let allowed = true;
+    const { port } = mount(guided(() => {
+      if (!allowed) throw new Error('private');
+      return 'yes';
+    }));
+    const result = port.call('point_at_mark', await ask(port));
+    allowed = false;
+    await advance();
+    expect(await result).toEqual({ ok: false, reason: 'refresh_context' });
+    expect(stage()).toBeNull();
+  });
+
+  it('cannot report a match if the grant briefly expired at the actual landing', async () => {
+    let expired = false;
+    const { port } = mount(guided(() => {
+      if (!expired && ring()) {
+        expired = true;
+        return 'another viewer';
+      }
+      return 'initial viewer';
+    }));
+    const result = port.call('point_at_mark', await ask(port));
+    await advance();
+    expect(expired).toBe(true);
+    expect(await result).toEqual({ ok: false, reason: 'refresh_context' });
+    expect(stage()).toBeNull();
+  });
+
+  it('withholds success if the final grant read itself cleared the ring', async () => {
+    const { port } = mount(tools(() => {
+      if (ring()) window.dispatchEvent(new Event('resize'));
+      return 'same viewer';
+    }));
+    expect(await port.call('point_at_mark', await ask(port))).toEqual({ ok: false, reason: 'stopped' });
+    expect(stage()).toBeNull();
+  });
+
+  it('contains an error in the host cancellation hook and releases the port', async () => {
+    const { port } = mount(guided(open, () => { throw new Error('private'); }));
+    expect(await port.call('point_at_mark', await ask(port))).toEqual({ ok: false, reason: 'unavailable' });
+    expect((await read(port)).ok).toBe(true);
+  });
+});
 
 describe('a host shares only the aggregates its charts draw', () => {
   it('describes two portable calls and leaves selection, labels and rows with their owners', async () => {

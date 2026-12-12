@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Direct bar charts can supply a supporting `rowCount` for hover. This lets an accessible label describe one underlying row even if the bar's height is a measurement in the thousands.
+- Screen tools can [move an arrow to a shared bar](ui/src/pointer/GLIDE.md) before highlighting it. Enable `glide` and supply an optional cancellation signal. The pointer checks the mark on arrival and keeps the immediate ring for reduced motion.
 - One optional [dashboard context](ui/src/chartContext/README.md) now describes the nine built-in charts and layered frames as they render. It includes resolved axes, interactions, partial results and an optional cursor. Hosts can subscribe locally and request just the changed chart descriptions on a follow-up turn.
 - A host can opt individual `VizBar` charts into [two screen tools](ui/src/pointer/README.md#let-a-teammate-read-a-bar-chart-and-point-at-it) with `createVizScreenTools` from `vizfootprint-ui/pointer`. `chart_context` reads up to 24 ungrouped bars. `point_at_mark` briefly highlights one of them without changing the selection or history. It refuses a stale or covered target. Existing tool menus stay the same.
 - The same entry offers optional `vizScreenInstructions` for model guidance and `createVizScreenContext` for smaller follow-up reads. Hosts can send changes when the complete prior chart context is still in the model input. Each read issues fresh pointing IDs.
