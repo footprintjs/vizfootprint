@@ -47,3 +47,17 @@ conditions and off-path references return a refusal. A success contains
 one row ID. It identifies the selected row, leaving numeric claims and the
 presence of a matching visible mark for their respective readers to verify.
 The call leaves the log, cursor and current filters in place.
+
+## Keep an open reader current
+
+Bookmarks are shared across sessions of a dashboard. The session head can
+stay the same when another session forgets a bookmark and its ID is later
+restored. `observeNoteBookmarks(session, changed)` calls `changed(id)` for
+added, forgotten and restored targets after the edit. It returns a function
+to unsubscribe for a native session, or `undefined` for an unknown session.
+Renaming a bookmark or editing its description keeps the target intact.
+
+Subscribe before the first read. For a cited ID, retire pending results,
+clear the old highlight and read the original citation again under the
+current grant. Unsubscribe on close. Studio’s linked report does this for
+each mounted finding.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 type Target = { section: string; index: number };
 type Channel = 'pointer' | 'focus';
@@ -41,12 +41,25 @@ export function useEmphasis() {
   const section = useId();
   const snapshot = () => store.active(section);
   const active = useSyncExternalStore(store.subscribe, snapshot, snapshot);
+  const activeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const owner = activeButton.current?.ownerDocument;
+    if (!owner) return;
+    // Hover leaves focus on the page. A focused control elsewhere owns its
+    // own Escape, including in another report or a host dialog.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && owner.activeElement === owner.body &&
+          (event.target === owner.body || event.target === owner)) store.dismiss();
+    };
+    owner.addEventListener('keydown', escape);
+    return () => owner.removeEventListener('keydown', escape);
+  }, [active, store]);
   useEffect(() => () => {
     store.clear('focus', section);
     store.clear('pointer', section);
   }, [section, store]);
   return {
-    active,
+    active, activeButton,
     dismiss: store.dismiss,
     enter: (channel: Channel, index: number) => store.set(channel, { section, index }),
     leave: (channel: Channel, index: number) => store.clear(channel, section, index),

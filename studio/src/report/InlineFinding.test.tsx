@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteFromMarkers } from 'vizfootprint/agent';
 import { buildDashboard, layerAddress } from 'vizfootprint/def';
 import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
 import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
@@ -220,6 +221,134 @@ describe('finding evidence stays with its own record', () => {
     expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
     expect(await screen.findByText(/unavailable/)).toBeTruthy();
     expect(props.session.cursor()).toBe(props.picked);
+  });
+
+  it.each(['pending', 'mounted'] as const)('withdraws a %s bookmark after retargeting at the same head', async phase => {
+    const props = await published();
+    const { session, second, noteCommitId, access } = props;
+    const held = session.bookmarks()[0]!;
+    const draws = vi.fn(chart('books').render);
+    props.charts.set('shelves', { ...chart('books'), render: draws });
+    const reading = vi.spyOn(access.currentGrant(), 'allowsRows');
+    render(<InlineFinding {...props} />);
+    expect(reading).toHaveBeenCalledWith('shelves', 'books', 'id');
+    if (phase === 'mounted') {
+      const poetry = await screen.findByRole('button', { name: 'Poetry' });
+      fireEvent.pointerEnter(poetry);
+      expect(screen.getByTestId('books').textContent).toBe('k1');
+      act(() => {
+        expect(session.renameBookmark(held.name, 'Shelves').ok).toBe(true);
+        expect(session.bookmark('Other', second).ok).toBe(true);
+      });
+      expect(screen.getByRole('button', { name: 'Poetry' })).toBe(poetry);
+      expect(screen.getByTestId('books').textContent).toBe('k1');
+    }
+    const oldButton = screen.queryByRole('button', { name: 'Poetry' });
+    draws.mockClear();
+    act(() => {
+      session.seek(second);
+      expect(session.forgetBookmark(phase === 'mounted' ? 'Shelves' : held.name).ok).toBe(true);
+      expect(session.restoreBookmarks([{ ...held, name: 'Moved', commitId: second }]).restored).toEqual(['Moved']);
+      session.seek(noteCommitId);
+      // A focus update can commit before the lower-priority refresh.
+      if (oldButton) fireEvent.click(oldButton);
+    });
+    expect(session.head).toBe(noteCommitId);
+    expect(screen.queryByTestId('books')).toBeNull();
+    expect(await readNoteCitation(session, noteCommitId, 1, access)).toMatchObject({ reason: 'unverified-source' });
+    await screen.findByText(/bookmark position could not be verified/);
+    expectNoTargets();
+    expect(draws).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'June' }));
+    expect(screen.getByTestId('loans').textContent).toBe('k1');
+    expect(session.cursor()).toBe(noteCommitId);
+    act(() => {
+      session.seek(second);
+      session.forgetBookmark('Moved');
+      session.seek(noteCommitId);
+    });
+    await screen.findByText(/absent from the history/);
+    act(() => { session.restoreBookmarks([held]); });
+    expect(await screen.findByRole('button', { name: 'Poetry' })).toBeTruthy();
+    expect(screen.getByTestId('books').textContent).toBe('');
+  });
+
+  it('keeps both sources on one phrase and never substitutes a denied reference', async () => {
+    const { session, picked, second, charts, access } = await published();
+    const { text, refs } = noteFromMarkers('Both reached 83 [1][2].', { 1: picked, 2: second });
+    expect(refs.map(ref => ref.span)).toEqual([[0, 16], [0, 16]]);
+    const noteCommitId = await commit(session, {
+      verb: 'describe', viewId: 'note:both', slot: 'caption', cause,
+      record: { text, refs, author: { kind: 'human' } },
+    });
+    const before = [session.cursor(), session.commits('anywhere'), (await session.overview()).activeSelections];
+    const props = { session, noteCommitId, access, charts };
+    const { rerender } = render(<InlineFinding {...props} repeat="citation" />);
+    const one = await screen.findByRole('button', { name: 'Source [1] for “Both reached 83.”' });
+    const two = screen.getByRole('button', { name: 'Source [2] for “Both reached 83.”' });
+    expect(one.closest('p')!.textContent).toBe('Both reached 83.[1][2]');
+    const marks = () => screen.getAllByRole('figure').map(f => f.lastElementChild!.textContent);
+    fireEvent.pointerEnter(one);
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.pointerLeave(one);
+    fireEvent.click(two);
+    expect(marks()).toEqual(['', 'k1']);
+    const grant = { ...access.currentGrant(), allows: (view: string) => view === ledger };
+    rerender(<InlineFinding {...props} access={{ as: 'user', currentGrant: () => grant }} />);
+    await screen.findByText(/grant does not allow/);
+    expectNoTargets();
+    expect(screen.queryByRole('button', { name: one.getAttribute('aria-label')! })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: two.getAttribute('aria-label')! }));
+    expect(marks()).toEqual(['k1']);
+    expect([session.cursor(), session.commits('anywhere'), (await session.overview()).activeSelections]).toEqual(before);
+  });
+
+  it('keeps original indices through nested and chained overlaps, including an adjacent independent phrase', async () => {
+    const { session, picked, second, charts, access } = await published();
+    const noteCommitId = await commit(session, {
+      verb: 'describe', viewId: 'note:joined', slot: 'title', cause,
+      record: { text: 'In Poetry and June, both reached 83.', author: { kind: 'human' },
+        refs: [{ commit: second, span: [10, 18] }, { commit: picked, span: [3, 13] },
+          { commit: picked, span: [3, 9] }, { commit: second, span: [18, 36] }] },
+    });
+    charts.set('shelves', { ...chart('books'), render: ({ citation }) => <span>{citation.refIndex}</span> });
+    charts.set(ledger, { ...chart('loans'), render: ({ citation }) => <span>{citation.refIndex}</span> });
+    render(<InlineFinding session={session} noteCommitId={noteCommitId} access={access} charts={charts} repeat="citation" />);
+    const heading = await screen.findByRole('heading');
+    expect(heading.textContent).toBe('In Poetry and June[1][2][3], both reached 83.');
+    expect(screen.getByRole('button', { name: 'Source [2] for “Poetry”' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Source [3] for “and June”' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: ', both reached 83.' })).toBeTruthy();
+    expect(screen.getAllByRole('figure').map(f => f.lastElementChild!.textContent)).toEqual(['1', '2', '0', '3']);
+  });
+
+  it('dismisses pointer-only emphasis on Escape and leaves other controls and reports in charge of their own keys', async () => {
+    const props = await published();
+    const { unmount } = render(<><button>Outside</button><InlineFinding {...props} /><InlineFinding {...props} /></>);
+    const [one, two] = await screen.findAllByRole('button', { name: 'Poetry' });
+    const marks = () => screen.getAllByTestId('books').map(el => el.textContent);
+    fireEvent.pointerEnter(one!);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    document.body.addEventListener('keydown', event => event.preventDefault(), { once: true });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(marks()).toEqual(['', '']);
+    const outside = screen.getByRole('button', { name: 'Outside' });
+    outside.focus();
+    fireEvent.pointerLeave(one!);
+    fireEvent.pointerEnter(one!);
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(document.activeElement).toBe(outside);
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.click(two!);
+    fireEvent.keyDown(two!, { key: 'Escape' });
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(marks()).toEqual(['', '']);
+    unmount();
   });
 
   it('distinguishes two identical references in the title and body', async () => {

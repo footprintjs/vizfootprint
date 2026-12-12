@@ -5,6 +5,8 @@ import { clauseMatcher } from '../../data/predicate.js';
 import { rowIdText } from '../../data/rowId.js';
 import { cellOf } from '../../data/rowRecord.js';
 import { isRejection, type DataProviderRejection, type EvaluateOptions, type EvaluateResult } from '../../data/types.js';
+import { onBookmarkChange } from '../../def/bookmarkChanges.js';
+import type { BookmarkStore } from '../../def/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { isNoteSubject, type ProseRecord } from '../../prose/index.js';
 import { rowsAt, type DataReason, type TableData } from '../positionRows.js';
@@ -46,6 +48,7 @@ export type NoteCitationResult =
 interface Source {
   path(): readonly CommitRecord[];
   cursor(): string | null;
+  bookmarkStore: BookmarkStore;
   bookmarks: InteractionSession['bookmarks'];
   place(address: string): SavedRowsPlace | undefined;
   key(table: string): string | undefined;
@@ -57,6 +60,12 @@ interface Source {
 const sources = new WeakMap<InteractionSession, Source>();
 export function registerCitationSource(session: InteractionSession, source: Source): void {
   sources.set(session, source);
+}
+
+/** Watch for added or removed bookmark targets across this dashboard. Returns an unsubscribe function for native sessions. */
+export function observeNoteBookmarks(session: InteractionSession, changed: (id: string) => void): (() => void) | undefined {
+  const source = sources.get(session);
+  return source && onBookmarkChange(source.bookmarkStore, changed);
 }
 
 // The definition revision does not include a session's override of the default table.

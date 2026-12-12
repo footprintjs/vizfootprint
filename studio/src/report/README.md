@@ -52,6 +52,13 @@ The page loads this module only when it needs that layout.
    and a fresh immutable grant for that reader. See the
    [source checking rules](https://github.com/footprintjs/vizfootprint/blob/main/src/session/noteCitation/README.md).
 
+Two sources can cite exactly the same words, as when a note comes from
+`noteFromMarkers('Both reached 83 [1][2].', steps)`. If spans coincide,
+overlap or nest, the reader prints those words once. Each source gets a
+numbered control in reading order. Its accessible name includes the exact
+words it cites. The numbers are local to that title or caption. A refused
+source shows its own explanation and leaves other verified controls usable.
+
 ## Let the reader switch templates
 
 An app can fix a template, bring its own layout controls or put the native
@@ -84,7 +91,9 @@ The same `template` option works inside `StoryPage.inline`. It never changes
 the order of notes, which charts qualify, or whether a view repeats. Within
 a report, hovering a different chapter temporarily takes precedence over
 keyboard focus. Moving off the phrase restores the keyboard highlight.
-Escape clears both. The picker uses native radio buttons and arrow keys.
+Escape clears both. When a pointer alone highlights a phrase, Escape on
+the page clears it without moving focus. A focused control outside the
+report keeps its own Escape behavior. The picker uses native radio buttons and arrow keys.
 Style its `[data-vzf="report-templates"]` fieldset to match the host.
 
 ## Choose the layout per paragraph
@@ -169,5 +178,8 @@ current grant. An old unstamped point, changed default table, retargeted
 bookmark, missing key, stale version, multiple active filters or ambiguous
 row leaves that link inactive with an explanation. A chart with no verified
 references stays out of the report. The complete table must fit 10,000 rows.
-A verified reference locates a mark. The author still needs to verify the
+When a cited bookmark is forgotten or restored, the reader retires the
+old result and checks the finding again, including any outstanding reads.
+Renaming a bookmark or editing an unrelated one leaves the highlight in
+place. A verified reference locates a mark. The author still needs to verify the
 words and numbers.

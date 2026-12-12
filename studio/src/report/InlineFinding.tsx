@@ -1,27 +1,31 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
 import { CitedLink } from 'vizfootprint-ui/phrases';
-import { grantFor, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
+import { grantFor, observeNoteBookmarks, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
 
 /** One saved finding. Focusing its words is strictly local, even while a story is being explored. */
 export function InlineFinding(props: InlineFindingProps): JSX.Element {
   const { session, noteCommitId, charts, access, signal, repeat } = props;
   const grant = grantFor(props);
   const head = grant?.session.head;
+  const [generation, refresh] = useReducer((n: number) => n + 1, 0);
   const request = useMemo(() => {
     const revision = grant?.revision;
     const current = () => !signal?.aborted && grant !== undefined && grantFor(props) === grant
       && grant.revision === revision && grant.session.head === head;
     return { grant, current };
-  }, [session, noteCommitId, charts, access, signal, grant, head, repeat]);
-  const [answer, setAnswer] = useState<{ request: typeof request; value: Finding | string }>();
+  }, [session, noteCommitId, charts, access, signal, grant, head, repeat, generation]);
+  const [answer, setAnswer] = useState<{ request: typeof request; value: Finding | string; current: () => boolean }>();
   useEffect(() => {
     const { grant, current } = request;
     if (!grant || !current()) return;
     let live = true;
+    // A pointer can enter an old button before React paints the replacement.
+    // Its paragraph and any pending row read must see the same retirement.
+    const stillCurrent = () => live && current();
     const finish = (value: Finding | string) => {
-      if (live) setAnswer({ request, value });
+      if (live) setAnswer({ request, value, current: stillCurrent });
     };
     const abort = () => {
       finish('The finding is closed.');
@@ -30,16 +34,29 @@ export function InlineFinding(props: InlineFindingProps): JSX.Element {
     signal?.addEventListener('abort', abort);
     // Retire this read as soon as the frame is replaced, including inside a
     // native citation read that has not yet finished waiting for its rows.
-    const scoped = { as: access.as, currentGrant: () => live && current() ? grant : undefined };
-    void readFinding(grant.session, { ...props, access: scoped }).then(finish, () => finish('The saved evidence could not be read.'));
+    const scoped = { as: access.as, currentGrant: () => stillCurrent() ? grant : undefined };
+    const bookmarks = new Set<string>();
+    const stop = observeNoteBookmarks(grant.session, id => {
+      if (live && bookmarks.has(id)) {
+        live = false;
+        refresh();
+      }
+    });
+    void readFinding(grant.session, { ...props, access: scoped }, bookmarks).then(finish, () => finish('The saved evidence could not be read.'));
     return () => {
       live = false;
+      stop?.();
       signal?.removeEventListener('abort', abort);
     };
   }, [request]);
-  const value = answer?.request === request ? answer.value : 'Reading the saved evidence…';
-  if (typeof value === 'string') return <p role="status">{request.current() ? value : 'The finding is unavailable for this reader.'}</p>;
-  return <Paragraph key={props.layout} finding={value} current={request.current} options={props} />;
+  let status = 'Reading the saved evidence…';
+  if (answer?.request === request) {
+    if (typeof answer.value !== 'string') {
+      return <Paragraph key={props.layout} finding={answer.value} current={answer.current} options={props} />;
+    }
+    status = answer.value;
+  }
+  return <p role="status">{request.current() ? status : 'The finding is unavailable for this reader.'}</p>;
 }
 
 // Grid decisions follow the actual reading column, even in a narrow panel on a wide page.
@@ -53,7 +70,7 @@ function grid(columns: number) {
 function Paragraph({ finding, current, options }: { finding: Finding; current: () => boolean; options: InlineFindingProps }): JSX.Element {
   // A title and a caption can have identical refs, even identical spans.
   // Point at a phrase's position in this finding, never at ref equality.
-  const { active, enter, leave, dismiss } = useEmphasis();
+  const { active, enter, leave, dismiss, activeButton } = useEmphasis();
   if (!current()) return <p role="status">The finding is unavailable for this reader.</p>;
   const lit = active === null ? undefined : [...finding.title, ...finding.caption][active]!.evidence;
   function words(part: Finding['caption'][number], i: number) {
@@ -66,6 +83,7 @@ function Paragraph({ finding, current, options }: { finding: Finding; current: (
     const exit = () => leave('pointer', i);
     return (
       <button key={i} type="button" className="vzf-phrase vzf-story-phrase" data-vzf="inline-phrase"
+        ref={i === active ? activeButton : undefined} aria-label={part.label} title={part.label}
         data-hovered={i === active ? 'all' : undefined} aria-description={`Highlights the cited marks in ${part.evidence.chart.label}`}
         onPointerEnter={() => enter('pointer', i)} onPointerLeave={exit} onPointerCancel={exit}
         onFocus={() => enter('focus', i)} onBlur={() => leave('focus', i)}

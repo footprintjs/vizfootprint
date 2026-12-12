@@ -4,7 +4,8 @@ import { foldStateAt, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { isNoteSubject, type ProseRecord } from 'vizfootprint/prose';
 import * as sessionApi from 'vizfootprint/session';
 import type { InteractionSession } from 'vizfootprint/session';
-import { noteByline, pieces, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint-ui/phrases';
+import { noteByline, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint-ui/phrases';
+import { reportSpans } from './reportSpans.js';
 
 export interface ChartCitation {
   /** The paragraph and the exact original slot and reference in its saved words. */
@@ -70,6 +71,7 @@ interface Part {
   readonly ref?: ProseRefView;
   readonly evidence?: Evidence;
   readonly gap?: string;
+  readonly label?: string;
 }
 export interface Finding {
   readonly title: readonly Part[];
@@ -82,7 +84,9 @@ export function grantFor({ session, access }: InlineFindingProps): ReturnType<Ci
   return sessionApi.currentNoteCitationGrant?.(session, access);
 }
 
-export async function readFinding(session: InteractionSession, { noteCommitId, access, charts, repeat }: InlineFindingProps): Promise<Finding | string> {
+export const observeNoteBookmarks = sessionApi.observeNoteBookmarks;
+
+export async function readFinding(session: InteractionSession, { noteCommitId, access, charts, repeat }: InlineFindingProps, bookmarks: Set<string>): Promise<Finding | string> {
   const records = sessionApi.branchPathOf(session.commits('anywhere'), session.head);
   const written = records.find((r) => r.id === noteCommitId);
   const subject = written?.viewId.slice(PROSE_VIEW_PREFIX.length) ?? '';
@@ -101,6 +105,10 @@ export async function readFinding(session: InteractionSession, { noteCommitId, a
   const caption = slots.get('caption');
   const words = caption ?? title;
   if (!words) return 'The saved finding has been removed.';
+  // Register the whole dependency set before the first grant callback or await.
+  for (const slot of slots.values()) {
+    for (const ref of slot.record.refs ?? []) if (ref.bookmark !== undefined) bookmarks.add(ref.bookmark);
+  }
   const byline = title && !sameAuthor(title.record.author, words.record.author)
     ? slotsByline(title.record.author, words.record.author)
     : noteByline(words.record.author);
@@ -109,22 +117,23 @@ export async function readFinding(session: InteractionSession, { noteCommitId, a
   const inventories = new Map<InlineChart, Set<string>>();
   async function read(slot: typeof title, name: ChartCitation['slot']): Promise<readonly Part[]> {
     if (!slot) return [];
-    return Promise.all(pieces(slot.record.text!, slot.record.refs).map(async ({ text, ref, index }): Promise<Part> => {
-      if (!ref) return { text };
+    return Promise.all(reportSpans(slot.record.text!, slot.record.refs).map(async (part): Promise<Part> => {
+      const { ref, index } = part;
+      if (!ref) return part;
       const result = await sessionApi.readNoteCitation(session, slot.commitId, index, access);
-      if (!result.ok) return { text, ref, gap: result.rejected };
+      if (!result.ok) return { ...part, gap: result.rejected };
       const { viewId, table, version, extent, rowIds } = result;
       const chart = charts.get(viewId);
-      if (!chart || chart.table !== table) return { text, ref, gap: 'The cited chart is unavailable.' };
-      if ((chart.version ?? null) !== version || chart.extent !== extent) return { text, ref, gap: 'The chart shows a different data snapshot.' };
+      if (!chart || chart.table !== table) return { ...part, gap: 'The cited chart is unavailable.' };
+      if ((chart.version ?? null) !== version || chart.extent !== extent) return { ...part, gap: 'The chart shows a different data snapshot.' };
       const keys = inventories.get(chart) ?? new Set(chart.rowIds);
       inventories.set(chart, keys);
       if (keys.size !== chart.rowIds.length || !rowIds.length || rowIds.some((id) => !keys.has(id))) {
-        return { text, ref, gap: 'The cited rows have no matching individual marks in this chart.' };
+        return { ...part, gap: 'The cited rows have no matching individual marks in this chart.' };
       }
       const citation = { noteCommitId, slot: name, refIndex: index, viewId, commitId: result.commitId };
       const instance = repeat === 'citation' ? JSON.stringify([name, index]) : viewId;
-      return { text, ref, evidence: { instance, citation, chart, ids: Object.freeze([...rowIds]) } };
+      return { ...part, evidence: { instance, citation, chart, ids: Object.freeze([...rowIds]) } };
     }));
   }
   const [heading, body] = await Promise.all([read(title, 'title'), read(caption, 'caption')]);

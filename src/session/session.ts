@@ -30,6 +30,7 @@
  */
 
 import { settleViewQuery } from './viewQueryOrigin.js';
+import { bookmarkChanged } from '../def/bookmarkChanges.js';
 import { restoreSavedInto, restoreBookmarksInto } from '../def/buildDashboard.js';
 import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, SESSION_ID_PREFIX, mintRecordId, raiseMinted } from '../def/recordIds.js';
 import type { FoldEntry } from '../branches/index.js';
@@ -966,6 +967,7 @@ class InteractionSessionImpl implements InteractionSession {
     });
     registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
     registerCitationSource(this, {
+      bookmarkStore: runtime.bookmarks,
       path: () => this.branchPath(this._head),
       cursor: () => this._cursor,
       bookmarks: this.bookmarks.bind(this),
@@ -3734,6 +3736,7 @@ class InteractionSessionImpl implements InteractionSession {
     const bookmark: Bookmark = { id: mintRecordId(BOOKMARK_ID_PREFIX, this.runtime.bookmarks), name: trimmed, commitId: target, ...(words !== undefined && words.length > 0 ? { description: words } : {}), by: as, at: new Date().toISOString() };
     this.runtime.bookmarks.list.push(bookmark);
     side(this, as, { kind: 'bookmark', op: 'create', bookmark: bookmark.id, name: bookmark.name });
+    bookmarkChanged(this.runtime.bookmarks, bookmark.id);
     return { ok: true, bookmark };
   }
 
@@ -3772,6 +3775,7 @@ class InteractionSessionImpl implements InteractionSession {
     if (linked.length > 0) return { ok: false, rejected: `"${name}" is linked from ${linked.join(', ')} — change the link in the words first` };
     this.replaceBookmark(current.id, null);
     side(this, as, { kind: 'bookmark', op: 'forget', bookmark: current.id, name: current.name });
+    bookmarkChanged(this.runtime.bookmarks, current.id);
     return { ok: true, bookmark: current };
   }
 

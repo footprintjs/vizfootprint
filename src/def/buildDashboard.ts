@@ -73,6 +73,7 @@ import {
   type CommitIdStore,
 } from './types.js';
 import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, raiseMinted, restoredRecordId } from './recordIds.js';
+import { bookmarkChanged } from './bookmarkChanges.js';
 import { AsyncResourceBytes } from './asyncResourceBytes.js';
 import { sealDefinition } from './seal.js';
 import { layerLinkViewOf, layerSurfaceOf, ownRowsOf } from './layers.js';
@@ -1309,6 +1310,7 @@ export function restoreSavedInto(store: SavedStore, list: readonly RestorableSav
 /** Restore bookmarks into the store: a whole record each, judged (a name, a commit id, who, when), never re-stamped, refused in words. `hasCommit` lets a session refuse a commit its log does not hold. A record keeps the id it arrives with when no other record holds it; otherwise the store names it and says so in `reidentified`. */
 export function restoreBookmarksInto(store: BookmarkStore, list: readonly RestorableBookmark[], commitIds: CommitIdStore, hasCommit?: (id: string) => boolean): RestoreResult {
   const restored: string[] = [];
+  const added: string[] = [];
   const refused: { name: string; rejected: string }[] = [];
   const reidentified: { name: string; id: string; was?: string }[] = [];
   for (const t of list) {
@@ -1338,7 +1340,10 @@ export function restoreBookmarksInto(store: BookmarkStore, list: readonly Restor
     // the moment this bookmark names is now pointed at: its number is spent
     raiseMinted(COMMIT_ID_PREFIX, [t.commitId], commitIds);
     restored.push(name);
+    added.push(named.id);
   }
+  // Observers see the complete batch, even when a saved finding cites several of its targets.
+  for (const id of added) bookmarkChanged(store, id);
   return { restored, refused, reidentified };
 }
 

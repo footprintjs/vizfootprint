@@ -145,7 +145,7 @@ export { SAVED_ROWS_LIMIT } from './savedRows.js';
 export { AGENT_DECLARATION_MAX_BYTES } from './names/bounds.js';
 export type { SavedRowsInView, SavedRowsRelated, SavedRowsResult, SavedRowsRefusal, RowsRefusal, RowsPicked } from './savedRows.js';
 export type { MomentRowsResult, MomentRowsRefusal } from './momentRows.js';
-export { currentNoteCitationGrant, readNoteCitation } from './noteCitation/read.js';
+export { currentNoteCitationGrant, observeNoteBookmarks, readNoteCitation } from './noteCitation/read.js';
 export type { NoteCitationAccess, NoteCitationGrant, NoteCitationResult } from './noteCitation/read.js';
 
 // Export is a READ that carries its address (see `./export.ts`, and README.md's

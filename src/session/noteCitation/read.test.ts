@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { vizAsTools } from '../../agent/index.js';
 import { buildDashboard, buildDashboardAsync, layerAddress, type DashboardDef, type SourceAdapter } from '../../def/index.js';
 import {
-  currentNoteCitationGrant, openOrderedHistory, readNoteCitation, restoreOrderedHistory,
+  currentNoteCitationGrant, observeNoteBookmarks, openOrderedHistory, readNoteCitation, restoreOrderedHistory,
   type InteractionSession, type NoteCitationAccess, type NoteCitationGrant
 } from '../index.js';
 import type { ProseRef } from '../../prose/index.js';
@@ -112,6 +112,30 @@ describe('focus a saved finding at the cited selection', () => {
     expect(changed.revision).toBe(source.revision);
     expect(await read(changed)).toMatchObject({ ok: false, reason: 'unverified-source' });
     expect(changed.log.records[0]).toMatchObject({ pointSource: JSON.stringify([source.revision, from, from]) });
+  });
+
+  it('tracks changed targets across the dashboard even when another session makes the edit', async () => {
+    const dashboard = buildDashboard(def());
+    const s = dashboard.createSession(), other = dashboard.createSession();
+    const id = await pick(s);
+    const seen: string[] = [];
+    const ignored = observeNoteBookmarks(s, () => { throw new Error('reader closed'); });
+    const stop = observeNoteBookmarks(s, key => seen.push(key));
+    expect(observeNoteBookmarks({ ...s } as InteractionSession, seen.push.bind(seen))).toBeUndefined();
+    expect(s.bookmark('First', id).ok).toBe(true);
+    const before = s.bookmarks()[0]!;
+    expect(other.renameBookmark('First', 'Renamed').ok).toBe(true);
+    expect(other.describeBookmark('Renamed', 'Additional context').ok).toBe(true);
+    expect(seen).toEqual([before.id]);
+    expect(other.forgetBookmark('Renamed').ok).toBe(true);
+    expect(dashboard.restoreBookmarks([before]).restored).toEqual(['First']);
+    expect(dashboard.restoreBookmarks([before]).restored).toEqual([]);
+    expect(seen).toEqual([before.id, before.id, before.id]);
+    stop!();
+    ignored!();
+    ignored!(); // unsubscribe is idempotent
+    expect(other.forgetBookmark('First').ok).toBe(true);
+    expect(seen).toHaveLength(3);
   });
 
   it('does not follow a forgotten bookmark id to a new target or disturb the other citation', async () => {
