@@ -69,12 +69,13 @@ on this shelf. Only six panels can be visible at a time. The registrar accepts
   the write itself. Return true only when the write succeeded. A thrown write
   reports an unknown outcome. Refresh before considering another request.
   Approval and decline consume the proposal before any asynchronous work.
-- Use an ordinary non-filtering layout action with the approved panel order
-  to enable undo, branch changes and replay. [Session example](session.test.ts)
-  shows the native selection, checked query, approval and serialized replay.
-  Only interpret known IDs from your own trusted layout records. A layout
-  string never grants access. Recheck every data read on reopen.
-- Render `port.panels()` with the optional [Studio chart](../../studio/src/dashboardCharts/README.md).
+- For a recorded Desk, pass the same native view to `useDashboardCharts`
+  in `vizfootprint-studio/dashboard-charts`. A custom host can use
+  `createDashboardChartHistory` from that entry. See the
+  [authorization and replay example](../../skills/vizfootprint/examples/history.mjs).
+  Seek to review an earlier order, or approve a new change to update the layout.
+  A layout string never grants access. Recheck every data read on reopen.
+- Render `port.panels()` with `DashboardChart` from the Studio entry.
   Discard old readings on every revision. A panel with `data: null` needs a
   visible unavailable state. Removal remains available for that panel.
 
@@ -92,3 +93,10 @@ A coefficient is descriptive. It cannot show cause, confirm an anomaly or
 establish statistical significance. A host that wants to test a hypothesis
 should use its declared analysis and evidence policy. The chart tools change
 display state and make no inferential claim.
+
+## Place approved charts in the dashboard
+
+Use the optional [Studio integration](../../studio/src/dashboardCharts/README.md)
+for a local approval control and measured Desk cells. A host with a persisted
+layout can keep this port and append `dashboardChartCells(port.panels(), cell)`
+to its fixed cells. Reproject after each filter, seek or permission change.

@@ -4,9 +4,12 @@
  * transparent pointer target over its slot column ({@link BarHit}) and the bar
  * itself, the one accessible button ({@link BarButton}).
  */
+import { MAX_SCREEN_ROWS } from '../contract/locate.js';
+import { slotValues, type SlotRow } from '../primitives/slotValues.js';
 import type { BarDatum } from './barProps.js';
 import { hoverAttrs, hoverClass, markHover, type HoverPort, type MarkHover } from './hover/index.js';
-import { shareCover, type Share } from './share/index.js';
+import { markOutline, type useMarkScreen } from './markScreen.js';
+import { shareCover, shareTip, type Share } from './share/index.js';
 
 /** Only hover uses the supporting row count. markHover also counts every listed row. */
 export function barHover(port: HoverPort | undefined, datum: BarDatum | undefined): MarkHover {
@@ -61,7 +64,26 @@ export function BarHit({ x, y, width, height, tip, onPress, onPointerDown }: Bar
   );
 }
 
+/** A band must identify one category. Several distinct groups may share it. */
+export function barMarkRefusal(categories: readonly string[], rows: readonly SlotRow[], counted: readonly BarDatum[], grouped: boolean) {
+  if ([categories, rows, counted].some(values => values.length > MAX_SCREEN_ROWS)) return 'context_too_large';
+  if (new Set(categories).size !== categories.length) return 'ambiguous';
+  if (!grouped && new Set(counted.map(d => d.category)).size !== counted.length) return 'ambiguous';
+  for (const { category, count } of counted) {
+    if (typeof category !== 'string' || (typeof count !== 'number' && typeof count !== 'string')) return 'unsupported';
+    if (slotValues([category], rows).length !== 1) return 'ambiguous';
+  }
+  return undefined;
+}
+
 interface BarButtonProps {
+  readonly mark?: {
+    readonly bind: NonNullable<ReturnType<typeof useMarkScreen>>;
+    readonly category: string;
+    readonly group?: string;
+    readonly count: number;
+    readonly max: number;
+  };
   /** The class the selection outline reads (`markClass`). */
   readonly selectedClass: string;
   readonly hovered: MarkHover;
@@ -80,9 +102,15 @@ interface BarButtonProps {
 
 /** THE BAR, drawn exactly as the data says, and the one accessible button for it: role, aria-pressed, aria-label, Enter/Space. */
 export function BarButton(props: BarButtonProps): JSX.Element {
-  const { onPress } = props;
+  const { onPress, mark } = props;
   return (
     <rect
+      ref={mark && props.height > 0 && mark.count <= mark.max ? mark.bind({
+        address: [mark.category, mark.group],
+        label: (mark.group === undefined ? mark.category : `${mark.category} · ${mark.group}`) + shareTip(props.share),
+        measure: Number(mark.count),
+        outline: markOutline(props.selectedClass !== '', !props.pressed),
+      }) : undefined}
       className={`vzf-barrect${props.selectedClass}${hoverClass(props.hovered)}`}
       {...hoverAttrs(props.hovered)}
       x={props.x}

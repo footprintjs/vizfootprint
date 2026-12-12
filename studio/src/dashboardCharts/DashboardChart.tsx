@@ -2,12 +2,13 @@ import { useId } from 'react';
 import { useChartDescription } from 'vizfootprint-ui';
 import { chartContext } from './context.js';
 import type { ChartData, ChartRecipe } from 'vizfootprint/dashboard-charts';
+import { DashboardPlot, type DashboardPlotOptions } from './DashboardPlot.js';
 import { Comparison } from './Comparison.js';
 import { Distribution } from './Distribution.js';
 import { Correlation } from './Correlation.js';
 import { fieldName, ink, line, paper, secondary } from './marks.js';
 
-export interface DashboardChartProps {
+export interface DashboardChartProps extends DashboardPlotOptions {
   readonly recipe: ChartRecipe;
   readonly data: ChartData;
 }
@@ -42,8 +43,9 @@ function describe(data: ChartData): string {
 }
 
 /** Render a measurement of a host-approved chart without reading or changing the dashboard. */
-export function DashboardChart({ recipe, data }: DashboardChartProps) {
+export function DashboardChart({ recipe, data, ...options }: DashboardChartProps) {
   if (!matches(recipe, data)) return <p role="status">The measurements do not match this chart.</p>;
+  if (options.layout === 'plot') return <DashboardPlot data={data} {...options} />;
   return <ApprovedChart data={data} />;
 }
 

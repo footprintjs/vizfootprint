@@ -1,8 +1,29 @@
 import { quote } from 'vizfootprint/def';
-import { locatePort, noPlace, type BarFrame } from '../contract/locate.js';
+import { locatePort, noPlace, type ScreenBox } from '../contract/locate.js';
+import type { CueFrame } from './screenProjection.js';
+import { seenAt } from '../onScreen/index.js';
 import { domStage } from './domStage.js';
 import { createPointer } from './play.js';
 import { whereOnPage } from './where.js';
+
+/** A region can be concave or consist of separated islands. Only use a hit
+ * the browser assigns to this exact shape. Never point at its empty centre. */
+function markBox(element: Element): ScreenBox {
+  const box = element.getBoundingClientRect();
+  if (element.localName === 'path') {
+    for (const u of [0.5, 0.25, 0.75, 0.125, 0.875]) {
+      for (const v of [0.5, 0.25, 0.75, 0.125, 0.875]) {
+        const x = box.left + box.width * u;
+        const y = box.top + box.height * v;
+        if (seenAt(element, { x, y }).seen === 'yes') {
+          if (u === 0.5 && v === 0.5) return box;
+          return { left: x - 2, top: y - 2, width: 4, height: 4 };
+        }
+      }
+    }
+  }
+  return box;
+}
 
 /** A moving pointer and its ring belong to one picture. Retire them if that picture moves. */
 export function screenCue(showCursor: boolean) {
@@ -15,18 +36,21 @@ export function screenCue(showCursor: boolean) {
     visible() {
       return active !== undefined;
     },
-    show(frame: () => BarFrame, label: string, measure: number, unit: string, current: () => boolean, glide: boolean, signal?: AbortSignal) {
-      const { element, field } = frame();
+    show(frame: () => CueFrame, label: string, measure: number, unit: string, current: () => boolean, glide: boolean, signal?: AbortSignal) {
+      const initial = frame();
+      const { element } = initial;
       const locate = locatePort();
       locate.attach(question => {
-        const place = frame().locate(question);
+        const target = frame();
+        const place = 'locate' in target ? target.locate(question)
+          : { found: true, kind: 'box', box: markBox(target.element) } as const;
         // A zero-height rectangle can pass a hit test on the slot's transparent button.
         if (!place.found || place.kind !== 'box' || !(place.box.width > 0 && place.box.height > 0)) {
           return noPlace(question, 'not-drawn');
         }
         return place;
       });
-      // Only the actual SVG that supplied this frame can answer. A label never becomes a selector.
+      // Only the actual element that supplied this frame can answer. A label never becomes a selector.
       const where = whereOnPage({ querySelector: () => element });
       const stage = domStage({ fitNote: true, cursorOnHighlight: showCursor });
       const pointer = createPointer({
@@ -38,7 +62,7 @@ export function screenCue(showCursor: boolean) {
           return spot;
         },
       });
-      const question = { kind: 'mark', mark: { by: 'category', field, category: label } } as const;
+      const question = { kind: 'mark', mark: { by: 'category', field: 'field' in initial ? initial.field : undefined, category: label } } as const;
       const placement = { target: { on: 'chart', locate, question, element: 'svg' }, gesture: 'point' } as const;
       const words = quote(label) + ' · ' + measure + ' ' + unit;
       const stop = () => {

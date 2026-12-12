@@ -100,8 +100,8 @@ Two things follow that are easy to miss:
 | `vizfootprint-studio/make` | `Make`, the wizard — and the pure step logic under it |
 | `vizfootprint-studio/cards` | `DemoGallery`, `DemoCard` — what a demo covers, read off the demo |
 | `vizfootprint-studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
-| `vizfootprint-studio/report` | `FindingReport`, `InlineFinding` and `ReportTemplatePicker` for linked saved findings |
-| `vizfootprint-studio/dashboard-charts` | `DashboardChart` for host-approved chart recipes (unreleased) |
+| `vizfootprint-studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
+| `vizfootprint-studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
 | `vizfootprint-studio/package.json` | the convention |
 
 Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.

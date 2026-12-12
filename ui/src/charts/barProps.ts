@@ -8,7 +8,7 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { HoverPort, HoverRows } from './hover/index.js';
-import type { BarScreen, LocatePort } from '../contract/locate.js';
+import type { BarScreen, LocatePort, MarkScreen } from '../contract/locate.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface BarDatum extends HoverRows {
@@ -58,6 +58,8 @@ export interface VizBarProps {
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly data: readonly BarDatum[];
+  /** Describe the actual y measure when bar height is a metric instead of a row count. */
+  readonly measure?: TitledColumn;
   /**
    * THE HIGHLIGHTED PART of each bar: the same categories, each `count` the part
    * of that bar's total a highlight keeps. Host-computed, like `data`. Absent, or
@@ -81,6 +83,8 @@ export interface VizBarProps {
   readonly locate?: LocatePort;
   /** Opt in to sharing the rendered category aggregates and their selection outlines with the host's screen tools. */
   readonly screen?: BarScreen;
+  /** Share individual painted bars, including a grouped bar's own slot. Zero-height bars count as omitted. */
+  readonly markScreen?: MarkScreen;
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them

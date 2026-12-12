@@ -53,3 +53,79 @@ The panel never changes selections. It uses native HTML tables with text for
 each measurement and inherits the existing `--vzf-*` theme with light defaults.
 No global style import is necessary. A figure exposes `data-vzf="dashboard-chart"`,
 `data-chart-id`, and `data-goal` for host styling and tests.
+
+## Let an assistant propose a chart in your existing grid
+
+Import `useDashboardCharts` from `vizfootprint-studio/dashboard-charts` in the
+component that owns the Desk and chat. Use a fresh instance per viewer and
+conversation. The comparison above can share the Desk's existing selection
+handler, mark colours and dimensions.
+
+```tsx
+const extra = useDashboardCharts({
+  view: deskView, // The same SessionView as the dashboard and time bar.
+  recipes: [recipe],
+  current: () => {
+    const view = readAuthorizedView();
+    if (!view) return undefined;
+    return { revision: view.revision, rowsFor: () => view.rows };
+  },
+  cell: () => ({ onEmit: selectDesk, selection: deskSelection }),
+});
+
+const charts = desk => [...fixedCharts(desk), ...extra.cells];
+// Supply charts to Desk. Render {extra.approval} beside the chat.
+```
+
+Each recipe id must be distinct from fixed chart ids. Return the complete
+authorized rows for that recipe on the current filter. Advance the revision
+on a permission, data, filter, binding or history change. Rerender the owner
+when the view changes. If a recipe disappears or its definition changes,
+its prior approval expires. An empty catalog disables both tools.
+
+For each request, capture `extra.tools`, `extra.instructions` and `extra.propose`
+together. Pass the first two to your agent. Route only a call offered in that
+menu to `propose(call.name, call.args)` on the host. A result with status
+`awaiting-viewer` asks for a decision. Stop there. Only a viewer click on
+**Add chart** or **Remove chart** changes the local grid. Read the next
+render before claiming a change. Dismiss and Keep leave the grid as it was.
+
+A comparison uses the native bar chart, a distribution uses a histogram and
+a correlation uses the signed coefficient table. The Desk measures each
+cell. Use `cell(recipe)` to map its own selection, optional palette,
+`markScreen` and `clauseId` to the correct address. Share an existing clause
+only for the same field. For a custom grid, render `DashboardChart` with
+`layout="plot"`, `width` and `height` inside an existing card.
+
+## Record a change on the time bar
+
+Use the same refreshed native view for the Desk and the hook. Create it with
+`createSessionView(sessionSource(session), { as: 'user' })` from `vizfootprint-ui`.
+Keep automatic refresh on. Approval writes one layout step for up to six optional
+charts. A selection or saved note makes its own step. Proposals, refusals, hovering
+and replaying do not append steps. An empty rail has no numbered position.
+Choose `view: 'local'` only for a temporary grid without history.
+
+The layout stores ordered names derived from validated recipes. Keep a matching,
+authorized catalog when reopening. If a definition is missing or replaced, show
+the unavailable state. Never borrow the data for a new recipe with the same id.
+
+For a custom approval flow or rows supplied in the Desk projection, use
+`createDashboardChartHistory(deskView, recipes)` from this entry with
+`dashboardChartTools` from `vizfootprint/dashboard-charts`. The host checks
+the current grants, source and revision at write time before calling
+`history.commit(change)`. Read `history.visible()` for the ordered ids at
+the cursor and append `dashboardChartCells(port.panels(), cell)` in the grid.
+Treat `undefined` as unavailable. If acknowledgement is lost, refresh before
+requesting any further change.
+
+Enable `recordNoteCitations` when creating the session. Persist an ordered
+checkpoint with its trusted identity and digest. Verify each restored note
+reference with `readNoteCitation` before using `history.visibleAt(hit.commitId)`
+to inspect the optional charts at that point on the active branch. The lookup
+returns ids only. Check the authorized snapshot, table and row keys separately.
+Seeking shows a previous layout. To change today's layout, approve a new change.
+
+Find the runnable host and replay example in the core package under
+`skills/vizfootprint/examples/history.mjs`. See the [report reader](../report/README.md)
+for slides and scrolling findings.

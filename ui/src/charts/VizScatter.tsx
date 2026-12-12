@@ -72,7 +72,8 @@ import { forField } from './lineSelection/selection.js';
 import { clickEmission } from '../primitives/pointSelect.js';
 import { slotName, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { LocatePort, MarkScreen } from '../contract/locate.js';
+import { useMarkScreen } from './markScreen.js';
 import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
 import { undrawnWords } from '../contract/marks/words.js';
@@ -155,6 +156,8 @@ export interface VizScatterProps {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where an x or y value, a range, a box or a point (by a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
+  /** Read y values at drawn points, with the chart’s label and coordinates from this mount. */
+  readonly screen?: MarkScreen;
   readonly regression?: RegressionGeom | null;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
@@ -590,6 +593,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // LAYER 1, ALL THE POINTS: one point in one look. It is the same function for as long as the data, the
   // encoding and the plot's size are the same, and `MarkSlices` keeps every point it built for as long.
   const [left, right, top, bottom] = [pad.l, width - pad.r, pad.t, height - pad.b];
+  const screenMark = useMarkScreen(props.screen, svgRef, ['scatter', viewId, xField, yField, colorField, labelField], data.length);
   const build = useMemo<MarkBuilder>(() => {
     const sx = scaleFor(xKind)(xlo, xhi, left, right);
     const sy = scaleFor(yKind)(ylo, yhi, bottom, top);
@@ -604,16 +608,22 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     const title = `${d.id}${group ? ' · ' + group : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
     const text = names?.[mark];
     const name = text === undefined ? undefined : text + ' · ' + title;
+    const cx = sx(d.x);
+    const cy = sy(d.y);
     return (
       <circle
         key={d.id}
+        ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
+          address: [d.id], label: [text, group, `${xLabel} ${d.x}`, `${yLabel} ${d.y}`].filter(Boolean).join(' · '),
+          measure: d.y, outline: 'none',
+        }) : undefined}
         className={`vzf-dot${dimClass(look.selection === 0)}${hoverClass(hovered)}`}
         {...hoverAttrs(hovered)}
         {...speak.current.pointer(hovered, d.id)}
         role={name === undefined ? undefined : 'img'}
         aria-label={name}
-        cx={sx(d.x)}
-        cy={sy(d.y)}
+        cx={cx}
+        cy={cy}
         r={DOT_RADIUS}
         fill={fillOf ? fillOf.get(group) : markInk}
       >
@@ -621,7 +631,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       </circle>
     );
     };
-  }, [drawable, paints, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced]);
+  }, [drawable, paints, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced, screenMark]);
   // the captions of the named points, placed where they fit: bright points first, so the selection decides them
   const labels = useMemo(() => {
     if (labelField === undefined) return undefined;

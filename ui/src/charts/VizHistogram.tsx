@@ -58,7 +58,8 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
 import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { LocatePort, MarkScreen } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, noBucketsCoveredNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { announce } from '../primitives/announce.js';
 import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
@@ -74,7 +75,7 @@ import { inForceOn, finiteBound, endValue } from '../primitives/rangeInForce.js'
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
-import { ShareMark, countWords, highlightedParts, shareCover } from './share/index.js';
+import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
 import { MIN_SELECTED_HEIGHT, SelectedBinOutline } from './selectedBin.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
@@ -109,6 +110,8 @@ export interface VizHistogramProps {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where an x value or edge, a count, a range, a box or a bin (by its `x0` or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
+  /** Read counts for individual bin hit columns, excluding grouped outlines from this mount. */
+  readonly screen?: MarkScreen;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
   /**
@@ -402,6 +405,8 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
       return findMark(geoms, geoms.length, matches, (g) => rectBox(x(g.p0) + 1, y(g.count), Math.max(1, x(g.p1) - x(g.p0) - 2), countHeight(g.count)), () => given.some(matches));
     },
   }));
+  const screenMark = useMarkScreen(props.screen, svgRef, ['histogram', viewId, field, countLabel], input.length,
+    groupRead === undefined ? undefined : 'unsupported');
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
   const refusal = overlay?.refused;
@@ -495,6 +500,9 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                   (pointer gestures still bubble to the svg's brush surface) */}
               <rect
                 className="vzf-hist-hit"
+                ref={g.count >= 0 && g.count <= max && g.p0 >= d0 && g.p1 <= d1 ? screenMark?.({
+                  address: [g.x0, g.x1], label: range + shareTip(share), measure: g.count, outline: markOutline(sel),
+                }) : undefined}
                 x={px0}
                 y={top}
                 width={Math.max(1, px1 - px0)}

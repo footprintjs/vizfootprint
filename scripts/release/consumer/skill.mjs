@@ -27,5 +27,6 @@ export function checkSkill({ root, full, test, run }, core) {
     }
   });
   test('installed-dashboard-import', () => run(process.execPath, [join(skill, 'examples/dashboard.mjs')]));
+  test('installed-dashboard-history', () => run(process.execPath, [join(skill, 'examples/history.mjs')]));
   if (full) test('installed-agent-checkpoint', () => run(process.execPath, [join(skill, 'examples/agent.mjs')]));
 }

@@ -6,11 +6,11 @@ If you have the shareable ZIP, open **dashboard.html** directly in a browser. Cl
 
 ## Run a real tool twice
 
-Use Node 22 or 24. Run these commands in a fresh copy of this folder with both [6.2.0 core and UI archives](https://github.com/footprintjs/vizfootprint/releases/tag/v6.2.0) beside this README. The shareable ZIP includes them. npm fetches the remaining dependencies. No model key is needed.
+Use Node 22 or 24. These examples use unreleased exports. Build the four packages from this same checkout with `npm run pack:release` after installing its dependencies. In a fresh copy of this skill folder, put the matching core, UI and Studio archives from `release/` beside this README. If you received a local kit, use its matching archives. Published files with the same version number may contain older code. npm fetches the remaining dependencies. No model key is needed.
 
 ```sh
 npm init -y
-npm install --save-exact --ignore-scripts --strict-peer-deps ./vizfootprint-6.2.0.tgz ./vizfootprint-ui-6.2.0.tgz agentfootprint@20.23.0 footprintjs@14.6.0 foottrace@2.3.2 react@18.3.1 react-dom@18.3.1
+npm install --save-exact --ignore-scripts --strict-peer-deps ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz agentfootprint@20.23.0 footprintjs@14.6.0 foottrace@2.3.2 react@18.3.1 react-dom@18.3.1
 node examples/agent.mjs
 ```
 
@@ -21,6 +21,10 @@ The [runnable program](examples/agent.mjs) uses a scripted model and a real Viz 
 ```
 
 Expect `PASS — previous dialogue retained, two independent reads`. This proves tool wiring and conversation carry. A live model still needs to choose the right tool.
+
+## Replay chart changes and a note
+
+Run `node examples/history.mjs`. The [four-step example](examples/history.mjs) creates a real dashboard, approves an addition, selects a desk, saves a linked note and approves removal. It opens a fresh session, checks the original row and seeks through the changes. Viewer decisions are scripted for this test. An app must wait for the actual viewer. See the [grid hook](references/grid.md) and [report reader](references/findings.md).
 
 ## Rebuild the browser example
 

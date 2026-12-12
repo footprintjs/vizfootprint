@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { VizBar } from '../charts/VizBar.js';
+import { createVizScreenTools, type MarkFrame, type ScreenMark, type VizScreenTools } from './index.js';
+import { createVizDashboardAssistant } from './screenAssistant.js';
+
+const chart = { viewId: 'secret-locator', title: 'Wait', field: 'private', unit: 'ms' };
+type Answer = { snapshot: string; marks: { mark: string; label: string }[] };
+async function read(port: VizScreenTools, args: unknown = {}) {
+  return await port.call('chart_context', args) as Answer;
+}
+const point = (port: VizScreenTools, { snapshot, marks }: Answer, index = 0) =>
+  port.call('point_at_mark', { snapshot, mark: marks[index]!.mark });
+const ports: VizScreenTools[] = [];
+function fixture(count = 2, tag = 'rect', glide = false) {
+  let grant: string | null = 'session';
+  const port = createVizScreenTools({ charts: [chart], revision: () => grant, pages: true, glide });
+  ports.push(port);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  document.body.append(svg);
+  svg.getBoundingClientRect = () => ({ width: 400, height: 400 }) as DOMRect;
+  const marks = Array.from({ length: count }, (_, i) => {
+    const element = document.createElementNS(svg.namespaceURI, tag);
+    svg.append(element);
+    element.getBoundingClientRect = () => ({ left: i * 100, top: 0, width: 100, height: 80 }) as DOMRect;
+    return { element, key: 'secret' + i, label: 'Q' + i, measure: 7, outline: 'none' as ScreenMark['outline'] };
+  });
+  const frame = { element: svg, marks, omitted: 3 };
+  const detach = port.marks(chart.viewId).attach(() => frame);
+  document.elementFromPoint = (x) => marks[Math.floor(x / 100)]!.element;
+  return { port, frame, marks, svg, detach, revoke: () => { grant = null; } };
+}
+
+afterEach(() => {
+  for (const port of ports.splice(0)) port.dispose();
+  cleanup();
+  document.body.replaceChildren();
+  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+  vi.useRealTimers();
+});
+
+describe('the same two calls over an opt-in renderer', () => {
+  it('resolves equal values by their exact elements, with no private keys or selection changes', async () => {
+    const { port, svg, marks, detach } = fixture();
+    expect(port.tools()[0]!.inputSchema.properties).toHaveProperty('chart');
+    const a = await read(port);
+    expect(JSON.stringify(a)).not.toMatch(/secret|element|private/);
+    expect(a).toMatchObject({ charts: [{ omitted: 3 }], marks: [{ label: 'Q0' }, { label: 'Q1' }] });
+    const click = vi.fn();
+    svg.addEventListener('click', click);
+    expect(await point(port, a, 1)).toMatchObject({ ok: true, display: 'shown' });
+    expect(document.querySelector('.vzf-pointer-note')!.textContent).toContain('Q1');
+    expect(click).not.toHaveBeenCalled();
+    marks[1]!.key += 'changed';
+    expect(await point(port, a, 1)).toMatchObject({ reason: 'refresh_context' });
+    const b = await read(port);
+    const replacement = marks[1]!.element.cloneNode() as Element;
+    replacement.getBoundingClientRect = marks[1]!.element.getBoundingClientRect;
+    marks[1]!.element.replaceWith(replacement);
+    marks[1]!.element = replacement;
+    expect(await point(port, b, 1)).toMatchObject({ reason: 'refresh_context' });
+    detach();
+    expect(await read(port)).toMatchObject({ reason: 'unavailable' });
+  });
+
+  it('fails closed for malformed, duplicate, hidden and foreign marks', async () => {
+    const { port, frame, svg, marks, detach } = fixture();
+    const a = marks[0]!;
+    const good = { ...a };
+    for (const invalid of [{ key: '' }, { label: '' }, { measure: Infinity }, { outline: 'other' }]) {
+      Object.assign(a, good, invalid);
+      expect(await read(port)).toMatchObject({ reason: 'unsupported' });
+    }
+    const b = marks[1]!;
+    for (const duplicate of [{ key: b.key }, { label: b.label }, { element: b.element }]) {
+      Object.assign(a, good, duplicate);
+      expect(await read(port)).toMatchObject({ reason: 'ambiguous' });
+    }
+    for (const element of [svg, document.body]) {
+      Object.assign(a, good, { element });
+      expect(await read(port)).toMatchObject({ reason: 'unavailable' });
+    }
+    Object.assign(a, good);
+    a.element.checkVisibility = () => false;
+    expect(await read(port)).toMatchObject({ reason: 'unavailable' });
+    for (frame.omitted of [-1, 1.5]) expect(await read(port)).toMatchObject({ reason: 'unsupported' });
+    detach();
+    const withheld: MarkFrame = { ...frame, marks: 'unsupported', omitted: 0 };
+    port.marks(chart.viewId).attach(() => withheld);
+    expect(await read(port)).toMatchObject({ reason: 'unsupported' });
+  });
+
+  it('only points inside shapes, including a region with a hole in its centre', async () => {
+    const { port, marks } = fixture(1, 'path');
+    const a = await read(port);
+    expect(await point(port, a)).toMatchObject({ ok: true });
+    document.elementFromPoint = (x, y) => x === 25 && y === 60 ? marks[0]!.element : document.body;
+    expect(await point(port, a)).toMatchObject({ ok: true });
+    document.elementFromPoint = () => document.body;
+    expect(await point(port, a)).toMatchObject({ reason: 'not-seen' });
+  });
+
+  it('rechecks the actual picture on the final hit test, including without animation', async () => {
+    const { port, marks } = fixture();
+    const a = await read(port);
+    document.elementFromPoint = () => { marks[0]!.measure++; return marks[0]!.element; };
+    expect(await point(port, a)).toMatchObject({ reason: 'refresh_context' });
+    expect(document.querySelector('.vzf-pointer')).toBeNull();
+  });
+
+  it('does not report a landing after a grant expires mid-glide', async () => {
+    vi.useFakeTimers();
+    const { port, revoke } = fixture(2, 'rect', true);
+    const request = point(port, await read(port));
+    revoke();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await request).toMatchObject({ reason: 'refresh_context' });
+  });
+});
+
+describe('explicitly bounded single-chart reads', () => {
+  it('states page position, omissions and remaining rows. Earlier pages are no longer targets', async () => {
+    const { port } = fixture(25);
+    expect(await read(port)).toMatchObject({ reason: 'context_too_large' });
+    const a = await read(port, { chart: 'c1' });
+    expect(a.marks).toHaveLength(24);
+    expect(a).toMatchObject({ charts: [{ offset: 0, nextOffset: 24, total: 25, omitted: 3 }] });
+    const b = await read(port, { chart: 'c1', offset: 24, limit: 4 });
+    expect(b).toMatchObject({ charts: [{ offset: 24, nextOffset: null }], marks: [{ label: 'Q24' }] });
+    expect(await point(port, a)).toMatchObject({ reason: 'refresh_context' });
+    const c = await read(port, { chart: 'c1', offset: 1, limit: 1 });
+    expect(await point(port, c)).toMatchObject({ display: 'shown' });
+    expect(await read(fixture(513).port, { chart: 'c1' })).toMatchObject({ reason: 'context_too_large' });
+  });
+
+  it('opens only the named chart and supports a denser native bar through the same call', async () => {
+    const port = createVizScreenTools({ charts: [chart, { ...chart, viewId: 'bar', field: 'category' }], revision: () => 'v', pages: true });
+    ports.push(port);
+    const other = vi.fn();
+    port.marks(chart.viewId).attach(other);
+    const data = Array.from({ length: 25 }, (_, i) => ({ category: 'Q' + i, count: i }));
+    const view = render(<VizBar data={data} screen={port.bar('bar')} />);
+    view.container.querySelector('svg')!.getBoundingClientRect = () => ({ width: 300, height: 200 }) as DOMRect;
+    expect(await read(port, { chart: 'c2', offset: 24 })).toMatchObject({ charts: [{ chart: 'c2', total: 25 }], marks: [{ measure: 24 }] });
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('refuses inherited, accessor, extra or unbounded page inputs without invoking supplied code', async () => {
+    const { port } = fixture();
+    const get = vi.fn();
+    const page = { chart: 'c1' };
+    for (const bad of [
+      { chart: 'c0' }, { chart: 'c2' }, { offset: 0 }, { ...page, offset: 3 }, { ...page, limit: 25 },
+      { ...page, offset: -1 }, { ...page, offset: Number.MAX_VALUE }, { ...page, limit: 0 }, { ...page, limit: 1.5 },
+      { ...page, offset: '0' }, { ...page, limit: '2' }, { ...page, raw: true }, Object.create(page),
+      Object.defineProperty({}, 'chart', { get }), Object.defineProperty({ ...page }, 'offset', { get }),
+      Object.defineProperty({ ...page }, 'limit', { get }),
+    ]) expect(await read(port, bad)).toMatchObject({ reason: 'bad_arguments' });
+    expect(get).not.toHaveBeenCalled();
+    const plain = createVizScreenTools({ charts: [chart], revision: () => 'v' });
+    expect(await read(plain, page)).toMatchObject({ reason: 'bad_arguments' });
+    plain.dispose();
+  });
+});
+
+
+it('retires a glide on a dashboard change even when the viewer grant and measurements stay the same', async () => {
+  vi.useFakeTimers();
+  let snapshot = { revision: 1, charts: [chart], omittedCharts: 0 };
+  const app = createVizDashboardAssistant({ read: () => snapshot, forTurn: () => snapshot },
+    { charts: [chart], revision: () => 'same viewer', glide: true });
+  const { frame } = fixture(1);
+  app.marks(chart.viewId).attach(() => frame);
+  const turn = app.prepare();
+  const a = await turn.call('chart_context') as Answer;
+  const flight = turn.call('point_at_mark', { snapshot: a.snapshot, mark: a.marks[0]!.mark });
+  await vi.advanceTimersByTimeAsync(41);
+  snapshot = { ...snapshot, revision: 2 };
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await flight).toMatchObject({ reason: 'refresh_context' });
+  expect(document.querySelector('.vzf-pointer')).toBeNull();
+  app.dispose();
+});

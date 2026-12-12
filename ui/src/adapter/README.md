@@ -583,3 +583,7 @@ before inspecting any cells.
 ## A column name is any text
 
 A frame's domain cells are read by the library's reading law (`frame.ts` · `cellsFor`): a column named like an inherited member folds the row's own cells, and a class row's getter column is read.
+
+## Confirm a layout against the displayed position
+
+A viewer-approved chart order uses `view.setLayoutNote(note, { at: state, as: 'user' })`. Capture the displayed state from `view.getState()` and check the viewer and revision immediately before writing. The native session checks the position even if another writer advanced before the next refresh. This path requires a refreshed, user-owned native view with automatic refresh. The [position guard](nativePosition.ts) rejects a path change at an identical cursor. When the view is disposed, even a delayed response cannot re-enable approval. Open a fresh view for a new reader. A host should refresh after a lost acknowledgement. The ordinary one-argument method keeps its existing contract.

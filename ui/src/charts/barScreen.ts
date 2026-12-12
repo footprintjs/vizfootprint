@@ -1,6 +1,6 @@
 /** The optional bar reader shares the committed plot's bands, selection and scales. */
 import { useLayoutEffect, useRef } from 'react';
-import { MAX_BARS, noPlace, type BarFrame, type BarScreen, type ScreenBar } from '../contract/locate.js';
+import { MAX_BARS, MAX_SCREEN_ROWS, noPlace, type BarFrame, type BarScreen, type ScreenBar } from '../contract/locate.js';
 import type { SelfSelectedSet } from '../contract/selection.js';
 import { slotValues, type SlotRow } from '../primitives/slotValues.js';
 import { inSet } from '../primitives/useSelection.js';
@@ -21,9 +21,9 @@ interface BarPlot {
 }
 
 /** A category locator must address exactly one rendered bar and one unambiguous slot. */
-function screenBars({ grouped, total, data, bands, slotRows, set, max }: BarPlot): BarFrame['bars'] {
+function screenBars({ grouped, total, data, bands, slotRows, set, max }: BarPlot, bound: number): BarFrame['bars'] {
   if (grouped) return 'unsupported';
-  if (total > MAX_BARS || bands.length > MAX_BARS || slotRows.length > MAX_BARS || set.values.length > MAX_BARS) return 'context_too_large';
+  if (total > bound || bands.length > bound || slotRows.length > bound || set.values.length > bound) return 'context_too_large';
   // A frame can collapse duplicate input categories or repeat a position of its own.
   if (new Set(data.map(d => d.category)).size !== data.length || new Set(bands.map(b => b.category)).size !== bands.length) return 'ambiguous';
   const bars: ScreenBar[] = [];
@@ -44,8 +44,8 @@ function screenBars({ grouped, total, data, bands, slotRows, set, max }: BarPlot
  * that datum at the time of the question. Remember the bounded inputs that
  * were painted and refuse either read if that geometry has since changed.
  */
-function capture(plot: BarPlot) {
-  const bars = screenBars(plot);
+function capture(plot: BarPlot, bound: number) {
+  const bars = screenBars(plot, bound);
   const inputs = typeof bars === 'string' ? [] : plot.data.map(d => ({ datum: d, category: d.category, count: d.count }));
   const unchanged = () => inputs.every(({ datum, category, count }) => datum.category === category && Object.is(datum.count, count));
   return { ...plot, bars, unchanged };
@@ -53,7 +53,7 @@ function capture(plot: BarPlot) {
 
 /** Register once per mount. Like useLocator, publish only the render that actually committed. */
 export function useBarScreen(screen: BarScreen | undefined, svg: { readonly current: SVGSVGElement | null }, plot: BarPlot): void {
-  const rendered = screen === undefined ? undefined : capture(plot);
+  const rendered = screen === undefined ? undefined : capture(plot, screen.pages ? MAX_SCREEN_ROWS : MAX_BARS);
   const committed = useRef<typeof rendered>(undefined);
   useLayoutEffect(() => {
     committed.current = rendered;

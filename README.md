@@ -395,11 +395,11 @@ scorer completed merely because it was cancelled.
 
 ## Importing it
 
-The library is `private`, but it is importable by name.
-`npm run build` emits `dist/`, and eighteen doors are declared in `package.json`'s
-`exports` map — `vizfootprint` (the L5 entry) plus `/agent`, `/def`, `/session`,
-`/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/meaning`, `/selection`, `/mosaic`,
-`/prose`, `/log`, `/branches`, `/renderer`, `/mcp` and `/browser`.
+The library is `private` and importable by name. `npm run build` emits `dist/`.
+The [package index](src/library.md) maps the public imports to their source and guides.
+Start with [chart proposals and history](skills/vizfootprint/references/grid.md)
+for `vizfootprint/dashboard-charts`, or the [replay example](skills/vizfootprint/examples/history.mjs)
+for saved notes and chart changes.
 
 ```ts
 import { buildDashboard, vizAsTools } from 'vizfootprint';

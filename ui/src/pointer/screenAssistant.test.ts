@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { createVizDashboardAssistant, type Investigation } from './index.js';
+
+const chart = { viewId: 'q', field: 'team', title: 'Wait by team', unit: 'ms' };
+function create(investigation?: Investigation) {
+  let grant: string | null = 'private';
+  let snapshot = { revision: 1, charts: [{ viewId: 'q' }], omittedCharts: 0 };
+  let mismatch = false;
+  const dashboard = {
+    read: () => snapshot,
+    forTurn: (base?: typeof snapshot) => ({
+      revision: snapshot.revision + Number(mismatch),
+      kind: base ? 'delta' : 'full',
+    }),
+  };
+  const app = createVizDashboardAssistant(dashboard, { investigation, charts: [chart], revision: () => grant });
+  return {
+    ...app, revoke() { grant = null; }, change() { snapshot = { ...snapshot, revision: 2 }; },
+    hide() { snapshot.omittedCharts = 1; }, extra() { snapshot.charts.push({ viewId: 'other' }); },
+    mismatch() { mismatch = true; },
+  };
+}
+
+describe('the host owns the next turn and retained history', () => {
+  it.each([['compare', 'Name ties'], ['trend', 'time axis'], ['distribution', 'bin boundaries']] as const)(
+    'uses the %s investigation without adding write tools', (intent, words) => {
+      const turn = create(intent).prepare();
+      expect(turn.system).toContain(words);
+      expect(turn.tools.map(tool => tool.name)).toEqual(['chart_context', 'point_at_mark']);
+    },
+  );
+
+  it('requires a current acknowledgement, only for the next retained turn', async () => {
+    const app = create();
+    const first = app.prepare(true);
+    expect(first.packet.kind).toBe('full');
+    first.acknowledge();
+    app.change();
+    expect(await first.call('chart_context')).toMatchObject({ reason: 'refresh_context' });
+    expect(app.prepare(true).packet.kind).toBe('delta');
+    first.acknowledge();
+    const pending = app.prepare(true);
+    expect(pending.packet.kind).toBe('full');
+    expect(await pending.call('chart_context')).toMatchObject({ reason: 'unavailable' });
+    const late = pending.call('chart_context');
+    app.reset();
+    expect(await late).toMatchObject({ reason: 'refresh_context' });
+    pending.acknowledge();
+    expect(app.prepare(true).packet.kind).toBe('full');
+    app.dispose();
+    expect(() => app.prepare()).toThrow('unavailable');
+  });
+
+  it.each(['extra', 'hide', 'mismatch', 'revoke'] as const)('refuses a stale or broader packet (%s)', change => {
+    const app = create();
+    app[change]();
+    expect(() => app.prepare()).toThrow('unavailable');
+  });
+});

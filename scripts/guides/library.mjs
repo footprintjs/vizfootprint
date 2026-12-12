@@ -1,0 +1,110 @@
+import { deepStrictEqual, ok } from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path/posix';
+import { read } from './document.mjs';
+
+// The manifests own import names and entry paths. Keep just the task, first
+// symbol and optional runnable example here. A new public import needs a task.
+const tasks = {
+  'vizfootprint': ['Build a dashboard', 'buildDashboard', 'skills/vizfootprint/examples/agent.mjs'],
+  'vizfootprint/agent': ['Serve session tools', 'vizAsTools', 'examples/selection-history.mjs'],
+  'vizfootprint/analysis': ['Declare an analysis', 'defineAnalysis'],
+  'vizfootprint/branches': ['Compare paths', 'commonAncestor'],
+  'vizfootprint/browser': ['Register browser reads', 'registerVizFrontendTools'],
+  'vizfootprint/cause': ['Validate authorship', 'parseCause'],
+  'vizfootprint/dashboard-charts': ['Propose a chart change', 'dashboardChartTools', 'skills/vizfootprint/examples/history.mjs'],
+  'vizfootprint/data': ['Profile a table', 'profileData', 'examples/profile-data.mjs'],
+  'vizfootprint/def': ['Load a definition', 'parseDashboardDef'],
+  'vizfootprint/log': ['Serialize a session log', 'serializeLog'],
+  'vizfootprint/mcp': ['Serve tools over MCP', 'mcpServer'],
+  'vizfootprint/meaning': ['Explain an interaction', 'readMeanings'],
+  'vizfootprint/mosaic': ['Connect Mosaic', 'mosaicSelection'],
+  'vizfootprint/prose': ['Resolve citations', 'mentionsToRefs'],
+  'vizfootprint/renderer': ['Check a chart specification', 'gateChartSpec'],
+  'vizfootprint/selection': ['Create a selection', 'builtinSelection'],
+  'vizfootprint/session': ['Record session history', 'openOrderedHistory', 'skills/vizfootprint/examples/history.mjs'],
+  'vizfootprint/source': ['Read over HTTP', 'httpSource'],
+  'vizfootprint/source/file': ['Read a file in Node', 'fileSource'],
+  'vizfootprint-ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
+  'vizfootprint-ui/editor': ['Edit a chart', 'ChartEditor'],
+  'vizfootprint-ui/links': ['Edit links between views', 'LinkMatrix'],
+  'vizfootprint-ui/phrases': ['Link a phrase to a chart', 'CitedLink'],
+  'vizfootprint-ui/pointer': ['Read and point at marks', 'createVizDashboardAssistant', 'skills/vizfootprint/examples/dashboard.mjs'],
+  'vizfootprint-ui/scheduler': ['Schedule drawing work', 'createScheduler'],
+  'vizfootprint-ui/story': ['Build a story', 'toStory'],
+  'vizfootprint-ui/story/page': ['Open a story page', 'DashboardPage'],
+  'vizfootprint-ui/story/payload': ['Encode a story', 'encodeStoryPayload'],
+  'vizfootprint-studio/cards': ['Browse demos', 'DemoGallery'],
+  'vizfootprint-studio/dashboard-charts': ['Replay approved chart changes', 'createDashboardChartHistory', 'skills/vizfootprint/examples/history.mjs'],
+  'vizfootprint-studio/desk': ['Mount the dashboard', 'Desk'],
+  'vizfootprint-studio/make': ['Build a dashboard interactively', 'Make'],
+  'vizfootprint-studio/report': ['Read a saved report', 'ReportReader'],
+  'vizfootprint-studio/story': ['Replay a story', 'StoryStage'],
+  'vizfootprint-vega-lite': ['Mount a Vega-Lite chart', 'vegaLiteRenderer'],
+};
+
+// Some façades share a guide with the feature that owns their behaviour.
+const shared = {
+  'vizfootprint/cause': 'src/log',
+  'vizfootprint/mcp': 'src/agent',
+  'vizfootprint/renderer': 'src/session',
+  'vizfootprint-ui/phrases': 'ui/src/linkedPhrases',
+};
+
+const code = name => '`' + name + '`';
+const words = id => id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+function link(label, path) {
+  read(path); // Verify checkout targets even on a clean build with no dist.
+  return '[' + label + '](' + relative('src', path) + ')';
+}
+
+function related(src, guides) {
+  const groups = new Map();
+  for (const path of guides) {
+    const parts = relative(src, dirname(path)).split('/');
+    const group = parts.length === 1 ? 'Features' : words(parts[0]);
+    if (!groups.has(group)) groups.set(group, []);
+    const topic = basename(path).replace(/\.?README\.md$/, '');
+    groups.get(group).push(link(words([parts.at(-1), topic].join(' ').trim()), path));
+  }
+  return [...groups].map(([name, links]) => '- **' + name[0].toUpperCase() + name.slice(1) + '** · ' + links.join(' · '));
+}
+
+export function libraryIndex() {
+  const rows = [
+    '# Package guide', '',
+    'Choose a task to open its guide. Use the public import in your app. Each entry file lists its exports. Linked symbols open examples.', '',
+    'Links use the source checkout. With installed archives, open each entry path inside the named package. The guide is usually the adjacent README. The core package includes the linked examples.', '',
+  ];
+  const found = [];
+  const core = JSON.parse(read('package.json'));
+  for (const dir of ['', ...core.workspaces]) {
+    const pkg = JSON.parse(read(join(dir, 'package.json')));
+    const src = join(dir, 'src');
+    const guides = readdirSync(new URL('../../' + src + '/', import.meta.url), { recursive: true })
+      .map(path => path.replaceAll('\\', '/'))
+      .filter(path => path.endsWith('README.md')).sort().map(path => join(src, path));
+    const more = new Set(guides);
+    rows.push('## ' + link(pkg.name, join(dir, 'README.md')), '',
+      '| Task and guide | Public import | Entry file | Start with |', '| --- | --- | --- | --- |');
+    for (const [key, entry] of Object.entries(pkg.exports)) {
+      if (!entry.types) continue; // UMD, stylesheet and manifest
+      const name = key === '.' ? pkg.name : pkg.name + key.slice(1);
+      found.push(name);
+      ok(Object.hasOwn(tasks, name), 'Add a task for ' + name);
+      const [task, first, example] = tasks[name];
+      const file = entry.types.replace(/^\.\/(dist|types)\//, 'src/').replace(/\.d\.ts$/, '.ts');
+      const path = join(dir, file);
+      const own = join(dirname(path), 'README.md');
+      ok(guides.includes(own) || key === '.' || shared[name], 'Missing owner guide for ' + name);
+      const guide = guides.includes(own) ? own : join(shared[name] ?? dir, 'README.md');
+      more.delete(guide);
+      const sample = example ? link(code(first), example) : code(first);
+      rows.push('| ' + [link(task, guide), code(name), link(file, path), sample].join(' | ') + ' |');
+    }
+    if (more.size) rows.push('', ...related(src, more));
+    rows.push('');
+  }
+  deepStrictEqual(found.sort(), Object.keys(tasks).sort(), 'Update tasks for changed public imports.');
+  return rows.join('\n');
+}

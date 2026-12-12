@@ -963,7 +963,7 @@ await view.reencodeSet('scatter', { x: 'rating', y: 'price' }, 'swap axes');
 Any charting stack — the five first-party charts, a canvas renderer, a
 wrapped external library — can join the coordinated, cause-tagged dashboard
 by implementing ONE small surface. The protocol is framework-agnostic and
-versioned (`RENDERER_PROTOCOL_VERSION`, currently `2.0`; its unreleased train also adds an optional positive `dateOrder: { compared, conflicted }` witness on folded temporal domains). The laws it is
+versioned (`RENDERER_PROTOCOL_VERSION`, currently `2.3`; its unreleased train also adds an optional positive `dateOrder: { compared, conflicted }` witness on folded temporal domains). The laws it is
 reviewed against — what a capability flag may claim, and why — are written up
 in `src/contract/README.md`.
 

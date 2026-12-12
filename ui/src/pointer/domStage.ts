@@ -151,6 +151,8 @@ export function domStage(options: DomStageOptions = {}): DomStage {
     },
     press(point) {
       mount();
+      // A new filter can reflow the plot on this press. The chart owns the saved band.
+      band.hidden = true;
       at = point;
       arrow.hidden = false;
       moveTo(arrow, point);

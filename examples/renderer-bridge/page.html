@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two charts · Renderer comparison</title>
+<style>
+  body { margin: 4rem auto; padding: 0 1rem; max-width: 848px; background: #f4f6fb; color: #22263b; font: 15px/1.4 system-ui }
+  main { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0 }
+  section { border: 1px solid #dbe0ed; padding: 12px; border-radius: 12px; background: white }
+  html h2 { margin: .5rem; font-size: 18px }
+  svg text { font: 12px system-ui }
+  button { background: white; color: inherit; border: 1px solid #c1c6df; border-radius: 6px; padding: .6rem .9rem; cursor:pointer }
+  #read { background: #4639a5; color: white; border-color: transparent }
+  output { display: block; padding-top: 1rem }
+  [role=button] { cursor:pointer }
+</style>
+<body>
+<h1>Orders by region</h1>
+<p>Read the charts, then highlight the region with the most returns. Select a bar with Enter or Space.</p>
+<main class="vzf"></main>
+<button id="read">Read charts</button>
+<button id="point">Point to most returns</button>
+<button id="update">Change sales</button>
+<button id="revoke">Revoke access</button>
+<output aria-live="polite"></output>
+</body>
+</html>

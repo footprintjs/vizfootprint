@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { applyUpdate, conversation } from '../../skills/vizfootprint/examples/turns.mjs';
+import { applyUpdate } from '../../skills/vizfootprint/examples/turns.mjs';
 import { setup } from './mount.mjs';
 
 afterEach(cleanup);
@@ -38,15 +38,16 @@ it('a lost base or dataset update requires a new complete description', () => {
 });
 
 it('ignores delayed acknowledgements after a reset or a later turn', () => {
-  const ctx = conversation({ read: () => 'snapshot', forTurn: prior => prior ?? 'all' });
+  const ctx = setup();
   const a = ctx.prepare();
   ctx.reset();
   a.acknowledge();
   const b = ctx.prepare(true);
-  expect(b.packet).toBe('all');
+  expect(b.packet.kind).toBe('full');
   ctx.prepare(true);
   b.acknowledge();
-  expect(ctx.prepare(true).packet).toBe('all');
+  expect(ctx.prepare(true).packet.kind).toBe('full');
+  ctx.dispose();
 });
 
 it('refreshes in full across a grant change even when the caller retained the conversation', async () => {

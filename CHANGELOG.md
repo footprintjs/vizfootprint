@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Clear the drag preview on release so a filter that moves the chart leaves one selection band in the right place.
+
+- [Replay approved additions and removals](skills/vizfootprint/examples/history.mjs) on the dashboard time bar. Inspect which registered charts were present at a verified citation without moving the viewer.
+- [Switch saved findings between slides and a scrolling report](studio/src/report/README.md) using `ReportReader`. Each paragraph can show multiple cited views. The slide controls load on demand.
+
+- [Add an approved chart to an existing dashboard grid](studio/src/dashboardCharts/README.md) with the optional Studio hook or project a host-managed layout into measured cells. Keep the viewer's selection and existing chart theme.
+- [Connect a dashboard assistant](ui/src/pointer/README.md) to current chart descriptions and point at individual marks. Read dense charts one page at a time. Optional Highcharts and visx bindings reuse the same pointing tools.
+
 - Keep live descriptions distinct for chart layers. Report the current series field and available line gestures. Custom React charts can opt in with `useChartDescription`.
 - Add a [small agent skill](skills/vizfootprint/SKILL.md) with examples for chart context, tool calls and cited reports. Package the Vega-Lite bridge as JavaScript with declarations. Exclude test sources from consumer packages.
 - Check the generated guides and run their examples against the release archives.

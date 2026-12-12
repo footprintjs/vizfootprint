@@ -46,3 +46,7 @@ export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';
 export { createVizScreenContext } from './screenContext.js';
 export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';
 export { createVizChartActions, type VizChartActions, type VizChartAction, type VizChartActionsOptions } from './chartActions.js';
+export type { MarkScreen, MarkFrame, ScreenMark } from '../contract/locate.js';
+export { attachHighcharts, type HighchartsBars } from './adapters/highcharts.js';
+export { attachVisx, type VisxBars } from './adapters/visx.js';
+export { createVizDashboardAssistant, type Investigation } from './screenAssistant.js';

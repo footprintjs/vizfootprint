@@ -1,4 +1,5 @@
 import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
+import type { useMarkScreen } from '../markScreen.js';
 import type { BarDatum } from '../barProps.js';
 import { hoverWords, type HoverPort, type HoverVoice } from '../hover/index.js';
 import { ShareMark, countWords, type MarkPart } from '../share/index.js';
@@ -6,6 +7,7 @@ import type { BandSlot } from './bandSlots.js';
 
 interface GroupedBandProps {
   readonly category: string;
+  readonly markRef?: ReturnType<typeof useMarkScreen>;
   /** The band's sub-slots, one per group (`bandSlots`), and the highlighted part of each, in the same order. */
   readonly slots: readonly BandSlot<BarDatum>[];
   readonly parts: readonly MarkPart[];
@@ -56,6 +58,7 @@ export function GroupedBand(props: GroupedBandProps): JSX.Element {
           <g key={slot.group} {...props.voice.both(hovered, `${category} · ${slot.group}`)}>
             <ShareMark share={share} x={slot.x} y={barY} width={slot.width} height={h} rx={3} colour={colour} />
             <BarButton
+              mark={props.markRef && { bind: props.markRef, category, group: slot.group, count: d.count, max: props.max }}
               selectedClass={props.selectedClass}
               hovered={hovered}
               share={share}

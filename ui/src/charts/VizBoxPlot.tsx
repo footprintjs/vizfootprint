@@ -71,7 +71,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator } from './locate/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { LocatePort, MarkScreen } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 
 /** One HOST-computed box-plot summary for a category (`src/data`'s `boxSummary` is the canonical source). */
 export interface BoxPlotDatum {
@@ -165,6 +166,8 @@ export interface VizBoxPlotProps {
   readonly axes?: boolean;
   /** The host's locate port (`../contract/locate.ts`): asked where a category, a value, a range or a box (by its category) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
+  /** Read the reported count of each drawn category box from this mount. */
+  readonly screen?: MarkScreen;
 }
 
 /**
@@ -372,6 +375,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // WHERE IS IT ON SCREEN (`./locate`): the band of categories and the value axis, read only when the host asks.
   // A category's mark is its box (first to third quartile), the rect drawn for it, as visx's and Vega-Lite's box
   // plot draw it; a press in it lands on that category's column. With no box and no frame domain, no scale is drawn.
+  const screenMark = useMarkScreen(props.screen, svgRef, ['boxplot', viewId, xField, yField, countLabel], input.length);
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: height - PAD.b },
     ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
@@ -481,6 +485,9 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
               {/* the full-height transparent HIT area: keyboard + tooltip + click for the whole category column */}
               <rect
                 className="vzf-box-hit"
+                ref={Number.isFinite(g.count) && g.q1p >= rawLo && g.q3p <= rawHi ? screenMark?.({
+                  address: [g.category], label: g.category, measure: g.count, outline: markOutline(sel),
+                }) : undefined}
                 x={PAD.l + band * i}
                 y={top}
                 width={band}

@@ -7,7 +7,7 @@ import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/pa
 import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
 import { StoryPage } from '../story/index.js';
 import { useLayoutEffect, useState } from 'react';
-import { FindingReport, InlineFinding, ReportTemplatePicker, type ReportTemplate, type InlineChart } from './index.js';
+import { FindingReport, InlineFinding, ReportReader, ReportTemplatePicker, type ReportTemplate, type InlineChart } from './index.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const ledger = layerAddress('ledger', 'loans');
@@ -620,6 +620,78 @@ describe('FindingReport', () => {
     fireEvent.keyDown(target, { key: 'Escape' });
     expect(copies()).toEqual(['caption.1', 'caption.2']);
     expect(JSON.stringify([session.log.records, session.cursor(), session.head, session.bookmarks()])).toBe(before);
+  });
+});
+
+describe('ReportReader', () => {
+  it('keeps two cited charts distinct and switches layouts without moving the dashboard', async () => {
+    const { session, noteCommitId, access, charts, second } = await published();
+    const state = async () => JSON.stringify([session.log.records, session.cursor(), session.head, (await session.overview()).activeSelections]);
+    const before = await state();
+    const draw = vi.fn(chart('loans').render);
+    const local = new Map(charts).set(ledger, { ...chart('loans'), label: 'Monthly loans', render: draw });
+    const paragraphs = [{ id: 'overview', noteCommitId }, { id: 'details', noteCommitId, charts: local }];
+    const onIndexChange = vi.fn();
+    const pane = (mode: 'read' | 'slides', index: number) =>
+      <ReportReader session={session} access={access} charts={charts} paragraphs={paragraphs} template="compare"
+        mode={mode} index={index} onIndexChange={onIndexChange} actions={<button>Close</button>}
+        pageClassName="viewport" toolsClassName="controls" />;
+    const { rerender } = render(pane('slides', 0));
+    const next = await screen.findByRole('button', { name: 'Next' });
+    const page = screen.getByRole('region', { name: 'Story slide' });
+    expect(page.className).toBe('viewport');
+    expect(screen.getByRole('button', { name: 'Close' }).closest('nav')!.className).toBe('controls');
+    const poetry = await screen.findByRole('button', { name: 'Poetry' });
+    const lit = () => screen.getAllByRole('figure').map(el => el.lastElementChild!.textContent);
+    fireEvent.pointerEnter(poetry);
+    await waitFor(() => expect(lit()).toEqual(['k1', '']));
+    fireEvent.click(next);
+    expect(onIndexChange.mock.calls).toEqual([[1]]);
+    expect(screen.getByRole('article').id).toBe('overview');
+    expect(draw).not.toHaveBeenCalled();
+
+    rerender(pane('slides', 1));
+    await screen.findByText('Monthly loans');
+    expect(lit()).toEqual(['', '']);
+    fireEvent.focus(screen.getByRole('button', { name: 'June' }));
+    await waitFor(() => expect(lit()).toEqual(['', 'k1']));
+    expect(draw).toHaveBeenLastCalledWith({ highlighted: ['k1'], citation: {
+      noteCommitId, slot: 'caption', refIndex: 0, viewId: ledger, commitId: second,
+    } });
+    fireEvent.keyDown(page, { key: 'Home' });
+    expect(onIndexChange.mock.calls).toEqual([[1], [0]]);
+
+    rerender(pane('read', 1));
+    await waitFor(() => expect(lit()).toEqual(['', '', '', '']));
+    expect(screen.getAllByRole('article').map(a => a.id)).toEqual(['overview', 'details']);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(await state()).toEqual(before);
+  });
+
+  it('retires highlights on repeated slides, withdraws revoked figures and leaves no actions on an empty report', async () => {
+    const { session, noteCommitId, access, charts } = await published();
+    const stop = new AbortController();
+    const shared = { session, charts, access, signal: stop.signal };
+    const paragraphs = [{ noteCommitId }, { noteCommitId }];
+    const slides = (index: number, steps = paragraphs) =>
+      <ReportReader {...shared} mode="slides" paragraphs={steps} index={index} onIndexChange={vi.fn()} actions="Save" />;
+    const { rerender } = render(slides(0));
+    const first = await screen.findByRole('button', { name: 'June' });
+    fireEvent.pointerEnter(first);
+    await waitFor(() => expect(screen.getByTestId('loans').textContent).toBe('k1'));
+    rerender(slides(1));
+    const second = await screen.findByRole('button', { name: 'June' });
+    expect(second).not.toBe(first);
+    expect(screen.getByTestId('loans').textContent).toBe('');
+    act(() => stop.abort());
+    expect(screen.queryAllByRole('figure')).toHaveLength(0);
+    rerender(<ReportReader {...shared} mode="read" paragraphs={paragraphs} />);
+    expect(screen.getAllByText(/unavailable for this reader/)).toHaveLength(2);
+    rerender(slides(0, []));
+    expect(await screen.findByText(/no saved findings/)).toBeTruthy();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByText('Save')).toBeNull();
   });
 });
 

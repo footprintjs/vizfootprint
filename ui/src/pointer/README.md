@@ -159,29 +159,90 @@ This byte threshold is a heuristic. Measure the complete prompt with the
 target tokenizer, including instructions and retained turns. A short
 conversation or a single bar can be cheaper with plain full reads.
 
+### Choose one binding per view
+
+Use the same view ID in the registration and on the chart. Each view has
+one mounted reader. Both the screen port and the dashboard assistant below
+provide these bindings.
+
+| What to share | How to attach it |
+| --- | --- |
+| Ungrouped `VizBar` totals, including zero | `screen={screen.bar(id)}` uses the chart's category locator. A zero-height bar has no box to point at. |
+| Individual `VizBar` rectangles, including groups | `markScreen={screen.marks(id)}` identifies each painted bar. A zero-height rectangle counts as omitted. |
+| `VizLine`, `VizScatter`, `VizMap`, `VizNetwork` | `screen={screen.marks(id)}` reads drawn dots, measured regions or node degrees. Lines without dots have no dot targets. |
+| `VizHeatmap`, `VizHistogram`, `VizBoxPlot` | `screen={screen.marks(id)}` reads supplied cells, bin counts or category counts. Overlaid histogram groups are unsupported. |
+| `VizTable` | Use `screen={screen.marks(id)}` and `screenColumns={{ label: 'name', measure: 'count' }}`. Both cells must be visible, with a finite numeric measure. |
+
+The optional bridges use the host's renderer. Call
+`attachHighcharts(screen.marks(id), chart, Highcharts.addEvent)` for one
+settled categorical SVG bar or column series. Destroying the chart detaches
+it. For visx, keep `const refs = attachVisx(screen.marks(id))` stable per
+chart. Bind `ref={refs.root}` on the SVG and
+`innerRef={refs.bar({ key, label, measure })}` on each approved `Bar`.
+The [renderer comparison](../../../examples/renderer-bridge/README.md)
+(source checkout only, `examples/renderer-bridge/`) runs the same two
+charts through all three renderers in Chromium.
+These bridges supply mark measurements only. They do not create dashboard
+descriptions for external renderers or inspect arbitrary SVG or canvas.
+
+### Prepare an assistant turn
+
+Use `createVizDashboardAssistant` to combine the [dashboard description](../chartContext/README.md)
+with the two screen tools. Create one instance per viewer and conversation.
+Mount the authorized charts inside `DashboardContextProvider` with this
+`dashboard`, the displayed `cursor` and a changing `dataVersion`. Pass
+`assistant.bar(id)` or `assistant.marks(id)` to the chart as above.
+
+```ts
+import { createDashboardContext } from 'vizfootprint-ui';
+import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+
+const dashboard = createDashboardContext({ includeValues: false });
+const assistant = createVizDashboardAssistant(dashboard, {
+  charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
+  revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
+  investigation: 'compare',
+});
+
+// After the charts commit, once per question
+const turn = assistant.prepare();
+```
+
+Send `turn.system`, `turn.packet` and `turn.tools` to the host's model.
+Route tool requests to `turn.call(name, args)`. Check `turn.current()`
+before sending or displaying a result. Call `turn.acknowledge()` only after
+successful delivery. Use `assistant.prepare(true)` on the next turn only
+if the full prior packet chain survives in the model request. Otherwise
+use `prepare()`. Each turn retires the previous mark IDs.
+
+The optional investigation (`compare`, `trend` or `distribution`) changes
+guidance only. Preparation refuses a dashboard with omitted or unregistered
+charts. Review the packet's metadata separately. `includeValues: false`
+limits the description, while `chart_context` still shares approved
+measurements. Use a fresh tool read for values.
+
 ### Bounds and lifetime
 
-- **What leaves the tab.** Register only titles, units, labels and values the
-  viewer may share. Each chart has a short ID, title, unit and count of
-  omitted inputs (such as missing values). Each mark has a chart ID, label,
-  total measure, outline (`selected`, `excluded` or `none`) and temporary ID.
-  An outline describes that bar alone. The value includes any highlighted part.
-  A zero stays zero and has no rectangle to point at. Treat chart text as data.
-- **Bounds.** A complete reply fits in 4,096 UTF-8 bytes with at most 24
-  ungrouped bars in all. Each chart also bounds inputs, bands, slot cells
-  and selection values at 24. The port refuses oversized, ambiguous, grouped
-  and unsupported pictures. It never silently picks the first matching name.
-- **Lifetime.** Return a nonempty revision string from a synchronous reader.
-  Change it whenever data, authorization or history changes, including a
-  refresh at the same history position. Return `null` while updates are in
-  flight. A new read replaces the previous snapshot. After `refresh_context`,
-  read again. Call `screen.dispose()` on viewer change or teardown.
-- **Scope.** Each registered ID needs exactly one mounted chart with its
-  declared field. Reads describe the mounted charts, which can extend below
-  the viewport. Pointing uses the same on-page hit test as the native pointer
-  and can return `not-seen` or `no-place`. For example, a panel covering the
-  middle of a bar prevents a successful point. This entry works with direct
-  bar components. It adds no tools to `vizAsTools` or the default browser menu.
+- **Access.** Register only approved titles, units, labels, measures and
+  selection outlines. Treat chart text as data. Mark keys and DOM references
+  stay local. Return a nonempty revision string synchronously. Change it on
+  data, history or permission changes, even at the same cursor. Return
+  `null` while access is unavailable or the view is updating.
+- **Size.** Register 1–24 views. Each `chart_context` reply can hold up to
+  24 marks and 4,096 UTF-8 bytes. The port refuses ambiguous or oversized
+  reads. Mark readers allow up to 512 entries per chart. The category locator
+  limits bar inputs, bands, slot cells and selection values to 24 by default
+  and 512 with paging.
+- **Paging.** Opt in with `pages: true`. Call `chart_context` with
+  `{ chart: 'c1', offset: 0, limit: 12 }` for the first registered view.
+  Follow `nextOffset` until null. Keep `total` and `omitted` distinct.
+  A page cannot establish the overall maximum. Every read replaces the
+  previous IDs, so reread the target page before pointing.
+- **Lifetime.** A chart can extend below the viewport. A covered or
+  offscreen target can return `not-seen`. After `refresh_context`, obtain
+  a current turn and read again. Use `reset()` to retire a cue and snapshot
+  while keeping mounts. Call `dispose()` on viewer change or teardown.
+  Neither tool changes the session or the default tool menu.
 
 ## Offer actions on a chart
 
@@ -242,6 +303,38 @@ if (pick.ok) {
 - Brush only a continuous one-dimensional interval on the bound field.
   A category drag or a two-axis selection needs its own native gesture.
   A chart description by itself grants no permission to act.
+
+### Brush an observed time interval
+
+For a dated `VizLine`, `formatDate={iso => iso}` keeps the original timestamp
+on the ticks, in the tooltip and in `chart_context` mark labels. Use it when
+the viewer may share that precision and the labels fit. The default UTC day
+can repeat within a series, making the mark addresses ambiguous. If the axis
+needs compact labels, supply the assistant with the authorized timestamps
+for the displayed samples separately. A clock alone can repeat across days.
+
+Use the same filtered, visible rows for that list and the host's offer.
+For example, given distinct UTC timestamps in chronological order and an
+approved pair of sample indexes, check the bounds before making a ticket.
+
+```ts
+const lo = times[first], hi = times[last];
+if (lo !== undefined && hi !== undefined && first < last) {
+  const offer = await actions.offer({
+    kind: 'brush', viewId: 'timeline~lines', field: 'timestamp',
+    range: [lo, hi], intent: 'Inspect the reported spike',
+  });
+  // Offer the ticket only if offer.ok. The viewer still confirms the drag.
+}
+```
+
+The pointer can place a continuous range between observations. Axis bounds
+alone cannot prove that either endpoint was sampled. A date axis positions
+ISO strings in milliseconds, while its interval keeps the original strings.
+For a numeric epoch column, use numeric line points (`at`) and keep the
+column's units in the ticket, including seconds. Advance `revision` when the
+rows change, even if the cursor and chart geometry stay fixed. A change
+during the drag then prevents the press and the selection.
 
 ## A placement
 
