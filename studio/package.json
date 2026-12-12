@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-studio",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "private": true,
   "description": "The installable cockpit for vizfootprint \u2014 `desk`, a whole provenance dashboard (time strip, charts band, editor, notes, panels, story) driven by one session view and parameterised by a definition. Part of the footprintjs family.",
   "type": "module",
@@ -26,6 +26,11 @@
       "import": "./dist/story.js",
       "default": "./dist/story.js"
     },
+    "./report": {
+      "types": "./types/report/index.d.ts",
+      "import": "./dist/report.js",
+      "default": "./dist/report.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -48,8 +53,8 @@
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "*",
-    "vizfootprint": "^6.1.0",
-    "vizfootprint-ui": "^6.1.0"
+    "vizfootprint": "^6.2.0",
+    "vizfootprint-ui": "^6.2.0"
   },
   "peerDependenciesMeta": {
     "storydeck": {
@@ -70,6 +75,6 @@
     "typescript": "^5.5.0",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-ui": "6.1.0"
+    "vizfootprint-ui": "6.2.0"
   }
 }

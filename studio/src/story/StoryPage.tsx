@@ -37,13 +37,16 @@
  * `explore` are the host's too. A page component that guessed at either would
  * be guessing about the one thing the host actually knows.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createDashboardHover, savedRowsWhen, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import type { StoryOptions, StoryBookmark } from 'vizfootprint-ui/story';
 import { bootStory, frontMatterLine, type PageLens, type StoryBoot, type StoryFront, type StoryPageOpen } from 'vizfootprint-ui/story/page';
 import { readStoryPayload } from 'vizfootprint-ui/story/payload';
 import { StoryStage } from './StoryStage.js';
+import type { InlineStoryOptions, ReportTemplate } from '../report/index.js';
+
+const Report = lazy(async () => ({ default: (await import('../report/index.js')).FindingReport }));
 
 /** Which lens the reader is looking through. */
 export type StoryLensName = 'story' | 'explore';
@@ -72,6 +75,8 @@ export interface StoryLens extends PageLens {
 export interface StoryPageProps<Data = unknown> {
   /** Turn this page's payload into a live session. The host's, because its def is code. */
   readonly open: StoryPageOpen<Data>;
+  /** Present saved findings with their own read-only figures instead of the scrolling stage. */
+  readonly inline?: InlineStoryOptions & { readonly template?: ReportTemplate };
   /** The story lens's charts, bound to the session. */
   readonly figure: (lens: StoryLens) => ReactNode;
   /** The explore lens — the host's cockpit over the same session. */
@@ -83,7 +88,7 @@ export interface StoryPageProps<Data = unknown> {
   readonly className?: string;
 }
 
-export function StoryPage<Data = unknown>({ open, figure, explore, story, dwellMs, className }: StoryPageProps<Data>): JSX.Element {
+export function StoryPage<Data = unknown>({ open, figure, explore, story, inline, dwellMs, className }: StoryPageProps<Data>): JSX.Element {
   const [boot, setBoot] = useState<StoryBoot | null>(null);
   // the props the boot runs with, read once — a re-render must not re-open a session
   const opened = useRef({ open, story });
@@ -124,10 +129,11 @@ export function StoryPage<Data = unknown>({ open, figure, explore, story, dwellM
       </p>,
     );
   }
-  return wrap(<StoryPageDesk boot={boot} figure={figure} explore={explore} {...(dwellMs === undefined ? {} : { dwellMs })} />);
+  return wrap(<StoryPageDesk boot={boot} inline={inline} figure={figure} explore={explore} {...(dwellMs === undefined ? {} : { dwellMs })} />);
 }
 
 interface StoryPageDeskProps {
+  readonly inline: StoryPageProps['inline'];
   readonly boot: StoryBoot & { readonly ok: true };
   readonly figure: (lens: StoryLens) => ReactNode;
   readonly explore: (lens: StoryLens) => ReactNode;
@@ -140,7 +146,7 @@ interface StoryPageDeskProps {
  * same reason the stage mounts them once, and the cockpit mounted only while it
  * is being looked through.
  */
-function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): JSX.Element {
+function StoryPageDesk({ boot, inline, figure, explore, dwellMs }: StoryPageDeskProps): JSX.Element {
   const { view, session, post, front } = boot;
   const state = useSessionView(view);
   const [lens, setLens] = useState<StoryLensName>('story');
@@ -164,7 +170,8 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   // the saved selections the story cites: in the beats' words, and in the notes told at them
   const refs = [...post.sections.flatMap((s) => s.refs ?? []), ...post.bookmarks.flatMap((b) => (b.notes ?? []).flatMap((n) => n.refs ?? []))];
   const cited = refs.flatMap((r) => (r.saved === undefined ? [] : [r.saved]));
-  const linking = usePhraseLinking(hover, savedRows, cited, savedRowsWhen(state));
+  const linking = usePhraseLinking(hover, inline ? undefined : savedRows, cited, savedRowsWhen(state));
+  const notes = post.bookmarks.flatMap((beat) => beat.notes ?? []);
 
   /**
    * The door. ONE act — a new named path at the moment the beat names — and the
@@ -198,7 +205,11 @@ function StoryPageDesk({ boot, figure, explore, dwellMs }: StoryPageDeskProps): 
   return (
     <>
       <StoryFrontMatter front={front} title={post.meta.title} lens={lens} onLens={setLens} path={state.paths.current} refusal={refusal} />
-      {lens === 'story' ? (
+      {lens === 'story' && inline ? (
+        <Suspense fallback={<p role="status">Opening saved findings…</p>}>
+          <Report {...inline} session={session} paragraphs={notes.map(note => ({ noteCommitId: note.written }))} />
+        </Suspense>
+      ) : lens === 'story' ? (
         <StoryStage post={post} session={view} beatDoor={beatDoor} linking={linking} {...(dwellMs === undefined ? {} : { dwellMs })}>
           {figure(lensProps)}
         </StoryStage>

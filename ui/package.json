@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-ui",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "private": true,
   "description": "The designed, reusable component library for vizfootprint \u2014 a headless session-view adapter plus layout, chart, time-travel, and panel React components that render a coordinated, cause-tagged, branching-provenance dashboard. Part of the footprintjs family.",
   "type": "module",
@@ -19,6 +19,11 @@
     "./umd": "./dist/vizfootprint-ui.umd.js",
     "./styles.css": "./dist/vizfootprint-ui.css",
     "./package.json": "./package.json",
+    "./phrases": {
+      "types": "./types/phrases/index.d.ts",
+      "import": "./dist/phrases.js",
+      "default": "./dist/phrases.js"
+    },
     "./links": {
       "types": "./types/links/index.d.ts",
       "import": "./dist/links.js",
@@ -80,7 +85,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
-    "vizfootprint": "^6.1.0"
+    "vizfootprint": "^6.2.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -96,6 +101,6 @@
     "vega-lite": "6.4.3",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-vega-lite": "6.1.0"
+    "vizfootprint-vega-lite": "6.2.0"
   }
 }

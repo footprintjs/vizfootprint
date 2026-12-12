@@ -37,6 +37,7 @@
 import { registerRecordIndex } from './recordIndex.js';
 import { NativeAppendRefused, registerGuardedWriter, type NativeAppendGuard } from './appendGuard.js';
 import { replayInput } from './replayInput.js';
+import { citationFields } from './citationFields.js';
 import { PROSE_VIEW_PREFIX } from './proseLane.js';
 export { replayInput } from './replayInput.js';
 export { recordById } from './recordIndex.js';
@@ -167,6 +168,10 @@ export interface CommitRecord {
    * silently re-answered.
    */
   readonly data?: Readonly<Record<string, string>>;
+  /** JSON tuple of the dashboard revision, default table and chart table when the point was selected. */
+  readonly pointSource?: string;
+  /** The original commit id for each bookmark cited in this note, captured when the note was written. */
+  readonly bookmarkTargets?: Readonly<Record<string, string>>;
   /**
    * The RESOURCES this commit was true of: name → the version the dashboard
    * held when it landed (absent when the def declares none).
@@ -231,6 +236,10 @@ export interface CommitInput {
   cause: Cause;
   /** The data versions this commit is true of; absent = ask the log's `stampData` hook, if any. */
   data?: Readonly<Record<string, string>>;
+  /** Optional point source stamp. See {@link CommitRecord.pointSource}. */
+  pointSource?: string;
+  /** Original bookmark targets. See {@link CommitRecord.bookmarkTargets}. */
+  bookmarkTargets?: Readonly<Record<string, string>>;
   /** The resource versions this commit is true of; absent = ask the log's `stampResources` hook, if any. */
   resources?: Readonly<Record<string, string>>;
   /** The extents this commit is true of (table → row count); absent = ask the log's `stampExtents` hook, if any. */
@@ -356,6 +365,8 @@ export class CauseSelectionSession {
   }
 
   #commit(input: CommitInput, opts: { deferPublication?: boolean }, guard?: NativeAppendGuard): { record: CommitRecord; clause: CauseClause; cleared?: readonly CauseClause[] } {
+    const stamps = citationFields(input, true);
+    if (typeof stamps === 'string') throw new Error(`vizfootprint log: ${stamps}`);
     const offeredIdentity = input.agentCall;
     const identity = offeredIdentity === undefined ? undefined : copyAgentCall(offeredIdentity);
     const offeredApproval = input.approval;
@@ -445,6 +456,7 @@ export class CauseSelectionSession {
       cause,
       ts: input.ts ?? this.#records.length,
       ...(data !== undefined && Object.keys(data).length > 0 && { data: { ...data } }),
+      ...stamps,
       // absent when the def declares no resource, so a commit reads byte-identically to one written before resources existed
       ...(resourceVersions !== undefined && Object.keys(resourceVersions).length > 0 && { resources: { ...resourceVersions } }),
       // …and absent when no table declares `arrival: 'growing'`, on the same rule and for the same reason: a whole source has no extent, and inventing one would be the commit claiming what its source never declared
@@ -562,7 +574,7 @@ export function serializeLog(records: readonly CommitRecord[]): string {
 const RECORD_KEYS = new Set([
   'id', 'parent', 'correlationId', 'agentCall', 'approval', 'viewId', 'actorMeta', 'kind', 'field',
   'value', 'fields', 'clientViewIds', 'predicateSQL', 'cause', 'ts', 'data',
-  'resources', 'extents', 'clears',
+  'pointSource', 'bookmarkTargets', 'resources', 'extents', 'clears',
 ]);
 
 /**
@@ -704,7 +716,7 @@ function recordProblems(raw: unknown): string[] {
 }
 
 /** Rebuild ONE record data-only, from named fields. Nothing smuggled survives. */
-function rebuildRecord(raw: Record<string, unknown>): CommitRecord {
+function rebuildRecord(raw: Record<string, unknown>, stamps: Pick<CommitRecord, 'pointSource' | 'bookmarkTargets'>): CommitRecord {
   const record: CommitRecord = {
     id: raw.id as string,
     parent: raw.parent as string | null,
@@ -724,6 +736,7 @@ function rebuildRecord(raw: Record<string, unknown>): CommitRecord {
     cause: validateCause(raw.cause), // already judged above; this returns the normalized copy
     ts: raw.ts as number,
     ...('data' in raw && { data: { ...(raw.data as Record<string, string>) } }),
+    ...stamps,
     ...('resources' in raw && { resources: { ...(raw.resources as Record<string, string>) } }),
     ...('extents' in raw && { extents: { ...(raw.extents as Record<string, number>) } }),
     ...('clears' in raw && { clears: copyClears(raw.clears as ClearedSelection[]) }),
@@ -776,7 +789,9 @@ export function parseCommitLog(value: unknown): CommitLogParseResult {
     const problems = recordProblems(raw);
     // ONE sentence, naming the record once and then everything wrong with it
     if (problems.length > 0) return { ok: false, problems: [`${at(index, raw)}: ${problems.join('; ')}`] };
-    const record = rebuildRecord(raw as Record<string, unknown>);
+    const stamps = citationFields(raw, false);
+    if (typeof stamps === 'string') return { ok: false, problems: [`${at(index, raw)}: ${stamps}`] };
+    const record = rebuildRecord(raw as Record<string, unknown>, stamps);
     const first = byId.get(record.id);
     if (first !== undefined) {
       return { ok: false, problems: [`${at(index, raw)}: duplicate id — commit #${first} already has it`] };
