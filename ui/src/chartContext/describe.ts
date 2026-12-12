@@ -1,3 +1,4 @@
+import { readDetails } from './details.js';
 import type { ChartChannel, ChartDescription, ChartDescriptionInput, ChartSelection, DashboardContextOptions } from './types.js';
 
 // Never read a getter, inherit a value, or use the host array's species or methods.
@@ -45,7 +46,7 @@ function selectionValue(raw: unknown, kind: string) {
 }
 
 /** Bound each chart independently. Do not walk source rows, execute a predicate or serialize user objects. */
-export function describe(input: ChartDescriptionInput, options: DashboardContextOptions): ChartDescription {
+export function describe(input: ChartDescriptionInput, options: DashboardContextOptions, viewId = input.viewId): ChartDescription {
   let partial = input.partial === true;
   const include = options.includeValues !== false;
   function limited<T>(list: readonly T[]): readonly T[] {
@@ -68,7 +69,7 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     partial = true;
     return undefined;
   }
-  const meta = Object.hasOwn(options.metadata ?? {}, input.viewId) ? options.metadata![input.viewId] : undefined;
+  const meta = Object.hasOwn(options.metadata ?? {}, viewId) ? options.metadata![viewId] : undefined;
   const channels: [string, ChartChannel][] = [];
   for (const [key, channel] of Object.entries(input.channels)) {
     if (!channel) continue;
@@ -111,10 +112,9 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     hoveredKeys.push(text(key));
   }
   const outline = include && input.outline ? capture(() => match(input.outline!)) : undefined;
-  const details = input.details && Object.fromEntries(Object.entries(input.details).filter(([, v]) => v !== undefined)
-    .map(([key, v]) => [key, !include && key === 'sortNotice' ? 'unavailable' : typeof v === 'string' ? text(v) : v]));
+  const details = readDetails(input, include, text, () => { partial = true; });
   return {
-    viewId: text(input.viewId), kind: input.kind, title: words(meta?.title ?? input.title),
+    viewId: text(viewId), kind: input.kind, title: words(meta?.title ?? input.title),
     channels: Object.fromEntries(channels), details, selections, resolve: input.selection?.resolve, outline,
     marks: input.unavailable ? undefined : input.marks, omitted: input.omitted, unavailable: !include && input.unavailable ? 'unavailable' : words(input.unavailable),
     actions: input.unavailable ? [] : input.actions && limited(input.actions).map(text),

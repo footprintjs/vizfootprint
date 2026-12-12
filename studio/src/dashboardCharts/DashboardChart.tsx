@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { useChartDescription } from 'vizfootprint-ui';
+import { chartContext } from './context.js';
 import type { ChartData, ChartRecipe } from 'vizfootprint/dashboard-charts';
 import { Comparison } from './Comparison.js';
 import { Distribution } from './Distribution.js';
@@ -41,8 +43,13 @@ function describe(data: ChartData): string {
 
 /** Render a measurement of a host-approved chart without reading or changing the dashboard. */
 export function DashboardChart({ recipe, data }: DashboardChartProps) {
-  const title = useId();
   if (!matches(recipe, data)) return <p role="status">The measurements do not match this chart.</p>;
+  return <ApprovedChart data={data} />;
+}
+
+function ApprovedChart({ data }: Pick<DashboardChartProps, 'data'>) {
+  const title = useId();
+  useChartDescription(() => chartContext(data));
   const coverage = data.goal === 'correlation' ? 'contributed to at least one pair of distinct fields' : 'used';
   return (
     <figure data-vzf="dashboard-chart" data-goal={data.goal} data-chart-id={data.id} aria-labelledby={title}

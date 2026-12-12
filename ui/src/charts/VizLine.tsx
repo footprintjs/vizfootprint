@@ -239,6 +239,8 @@ export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 export interface VizLineProps extends LineDotOptions {
   /** Pick and highlight the original value of the bound colour field. */
   readonly selectSeries?: boolean;
+  /** Source of pre-grouped series. Used for context only when encoding.color is absent. */
+  readonly seriesField?: string;
   /** Show the names of plotted series beside their last drawn ends when space permits. */
   readonly endLabels?: boolean;
   /** Show only these series names in the legend, or hide the key entirely. */
@@ -884,6 +886,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // THE VIEW'S OWN SET — read for the band's outlines and for the POLARITY a band drag keeps (`VizBar` ·
   // `endRun` passes the same `set.exclude`: a drag inside an exclude-set removes from it, it never flips).
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
+  const colorField = encoding.color ?? props.seriesField;
   const seriesField = props.selectSeries ? encoding.color : undefined;
   const controls = useSeriesControls(seriesField, data, props.selection, onEmit);
   // THE VOICE. The dots are not all drawn by every render (`./markLayers`), and a series' ids are listed
@@ -1322,6 +1325,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
     },
   }));
   const chartTitle = props.ariaLabel ?? `${yLabel} over ${xLabel}`;
+  // Reuse the actual controls. A hidden singleton has no mark to press and a
+  // label shared by two distinct cells has no single value to select.
+  const seriesGroups = noPlot || cramped !== undefined ? [] : seriesRuns.map((s, run) =>
+    controls.group(s.name, layer[run]!.visible, keyActions));
   useChartDescription(() => ({
     viewId, kind: 'line', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: noPlot ? 'No room for the date-order notes and plot' : cramped,
@@ -1331,7 +1338,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         domain: band ?? (ticksOn(painted, windowX ?? props.domain?.x, xKind) ? x.domain : undefined),
       },
       y: { field: valueField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
-      color: encoding.color === undefined ? undefined : { field: encoding.color, scale: 'band' },
+      color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
     },
     // Zoom clips vertices, and suppressing dots can hide a singleton. Neither
     // the vertex total nor the scheduled slice count is a visible count then.
@@ -1344,9 +1351,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
     },
     actions: [
       ...(onEmit && painted ? ['brush'] : []),
-      ...(onEmit && painted && (banded || seriesField !== undefined) ? ['select'] : []),
+      ...(onEmit && painted && (banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)) ? ['select'] : []),
       ...(gestures.on ? ['zoom'] : []),
-      ...(voiced && painted ? ['hover'] : []),
+      ...(voiced && painted && layer.some(run => run.visible) ? ['hover'] : []),
       ...(drawY && (onReencode || onReencodeRequest) ? ['reencode'] : []),
     ],
   }));
@@ -1413,9 +1420,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {seriesRuns.map((s, run) => {
           // the series' rows as it draws them, under the host's hover (`./hover`, the one rule)
           const line = lines[run]!;
-          const { paths, dot, visible } = layer[run]!;
+          const { paths, dot } = layer[run]!;
           return (
-            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(controls.group(s.name, visible, keyActions), line)} {...voice.focusAsked(JSON.stringify(['series', s.name ?? null]))}>
+            <g key={s.name ?? '__single__'} className="vzf-line-series" {...namedWithHover(seriesGroups[run]!, line)} {...voice.focusAsked(JSON.stringify(['series', s.name ?? null]))}>
               <PathSlices plan={plan} run={run} drawn={draw.slices} build={paths} hover={line} />
               <MarkSlices plan={plan} run={run} drawn={draw.slices} build={dot} selections={selections} hovers={hovers} />
             </g>

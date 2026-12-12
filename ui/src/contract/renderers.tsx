@@ -56,7 +56,7 @@
  */
 
 import { mountContexts, storeFor } from '../chartContext/store.js';
-import { Registry } from '../chartContext/useChartDescription.js';
+import { LayerIdentity, Registry } from '../chartContext/useChartDescription.js';
 import { placedEdge, placedNode } from '../charts/positions/network.js';
 
 import { tableSortProps } from './arrangement/tableSort.js';
@@ -2014,34 +2014,37 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
               // its own y (an independent or per-layer y it binds) takes an edge on a two-axis frame — the frame picks which
               ownY: ownY(f, frame),
               bindsY: f.layer.encodings.y !== undefined,
-              render: (draw) =>
-                layerElement(f.adapter, f.spec, {
-                  viewId: handshake.viewId,
-                  layerId: f.layer.layerId,
-                  rows: f.layer.rows,
-                  encodings: f.layer.encodings,
-                  // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
-                  selection,
-                  // the frame has ONE hover; each layer's marks read it by their own row ids
-                  hover: state.hover,
-                  ...partlyOf(state),
-                  width: draw.width,
-                  height: draw.height,
-                  // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture
-                  callbacks,
-                  // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
-                  // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
-                  // count ceiling rather than taking somebody else's value span as its height
-                  domain: { ...domain, ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
-                  dateOrderOnFrame: true,
-                  ...fold,
-                  // the words declared for what THIS layer draws, against its own table (2.3)
-                  ...labelsOf(f.layer.fieldLabels),
-                  axes: draw.axes,
-                  ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
-                  // the ink of this layer's scale, when the frame decided there are two of them (law 4)
-                  ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
-                }, { layerId: f.layer.layerId, kind: f.kind, description: f.description }),
+              render: (draw) => (
+                <LayerIdentity.Provider value={{ viewId: handshake.viewId, layerId: f.layer.layerId }}>
+                  {layerElement(f.adapter, f.spec, {
+                    viewId: handshake.viewId,
+                    layerId: f.layer.layerId,
+                    rows: f.layer.rows,
+                    encodings: f.layer.encodings,
+                    // the fold at THIS layer's address (1.8); the frame's one fold where the host pushed none (1.7)
+                    selection,
+                    // the frame has ONE hover; each layer's marks read it by their own row ids
+                    hover: state.hover,
+                    ...partlyOf(state),
+                    width: draw.width,
+                    height: draw.height,
+                    // the LAYER speaks whenever it has a bundle; with none the view speaks and the address is lost, not the gesture
+                    callbacks,
+                    // ONLY what THIS layer binds — never the frame's whole fold (`draw.domain`), because
+                    // an axis a layer never declared is not its axis: a bar that binds no y keeps its own
+                    // count ceiling rather than taking somebody else's value span as its height
+                    domain: { ...domain, ...(draw.domain.yTarget === undefined ? {} : { yTarget: draw.domain.yTarget }) },
+                    dateOrderOnFrame: true,
+                    ...fold,
+                    // the words declared for what THIS layer draws, against its own table (2.3)
+                    ...labelsOf(f.layer.fieldLabels),
+                    axes: draw.axes,
+                    ...(draw.axisSide === undefined ? {} : { axisSide: draw.axisSide }),
+                    // the ink of this layer's scale, when the frame decided there are two of them (law 4)
+                    ...(draw.scaleHue === undefined ? {} : { scaleHue: draw.scaleHue }),
+                  }, { layerId: f.layer.layerId, kind: f.kind, description: f.description })}
+                </LayerIdentity.Provider>
+              ),
             };
           })}
           dateOrderNotes={frameDateOrderNotes(framed.map((f) => ({ layer: f.layer, dateText: f.facts.dateText })), frame)}
