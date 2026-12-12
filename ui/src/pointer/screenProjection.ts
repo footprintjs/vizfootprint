@@ -12,6 +12,7 @@ export interface Page {
   readonly chart: string;
   readonly offset: number;
   readonly limit: number;
+  readonly after?: string;
 }
 export interface Binding {
   readonly viewId: string;
@@ -46,7 +47,7 @@ function validate(root: Element, marks: readonly ScreenMark[]) {
     if (!text(key) || !text(label) || !Number.isFinite(measure)
       || !['none', 'selected', 'excluded'].includes(outline)) return 'unsupported';
     if (keys.has(key) || labels.has(label) || elements.has(element)) return 'ambiguous';
-    if (root === element || !root.contains(element)) return 'unavailable';
+    if (root === element || !root.contains(element) || !available(element)) return 'unavailable';
     keys.add(key);
     labels.add(label);
     elements.add(element);
@@ -84,6 +85,13 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
       if (reason) return fail(reason);
     }
     identity.push(element);
+    // A page can be compared only while the entire bounded picture stays equal.
+    // Keep references locally. Nothing outside this page is serialized.
+    if (page) {
+      identity.push(String(omitted));
+      for (const row of rows) identity.push(row.label, String(row.measure), row.outline);
+      if (!nativeBar) for (const row of frame.marks as readonly ScreenMark[]) identity.push(row.key, row.element);
+    }
     charts.push({ chart, title, unit, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
     for (let i = start; i < end; i++) {
       const row = rows[i]!;
@@ -94,8 +102,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
       if (nativeBar) targets.set(mark, { frame, label, measure, unit });
       else {
         const { element: target, key } = row as ScreenMark;
-        if (!available(target)) return fail('unavailable');
-        identity.push(key, target);
+        if (!page) identity.push(key, target);
         targets.set(mark, { frame: { element: target }, label, measure, unit });
       }
     }

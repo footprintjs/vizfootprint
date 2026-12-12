@@ -15,7 +15,7 @@ export function linkLocations(root, rows) {
     const summary = root.querySelector('.geo-hint');
     if (summary) summary.textContent = '';
   }
-  function show(key, agent = false) {
+  function show(key, agent = false, region) {
     clear();
     const area = location(key);
     const row = rows.find(row => row.category === key);
@@ -25,7 +25,8 @@ export function linkLocations(root, rows) {
     if (matches.length !== 1) return;
     const kind = agent ? 'guide' : 'viewer';
     matches[0].setAttribute('data-education-cue', kind);
-    const shapes = regions().filter(shape => shape.dataset.region === area);
+    // Cosmetic pairing only. The guide has already landed on the native mark.
+    const shapes = regions().filter(shape => shape.dataset.region === (agent ? region : area));
     if (area !== unspecified && shapes.length === 1) shapes[0].setAttribute('data-education-cue', kind);
     const summary = root.querySelector('.geo-hint');
     if (summary) summary.textContent = (area === unspecified ? 'No emirate specified' : area) + ' · ' + row.count;
@@ -48,5 +49,5 @@ export function linkLocations(root, rows) {
   for (const name of ['pointerover','focusin']) root.addEventListener(name, enter, { signal });
   for (const name of ['pointerout','focusout']) root.addEventListener(name, leave, { signal });
   for (const name of ['scroll','resize']) window.addEventListener(name, clear, { capture: true, signal });
-  return { point: key => show(key, true), clear, dispose() { lifetime.abort(); clear(); } };
+  return { point: (key, region) => show(key, true, region), clear, dispose() { lifetime.abort(); clear(); } };
 }

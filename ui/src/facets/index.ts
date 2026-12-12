@@ -1,4 +1,5 @@
 export { MAX_FACETS } from 'vizfootprint/def';
+export type { FacetDescription, FacetPanelDescription } from '../chartContext/types.js';
 export {
   mountFacetGrid,
   type FacetGridOptions,

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { DashboardContextProvider, createDashboardContext } from './index.js';
+import { createVizDashboardAssistant } from '../pointer/screenAssistant.js';
+import { DashboardContextProvider, createDashboardContext, useChartDescription } from './index.js';
 import { describe as project } from './describe.js';
 import { VizBar } from '../charts/VizBar.js';
 import { type ChartDescriptionInput } from './types.js';
@@ -51,4 +52,29 @@ it('can replace one chart without replaying unchanged charts, with a full read o
   expect(ctx.forTurn(single).kind).toBe('full');
   rerender(show(1));
   expect(ctx.forTurn(tooMany).kind).toBe('full');
+});
+
+it.each(['scatter', 'frame', 'bar'] as const)('never shortens a %s identity into another grant', kind => {
+  const ctx = createDashboardContext();
+  const prefix = 'x'.repeat(159);
+  const exact = prefix + '…';
+  const grant = createVizDashboardAssistant(ctx, {
+    charts: [{ viewId: exact, field: 'a', title: 'View', unit: 's' }], frames: [exact], revision: () => '1',
+  });
+  function Slot({ id }: { id: string }) {
+    useChartDescription(() => ({ viewId: id, kind, channels: {}, title: id === exact ? 'allowed' : 'hidden' }));
+    return null;
+  }
+  const show = (id: string) => <DashboardContextProvider context={ctx}><Slot id={id} /></DashboardContextProvider>;
+  const { rerender } = render(show(exact));
+  const first = grant.prepare();
+  expect(ctx.read().charts[0]?.viewId).toBe(exact);
+  first.acknowledge();
+  rerender(show(prefix + '-other'));
+  expect(first.current()).toBe(false);
+  expect(() => grant.prepare(true)).toThrow('unavailable');
+  expect(ctx.read()).toMatchObject({ charts: [], omittedCharts: 1 });
+  rerender(show(exact));
+  expect(grant.prepare(true).packet).toMatchObject({ kind: 'full', charts: [{ viewId: exact, title: 'allowed' }] });
+  grant.dispose();
 });

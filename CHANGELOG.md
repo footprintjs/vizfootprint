@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Read [dashboard descriptions and measurements together](ui/src/pointer/README.md#prepare-an-assistant-turn) with `prepareWithMeasurements`. A stable access scope lets history steps reuse delivered context while retiring old pointers. Rebuild the description with `applyDashboardUpdate`.
+- Include [faceted scatter panels](ui/src/facets/README.md) in dashboard context. Filtering, drawing and unmounting update one shared view. Grid notices require the same permission as the panels. Oversized chart IDs count as omitted to prevent ambiguous matches.
+
+- Continue a [dense chart read](ui/src/pointer/README.md) with `after` to catch changes between pages. Discover approved chart titles and get guidance when a source needs to be narrowed.
+- Share a layered frame summary explicitly with `frames`. Each layer still needs its own permission and mark reader.
+- Try the [two-turn walkthrough](examples/host-walkthrough/README.md), compare [pointing across renderers](examples/renderer-bridge/MEASUREMENTS.md) and point to regions in the education demo.
+
 ## 6.3.0 — 2026-12-12
 
 - Keep Studio charts and the time slider in place as filters and step counts change. Open the [selection strip](ui/src/panels/README.md#selection-strip) for complete labels and actions on small screens. The agent pointer can reach the same **Clear all** button.

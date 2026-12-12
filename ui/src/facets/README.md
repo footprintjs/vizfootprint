@@ -38,3 +38,27 @@ The grid normally names only groups observed in the permitted view. To retain an
 Group panels use the existing group-value order and typed identities. Each caption names the group and its visible row count. `MAX_FACETS` is 16, the number of interactive charts in a four-by-four comparison. This limit admits panels. Each cell also needs enough height and width for the stock point layer to draw its marks. The default column count is the square root rounded up, or set `columns` from 1 to 16. A complete read with more groups reports its distinct count. Each read uses the frame reader's 100,000-row limit. An incomplete read cannot establish the count.
 
 This follows the faceting and scale-resolution conventions of Vega-Lite, Observable Plot's facet channels and ggplot2's wrapped panels.
+
+## Include the grid in dashboard context
+
+Each cell mounts in its own React root. Pass the same authorized `dashboardContext` used by the rest of the dashboard to include the grid. Wrapping the container in a provider alone leaves the grid out.
+
+```ts
+import { createDashboardContext, mountFacetGrid } from 'vizfootprint-ui';
+
+const dashboardContext = createDashboardContext();
+const grid = mountFacetGrid(element, {
+  view, table: 'measurements', callbacks: dotsCallbacks, current: () => permitted, dashboardContext,
+});
+await grid.update(renderState);
+const prior = dashboardContext.read();
+// After a filter, draw the current state and read the changes for the same recipient.
+await grid.update(nextState);
+const packet = dashboardContext.forTurn(prior);
+```
+
+The grid occupies one chart slot under the original view ID. Its `facets` field carries the scale policy, membership and up to 16 panels in display order. Each panel reports its permitted row count. The painted count and omitted count remain absent while the marks are still drawing. Subscribe to the dashboard for that later update. A panel ID is opaque and local to its view and current read scope. It lasts while the group stays mounted. Use the chart's view for interactions.
+
+An observed-only membership is partial. A missing grant, incomplete window or refused grid replaces the picture with an unavailable description. Its `facets: null` still requires the grid grant because the notice may report a group count. A single undrawable panel is marked unavailable in its own entry. Captions longer than 160 characters are withheld and marked partial. With `includeValues: false`, all panel captions and domains are withheld, as are literal selections and hover keys.
+
+Replace the source object and call `update` when access changes. Unmounting removes the grid from context. Start a new dashboard and discard retained snapshots when the authorized recipient or grant changes.

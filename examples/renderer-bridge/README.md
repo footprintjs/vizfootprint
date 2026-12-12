@@ -1,6 +1,8 @@
 # Point at a bar in an existing chart
 
-The same two charts run in [VizBar](native.jsx), [Airbnb visx](visx.jsx) and [Highcharts](highcharts.js). In each example the host owns selection, keyboard input and viewer access. The screen tools can read the displayed measures and briefly point at one. The two West bars have different values.
+The same two charts run in [VizBar](native.jsx), [Airbnb visx](visx.jsx) and [Highcharts](highcharts.js). In each example the host owns selection, keyboard input and viewer access. The screen tools can read the displayed measures and briefly point at one. Initially the two West bars have different values. One control makes them equal and adds a tie within Returns.
+
+[See the measured page sizes, keyboard timings and pointing checks](MEASUREMENTS.md).
 
 ## Run from local packages
 
@@ -12,11 +14,16 @@ node examples/renderer-bridge/smoke.mjs /path/to/core.tgz /path/to/ui.tgz
 
 This creates a temporary project, installs the two local Viz archives and pinned example dependencies, compiles [the public TypeScript caller](contract.tsx), runs Chromium, prints JSON and removes the project. No server, model, external dataset or published Viz package is needed. The renderer libraries stay in the example install. Use your own Highcharts license as applicable.
 
-For an interactive page append `native`, `visx` or `highcharts` to the command. Click **Read charts**, then **Point to most returns**. The ring lands on West in Returns. Select that bar with Enter and clear it with Space. Read again, change sales, and try pointing from the earlier snapshot. The page asks for fresh context. Revoke access to block further reads.
+For an interactive page append `native`, `visx` or `highcharts` to the command. Try this with the keyboard alone.
+
+1. Tab to **Read charts** and press Enter. Tab to **Point to first leader** and press Enter again. The ring lands on West in Returns, leaving focus on the button.
+2. Turn on **Tie values**. Both West bars now show 12, as does South in Returns. Shift+Tab back to read. The answer names both leaders. Pointing picks the first in display order, West in Returns.
+3. Turn on **Hide West**. Pointing with the old result asks for fresh context. Read again and point to South. Revoking access clears an active highlight and blocks new reads.
+4. Tab to a bar. Press Enter to select and Space to clear. The Highcharts example supplies its own keyboard buttons on the SVG marks. It disables Highcharts’ separate accessibility module.
 
 ## Bind a chart
 
-The [host](dashboard.js) registers each approved chart with `createVizScreenTools` from `vizfootprint-ui/pointer`. In your application, change `revision()` whenever the viewer, grant, data or history changes. Return null while access is unavailable. Dispose the tools when the viewer leaves. The example keeps the revision stable during a redraw to test the independent picture check.
+The [host](dashboard.js) registers each approved chart with `createVizScreenTools` from `vizfootprint-ui/pointer`. In your application, change `revision()` whenever the viewer, grant, data or history changes. Return null while access is unavailable. Dispose the tools when the viewer leaves. The example advances the revision and calls `reset()` on filter, tie, resize and access changes. **Change sales** deliberately keeps the revision stable to test the independent picture check.
 
 **Highcharts** uses the mounted single-series categorical SVG column or bar chart.
 
@@ -40,6 +47,11 @@ Pass `tools.marks(viewId)` as `screen`. Bind only the visible bars you intend to
 
 ## Reading the benchmark
 
-The runner checks a real DOM hit, selection, paging, stale data, obstruction, access revocation and teardown. It also checks clipped Highcharts columns and a delayed redraw. Bundle figures cover minified browser JavaScript and its gzip size, with shared CSS reported separately. The connected version adds the screen tools and example controls. The plain version draws the same charts with keyboard selection. The unused optional DuckDB import stays external.
+The [browser checks](checks.mjs) traverse real controls with Tab and Shift+Tab. Each renderer must land five highlights on the expected Returns bars at 1050 and 375 px, preserve focus and selection, retire four stale targets, and refuse an obstructed target. The runner also checks paging, teardown, clipped Highcharts columns and a delayed redraw. Any failed check stops the run. The context digest replaces the fresh snapshot and its prefix in mark IDs with zeros so you can compare the remaining bytes. These checks count stale pointers only. No session writes or model calls occur.
 
-Timings use 30 batches of ten operations after five warmup batches and report median and p95 time per call. Redraw changes one value and forces layout. Point measures an immediate cue on a current snapshot. These are local scripting and layout timings for eight bars. They exclude frame presentation, network, model calls and animation.
+- **Size** reports minified JavaScript in bytes before and after gzip at level 9. Add the separately reported shared HTML and CSS for the application total. The HTML includes its stylesheet and script references. Plain draws both charts with keyboard selection. Connected adds the screen tools and demo controls. The unused optional DuckDB import stays external.
+- **Browser tasks** use [six fresh page pairs](measure.mjs) per renderer in one browser, alternating which arm loads first. Chromium serves the same HTML and CSS and the chosen bundle from memory. Ready runs from navigation start through load, font readiness and two animation frames. All eight bars must be reachable by hit test and tabbable. This excludes network and browser launch. Six samples make ready p95 the slowest load.
+- **Interaction** starts at the trusted keydown timestamp. Two animation frames later the focused bar must have the requested pressed state, or the highlight must hit the exact target. This allows a paint opportunity without measuring physical display latency. Each page toggles Returns West twice with Enter and Space. Each connected page also reads once and points four times. A passing run records 24 selections per arm and 24 point checks per renderer. The paired deltas subtract the plain observation from its connected counterpart at the same pair and key position. All p95 figures use nearest rank.
+- **Scripting** lists separate read, immediate point and forced-layout redraw timings. Median and p95 summarize 30 batch means of ten calls each after five warmup batches.
+
+Keep the JSON and the archive hashes with your measurements. Local differences on eight bars depend on the browser, display cadence and machine load. Avoid general speed rankings.

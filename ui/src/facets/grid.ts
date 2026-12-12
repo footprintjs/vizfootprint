@@ -7,6 +7,7 @@ import {
   type ViewQueryResult,
 } from 'vizfootprint/session';
 import { FRAME_ROW_LIMIT } from '../adapter/frame.js';
+import type { DashboardContext } from '../chartContext/store.js';
 import { layeredRenderer } from '../contract/renderers.js';
 import {
   RENDERER_PROTOCOL_VERSION,
@@ -15,6 +16,7 @@ import {
   type RenderState,
 } from '../contract/types.js';
 import { completeFacetWindow, INCOMPLETE_WINDOW, INCOMPLETE_MEMBERSHIP, planGrid, type FacetCell } from './plan.js';
+import { facetContext, type PanelCapture } from './context.js';
 
 /** One host-authorized read scope. Replace its identity when the session, position, version or permission changes. */
 export interface FacetSource {
@@ -28,6 +30,8 @@ export interface FacetGridOptions {
   readonly view: ViewEncodingDecl;
   readonly table: string;
   readonly callbacks: RendererCallbacks;
+  /** Enroll this view in the authorized dashboard. Each panel remains inside its one slot. */
+  readonly dashboardContext?: DashboardContext;
   current(): FacetSource | undefined;
 }
 export type FacetGridState = Pick<
@@ -44,11 +48,21 @@ interface MountedCell {
   figure: HTMLElement;
   caption: HTMLElement;
   chart: MountedRenderer;
+  panel?: PanelCapture['panel'];
 }
 
 /** Mount a single-table point grid. Cells share the original view's callback bundle. */
 export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedFacetGrid {
   const { view, table, callbacks, current } = options;
+  const context = options.dashboardContext && facetContext(options.dashboardContext, view.viewId);
+  function readScope() {
+    try {
+      return current();
+    } catch {
+      // A failed grant check cannot leave the previous picture readable.
+      return undefined;
+    }
+  }
   const layout = el.ownerDocument.createElement('div');
   layout.className = 'vzf-facet-grid';
   el.append(layout);
@@ -60,7 +74,9 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
   let live = true;
   let previous: FacetSource | undefined;
   let key: string | undefined;
+  let facetField: string | undefined;
   const clear = () => {
+    context?.clear();
     for (const cell of cells.values()) cell.chart.unmount();
     cells.clear();
     membershipNote.remove();
@@ -73,6 +89,7 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
     status.setAttribute('role', 'status');
     status.textContent = message;
     layout.append(status);
+    context?.unavailable(message);
   };
   const mountCell = (id: string) => {
     const doc = el.ownerDocument;
@@ -82,12 +99,14 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
     const plot = doc.createElement('div');
     figure.append(caption, plot);
     const renderer = layeredRenderer({ layers: { points: { kind: 'point', idField: key } } });
-    const chart = renderer.mount(plot, {
+    const handshake = {
       viewId: view.viewId,
       protocolVersion: RENDERER_PROTOCOL_VERSION,
       callbacks,
-    });
-    const cell = { figure, caption, chart };
+    };
+    const panel = context?.mount(handshake);
+    const chart = renderer.mount(plot, handshake);
+    const cell = { figure, caption, chart, panel };
     cells.set(id, cell);
     return cell;
   };
@@ -108,8 +127,9 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
     layout.style.width = `${state.size.width}px`;
     const width = Math.max(1, (state.size.width - GAP * (n - 1)) / n);
     const height = Math.max(1, (state.size.height - GAP * (lines - 1)) / lines - 24);
+    const panels: PanelCapture[] = [];
     plan.forEach((group, i) => {
-      const { figure, caption, chart } = cells.get(group.id) ?? mountCell(group.id);
+      const { figure, caption, chart, panel } = cells.get(group.id) ?? mountCell(group.id);
       const title = `${group.label} · ${group.rows.length} ${group.rows.length === 1 ? 'row' : 'rows'}`;
       caption.textContent = title;
       caption.dir = 'auto';
@@ -130,28 +150,32 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
           },
         ],
       });
+      if (panel) panels.push({ panel, label: group.label, rows: group.rows.length });
     });
+    return panels;
   }
   return {
     async update(state) {
       if (!live) return;
       const request = ++generation;
+      context?.pause();
       // The host can call update or unmount synchronously inside current().
       const ownsUpdate = () => live && request === generation;
-      const scope = current();
+      const scope = readScope();
       if (!ownsUpdate()) return;
-      if (!scope || previous !== scope) clear();
+      if (!scope || previous !== scope || (context && facetField !== state.encodings.facet)) clear();
       previous = scope;
       if (!scope) return notice('Facet rows are unavailable for this view.');
       if (!isFacetDecl(view.facet) || view.layers?.length || !['point', 'scatter'].includes(view.chartKind)) {
         return notice('Declare a facet on a single-table point or scatter view to draw this grid.');
       }
       const field = state.encodings.facet;
+      facetField = field;
       const { x, y } = state.encodings;
       if (!field || !x || !y) return notice('Bind a facet field and both point axes to draw this grid.');
       const stillCurrent = () => {
         if (!ownsUpdate()) return false;
-        const active = current();
+        const active = readScope();
         if (!ownsUpdate()) return false;
         if (active === scope) return true;
         notice('The facet input changed. Refresh the grid for the current position and permission.');
@@ -196,9 +220,10 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
           clear();
           key = plan.key;
         }
-        paint(plan.cells, state, view.facet.columns ?? Math.ceil(Math.sqrt(plan.cells.length)));
+        const panels = paint(plan.cells, state, view.facet.columns ?? Math.ceil(Math.sqrt(plan.cells.length)));
         if (universe) membershipNote.remove();
         else layout.after(membershipNote);
+        context?.publish(panels, state, view.facet, !!universe, stillCurrent);
       } catch {
         if (stillCurrent()) notice('The facet input could not be read or drawn. Refresh the grid.');
       }

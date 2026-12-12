@@ -182,3 +182,94 @@ it('retires a glide on a dashboard change even when the viewer grant and measure
   expect(document.querySelector('.vzf-pointer')).toBeNull();
   app.dispose();
 });
+
+describe('continuing a dense chart without joining different pictures', () => {
+  const page = { chart: 'c1', limit: 1 };
+  it('discovers public chart titles, pages 512 marks, then rereads the earlier target', async () => {
+    const { port } = fixture(512);
+    expect(await read(port)).toEqual({ ok: false, reason: 'context_too_large', retry: 'read_one_chart',
+      charts: [{ chart: 'c1', title: chart.title, unit: chart.unit }] });
+    const first = await read(port, page);
+    const last = await read(port, { ...page, offset: 511, after: first.snapshot });
+    expect(last).toMatchObject({ charts: [{ total: 512, nextOffset: null }], marks: [{ label: 'Q511' }] });
+    const back = await read(port, { ...page, after: last.snapshot });
+    expect(await point(port, back)).toMatchObject({ display: 'shown' });
+    expect(await read(port, { ...page, after: first.snapshot })).toMatchObject({ reason: 'refresh_context' });
+    expect(await read(port, { ...page, after: back.snapshot })).toMatchObject({ reason: 'refresh_context' });
+  });
+
+  it('refuses changed measurements, mount identities, grants and chart switches', async () => {
+    const { port, marks } = fixture(3);
+    const start = () => read(port, page);
+    const resume = (a: Answer, chart = 'c1') => read(port, { chart, offset: 1, after: a.snapshot });
+    const stale = { reason: 'refresh_context' };
+    const first = await start();
+    marks[2]!.measure++;
+    expect(await resume(first)).toMatchObject(stale);
+    const second = await start();
+    marks[0]!.key += '-new';
+    expect(await resume(second)).toMatchObject(stale);
+    expect(await resume(await start(), 'c2')).toMatchObject(stale);
+    expect(await resume(await read(port))).toMatchObject(stale);
+    const grant = await start();
+    const other = createVizScreenTools({ charts: [chart], revision: () => 'v2', pages: true });
+    expect(await read(other, { ...page, after: grant.snapshot })).toMatchObject(stale);
+    other.dispose();
+  });
+
+  it('checks visibility of earlier marks before offering the next page', async () => {
+    const { port, marks } = fixture(2);
+    const first = await read(port, page);
+    marks[0]!.element.checkVisibility = () => false;
+    expect(await read(port, { ...page, offset: 1, after: first.snapshot })).toEqual({ ok: false, reason: 'unavailable' });
+    marks[0]!.element.checkVisibility = () => true;
+    expect(await read(port, { ...page, offset: 1, after: first.snapshot })).toMatchObject({ reason: 'refresh_context' });
+  });
+
+  it('compares page inputs under the same grant, including off-page changes on native bars', async () => {
+    let revision = 'alpha';
+    const port = createVizScreenTools({ charts: [{ ...chart, viewId: 'bar', field: 'category' }], revision: () => revision, pages: true });
+    ports.push(port);
+    const data = [{ category: 'first', count: 4 }, { category: 'second', count: 3 }];
+    const bar = <VizBar data={data} screen={port.bar('bar')} />;
+    const view = render(bar);
+    view.container.querySelector('svg')!.getBoundingClientRect = () => ({ width: 300, height: 200 }) as DOMRect;
+    const start = await read(port, page);
+    revision = 'beta';
+    expect(await read(port, { ...page, after: start.snapshot })).toMatchObject({ reason: 'refresh_context' });
+    const next = await read(port, page);
+    view.rerender(<VizBar data={[data[0]!, { category: 'second', count: 17 }]} screen={port.bar('bar')} />);
+    expect(await read(port, { ...page, after: next.snapshot })).toMatchObject({ reason: 'refresh_context' });
+  });
+
+  it('offers a real source narrowing path, never truncating a label or exposing the raw data', async () => {
+    const { port, marks } = fixture(513);
+    expect(await read(port, page)).toMatchObject({ retry: 'narrow_source' });
+    marks.pop()!.element.remove();
+    expect(await read(port, page)).toMatchObject({ ok: true });
+    marks[0]!.label = '測'.repeat(1600);
+    expect(await read(port, { ...page, limit: 2 })).toMatchObject({ retry: 'reduce_limit_or_filter' });
+    expect(await read(port, page)).toMatchObject({ retry: 'narrow_source' });
+    const get = vi.fn();
+    for (const bad of ['', true, 'wrong', '0'.repeat(33)]) expect(await read(port, { ...page, after: bad })).toMatchObject({ reason: 'bad_arguments' });
+    expect(await read(port, Object.defineProperty({ ...page }, 'after', { get }))).toMatchObject({ reason: 'bad_arguments' });
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('bounds directory bytes and withholds it if access changes while reading', async () => {
+    let grant = 'allowed';
+    const { frame } = fixture(25);
+    const charts = [chart, { ...chart, viewId: 'second', title: '甲'.repeat(1500) }, { ...chart, viewId: 'third' }];
+    const port = createVizScreenTools({ charts, revision: () => grant, pages: true });
+    ports.push(port);
+    port.marks(chart.viewId).attach(() => frame);
+    const detach = port.marks('second').attach(() => frame);
+    expect(await read(port)).toEqual({ ok: false, reason: 'context_too_large', retry: 'read_one_chart', registered: 3 });
+    detach();
+    expect(await read(port)).toMatchObject({ charts: [{ chart: 'c1' }] });
+    const changed = createVizScreenTools({ charts, revision: () => grant, pages: true });
+    changed.marks(chart.viewId).attach(() => { grant = 'revoked'; return frame; });
+    expect(await read(changed)).toEqual({ ok: false, reason: 'unavailable' });
+    changed.dispose();
+  });
+});

@@ -4,24 +4,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Two charts · Renderer comparison</title>
 <style>
-  body { margin: 4rem auto; padding: 0 1rem; max-width: 848px; background: #f4f6fb; color: #22263b; font: 15px/1.4 system-ui }
-  main { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0 }
-  section { border: 1px solid #dbe0ed; padding: 12px; border-radius: 12px; background: white }
-  html h2 { margin: .5rem; font-size: 18px }
+  body { margin: 3rem auto; padding: 0 1rem; max-width: 848px; background: #f4f6fb; color: #22263b; font: 15px/1.4 system-ui }
+  main { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0 }
+  section { width: 406px; max-width: 100%; box-sizing: border-box; border: 1px solid #dbe0ed; padding: 12px; border-radius: 12px; background: white }
+  html h2 { margin: 0 0 .5rem; font-size: 18px }
   svg text { font: 12px system-ui }
-  button { background: white; color: inherit; border: 1px solid #c1c6df; border-radius: 6px; padding: .6rem .9rem; cursor:pointer }
-  #read { background: #4639a5; color: white; border-color: transparent }
-  output { display: block; padding-top: 1rem }
+  button { background: white; color: inherit; border: 1px solid #c1c6df; border-radius: 6px; padding: .5rem .7rem; cursor:pointer; margin-bottom: .25rem }
+  #read, button[aria-pressed=true] { background: #4639a5; color: white; border-color: transparent }
+  output { display: block; min-height: 1.5em }
   [role=button] { cursor:pointer }
+  button:focus-visible, svg [role=button]:focus-visible { outline: 3px solid #c04000; outline-offset: 2px }
+  @media (max-width: 460px) {
+    body { margin: 12px auto; padding: 0 12px; font-size: 14px }
+    h1 { font-size: 22px; margin: 0 0 .5rem }
+    section { padding: 8px }
+    button { padding: .4rem }
+    main { margin-top: .5rem; gap: .5rem }
+  }
 </style>
 <body>
 <h1>Orders by region</h1>
-<p>Read the charts, then highlight the region with the most returns. Select a bar with Enter or Space.</p>
+<nav hidden aria-label="Chart tools">
+  <button id="read">Read charts</button>
+  <button id="point">Point to first leader</button>
+  <button id="update">Change sales</button>
+  <button id="ties" aria-pressed="false">Tie values</button>
+  <button id="filter" aria-pressed="false">Hide West</button>
+  <button id="access">Revoke access</button>
+  <output aria-live="polite">Read the charts to find the most returns.</output>
+</nav>
 <main class="vzf"></main>
-<button id="read">Read charts</button>
-<button id="point">Point to most returns</button>
-<button id="update">Change sales</button>
-<button id="revoke">Revoke access</button>
-<output aria-live="polite"></output>
+<p>Use Tab to reach a bar. Press Enter or Space to select or clear it.</p>
 </body>
 </html>

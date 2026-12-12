@@ -51,3 +51,22 @@ it('drops the old description chain after compaction and refuses a changed grant
   expect(requests.length).toBe(7);
   app.dispose();
 });
+
+it('delivers both chains in one host call and compacts both together', async () => {
+  const app = setup(), requests = [];
+  const ask = connect(app, req => { requests.push(req); return { answer: 'ok' }; },
+    () => 'viewer', { withMeasurements: true });
+  await ask('first');
+  app.click();
+  await ask('now');
+  const [original, follow] = requests;
+  expect(original.measurements.kind).toBe('full');
+  expect(follow.history[0].measurements).toEqual(original.measurements);
+  expect(follow.packet.kind).toBe('delta');
+  expect(follow.measurements).toMatchObject({ kind: 'delta', base: original.measurements.snapshot });
+  for (let i = 0; i < 5; i++) await ask(String(i));
+  expect(requests.at(-1).packet.kind).toBe('full');
+  expect(requests.at(-1).measurements.kind).toBe('full');
+  expect(requests.at(-1).history[0]).not.toHaveProperty('measurements');
+  app.dispose();
+});

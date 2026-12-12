@@ -5,8 +5,11 @@ import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
+import { checks } from './checks.mjs';
+import { measure } from './measure.mjs';
 
 const html = readFileSync('page.html', 'utf8');
+const navigation = html + '<link rel="stylesheet" href="/ui.css"><script src="/app.js"></script>';
 const css = readFileSync(new URL(import.meta.resolve('vizfootprint-ui/styles.css')), 'utf8');
 const size = bytes => ({ bytes: Buffer.byteLength(bytes), gzip: gzipSync(bytes, { level: 9 }).length });
 
@@ -18,56 +21,6 @@ async function bundle(renderer, screen) {
     alias: { 'example-renderer': resolve(renderer) },
   });
   return outputFiles[0].text;
-}
-
-async function checks(page) {
-  const read = () => page.evaluate(() => window.demo.read());
-  const before = await read();
-  assert.equal(before.ok, true, JSON.stringify(before));
-  assert.deepEqual(before.marks.map(m => [m.chart, m.label, m.measure, m.outline]),
-    [19, 34, 23, 42, 7, 12, 4, 5].map((count, i) => [i < 4 ? 'c1' : 'c2', ['East','West','South','North'][i%4], count, 'none']));
-  assert(!JSON.stringify(before).includes('private-'));
-  const contextBytes = Buffer.byteLength(JSON.stringify(before));
-  const west = page.locator('section').nth(1).locator('svg [role=button][aria-pressed]').nth(1);
-  await page.locator('#read').press('Enter');
-  assert.equal(await page.locator('output').textContent(), 'West had the most returns (12).');
-  await page.locator('#point').press('Enter');
-  assert.equal(await page.locator('output').textContent(), 'Highlighted. Selection unchanged.');
-  assert(await west.evaluate(el => {
-    const box = document.querySelector('.vzf-pointer-highlight:not([hidden])').getBoundingClientRect();
-    return document.elementFromPoint(box.left + box.width/2, box.top + box.height/2) === el;
-  }));
-  assert.equal((await read()).marks.filter(m => m.outline !== 'none').length, 0);
-  await west.press('Enter');
-  assert.deepEqual((await read()).marks.filter(m => m.outline === 'selected').map(m => [m.chart, m.label]), [['c2','West']]);
-  await west.press('Space');
-  assert.equal((await read()).marks.filter(m => m.outline !== 'none').length, 0);
-
-  const controls = await page.evaluate(async () => {
-    const d = window.demo;
-    const page = await d.read({ chart:'c2', offset:1, limit:2 });
-    const old = await d.read();
-    const point = ({ snapshot, marks }) => d.point(snapshot, marks[5].mark);
-    d.update();
-    const stale = await point(old);
-    const fresh = await d.read();
-    const cover = document.createElement('div');
-    cover.style.cssText = 'position:fixed;inset:0;background:white;z-index:10000';
-    document.body.append(cover);
-    const obscured = await point(fresh);
-    cover.remove();
-    const granted = await d.read();
-    d.revoke();
-    const revoked = await point(granted);
-    const denied = await d.read();
-    d.restore();
-    return {
-      page: page.marks.map(m => m.measure), afterUpdate: fresh.marks[0].measure,
-      stale: stale.reason, obscured: obscured.reason, revoked: revoked.reason, denied: denied.reason,
-    };
-  });
-  assert.deepEqual(controls, { page:[12,4], afterUpdate:20, stale:'refresh_context', obscured:'not-seen', revoked:'refresh_context', denied:'unavailable' });
-  return { contextBytes, point: 'c2 West', keys: ['Enter','Space'], ...controls };
 }
 
 async function timing() {
@@ -97,7 +50,7 @@ const browser = await chromium.launch({
   headless: !show, ...(process.env.CHROME && { executablePath: process.env.CHROME }),
 });
 try {
-  const results = { node: process.version, chromium: browser.version(), css: size(css), renderers: {} };
+  const results = { node: process.version, chromium: browser.version(), html: size(navigation), css: size(css), renderers: {} };
   for (const renderer of ['native.jsx', 'visx.jsx', 'highcharts.js']) {
     if (show && !renderer.startsWith(show + '.')) continue;
     const plain = await bundle(renderer, false);
@@ -143,8 +96,11 @@ try {
       unmounted:'unavailable', disposed:'closed',
     });
     assert.deepEqual(errors, []);
-    results.renderers[renderer] = { plain: size(plain), connected: size(script), controls, plainRedraw: baseline, timings, teardown };
     await page.close();
+    const browserTasks = await measure(browser, navigation, css, { plain, connected: script });
+    results.renderers[renderer] = {
+      plain: size(plain), connected: size(script), controls, browserTasks, plainRedraw: baseline, timings, teardown,
+    };
   }
   if (!show) console.log(JSON.stringify(results, null, 2));
 } finally {

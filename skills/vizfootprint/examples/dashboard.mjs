@@ -1,6 +1,7 @@
 // Browser module. Create once per authorized viewer and conversation.
-// Supply a new nonempty revision for each grant, dataset or view change,
-// or null to deny. Unmount and dispose on scope change.
+// Revision follows the current picture. The private scope stays the same
+// across gestures for one viewer, conversation, grant and dataset. Either
+// callback can return null to deny. Unmount and dispose on scope change.
 import { createElement as h } from 'react';
 import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
 import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
@@ -10,12 +11,12 @@ const charts = [
   { viewId: 'regions', field: 'region', title: 'Wait by region', unit: 'ms' },
 ];
 
-export function mountAssistant(revision) {
+export function mountAssistant(revision, scope) {
   // Only these two sample charts and their selections are shared.
   const metadata = Object.fromEntries(charts.map(({ viewId, title, unit }) =>
     [viewId, { title, channels: { y: { label: 'Wait', unit } } }]));
   const dashboard = createDashboardContext({ metadata });
-  const assistant = createVizDashboardAssistant(dashboard, { charts, revision });
+  const assistant = createVizDashboardAssistant(dashboard, { charts, revision, scope });
 
   function Board({ rows, cursor, version, selected = {}, onEmit }) {
     return h(DashboardContextProvider, { context: dashboard, cursor, dataVersion: version },
