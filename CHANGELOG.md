@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep live descriptions distinct for chart layers. Report the current series field and available line gestures. Custom React charts can opt in with `useChartDescription`.
+- Add a [small agent skill](skills/vizfootprint/SKILL.md) with examples for chart context, tool calls and cited reports. Package the Vega-Lite bridge as JavaScript with declarations. Exclude test sources from consumer packages.
+- Check the generated guides and run their examples against the release archives.
 - [Offer charts to an agent](src/dashboardCharts/README.md) through the optional `vizfootprint/dashboard-charts` entry. The agent can suggest comparison bars, shared histogram bins or a signed correlation matrix, or suggest removing an added panel. A viewer approves each change. The [Studio panel](studio/src/dashboardCharts/README.md) loads separately and reports missing observations and unavailable correlations.
 
 ## 6.2.0 — 2026-12-11

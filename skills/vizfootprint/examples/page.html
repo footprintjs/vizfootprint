@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One click, two charts · VizFootprint</title>
+<style>/* STYLES */</style>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#142f35;font:16px/1.5 system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:4vh 22px}header,section,footer{margin:18px 0}
+small,summary{font-weight:650;color:#236459}small{text-transform:uppercase;letter-spacing:.1em;font-size:12px}
+h1{letter-spacing:-.04em;font-size:clamp(30px,5vw,42px);line-height:1.05;margin:10px 0}
+p{margin:6px 0}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;text-align:center}
+.views h2{margin:0;font-size:16px}
+#charts{display:contents;--vzf-brand:#326db5;--vzf-ink-faint:#405965;--vzf-ink-soft:#253f49}
+#charts svg{max-width:390px;justify-self:center}
+#charts svg:nth-of-type(2){--vzf-brand:#218478}
+#charts .vzf-tick,#charts .vzf-barval{font-size:12px}
+#charts .vzf-barval{font-weight:600}
+section{background:white;padding:20px;border:1px solid #d4e4e0;border-radius:18px}
+#answer{font-size:1.2em;font-weight:600}#summary{font:14px/1.6 ui-monospace,monospace;color:#35665a}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}nav button{cursor:pointer;background:white;border-radius:8px;
+border:1px solid #c1d9d1;color:#194a41;font:inherit;padding:9px 14px}button:first-child{background:#175d50;color:white}
+button:disabled{cursor:auto;opacity:.55}button:focus-visible,summary:focus-visible{outline:3px solid #d77f26}
+summary{cursor:pointer}pre{overflow:auto;font-size:13px;max-height:50vh;padding:10px;background:#eaf1ef}
+@media(max-width:660px){
+  main{padding:12px}header,section,footer{margin:12px 0}section{padding:12px}
+  .views{grid-template-columns:1fr;gap:6px}.views h2:nth-of-type(2){grid-row:3}
+  #charts svg{max-width:305px}
+  nav{gap:5px;margin-top:10px}nav button{font-size:14px;padding:10px 8px}
+}
+</style>
+<main>
+<header><small>VizFootprint &nbsp; / &nbsp; Scripted assistant</small>
+<h1>One click, two charts</h1>
+<p>Click a bar to change the shared picture. Then ask the assistant to point to it.</p></header>
+<section class="views"><h2>Queue · ms</h2><h2>Region · ms</h2>
+<div id="charts" class="vzf" data-theme="light"></div></section>
+<section aria-live="polite">
+<p id="question"></p><p id="answer"></p><p id="summary"></p>
+<nav><button id="point" disabled>Show me that bar</button><button id="stale" disabled>Try old pointer</button><button id="reset">Reset</button></nav>
+<p id="status"></p></section>
+<details><summary>Inspect the chart update and tool calls</summary><pre id="packet"></pre></details>
+<footer>Synthetic measurements. Real chart tools. All processing stays in this page.</footer>
+</main>
+<script>/* BUNDLE */</script>
+</html>

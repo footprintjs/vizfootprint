@@ -1,3 +1,4 @@
+// @example Compare summaries for groups in a single source.
 // After npm run build: node examples/group-profile-data.mjs [--sqlite]
 // Synthetic fixtures only. Grouping profiles organized rows; it does not build source relationships.
 import assert from 'node:assert/strict';

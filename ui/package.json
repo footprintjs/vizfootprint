@@ -2,6 +2,11 @@
   "name": "vizfootprint-ui",
   "version": "6.2.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/vizfootprint.git",
+    "directory": "ui"
+  },
   "description": "The designed, reusable component library for vizfootprint \u2014 a headless session-view adapter plus layout, chart, time-travel, and panel React components that render a coordinated, cause-tagged, branching-provenance dashboard. Part of the footprintjs family.",
   "type": "module",
   "license": "MIT",

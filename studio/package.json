@@ -2,6 +2,11 @@
   "name": "vizfootprint-studio",
   "version": "6.2.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/vizfootprint.git",
+    "directory": "studio"
+  },
   "description": "The installable cockpit for vizfootprint \u2014 `desk`, a whole provenance dashboard (time strip, charts band, editor, notes, panels, story) driven by one session view and parameterised by a definition. Part of the footprintjs family.",
   "type": "module",
   "license": "MIT",
@@ -42,6 +47,9 @@
     "dist",
     "src",
     "types",
+    "!**/*.test.*",
+    "!**/*.fixture.*",
+    "!**/*.coverage.helpers.*",
     "README.md",
     "LICENSE"
   ],

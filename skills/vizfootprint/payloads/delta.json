@@ -1,0 +1,54 @@
+{
+  "kind": "delta",
+  "base": 1,
+  "revision": 2,
+  "cursor": 1,
+  "changed": [
+    {
+      "index": 0,
+      "chart": {
+        "viewId": "queues",
+        "kind": "bar",
+        "title": "Wait by queue",
+        "channels": {
+          "x": {
+            "field": "queue",
+            "label": "queue",
+            "scale": "band",
+            "domain": [
+              "Blue",
+              "Gold"
+            ]
+          },
+          "y": {
+            "label": "Wait",
+            "unit": "ms",
+            "scale": "linear",
+            "domain": [
+              0,
+              18
+            ]
+          }
+        },
+        "details": {
+          "outsideAxis": false
+        },
+        "selections": [],
+        "outline": {
+          "values": [
+            "Blue"
+          ],
+          "exclude": false
+        },
+        "marks": 2,
+        "omitted": 0,
+        "actions": [
+          "select",
+          "brush"
+        ],
+        "hovered": 0,
+        "partlyHovered": 0
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+// @example Distinguish identical field names from separate tables.
 // Synthetic metadata only; no rows or database are needed to qualify a field.
 import assert from 'node:assert/strict';
 import { createFieldNamespace, FIELD_NAMESPACE_PREFIX } from 'vizfootprint/data';

@@ -88,5 +88,26 @@ it('packs the ui, studio and bridge at the core\'s version, each with the LICENS
     expect(archive.filename, dir).toBe(`${archive.name}-${version}.tgz`);
     expect(archive.files.map((file) => file.path), dir).toContain('LICENSE');
     expect(readFileSync(join(root, dir, 'LICENSE'), 'utf8'), dir).toBe(license);
+    if (dir === 'bridges/vega-lite') {
+      const files = archive.files.map(file => file.path);
+      expect(files).toEqual(expect.arrayContaining(['dist/index.js', 'dist/index.d.ts']));
+      expect(files.filter(file => /\.(?:test|fixture|coverage\.helpers)\./.test(file))).toEqual([]);
+    }
   }
+});
+
+it('loads the bridge with Node directly, outside the test runner’s TypeScript loader', () => {
+  const cwd = fileURLToPath(new URL('..', import.meta.url));
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { validateVegaLiteSpec } from 'vizfootprint-vega-lite';
+    assert.match(import.meta.resolve('vizfootprint-vega-lite'), /\\/dist\\/index\\.js$/);
+    const result = validateVegaLiteSpec({
+      mark: 'circle',
+      params: [{ name: 'picked', select: { type: 'point', fields: ['id'] } }],
+      encoding: { x: { field: 'amount', type: 'quantitative' } },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.gated.point.field, 'id');
+  `], { cwd, env: { ...process.env, NODE_OPTIONS: '' } });
 });

@@ -9,7 +9,9 @@ completed brush gesture.
 - `validateVegaLiteSpec(spec)` checks a spec before it is mounted, for example one an agent proposed, and
   answers with each issue that keeps the bridge from drawing it.
 
-The package ships its TypeScript source (`src/`); a host's bundler compiles it.
+The package exports compiled ES modules and TypeScript declarations. A host can check a
+spec in Node before mounting a renderer in the browser. From the repository root,
+`npm run build:vega-lite` rebuilds the bridge after the core and UI are built.
 
 ## Versions and peers
 

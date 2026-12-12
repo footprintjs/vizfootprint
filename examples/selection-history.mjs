@@ -1,3 +1,4 @@
+// @example Read the effects of a selection from session history.
 // Run from a consumer that installed the candidate Viz archive and its FootPrintJS peer.
 import assert from 'node:assert/strict';
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
