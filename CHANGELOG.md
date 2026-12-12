@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.3.0 — 2026-12-12
 
 - Keep Studio charts and the time slider in place as filters and step counts change. Open the [selection strip](ui/src/panels/README.md#selection-strip) for complete labels and actions on small screens. The agent pointer can reach the same **Clear all** button.
 

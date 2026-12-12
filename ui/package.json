@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-ui",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "private": true,
   "repository": {
     "type": "git",
@@ -90,7 +90,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
-    "vizfootprint": "^6.2.0"
+    "vizfootprint": "^6.3.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -106,6 +106,6 @@
     "vega-lite": "6.4.3",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-vega-lite": "6.2.0"
+    "vizfootprint-vega-lite": "6.3.0"
   }
 }
