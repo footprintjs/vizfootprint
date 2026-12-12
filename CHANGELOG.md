@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.1.0 — 2026-12-11
 
 - Hosts can [offer a chart action](ui/src/pointer/README.md#offer-actions-on-a-chart) through `createVizChartActions` in `vizfootprint-ui/pointer`. A single-use ticket points to a host-chosen hover, selection or one-axis interval. Changes require a visible target and viewer approval. The host keeps its own data grants and dialog.
 - Direct bar charts can supply a supporting `rowCount` for hover. This lets an accessible label describe one underlying row even if the bar's height is a measurement in the thousands.
