@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.4.0 — 2026-12-12
 
 - Read [dashboard descriptions and measurements together](ui/src/pointer/README.md#prepare-an-assistant-turn) with `prepareWithMeasurements`. A stable access scope lets history steps reuse delivered context while retiring old pointers. Rebuild the description with `applyDashboardUpdate`.
 - Include [faceted scatter panels](ui/src/facets/README.md) in dashboard context. Filtering, drawing and unmounting update one shared view. Grid notices require the same permission as the panels. Oversized chart IDs count as omitted to prevent ambiguous matches.
