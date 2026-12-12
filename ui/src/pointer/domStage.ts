@@ -30,6 +30,8 @@ export interface DomStageOptions {
   readonly document?: Document;
   /** The element the layer is put in. Default: the document's body. Put it inside a themed `.vzf` element to wear that theme. */
   readonly container?: Element;
+  /** Keep the words of a highlight inside the viewport on narrow pages. */
+  readonly fitNote?: boolean;
 }
 
 /** The drawn stage, and the way to take its layer off the page. */
@@ -170,7 +172,18 @@ export function domStage(options: DomStageOptions = {}): DomStage {
       } else {
         delete note.dataset['alone'];
         boxed(highlight, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
-        moveTo(note, { x: box.left, y: box.top + box.height + RING * 2 });
+        const below = box.top + box.height + RING * 2;
+        if (options.fitNote) {
+          note.style.maxWidth = 'calc(100vw - 16px)';
+          note.style.boxSizing = 'border-box';
+          note.style.whiteSpace = 'normal';
+          note.style.overflowWrap = 'anywhere';
+          const { width, height } = note.getBoundingClientRect();
+          const page = doc.documentElement;
+          const left = Math.min(box.left, page.clientWidth - width - 8);
+          const top = below + height <= page.clientHeight ? below : box.top - height - RING * 2;
+          moveTo(note, { x: Math.max(8, left), y: Math.max(0, top) });
+        } else moveTo(note, { x: box.left, y: below });
         captions.move({ x: box.left, y: box.top - RING });
       }
       lingerThenHide();

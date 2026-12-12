@@ -40,3 +40,9 @@ export type {
   WaitResult,
   Where,
 } from './types.js';
+export { createVizScreenTools } from './screenTools.js';
+export { vizScreenInstructions, type VizScreenInstructionOptions } from './screenInstructions.js';
+export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';
+export { createVizScreenContext } from './screenContext.js';
+export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';
+export { createVizChartActions, type VizChartActions, type VizChartAction, type VizChartActionsOptions } from './chartActions.js';

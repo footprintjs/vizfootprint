@@ -258,3 +258,30 @@ export function questionWords(question: LocateQuestion): string {
 export function noPlace(question: LocateQuestion, reason: NoPlaceReason): Place {
   return { found: false, reason, words: `${questionWords(question)} has no place on screen: ${BECAUSE[reason]}.` };
 }
+
+/** The most bars one screen read can describe across all its charts. */
+export const MAX_BARS = 24;
+
+/** Only the aggregate and the outline the chart drew. No source cells or row ids. */
+export interface ScreenBar {
+  readonly label: string;
+  readonly measure: number;
+  readonly outline: 'selected' | 'excluded' | 'none';
+}
+
+/** One committed chart, with its own element and the very locator that knows its scales. */
+export interface BarFrame {
+  readonly viewId: string;
+  readonly field: string;
+  readonly element: SVGSVGElement;
+  readonly locate: Locator;
+  readonly bars: readonly ScreenBar[] | 'ambiguous' | 'unsupported' | 'context_too_large';
+  readonly omitted: number;
+}
+
+/** An opt-in connection to one mounted bar chart. The cleanup belongs to that mount. */
+export interface BarScreen {
+  /** The chart has committed a render. A transient cue may now be out of date. */
+  changed?(): void;
+  attach(read: () => BarFrame | undefined): () => void;
+}

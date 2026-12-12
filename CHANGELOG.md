@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Hosts can [offer a chart action](ui/src/pointer/README.md#offer-actions-on-a-chart) through `createVizChartActions` in `vizfootprint-ui/pointer`. A single-use ticket points to a host-chosen hover, selection or one-axis interval. Changes require a visible target and viewer approval. The host keeps its own data grants and dialog.
+- Direct bar charts can supply a supporting `rowCount` for hover. This lets an accessible label describe one underlying row even if the bar's height is a measurement in the thousands.
+- Screen tools can [move an arrow to a shared bar](ui/src/pointer/GLIDE.md) before highlighting it. Enable `glide` and supply an optional cancellation signal. The pointer checks the mark on arrival and keeps the immediate ring for reduced motion.
+- One optional [dashboard context](ui/src/chartContext/README.md) now describes the nine built-in charts and layered frames as they render. It includes resolved axes, interactions, partial results and an optional cursor. Hosts can subscribe locally and request just the changed chart descriptions on a follow-up turn.
+- A host can opt individual `VizBar` charts into [two screen tools](ui/src/pointer/README.md#let-a-teammate-read-a-bar-chart-and-point-at-it) with `createVizScreenTools` from `vizfootprint-ui/pointer`. `chart_context` reads up to 24 ungrouped bars. `point_at_mark` briefly highlights one of them without changing the selection or history. It refuses a stale or covered target. Existing tool menus stay the same.
+- The same entry offers optional `vizScreenInstructions` for model guidance and `createVizScreenContext` for smaller follow-up reads. Hosts can send changes when the complete prior chart context is still in the model input. Each read issues fresh pointing IDs.
+
 ## 6.0.0 — 2026-12-10
 
 - A new time bar (`TimeTravelBar`, `vizfootprint-ui`). The left side is always there: step back, step forward, "Step n of N", the rail and the bookmark button. The rail is one WAI-ARIA slider with a tick per step: a person's step is a short grey tick, an agent's a taller tick in the accent colour, the system's a short darker tick, and a step whose writer is not recorded a hollow dotted tick, never a person's. A bookmark is a small amber flag above the step it names. While viewing the past the later steps are dimmed and "now" is a hollow dot at the end. Press or drag on the rail to seek; Left/Right (and Down/Up) go one step, Page Down/Page Up ten (`RAIL_PAGE`), Home/End to the ends. The right side holds only what applies: "n steps behind now" and Return to now while viewing the past, and Present (Stop presenting while presenting). The count, the writer and "n steps behind now" come from the model: `stepWriter`, `StepWriter`, `ExploreModel.at`, `ExploreModel.behind`, `RailBar.writer`, `RailBar.bookmarkNames`, `PresentModel.elsewhere`. See [time](ui/src/time/README.md).

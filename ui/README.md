@@ -1,5 +1,7 @@
 # vizfootprint-ui
 
+[Live chart context](src/chartContext/README.md) lets one provider collect the committed charts, effective axes, hover and selection for an inspector or assistant.
+
 The designed, reusable component library for [vizfootprint](../README.md) — a headless
 session-view adapter plus React components that render a coordinated, cause-tagged,
 branching-provenance dashboard: charts with interactive (re-encodable) axes, a

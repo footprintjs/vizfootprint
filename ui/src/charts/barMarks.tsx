@@ -4,8 +4,16 @@
  * transparent pointer target over its slot column ({@link BarHit}) and the bar
  * itself, the one accessible button ({@link BarButton}).
  */
-import { hoverAttrs, hoverClass, type MarkHover } from './hover/index.js';
+import type { BarDatum } from './barProps.js';
+import { hoverAttrs, hoverClass, markHover, type HoverPort, type MarkHover } from './hover/index.js';
 import { shareCover, type Share } from './share/index.js';
+
+/** Only hover uses the supporting row count. markHover also counts every listed row. */
+export function barHover(port: HoverPort | undefined, datum: BarDatum | undefined): MarkHover {
+  const rows = datum?.rowCount;
+  const total = rows !== undefined && Number.isSafeInteger(rows) && rows >= 0 ? rows : datum?.count;
+  return markHover(port, datum?.rowIds, total);
+}
 
 /** A press on a bar: plain, or adding to the view's own set (shift, ⌘ or ctrl). */
 export type BarPress = (additive: boolean) => void;

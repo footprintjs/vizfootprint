@@ -321,7 +321,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
        * with nothing drawn) until that settles: the act's end wakes it, and so does the promise settling either way.
        */
       const held = async (answer: WaitResult): Promise<WaitResult> => {
-        if (until === undefined) return answer;
+        if (until === undefined || (waitOptions.requireVisible && answer.status !== 'waiting')) return answer;
         // a call into the host as any other: a throw ends the act, and the call may have ended it
         const settling = Promise.resolve(until());
         if (!live()) return ended();

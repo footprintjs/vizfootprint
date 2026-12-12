@@ -52,6 +52,7 @@
  * and the alternative is six charts that can only be drawn inside a frame.
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { ReactNode } from 'react';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
@@ -233,6 +234,8 @@ export interface FrameAxis {
 }
 
 export interface VizFrameProps {
+  /** Stable address for the optional dashboard context. Layers keep their own view ids. */
+  readonly viewId?: string;
   /** Date-order words in their own band, independent of the two-scale caption. */
   readonly dateOrderNotes?: readonly DateOrderNote[];
   /** The layers in DECLARATION order: first = bottom, and the order they are painted in. */
@@ -586,12 +589,32 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const { layers, width = 520, height = 340, guide = 'merged', words } = props;
   // a mark this frame knows no margin for cannot be placed on the frame's plot box: said, never guessed
   const unplaced = layers.find((layer) => padOf(layer) === undefined);
-  if (unplaced !== undefined) return <p className="vzf-chart-refusal" role="status">{`layer "${unplaced.layerId}" is a ${unplaced.kind}, a mark this frame keeps no margin for — give the layer its pad.`}</p>;
   const domainFor = frameTarget(props.domain, layers, guide);
-  if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
   const guides = layerGuides(layers, guide, words);
+  const layout = unplaced || typeof domainFor === 'string' ? undefined : frameLayout(props, guides, width, height);
+  const dateRefusal = layout && layout.dateLayout.height > 0 && layout.plot.bottom - layout.plot.top < 40;
+  useChartDescription(() => {
+    const axis = (side: 'x' | 'y') => {
+      const spec = props[side];
+      if (!spec || guide === 'per-layer' && layers.length === 1) return undefined;
+      const span = props.domain?.[side];
+      const curve = curveOf(spec, props.domain?.transform?.[side]);
+      return {
+        field: spec.field, label: spec.label, scale: curve ?? spec.scale,
+        domain: spec.scale === 'categorical' ? props.domain?.categories
+          : span?.every(Number.isFinite) ? scaleFor(curve)(...drawnSpan(layers, side)(span, curve), 0, 1).domain : undefined,
+      };
+    };
+    return {
+      viewId: props.viewId ?? 'frame', kind: 'frame', title: props.ariaLabel,
+      unavailable: unplaced ? 'Unknown layer margin' : typeof domainFor === 'string' ? domainFor : dateRefusal ? 'No room for the date-order notes and plot' : undefined,
+      channels: { x: axis('x'), y: axis('y') }, details: { layers: layers.length, guide },
+    };
+  });
+  if (unplaced !== undefined) return <p className="vzf-chart-refusal" role="status">{`layer "${unplaced.layerId}" is a ${unplaced.kind}, a mark this frame keeps no margin for — give the layer its pad.`}</p>;
+  if (typeof domainFor === 'string') return <p className="vzf-chart-refusal" role="status">{domainFor}</p>;
   const dateWords = props.dateOrderNotes ?? [];
-  const { union, floor, dateLayout, plot } = frameLayout(props, guides, width, height);
+  const { union, floor, dateLayout, plot } = layout!;
   // the frame's own guide is drawn whenever it has one to draw: merged, or a two-or-more-layer stack whose x it draws once
   const frameGuide = guide === 'merged' || layers.length > 1;
   // the zero guides of the axes THIS frame draws (law 12) — decided once, drawn in the guide and said in
@@ -600,7 +623,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const formatY = frameGuide && props.y?.scale === 'quantitative'
     ? frameTargetFormat(props.domain, FRAME_TICK_TARGET, plot, curveOf(props.y, props.domain?.transform?.y), drawnSpan(layers, 'y')) : undefined;
   const name = props.ariaLabel ?? `${String(layers.length)} layers on one frame`;
-  if (dateLayout.height > 0 && plot.bottom - plot.top < 40) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
+  if (dateRefusal) return <DateOrderRefusal words={dateWords.map(note => note.full)} />;
   return (
     <FrameWarnings layers={props.overlay === undefined ? layers : [...layers, props.overlay]} width={width} height={height} className={props.className} placement={props.warningPlacement}
       plot={plot} own={collected ? zeroGuideNotes(zeroes.x, zeroes.y) : []}

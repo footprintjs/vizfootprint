@@ -142,6 +142,12 @@ const REVEAL_WITHIN = 5000;
  * a call another pointer plays).
  */
 const WRAPPED = new WeakSet<object>();
+
+/** A ticket must never wrap a call which already owns a pointer or an approval handler. */
+export function isScreenCall(call: VizPrepared): boolean {
+  return WRAPPED.has(call);
+}
+
 /** Every prepared call that has an ask: one an `onScreen` with `ask` handed out, or one an `onScreen` wrapped over such a call. */
 const ASKING = new WeakSet<object>();
 
@@ -200,7 +206,7 @@ const notLanded = (shown: AtAnEnd, look = false): VizToolResult => refusedWith(s
  * Bring a view on screen, best effort: `true` when the call was stopped first. The reveal is released when it
  * settles (or throws), when the stop comes, or when `within` ms pass, whichever is first. `signal` is not yet aborted.
  */
-function bringOnScreen(reveal: (viewId: string) => void | Promise<void>, viewId: string, signal: AbortSignal | undefined, within: number): Promise<boolean> {
+export function bringOnScreen(reveal: (viewId: string) => void | Promise<void>, viewId: string, signal: AbortSignal | undefined, within = REVEAL_WITHIN): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const done = (stopped: boolean): void => {
@@ -227,7 +233,14 @@ type StatedApproval = Extract<ReturnType<typeof readLandOptions>, { readonly ok:
 const sameApproval = (a: NonNullable<StatedApproval>, b: StatedApproval): boolean => a.by === b?.by && a.approver === b?.approver;
 
 export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptions): OnScreenPort {
+  return screenPort(port, options, false);
+}
+
+/** Tickets also check freshness for a read-only hover and before opening a prompt. */
+export function screenPort(port: VizToolsPort & VizPrepare, options: OnScreenOptions, ticketed: boolean): OnScreenPort {
   const { pointer, views, ask, conditionPanels } = options;
+  const expired = (ready: Ready) => ticketed && ready.stale!();
+  const refresh = () => ({ ok: false, reason: 'refresh_context', shown: { status: 'stopped', says: 'Refresh the chart before showing this action.' } });
   const captions = createCaptions(options.captions === false ? undefined : options.captions ?? pointer.caption, options.stepCount);
   const landOn = options.landOn ?? LANDS_ON;
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
@@ -245,17 +258,22 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
    * look in every sentence: its stop names the look, not an act.
    */
   async function show(ready: Ready, act: RecordedAct, viewId: string | undefined, signal: AbortSignal | undefined, look = false, asked?: Asked): Promise<VizToolResult> {
+    if (expired(ready)) return refresh();
     if (!signal?.aborted) captions.start(act);
     // a call stopped before it began is not revealed: the play below says it was stopped, at its place or with none
-    if (await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
+    if (!ticketed && await revealed(viewId, signal)) return notLanded({ status: 'stopped', says: said.stoppedRevealing(viewId!) }, look);
+    if (expired(ready)) return refresh();
     const place = placementOf(act, views, conditionPanels);
+    if (expired(ready)) return refresh();
     if (asked !== undefined) return askThenLand(ready, place, asked, signal, look);
     if (!place.placed) {
       // nothing is drawn: the pointer shows an act at a place, and this act has none; the sentence rides in the result
       if (signal?.aborted === true) return notLanded({ status: 'stopped', says: look ? said.lookStoppedWithNoPlace() : said.stoppedWithNoPlace() }, look);
       return unplaced(ready, { status: 'no-place', reason: place.reason, says: place.words }, look);
     }
-    const played = await pointer.play(place.placement, () => ready.land(), { ...(signal !== undefined ? { signal } : {}), landOn });
+    const played = await pointer.play(place.placement, () => ready.land(), {
+      ...(signal !== undefined ? { signal } : {}), landOn, ...(ticketed && { stale: ready.stale }),
+    });
     const shown: AtAnEnd = { status: played.status, says: look ? lookSays(played.says, place.placement.target) : played.says };
     // `answer` is what `ready.land()` answered: present, as `landed` is true
     return played.landed ? { ...(played.answer as VizToolResult), shown } : notLanded(shown, look);
@@ -290,22 +308,24 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
     try {
       const words = placement !== undefined ? said.asking(placement.target) : said.askingWithNoPlace();
       let answering: Promise<ReadAnswer> | undefined;
-      const question = (): Promise<ReadAnswer> => (answering ??= askFor(ask!, { ...asked, words }, stop, askWithin));
+      const question = (): Promise<ReadAnswer> => (answering ??= expired(ready)
+        ? Promise.resolve({ kind: 'none', why: 'stopped' })
+        : askFor(ask!, { ...asked, words }, stop, askWithin));
       // the pointer is held for the whole ask, with a place or none: a stop, a dispose or another act ends the wait,
       // and with it the ask
-      const waited: WaitResult = await pointer.wait(placement ?? null, words, { ...(signal !== undefined ? { signal } : {}), until: question });
+      const waited: WaitResult = await pointer.wait(placement ?? null, words, { ...(signal !== undefined ? { signal } : {}), until: question, ...(ticketed && { requireVisible: true }) });
       if (waited.status === 'stopped' || waited.status === 'overtaken') {
         // the ask is not wanted any more: its signal aborts, and nothing lands
         stop.abort();
         return waited.status === 'stopped' ? stoppedHere() : overtakenHere();
       }
+      if (ticketed && waited.status !== 'waiting') return notLanded({ status: waited.status, says: waited.says });
       const read = await question();
       // what the pointer says of the answer is drawn only where it waits: at a place it found, still its own
       const sayAtPlace = (says: string): void => {
         if (waited.status === 'waiting') pointer.point(placement!, says);
       };
       if (read.kind === 'none') {
-        /* v8 ignore next -- the ask is stopped only with the wait that holds it (the host's stop reaches both at once, a dispose or another act ends the wait first), and the wait then answers `stopped` above */
         if (read.why === 'stopped') return stoppedHere();
         const says = said.notAnswered(read.why, placement?.target);
         sayAtPlace(says);
@@ -522,7 +542,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
         // a call this `onScreen` handed out is that call: handed back as it is
         if (mine.has(first)) return first;
         // one another `onScreen` handed out is played by that one's pointer: this one cannot add its question to it
-        if (WRAPPED.has(first)) return ask !== undefined ? WRAPPED_ELSEWHERE : first;
+        if (isScreenCall(first)) return ask !== undefined ? WRAPPED_ELSEWHERE : first;
       }
       // a call the host already prepared on the port is wrapped as it is: never prepared again, the session never
       // asked twice. A call this one's own port prepared is wrapped as any other, even one another `onScreen` handed it
@@ -578,6 +598,7 @@ export function onScreen(port: VizToolsPort & VizPrepare, options: OnScreenOptio
       return inTurn(async () => {
         const prepared = await port.prepare(name, args, context);
         if (prepared.status === 'ready' && ask !== undefined && ASKING.has(prepared)) return (ASKED_TWICE as Extract<VizPrepared, { status: 'refused' }>).result;
+        if (prepared.status === 'ready' && expired(prepared)) return refresh();
         if (prepared.status === 'ready') return landOnScreen(prepared, prepared.act, prepared.shows, prepared.looksAt);
         if (prepared.status === 'refused') { captions.finish(prepared.result); return prepared.result; }
         // a status this version does not know is not landed

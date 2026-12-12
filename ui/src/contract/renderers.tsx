@@ -55,6 +55,8 @@
  *     cannot drift from the charts it wraps.
  */
 
+import { mountContexts, storeFor } from '../chartContext/store.js';
+import { Registry } from '../chartContext/useChartDescription.js';
 import { placedEdge, placedNode } from '../charts/positions/network.js';
 
 import { tableSortProps } from './arrangement/tableSort.js';
@@ -135,6 +137,8 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
   return {
     mount(el, handshake) {
       const root = createRoot(el as HTMLElement);
+      const context = mountContexts.get(handshake);
+      const registry = context ? storeFor(context) : null;
       return {
         hello: {
           protocolVersion: RENDERER_PROTOCOL_VERSION,
@@ -146,7 +150,7 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
           flushSync(() => {
             root.render(
               <div ref={paintReceiptRef(el)} className="vzf" style={state.theme as CSSProperties}>
-                {spec.render(state, handshake)}
+                <Registry.Provider value={registry}>{spec.render(state, handshake)}</Registry.Provider>
               </div>,
             );
           });
@@ -1989,6 +1993,7 @@ export function layeredRenderer(options: LayeredRendererOptions = {}): Renderer 
       const words = frameWords(framed, frame);
       return (
         <VizFrame
+          viewId={handshake.viewId}
           layers={entries.map((f) => {
             if ('failed' in f) return failedSlot(f);
             const domain = layerDomain(f, framed, frame, categories, frameDraws);

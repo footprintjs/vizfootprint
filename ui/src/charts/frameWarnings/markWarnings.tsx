@@ -111,7 +111,7 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
       ...(grouped.length === 0 ? [] : [{ className: 'vzf-group-note', notes: grouped }]),
       ...(draw.length === 0 ? [] : [{ className: 'vzf-draw-note', notes: draw }]),
     ];
-    return { excluded, undated, noValue, undrawn, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
+    return { hasOutside: outside.length > 0, excluded, undated, noValue, undrawn, zero, outside, crowded, grouped, draw, groups, report: null, linesAt };
   }
 
   const plain = (text: string): Warning => ({ text, key: text, span: '' });
@@ -123,5 +123,5 @@ export function useMarkWarnings(axes: readonly OutsideAsk[], notes: MarkNotes = 
   ];
   if (crowded) warnings.push({ text: strip(crowded), key: crowded, span: '' });
   warnings.push(...grouped.map(plain), ...draw.map(plain));
-  return { excluded: 0, undated: 0, noValue: 0, undrawn: '', zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
+  return { hasOutside: axes.some(axis => outsideOf(axis).length > 0), excluded: 0, undated: 0, noValue: 0, undrawn: '', zero: [], outside: [], crowded: '', grouped: [] as readonly string[], draw: [] as readonly string[], groups: [], report: warnings.length ? <MarkReport {...owner} warnings={warnings} /> : null, linesAt };
 }

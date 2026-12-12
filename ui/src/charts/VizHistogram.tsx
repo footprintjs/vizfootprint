@@ -46,6 +46,7 @@
  */
 import { completeBin } from './positions/aggregates.js';
 import { noValueNote } from '../primitives/scales.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 
 import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
@@ -248,7 +249,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   ];
   const groupNotes = overlay === undefined ? [] : overlayNotes(overlay, given);
   const notes = { excluded, noValue, ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) };
-  const { excluded: unheld, noValue: missing, outside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  const { excluded: unheld, noValue: missing, outside, hasOutside, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right; a grouped chart standing alone
   // draws its key below its notes (a frame draws it beside the plot)
@@ -403,14 +404,36 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   }));
   // groups a reader could not tell apart, or bins that do not share their edges: refused in words, never
   // truncated, merged or overlapped
-  if (overlay?.refused !== undefined) return <ChartRefusal sentence={overlay.refused} />;
+  const refusal = overlay?.refused;
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('histogram', { width, height }, {
+  const cramped = refusal ?? plotRoomRefusal('histogram', { width, height }, {
     layoutAt: (at) => { const lines = linesAt(notes); return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - topAt(at.width, lines.room) - PAD.b }, entries: lines.entries }; },
     // the edge labels as this chart thins them, on a plot that long (none while the frame draws the guide)
     ...(axes ? { labelsFit: { width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } } : {}),
   }, view);
+  const chartTitle = props.ariaLabel ?? `histogram of ${label}`;
+  useChartDescription(() => ({
+    viewId, kind: 'histogram', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
+    unavailable: cramped,
+    channels: {
+      x: {
+        field, label, scale: dated ? 'date' : xKind ?? 'linear',
+        domain: spans.length || props.domain?.x ? x.domain : undefined,
+      },
+      y: { label: countLabel, scale: 'linear', domain: spans.length || props.domain?.y ? [0, max] : undefined },
+      group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
+    },
+    marks: hasOutside ? undefined : geoms.length,
+    omitted: input.length - geoms.length,
+    details: { bins: spans.length, aggregate: 'count', filtered: props.undrawn?.filtered },
+    actions: [
+      ...(onEmit && geoms.length ? ['brush', 'select'] : []),
+      ...(props.hover?.say && geoms.length ? ['hover'] : []),
+      ...(axes && (onReencode || onReencodeRequest) ? ['reencode'] : []),
+    ],
+  }));
+  if (refusal !== undefined) return <ChartRefusal sentence={refusal} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   // WHY IT IS EMPTY, when no bin is placed: the host's count, or what a logarithm left out (already in the name).
   // Its x is ticked at bin edges only, so with no bin it draws no tick, whatever span it was given.
@@ -423,7 +446,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `histogram of ${label}`) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) + noValueNote(missing) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={chartTitle + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) + noValueNote(missing) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}

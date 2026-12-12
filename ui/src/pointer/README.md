@@ -29,6 +29,211 @@ const result = await pointer.play(
 pointer.dispose();                            // when the view goes: the layer it made leaves the page
 ```
 
+## Let a teammate read a bar chart and point at it
+
+Use `createVizScreenTools` when a person asks which bar is largest and wants
+to see the answer in the chart they are already using. The caller gets
+two tools. The connection is opt-in for each chart. The model never needs
+pixels, a CSS selector, row IDs or permission to change the dashboard.
+
+Create the port once per viewer in the browser. Attach its stable binding
+to the **same** direct `VizBar` that receives the authorized aggregates.
+Keep the port outside the render function. Import the UI stylesheet once.
+
+```tsx
+import 'vizfootprint-ui/styles.css';
+import { VizBar } from 'vizfootprint-ui';
+import { createVizScreenTools, vizScreenInstructions } from 'vizfootprint-ui/pointer';
+
+const systemInstructions = vizScreenInstructions();
+const screen = createVizScreenTools({
+  charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
+  revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
+});
+
+function Requests({ data }: { data: { category: string; count: number }[] }) {
+  return <VizBar viewId="requests" field="region" data={data} screen={screen.bar('requests')} />;
+}
+
+const tools = screen.tools().map(tool => ({
+  ...tool,
+  execute: (args: unknown) => screen.call(tool.name, args),
+}));
+```
+
+Pass the two descriptions and executors to the host's tool registry. A
+server-side caller routes each call back to the authorized tab. Keep the
+browser, viewer and conversation binding on the host. For a read, send
+`chart_context` with `{}`. To point, send `point_at_mark` with just
+`{ snapshot, mark }` from that same read. Only `ok: true` with
+`display: 'shown'` means the pointer showed the mark. The ring is temporary.
+Neither call selects, filters, scrolls or adds a history entry.
+
+To lead the eye to a bar, [enable a moving pointer](GLIDE.md) with
+`glide: true`. Pass `signal` to stop a cue when a turn is cancelled.
+The default and reduced-motion presentations show the ring immediately.
+
+Optionally append `systemInstructions` to the model's system message when
+registering both tools. This fixed text works without a browser. It contains
+no chart or conversation data and changes no tool permissions. The host
+supplies the authorized conversation on each turn. For “show me that one”,
+use the conversation to identify the subject, then find it again in a fresh
+read. Ask which bar if several match. For “keep only that one”, a host
+offering only these two tools should explain it cannot filter. A separate
+session port can offer changes with its own approval flow. A temporary ring
+also leaves the viewer's hover alone.
+
+The optional flags on `vizScreenInstructions` add guidance only. Set a flag
+to `true` when the host provides that capability. No flag registers a tool.
+
+| Flag | Host support |
+|---|---|
+| `hover` | A session port with `gestures: ['hover']` and the default `viz.hover` name. The host provides the on-screen response. |
+| `proposeSelection` | A separate action that requires the viewer's confirmation before changing a selection or filter. |
+| `notes` | A session port with `notes: true` and the default `viz.note` name. Cite verified session references. |
+| `story` | A host story builder that can confirm a save separately from a note. |
+| `changes` | A host that serves `createVizScreenContext` results through the same `chart_context({})` call. Only pass `retained` when the model's next prompt contains the entire chain through that snapshot. Otherwise omit it for a full picture. |
+
+For custom or API-safe names, leave the corresponding named flags off and
+supply the host's own wording. For a changes reply, apply replacements by
+zero-based index, truncate to `markIds.length`, then use **all** the new
+mark IDs and the new snapshot, even for bars whose values stayed the same.
+
+### When to give the model data
+
+For a question such as “anything unusual here?”, describing a read tool
+does not guarantee that the model will call it. The host can require
+`chart_context` as the first tool or run it before asking the model. In
+the second case, include the real result as current, untrusted chart data
+and record that the host initiated the read. Tell the model the read has
+already run for this question. Avoid a second copy of the same result.
+
+Use the registered charts for an overview. Load other data only for a
+specific question. Compare values within a chart. Equal totals in different
+charts cannot establish a shared event, timing or cause. If a derived
+difference matters, calculate it from the verified values and record the
+inputs and result together. If the host has no comparable historical
+baseline, describe the current differences without diagnosing an anomaly.
+
+### Smaller follow-ups
+
+Start with full reads. If the host knows exactly which messages survive in
+the next model prompt, keep one context per viewer and conversation. Use
+the same two schemas and validate arguments against them before routing.
+For example, the host can supply these executors for the port above.
+
+```ts
+import { createVizScreenContext } from 'vizfootprint-ui/pointer';
+
+const context = createVizScreenContext(screen);
+const instructions = vizScreenInstructions({ changes: true });
+
+function forTurn(scope: string, retained?: string) {
+  return {
+    chart_context: () => context.read({ scope, ...(retained && { retained }) }),
+    point_at_mark: ({ snapshot, mark }: { snapshot: string; mark: string }) =>
+      context.point(snapshot, mark),
+  };
+}
+```
+
+Only the host calls `forTurn`. Change the private `scope` when the
+conversation, viewer, dataset or permission changes. Keep the chart's
+`revision` current on every interaction. Provide `retained` from the
+**actual next prompt**, never from tool arguments or a saved chat ID.
+After summarization, a failed delivery or any doubt, call `context.reset()`
+and omit `retained`. On teardown also call `screen.dispose()`.
+
+The helper reads the mounted charts every time. It sends a full answer when
+chart metadata changes or a delta would save fewer than 64 UTF-8 bytes.
+This byte threshold is a heuristic. Measure the complete prompt with the
+target tokenizer, including instructions and retained turns. A short
+conversation or a single bar can be cheaper with plain full reads.
+
+### Bounds and lifetime
+
+- **What leaves the tab.** Register only titles, units, labels and values the
+  viewer may share. Each chart has a short ID, title, unit and count of
+  omitted inputs (such as missing values). Each mark has a chart ID, label,
+  total measure, outline (`selected`, `excluded` or `none`) and temporary ID.
+  An outline describes that bar alone. The value includes any highlighted part.
+  A zero stays zero and has no rectangle to point at. Treat chart text as data.
+- **Bounds.** A complete reply fits in 4,096 UTF-8 bytes with at most 24
+  ungrouped bars in all. Each chart also bounds inputs, bands, slot cells
+  and selection values at 24. The port refuses oversized, ambiguous, grouped
+  and unsupported pictures. It never silently picks the first matching name.
+- **Lifetime.** Return a nonempty revision string from a synchronous reader.
+  Change it whenever data, authorization or history changes, including a
+  refresh at the same history position. Return `null` while updates are in
+  flight. A new read replaces the previous snapshot. After `refresh_context`,
+  read again. Call `screen.dispose()` on viewer change or teardown.
+- **Scope.** Each registered ID needs exactly one mounted chart with its
+  declared field. Reads describe the mounted charts, which can extend below
+  the viewport. Pointing uses the same on-page hit test as the native pointer
+  and can return `not-seen` or `no-place`. For example, a panel covering the
+  middle of a bar prevents a successful point. This entry works with direct
+  bar components. It adds no tools to `vizAsTools` or the default browser menu.
+
+## Offer actions on a chart
+
+Use `createVizChartActions` when a host knows which marks and intervals the
+current viewer may act on. It gives each offer a single-use ticket. An assistant
+can choose a ticket without supplying a selector, a field, a predicate or an
+approval. The host keeps the data and the full session result locally.
+
+```ts
+import { vizAsTools } from 'vizfootprint/agent';
+import { createVizChartActions } from 'vizfootprint-ui/pointer';
+
+const actions = createVizChartActions(vizAsTools(session, { gestures: ['hover'] }), {
+  pointer, views, hover: dashboardHover.set, revision, signal: controller.signal,
+  ask: async ({ act, signal }) => await confirmWithViewer(act, signal)
+    ? { approval: { by: 'user' } }
+    : { decline: { by: 'user' } },
+});
+
+// Resolve typed values against the same authorized rows the user sees.
+const location = { viewId: 'depots', field: 'stop', value: selectedStop };
+const look = await actions.offer({ kind: 'hover', ...location });
+const pick = await actions.offer({ kind: 'select', ...location, intent: 'Compare this stop' });
+const brush = await actions.offer({
+  kind: 'brush', viewId: 'ridership~daily', field: 'day',
+  range: [firstVisibleDay, lastVisibleDay], intent: 'Compare these dates',
+});
+
+// On an explicit request, pass only the corresponding ticket back to the library.
+if (pick.ok) {
+  const result = await actions.perform(pick.ticket);
+  if (result.ok && result.commit) await refreshFromSession();
+}
+```
+
+- Use the native, unwrapped session port with the default names. Keep one
+  `locatePort()` per chart and return its matching element and actual field
+  bindings from [the view lookup](#from-a-recorded-act-to-a-placement).
+  The host supplies a visible approval dialog, bound to the exact act. Dismiss
+  it on abort. A missed or covered target cannot commit. A visible press or
+  reduced-motion highlight may commit only after the viewer agrees.
+- The host alone calls `offer`. Verify the viewer, data version, chart,
+  field and values first. An assistant must never construct an offer. Give it
+  just the allowed labels and successful tickets. Return only a small authorized
+  outcome to the model. A native result can contain commit details. Check the
+  resulting selection before reporting a change. A decline can add a diagnostic
+  gap but leaves the selection alone.
+- Include the viewer, grant, data, history position and visible bindings in
+  the synchronous `revision` string. Change it on replacement, return `null`
+  when unavailable and abort on a scope change or teardown. Use a fresh
+  controller per scope. Include the original `asOf` from `viz.whats_here`
+  for a selection or brush when available. A ticket is consumed on the first
+  attempt, even after a refusal. There can be up to 24 pending offers at once.
+- Linked hover lights a present row on a declared table key. Pass the actor
+  through to the shared hover store. Call `actions.clearHover()` to remove
+  just the assistant's highlight. An aggregate can be pointed at without
+  identifying any individual row. Pointing IDs and tickets are separate.
+- Brush only a continuous one-dimensional interval on the bound field.
+  A category drag or a two-axis selection needs its own native gesture.
+  A chart description by itself grants no permission to act.
+
 ## A placement
 
 | part | what |

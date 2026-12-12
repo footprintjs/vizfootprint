@@ -8,12 +8,19 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import type { HoverPort, HoverRows } from './hover/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { BarScreen, LocatePort } from '../contract/locate.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface BarDatum extends HoverRows {
   readonly category: string;
   readonly count: number;
+  /**
+   * How many rows this bar represents when its height measures something
+   * else. For a latency of 7312 µs from one row, pass `count: 7312` and
+   * `rowCount: 1`. Hover uses this nonnegative safe integer, or `count`
+   * when omitted or invalid. It always counts at least the listed rows.
+   */
+  readonly rowCount?: number;
   /**
    * THE CATEGORY CELL AS THE ROW HOLDS IT, when the label is not it — `true`
    * under the slot `"true"`, `63` under the slot `"63"`. A band's labels are
@@ -72,6 +79,8 @@ export interface VizBarProps {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a category, a count, a range, a box or a bar (by its category or a row id in its `rowIds`) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
+  /** Opt in to sharing the rendered category aggregates and their selection outlines with the host's screen tools. */
+  readonly screen?: BarScreen;
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them

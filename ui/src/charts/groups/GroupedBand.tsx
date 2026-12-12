@@ -1,6 +1,6 @@
-import { BarButton, BarHit, type BarPress } from '../barMarks.js';
+import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
 import type { BarDatum } from '../barProps.js';
-import { hoverWords, markHover, type HoverPort, type HoverVoice } from '../hover/index.js';
+import { hoverWords, type HoverPort, type HoverVoice } from '../hover/index.js';
 import { ShareMark, countWords, type MarkPart } from '../share/index.js';
 import type { BandSlot } from './bandSlots.js';
 
@@ -49,7 +49,7 @@ export function GroupedBand(props: GroupedBandProps): JSX.Element {
         const h = (d.count / props.max) * props.plot;
         const barY = props.axisY - h;
         const colour = props.inkOf(slot.group);
-        const hovered = markHover(props.hover, d.rowIds, d.count);
+        const hovered = barHover(props.hover, d);
         const said = hoverWords(hovered);
         const count = countWords(share, d.count);
         return (

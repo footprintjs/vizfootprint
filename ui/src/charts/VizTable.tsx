@@ -60,6 +60,7 @@
  * where the actual data shape is known.
  */
 import { useId, useMemo, useRef, useState } from 'react';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
@@ -81,6 +82,9 @@ export type { SortDirection, TableSortOrder, TableSortState } from './VizTable/u
 export interface TableRow {
   readonly [field: string]: unknown;
 }
+
+/** Describe the first columns in display order, keeping the total beside them. */
+const CONTEXT_COLUMNS = 12;
 
 export interface VizTableProps {
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
@@ -171,6 +175,27 @@ export function VizTable(props: VizTableProps): JSX.Element {
   const orderLine = orderWords(sort, labels);
   const describedBy = [sortNotice ? sortNoticeId : undefined, orderLine ? sortOrderId : undefined].filter(Boolean).join(' ') || undefined;
   const visibleCount = keep ? data.filter(keep).length : data.length;
+  const title = props.ariaLabel ?? (cycle
+    ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
+    : `view ${viewId}: rows — click a row to select`);
+  // The rendered order may differ from a requested order. Dimmed rows remain in it.
+  useChartDescription(() => ({
+    viewId, kind: 'table', title: sorted.length ? title : 'no rows to show', marks: sorted.length, selection, outline: set, hover: props.hover,
+    channels: {
+      id: { field: idField },
+      ...Object.fromEntries(columns.slice(0, CONTEXT_COLUMNS).map((field, i) => [`column${i + 1}`, { field, label: labels?.[field] }])),
+    },
+    partial: columns.length > CONTEXT_COLUMNS ? true : undefined,
+    actions: sorted.length ? [
+      ...(cycle && columns.length ? ['sort'] : []),
+      ...(onEmit ? ['select'] : []),
+      ...(props.hover?.say ? ['hover'] : []),
+    ] : [],
+    details: {
+      columns: columns.length, matchingRows: visibleCount, sortKeys: sort?.length ?? 0,
+      sortField: sort?.[0]?.field, direction: sort?.[0]?.dir, order: orderLine, sortNotice,
+    },
+  }));
 
   // WHERE IS A ROW ON SCREEN (`./locate`): a part of the row a person can see — one of its cells the frame
   // shows, cut to the frame and below the header cells that stick to its top (`rowInView`); never the whole
@@ -292,9 +317,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
             <table
               className="vzf-table"
               aria-describedby={describedBy}
-              aria-label={props.ariaLabel ?? (cycle
-                ? `view ${viewId}: sortable rows — click a header to sort, click a row to select`
-                : `view ${viewId}: rows — click a row to select`)}
+              aria-label={title}
             >
               <thead ref={header}>
                 <tr>

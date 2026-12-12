@@ -36,6 +36,7 @@
  * resource records nothing and hides nothing.
  */
 
+import { mountContexts, type DashboardContext } from '../chartContext/store.js';
 import { panZoomChannels, undeclaredChannels } from './panZoom.js';
 import { arrangementGuard } from './arrangement/guard.js';
 import { layerAddress } from 'vizfootprint/def';
@@ -66,6 +67,8 @@ export interface LayerBindings {
 }
 
 export interface BindOptions {
+  /** Collect built-in React charts mounted in their own roots. Never sent across the renderer protocol. */
+  readonly dashboardContext?: DashboardContext;
   readonly viewId: string;
   /** The outbound gestures, host-wired (e.g. via a SessionView). */
   readonly callbacks: RendererCallbacks;
@@ -168,7 +171,9 @@ export function bindRenderer(renderer: Renderer, el: Element, options: BindOptio
 
   let canArrange = false;
   const arrangements = arrangementGuard(() => canArrange, file);
-  const mounted: MountedRenderer = renderer.mount(el, handshakeOf(hostVersion, options, arrangements.guard));
+  const handshake = handshakeOf(hostVersion, options, arrangements.guard);
+  if (options.dashboardContext) mountContexts.set(handshake, options.dashboardContext);
+  const mounted: MountedRenderer = renderer.mount(el, handshake);
 
   if (!speaksSameMajor(hostVersion, mounted.hello.protocolVersion)) {
     mounted.unmount(); // refusal to bind — never leave a half-mounted view behind

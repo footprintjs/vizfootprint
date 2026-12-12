@@ -323,6 +323,14 @@ channel carries no `canHover` — by decision, now written down where the next
 reader will find it — and the kit proves a hover reaches the host and never
 reaches the trace.
 
+**Measured bars.** If a direct `VizBar` plots a measure in `count`, give
+each datum a separate `rowCount` for hover. A latency of 7312 µs from
+one aggregate row can use `{ category: 'East', count: 7312, rowIds: ['a'], rowCount: 1 }`.
+Hovering `a` outlines the whole bar. Set the chart's `ariaLabel` and
+dashboard channel metadata to identify the measure and unit. The
+bar height and the value returned by the screen tools still use `count`.
+Omitting `rowCount` preserves the original count-based behavior.
+
 **The renderers that speak it.** The scatter, line, bar and histogram renderers
 speak `hover` both ways, through one owner (`../charts/hover`). Inbound, a mark
 any of whose rows is in `state.hover` wears an outline — solid only when every

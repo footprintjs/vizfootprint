@@ -118,6 +118,8 @@ export interface PlayOptions {
 }
 
 export interface WaitOptions {
+  /** Skip the wait callback when the target cannot be shown. */
+  readonly requireVisible?: boolean;
   /** A stop on the way, or while the wait holds the pointer, ends it `stopped` and clears what it drew. */
   readonly signal?: AbortSignal;
   /**
