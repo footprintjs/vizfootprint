@@ -27,6 +27,16 @@ Open [the local dashboard](http://127.0.0.1:5254/education). Chat sends the ques
 
 With the map beside the bars, the guide points directly to the measured emirate and highlights the matching bar. It checks the name, count and selection in the same screen read. **Unlisted** and compact layouts use the bar alone. Opening the full directory suspends guide access and retires outstanding pointers. The chat endpoint still receives just the eight comparison bars as chart measurements.
 
+## How a follow-up reaches the model
+
+Open **Map** on a wide screen, ask “Which emirate has the most listings?”, select **Unlisted** and ask “How many listings are in my selection now?” Open the details below both answers. The browser’s first packet includes both charts. The second replaces only the bar chart because the unknown group has no map shape.
+
+The [browser](conversation.mjs) reads the visible marks every time. The [server](live/screen.mjs) applies `applyDashboardUpdate`, checks the expected chart set, titles, counts, cursor and outlines against the public data and keeps only the verified display fields. Each model request includes that compact description alongside its own question, including during tool calls. A delta needs its base in the dialogue. Fresh `chart_context` measurements are the only source for numbers and pointer targets. The live request still includes this evidence and conversation history, so a smaller update alone cannot establish token savings.
+
+Only a delivered answer acknowledges a base for the same conversation and grant. The next packet is full after four packets, a change of source or layout, or an interrupted turn. If the server lost just the description, the client retries once with a fresh read. Expired or unauthorized chats require **New chat**. A multi-user host must supply its authenticated viewer and permission revision to `grant` and verify data access on every request.
+
+The live test suite uses Chromium and a local provider fixture. It checks both outgoing requests around a pointer call and separately verifies a new chart, a collapsed phone layout, compaction and rejected stale inputs.
+
 ## Evidence and boundaries
 
 - [School Explorer](https://www.mohesr.gov.ae/EN/OpenData/Pages/home.aspx) supplies six school-sector totals without an academic year. Students per teacher does not measure class size.

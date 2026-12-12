@@ -1,3 +1,4 @@
+import { withHistory } from './screen.mjs';
 import { answerIssue } from './presentation.mjs';
 import { visualAnswerInstructions } from 'vizfootprint-ui/pointer';
 import { chartTools } from './chartTools.mjs';
@@ -13,6 +14,7 @@ export const provider = apiKey => anthropic({ apiKey, timeout: 20000, maxRetries
 const instructions = [
   'You are the UAE education dashboard analyst. Answer in the user’s language in 1–3 brief sentences of plain text without markdown.',
   'The host just read chart_context from the screen and verified it against its source. Use the current chart for numbers. Prior questions and answers explain the intent of follow-ups, never authorize a measurement.',
+  'When present, dashboard describes the visible charts. A full replaces the picture. A delta replaces only the indexed charts of its base revision. Use only the latest chart_context for measurements and targets.',
   'For “that year”, “that one”, “it” and “the same one”, use the subject of your preceding answer, especially its indicated bar. A selection is independent. Only use it as the subject when the person asks for the selection, this bar, or the current focus. For “now?”, repeat the previous analysis for the new view.',
   visualAnswerInstructions,
   'Use the main chart’s exact bar keys. Request one or two labels in a single call. For a trend point to its endpoints. On the location chart, Unlisted is a visible bar for the missing emirate group, so indicate it like any other category. There is no map shape for it. Grouping by emirate does not confirm a campus address. A branch note is not another listing. For names, addresses or branches use directory with presentation point_to_groups, unless the user wants text only. This requests the pointer in the same call. Never infer a missing address.',
@@ -24,28 +26,34 @@ const instructions = [
   'Report only the requested figures, including their unit and subject. Avoid unrelated comparisons. Use the supplied changes. No unsupported causes, forecasts or class sizes. Schools have no date. Graduates are not enrollments. Institution locations cannot allocate graduates to an emirate. Do not infer missing locations from names. If data is missing, say what is missing and suggest a relevant control.',
 ].join('\n');
 
-// Keep dialogue for references, strip superseded snapshots and all prior tool IDs.
+// Keep dialogue and its authorized description chain. Strip old measurements and all prior tool IDs.
 // The current tools and their signed execution records stay together.
-function messages(request, prior, question, context, correction) {
+function messages(request, prior, question, context, correction, screen) {
   const start = request.messages.findLastIndex(isSaidByPerson);
   if (start < 0) throw Error('No question');
   const history = request.messages.slice(0,start).filter(m => isSaidByPerson(m) ||
     (m.role === 'assistant' && !m.ephemeral && !m.injectedBy && !m.toolCalls?.length && typeof m.content === 'string'))
     .slice(-8).map(({role,content}) => ({role,content}));
-  const message = { role: 'user', content: JSON.stringify({ previousView: prior?.view, chart_context: context, question, correction }) };
+  const message = { role: 'user', content: JSON.stringify({
+    previousView: prior?.view, dashboard: withHistory(history, screen), chart_context: context, question, correction,
+  }) };
   // A tool request can include draft prose. Ask for one complete answer after execution.
   const exchange = request.messages.slice(start + 1).filter(m => m.role === 'tool' || m.role === 'assistant')
     .map(m => m.role === 'assistant' && m.toolCalls?.length ? { ...m, content: '' } : m);
   return [...history, message, ...exchange];
 }
 
-async function attempt({ native, question, context, prior, signal, charts, db }, correction, budget) {
+async function attempt({ native, question, context, prior, signal, charts, db, screen, current = () => true }, correction, budget) {
   const subject = focusFor(context, question, prior?.view);
   const evidence = { ...context, ...comparisons(context, question), referencedBar: subject };
   const calls = ['chart_context'], targets = [], labels = subject ? [subject.bar] : context.bars.map(row => row.bar);
-  const extra = chartTools(charts, signal, calls);
-  function requestMarks(keys) {
+  function check() {
     signal.throwIfAborted();
+    if (!current()) throw Error('Stale conversation');
+  }
+  const extra = chartTools(charts, check, calls);
+  function requestMarks(keys) {
+    check();
     if (targets.length || !Array.isArray(keys) || ![1,2].includes(keys.length) ||
         keys.some(key => !labels.includes(key)) || new Set(keys).size !== keys.length) throw Error('Unavailable target');
     calls.push('point_at_mark');
@@ -68,10 +76,11 @@ async function attempt({ native, question, context, prior, signal, charts, db },
       details: { type: 'boolean' },
     }, required: ['presentation'], additionalProperties: false },
     async execute(args) {
-      signal.throwIfAborted();
+      check();
       if (calls.includes('directory') || !context.mapped) throw Error('Unavailable list');
       calls.push('directory');
       const result = await lookup(db, args, signal);
+      check();
       if (targets.length || args.presentation !== 'point_to_groups') return result;
       const linked = withBarEvidence(result, context.bars);
       const keys = linked.linkedBars?.map(row => row.bar);
@@ -83,14 +92,14 @@ async function attempt({ native, question, context, prior, signal, charts, db },
   const adapter = {
     name: 'education-haiku',
     async complete(request, hooks) {
-      signal.throwIfAborted();
+      check();
       if (++count > 4 || request.model !== model) throw Error('Turn bound reached');
       budget.used++;
       const response = await native.complete({
         ...request, model, maxTokens: 520, temperature: 0, signal,
-        messages: messages(request, prior, question, evidence, correction),
+        messages: messages(request, prior, question, evidence, correction, screen),
       }, hooks);
-      signal.throwIfAborted();
+      check();
       const proposed = response.toolCalls ?? [];
       if (proposed.length > 1 || proposed.some(t => calls.includes(t.name) ||
           !request.tools.some(tool => tool.name === t.name))) throw Error('Bad action');

@@ -3,10 +3,11 @@ import { groupGaps } from './presentation.mjs';
 import { confirmDirectory } from './directory.mjs';
 import { randomUUID } from 'node:crypto';
 import { extraChartPort } from '../additions/catalog.mjs';
+import { receiveScreen } from './screen.mjs';
 import { verify } from './evidence.mjs';
 import { runTurn } from './agent.mjs';
 
-export function chatHost(native, { now = Date.now, run = runTurn, db } = {}) {
+export function chatHost(native, { now = Date.now, run = runTurn, db, grant = () => 'public-demo' } = {}) {
   const memory = new Map();
   let active = 0, recent = [];
   return async function reply(input, signal) {
@@ -16,8 +17,11 @@ export function chatHost(native, { now = Date.now, run = runTurn, db } = {}) {
     const time = now();
     for (const [key, record] of memory) if (time - record.time > 30 * 60 * 1000) memory.delete(key);
     const prior = memory.get(previous);
-    if (previous !== null && !prior) return [409];
-    let context, charts;
+    const audience = grant();
+    const current = () => !!audience && grant() === audience;
+    if (!audience || (previous !== null && prior?.audience !== audience)) return [409];
+    if (input.dashboard?.kind === 'delta' && !prior?.screen) return [428];
+    let context, charts, screen;
     try {
       context = verify(input);
       // The independent verifier knows all source columns. A live model sees
@@ -35,6 +39,7 @@ export function chatHost(native, { now = Date.now, run = runTurn, db } = {}) {
         context.comparison.gaps = groupGaps(context.comparison.bars);
         delete context.breakdownByField;
       }
+      screen = receiveScreen(input, prior, context);
     } catch { return [422]; }
     recent = recent.filter(t => t > time - 60000);
     if (recent.length >= 14 || active >= 2) return [429];
@@ -43,14 +48,25 @@ export function chatHost(native, { now = Date.now, run = runTurn, db } = {}) {
     recent.push(time);
     try {
       if (context.mapped) await confirmDirectory(db, context, signal);
-      const { text, targets, calls, checkpoint, view, count, proposal } = await run({ native, db, context, charts, question, prior, signal });
+      if (!current()) return [409];
+      const { text, targets, calls, checkpoint, view, count, proposal } = await run({
+        native, db, context, charts, question, prior, signal, screen, current,
+      });
+      if (!current()) return [409];
       signal.throwIfAborted();
       const next = randomUUID();
       // Use an immutable continuation token per response. Only a displayed turn's
       // token comes back from the browser. A late, abandoned response cannot win.
-      memory.set(next, { checkpoint, view, time: now() });
+      // Keep the description chain inside the four-turn dialogue window.
+      const retained = screen?.chain.length >= 4 ? null : screen;
+      memory.set(next, { checkpoint, view, audience, screen: retained, time: now() });
       while (memory.size > 32) memory.delete(memory.keys().next().value);
-      return [200, { text, targets, calls, next, modelCalls: count, ...(context.directoryEvidence && { directoryEvidence: context.directoryEvidence }), ...(proposal && { proposal }) }];
+      return [200, { text, targets, calls, next, modelCalls: count,
+        ...(retained && { retained: retained.snapshot.revision }),
+        ...(context.directoryEvidence && { directoryEvidence: context.directoryEvidence }), ...(proposal && { proposal }) }];
+    } catch (error) {
+      if (!current()) return [409];
+      throw error;
     } finally { active--; }
   };
 }

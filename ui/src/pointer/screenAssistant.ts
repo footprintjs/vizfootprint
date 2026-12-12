@@ -1,6 +1,7 @@
 import type { VizToolResult } from 'vizfootprint/agent';
-import { vizScreenInstructions } from './screenInstructions.js';
-import { createVizScreenTools, type ScreenToolsOptions } from './screenTools.js';
+import { vizScreenInstructions, measuredInstructions } from './screenInstructions.js';
+import { createVizScreenContext } from './screenContext.js';
+import { createScreenPort, type ScreenToolsOptions } from './screenTools.js';
 import { fail, text } from './screenProjection.js';
 
 /** A host chooses the investigation. No layout, provider or additional tool is required. */
@@ -12,7 +13,7 @@ const investigations = {
 export type Investigation = keyof typeof investigations;
 
 /** Structural subset of DashboardContext. The optional pointer import keeps React out of its dependency graph. */
-type Summary = { readonly revision: number; readonly charts: readonly { readonly viewId: string; readonly kind?: string }[]; readonly omittedCharts: number };
+type Summary = { readonly revision: number; readonly dataVersion?: string | number; readonly charts: readonly { readonly viewId: string; readonly kind?: string; readonly facets?: unknown }[]; readonly omittedCharts: number };
 type Update = { readonly revision: number };
 type Dashboard<S extends Summary, U extends Update> = {
   read(): S;
@@ -28,42 +29,99 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
   dashboard: Dashboard<S, U>,
   options: ScreenToolsOptions & {
     readonly investigation?: Investigation;
+    /** Shared history identity for this viewer, conversation, grant and dataset.
+     * Keep stable across gestures. Null denies. Defaults conservatively to revision. */
+    readonly scope?: () => string | null;
     /** Allow these frame descriptions only. Register each interactive layer separately in charts. */
     readonly frames?: readonly string[];
+    /** Share these scatter grid summaries without claiming a point reader for every panel. */
+    readonly facets?: readonly string[];
   },
 ) {
-  const { charts, revision, investigation } = options;
+  const { charts, revision, scope: readScope, investigation } = options;
   const allowed = new Set(charts.map(chart => chart.viewId));
   const frames = new Set(options.frames);
-  const admitted = (chart: Summary['charts'][number]) =>
-    allowed.has(chart.viewId) || (chart.kind === 'frame' && frames.has(chart.viewId));
+  const grids = new Set(options.facets);
+  function admitted(chart: Summary['charts'][number]) {
+    if (chart.kind === 'frame') return frames.has(chart.viewId);
+    if (chart.kind === 'scatter' && chart.facets) return grids.has(chart.viewId);
+    return allowed.has(chart.viewId);
+  }
   let closed = false;
   let generation = 0;
-  let retained: { grant: string; snapshot: S } | undefined;
-  // The port consults the same turn throughout an animation, including its final hit test.
+  let retained: { scope: string; snapshot: S; measured?: string } | undefined;
+  // The port checks authority throughout a glide. Only the turn checks the
+  // projected values, so a reader never recurses into its own projection.
   let active: () => string | null;
-  const screen = createVizScreenTools({ ...options, revision: () => active() });
-  const system = vizScreenInstructions() + (investigation ? '\n' + investigations[investigation] : '');
+  // Pin the first read of each chart (or whole screen) for this turn. A
+  // repeat must also agree with its own fresh projection before delivery.
+  // This remains bounded even if the model requests many overlapping pages.
+  const checks = new Map<string, () => boolean>();
+  const screen = createScreenPort({ ...options, revision: () => active() }, (chart, verify) => {
+    checks.set(checks.has(chart) ? 'repeat' : chart, verify);
+  });
+  const evidence = createVizScreenContext(screen);
+  const task = investigation ? '\n' + investigations[investigation] : '';
+  const system = vizScreenInstructions() + task;
+  const measuredSystem = measuredInstructions() + task;
 
-  function reset() {
+  function retire() {
     generation++;
+    checks.clear();
     retained = undefined;
     screen.reset();
   }
+  function reset() {
+    retire();
+    evidence.reset();
+  }
 
-  function prepare(hasHistory = false) {
+  function begin(hasHistory: boolean) {
     const prior = retained;
-    reset();
+    retire();
     const ticket = generation;
-    const grant = revision();
-    if (closed || !text(grant)) throw Error('View unavailable');
+    const picture = revision();
+    const scope = readScope ? readScope() : picture;
+    if (closed || !text(picture) || !text(scope)) throw Error('View unavailable');
     const snapshot = dashboard.read();
     if (snapshot.omittedCharts || snapshot.charts.some(chart => !admitted(chart))) throw Error('View unavailable');
-    const packet = dashboard.forTurn(hasHistory && prior?.grant === grant ? prior.snapshot : undefined);
-    const current = () => revision() === grant && dashboard.read() === snapshot && ticket === generation;
-    if (packet.revision !== snapshot.revision || !current()) throw Error('View unavailable');
-    active = () => current() ? grant : null;
-    return {
+    const base = hasHistory && prior?.scope === scope && prior.snapshot.dataVersion === snapshot.dataVersion
+      ? prior : undefined;
+    const packet = dashboard.forTurn(base?.snapshot);
+    let valid = true;
+    let measured: string | undefined;
+
+    // An observed revocation is final even when the same ID subsequently reappears.
+    function authorized() {
+      if (ticket !== generation) return false;
+      try {
+        const now = revision();
+        if (text(now) && (readScope ? readScope() : now) === scope) {
+          valid = valid && now === picture && dashboard.read() === snapshot && ticket === generation;
+          return valid;
+        }
+      } catch {
+        // A failed host read denies sharing and discards the old chain.
+      }
+      if (ticket === generation) retained = undefined;
+      valid = false;
+      return false;
+    }
+    function current(): boolean {
+      if (!authorized()) return false;
+      for (const verify of checks.values()) {
+        if (!verify()) {
+          valid = false;
+          return false;
+        }
+      }
+      if (!authorized()) return false;
+      checks.delete('repeat');
+      return true;
+    }
+    if (packet.revision !== snapshot.revision || !authorized()) throw Error('View unavailable');
+    active = () => authorized() ? picture : null;
+    const turn = {
       packet, current, system, tools: screen.tools(),
       async call(name: string, args?: unknown): Promise<VizToolResult> {
         if (!current()) return fail('refresh_context');
@@ -73,12 +131,28 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
         return fail('refresh_context');
       },
       acknowledge() {
-        if (current()) retained = { grant, snapshot };
+        if (current()) retained = { scope, snapshot, measured };
       },
     };
+    const withMeasurements = async () => {
+      const measurements = await evidence.read({ scope, retained: base?.measured });
+      if (measurements.ok) measured = measurements.snapshot;
+      if (!current()) throw Error('View unavailable');
+      return { ...turn, measurements, system: measuredSystem };
+    };
+    return { turn, withMeasurements };
   }
+
   return {
-    bar: screen.bar, marks: screen.marks, prepare, reset,
+    bar: screen.bar, marks: screen.marks, reset,
+    prepare(hasHistory = false) {
+      evidence.reset();
+      return begin(hasHistory).turn;
+    },
+    /** Read committed descriptions and bounded measurements together, once per question. */
+    async prepareWithMeasurements(hasHistory = false) {
+      return begin(hasHistory).withMeasurements();
+    },
     dispose() {
       closed = true;
       reset();

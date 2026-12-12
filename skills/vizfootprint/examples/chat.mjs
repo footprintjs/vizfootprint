@@ -1,12 +1,16 @@
 // One serialized exchange per authorized viewer and conversation.
 // model() is a host adapter. A service authenticates the caller on every request.
-export function connect(assistant, model, getGrant) {
+export function connect(assistant, model, getGrant, { withMeasurements = false } = {}) {
   const grant = getGrant();
   let history = [];
   return async function ask(question) {
     if (!grant || getGrant() !== grant) throw Error('Open a new conversation');
     const retained = history.length > 0 && history.length < 6;
-    const turn = assistant.prepare(retained);
+    const turn = withMeasurements
+      ? await assistant.prepareWithMeasurements(retained)
+      : assistant.prepare(retained);
+    // Only the measured path sends values before a tool request.
+    const screen = withMeasurements ? { packet: turn.packet, measurements: turn.measurements } : { packet: turn.packet };
     // After compaction we can still keep the last delivered exchange for intent.
     const prior = retained ? history : history.slice(-1).map(({ question, answer }) => ({ question, answer }));
     const results = [];
@@ -14,10 +18,10 @@ export function connect(assistant, model, getGrant) {
     const { system, tools, packet } = turn;
     for (let round = 0; round < 4; round++) {
       check();
-      const reply = await model({ system, tools, history: prior, question, packet, results: [...results] });
+      const reply = await model({ system, tools, history: prior, question, ...screen, results: [...results] });
       check();
       if (typeof reply.answer === 'string') {
-        history = [...prior, { question, packet, answer: reply.answer }];
+        history = [...prior, { question, ...screen, answer: reply.answer }];
         turn.acknowledge(); // the next request actually includes this packet
         return { answer: reply.answer, packet, results, priorTurns: prior.length };
       }

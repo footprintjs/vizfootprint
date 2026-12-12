@@ -12,6 +12,11 @@ export const initial = tab => ({
   tab, field: 'all', cursor: 0, extra: null, metric: tab === 'map' ? 'institutions' : tab === 'schools' ? 'students' : 'total', selected: null,
 });
 
+// A new population or approved panel needs a fresh description, even when
+// the chart IDs and local revision numbers happen to match.
+export const screenVersion = ({ tab, metric, field, extra }, layout = 'base') =>
+  ['education-1', tab, metric, field, extra ?? '', layout].join('/');
+
 export function picture({ tab, metric, field, selected }) {
   if (tab === 'map') return mapPicture(selected);
   const school = tab === 'schools';

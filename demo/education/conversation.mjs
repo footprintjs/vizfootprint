@@ -1,13 +1,27 @@
 import { answer } from './guide.mjs';
 import { location, unspecified } from './geo/picture.mjs';
 
-export async function askChart({ port, state, question, last, signal, live }) {
+// A 428 means only the description base was lost. Repeat the screen read
+// once, before any model call, while this same picture is still current.
+export async function askTurn({ dashboard, retained, valid, ...options }) {
+  let packet = dashboard.forTurn(retained);
+  try {
+    return { ...await askChart({ ...options, packet, valid }), packet };
+  } catch (error) {
+    if (error.message !== '428' || packet.kind !== 'delta' || !valid()) throw error;
+    packet = dashboard.forTurn();
+    return { ...await askChart({ ...options, packet, valid }), packet };
+  }
+}
+
+export async function askChart({ port, state, question, last, signal, live, packet, valid, layout }) {
   const read = await port.call('chart_context', {});
   signal.throwIfAborted();
+  if (valid && !valid()) throw Error('422');
   if (!read.ok || ![1, 2].includes(read.charts.length) || read.charts.some(chart => chart.omitted)) {
     throw Error('unavailable');
   }
-  // Keep the wire format and offline arithmetic on the original comparison.
+  // Keep the independent measurement read and offline arithmetic on the original comparison.
   // When the map is shared, bind each located bar to its own native mark
   // in this same snapshot. Equal counts alone never identify an emirate.
   const [comparison, map] = read.charts;
@@ -31,7 +45,7 @@ export async function askChart({ port, state, question, last, signal, live }) {
     const request = await fetch('/education/chat', {
       method: 'POST', signal, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, state, bars, previous: last?.next ?? null }),
+      body: JSON.stringify({ question, state, bars, layout, dashboard: packet, previous: last?.next ?? null }),
     });
     if (!request.ok) throw Error(String(request.status));
     reply = await request.json();

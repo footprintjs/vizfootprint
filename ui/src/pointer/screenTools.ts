@@ -94,7 +94,15 @@ function matches(saved: Snapshot, picture: Picture): picture is Extract<Picture,
 }
 
 /** One port per viewer. The pointer is lazy and has no session, history or model dependency. */
-export function createVizScreenTools({ charts, revision, pages = false, glide = false, showCursor = false, signal }: ScreenToolsOptions): VizScreenTools {
+export function createVizScreenTools(options: ScreenToolsOptions): VizScreenTools {
+  return createScreenPort(options);
+}
+
+/** The turn coordinator also checks the issued picture before accepting an answer. */
+export function createScreenPort(
+  { charts, revision, pages = false, glide = false, showCursor = false, signal }: ScreenToolsOptions,
+  remember?: (chart: string, current: () => boolean) => void,
+): VizScreenTools {
   let held: Snapshot | undefined;
   let closed = false;
   let busy = false;
@@ -145,6 +153,16 @@ export function createVizScreenTools({ charts, revision, pages = false, glide = 
     if (!result.ok) return pages && result.reason === 'context_too_large' ? narrow(bindings, page) : result;
     if (page?.after && !sameMarks(prior!, result)) return fail('refresh_context');
     held = { token, revision: grant, json: result.json, identity: result.identity, page };
+    // A new point token retires the previous token. It does not retire the
+    // evidence the model has already seen. Each page binds the whole chart.
+    const saved = held;
+    remember?.(page?.chart ?? '*', () => {
+      try {
+        return matches(saved, project(bindings, token, page));
+      } catch {
+        return false;
+      }
+    });
     return result.answer;
   }
 

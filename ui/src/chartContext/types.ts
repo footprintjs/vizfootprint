@@ -43,7 +43,28 @@ export interface ChartSelection {
   readonly fields?: readonly [string, string];
   readonly value?: unknown;
 }
+/** One committed scatter panel. Addresses are local to this grid and read scope. */
+export interface FacetPanelDescription {
+  readonly id: string;
+  readonly label?: string;
+  readonly rows: number;
+  readonly marks?: number;
+  readonly omitted?: number;
+  readonly actions?: readonly string[];
+  readonly domains?: Readonly<Partial<Record<'x' | 'y', ChartChannel['domain']>>>;
+  readonly unavailable?: string;
+  readonly partial?: true;
+}
+
+/** A bounded set of panels sharing one view, one selection and one context slot. */
+export interface FacetDescription {
+  readonly membership: 'complete' | 'observed';
+  readonly scales: Readonly<Record<'x' | 'y', 'shared' | 'independent'>>;
+  readonly panels: readonly FacetPanelDescription[];
+}
+
 export interface ChartDescription extends Omit<ChartDescriptionInput, 'fieldLabels' | 'columns' | 'hover' | 'selection'> {
+  readonly facets?: FacetDescription;
   readonly selections: readonly ChartSelection[];
   readonly resolve?: 'union' | 'intersect';
   /** Row identifiers carried by the hover port. Neither count is a count of marks. */

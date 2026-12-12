@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ChartReview } from './additions/Review.jsx';
-import { askChart, point } from './conversation.mjs';
+import { askTurn, point } from './conversation.mjs';
 
 const live = __LIVE_EDUCATION__;
 const errors = {
@@ -12,7 +12,7 @@ const errors = {
   unavailable: 'I could not read the current chart. Try again after it is visible.',
 };
 
-export function Assistant({ extras, links, port, dashboard, data, state, cursor, save, saved }) {
+export function Assistant({ layout, extras, links, port, dashboard, data, state, cursor, save, saved }) {
   const [turns, setTurns] = useState([]);
   const [input, setInput] = useState('');
   const [waiting, setWaiting] = useState('');
@@ -34,7 +34,7 @@ export function Assistant({ extras, links, port, dashboard, data, state, cursor,
       task.current = null;
     }
     return () => task.current?.controller.abort();
-  }, [cursor, port]);
+  }, [cursor, port, layout]);
 
   useLayoutEffect(() => {
     const box = transcript.current;
@@ -66,11 +66,12 @@ export function Assistant({ extras, links, port, dashboard, data, state, cursor,
     const valid = () => !signal.aborted && task.current === request && current === dashboard.read();
     setNotice(''); setCue(''); setWaiting(question); setInput('');
     try {
-      const packet = dashboard.forTurn(base.current?.dashboard === dashboard ? base.current.current : undefined);
-      const result = await askChart({ port, state, question, last, signal, live });
+      const retained = base.current?.dashboard === dashboard ? base.current.current : undefined;
+      base.current = null; // A failed, interrupted or unacknowledged turn requires a fresh full read.
+      const result = await askTurn({ dashboard, layout, retained, valid, port, state, question, last, signal, live });
       if (!valid()) throw Error('422');
-      base.current = { current, dashboard };
-      const turn = { ...result, id: 'live-' + (++sequence.current), question, cursor, packet, state, scope: data.subject + ' · ' + data.label };
+      base.current = (!live || result.retained === current.revision) ? { current, dashboard } : null;
+      const turn = { ...result, id: 'live-' + (++sequence.current), question, cursor, state, scope: data.subject + ' · ' + data.label };
       request.waiting = false;
       setWaiting('');
       setTurns(live ? [...turns.slice(-19), turn] : [turn]);

@@ -201,19 +201,40 @@ const dashboard = createDashboardContext({ includeValues: false });
 const assistant = createVizDashboardAssistant(dashboard, {
   charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
   revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
+  scope: () => currentViewerCanShare() ? conversationAccessId() : null,
   investigation: 'compare',
 });
 
-// After the charts commit, once per question
-const turn = assistant.prepare();
+// Once per question, after the chart commit
+const turn = await assistant.prepareWithMeasurements(completeHistoryRetained);
+const { system, tools, packet, measurements } = turn;
 ```
 
-Send `turn.system`, `turn.packet` and `turn.tools` to the host's model.
-Route tool requests to `turn.call(name, args)`. Check `turn.current()`
-before sending or displaying a result. Call `turn.acknowledge()` only after
-successful delivery. Use `assistant.prepare(true)` on the next turn only
-if the full prior packet chain survives in the model request. Otherwise
-use `prepare()`. Each turn retires the previous mark IDs.
+Send `packet` and `measurements` with the question, keeping them out of
+the fixed system text. Route the advertised tools to `turn.call(name, args)`.
+Check `turn.current()` before sending, after waits and before displaying
+the answer. If false, discard the answer and prepare against the new view.
+Call `turn.acknowledge()` only after delivery. Pass true on the next question
+only if the model receives **both** complete chains. After compaction or
+uncertain delivery use `prepareWithMeasurements()` for fresh full reads.
+
+The private `scope` identifies one viewer, conversation, dataset and grant.
+Keep it stable across selections and history movement. Each gesture still
+advances `revision` so an old pointer cannot land. Either callback can deny
+access with `null`. Omitting `scope` uses the more conservative revision for
+both checks. Dispose on sign-out. Advance `dataVersion` on a data refresh.
+
+A fixed axis can have no description changes while a measured value changes.
+Each question therefore reads the marks again. The two packets independently
+choose a full or incremental representation. An unsuccessful measurement
+read carries a reason. Use bounded tool pages when available or report
+the missing evidence. Never reuse values from the previous turn to fill it.
+The host must independently validate browser inputs before trusting them.
+
+For descriptions first and values only on demand, use the synchronous
+`assistant.prepare(completeHistoryRetained)`. It exposes the same tools.
+All new turns retire old mark IDs. The [host example](../../../skills/vizfootprint/examples/chat.mjs)
+demonstrates both paths.
 
 The optional investigation (`compare`, `trend` or `distribution`) changes
 guidance only. Preparation refuses a dashboard with omitted or unregistered
@@ -229,6 +250,11 @@ axes and summary. Give each layer its own `charts` entry and bind its own
 `assistant.marks(viewId)` or `assistant.bar(viewId)`. A frame grant covers
 only that frame description. A hidden lower point returns `not-seen` even
 when a visible point above it has the same value.
+
+For a separately mounted scatter grid, pass the same dashboard to
+[`mountFacetGrid`](../facets/README.md) and list its view ID in
+`facets` to share the panel summaries. This grants no measurement or
+pointing access to an individual panel.
 
 ### Bounds and lifetime
 

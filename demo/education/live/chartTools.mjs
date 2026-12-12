@@ -2,7 +2,7 @@ import { defineTool } from 'agentfootprint';
 
 // The server can describe and propose, but cannot edit the viewer's layout.
 // Return no closures, model-authored content, selectors or unvalidated inputs.
-export function chartTools(port, signal, calls) {
+export function chartTools(port, check, calls) {
   let proposal;
   return {
     get proposal() { return proposal; },
@@ -13,7 +13,7 @@ export function chartTools(port, signal, calls) {
     tools: (port?.tools ?? []).map(({ name, inputSchema, description }) => defineTool({
       name, description, inputSchema,
       async execute(args) {
-        signal.throwIfAborted();
+        check();
         if (proposal) throw Error('One chart proposal per turn');
         const held = port.prepare(name, args);
         if (held.status !== 'ready') return held;

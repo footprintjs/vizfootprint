@@ -68,7 +68,7 @@ function observe(refresh) {
   return () => wide?.removeEventListener('change', refresh);
 }
 
-export function AddedPanel({ state, select, selected, active, remove, children }) {
+export function AddedPanel({ state, select, selected, active, remove, children, onLayout }) {
   const [expanded, setExpanded] = useState(false);
   const desktop = useSyncExternalStore(observe, () => wide?.matches ?? false, () => false);
   const [original, toggle] = useState(false);
@@ -77,6 +77,9 @@ export function AddedPanel({ state, select, selected, active, remove, children }
     if (expanded && !desktop) dialog.current.showModal();
     else dialog.current.close();
   }, [expanded, desktop]);
+  useLayoutEffect(() => {
+    onLayout?.(desktop ? (original ? 'original' : 'extra') : 'compact');
+  }, [desktop, original, onLayout]);
   const plot = <Comparison state={state} selected={selected} select={select} active={active}/>;
   const tools = <div className="heading"><strong>Added chart</strong>
     <button className="link" onClick={() => toggle(!original)}>{original ? 'Comparison' : 'Original view'}</button>

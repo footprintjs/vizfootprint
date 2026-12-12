@@ -1,5 +1,7 @@
 import type { DashboardContextOptions, DashboardSnapshot, ChartDescription } from './types.js';
 
+export const MAX_CONTEXT_CHARTS = 32;
+
 type Position = Pick<DashboardSnapshot, 'cursor' | 'dataVersion'>;
 type Listener = () => void;
 
@@ -57,7 +59,7 @@ function registry(options: DashboardContextOptions) {
       dirty = false;
       const current: ChartDescription[] = [];
       for (const chart of charts.values()) {
-        if (current.length === 32) break;
+        if (current.length === MAX_CONTEXT_CHARTS) break;
         current.push(chart);
       }
       const next = { revision: snapshot.revision, charts: current, omittedCharts: charts.size - current.length, ...position };
