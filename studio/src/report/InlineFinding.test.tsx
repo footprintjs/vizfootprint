@@ -175,7 +175,7 @@ describe('finding evidence stays with its own record', () => {
     expectNoTargets();
     expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
     fireEvent.pointerEnter(screen.getByRole('button', { name: 'June' }));
-    expect(screen.getByTestId('loans').textContent).toBe('k1');
+    await waitFor(() => expect(screen.getByTestId('loans').textContent).toBe('k1'));
     expect(screen.getAllByRole('figure')).toHaveLength(1);
   });
 
@@ -200,7 +200,7 @@ describe('finding evidence stays with its own record', () => {
     expectNoTargets();
     const poetry = screen.getByRole('button', { name: 'Poetry' });
     fireEvent.pointerEnter(poetry);
-    expect(screen.getByTestId('books').textContent).toBe('k1');
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
     held = { ...held };
     fireEvent.pointerLeave(poetry);
     expect(screen.queryAllByRole('figure')).toHaveLength(0);
@@ -236,6 +236,10 @@ describe('finding evidence stays with its own record', () => {
     const props = await published();
     const { rerender } = render(<InlineFinding {...props} />);
     const poetry = await screen.findByRole('button', { name: 'Poetry' });
+    // Exercise the live subscription before changing the path. Retirement itself must be immediate.
+    fireEvent.pointerEnter(poetry);
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
+    fireEvent.pointerLeave(poetry);
     expect(props.session.newPathAt(props.picked).ok).toBe(true);
     if (refresh) rerender(<InlineFinding {...props} />);
     fireEvent.pointerEnter(poetry);
@@ -257,7 +261,7 @@ describe('finding evidence stays with its own record', () => {
     if (phase === 'mounted') {
       const poetry = await screen.findByRole('button', { name: 'Poetry' });
       fireEvent.pointerEnter(poetry);
-      expect(screen.getByTestId('books').textContent).toBe('k1');
+      await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
       act(() => {
         expect(session.renameBookmark(held.name, 'Shelves').ok).toBe(true);
         expect(session.bookmark('Other', second).ok).toBe(true);
@@ -283,7 +287,7 @@ describe('finding evidence stays with its own record', () => {
     expect(draws).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
     fireEvent.pointerEnter(screen.getByRole('button', { name: 'June' }));
-    expect(screen.getByTestId('loans').textContent).toBe('k1');
+    await waitFor(() => expect(screen.getByTestId('loans').textContent).toBe('k1'));
     expect(session.cursor()).toBe(noteCommitId);
     act(() => {
       session.seek(second);
@@ -312,7 +316,7 @@ describe('finding evidence stays with its own record', () => {
     expect(one.closest('p')!.textContent).toBe('Both reached 83.[1][2]');
     const marks = () => screen.getAllByRole('figure').map(f => f.lastElementChild!.textContent);
     fireEvent.pointerEnter(one);
-    expect(marks()).toEqual(['k1', '']);
+    await waitFor(() => expect(marks()).toEqual(['k1', '']));
     fireEvent.pointerLeave(one);
     fireEvent.click(two);
     expect(marks()).toEqual(['', 'k1']);
@@ -322,7 +326,7 @@ describe('finding evidence stays with its own record', () => {
     expectNoTargets();
     expect(screen.queryByRole('button', { name: one.getAttribute('aria-label')! })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: two.getAttribute('aria-label')! }));
-    expect(marks()).toEqual(['k1']);
+    await waitFor(() => expect(marks()).toEqual(['k1']));
     expect([session.cursor(), session.commits('anywhere'), (await session.overview()).activeSelections]).toEqual(before);
   });
 
@@ -351,6 +355,7 @@ describe('finding evidence stays with its own record', () => {
     const [one, two] = await screen.findAllByRole('button', { name: 'Poetry' });
     const marks = () => screen.getAllByTestId('books').map(el => el.textContent);
     fireEvent.pointerEnter(one!);
+    await waitFor(() => expect(marks()).toEqual(['k1', '']));
     expect(document.activeElement).toBe(document.body);
     fireEvent.keyDown(document.body, { key: 'Tab' });
     document.body.addEventListener('keydown', event => event.preventDefault(), { once: true });
@@ -383,7 +388,7 @@ describe('finding evidence stays with its own record', () => {
     await screen.findByRole('button', { name: 'June' });
     const [title, body] = screen.getAllByRole('button', { name: 'Poetry' });
     fireEvent.click(title!);
-    expect(title!.getAttribute('data-hovered')).toBe('all');
+    await waitFor(() => expect(title!.getAttribute('data-hovered')).toBe('all'));
     fireEvent.pointerEnter(body!);
     fireEvent.click(body!);
     expect([title!, body!].map(el => el.getAttribute('data-hovered'))).toEqual([null, 'all']);
@@ -400,7 +405,7 @@ describe('finding evidence stays with its own record', () => {
     const poetry = screen.getByRole('button', { name: 'Poetry' });
     fireEvent.click(june);
     fireEvent.pointerEnter(poetry);
-    expect(screen.getByTestId('books').textContent).toBe('k1');
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
     fireEvent.keyDown(june, { key: 'Escape' });
     expect(screen.getByTestId('books').textContent).toBe('');
     expect(screen.getByTestId('loans').textContent).toBe('');
@@ -478,7 +483,7 @@ describe('inline StoryPage', () => {
     if (table === 'books' && !retarget) {
       expect(answer).toMatchObject({ ok: true, viewId: 'shelves', table: 'books', rowIds: ['k1'] });
       fireEvent.focus(screen.getByRole('button', { name: 'Poetry' }));
-      expect(screen.getByTestId('books').textContent).toBe('k1');
+      await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
       expect(screen.getByTestId('loans').textContent).toBe('');
     } else {
       if (answer.ok) throw new Error('Replayed the citation against a different point.');
@@ -493,7 +498,7 @@ describe('inline StoryPage', () => {
       }
       expect(screen.getAllByRole('figure')).toHaveLength(1);
       fireEvent.focus(screen.getByRole('button', { name: 'June' }));
-      expect(screen.getByTestId('loans').textContent).toBe('k1');
+      await waitFor(() => expect(screen.getByTestId('loans').textContent).toBe('k1'));
     }
   });
 
@@ -513,7 +518,7 @@ describe('inline StoryPage', () => {
         expect(screen.getAllByRole('figure')).toHaveLength(2);
         const before = [replay.cursor(), replay.commits('anywhere')];
         fireEvent.focus(june);
-        expect(screen.getByTestId('loans').textContent).toBe('k1');
+        await waitFor(() => expect(screen.getByTestId('loans').textContent).toBe('k1'));
         fireEvent.click(screen.getByRole('button', { name: /Explore/ }));
         expect(screen.getByText('Explore desk')).toBeTruthy();
         expect([replay.cursor(), replay.commits('anywhere')]).toEqual(before);
@@ -575,7 +580,7 @@ describe('FindingReport', () => {
     const lit = () => screen.getAllByRole('figure').map(el => el.lastElementChild!.textContent);
     fireEvent.focus(poetry);
     fireEvent.pointerEnter(june);
-    expect(lit()).toEqual(['', '', '', 'k1']);
+    await waitFor(() => expect(lit()).toEqual(['', '', '', 'k1']));
     fireEvent.pointerLeave(june);
     expect(lit()).toEqual(['k1', '', '', '']);
     unmount();
@@ -606,7 +611,7 @@ describe('FindingReport', () => {
     expect(notes[1]!.querySelector('header')!.style.gridColumn).toBe('1 / -1');
     const copies = () => screen.getAllByTestId('copy').map(el => el.textContent!.trim());
     fireEvent.pointerEnter(target);
-    expect(copies()).toEqual(['caption.1', 'caption.2 k2']);
+    await waitFor(() => expect(copies()).toEqual(['caption.1', 'caption.2 k2']));
     expect(screen.getByTestId('books').textContent).toBe('');
     fireEvent.pointerLeave(target);
     fireEvent.focus(screen.getAllByRole('button', { name: 'Poetry' })[1]!);
@@ -631,7 +636,7 @@ describe('long reports', () => {
     expect([...section.querySelectorAll('p:not(.vzf-story-note-by)')].map(p => p.textContent)).toEqual(['First.', 'Poetry.', 'Last.']);
     expect(section.querySelector<HTMLElement>('[data-vzf="inline-figures"]')!.style.position).toBe('');
     fireEvent.focus(target);
-    expect(screen.getByTestId('books').textContent).toBe('k1');
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
   });
 
   it.each([false, true])('pins within a chapter, releases tall charts and disconnects in a scroll panel (%s)', async panel => {
@@ -655,7 +660,7 @@ describe('long reports', () => {
       let width = 910, height = 330;
       Object.defineProperty(section, 'clientWidth', { get: () => width });
       Object.defineProperty(group, 'offsetHeight', { get: () => height });
-      expect(observe).toHaveBeenCalledTimes(panel ? 3 : 2);
+      await waitFor(() => expect(observe).toHaveBeenCalledTimes(panel ? 3 : 2));
       act(() => { measure(); measure(); });
       expect(group.style.position).toBe('sticky');
       expect(group.style.top).toBe(panel ? '12px' : '0px');
