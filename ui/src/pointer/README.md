@@ -72,6 +72,15 @@ Neither call selects, filters, scrolls or adds a history entry.
 To lead the eye to a bar, [enable a moving pointer](GLIDE.md) with
 `glide: true`. Pass `signal` to stop a cue when a turn is cancelled.
 The default and reduced-motion presentations show the ring immediately.
+Set `showCursor: true` to leave the assistant arrow on the verified mark
+during the highlight, with or without a glide. It vanishes with the ring.
+Neither option moves the system pointer or changes a selection.
+
+If the host already reads and verifies the screen before each turn, use
+`visualAnswerInstructions` from this entry alongside the actual tool schema.
+It makes a relevant point part of an ordinary answer. It never grants authority
+to change the chart. The full `vizScreenInstructions()` includes the same guidance
+when the model is responsible for requesting its own fresh read.
 
 Optionally append `systemInstructions` to the model's system message when
 registering both tools. This fixed text works without a browser. It contains

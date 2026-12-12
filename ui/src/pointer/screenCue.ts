@@ -5,7 +5,7 @@ import { createPointer } from './play.js';
 import { whereOnPage } from './where.js';
 
 /** A moving pointer and its ring belong to one picture. Retire them if that picture moves. */
-export function screenCue() {
+export function screenCue(showCursor: boolean) {
   let active: (() => void) | undefined;
 
   return {
@@ -28,7 +28,7 @@ export function screenCue() {
       });
       // Only the actual SVG that supplied this frame can answer. A label never becomes a selector.
       const where = whereOnPage({ querySelector: () => element });
-      const stage = domStage({ fitNote: true });
+      const stage = domStage({ fitNote: true, cursorOnHighlight: showCursor });
       const pointer = createPointer({
         stage,
         where(placement) {

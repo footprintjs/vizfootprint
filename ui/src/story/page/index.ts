@@ -23,6 +23,10 @@
 export { DashboardPage } from './DashboardPage.js';
 export type { DashboardPageProps } from './DashboardPage.js';
 
+// A controlled reader for detached snapshots also works without a live session.
+export { StorySlides } from './StorySlides.js';
+export type { StorySlidesProps } from './StorySlides.js';
+
 // The front matter's own sentence, so a host drawing its own header prints the
 // page's measured facts rather than restating them.
 export { frontMatterLine } from './front.js';

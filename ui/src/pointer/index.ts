@@ -41,7 +41,7 @@ export type {
   Where,
 } from './types.js';
 export { createVizScreenTools } from './screenTools.js';
-export { vizScreenInstructions, type VizScreenInstructionOptions } from './screenInstructions.js';
+export { visualAnswerInstructions, vizScreenInstructions, type VizScreenInstructionOptions } from './screenInstructions.js';
 export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';
 export { createVizScreenContext } from './screenContext.js';
 export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';

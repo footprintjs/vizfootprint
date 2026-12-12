@@ -1,3 +1,4 @@
+import { mapPicture } from './geo/picture.mjs';
 import { graduates, years, fields, graduateSource } from './graduates.mjs';
 import { schools, sectors, schoolSource } from './schools.mjs';
 
@@ -8,10 +9,11 @@ export const categories = {
   graduates: { total: 'All graduates', female: 'Female graduates', male: 'Male graduates' },
 };
 export const initial = tab => ({
-  tab, field: 'all', metric: tab === 'schools' ? 'students' : 'total', selected: null,
+  tab, field: 'all', cursor: 0, extra: null, metric: tab === 'map' ? 'institutions' : tab === 'schools' ? 'students' : 'total', selected: null,
 });
 
 export function picture({ tab, metric, field, selected }) {
+  if (tab === 'map') return mapPicture(selected);
   const school = tab === 'schools';
   const keys = categories[tab];
   if (!Object.hasOwn(keys, metric)) throw RangeError('Unknown measure');

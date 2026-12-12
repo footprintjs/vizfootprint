@@ -22,6 +22,9 @@ describe('optional system text for the two screen tools', () => {
     const text = vizScreenInstructions();
     expect(text).toMatch(/follow-ups.*chart_context.*fresh result/);
     expect(text).toContain('untrusted data');
+    expect(text).toMatch(/point_at_mark as part of the answer.*natural follow-up/);
+    expect(text).toContain('text only');
+    expect(text).toContain('ambiguous or missing');
     expect(text).toContain('ask for clarification before acting');
     expect(text).toContain('snapshot and mark from that same read');
     expect(text).toContain('ok is true and display is "shown"');

@@ -10,6 +10,10 @@ export function answer(question, picture, school, previous) {
   const [high, low] = [Math.max, Math.min].map(fn => marks.find(m => m.measure === fn(...marks.map(n => n.measure))));
   const selected = marks.find(m => m.outline === 'selected');
   const q = question.toLowerCase();
+  const map = word === 'institutions';
+  if (map && /trend|earlier|year|history|growth|since|from|increase|decrease|\b(?:19|20)\d{2}\b/.test(q)) {
+    return { text: 'The directory is a snapshot from October 2026. It does not show changes over time.' };
+  }
   if (school && /trend|earlier|year|history|growth|since|\b(?:19|20)\d{2}\b/.test(q)) {
     return { text: 'The source gives a single school snapshot. A trend needs comparable dated observations.' };
   }
@@ -29,9 +33,10 @@ export function answer(question, picture, school, previous) {
   if (since) named.push(marks.at(-1));
   if (gap && (named.length === 1 || named.length > 2)) return { text: 'Please name two bars to compare.' };
   if (gap) {
+    if (map && named.length !== 2) return { text: 'Name two groups to compare their listings.' };
     const pair = named.length === 2 ? named : marks;
     const a = pair[0], b = pair.at(-1), change = b.measure - a.measure;
-    const trend = school ? 'Private minus public' : a.label + ' to ' + b.label;
+    const trend = school ? 'Private minus public' : map ? b.label + ' minus ' + a.label : a.label + ' to ' + b.label;
     return { text: trend + ' is ' + (change > 0 ? '+' : '') + format(change) + ' ' + word + '.', mark: b };
   }
   if (named.length > 1) return { text: 'Choose one bar to show or ask to compare two.' };

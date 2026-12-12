@@ -15,6 +15,8 @@ export interface ScreenToolsOptions {
   readonly revision: () => string | null;
   /** Glide to the bar before highlighting it. Defaults to an immediate ring. Respects reduced motion. */
   readonly glide?: boolean;
+  /** Leave the assistant arrow on the verified bar until the ring clears, even without motion. */
+  readonly showCursor?: boolean;
   /** Host cancellation for a point, sampled once per request. */
   readonly signal?: () => AbortSignal | undefined;
 }
@@ -118,11 +120,11 @@ function matches(saved: Snapshot, picture: Picture): picture is Extract<Picture,
 }
 
 /** One port per viewer. The pointer is lazy and has no session, history or model dependency. */
-export function createVizScreenTools({ charts, revision, glide = false, signal }: ScreenToolsOptions): VizScreenTools {
+export function createVizScreenTools({ charts, revision, glide = false, showCursor = false, signal }: ScreenToolsOptions): VizScreenTools {
   let held: Snapshot | undefined;
   let closed = false;
   let busy = false;
-  const cue = screenCue();
+  const cue = screenCue(showCursor);
   let generation = 0;
   function changed() {
     // VizBar publishes every committed render. Keep an in-flight glide only

@@ -1,0 +1,33 @@
+.chart-review {display:grid;gap:7px;font-size:13px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.chart-review button {padding:6px 10px;border-radius:7px;margin-right:6px;font-weight:600;color:var(--teal)}
+.chart-review button:first-child {background:#135f54;color:white}
+.card.extra-card {grid-area:3/2/4/3;overflow:auto}
+.extra-card .card {border:0;padding:12px 0}
+.extra-card .heading,.extra-compact {font-size:13px;gap:8px}
+.extra-card .heading strong {margin-right:auto;color:var(--teal)}
+.extra-card .heading .link, .extra-dialog .link {font-size:13px}
+.extra-compact {display:none}
+.extra-dialog {width:min(520px,94vw);border:0;padding:16px;border-radius:16px;color:inherit}
+.extra-dialog::backdrop {background:#12363aba}
+.edu-comparison {--vzf-ink-soft:#34554e}
+.edu-comparison h3 {font:600 18px/1.25 system-ui;margin:14px 0;color:#183b35;letter-spacing:-.5px}
+.edu-comparison svg {width:100%;max-height:32vh;display:block}
+.edu-comparison table {border-collapse:collapse;margin-block:5px;font-size:13px;width:100%;text-align:right}
+.edu-comparison tr {border-bottom:1px solid var(--line)}
+.edu-comparison :is(td,th) {padding:5px 8px}
+.edu-comparison th:first-child {text-align:left}
+.edu-comparison tr:is([data-active=true],[data-education-cue]) {background:#f2e8ff;color:#482387}
+.edu-comparison small {display:block;color:var(--muted);margin-top:10px}
+.edu-comparison .vzf-tick {font:15px Arial,sans-serif}
+@media(max-width:1039px),(max-height:530px) {
+  .card.extra-card {grid-area:4/1/5/2;padding:6px 12px}
+  .extra-compact {display:flex;justify-content:space-between}
+  .extra-large {display:none}
+}
+.edu-comparison table {font-variant-numeric:tabular-nums;line-height:1.35}
+.edu-comparison td {white-space:nowrap}
+.edu-comparison th[scope=row] {overflow-wrap:anywhere}
+.edu-comparison .vzf-barrect[data-hovered=all] {opacity:1;outline:none;stroke:#783708;stroke-width:2}
+.edu-comparison:has([data-hovered=all]) .vzf-barrect:not([data-hovered]) {opacity:.32}
+.edu-comparison .vzf .vzf-barval {font:12px Arial,sans-serif;font-variant-numeric:tabular-nums}
+.edu-comparison .vzf .vzf-tick {font:12px Arial,sans-serif}

@@ -25,6 +25,43 @@ import { StoryPage } from 'vizfootprint-studio/story';   // the story-shaped pag
 
 A session that reads a saved selection's rows (`StoryPageSession.savedRows`, optional — a real session has it) lets the story page link the citations of saved selections, in the beat words and in the strip, to the charts; see `studio/src/story/README.md`.
 
+## Present saved findings one at a time
+
+`StorySlides` displays one item from a list you already hold. Use it for
+detached snapshots. It does not open a session, restore filters, verify evidence
+or advance on a timer. For a story that drives a live session, use the
+`StoryPage` example above.
+
+```tsx
+import { useState } from 'react';
+import { StorySlides } from 'vizfootprint-ui/story/page';
+
+type Finding = { id: string; title: string; detail: string };
+
+function Presentation({ findings }: { findings: readonly Finding[] }) {
+  const [index, select] = useState(0);
+  return (
+    <div style={{ display: 'grid', height: '100dvh', gridTemplateRows: 'minmax(0, 1fr) auto' }}>
+      <StorySlides steps={findings} index={index} onIndexChange={select}
+        renderStep={item => <article><h2>{item.title}</h2><p>{item.detail}</p></article>}
+        empty={<p>Save a finding to start.</p>} />
+    </div>
+  );
+}
+```
+
+The scrollable `.story-page` and the `.story-tools` navigation are siblings.
+Use `pageClassName` and `toolsClassName` to replace those classes. Optional
+`actions` appear after Next. An empty list shows only the empty message.
+Focus the page and use Left, Right, Home or End. Controls inside the page keep
+their own keys.
+
+The index starts at zero. The host commits a move by changing `index`.
+If the list shrinks, the reader displays the last available step when the
+index runs past the end. Supply a unique, stable string or numeric `id`
+for each finding. A new ID resets the picture's local state and scroll
+position while preserving the viewport's focus.
+
 ## Why it is a BUILD and not a button in the cockpit
 
 Everything in a `DashboardDef` is data **except the analyses, which are code with a `run()`**. A page

@@ -1,10 +1,35 @@
 # UAE education explorer
 
-Run `npm run demo` from the built checkout and open [/education](http://localhost:5180/education). To make a portable page, run `node demo/education/build.mjs education.html`. The page works offline. Source links are optional.
+Explore school totals, national graduate counts and the Ministry’s institution directory. The agent reads the current comparison, answers follow-ups, points to relevant marks, and proposes a new breakdown when the chart cannot answer the question.
 
-- [School Explorer](https://www.mohesr.gov.ae/EN/OpenData/Pages/home.aspx) supplies six school-sector totals. The page gives no academic year for those figures. A ratio of students to teachers cannot establish class size.
-- [UAE.Stat](https://uaestat.fcsc.gov.ae/vis?df%5Bag%5D=FCSA&df%5Bds%5D=FCSC-RDS&df%5Bid%5D=DF_HE_GRADUATES&df%5Bvs%5D=2.3.0&lc=en) supplies national counts of new higher education graduates. The local table contains 2020–2024, broken down by gender and ten fields. Its tests independently check published totals.
+## Start a local dashboard
 
-Choose a measure, select a bar, then use **Show my selection**. On Higher education, try **2020** and **ICT**. The guide reads the current chart, points to the 3,215 mark and leaves the year unchanged. The comparison button uses the first and last visible years. The guide uses a small local set of rules. It sends no data to a model.
+Use Node 22.16 or 24 and a built checkout with the repository dependencies installed. For the offline version, run `npm run demo` and open [Education](http://localhost:5180/education). To share a self-contained file, run `node demo/education/build.mjs education.html`. Its small local guide uses fixed rules and sends nothing to a model.
 
-The [integration guide](../../skills/vizfootprint/references/integration.md) shows how to use the same tools with an agent. Keep school and higher-education scopes separate.
+For live chat, install the separate locked provider dependencies. Set `EDUCATION_ENV_FILE` to an absolute path outside the checkout containing the server’s `ANTHROPIC_API_KEY`. An existing server environment variable also works. The server expects direct Claude Haiku 4.5 and binds only to loopback.
+
+```sh
+cd demo/education/live
+npm ci
+npm test
+node server.mjs
+```
+
+Open [the local dashboard](http://127.0.0.1:5254/education). Chat sends the question, recent dialogue, current chart evidence and any requested directory results to Anthropic through AgentFootprint. It costs money to run. No key goes to the browser. The live route has no scripted answer fallback. It keeps conversation checkpoints in server memory for up to 30 minutes, with a limit of 32 checkpoints. It is a local demo without multi-user authentication.
+
+## Try an investigation
+
+1. Open **Map** and ask “Where are most of the institutions located?” Choose another emirate on the map and ask “How does this compare with the leader?” The temporary pointer should leave the current selection intact.
+2. Open **Open full map**. Search by English or Arabic name and expand a listing to read its address and any branch note. The three listings without a published emirate have their own bar and no map shape.
+3. Choose **Higher education**, then **ICT** and 2022. Ask “Which year had the most graduates?” Change the measure to **Female graduates** and ask “What about women that same year?” The answer should follow the year under discussion, while the chart keeps 2022 selected.
+4. Ask “How did men and women compare across these five years?” Review the proposed chart before approving it. Ask “What was the gap in the final year?” Save the answer. Ask to remove the comparison. Either decline to keep it or approve the change.
+5. Open **Story**. Try slides, the full-page reader and print. Focus a linked phrase to light its evidence. **Open live view** restores that finding’s dashboard. Findings stay in the current tab until reload. A host can preload reviewed snapshots through the build option `findings`. Keep response tokens, provider requests and temporary screen handles out of saved findings.
+
+## Evidence and boundaries
+
+- [School Explorer](https://www.mohesr.gov.ae/EN/OpenData/Pages/home.aspx) supplies six school-sector totals without an academic year. Students per teacher does not measure class size.
+- [UAE.Stat](https://uaestat.fcsc.gov.ae/vis?df%5Bag%5D=FCSA&df%5Bds%5D=FCSC-RDS&df%5Bid%5D=DF_HE_GRADUATES&df%5Bvs%5D=2.3.0&lc=en) supplies new higher education graduates, broken down by gender and ten fields for 2020–2024. The dataset is national.
+- The [Ministry geospatial dashboard](https://www.mohesr.gov.ae/EN/OpenData/Pages/Geospatial-Dashboard.aspx) lists 96 institutions in October 2026. Its filters give 93 an emirate. There were 89 visible address popups and 10 branch notes. Keep an absent field unknown. A branch note does not add an institution. The [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) shapes show emirate totals. They do not locate campuses or distribute national graduates.
+- [Directory queries](query/README.md) use the VizFootprint DuckDB-WASM adapter. The live server compares every field with the snapshot before a map answer. It returns individual details only on request. From the project root, `node demo/education/query/export.mjs .` compares all rows with the memory engine and writes CSV and JSON.
+
+The reusable features are available through `vizfootprint-ui/pointer`, `vizfootprint/dashboard-charts` and `vizfootprint-ui/story/page`. The host owns its data, authorization, permitted chart recipes, saved evidence and layout. See the [integration guide](../../skills/vizfootprint/references/integration.md).

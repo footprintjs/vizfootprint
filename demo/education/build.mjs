@@ -2,13 +2,13 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { writeFile } from 'node:fs/promises';
 
-export async function educationPage() {
+export async function educationPage({ live = false, findings = [] } = {}) {
   const output = await build({
     entryPoints: [fileURLToPath(new URL('main.jsx', import.meta.url))],
     bundle: true, write: false, minify: true, legalComments: 'inline', outfile: 'education.js',
     platform: 'browser', format: 'iife', target: 'es2022', logOverride: { 'empty-import-meta': 'silent' }, jsx: 'automatic',
     external: ['@duckdb/duckdb-wasm'], // local records only
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { '__SAVED_FINDINGS__': JSON.stringify(findings), '__LIVE_EDUCATION__': JSON.stringify(live), 'process.env.NODE_ENV': '"production"' },
   });
   const body = ext => output.outputFiles.find(f => f.path.endsWith(ext)).text;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
