@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noteFromMarkers } from 'vizfootprint/agent';
 import { buildDashboard, layerAddress } from 'vizfootprint/def';
 import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
 import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
 import { StoryPage } from '../story/index.js';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { FindingReport, InlineFinding, ReportTemplatePicker, type ReportTemplate, type InlineChart } from './index.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
@@ -65,6 +65,26 @@ function expectNoTargets() {
 }
 
 describe('InlineFinding', () => {
+  it('keeps a single pointer entry during mount before the passive subscription', async () => {
+    const props = await published();
+    const enter = vi.fn();
+    function FirstChart({ marks }: { marks: readonly string[] }) {
+      useLayoutEffect(() => {
+        const button = screen.getByRole('button', { name: 'Poetry' });
+        enter();
+        button.dispatchEvent(new Event('pointerover', { bubbles: true }));
+      }, []);
+      return <div data-testid="books">{marks.join(',')}</div>;
+    }
+    props.charts.set('shelves', { ...chart('books'), render: ({ highlighted }) => <FirstChart marks={highlighted} /> });
+    render(<InlineFinding {...props} />);
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('k1'));
+    expect(enter).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('loans').textContent).toBe('');
+    fireEvent.pointerLeave(screen.getByRole('button', { name: 'Poetry' }));
+    expect(screen.getByTestId('books').textContent).toBe('');
+  });
+
   it('points at the exact table and layer for each span and never enters the live session', async () => {
     const props = await published();
     const { session } = props;
@@ -78,7 +98,9 @@ describe('InlineFinding', () => {
     const marks = () => ['books', 'loans'].map(t => screen.getByTestId(t).textContent);
     expect(marks()).toEqual(['', '']);
     fireEvent.pointerEnter(poetry);
-    expect(marks()).toEqual(['k1', '']);
+    // Finding the freshly inserted button can precede the store subscription.
+    // Observe the first render caused by this event without sending it again.
+    await waitFor(() => expect(marks()).toEqual(['k1', '']));
     fireEvent.pointerLeave(poetry);
     expect(marks()).toEqual(['', '']);
     fireEvent.click(june);
