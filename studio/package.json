@@ -26,6 +26,11 @@
       "import": "./dist/story.js",
       "default": "./dist/story.js"
     },
+    "./report": {
+      "types": "./types/report/index.d.ts",
+      "import": "./dist/report.js",
+      "default": "./dist/report.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

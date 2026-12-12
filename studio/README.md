@@ -1,5 +1,7 @@
 # vizfootprint-studio
 
+For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint-studio/report`. It works without the dashboard editor or the scrolling player.
+
 A **desk** is a whole provenance dashboard, installable.
 
 [vizfootprint](../README.md) records what a person did to a dashboard and can say

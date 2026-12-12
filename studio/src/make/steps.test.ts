@@ -347,7 +347,7 @@ describe('the assembler — what comes out is a DEFINITION, and it is data', () 
 
 describe('a reading a host built itself', () => {
   it('is judged exactly like one this wizard read', () => {
-    const reading: MakeReading = { rows: 2, columns: [{ name: 'a', type: 'number', sample: [1, 2], distinct: 2, distinctCapped: false }] };
+    const reading: MakeReading = { rows: 2, columns: [{ name: 'a', type: 'number', sample: [1, 2], nonMissing: 2, distinct: 2, distinctCapped: false }] };
     expect(judgeStep('data', { ...emptyDraft(), csv: 'a\n1\n2\n' }, reading)).toEqual({ ok: true });
     expect(sniffedTypes(reading)).toEqual({ a: 'number' });
   });

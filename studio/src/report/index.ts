@@ -1,0 +1,7 @@
+/** A separately loadable reader. No authoring, scrolling stage or StoryDeck dependency. */
+export { InlineFinding } from './InlineFinding.js';
+export { FindingReport } from './FindingReport.js';
+export type { FindingReportProps, ReportParagraph } from './FindingReport.js';
+export type {
+  ChartCitation, InlineChart, InlineFindingProps, InlineStoryOptions, ParagraphLayout,
+} from './inlineEvidence.js';

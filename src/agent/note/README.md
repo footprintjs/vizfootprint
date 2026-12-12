@@ -134,3 +134,16 @@ A pure function. It does not read a session.
 | `words.ts` | The words and refs, read as data. |
 | `writers.ts` | Which notes stand at the cursor, and who wrote them. |
 | `markers.ts` | `noteFromMarkers`. |
+
+## Reopen the evidence
+
+Enable `recordNoteCitations: true` on the authoring session before selecting the points.
+Keep the writing commit with the authorized session checkpoint. Use the
+[session reader](../../session/noteCitation/README.md) for each stored citation.
+A point can refer to a different table from the dashboard's default. Preserve
+its original bookmark or commit ID and span. Values and display names can
+repeat across charts.
+
+To present a paragraph with just the figures it cites, see
+[linked reports in Studio](../../../studio/src/report/README.md).
+This display is optional. Reading or focusing a saved phrase never dispatches a selection.

@@ -1,0 +1,481 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildDashboard, layerAddress } from 'vizfootprint/def';
+import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
+import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
+import { StoryPage } from '../story/index.js';
+import { FindingReport, InlineFinding, type InlineChart } from './index.js';
+
+const cause = { requestedBy: 'user', computedBy: 'user' } as const;
+const ledger = layerAddress('ledger', 'loans');
+const open = (defaultTable: 'books' | 'loans' = 'books') => buildDashboard({
+  meta: { title: 'Monthly lending' },
+  data: {
+    books: { rows: [{ id: 'k1', shelf: 'Poetry', total: 83 }, { id: 'k2', shelf: 'Maps', total: 72 }], key: 'id' },
+    loans: { rows: [{ id: 'k1', month: 'June', shelf: 'Poetry', total: 83 }, { id: 'k2', month: 'May', shelf: 'Maps', total: 28 }], key: 'id' },
+  },
+  actors: { shelves: { actor: 'user' }, ledger: { actor: 'user' } },
+  encodings: [{ viewId: 'ledger', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'loans', table: 'loans', chartKind: 'bar', channels: ['x'], initial: { x: 'month' } }] }],
+  defaultTable,
+}).createSession({ recordNoteCitations: true });
+
+function chart(table: string): InlineChart {
+  return { table, label: table, rowIds: ['k1', 'k2'], render: ({ highlighted }) => <div data-testid={table}>{highlighted.join(',')}</div> };
+}
+
+async function commit(session: InteractionSession, action: Parameters<InteractionSession['dispatch']>[0]): Promise<string> {
+  const answer = await session.dispatch(action);
+  if (!answer.ok || !answer.commit) throw new Error(JSON.stringify(answer));
+  return answer.commit.id;
+}
+
+const grant = (session: InteractionSession): NoteCitationGrant => ({
+  session, reader: 'user', revision: 'reader-1', allows: () => true, allowsRows: () => true,
+});
+
+async function published() {
+  const session = open();
+  const picked = await commit(session, { verb: 'select', viewId: 'shelves', field: 'shelf', value: 'Poetry', cause });
+  const first = session.bookmark('Books');
+  if (!first.ok) throw new Error(first.rejected);
+  await commit(session, { verb: 'select', viewId: 'shelves', field: 'shelf', value: null, cause });
+  const second = await commit(session, { verb: 'select', viewId: ledger, field: 'month', value: 'June', cause });
+  // Same number, same row id, separate tables. Stored ref order is reversed.
+  const noteCommitId = await commit(session, {
+    verb: 'describe', viewId: 'note:seven', slot: 'caption', cause,
+    record: {
+      text: 'Poetry and June both reached 83.', author: { kind: 'human', by: 'Ada' },
+      refs: [{ commit: second, span: [11, 15] }, { bookmark: first.bookmark.id, span: [0, 6] }],
+    },
+  });
+  const charts = new Map([['shelves', chart('books')], [ledger, chart('loans')], ['ledger', chart('uncited')]]);
+  const held = grant(session);
+  const access = { as: 'user', currentGrant: () => held } as const;
+  return { session, noteCommitId, charts, access, picked, second };
+}
+
+afterEach(() => { cleanup(); document.body.innerHTML = ''; });
+
+function expectNoTargets() {
+  const finding = screen.getByRole('article');
+  expect(finding.querySelector('[data-ref-commit], [data-ref-bookmark], [data-ref-saved]')).toBeNull();
+}
+
+describe('InlineFinding', () => {
+  it('points at the exact table and layer for each span and never enters the live session', async () => {
+    const props = await published();
+    const { session } = props;
+    const state = async () => [session.cursor(), session.commits('anywhere'), (await session.overview()).activeSelections];
+    const before = await state();
+    const { unmount } = render(<InlineFinding {...props} />);
+    const poetry = await screen.findByRole('button', { name: 'Poetry' });
+    const june = screen.getByRole('button', { name: 'June' });
+    expect(screen.queryByTestId('uncited')).toBeNull();
+    expect(screen.getAllByRole('figure').map(f => f.querySelector('figcaption')!.textContent)).toEqual(['books', 'loans']);
+    const marks = () => ['books', 'loans'].map(t => screen.getByTestId(t).textContent);
+    expect(marks()).toEqual(['', '']);
+    fireEvent.pointerEnter(poetry);
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.pointerLeave(poetry);
+    expect(marks()).toEqual(['', '']);
+    fireEvent.click(june);
+    expect(marks()).toEqual(['', 'k1']);
+    fireEvent.pointerEnter(poetry);
+    expect(marks()).toEqual(['k1', '']);
+    fireEvent.pointerCancel(poetry);
+    expect(marks()).toEqual(['', 'k1']);
+    fireEvent.keyDown(june, { key: 'ArrowRight' });
+    fireEvent.keyDown(june, { key: 'Escape' });
+    expect(marks()).toEqual(['', '']);
+    fireEvent.focus(poetry);
+    fireEvent.blur(poetry);
+    expect(marks()).toEqual(['', '']);
+    fireEvent.pointerEnter(june);
+    unmount();
+    expect(await state()).toEqual(before);
+  });
+});
+
+describe('finding evidence stays with its own record', () => {
+  it('keeps the original body when a newer title cites the same chart, without repeating that chart', async () => {
+    const props = await published();
+    const noteCommitId = await commit(props.session, {
+      verb: 'describe', viewId: 'note:seven', slot: 'title', cause,
+      record: { text: 'Poetry leads', author: { kind: 'human', by: 'Ed' }, refs: [{ commit: props.picked, span: [0, 6] }] },
+    });
+    props.session.seek(props.picked);
+    render(<InlineFinding {...props} noteCommitId={noteCommitId} />);
+    await screen.findByRole('button', { name: 'June' });
+    const phrases = screen.getAllByRole('button', { name: 'Poetry' });
+    expect(phrases.length).toBe(2);
+    expect(screen.getAllByRole('figure')).toHaveLength(2);
+    expect(screen.getByText(/title by Ed; words by Ada/)).toBeTruthy();
+    expect(props.session.cursor()).toBe(props.picked);
+  });
+
+  it('renders a single cited chart beside the paragraph, plain text without citations and no chart after removal', async () => {
+    const props = await published();
+    const write = (record: { text: string; author: { kind: 'human' } } | null) => commit(props.session, { verb: 'describe', viewId: 'note:two', slot: 'title', cause, record });
+    const title = await write({ text: 'Short note', author: { kind: 'human' } });
+    const note = await commit(props.session, {
+      verb: 'describe', viewId: 'note:two', slot: 'caption', cause,
+      record: { text: 'Poetry', author: { kind: 'human' }, refs: [{ commit: props.picked, span: [0, 6] }] },
+    });
+    await write(null);
+    const deleted = await commit(props.session, { verb: 'describe', viewId: 'note:two', slot: 'caption', cause, record: null });
+    const { rerender } = render(<InlineFinding {...props} noteCommitId={note} />);
+    await screen.findByRole('button', { name: 'Poetry' });
+    expect(screen.getByRole('article').querySelector('header')!.style.gridColumn).toBe('auto');
+    expect(screen.getAllByRole('figure')).toHaveLength(1);
+    rerender(<InlineFinding {...props} noteCommitId={title} />);
+    expect(await screen.findByRole('heading', { name: 'Short note' })).toBeTruthy();
+    expect(screen.queryAllByRole('figure')).toHaveLength(0);
+    rerender(<InlineFinding {...props} noteCommitId={deleted} />);
+    expect(await screen.findByText(/has been removed/)).toBeTruthy();
+  });
+
+  it.each([
+    ['missing', undefined, /chart is unavailable/],
+    ['wrong table', chart('loans'), /chart is unavailable/],
+    ['wrong extent', { ...chart('books'), extent: 12 }, /different data snapshot/],
+    ['wrong version', { ...chart('books'), version: 'another' }, /different data snapshot/],
+    ['missing mark', { ...chart('books'), rowIds: ['k2'] }, /no matching individual marks/],
+    ['duplicate mark', { ...chart('books'), rowIds: ['k1', 'k1'] }, /no matching individual marks/],
+  ] as const)('discloses a %s registration and leaves the verified sibling intact', async (_, override, reason) => {
+    const props = await published();
+    if (!override) props.charts.delete('shelves');
+    else props.charts.set('shelves', override);
+    render(<InlineFinding {...props} />);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expectNoTargets();
+    expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'June' }));
+    expect(screen.getByTestId('loans').textContent).toBe('k1');
+    expect(screen.getAllByRole('figure')).toHaveLength(1);
+  });
+
+  it('declines a non-note and a missing note, and reports an unavailable read without disclosing the exception', async () => {
+    const props = await published();
+    const { rerender } = render(<InlineFinding {...props} noteCommitId="missing" />);
+    await screen.findByText(/saved finding is unavailable/);
+    rerender(<InlineFinding {...props} noteCommitId={props.picked} />);
+    await screen.findByText(/saved finding is unavailable/);
+    const spy = vi.spyOn(props.session, 'commits').mockImplementationOnce(() => { throw new Error('private'); });
+    rerender(<InlineFinding {...props} />);
+    await screen.findByText(/evidence could not be read/);
+    expect(screen.queryByText(/private/)).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('shows a refused phrase and withdraws an active mark when its grant changes', async () => {
+    const props = await published();
+    let held = { ...grant(props.session), allowsRows: (id: string) => id !== ledger };
+    render(<InlineFinding {...props} access={{ as: 'user', currentGrant: () => held }} />);
+    await screen.findByText(/grant does not allow/);
+    expectNoTargets();
+    const poetry = screen.getByRole('button', { name: 'Poetry' });
+    fireEvent.pointerEnter(poetry);
+    expect(screen.getByTestId('books').textContent).toBe('k1');
+    held = { ...held };
+    fireEvent.pointerLeave(poetry);
+    expect(screen.queryAllByRole('figure')).toHaveLength(0);
+    expect(screen.getByRole('status').textContent).toContain('unavailable for this reader');
+  });
+
+  it('shows a saved citation refusal as plain prose without its target', async () => {
+    const props = await published();
+    const saved = props.session.saveSelection('Recent', { conditions: [{ viewId: 'shelves', kind: 'point', field: 'shelf', value: 'Poetry' }] });
+    if (!saved.ok) throw new Error(saved.rejected);
+    const noteCommitId = await commit(props.session, {
+      verb: 'describe', viewId: 'note:picture', slot: 'caption', cause,
+      record: { text: 'Recent', author: { kind: 'human' }, refs: [{ saved: saved.saved.id, span: [0, 6] }] },
+    });
+    render(<InlineFinding {...props} noteCommitId={noteCommitId} />);
+    const reason = await screen.findByText(/no fixed position/);
+    expect(reason.parentElement!.textContent).toContain('Recent');
+    expect(reason.closest('button, a, [aria-hidden="true"]')).toBeNull();
+    expectNoTargets();
+  });
+
+  it('withholds a finding under missing, throwing, and foreign grants', async () => {
+    const props = await published();
+    for (const currentGrant of [() => undefined, () => { throw new Error('offline'); }, () => grant(open())]) {
+      const { unmount } = render(<InlineFinding {...props} access={{ as: 'user', currentGrant }} />);
+      expect(screen.getByRole('status').textContent).toContain('unavailable for this reader');
+      expect(screen.queryByRole('article')).toBeNull();
+      unmount();
+    }
+  });
+
+  it.each([true, false])('retires a note outside the new path, with a host rerender = %s', async (refresh) => {
+    const props = await published();
+    const { rerender } = render(<InlineFinding {...props} />);
+    const poetry = await screen.findByRole('button', { name: 'Poetry' });
+    expect(props.session.newPathAt(props.picked).ok).toBe(true);
+    if (refresh) rerender(<InlineFinding {...props} />);
+    fireEvent.pointerEnter(poetry);
+    expect(screen.queryAllByRole('figure')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
+    expect(await screen.findByText(/unavailable/)).toBeTruthy();
+    expect(props.session.cursor()).toBe(props.picked);
+  });
+
+  it('distinguishes two identical references in the title and body', async () => {
+    const props = await published();
+    const noteCommitId = await commit(props.session, {
+      verb: 'describe', viewId: 'note:seven', slot: 'title', cause,
+      record: { text: 'Poetry', author: { kind: 'human' }, refs: [{ bookmark: props.session.bookmarks()[0]!.id, span: [0, 6] }] },
+    });
+    render(<InlineFinding {...props} noteCommitId={noteCommitId} />);
+    await screen.findByRole('button', { name: 'June' });
+    const [title, body] = screen.getAllByRole('button', { name: 'Poetry' });
+    fireEvent.click(title!);
+    expect(title!.getAttribute('data-hovered')).toBe('all');
+    fireEvent.pointerEnter(body!);
+    fireEvent.click(body!);
+    expect([title!, body!].map(el => el.getAttribute('data-hovered'))).toEqual([null, 'all']);
+    expect(screen.getByTestId('books').textContent).toBe('k1');
+    fireEvent.pointerLeave(title!);
+    fireEvent.blur(title!);
+    expect(body!.getAttribute('data-hovered')).toBe('all');
+  });
+
+  it('Escape clears the pointed phrase as well as a different focused phrase', async () => {
+    const props = await published();
+    render(<InlineFinding {...props} />);
+    const june = await screen.findByRole('button', { name: 'June' });
+    const poetry = screen.getByRole('button', { name: 'Poetry' });
+    fireEvent.click(june);
+    fireEvent.pointerEnter(poetry);
+    expect(screen.getByTestId('books').textContent).toBe('k1');
+    fireEvent.keyDown(june, { key: 'Escape' });
+    expect(screen.getByTestId('books').textContent).toBe('');
+    expect(screen.getByTestId('loans').textContent).toBe('');
+    fireEvent.focus(june);
+    expect(screen.getByTestId('loans').textContent).toBe('k1');
+  });
+
+  it.each([
+    ['empty revision', '', 'user'],
+    ['oversize revision', 'x'.repeat(129), 'user'],
+    ['unknown reader', 'reader-1', 'unknown'],
+  ])('withholds the note before opening it for an invalid grant (%s)', async (_, revision, actor) => {
+    const props = await published();
+    const reader = actor as NoteCitationGrant['reader']; // also exercise an untyped caller
+    const held = { ...grant(props.session), revision, reader };
+    const read = vi.spyOn(props.session, 'commits');
+    render(<InlineFinding {...props} access={{ as: reader, currentGrant: () => held }} />);
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('unavailable for this reader');
+    read.mockRestore();
+  });
+
+  it('never displays a superseded read or a result that arrives after cancellation', async () => {
+    const props = await published();
+    const stale = vi.fn(chart('books').render);
+    const charts = new Map(props.charts).set('shelves', { ...chart('books'), render: stale });
+    const stop = new AbortController();
+    const { rerender } = render(<InlineFinding {...props} charts={charts} />);
+    rerender(<InlineFinding {...props} charts={charts} signal={stop.signal} />);
+    act(() => stop.abort());
+    expect(await screen.findByText(/unavailable for this reader/)).toBeTruthy();
+    rerender(<InlineFinding {...props} />);
+    await screen.findByRole('button', { name: 'June' });
+    expect(stale).not.toHaveBeenCalled();
+  });
+
+  it('unmounts while pending, drops the late read, and clears on abort', async () => {
+    const props = await published();
+    const late = render(<InlineFinding {...props} />);
+    late.unmount();
+    const stop = new AbortController();
+    const { rerender } = render(<InlineFinding {...props} signal={stop.signal} />);
+    const poetry = await screen.findByRole('button', { name: 'Poetry' });
+    fireEvent.pointerEnter(poetry);
+    act(() => stop.abort());
+    expect(screen.queryAllByRole('figure')).toHaveLength(0);
+    rerender(<InlineFinding {...props} noteCommitId={props.picked} signal={stop.signal} />);
+    expect(screen.getByRole('status').textContent).toContain('unavailable for this reader');
+  });
+});
+
+describe('inline StoryPage', () => {
+  it.each([
+    ['same source', 'books', false],
+    ['changed default table', 'loans', false],
+    ['retargeted bookmark', 'books', true],
+  ] as const)('binds a published citation to its recorded point on replay with %s', async (_, table, retarget) => {
+    const { session, noteCommitId, charts, second } = await published();
+    const bookmarks = session.bookmarks().map(b => retarget ? { ...b, commitId: second } : b);
+    const payload = await encodeStoryPayload({
+      log: session.commits('anywhere'), bookmarks, saved: [],
+      meta: { builtAt: '2026-11-01', data: { via: 'inline', label: 'Four rows' } },
+    });
+    if (!payload.ok) throw new Error(payload.sentence);
+    document.body.innerHTML = storyPayloadScript(payload.text);
+    // The host really registers the new default. Both tables contain Poetry
+    // with key k1, so checking only the label, displayed value or key would pass.
+    charts.set('shelves', chart(table));
+    const replay = open(table);
+    const held = grant(replay);
+    const access = { as: 'user', currentGrant: () => held } as const;
+    render(<StoryPage open={() => replay} inline={{ charts, access }} figure={() => null} explore={() => null} />);
+    await screen.findByRole('article');
+    const answer = await readNoteCitation(replay, noteCommitId, 1, access);
+    if (table === 'books' && !retarget) {
+      expect(answer).toMatchObject({ ok: true, viewId: 'shelves', table: 'books', rowIds: ['k1'] });
+      fireEvent.focus(screen.getByRole('button', { name: 'Poetry' }));
+      expect(screen.getByTestId('books').textContent).toBe('k1');
+      expect(screen.getByTestId('loans').textContent).toBe('');
+    } else {
+      if (answer.ok) throw new Error('Replayed the citation against a different point.');
+      if (!retarget) expect(answer.reason).toBe('unverified-source');
+      expect(screen.getByRole('article').textContent).toContain(answer.rejected);
+      expect(screen.queryByRole('button', { name: 'Poetry' })).toBeNull();
+      expectNoTargets();
+      if (table !== 'books') {
+        // A different definition invalidates the entire original source, including layers.
+        expect(screen.queryAllByRole('figure')).toHaveLength(0);
+        return;
+      }
+      expect(screen.getAllByRole('figure')).toHaveLength(1);
+      fireEvent.focus(screen.getByRole('button', { name: 'June' }));
+      expect(screen.getByTestId('loans').textContent).toBe('k1');
+    }
+  });
+
+  it('opens the real published payload in the inline layout and respects the author’s note visibility', async () => {
+    const { session, charts } = await published();
+    const out = await encodeStoryPayload({ log: session.commits('anywhere'), bookmarks: session.bookmarks(), saved: [], meta: { builtAt: '2026-11-01', data: { via: 'inline', label: 'Four rows' } } });
+    if (!out.ok) throw new Error(out.sentence);
+    const figure = vi.fn(() => null);
+    for (const notes of [true, false]) {
+      document.body.innerHTML = storyPayloadScript(out.text);
+      const replay = open();
+      const held = grant(replay);
+      const inline = { charts, access: { as: 'user', currentGrant: () => held } } as const;
+      const { unmount } = render(<StoryPage open={() => replay} inline={inline} figure={figure} explore={() => <p>Explore desk</p>} story={{ notes }} />);
+      if (notes) {
+        const june = await screen.findByRole('button', { name: 'June' });
+        expect(screen.getAllByRole('figure')).toHaveLength(2);
+        const before = [replay.cursor(), replay.commits('anywhere')];
+        fireEvent.focus(june);
+        expect(screen.getByTestId('loans').textContent).toBe('k1');
+        fireEvent.click(screen.getByRole('button', { name: /Explore/ }));
+        expect(screen.getByText('Explore desk')).toBeTruthy();
+        expect([replay.cursor(), replay.commits('anywhere')]).toEqual(before);
+      } else {
+        expect(await screen.findByText(/no saved findings/)).toBeTruthy();
+      }
+      expect(figure).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+});
+
+describe('FindingReport', () => {
+  it('repeats a view for separate phrases and isolates the same view in another paragraph', async () => {
+    const { session, picked, second, noteCommitId, access, charts } = await published();
+    await commit(session, { verb: 'select', viewId: ledger, field: 'month', value: null, cause });
+    const maps = await commit(session, { verb: 'select', viewId: 'shelves', field: 'shelf', value: 'Maps', cause });
+    const next = await commit(session, {
+      verb: 'describe', viewId: 'note:contrast', slot: 'caption', cause,
+      record: { text: 'Poetry, Maps and June.', author: { kind: 'human' },
+        refs: [{ commit: second, span: [17, 21] }, { commit: picked, span: [0, 6] }, { commit: maps, span: [8, 12] }] },
+    });
+    const before = JSON.stringify([session.log.records, session.cursor(), session.head, session.bookmarks()]);
+    const local = new Map(charts).set('shelves', {
+      ...chart('books'), label: 'Breakdown',
+      render: ({ citation, highlighted }) => <span data-testid="copy">{citation.slot}.{citation.refIndex} {highlighted.join()}</span>,
+    });
+    const { container } = render(<FindingReport session={session} access={access} charts={charts} paragraphs={[
+      { noteCommitId, layout: 'beside', columns: 1 },
+      { noteCommitId: next, charts: local, layout: 'below', columns: 3, repeat: 'citation' },
+    ]} />);
+    const target = await screen.findByRole('button', { name: 'Maps' });
+    const notes = screen.getAllByRole('article');
+    expect(notes.map(n => n.querySelectorAll('figure').length)).toEqual([2, 3]);
+    expect(container.querySelector('[data-vzf="inline-figures"]')).toBeTruthy();
+    expect(notes[1]!.querySelector('header')!.style.gridColumn).toBe('1 / -1');
+    const copies = () => screen.getAllByTestId('copy').map(el => el.textContent!.trim());
+    fireEvent.pointerEnter(target);
+    expect(copies()).toEqual(['caption.1', 'caption.2 k2']);
+    expect(screen.getByTestId('books').textContent).toBe('');
+    fireEvent.pointerLeave(target);
+    fireEvent.focus(screen.getAllByRole('button', { name: 'Poetry' })[1]!);
+    expect(copies()).toEqual(['caption.1 k1', 'caption.2']);
+    expect(screen.getAllByTestId('loans').map(el => el.textContent)).toEqual(['', '']);
+    fireEvent.keyDown(target, { key: 'Escape' });
+    expect(copies()).toEqual(['caption.1', 'caption.2']);
+    expect(JSON.stringify([session.log.records, session.cursor(), session.head, session.bookmarks()])).toBe(before);
+  });
+});
+
+describe('long reports', () => {
+  it('keeps paragraph breaks and reference offsets with a plain reading order when sizing is unavailable', async () => {
+    const props = await published();
+    const noteCommitId = await commit(props.session, {
+      verb: 'describe', viewId: 'note:long', slot: 'caption', cause,
+      record: { text: 'First.\r\n\r\nPoetry.\n\nLast.\n\n', author: { kind: 'human' }, refs: [{ commit: props.picked, span: [10, 16] }] },
+    });
+    render(<InlineFinding {...props} id="long" noteCommitId={noteCommitId} layout="sticky" />);
+    const target = await screen.findByRole('button', { name: 'Poetry' });
+    const section = document.getElementById('long')!;
+    expect([...section.querySelectorAll('p:not(.vzf-story-note-by)')].map(p => p.textContent)).toEqual(['First.', 'Poetry.', 'Last.']);
+    expect(section.querySelector<HTMLElement>('[data-vzf="inline-figures"]')!.style.position).toBe('');
+    fireEvent.focus(target);
+    expect(screen.getByTestId('books').textContent).toBe('k1');
+  });
+
+  it.each([false, true])('pins within a chapter, releases tall charts and disconnects in a scroll panel (%s)', async panel => {
+    const props = await published();
+    let measure!: () => void;
+    const stop = vi.fn(), observe = vi.fn();
+    class Observer {
+      constructor(callback: () => void) { measure = callback; }
+      observe = observe;
+      disconnect = stop;
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    try {
+      const { unmount } = render(<div style={{ overflowY: panel ? 'auto' : 'visible' }}>
+        <InlineFinding {...props} layout="sticky" stickyTop={panel ? 12 : -1} />
+      </div>);
+      const target = await screen.findByRole('button', { name: 'June' });
+      const section = screen.getByRole('article');
+      const group = section.querySelector<HTMLElement>('[data-vzf="inline-figures"]')!;
+      if (panel) Object.defineProperty(section.parentElement, 'clientHeight', { value: 600 });
+      let width = 910, height = 330;
+      Object.defineProperty(section, 'clientWidth', { get: () => width });
+      Object.defineProperty(group, 'offsetHeight', { get: () => height });
+      expect(observe).toHaveBeenCalledTimes(panel ? 3 : 2);
+      act(() => { measure(); measure(); });
+      expect(group.style.position).toBe('sticky');
+      expect(group.style.top).toBe(panel ? '12px' : '0px');
+      expect(section.style.display).toBe('grid');
+      const scroll = vi.fn();
+      target.scrollIntoView = scroll;
+      fireEvent.focus(target);
+      expect(scroll).not.toHaveBeenCalled();
+      width = 360;
+      height = 500;
+      act(measure);
+      expect(group.style.position).toBe('');
+      expect(section.style.display).toBe('flex');
+      height = 180;
+      act(measure);
+      expect(group.style.position).toBe('sticky');
+      expect(section.querySelector('header')!.style.display).toBe('contents');
+      fireEvent.focus(target);
+      expect(scroll).not.toHaveBeenCalled();
+      group.getBoundingClientRect = () => ({ bottom: 180 } as DOMRect);
+      fireEvent.focus(target);
+      expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+      unmount();
+      expect(stop).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

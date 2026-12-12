@@ -1,0 +1,138 @@
+# Linked reports
+
+A report is an ordered list of saved paragraphs. Each paragraph shows the
+charts its words cite. Move over a linked phrase, focus it with Tab or tap
+it to highlight one mark. Escape clears the highlight. Reading leaves the
+dashboard's filters, timeline and history alone.
+
+## Load only when the reader opens
+
+The `vizfootprint-studio/report` entry is independent of the dashboard editor
+and the scrolling story player. It needs the matching core and UI libraries
+and React. It does not load StoryDeck. Use a dynamic import at the point where
+the reader opens. Import types separately so they add no runtime dependency.
+
+```tsx
+import { lazy, Suspense } from 'react';
+import type { FindingReportProps } from 'vizfootprint-studio/report';
+
+const Report = lazy(async () => ({
+  default: (await import('vizfootprint-studio/report')).FindingReport,
+}));
+
+function ReportPane({ open, ...props }: FindingReportProps & { open: boolean }) {
+  return open ? (
+    <Suspense fallback={<p role="status">Opening report…</p>}>
+      <Report {...props} />
+    </Suspense>
+  ) : null;
+}
+```
+
+For a single paragraph, import `InlineFinding` from the same entry and pass
+`noteCommitId` instead of `paragraphs`. A page that already uses
+[`StoryPage`](../story/README.md#read-saved-findings-inline) can pass `inline`.
+The page loads this module only when it needs that layout.
+
+## Save the words with the evidence
+
+1. Create the authoring session with
+   `dashboard.createSession({ recordNoteCitations: true })` **before** picking
+   the cited points. Each point records the definition revision and the
+   effective default and chart tables. A note also retains the original
+   commit behind each cited bookmark. With the option off the log keeps
+   its ordinary format. Older readers may reject logs with the new fields.
+2. Use one note per paragraph. Cite its individual points by commit or
+   bookmark with spans in the original title or caption. The existing
+   `viz.note` tool accepts these references. Keep the commit that wrote
+   each paragraph. The host chooses their reading order.
+3. Save the ordered checkpoint with its digest and stream identity in
+   authorized storage. Reopen it with the same dashboard definition,
+   session options and data revision. Give the reader the restored session
+   and a fresh immutable grant for that reader. See the
+   [source checking rules](../../../src/session/noteCitation/README.md).
+
+## Choose the layout per paragraph
+
+```tsx
+import type { InlineChart, ReportParagraph } from 'vizfootprint-studio/report';
+import { layerAddress } from 'vizfootprint/def';
+
+const charts = new Map<string, InlineChart>([
+  ['shelves', {
+    table: 'books', label: 'Books by shelf',
+    rowIds: books.map(row => row.id),
+    render: ({ highlighted }) =>
+      <Bars rows={books} domain={[0, 100]} highlighted={highlighted} />,
+  }],
+  [layerAddress('ledger', 'loans'), {
+    table: 'loans', label: 'Loans by month',
+    rowIds: loans.map(row => row.id),
+    render: ({ highlighted }) =>
+      <Bars rows={loans} domain={[0, 100]} highlighted={highlighted} />,
+  }],
+]);
+
+const paragraphs: ReportParagraph[] = [
+  { id: 'introduction', noteCommitId: introduction },
+  { id: 'rush', noteCommitId: longReading, layout: 'sticky', stickyTop: 12 },
+  { noteCommitId: comparison, layout: 'below', columns: 2 },
+  { noteCommitId: threeMeasures, layout: 'below', columns: 3 },
+  { noteCommitId: matchedPair, repeat: 'citation', columns: 2 },
+];
+
+const report = <ReportPane open={showReport} session={session} access={access}
+  charts={charts} paragraphs={paragraphs} signal={controller.signal} />;
+```
+
+`Bars` is the host's read-only figure. The map is an inventory of eligible
+charts. Registering a chart never makes it appear by itself. Give a
+paragraph its own `charts` map to use another authorized snapshot or scale.
+For comparisons, choose matching units and a common domain.
+
+| Option | Result |
+| --- | --- |
+| `layout: 'auto'` | One figure sits beside the words. Two or more sit below them. This is the default. |
+| `layout: 'beside'` | The words and a group of figures sit side by side when the reading column has room. |
+| `layout: 'sticky'` | Keep the figures visible until the reader reaches the next section. See below. |
+| `layout: 'below'` | The words span the full width above the figures. |
+| `columns: 1 \| 2 \| 3` | Limit the figures in a row. The default is three. The actual width can force fewer. Narrow readers put the words first. |
+| `repeat: 'view'` | Each paragraph has its own instance of each cited view. Multiple links to that view in one paragraph share the instance. This is the default. |
+| `repeat: 'citation'` | Each phrase gets its own figure, even if two phrases cite the same chart. Only its own copy lights up. |
+
+Each renderer receives `highlighted` row IDs and `citation` identifying the
+paragraph, slot, reference index, view and cited commit. A shared figure takes
+its first reference in reading order as its identity. Do not infer identity
+from a label or a measurement. The registry must describe exactly the rows
+and individual marks the host is authorized to show. Use stable, unique,
+string keys and supply the source `version` and `extent` where applicable.
+
+## Keep figures in view while scrolling
+
+Use `layout: 'sticky'` for a note with several paragraphs about the same
+chart. Separate paragraphs with a blank line. Write the reference spans
+against the original text, including those line breaks. An optional host
+`id` on each paragraph lets a table of contents link to a section, such as
+`#rush`. Give each section a different ID.
+
+The figure column follows the words until the end of that note. On narrow
+screens the title comes first and the figures can stay above the prose.
+Set `--vzf-report-paper` to the opaque background of the reading pane.
+For a toolbar, set `stickyTop` to its height in pixels.
+The reader sizes against the nearest scrolling pane and the viewport.
+Figures that take more than 45% of a narrow screen or 85% of a wide one,
+including the inset, scroll with the text. Without `ResizeObserver` the
+reading order stays usable. No scroll handler seeks or changes the session.
+
+## When a phrase stays plain
+
+The host authorizes the note and the visible rows of each chart. Keep the
+grant and chart registry immutable. Abort the supplied signal when closing
+or revoking access, and install new options for the next authorized snapshot.
+The reader additionally checks each point against its saved source and the
+current grant. An old unstamped point, changed default table, retargeted
+bookmark, missing key, stale version, multiple active filters or ambiguous
+row leaves that link inactive with an explanation. A chart with no verified
+references stays out of the report. The complete table must fit 10,000 rows.
+A verified reference locates a mark. The author still needs to verify the
+words and numbers.

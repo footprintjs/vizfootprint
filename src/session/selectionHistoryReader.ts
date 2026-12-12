@@ -1,32 +1,14 @@
 import { verbOf } from '../branches/features.js';
-import { isActor, type Actor } from '../cause/index.js';
+import { isActor } from '../cause/index.js';
 import { recordById } from '../log/log.js';
 import { SELECTION_CHANGES } from './formatNames.js';
-import type { InteractionSession } from './session.js';
+import { MAX_POLICY_REVISION_LENGTH, type HistorySource, type SelectionHistoryGrant } from './historyGrant.js';
 import { readCommittedWindow, validCommitId } from './committedWindow.js';
 
+export { MAX_POLICY_REVISION_LENGTH, type SelectionHistoryGrant } from './historyGrant.js';
+
 const scope = 'committed-selections';
-
-/**
- * The longest policy revision a grant may carry, in UTF-16 units. The reader
- * holds the grant's revision for its whole registration and compares it on
- * every read, so the cap keeps an unbounded host string out of that loop; it
- * is never stored or served. 128 is the smallest round bound that admits this
- * library's own names: a host that passes `session.revision`
- * (`r-sha256:` and 64 hex, 73 units) as its policy revision is admitted.
- */
-export const MAX_POLICY_REVISION_LENGTH = 128;
 const encoder = new TextEncoder();
-
-type HistorySource = Pick<InteractionSession, 'cursor' | 'log'>;
-
-export interface SelectionHistoryGrant<Session extends HistorySource = InteractionSession> {
-  /** The exact live session to which the host grants access. */
-  readonly session: Session;
-  readonly revision: string;
-  readonly reader: Actor;
-  allows(viewId: string, field: string): boolean;
-}
 
 type Reason = 'source-unavailable' | 'not-ancestor' | 'entry-limit' |
   'history-not-authorized' | 'invalid-baseline' | 'baseline-unavailable' |

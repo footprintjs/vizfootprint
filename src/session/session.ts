@@ -54,6 +54,7 @@ import type { Placing, RewrittenPlacement } from './rowPlacement.js';
 import { readSavedRows, type RowsReads, type RowsStanding, type SavedRowsPlace, type SavedRowsResult } from './savedRows.js';
 import { narrowerExtent, rowsAt as positionRowsAt } from './positionRows.js';
 import { readMomentRows, type MomentRowsResult } from './momentRows.js';
+import { pointSource, registerCitationSource } from './noteCitation/read.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -840,6 +841,7 @@ class InteractionSessionImpl implements InteractionSession {
   private readonly activeLinkCommits = new Map<string, string>();
   /** Layer 4 offers: when true, a select/filter must name a current asOf (the act door enforces what whats_here served). */
   private readonly requireOffer: boolean;
+  private readonly recordNoteCitations: boolean;
   /** Layer 4 `onClear`: each view whose last selection was CLEARED, with what it was, the clearing commit and the landing one — a target edge's policy reads it. */
   private readonly clearedFilters = new Map<string, { readonly clause: PredicateClause; readonly clearedBy: string; readonly landedBy: string }>();
   /**
@@ -946,6 +948,7 @@ class InteractionSessionImpl implements InteractionSession {
     const log = new CauseSelectionSession(opts.selection);
     this.log = log;
     this.requireOffer = opts.requireOffer === true;
+    this.recordNoteCitations = opts.recordNoteCitations === true;
     this.runtime = runtime;
     // minted from the DASHBOARD's counter, like a commit id: `sess1`, `sess2`, …
     runtime.sessionIds.minted += 1;
@@ -962,6 +965,15 @@ class InteractionSessionImpl implements InteractionSession {
       landedParentOf: (table) => this.derivedTablesAt().get(table)?.of ?? this.filledTablesAt().get(table)?.of,
     });
     registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
+    registerCitationSource(this, {
+      path: () => this.branchPath(this._head),
+      cursor: () => this._cursor,
+      bookmarks: this.bookmarks.bind(this),
+      place: address => this.rowPlaces().find(place => place.address === address),
+      key: table => runtime.def.data[table]?.key,
+      data: table => this.position.tableDataOf(table),
+      read: (table, query, at) => this.ask(table, this.providerOf(table, at)!, [], query, at),
+    });
     registerPointSession(this, () => {
       const ref = this.refs.currentBranch();
       const commitId = this._cursor;
@@ -4634,6 +4646,7 @@ class InteractionSessionImpl implements InteractionSession {
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
         viewId,
+        ...(this.recordNoteCitations && kind === 'point' && value !== null && { pointSource: pointSource(this, this.tableFor(viewId)) }),
         actorMeta: this.metaFor(viewId), // a layer lands as its own source under its address
         kind,
         field,
@@ -5203,6 +5216,10 @@ class InteractionSessionImpl implements InteractionSession {
   /** Land one prose-lane commit (a slot's words, or its proposal lane) and fold it live. */
   private landProse(publication: PublicationScope, viewId: string, field: string, value: unknown, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): CommitRecord {
     const stamped = stampCause(cause, 'describe', as);
+    // A rename is harmless. Forgetting a bookmark while viewing the past can
+    // free its id for another act, so keep the original targets of this slot.
+    const targets = this.recordNoteCitations && isNoteSubject(viewId) && (field === 'title' || field === 'caption')
+      ? new Set((value as ProseRecord | null)?.refs?.flatMap(ref => ref.bookmark ?? [])) : undefined;
     const { record: commit } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),
       ...approvalOf(approved),
@@ -5210,6 +5227,8 @@ class InteractionSessionImpl implements InteractionSession {
       parent: this._cursor,
       ...(correlationId !== undefined ? { correlationId } : {}),
       viewId: `${PROSE_VIEW_PREFIX}${viewId}`,
+      ...(targets?.size && { bookmarkTargets: Object.fromEntries(this.runtime.bookmarks.list
+        .filter(mark => targets.has(mark.id)).map(mark => [mark.id, mark.commitId])) }),
       actorMeta: this.holdsView(viewId) ? this.metaFor(viewId) : isNoteSubject(viewId) ? NOTE_ACTOR_META : DASHBOARD_ACTOR_META,
       kind: 'point',
       field,

@@ -1051,6 +1051,8 @@ export interface SessionOptions {
   readonly selection?: SelectionPort;
   /** Layer 4 offers: require every select/filter to name a current asOf from whats_here (default false: an offer is accepted, not yet enforced). */
   readonly requireOffer?: boolean;
+  /** Record the original chart source and cited bookmark positions for readNoteCitation. Off by default. */
+  readonly recordNoteCitations?: boolean;
   /** Override the runtime default table. Must be a declared table. */
   readonly defaultTable?: string;
 }

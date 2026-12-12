@@ -255,3 +255,21 @@ the charts are the host's, through the renderer contract it already uses, becaus
 library that guessed what a dashboard looks like would be guessing about the one thing the host
 actually knows. And no Read or Watch lens: StoryDeck owns those, and they show the post's HTML
 figures — the snapshot of the same beats.
+
+## Read saved findings inline
+
+Pass `inline` to load the [linked report reader](../report/README.md) on
+demand. Each saved note in the story becomes a paragraph with its cited
+charts. The original `figure` callback stays idle in this mode. The Explore
+lens remains available. Omitting `inline` keeps the scrolling player.
+
+```tsx
+import { StoryPage } from 'vizfootprint-studio/story';
+
+const page = <StoryPage open={open} figure={figure} explore={explore}
+  inline={{ charts, access, signal: stop.signal, columns: 3 }} />;
+```
+
+Use `recordNoteCitations: true` when authoring the points and notes. Bind
+the grant to the session returned by `open`. See the [report guide](../report/README.md)
+for the chart registry, layout, repeated views and unverified evidence.

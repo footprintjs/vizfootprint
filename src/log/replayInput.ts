@@ -42,6 +42,8 @@ export function replayInput(rec: CommitRecord): CommitInput {
     ...(rec.fields !== undefined && { fields: rec.fields }),
     // the data a commit was true of is provenance: it replays verbatim (commit() prefers an explicit `data` over the hook)
     ...(rec.data !== undefined && { data: rec.data }),
+    ...(rec.pointSource !== undefined && { pointSource: rec.pointSource }),
+    ...(rec.bookmarkTargets !== undefined && { bookmarkTargets: rec.bookmarkTargets }),
     // …and the resources it was true of, on the same reasoning and through the same door
     ...(rec.resources !== undefined && { resources: rec.resources }),
     // …and the extent it was true of, which is provenance in exactly the same sense

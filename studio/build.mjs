@@ -8,6 +8,7 @@
  *                      neither a desk nor an authoring flow
  *   dist/story.js      a story over a live session in StoryDeck's scroll lens —
  *                      the one place StoryDeck and vizfootprint meet
+ *   dist/report.js     optional inline reader, loadable without StoryDeck
  *   types/**.d.ts      declarations, flat and OURS ONLY (tsc -p tsconfig.build.json)
  * Run:  npm run build
  *
@@ -40,13 +41,17 @@ const OPTIONAL = ['storydeck'];
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-for (const door of ['desk', 'make', 'cards', 'story']) {
+for (const door of ['desk', 'make', 'cards', 'story', 'report']) {
   await esbuild.build({
     ...base,
     entryPoints: [`src/${door}/index.ts`],
     format: 'esm',
     outfile: `dist/${door}.js`,
     external: [...REACT, ...LIBRARY, ...OPTIONAL],
+    // Keep the optional report behind the import, even when bundling the page.
+    plugins: [{ name: 'report-entry', setup(build) {
+      build.onResolve({ filter: /^\.\.\/report\/index\.js$/ }, () => ({ path: './report.js', external: true }));
+    } }],
   });
 }
 
