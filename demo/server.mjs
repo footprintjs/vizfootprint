@@ -1,11 +1,12 @@
 /**
- * The vizfootprint demo server — dependency-free Node http, serving TWO pages
+ * The vizfootprint demo server — dependency-free Node http, serving three pages
  * over the landed layers (the dress-shop demo pattern: one process, inline HTML,
  * a handful of GET routes). The browser bundles are built ONCE at boot with the
  * bench's esbuild + DuckDB-stub trick (see build.mjs).
  *
- *   GET /                    → landing (links to both pages)
+ *   GET /                    → landing (links to the demos)
  *   GET /dashboard           → URL 1 (coordination + provenance)
+ *   GET /education           → UAE education explorer
  *   GET /analyst             → URL 2 (declared analyses + FDR)
  *   GET /bundle/dashboard.js → the dashboard IIFE bundle
  *   GET /bundle/analyst.js   → the analyst IIFE bundle
@@ -18,6 +19,7 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { educationPage } from './education/build.mjs';
 import { buildAllBundles } from './build.mjs';
 import { PAGE_DASHBOARD, PAGE_ANALYST, PAGE_INDEX } from './pages.mjs';
 
@@ -28,11 +30,11 @@ export const DEFAULT_PORT = 5180;
 
 /**
  * Build the bundles and start the demo server.
- * @param {{ port?: number }} [opts]
+ * @param {{ port?: number, host?: string }} [opts]
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, close: () => Promise<void> }>}
  */
-export async function startServer({ port = DEFAULT_PORT } = {}) {
-  const bundles = await buildAllBundles(); // { dashboard, analyst } — JS strings
+export async function startServer({ port = DEFAULT_PORT, host } = {}) {
+  const [bundles, education] = await Promise.all([buildAllBundles(), educationPage()]);
 
   const send = (res, status, body, type) => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
@@ -45,6 +47,8 @@ export async function startServer({ port = DEFAULT_PORT } = {}) {
     switch (url) {
       case '/':
         return send(res, 200, PAGE_INDEX, 'text/html; charset=utf-8');
+      case '/education':
+        return send(res, 200, education, 'text/html; charset=utf-8');
       case '/dashboard':
         return send(res, 200, PAGE_DASHBOARD, 'text/html; charset=utf-8');
       case '/analyst':
@@ -60,7 +64,7 @@ export async function startServer({ port = DEFAULT_PORT } = {}) {
     }
   });
 
-  await new Promise((resolve) => server.listen(port, resolve));
+  await new Promise((resolve) => server.listen(port, host, resolve));
   const actualPort = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
   const url = `http://localhost:${actualPort}`;
   return {
@@ -74,8 +78,8 @@ export async function startServer({ port = DEFAULT_PORT } = {}) {
 // CLI entry: `node demo/server.mjs`.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? DEFAULT_PORT);
-  startServer({ port }).then(({ url }) => {
+  startServer({ port, host: process.env.VIZ_DEMO_HOST }).then(({ url }) => {
     // eslint-disable-next-line no-console
-    console.log(`\n  vizfootprint demo → ${url}/dashboard   and   ${url}/analyst\n`);
+    console.log(`\n  vizfootprint demo → ${url}/dashboard   and   ${url}/analyst   and   ${url}/education\n`);
   });
 }

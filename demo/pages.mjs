@@ -127,5 +127,5 @@ export const PAGE_INDEX = `<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vizfootprint demo</title><style>${STYLE}</style></head>
 <body><header><h1>vizfootprint demo</h1><p>Two pages over the landed layers.</p>
-<nav><a href="/dashboard">Dashboard — coordination + provenance</a><a href="/analyst">Analyst — declared analyses + FDR</a></nav>
+<nav><a href="/dashboard">Dashboard — coordination + provenance</a><a href="/analyst">Analyst — declared analyses + FDR</a><a href="/education">UAE Education — explore the open data</a></nav>
 </header></body></html>`;

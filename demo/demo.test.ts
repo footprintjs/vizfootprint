@@ -1,6 +1,6 @@
 /**
  * Node-side acceptance for the vizfootprint demo (WRITTEN alongside the demo):
- *   1. the server boots and both pages + both bundles + the CSV return 200;
+ *   1. the server boots and all three pages + both bundles + the CSV return 200;
  *   2. each browser bundle builds (esbuild, DuckDB stubbed) into non-empty JS;
  *   3. the log→serialize→replay round-trip preserves the chip sequence and
  *      cause badges while stamping the replay marker (the dashboard's H4/R2);
@@ -45,8 +45,8 @@ describe('demo server + bundles', () => {
     await handle.close();
   });
 
-  it('serves both pages, both bundles, and the CSV with 200', async () => {
-    for (const p of ['/', '/dashboard', '/analyst', '/bundle/dashboard.js', '/bundle/analyst.js', '/data/dresses.csv']) {
+  it('serves all three pages, both bundles, and the CSV with 200', async () => {
+    for (const p of ['/', '/dashboard', '/analyst', '/education', '/bundle/dashboard.js', '/bundle/analyst.js', '/data/dresses.csv']) {
       const res = await fetch(handle.url + p);
       expect(res.status, p).toBe(200);
       expect((await res.text()).length).toBeGreaterThan(0);
