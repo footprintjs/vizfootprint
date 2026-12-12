@@ -57,3 +57,19 @@ describe('the host owns the next turn and retained history', () => {
     expect(() => app.prepare()).toThrow('unavailable');
   });
 });
+
+describe('frame summaries use a separate grant from interactive layers', () => {
+  const frame = { kind: 'frame', viewId: 'stack' };
+  function turn(kind: string, frames?: string[]) {
+    const data = { revision: 7, omittedCharts: 0, charts: [chart, { ...frame, kind }] };
+    const app = createVizDashboardAssistant({ read: () => data, forTurn: () => data },
+      { charts: [chart], ...(frames && { frames }), revision: () => 'same' });
+    return app.prepare();
+  }
+  it('allows a named frame without registering a second pointer for it', () => {
+    expect(turn('frame', ['stack']).packet.charts).toEqual([chart, frame]);
+    expect(() => turn('frame')).toThrow('unavailable');
+    expect(() => turn('frame', ['other'])).toThrow('unavailable');
+    expect(() => turn('line', ['stack'])).toThrow('unavailable');
+  });
+});

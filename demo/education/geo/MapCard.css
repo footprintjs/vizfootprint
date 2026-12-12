@@ -56,13 +56,16 @@
   .geo-directory {gap:4px}
   .geo-directory input,.geo-directory select {padding:4px 6px}
 }
-.geo-overview {display:contents}
+/* The hint and attribution must never reflow the plot after a verified hit. */
+.geo-card > .geo-meta {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start}
+.geo-overview {display:grid;min-height:22px;line-height:16px;align-items:center;justify-items:start}
+.geo-overview > * {grid-area:1/1}
 .geo-hint {display:none}
 .geo-hint:not(:empty) {
   display:inline-block;background:#fae8d3;color:#743407;
   font-weight:700;padding:3px 7px;border-radius:6px;
 }
-.geo-overview:has(.geo-hint:not(:empty)) .geo-base {display:none}
+.geo-overview:has(.geo-hint:not(:empty)) .geo-base {visibility:hidden}
 .geo-card .geo-plot [data-education-cue],.plot .vzf-barrect[data-education-cue] {
   stroke:#763b04;stroke-width:2;fill:#f5b356;opacity:1;stroke-linejoin:round;
 }

@@ -6,7 +6,7 @@ If you have the shareable ZIP, open **dashboard.html** directly in a browser. Cl
 
 ## Run a real tool twice
 
-Use Node 22 or 24. These examples use unreleased exports. Build the four packages from this same checkout with `npm run pack:release` after installing its dependencies. In a fresh copy of this skill folder, put the matching core, UI and Studio archives from `release/` beside this README. If you received a local kit, use its matching archives. Published files with the same version number may contain older code. npm fetches the remaining dependencies. No model key is needed.
+Use Node 22 or 24. From the matching [GitHub release](https://github.com/footprintjs/vizfootprint/releases), download the core, UI and Studio archives. For a development checkout run `npm run pack:release` after installing dependencies and use the files in `release/`. In a fresh copy of this skill folder, put the three matching archives beside this README. npm fetches the remaining dependencies. No model key is needed.
 
 ```sh
 npm init -y

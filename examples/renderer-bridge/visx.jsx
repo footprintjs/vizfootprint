@@ -7,14 +7,16 @@ import { attachVisx } from 'vizfootprint-ui/pointer';
 export function mount(element, viewId, rows, tools) {
   const root = createRoot(element);
   const refs = WITH_SCREEN ? attachVisx(tools.marks(viewId)) : undefined;
-  const x = scaleBand({ domain: rows.map(d => d.category), range: [32, 370], padding: 0.28 });
   let selected = null;
-  function draw() {
+  function draw(next = rows) {
+    rows = next;
+    const width = element.clientWidth;
+    const x = scaleBand({ domain: rows.map(d => d.category), range: [32, width - 10], padding: 0.28 });
     const y = scaleLinear({ domain: [0, Math.max(...rows.map(d => d.count))], range: [214, 20] });
     flushSync(() => root.render(
-      <svg width={380} height={260} ref={refs?.root} aria-label={element.previousElementSibling.textContent}>
+      <svg width={width} height={260} ref={refs?.root} aria-label={element.previousElementSibling.textContent}>
         {y.ticks(4).map(tick => <g key={tick} transform={`translate(0,${y(tick)})`}>
-          <line x1={32} x2={370} stroke="#dde2ee" />
+          <line x1={32} x2={width - 10} stroke="#dde2ee" />
           <text x={24} y={4} textAnchor="end">{tick}</text>
         </g>)}
         {rows.map(({ category, count }) => {
@@ -36,5 +38,5 @@ export function mount(element, viewId, rows, tools) {
     ));
   }
   draw();
-  return { draw, remove: () => root.unmount() };
+  return { draw, resize: () => draw(), remove: () => root.unmount() };
 }

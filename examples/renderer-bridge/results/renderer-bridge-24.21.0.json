@@ -1,0 +1,311 @@
+{
+  "node": "v24.21.0",
+  "chromium": "149.0.7827.55",
+  "html": {
+    "bytes": 1962,
+    "gzip": 965
+  },
+  "css": {
+    "bytes": 135690,
+    "gzip": 30184
+  },
+  "renderers": {
+    "native.jsx": {
+      "plain": {
+        "bytes": 362864,
+        "gzip": 124614
+      },
+      "connected": {
+        "bytes": 395299,
+        "gzip": 136073
+      },
+      "controls": {
+        "contextBytes": 871,
+        "normalizedContextSha256": "f3b784606d2e5d3fc623966a3fc6fd097d0986bfc00ca505c9207bfb1b23845a",
+        "hits": [
+          "c2 West",
+          "c2 West",
+          "c2 West",
+          "c2 South",
+          "c2 South"
+        ],
+        "stale": {
+          "redraw": "refresh_context",
+          "resize": "refresh_context",
+          "filter": "refresh_context",
+          "revocation": "refresh_context"
+        },
+        "page": [
+          12,
+          4
+        ],
+        "obscured": "not-seen"
+      },
+      "browserTasks": {
+        "plain": {
+          "ready": {
+            "n": 6,
+            "medianMs": 60.1,
+            "p95Ms": 66.4
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.65,
+            "p95Ms": 16.7
+          }
+        },
+        "connected": {
+          "ready": {
+            "n": 6,
+            "medianMs": 62.1,
+            "p95Ms": 71.7
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.15,
+            "p95Ms": 16.9
+          },
+          "point": {
+            "n": 24,
+            "medianMs": 16,
+            "p95Ms": 16.6
+          }
+        },
+        "connectedMinusPlain": {
+          "ready": {
+            "n": 6,
+            "medianMs": 1.65,
+            "p95Ms": 11
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": -0.15,
+            "p95Ms": 3.5
+          }
+        }
+      },
+      "plainRedraw": {
+        "medianMs": 0.06,
+        "p95Ms": 0.11
+      },
+      "timings": {
+        "read": {
+          "medianMs": 0.01,
+          "p95Ms": 0.02
+        },
+        "point": {
+          "medianMs": 0.08,
+          "p95Ms": 0.16
+        },
+        "redraw": {
+          "medianMs": 0.09,
+          "p95Ms": 0.14
+        }
+      },
+      "teardown": {
+        "unmounted": "unavailable",
+        "disposed": "closed"
+      }
+    },
+    "visx.jsx": {
+      "plain": {
+        "bytes": 179213,
+        "gzip": 59556
+      },
+      "connected": {
+        "bytes": 212554,
+        "gzip": 71984
+      },
+      "controls": {
+        "contextBytes": 871,
+        "normalizedContextSha256": "f3b784606d2e5d3fc623966a3fc6fd097d0986bfc00ca505c9207bfb1b23845a",
+        "hits": [
+          "c2 West",
+          "c2 West",
+          "c2 West",
+          "c2 South",
+          "c2 South"
+        ],
+        "stale": {
+          "redraw": "refresh_context",
+          "resize": "refresh_context",
+          "filter": "refresh_context",
+          "revocation": "refresh_context"
+        },
+        "page": [
+          12,
+          4
+        ],
+        "obscured": "not-seen"
+      },
+      "browserTasks": {
+        "plain": {
+          "ready": {
+            "n": 6,
+            "medianMs": 39.65,
+            "p95Ms": 44.4
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.4,
+            "p95Ms": 17.1
+          }
+        },
+        "connected": {
+          "ready": {
+            "n": 6,
+            "medianMs": 37.9,
+            "p95Ms": 44.5
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.85,
+            "p95Ms": 17.2
+          },
+          "point": {
+            "n": 24,
+            "medianMs": 15.5,
+            "p95Ms": 17.8
+          }
+        },
+        "connectedMinusPlain": {
+          "ready": {
+            "n": 6,
+            "medianMs": -1.9,
+            "p95Ms": 9.5
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 0.5,
+            "p95Ms": 3.7
+          }
+        }
+      },
+      "plainRedraw": {
+        "medianMs": 0.03,
+        "p95Ms": 0.06
+      },
+      "timings": {
+        "read": {
+          "medianMs": 0.02,
+          "p95Ms": 0.02
+        },
+        "point": {
+          "medianMs": 0.1,
+          "p95Ms": 0.18
+        },
+        "redraw": {
+          "medianMs": 0.03,
+          "p95Ms": 0.04
+        }
+      },
+      "teardown": {
+        "unmounted": "unavailable",
+        "disposed": "closed"
+      }
+    },
+    "highcharts.js": {
+      "plain": {
+        "bytes": 278479,
+        "gzip": 103371
+      },
+      "connected": {
+        "bytes": 313566,
+        "gzip": 116214
+      },
+      "controls": {
+        "contextBytes": 871,
+        "normalizedContextSha256": "f3b784606d2e5d3fc623966a3fc6fd097d0986bfc00ca505c9207bfb1b23845a",
+        "hits": [
+          "c2 West",
+          "c2 West",
+          "c2 West",
+          "c2 South",
+          "c2 South"
+        ],
+        "stale": {
+          "redraw": "refresh_context",
+          "resize": "refresh_context",
+          "filter": "refresh_context",
+          "revocation": "refresh_context"
+        },
+        "page": [
+          12,
+          4
+        ],
+        "obscured": "not-seen"
+      },
+      "browserTasks": {
+        "plain": {
+          "ready": {
+            "n": 6,
+            "medianMs": 67.2,
+            "p95Ms": 75.6
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.85,
+            "p95Ms": 17.7
+          }
+        },
+        "connected": {
+          "ready": {
+            "n": 6,
+            "medianMs": 68,
+            "p95Ms": 76.7
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 15.3,
+            "p95Ms": 17.3
+          },
+          "point": {
+            "n": 24,
+            "medianMs": 15.95,
+            "p95Ms": 17.8
+          }
+        },
+        "connectedMinusPlain": {
+          "ready": {
+            "n": 6,
+            "medianMs": 0.1,
+            "p95Ms": 7.3
+          },
+          "selection": {
+            "n": 24,
+            "medianMs": 0.35,
+            "p95Ms": 6.3
+          }
+        }
+      },
+      "plainRedraw": {
+        "medianMs": 0.24,
+        "p95Ms": 0.32
+      },
+      "timings": {
+        "read": {
+          "medianMs": 0.02,
+          "p95Ms": 0.02
+        },
+        "point": {
+          "medianMs": 0.13,
+          "p95Ms": 0.18
+        },
+        "redraw": {
+          "medianMs": 0.25,
+          "p95Ms": 0.31
+        }
+      },
+      "teardown": {
+        "zoom": [
+          "West",
+          "South"
+        ],
+        "omitted": 2,
+        "beforeRedraw": "unavailable",
+        "unmounted": "unavailable",
+        "disposed": "closed"
+      }
+    }
+  }
+}

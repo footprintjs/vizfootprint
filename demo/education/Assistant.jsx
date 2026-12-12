@@ -75,7 +75,8 @@ export function Assistant({ extras, links, port, dashboard, data, state, cursor,
       setWaiting('');
       setTurns(live ? [...turns.slice(-19), turn] : [turn]);
       if (turn.points.length) {
-        const ok = await point({ points: turn.points, port, valid, landed: i => links.current?.point(turn.targets[i]) });
+        const ok = await point({ points: turn.points, port, valid,
+          landed: (i, region) => links.current?.point(turn.targets[i], region) });
         if (valid()) setCue(ok ? 'shown' : 'could not display');
       }
     } catch (error) {

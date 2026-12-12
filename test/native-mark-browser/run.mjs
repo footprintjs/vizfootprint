@@ -18,7 +18,7 @@ const bundle = await build({
 const css = readFileSync(source ? 'ui/src/styles.css' : new URL(import.meta.resolve('vizfootprint-ui/styles.css')), 'utf8');
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 try {
-  const results = { chromium: browser.version(), source, tests: [] };
+  const results = { chromium: browser.version(), source, tests: [], frames: [] };
   for (const width of [1280, 375]) {
     const page = await browser.newPage({ viewport: { width, height: 812 }, isMobile: width === 375, hasTouch: width === 375 });
     const errors = [];
@@ -29,6 +29,15 @@ try {
     assert.equal(await page.evaluate(() => innerWidth), width);
     const tests = await page.evaluate(() => window.verify());
     results.tests.push(...tests.map(row => ({ width, ...row })));
+    const frame = await page.evaluate(() => window.verifyFrames());
+    results.frames.push({ width, ...frame });
+    assert.deepEqual(frame, {
+      kinds: ['bar', 'frame', 'line', 'line'], noParent: true, missingLayer: true,
+      charts: ['Base', 'Top', 'Groups'], leaked: false,
+      overlap: true, baseHit: 'shown', topHit: 'shown', hidden: 'not-seen', grouped: 'shown',
+      emitted: 0, selected: 2, packet: 'full', next: 'delta',
+      retired: 'refresh_context', revoked: 'refresh_context',
+    });
     await page.close();
     assert.deepEqual(errors, []);
   }

@@ -2,18 +2,29 @@ import { chromium } from 'playwright-core';
 import { expect, it } from 'vitest';
 import { educationPage } from '../build.mjs';
 
+// Colour alone is not a successful point. The browser must hit the expected
+// path (or the bar's own button when there is no inline region).
+function atRing(page) {
+  return page.locator('.vzf-pointer-highlight:not([hidden])').evaluate(ring => {
+    const box = ring.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return hit?.dataset.region ?? hit?.closest('[role="button"]')?.getAttribute('aria-label');
+  });
+}
+
 const url = 'https://education.test/education';
 const endpoint = url + '/chat';
 const replies = [
   ['Dubai has the most listings, with 51.', 'Dubai'],
   ['Three listings have no emirate specified.', 'Unlisted'],
   ['Late reply for Dubai.', 'Dubai'],
+  ['Late reply after reopening.', 'RAK'],
 ];
 
 it('links map and bar cues without moving the selection or reviving a stale answer', async () => {
   const html = await educationPage({ live: true });
   const browser = await chromium.launch({ executablePath: process.env.VZF_CHROME });
-  const delayed = Promise.withResolvers();
+  const delayed = Promise.withResolvers(), replaced = Promise.withResolvers();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 812 } });
     page.setDefaultTimeout(5000);
@@ -28,6 +39,7 @@ it('links map and bar cues without moving the selection or reviving a stale answ
       }
       const index = turns.push(request.postDataJSON()) - 1;
       if (index === 2) await delayed.promise;
+      if (index === 3) await replaced.promise;
       const [text, target] = replies[index];
       return route.fulfill({ json: { text, targets: [target], next: 'opaque-' + (index + 1),
         calls: ['chart_context', 'point_at_mark'] } });
@@ -86,6 +98,9 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     const arrow = page.locator('.vzf-pointer-arrow:not([hidden])');
     await note.filter({ hasText: /Dubai.*51/ }).waitFor();
     await linked('Dubai');
+    expect(await atRing(page)).toBe('Dubai');
+    expect(turns[0].bars).toHaveLength(8);
+    expect(Object.keys(turns[0].bars[0]).sort()).toEqual(['label', 'measure', 'selected']);
     expect(await arrow.isVisible()).toBe(true);
     await selection('Sharjah');
     await retired();
@@ -93,6 +108,7 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     await ask('How many have no location?');
     await note.filter({ hasText: /Unlisted.*3/ }).waitFor();
     await linked('Unlisted', null);
+    expect(await atRing(page)).toBe('select Unlisted (3)');
     await selection('Sharjah');
 
     const sent = page.waitForRequest(endpoint);
@@ -110,9 +126,76 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     expect(await note.isVisible()).toBe(false);
     await selection('Abu Dhabi');
     expect(turns.map(turn => turn.state.selected)).toEqual(['Sharjah', 'Sharjah', 'Sharjah']);
+
+    // The inline reader was retired and replaced, even though the data and
+    // selection are unchanged when the delayed reply finally arrives.
+    const pending = page.waitForRequest(endpoint);
+    await ask('Where is RAK?');
+    await pending;
+    await page.getByRole('button', { name: 'Open full map' }).click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    const resumed = page.waitForResponse(endpoint);
+    replaced.resolve();
+    await (await resumed).finished();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.getByText(replies[3][0]).count()).toBe(0);
+    expect(await cues.count()).toBe(0);
+    await selection('Abu Dhabi');
     expect(errors).toEqual([]);
   } finally {
     delayed.resolve();
+    replaced.resolve();
+    await browser.close();
+  }
+}, 30000);
+
+it('points directly to each inline region, withdraws access in the dialog and uses the compact chart alone', async () => {
+  const html = await educationPage();
+  const browser = await chromium.launch({ executablePath: process.env.VZF_CHROME });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 812 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => route.abort());
+    await page.setContent(html);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Map').click();
+    await button('select Sharjah (11)').press('Enter');
+    const box = page.getByRole('textbox', { name: 'Question about the chart' });
+    const ask = async label => {
+      await box.fill('Show ' + label);
+      await box.press('Enter');
+      await page.locator('.bubble.bot p').filter({ hasText: label }).waitFor();
+      await page.locator('.assistant summary').filter({ hasText: 'shown' }).waitFor();
+    };
+    for (const [label, area] of [
+      ['Dubai', 'Dubai'], ['Abu Dhabi', 'Abu Dhabi'], ['Sharjah', 'Sharjah'], ['RAK', 'Ras Al Khaimah'],
+      ['Ajman', 'Ajman'], ['UAQ', 'Umm Al Quwain'], ['Fujairah', 'Fujairah'],
+    ]) {
+      await ask(label);
+      expect(await atRing(page)).toBe(area);
+    }
+    await button('Open full map').click();
+    await page.locator('.assistant .prompts button').first().evaluate(el => el.click());
+    await page.getByText(/I could not read the current chart/).waitFor();
+    expect(await page.locator('.vzf-pointer-note').isVisible()).toBe(false);
+    await button('Close').click();
+    await ask('RAK');
+    expect(await atRing(page)).toBe('Ras Al Khaimah');
+    // A covered region cannot silently fall back to the bar.
+    await page.addStyleTag({ content: '.geo-plot [data-region="Ajman"] { pointer-events: none }' });
+    await box.fill('Show Ajman');
+    await box.press('Enter');
+    await page.locator('.assistant summary').filter({ hasText: 'could not display' }).waitFor();
+    expect(await page.locator('[data-education-cue]').count()).toBe(0);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.locator('.geo-plot').waitFor({ state: 'detached' });
+    await ask('Dubai');
+    expect(await atRing(page)).toBe('select Dubai (51)');
+    expect(await button('select Sharjah (11)').getAttribute('aria-pressed')).toBe('true');
+    expect(errors).toEqual([]);
+  } finally {
     await browser.close();
   }
 }, 30000);

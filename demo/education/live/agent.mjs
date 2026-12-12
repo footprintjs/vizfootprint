@@ -53,7 +53,7 @@ async function attempt({ native, question, context, prior, signal, charts, db },
     return { requested: targets, status: 'awaiting browser verification', next: 'Now give the answer using the verified data.' };
   }
   const point = defineTool({
-    name: 'point_at_mark', description: 'Request a temporary pointer on one or two central chart bars. Use exact bar labels. No filtering.',
+    name: 'point_at_mark', description: 'Request a temporary pointer for one or two exact bar labels. The browser verifies the visible region on an inline map or points to the bar for unlisted groups and other views. This leaves filters unchanged.',
     inputSchema: { type: 'object', properties: { labels: { type: 'array', items: { type: 'string', enum: labels },
       minItems: 1, maxItems: 2 } }, required: ['labels'], additionalProperties: false },
     async execute({ labels }) { return requestMarks(labels); },
