@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.3.0 — 2026-12-12
+
+- Keep Studio charts and the time slider in place as filters and step counts change. Open the [selection strip](ui/src/panels/README.md#selection-strip) for complete labels and actions on small screens. The agent pointer can reach the same **Clear all** button.
+
+- Clear the drag preview on release so a filter that moves the chart leaves one selection band in the right place.
+
+- [Replay approved additions and removals](skills/vizfootprint/examples/history.mjs) on the dashboard time bar. Inspect which registered charts were present at a verified citation without moving the viewer.
+- [Switch saved findings between slides and a scrolling report](studio/src/report/README.md) using `ReportReader`. Each paragraph can show multiple cited views. The slide controls load on demand.
+
+- [Add an approved chart to an existing dashboard grid](studio/src/dashboardCharts/README.md) with the optional Studio hook or project a host-managed layout into measured cells. Keep the viewer's selection and existing chart theme.
+- [Connect a dashboard assistant](ui/src/pointer/README.md) to current chart descriptions and point at individual marks. Read dense charts one page at a time. Optional Highcharts and visx bindings reuse the same pointing tools.
+
+- Keep live descriptions distinct for chart layers. Report the current series field and available line gestures. Custom React charts can opt in with `useChartDescription`.
+- Add a [small agent skill](skills/vizfootprint/SKILL.md) with examples for chart context, tool calls and cited reports. Package the Vega-Lite bridge as JavaScript with declarations. Exclude test sources from consumer packages.
+- Check the generated guides and run their examples against the release archives.
+- [Offer charts to an agent](src/dashboardCharts/README.md) through the optional `vizfootprint/dashboard-charts` entry. The agent can suggest comparison bars, shared histogram bins or a signed correlation matrix, or suggest removing an added panel. A viewer approves each change. The [Studio panel](studio/src/dashboardCharts/README.md) loads separately and reports missing observations and unavailable correlations.
+
 ## 6.2.0 — 2026-12-11
 
 - [Load a linked report](studio/src/report/README.md) on demand from `vizfootprint-studio/report`. Let readers switch between Scroll, Compare and Column with the optional `ReportTemplatePicker`. Each saved note can keep a figure in view while its paragraphs scroll, show up to three charts per row and repeat a view for separate citations. `StoryPage` also supports this layout through `inline`. Hover or focus a cited phrase to light its verified mark. The viewer's filters and history stay in place.

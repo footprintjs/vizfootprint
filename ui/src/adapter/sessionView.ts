@@ -18,6 +18,7 @@
  * of `ViewInfo.encodings` is now `selectionKinds`.
  */
 
+import { nativePosition } from './nativePosition.js';
 import { isFacetDecl } from 'vizfootprint/def';
 import type { Actor } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
@@ -1318,11 +1319,11 @@ function encodingsFromViews(views: readonly ViewView[]): Record<string, ViewEnco
 }
 
 /** Map a live session's async projection into `SessionViewState`. */
-async function mapSession(session: SessionLike, defaultLayout: LayoutPreset | undefined, notebook: NotebookReader): Promise<SessionViewState> {
+async function mapSession(session: SessionLike, defaultLayout: LayoutPreset | undefined, notebook: NotebookReader): Promise<{ state: SessionViewState; asOf: string }> {
   const overview: Overview = await Promise.resolve(session.overview());
   const rawCommits = mapCommits(session.commits('anywhere'));
   const views = mapViews(overview.views);
-  return finalize({
+  const state = finalize({
     notebook,
     defaultTable: overview.defaultTable,
     rawCommits,
@@ -1365,6 +1366,7 @@ async function mapSession(session: SessionLike, defaultLayout: LayoutPreset | un
     layout: parseLayout(overview.layouts?.['dashboard'], defaultLayout),
     ...(overview.layouts !== undefined ? { layouts: overview.layouts } : {}),
   });
+  return { state, asOf: overview.asOf };
 }
 
 /** Map a raw `/api/state` payload into `SessionViewState`. */
@@ -1618,11 +1620,15 @@ export interface SessionView {
    *   `foldDiff` (`src/branches/fold.ts` · `LAYOUT_VIEW_PREFIX`), so no row's
    *   standing can change because a reader rearranged a desk.
    *
+   * For a viewer-confirmed proposal supply { at: stateShown, as: 'user' }.
+   * This requires a refreshed native user view with action refresh enabled.
+   * The session checks the original position again at the actual write.
+   *
    * A host with a LIST value should spend `cellOrderToLayoutValue` /
    * `cellOrderFromLayoutValue` rather than joining its own — one grammar per prop
    * is the whole reason this door exists in this shape.
    */
-  setLayoutNote(note: LayoutNote): Promise<DescribeOutcome>;
+  setLayoutNote(note: LayoutNote, confirmation?: { readonly at: SessionViewState; readonly as: 'user' }): Promise<DescribeOutcome>;
   /**
    * LY-1, in a SHEET's own scope: land the order a grid is in, under
    * `layout:sheet:<viewId>`.
@@ -1778,6 +1784,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   const doFetch: typeof fetch = source.kind === 'poll' && source.fetchImpl ? source.fetchImpl : (globalThis.fetch as typeof fetch);
 
   let state = emptyState();
+  const position = nativePosition();
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -1827,8 +1834,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   const notebook = rememberedNotebook();
   async function refresh(): Promise<void> {
     if (source.kind === 'session') {
-      setState(await mapSession(source.session, options.defaultLayout, notebook));
-      return;
+      return position.refresh(() => mapSession(source.session, options.defaultLayout, notebook), setState);
     }
     const mine = ++pollSeq;
     try {
@@ -2085,20 +2091,27 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       return dispatch({ verb: 'navigate', viewId, sort, cause: cause(words) }, { verb: 'navigate', viewId, sort, intent: words });
     },
 
-    async setLayoutNote(note) {
+    async setLayoutNote(note, confirmation) {
       // THE ONE THING THIS DOOR JUDGES, and it is the one the session cannot:
       // the words ride the CAUSE, which the session takes as given, so a blank
       // sentence would land an act whose only account is a value. Refused
       // before anything is dispatched — nothing lands.
-      if (note.words.trim().length === 0) {
+      const { words, scope, prop, value } = note;
+      if (words.trim().length === 0) {
         return { ok: false, sentence: 'a layout note needs the words that say what it did — a rail is the only account a reader has of an act, and this door will not write them for you' };
+      }
+      const asOf = confirmation && confirmation.as === as && as === 'user' &&
+        refreshOnAction && source.kind === 'session' && position.stamp(source.session, confirmation.at);
+      if (confirmation && !asOf) {
+        return { ok: false, sentence: 'Refresh the native viewer session before confirming a layout change.' };
       }
       // Everything else is the SESSION's to answer (a bare scope, a blank prop,
       // a value it will not carry) and its own sentence comes back on the
       // refused arm — never re-worded here, and never a second judge.
       return dispatch(
-        { verb: 'navigate', viewId: layoutViewId(note.scope), field: note.prop, value: note.value, cause: cause(note.words) },
-        { verb: 'navigate', viewId: layoutViewId(note.scope), field: note.prop, value: note.value, intent: note.words },
+        { verb: 'navigate', viewId: layoutViewId(scope), field: prop, value,
+          cause: cause(words), ...(asOf && { asOf }) },
+        { verb: 'navigate', viewId: layoutViewId(scope), field: prop, value, intent: words },
       );
     },
 
@@ -2336,6 +2349,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     dispose() {
+      position.dispose();
       if (timer) clearInterval(timer);
       listeners.clear();
     },

@@ -74,7 +74,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
-import type { LocatePort, LocateValue, MarkName, NoPlaceReason } from '../contract/locate.js';
+import type { LocatePort, MarkScreen, LocateValue, MarkName, NoPlaceReason } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 
 /** One HOST-computed cell: x bucket edges (numeric or ISO-date), the category row, its count. */
 export interface HeatmapCellDatum {
@@ -154,6 +155,8 @@ export interface VizHeatmapProps {
    * chart was given it) and its row on y; its box is the rect drawn for it.
    */
   readonly locate?: LocatePort;
+  /** Read supplied cell counts, excluding unknown and unsupplied grid positions from this mount. */
+  readonly screen?: MarkScreen;
 }
 
 const PAD = { r: 16, t: 16, b: 64 };
@@ -306,6 +309,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   };
 
   const counts = new Map(data.map((c) => [`${c.x0}|${c.y}`, c.count]));
+  const screenMark = useMarkScreen(props.screen, svgRef, ['heatmap', viewId, xField, yField, countLabel], input.length,
+    counts.size !== data.length ? 'ambiguous' : undefined);
   const max = Math.max(0, ...data.map((c) => c.count));
 
   // WHAT EACH ROW LABEL STANDS FOR — the y side of this chart's cell is a BAND, so the value it
@@ -462,6 +467,9 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
             return (
               <rect
                 key={`${c.x0}|${yLabel}`}
+                ref={value !== undefined && value >= 0 && c.p0 >= d0 && c.p1 <= d1 ? screenMark?.({
+                  address: [c.x0, c.x1, yLabel], label: `${range} × ${yLabel}`, measure: value, outline: markOutline(drawn),
+                }) : undefined}
                 className={`vzf-heatcell${hasData ? '' : ' vzf-heatcell-empty'}${drawn ? ' vzf-selected' : ''}`}
                 x={rect.x}
                 y={rect.y}

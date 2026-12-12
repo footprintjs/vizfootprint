@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { here, read, section, word } from './fixture.mjs';
+
+/** Every non-test source file under a folder: its path from the repository root, and its text. */
+const sources = (folder) =>
+  readdirSync(here(folder), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(ts|tsx|mjs|js)$/.test(entry.name) && !/\.(test|fixture|helpers)\.[a-z]+$/.test(entry.name))
+    .map((entry) => `${entry.parentPath}/${entry.name}`)
+    .filter((path) => !/\/(node_modules|dist)\//.test(path))
+    .map((path) => ({ path: path.slice(here('./').pathname.length), text: readFileSync(path, 'utf8') }));
+const importsFoottrace = ({ text }) => /(from|import\(|require\()\s*['"]foottrace/.test(text);
+
+describe('README boundaries', () => {
+  const notYet = section('Not yet');
+  it('foottrace is imported in the two places the line names, and nowhere else in the source of the four packages', () => {
+    expect(notYet).toContain('**The record is this library\'s own format.**');
+    const importers = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).filter(importsFoottrace).map(({ path }) => path).sort();
+    expect(importers).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
+    expect(notYet).toContain(`Today foottrace is used in ${word(importers.length)} places, \`src/why\` and \`src/analysis/scalarProvenance\``);
+  });
+
+  it('intent routing is behind no package door', () => {
+    expect(notYet).toContain('**Intent routing has no package entry.**');
+    expect(notYet).toContain('can be imported only by a file path, never by a package name.');
+    // the file path: the function's module is a file of the package, in a checkout and in the packed file alike
+    expect(read('./src/links/route.ts')).toMatch(/export (async )?function routeIntent\b/);
+    expect(JSON.parse(read('./package.json')).files).toEqual(expect.arrayContaining(['dist', 'src']));
+    const doors = Object.values(JSON.parse(read('./package.json')).exports).map((door) => door.default ?? door);
+    expect(doors.filter((path) => path.includes('route'))).toEqual([]);
+    for (const barrel of ['./src/agent/index.ts', './src/links/index.ts', './src/session/index.ts']) expect(read(barrel)).not.toContain('routeIntent');
+  });
+
+  it('all four packages are private, so none can be published to npm', () => {
+    expect(notYet).toContain('**Not on npm.**');
+    for (const manifest of ['./package.json', './ui/package.json', './studio/package.json', './bridges/vega-lite/package.json']) {
+      expect(JSON.parse(read(manifest)).private, manifest).toBe(true);
+    }
+    expect(JSON.parse(read('./package.json')).workspaces).toEqual(['ui', 'studio', 'bridges/vega-lite']);
+  });
+});

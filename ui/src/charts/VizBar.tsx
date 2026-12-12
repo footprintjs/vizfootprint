@@ -49,7 +49,7 @@ import { boundField } from './binding.js';
 import { ShareMark, countWords, highlightedParts, shareTip } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverWords, useHoverVoice } from './hover/index.js';
-import { BarButton, BarHit, barHover } from './barMarks.js';
+import { BarButton, BarHit, barHover, barMarkRefusal } from './barMarks.js';
 import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
@@ -59,6 +59,7 @@ import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import { useBarScreen } from './barScreen.js';
+import { useMarkScreen } from './markScreen.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { BarDatum, VizBarProps } from './barProps.js';
 import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type PlotGeometry, type SvgBox } from './locate/index.js';
@@ -349,6 +350,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   };
   usePlotLocator(props.locate, svgRef, geometry);
   useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, max, geometry });
+  // A grouped bar has its own visible rectangle, distinct from the band's shared press target.
+  const markRef = useMarkScreen(props.markScreen, svgRef, ['bar', viewId, field, props.groupField, props.measure?.field], input.length,
+    props.markScreen && barMarkRefusal(categories, slotRows, counted, grouping !== undefined));
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
@@ -371,7 +375,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
     channels: {
       x: { field, label, scale: 'band', domain: categories },
-      y: { label: 'count', scale: 'linear', domain: tickY ? [0, max] : undefined },
+      y: { field: props.measure?.field, label: props.measure?.label ?? props.measure?.field ?? 'count',
+        unit: props.measure?.unit, scale: 'linear', domain: tickY ? [0, max] : undefined },
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
     marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
@@ -423,6 +428,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             return (
               <g key={category}>
                 <GroupedBand
+                  markRef={markRef}
                   category={category}
                   slots={slots[i]!}
                   parts={hl.parts.slice(i * n, (i + 1) * n)}
@@ -459,6 +465,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
               <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
               {d === undefined ? null : <BarButton
+                mark={markRef && { bind: markRef, category, count: d.count, max }}
                 selectedClass={markClass(category, set)}
                 hovered={hovered}
                 share={share}

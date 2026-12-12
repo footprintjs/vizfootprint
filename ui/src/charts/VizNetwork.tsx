@@ -64,7 +64,8 @@ import { dimClass, useBrightPredicate, selectedSet, inSet, markClass } from '../
 import { clickEmission, toggleInSetEmission, toggleWalkEmission, walkEmission } from '../primitives/pointSelect.js';
 import { isWalk, selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../contract/selection.js';
 import { circleBox, circleHolds, drawnBox, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import type { LocatePort, MarkScreen } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
 export interface NetworkNode {
@@ -215,6 +216,8 @@ export interface VizNetworkProps {
    * a press acts on.
    */
   readonly locate?: LocatePort;
+  /** Read node degrees, as shown in each node’s accessible label from this mount. */
+  readonly screen?: MarkScreen;
 }
 
 /** The whole frame is padding: a node-link has no axis to leave room for. */
@@ -441,6 +444,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const [dx0, dx1] = [props.domain?.x?.[0], props.domain?.x?.[1]];
   const [dy0, dy1] = [props.domain?.y?.[0], props.domain?.y?.[1]];
   const frame = useMemo(() => frameOf(nodes, edges, width, height, props.domain), [nodes, edges, width, height, dx0, dx1, dy0, dy1]);
+  const screenMark = useMarkScreen(props.screen, svgRef, ['network', viewId, keyField], props.nodes.length);
   const degree = useMemo(() => degreeOf(edges), [edges]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n] as const)), [nodes]);
 
@@ -626,17 +630,23 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
       <g className="vzf-net-nodes">
         {nodes.map((n, i) => {
           const isSel = inSet(n.id, set);
-          const label = nodeLabel(n, degree.get(n.id) ?? 0);
+          const links = degree.get(n.id) ?? 0;
+          const label = nodeLabel(n, links);
           const fill = props.colorOfNode?.(n);
+          const cx = frame.x(n.x), cy = frame.y(n.y);
           return (
             <circle
               // the index is the same defence the links carry: a nodes table
               // that is not one row per key would otherwise give React two
               // children with one key, and it would reuse one for both
               key={`${n.id}·${i}`}
+              ref={cx >= radius && cx <= width - radius && cy >= radius && cy <= height - radius ? screenMark?.({
+                address: [n.id], label: props.showNodeLabels ? n.label ?? n.id : n.id,
+                measure: links, outline: markOutline(isSel, set.exclude),
+              }) : undefined}
               className={`vzf-dot${markClass(n.id, set)}${dimClass(nodeIsBright(n))}`}
-              cx={frame.x(n.x)}
-              cy={frame.y(n.y)}
+              cx={cx}
+              cy={cy}
               r={radius}
               fill="var(--vzf-brand)"
               style={fill === undefined ? undefined : { fill }}

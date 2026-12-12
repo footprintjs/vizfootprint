@@ -96,6 +96,43 @@ the page clears it without moving focus. A focused control outside the
 report keeps its own Escape behavior. The picker uses native radio buttons and arrow keys.
 Style its `[data-vzf="report-templates"]` fieldset to match the host.
 
+## Switch between reading and slides
+
+Use `ReportReader` inside the lazy report module to show the same saved
+findings as a continuous report or one paragraph per slide.
+
+```tsx
+import { useState } from 'react';
+import { ReportReader, type FindingReportProps } from 'vizfootprint-studio/report';
+
+export function Presentation(props: FindingReportProps) {
+  const [mode, setMode] = useState<'read' | 'slides'>('read');
+  const [index, setIndex] = useState(0);
+  return <>
+    <button type="button" aria-pressed={mode === 'read'} onClick={() => setMode('read')}>Read</button>
+    <button type="button" aria-pressed={mode === 'slides'} onClick={() => setMode('slides')}>Slides</button>
+    <ReportReader {...props} mode={mode} index={index} onIndexChange={setIndex}
+      pageClassName="slide-page" toolsClassName="slide-tools"
+      actions={<button type="button" onClick={() => setMode('read')}>Read all</button>} />
+  </>;
+}
+```
+
+In `read` mode only the `FindingReport` props are needed. The host supplies
+the scroll container. In `slides` mode the reader loads `StorySlides` from
+the matching `vizfootprint-ui/story/page` package. Give the slide page a
+height in CSS to scroll longer findings. Previous, Next, and the focused
+page's arrow, Home and End keys request a zero-based index. The host
+controls when the new slide appears. Extra actions sit beside navigation
+and disappear with it when the report is empty.
+
+Each slide renders its paragraph with all its verified figures, including
+any paragraph-specific chart registry and repeat policy. Give repeated
+paragraphs distinct stable `id` values when reordering them. Changing slides
+or switching layouts clears temporary highlights and checks the newly
+mounted findings against the reader's grant. Neither action seeks the
+session or edits its filters.
+
 ## Choose the layout per paragraph
 
 ```tsx

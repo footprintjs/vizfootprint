@@ -67,16 +67,17 @@ try {
   writeFileSync(join(out, 'package.json'), readFileSync('package.json'));
   writeFileSync(join(out, 'package-lock.json'), qualifiedLock);
 
-  run('strict install', 'npm', 'ci', '--strict-peer-deps');
+  // Root prepare and postprepare build core, UI and bridge in dependency order.
+  run('strict install', 'npm', 'ci', '--strict-peer-deps', '--ignore-scripts=false');
   const playwright = ['--no-install', 'playwright-core', 'install'];
   if (env.GITHUB_ACTIONS === 'true') playwright.push('--with-deps');
   run('matching browser', 'npx', ...playwright, 'chromium-headless-shell');
   run('dependency tree', 'npm', 'ls', 'agentfootprint', 'footprintjs', 'foottrace', '--all');
   report.installed = inspectIdentity(qualifiedLock);
   run('routing boundary', 'npx', '--no-install', 'vitest', 'run', 'src/links/route.boundary.test.ts');
-  for (const script of ['typecheck', 'build', 'build:ui', 'typecheck:ui', 'typecheck:vega-lite',
+  for (const script of ['typecheck', 'typecheck:ui', 'typecheck:vega-lite',
     'typecheck:demo', 'typecheck:demo-agent', 'check:profile-package', 'test:coverage', 'test:studio']) {
-    run(script, 'npm', 'run', script);
+    run(script, 'npm', 'run', script, ...(script === 'check:profile-package' ? ['--', '--no-build'] : []));
   }
   report.sheetMutant = checkSheetMutant(root, out);
   run('routing negative controls', process.execPath, 'scripts/check-routing-mutant.mjs');

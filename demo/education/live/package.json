@@ -1,0 +1,13 @@
+{
+  "name": "vizfootprint-education-assistant",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.16" },
+  "scripts": { "start": "node server.mjs", "test": "node --test checks/*.node.mjs" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.125.0",
+    "agentfootprint": "20.23.0",
+    "footprintjs": "14.6.0",
+    "foottrace": "2.3.2"
+  }
+}

@@ -100,20 +100,13 @@ Two things follow that are easy to miss:
 | `vizfootprint-studio/make` | `Make`, the wizard — and the pure step logic under it |
 | `vizfootprint-studio/cards` | `DemoGallery`, `DemoCard` — what a demo covers, read off the demo |
 | `vizfootprint-studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
+| `vizfootprint-studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
+| `vizfootprint-studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
 | `vizfootprint-studio/package.json` | the convention |
 
-**There is no `.` root export, on purpose.** A root would have to be one of the
-programs wearing the package's name, or a barrel that carries all of them —
-and each has a different dependency footprint. Three names, each saying what it
-is.
+Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.
 
-**The three doors are three programs.** `desk` drives a definition somebody has
-already written; `make` helps a person write one; `cards` says what one covers,
-for a gallery that lists several. A host that only mounts a desk should not
-bundle an authoring flow, and a host that only lists demos should not have to
-know what a `DeskProjection` is — so they are three entries, three bundles,
-three names. `story` is the fourth for the same reason: it is the one door that
-carries StoryDeck, and a host that never tells a story never loads it.
+The `desk`, `make` and `story` entries load StoryDeck. Install its alias with `npm install storydeck@npm:footprint-storydeck@0.14.1`. The current declarations work with bundler resolution. Strict NodeNext consumers may encounter extensionless imports in that dependency.
 
 ## What the desk owns, and what it asks you for
 

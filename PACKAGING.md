@@ -26,11 +26,12 @@ towards publishing.
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-Eighteen subpaths, and nothing else:
+The core package exposes nineteen module entries and its manifest.
 
 | door | what it is |
 |---|---|
 | `vizfootprint` | the same module as `/agent`. The L5 entry declares itself "the one L5 entry" and re-exports the declare + connect halves, so the root is that barrel rather than a second list that could drift from it |
+| `vizfootprint/dashboard-charts` | Propose adding or removing an optional chart, then recheck the dashboard revision before applying the viewer’s decision. |
 | `vizfootprint/agent` | L5 — `buildDashboard` → `createSession` → `vizAsTools` |
 | `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), the builtin-analysis record that lets a def be JSON, and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
 | `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds |
@@ -303,7 +304,7 @@ Three consequences to know:
 **Why tsc and not esbuild**, given the ui package bundles with esbuild: because
 the two packages ship different things. `vizfootprint-ui` is a component library
 whose consumers want a bundle and a UMD file for a `<script>` tag; this is a
-plain ESM module graph with eighteen entry points, and bundling it would either
+plain ESM module graph with nineteen module entries, and bundling it would either
 duplicate shared code across every entry or force a chunking scheme to avoid it.
 Transpiling the graph in place keeps `source/file` from pulling `node:fs` into
 anything that did not ask for it, which is Law 3's whole point. And tsc emits
@@ -362,7 +363,7 @@ happily mask a resolution bug that a real install would catch. What is enforced
 today: `packaging.test.mjs` keeps the `exports` map and the `DOORS` list
 identical and every entry under `dist/`, and the demo's own typecheck, tests and
 `web:build` resolve the doors it imports through the exports map. No check yet
-resolves ALL eighteen from the demo and reads the path back — the checklist's
+resolves all nineteen module entries from the demo and reads the path back — the checklist's
 step 6 is done by hand when a door is added.
 
 ---

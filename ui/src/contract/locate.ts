@@ -261,6 +261,8 @@ export function noPlace(question: LocateQuestion, reason: NoPlaceReason): Place 
 
 /** The most bars one screen read can describe across all its charts. */
 export const MAX_BARS = 24;
+/** Host-side validation bound. One tool response still contains at most 24 marks. */
+export const MAX_SCREEN_ROWS = 512;
 
 /** Only the aggregate and the outline the chart drew. No source cells or row ids. */
 export interface ScreenBar {
@@ -281,7 +283,28 @@ export interface BarFrame {
 
 /** An opt-in connection to one mounted bar chart. The cleanup belongs to that mount. */
 export interface BarScreen {
+  /** The owner accepts bounded single-chart reads on denser screens. */
+  readonly pages?: boolean;
   /** The chart has committed a render. A transient cue may now be out of date. */
   changed?(): void;
   attach(read: () => BarFrame | undefined): () => void;
+}
+
+/** A value the renderer drew. The key and DOM reference are private to the host. */
+export interface ScreenMark extends ScreenBar {
+  readonly key: string;
+  readonly element: Element;
+}
+
+/** The current committed marks within one registered chart or layer. */
+export interface MarkFrame {
+  readonly element: Element;
+  readonly marks: readonly ScreenMark[] | 'ambiguous' | 'unsupported' | 'context_too_large';
+  readonly omitted: number;
+}
+
+/** Attach once per mount. Notify after a redraw and detach at unmount. */
+export interface MarkScreen {
+  changed?(): void;
+  attach(read: () => MarkFrame | undefined): () => void;
 }

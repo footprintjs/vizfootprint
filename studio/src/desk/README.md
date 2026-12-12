@@ -6,7 +6,7 @@ map of the files, for whoever is about to change one.
 | file | one job |
 |---|---|
 | `types.ts` | THE CONTRACT — `DeskProps`, `DeskProjection`, `DeskChart`, and the law they encode. Read this first; every other file here is an implementation of a line in it. |
-| `Desk.tsx` | the shell: the session's lifetime, the top strip (the library's time bar, with Present; the path pill only once there are two paths), the "In force" row under it (the selection chips, Save as…, Clear all; drawn only while a selection is in force), the band, the aside, the menu, the reports (the saved selections are one), presenting as a slideshow. The only file that knows the whole. |
+| `Desk.tsx` | the shell: the session's lifetime, the top strip (the library's time bar, with Present; the path pill only once there are two paths), the persistent [selection strip](../../../ui/src/panels/README.md#selection-strip) under it, the band, the aside, the menu, the reports (the saved selections are one), presenting as a slideshow. The only file that knows the whole. |
 | `projection.tsx` | the session → `DeskProjection`. Every field is a projection or an act, except the dashboard's hover (`hover`, `setHover`, and `hoverPortOf(address)`, a chart's port on the table that address draws), which is neither because it is never recorded; nothing here re-derives a fact from the log. A view's window (`windowOf`: `views[].window` and `windowNote`, as the session served them) is copied across, so a made line draws the window an agent set and its reset records the whole range (`../make/cells.tsx`). |
 | `linking.ts` | which saved selections the notes cite, handed to the library's `usePhraseLinking` with the desk's hover, so a note's phrase and the charts light each other. |
 | `prose.tsx` | the words plane, drawn: a view's slots with their author and staleness, the dashboard summary, the drafts. |
@@ -50,3 +50,11 @@ map of the files, for whoever is about to change one.
    // the node-link is registered as the frame and selects under its nodes layer
    { id: 'net', clauseId: layerAddress('net', 'nodes'), render }
    ```
+
+### Check selection and replay layout
+
+The [browser test](selectionGeometry.test.ts) drives a real session through
+a bar press, a time brush, disclosure, clear and replay. It compares the
+chart grid and both cells on desktop and phone. To repeat the test against
+the built core, UI and Studio packages, run
+`node test/native-mark-browser/selection.mjs` from the repository root.

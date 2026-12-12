@@ -26,7 +26,6 @@ import {
   bookmarkTarget,
   createDashboardHover,
   currentBookmarkIndex,
-  keptClauses,
   orderedBookmarks,
   useSessionView,
   useTimeTravel,
@@ -37,7 +36,7 @@ import {
 } from 'vizfootprint-ui';
 import { ChartEditor } from 'vizfootprint-ui/editor';
 import { WindowReadout } from './WindowReadout.js';
-import { DashboardSummary, hasDashboardSummary } from './prose.js';
+import { DashboardSummary } from './prose.js';
 import { useDeskLinking } from './linking.js';
 import { useNoteCells } from './notes.js';
 import { useDeskProjection } from './projection.js';
@@ -199,13 +198,10 @@ function DeskBody(props: DeskProps): ReactNode {
 
   // ── what is in force: the live clauses, and the cleared ones an edge keeps ──
   const labels = Object.fromEntries(state.views.map((v) => [v.viewId, desk.label(v.viewId)]));
-  const live = state.selections.filter((s) => s.value !== null);
-  const cleared = state.cleared ?? [];
-  const inForce = live.length > 0 || keptClauses(cleared, state.links, live).length > 0;
-  // the WHOLE picture, every live clause of it — a saved selection is one condition per view, not one view's clause
-  const savePicture = (): void => {
-    const name = window.prompt('Save everything selected as…');
-    if (name?.trim()) desk.savePicture(name.trim());
+  const saveSelection = (id?: string): void => {
+    const prompt = id === undefined ? 'Save everything selected as…' : `Save the ${desk.label(id)} selection as…`;
+    const name = window.prompt(prompt)?.trim();
+    if (name) desk.savePicture(name, id === undefined ? undefined : { viewId: id });
   };
 
   // ── the desk's own menu ──
@@ -314,47 +310,28 @@ function DeskBody(props: DeskProps): ReactNode {
           pathPill={state.paths.list.length > 1 ? <BranchPill paths={state.paths} onClick={openPaths} /> : undefined}
         />
       }
-      // the second row is drawn only while something is in force, or the dashboard has words to show
       topBelow={
-        inForce || hasDashboardSummary(state.dashboard) ? (
-          <>
-            {inForce && (
-              <>
-                <span className="vzf-strip-label">In force</span>
-                <SelectionChips
-                  selections={state.selections}
-                  cleared={cleared}
-                  links={state.links}
-                  labels={labels}
-                  readOnly={readOnly}
-                  onClear={(id) => void view.clear(id, `clear ${desk.label(id)}`)}
-                  onSetPolarity={(id, exclude) => void view.setPolarity(id, exclude, `${exclude ? 'exclude' : 'keep'} the ${desk.label(id)} selection`)}
-                  onSave={(id) => {
-                    const name = window.prompt(`Save the ${desk.label(id)} selection as…`);
-                    if (name && name.trim()) desk.savePicture(name.trim(), { viewId: id });
-                  }}
-                />
-                <span className="vzf-strip-gap" />
-                <button type="button" className="vzf-control" data-vzf="save-picture" disabled={readOnly || live.length === 0} title="Keep every live selection as one named picture" onClick={savePicture}>
-                  Save as…
-                </button>
-                {live.length > 1 && (
-                  // one clause has its own ✕ on its chip; a wrapper on purpose: a bare `view.clearAll` would receive the click EVENT as its intent
-                  <button type="button" className="vzf-control vzf-control-quiet" data-vzf="selection-clear-all" disabled={readOnly} onClick={() => void view.clearAll()}>
-                    Clear all
-                  </button>
-                )}
-              </>
-            )}
-            <DashboardSummary
-              dashboard={state.dashboard}
-              readOnly={readOnly}
-              anchors={anchors}
-              onAccept={(proposal) => void view.acceptProposal('dashboard', 'caption', proposal)}
-              onDecline={(proposal, reason) => void view.declineProposal('dashboard', 'caption', proposal, reason)}
-            />
-          </>
-        ) : null
+        <>
+          <SelectionChips
+            selections={state.selections}
+            cleared={state.cleared}
+            links={state.links}
+            labels={labels}
+            readOnly={readOnly}
+            onClear={(id) => void view.clear(id, `clear ${desk.label(id)}`)}
+            onClearAll={() => void view.clearAll()}
+            onSetPolarity={(id, exclude) => void view.setPolarity(id, exclude, `${exclude ? 'exclude' : 'keep'} the ${desk.label(id)} selection`)}
+            onSave={saveSelection}
+            strip={{ onSaveAll: () => saveSelection() }}
+          />
+          <DashboardSummary
+            dashboard={state.dashboard}
+            readOnly={readOnly}
+            anchors={anchors}
+            onAccept={(proposal) => void view.acceptProposal('dashboard', 'caption', proposal)}
+            onDecline={(proposal, reason) => void view.declineProposal('dashboard', 'caption', proposal, reason)}
+          />
+        </>
       }
       toast={
         <>

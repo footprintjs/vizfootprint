@@ -32,6 +32,8 @@ export interface DomStageOptions {
   readonly container?: Element;
   /** Keep the words of a highlight inside the viewport on narrow pages. */
   readonly fitNote?: boolean;
+  /** Keep the stage arrow at the centre of the first highlighted box. Default off. */
+  readonly cursorOnHighlight?: boolean;
 }
 
 /** The drawn stage, and the way to take its layer off the page. */
@@ -149,6 +151,8 @@ export function domStage(options: DomStageOptions = {}): DomStage {
     },
     press(point) {
       mount();
+      // A new filter can reflow the plot on this press. The chart owns the saved band.
+      band.hidden = true;
       at = point;
       arrow.hidden = false;
       moveTo(arrow, point);
@@ -184,6 +188,7 @@ export function domStage(options: DomStageOptions = {}): DomStage {
           const top = below + height <= page.clientHeight ? below : box.top - height - RING * 2;
           moveTo(note, { x: Math.max(8, left), y: Math.max(0, top) });
         } else moveTo(note, { x: box.left, y: below });
+        if (options.cursorOnHighlight) this.arrow({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
         captions.move({ x: box.left, y: box.top - RING });
       }
       lingerThenHide();

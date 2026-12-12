@@ -135,6 +135,7 @@ export const NOT_ACTS: readonly Aside[] = [
     why: 'a mode of the screen the host keeps (presenting or not, read-only, a slide show and its place): the session moves only through the going back the host makes for it, which is the row go-back',
     members: [
       'prop.TimeTravelBarProps.onPresent', 'prop.TimeTravelBarProps.onStopPresenting',
+      'prop.StorySlidesProps.onIndexChange',
       'prop.CockpitSlideshow.onPrev', 'prop.CockpitSlideshow.onNext', 'prop.CockpitSlideshow.onExit',
     ],
   },

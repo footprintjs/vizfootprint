@@ -90,6 +90,19 @@ describe('what it draws', () => {
     expect(shown()).toEqual(['arrow']);
   });
 
+  it('retires the drag preview before a committed filter can move the plot', () => {
+    vi.useFakeTimers();
+    const stage = domStage();
+    stage.arrow({ x: 42, y: 40 });
+    stage.band({ left: 10, top: 20, width: 32, height: 40 });
+    expect(shown()).toContain('band');
+    stage.press({ x: 42, y: 40 });
+    expect(shown()).toEqual(['arrow']);
+    expect(layerOf().dataset['presses']).toBe('1');
+    vi.advanceTimersByTime(LINGER_MS);
+    expect(shown()).toEqual([]);
+  });
+
   it('a press is counted and taken away a moment later', () => {
     vi.useFakeTimers();
     const stage = domStage();

@@ -1,7 +1,12 @@
 {
   "name": "vizfootprint-studio",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/vizfootprint.git",
+    "directory": "studio"
+  },
   "description": "The installable cockpit for vizfootprint \u2014 `desk`, a whole provenance dashboard (time strip, charts band, editor, notes, panels, story) driven by one session view and parameterised by a definition. Part of the footprintjs family.",
   "type": "module",
   "license": "MIT",
@@ -26,6 +31,11 @@
       "import": "./dist/story.js",
       "default": "./dist/story.js"
     },
+    "./dashboard-charts": {
+      "types": "./types/dashboardCharts/index.d.ts",
+      "import": "./dist/dashboardCharts.js",
+      "default": "./dist/dashboardCharts.js"
+    },
     "./report": {
       "types": "./types/report/index.d.ts",
       "import": "./dist/report.js",
@@ -37,6 +47,9 @@
     "dist",
     "src",
     "types",
+    "!**/*.test.*",
+    "!**/*.fixture.*",
+    "!**/*.coverage.helpers.*",
     "README.md",
     "LICENSE"
   ],
@@ -53,8 +66,8 @@
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "*",
-    "vizfootprint": "^6.2.0",
-    "vizfootprint-ui": "^6.2.0"
+    "vizfootprint": "^6.3.0",
+    "vizfootprint-ui": "^6.3.0"
   },
   "peerDependenciesMeta": {
     "storydeck": {
@@ -75,6 +88,6 @@
     "typescript": "^5.5.0",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-ui": "6.2.0"
+    "vizfootprint-ui": "6.3.0"
   }
 }

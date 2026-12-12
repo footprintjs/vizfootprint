@@ -1,0 +1,93 @@
+{
+  "kind": "full",
+  "revision": 2,
+  "charts": [
+    {
+      "viewId": "queues",
+      "kind": "bar",
+      "title": "Wait by queue",
+      "channels": {
+        "x": {
+          "field": "queue",
+          "label": "queue",
+          "scale": "band",
+          "domain": [
+            "Blue",
+            "Gold"
+          ]
+        },
+        "y": {
+          "label": "Wait",
+          "unit": "ms",
+          "scale": "linear",
+          "domain": [
+            0,
+            18
+          ]
+        }
+      },
+      "details": {
+        "outsideAxis": false
+      },
+      "selections": [],
+      "outline": {
+        "values": [
+          "Blue"
+        ],
+        "exclude": false
+      },
+      "marks": 2,
+      "omitted": 0,
+      "actions": [
+        "select",
+        "brush"
+      ],
+      "hovered": 0,
+      "partlyHovered": 0
+    },
+    {
+      "viewId": "regions",
+      "kind": "bar",
+      "title": "Wait by region",
+      "channels": {
+        "x": {
+          "field": "region",
+          "label": "region",
+          "scale": "band",
+          "domain": [
+            "West",
+            "East"
+          ]
+        },
+        "y": {
+          "label": "Wait",
+          "unit": "ms",
+          "scale": "linear",
+          "domain": [
+            0,
+            14
+          ]
+        }
+      },
+      "details": {
+        "outsideAxis": false
+      },
+      "selections": [],
+      "outline": {
+        "values": [],
+        "exclude": false
+      },
+      "marks": 2,
+      "omitted": 0,
+      "actions": [
+        "select",
+        "brush"
+      ],
+      "hovered": 0,
+      "partlyHovered": 0
+    }
+  ],
+  "omittedCharts": 0,
+  "cursor": 1,
+  "dataVersion": 1
+}

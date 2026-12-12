@@ -1,3 +1,4 @@
+// @example Check a statistic against a claim with the optional ContextFootprint peer.
 import { createArrayProfileProvider, profileData, profileStatisticAssertion } from 'vizfootprint/data';
 // ContextFootprint is the HOST's install, not a dependency of vizfootprint: install it beside the
 // library to run this example (`npm install contextfootprint`). The checkout tests its locked dev install.

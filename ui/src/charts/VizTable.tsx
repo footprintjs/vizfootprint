@@ -72,7 +72,8 @@ import { orderWords } from './VizTable/orderWords.js';
 import { orderOf, useTableSort, type TableSortOrder, type TableSortState } from './VizTable/useTableSort.js';
 import { cellOf } from '../contract/rowValues.js';
 import { revealRow, rowInView, useLocator, type RowLayout } from './locate/index.js';
-import { noPlace, type LocatePort, type LocateQuestion } from '../contract/locate.js';
+import { noPlace, type LocatePort, type MarkScreen, type LocateQuestion } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 import { useRovingFocus } from '../primitives/rovingFocus.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, rowIdOf, useHoverVoice, type HoverPort } from './hover/index.js';
 
@@ -123,6 +124,10 @@ export interface VizTableProps {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where a row is (by its id, read as the hover reads it), the table answers with a part of the row in view (`rowInView`: its first cell the frame shows at least a press wide, below the header), and moves nothing; a row scrolled out of the frame is `scrolled-out` until the port's `reveal` scrolls the frame vertically to it. A table has no scale, so a value, a range or a box has no place in it. */
   readonly locate?: LocatePort;
+  /** Read displayed numeric cells identified by the two screenColumns from this mount. */
+  readonly screen?: MarkScreen;
+  /** Both fields must be displayed columns. No hidden row field is used for the label or measure. */
+  readonly screenColumns?: { readonly label: string; readonly measure: string };
   readonly width?: number;
   readonly height?: number;
   readonly className?: string;
@@ -215,6 +220,23 @@ export function VizTable(props: VizTableProps): JSX.Element {
   // a drawn row is inside the frame and below the header, so both are on the page with it; the header's
   // CELLS are what stick (`.vzf-table thead th { position: sticky }`), so they are what is measured
   const layoutOf = (row: HTMLTableRowElement): RowLayout => ({ frame: frame.current!, header: header.current!.querySelectorAll('th'), row });
+  const requested = props.screen && props.screenColumns;
+  const pair = requested && columns.includes(requested.label) && columns.includes(requested.measure) ? requested : undefined;
+  const screenMark = useMarkScreen(props.screen, frame, ['table', viewId, idField, pair?.label, pair?.measure], data.length,
+    pair ? undefined : 'unsupported');
+  const labelAt = pair ? columns.indexOf(pair.label) : -1;
+  // The value and its name must both be in the table's own view, below the
+  // sticky header. This check follows scrolling and never reveals a row.
+  const inView = (cell: Element) => {
+    const row = cell.parentElement as HTMLTableRowElement;
+    const layout = layoutOf(row);
+    return [cell, row.cells[labelAt]].every(part => part
+      && part.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false
+      && rowInView({
+        frame: layout.frame, header: layout.header,
+        row: { cells: [part], getBoundingClientRect: () => part.getBoundingClientRect() },
+      }).found);
+  };
   useLocator(
     props.locate,
     (question) => {
@@ -364,6 +386,8 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   const said = hoverWords(h);
                   const roving = rows.itemProps(id);
                   const first = rowIds.indexOf(id) === i;
+                  // Read the displayed label once, including when its column is a getter.
+                  const label = pair && cellOf(row, pair.label);
                   const heard = voice.both(h, id);
                   return (
                     <tr
@@ -391,9 +415,13 @@ export function VizTable(props: VizTableProps): JSX.Element {
                       }}
                     >
                       {columns.map((field) => {
-                        const value = cellOf(row, field);
+                        const value = pair?.label === field ? label : cellOf(row, field);
                         return (
-                          <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}>
+                          <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}
+                            ref={pair?.measure === field && typeof value === 'number' && Number.isFinite(value)
+                              && (typeof label === 'string' || typeof label === 'number') ? screenMark?.({
+                                address: [id], label: String(label), measure: value, outline: markOutline(isSelected, set.exclude), inView,
+                              }) : undefined}>
                             {formatCell(value)}
                           </td>
                         );

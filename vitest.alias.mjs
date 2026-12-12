@@ -36,6 +36,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'src');
 export const DOORS = {
   '.': 'agent/index.ts',
   agent: 'agent/index.ts',
+  'dashboard-charts': 'dashboardCharts/index.ts',
   browser: 'browser/index.ts',
   session: 'session/index.ts',
   def: 'def/index.ts',

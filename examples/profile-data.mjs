@@ -1,3 +1,4 @@
+// @example Summarize observed request data without a database.
 // Run after npm run build: node examples/profile-data.mjs [--sqlite]
 // Synthetic data only. The optional SQLite fixture is temporary and in memory.
 import assert from 'node:assert/strict';

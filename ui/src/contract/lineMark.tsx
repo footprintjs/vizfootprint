@@ -57,6 +57,7 @@ export function lineMark(d: MarkDraw, options: LineRendererOptions, input?: Retu
       data={data}
       dots={options.dots}
       legend={options.legend}
+      seriesField={d.encodings.color}
       selectSeries={options.selectSeries}
       encoding={options.selectSeries ? d.encodings : undefined}
       endLabels={options.endLabels}

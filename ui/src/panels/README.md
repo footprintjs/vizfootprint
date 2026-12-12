@@ -17,3 +17,24 @@ import { ReadinessPanel } from 'vizfootprint-ui';
 - [ProseText](ProseText.tsx) renders the author's text with its references. [PhraseLink](PhraseLink.tsx) renders a cited span through the library's one citation element (`CitedLink`, `../linkedPhrases/README.md`, "One element for every cited phrase"): a seek or an apply button, or, when the served check says the target is not held or not on the words' path, a broken link drawn as the words and the sentence (a bookmark on another path stays a seek, with its sentence). Given `linked`, it wears the hover voice, look and words of a linked phrase; `ProseText` passes it when handed `linking`. [pressAnswer](pressAnswer.ts) reads what the host's door answers a press, so `ProseText` shows a refusal's sentence beside the words. [phraseCheck](phraseCheck.ts) interprets the supplied status, and [reasonWords](reasonWords.ts) supplies explanations shared with readiness and the time bar.
 
 The [panel index](index.ts) lists component and prop exports. The [adapter](../adapter/README.md) describes how the in-process and polled session readers populate their inputs.
+
+## Selection strip
+
+Studio’s `Desk` reserves one row for selections from the first render. A custom
+dashboard can opt in by passing `strip={{}}` to `SelectionChips`. Keep the component
+mounted when the list is empty. Omit `strip` to use the wrapping list.
+
+In a strip, scroll across the pills or open the selection count to see the full
+labels and controls. Escape closes the details and returns focus to the count.
+Opening the list leaves the charts in place and creates no history step.
+[SelectionStrip](SelectionStrip.tsx) keeps one copy of each action so the
+keyboard and the [agent pointer](../pointer/README.md) reach the same button.
+
+Pass `strip={{ onSaveAll: savePicture }}` to offer **Save as…** for all live
+selections. `onSave` still saves one view. With two or more live selections,
+`onClearAll` supplies **Clear all**. A filter kept by a link after clearing
+still has its explanation. Presenting allows inspection and disables edits.
+
+[Compact intervals](compactInterval.ts) share the date and UTC label when
+both bounds are on the same UTC day. The detailed view keeps the session's
+original wording. No stored value, bound or precision changes.

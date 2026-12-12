@@ -1,0 +1,321 @@
+/* The page stays put. Long conversations and field lists own their scroll. */
+* {box-sizing:border-box}
+:root {
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:#182f35;background:#f4f6f4;font-variant-numeric:tabular-nums;
+  --muted:#53686c;--teal:#116b5b;--line:#dce4df;--mint:#e7f3ed;
+  --gap:clamp(10px,1.6dvh,18px);--pad:clamp(16px,2vw,32px);--card:clamp(13px,1.4vw,23px);
+}
+html,body {height:100%;overflow:hidden}
+body,p,h1,h2 {margin:0}
+button,input {font:inherit;color:inherit}
+button {cursor:pointer;background:none;border:0;padding:0}
+:focus-visible {outline:3px solid #a87026;outline-offset:1px}
+button:disabled {opacity:.45;cursor:default}
+button:not(:disabled):hover {filter:brightness(.92)}
+a {color:var(--teal)}
+#root {height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+:where(#root) > main,.bar {width:100%;max-width:1590px;margin-inline:auto;padding-inline:var(--pad)}
+:where(#root) > main {
+  display:grid;grid-template-columns:minmax(0,1.27fr) minmax(0,1fr) clamp(315px,28vw,420px);
+  grid-template-rows:auto auto minmax(0,1fr) auto;gap:var(--gap);padding-block:var(--gap);
+}
+.intro,.metrics,:where(main) > footer {grid-column:1/3}
+.layout {display:contents}
+.plot {grid-column:1;grid-row:3}
+.breakdown {grid-column:2;grid-row:3;overflow:auto;overscroll-behavior:contain}
+.assistant {grid-column:3;grid-row:1/5}
+.card,.metrics :is(button,.stat) {border:1px solid var(--line);border-radius:16px;background:white;min-width:0;min-height:0;padding:var(--card)}
+.bar,.brand,nav,.heading,.legend,.share>div,.prompts,:where(.assistant) form {display:flex;align-items:center}
+.bar,.heading,.share>div {justify-content:space-between;gap:10px}
+
+/* Dataset switcher and measure strip */
+:where(#root) > header {background:white;border-bottom:1px solid var(--line)}
+.bar {min-height:clamp(54px,8dvh,74px)}
+.bar nav {margin-inline:auto}
+.story-open {font-weight:600;font-size:14px;line-height:1.25;padding:9px 18px;border-radius:10px;background:#104f47;color:white;white-space:nowrap}
+.origin {margin-inline:6px}
+.brand {font-size:19px;gap:10px;font-weight:680;letter-spacing:-.55px}
+nav {background:#edf1ee;padding:4px;border-radius:12px;gap:3px}
+nav button {font-size:14px;font-weight:560;padding:7px 19px;border-radius:9px;color:var(--muted)}
+nav [aria-pressed=true] {color:var(--teal);background:white;box-shadow:0 1px 5px #12261917}
+.origin,.link,.new-chat,.replay {color:var(--teal);font-size:13px;font-weight:570;text-decoration:none;white-space:nowrap}
+.kicker {font-size:11px;letter-spacing:1.3px;font-weight:650;text-transform:uppercase;color:var(--teal)}
+.intro {padding:4px 0}
+h1 {font:normal clamp(30px,3vw,46px)/1.13 Georgia,serif;letter-spacing:-1.35px;margin-top:3px}
+h2 {font-size:clamp(17px,1.5vw,22px);letter-spacing:-.55px;line-height:1.25;margin-top:4px;font-weight:620}
+.scope {font-size:13px;color:var(--muted);white-space:nowrap}
+.metrics {grid-row:2;display:grid;gap:var(--gap);grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics :is(button,.stat) {text-align:left;position:relative;padding:clamp(10px,1.5dvh,15px) var(--card)}
+.metrics span {display:block;font-size:14px;color:var(--muted);font-weight:560}
+.metrics strong {display:block;font-size:clamp(24px,2.35vw,34px);font-weight:600;letter-spacing:-1px;line-height:1.18;margin-top:4px}
+.metrics button[aria-pressed=true],.metrics .stat:first-child {background:#104f47;border-color:#104f47;color:white}
+.metrics button[aria-pressed=true] span,.metrics .stat:first-child span {color:#c9e6dd}
+.metrics button:after {content:'';width:9px;height:9px;border-radius:50%;border:1px solid var(--line);position:absolute;right:16px;top:16px}
+.metrics button[aria-pressed=true]:after {background:#b5e6ce;border-color:#b5e6ce}
+
+/* Leave room for the transient pointing label between the x axis and caption. */
+.plot {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.chart.vzf {
+  background:white;--vzf-ink-soft:#38534e;--vzf-ink-faint:#546967;--vzf-brand:#1d7969;
+  display:grid;place-items:center;padding-block:4px 42px;min-height:0;grid-template-rows:minmax(0,1fr)
+}
+.chart svg {background:white;width:100%;height:100%;display:block;max-height:267px;min-width:0}
+.vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:clamp(25px,calc(3.35vw - 3px),45px)}
+.chart .vzf-barval {font-size:14px;font-weight:630}
+.chart .vzf-tick {font-size:14px}
+/* Eight category names share this plot. Native proportional text keeps labels apart. */
+.layout:has(.geo-card) .chart .vzf-tick {
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;letter-spacing:-.22px
+}
+.caption,.explain {font-size:13px;color:var(--muted)}
+.caption {background:#f1f6f2;border-radius:9px;padding:10px 12px;color:#245b50}
+.legend {gap:16px;margin:10px 0 16px}
+.legend button {border-radius:7px;font-size:14px;padding:3px 7px}
+.legend button[aria-pressed=true] {background:var(--mint)}
+.legend i {display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.Public {background:#227d6d}
+.Private {background:#f3c884;color:#453116}
+.share {margin-bottom:clamp(10px,2.35dvh,25px)}
+.share b,.share span {font-size:14px}
+.share b {font-weight:560}
+.share span {color:var(--muted)}
+.share .split {height:28px;gap:3px;border-radius:6px;overflow:hidden;margin-top:7px}
+.split button {height:100%;font-size:13px;font-weight:600}
+.split .Public {color:#fff}
+.ranking {margin-top:10px}
+.ranking button {
+  display:grid;align-items:center;grid-template-columns:minmax(100px,1.45fr) 1fr 50px;
+  gap:8px;width:100%;text-align:left;padding:clamp(4px,.8dvh,10px) 5px;border-radius:6px;font-size:13px
+}
+.ranking b {text-align:right;font-weight:560}
+.ranking button:hover,.ranking button[aria-pressed=true] {background:var(--mint)}
+.track,.track i {height:7px;border-radius:5px;background:#e9efeb;display:block}
+.track i {background:#2b8374}
+
+/* Conversation stays mounted beside the active picture. */
+.assistant {display:flex;flex-direction:column;gap:11px}
+.assistant .heading {justify-content:flex-start;gap:7px;flex-wrap:wrap}
+.assistant h2 {margin:0;font-size:17px}
+.spark {color:var(--teal);margin-right:6px}
+.badge {font-size:11px;font-weight:570;background:var(--mint);color:var(--teal);border-radius:20px;padding:4px 9px}
+.new-chat {margin-left:auto}
+.transcript {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid #edf0ed;padding-block:12px}
+.assistant p {font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble {padding:10px 12px;border-radius:14px;margin-bottom:12px;width:fit-content;max-width:96%;background:#f4f7f6}
+.bubble.bot {border-bottom-left-radius:3px}
+.bubble.user,.bubble.bot {line-height:1.45;overflow-wrap:anywhere}
+.bubble:last-child {margin-bottom:0}
+.bubble.user {margin-left:auto;border-bottom-right-radius:3px;background:#104f47;color:white}
+.context {margin-bottom:5px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.user .context {color:#c9e6dd}
+.replay {margin-top:7px;text-align:left;white-space:normal}
+.prompts {gap:5px;flex-wrap:wrap}
+.prompts button {padding:6px 10px;font-size:12px;border-radius:18px;border:1px solid #ccded5;color:#10584b;white-space:nowrap}
+.prompts button:hover {background:var(--mint)}
+:where(.assistant) form {border:1px solid #cddad4;border-radius:12px;padding:6px}
+:where(.assistant) form:focus-within {border-color:var(--teal);box-shadow:0 0 0 2px #e2f1ed}
+.assistant input {min-width:0;flex:1;padding:3px 6px;border:none;outline:none}
+:where(.assistant) form button {color:white;background:var(--teal);width:32px;height:32px;border-radius:8px;font-size:19px}
+:where(.assistant) details {font-size:12px;color:var(--muted);min-width:0}
+:where(.assistant) summary {margin-top:5px;cursor:pointer;overflow-wrap:anywhere}
+:where(.assistant) pre {max-height:min(250px,25dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+:where(main) > footer {grid-row:4;display:flex;flex-wrap:wrap;color:var(--muted);gap:2px 12px;font-size:12px}
+:where(main) > footer a {text-decoration:none;font-weight:570}
+a:hover {text-decoration:underline}
+
+/* Compact field strip. Each item remains a keyboard and touch target. */
+@media(max-width:1039px),(max-height:530px) {
+  :where(#root) > main {grid-template-columns:minmax(0,1fr) clamp(304px,36vw,365px);grid-template-rows:auto auto minmax(0,1fr) auto auto}
+  .intro,.metrics,:where(main) > footer {grid-column:1}
+  :where(main) > footer {grid-row:5}
+  .assistant {grid-area:1/2/6/3}
+  .breakdown {grid-area:4/1/5/2}
+  .breakdown:not(.geo-card) {display:flex;align-items:center;gap:10px;padding:7px;overflow:hidden}
+  .breakdown:not(.geo-card) :is(.kicker,h2,.explain),.ranking .track,.share span {display:none}
+  .breakdown:not(.geo-card) .link {padding:7px}
+  .legend {gap:2px;margin:0;flex-wrap:wrap}
+  .legend button,.breakdown:not(.geo-card) .link {font-size:12px}
+  .legend i {margin-right:4px}
+  .share {flex:1;margin-bottom:0;min-width:0}
+  .share b {font-size:11px}
+  .share .split {height:23px;margin-top:3px}
+  .split button {font-size:10px}
+  .ranking {display:flex;gap:4px;overflow:auto;margin:0;padding:3px;scrollbar-width:thin}
+  .ranking button {display:flex;flex-direction:column;gap:0;padding:3px 8px;white-space:nowrap;font-size:12px;border:1px solid var(--line)}
+  .metrics button:after,.intro .kicker,:where(main) > footer span:last-child {display:none}
+  .metrics span {font-size:12px;min-height:32px;line-height:16px}
+  .metrics strong {font-size:21px}
+  .metrics :is(button,.stat) {padding:9px}
+  .intro {flex-wrap:wrap;gap:2px 10px;padding:0}
+  .scope {font-size:12px}
+  h1 {font-size:26px;margin:0}
+  .bar nav button {padding-inline:12px}
+  .assistant h2 {font-size:16px}
+  .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:min(45px,calc(15dvh - 73px))}
+}
+/* Give an inline map as much room as its companion chart. */
+@media(min-width:760px) and (max-width:1039px) and (min-height:531px) {
+  :where(#root) > main:has(.geo-card) {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:0 auto minmax(0,1.25fr) minmax(0,1fr) auto;padding-top:0}
+  :where(#root) > main:has(.geo-card) .intro,:where(#root) > main:has(.geo-card) .plot .kicker {display:none}
+  :where(#root) > main:has(.geo-card) :is(.metrics,footer) {grid-column:1/3}
+  :where(#root) > main:has(.geo-card) .assistant {
+    grid-area:4/1/5/3;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;gap:6px 12px;padding:10px
+  }
+  .layout:has(.geo-card) .assistant .heading {grid-column:1/3}
+  .layout:has(.geo-card) .transcript {grid-area:2/1/4/2}
+  .layout:has(.geo-card) .prompts {align-self:end}
+  .layout:has(.geo-card) .prompts button {padding:4px 8px}
+  body:has(.geo-card) .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:clamp(16px,calc(8.6dvh - 32px),46px)}
+  :where(#root) > main:has(.geo-card) .geo-card {grid-area:3/2/4/3}
+  :where(#root) > main:has(.geo-card) .metrics span {min-height:0}
+  :where(#root) > main:has(.geo-card) .caption {padding:5px 8px}
+}
+@media(max-height:743px) {
+  :root {--gap:8px;--card:12px}
+  :where(main) > footer span:last-child {display:none}
+  .metrics :is(button,.stat) {padding:8px 12px}
+  .metrics strong {font-size:22px}
+  .caption {padding:6px 9px;font-size:12px}
+  .legend {margin:5px 0}
+  .share {margin-bottom:9px}
+  .share .split {margin-top:3px;height:24px}
+  .ranking button {padding-block:3px}
+}
+@media(max-width:759px) {
+  :root {--gap:7px;--pad:10px;--card:10px}
+  .card,.metrics :is(button,.stat) {border-radius:12px}
+  :where(#root) > main {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.15fr) auto minmax(0,1fr) auto}
+  .assistant {grid-area:5/1/6/2;gap:6px}
+  .assistant h2 {font-size:16px}
+  .badge,.context {font-size:11px}
+  .badge {padding:2px 6px}
+  .new-chat,.link {font-size:12px}
+  .transcript {padding-block:6px}
+  .bubble.user {font-size:13px}
+  .bubble {padding:6px 10px;margin-bottom:6px}
+  .assistant p {font-size:13px;line-height:1.4}
+  .prompts {flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding:2px 0}
+  .prompts button {font-size:11px;padding:4px 7px}
+  :where(.assistant) form {padding:3px}
+  .assistant input {font-size:16px}
+  .bar {min-height:46px;gap:5px}
+  .brand {font-size:14px;gap:4px;white-space:nowrap}
+  .story-open {padding:7px 11px;font-size:12px}
+  .origin {margin-inline:1px}
+  .brand svg {width:23px}
+  nav {padding:3px;gap:1px}
+  nav button,.origin {font-size:12px}
+  .bar nav button {padding:6px 7px;white-space:nowrap}
+  .intro .scope {font-size:11px}
+  h1 {font-size:21px;letter-spacing:-.7px}
+  h2 {font-size:16px;margin-top:2px}
+  .plot .kicker {display:none}
+  .metrics strong {font-size:clamp(17px,4.7vw,23px);letter-spacing:-.5px}
+  .metrics :is(button,.stat) {padding:7px}
+  .metrics {gap:5px}
+  .caption {font-size:12px;padding:5px 8px}
+  .chart .vzf-tick,.chart .vzf-barval {font-size:16px}
+  .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:clamp(19px,min(9.4vw - 4px,5dvh - 8px),45px)}
+  .chart.vzf {padding-block:1px 40px}
+  :where(main) > footer {grid-row:6;font-size:11px}
+  :where(main) > footer a {display:none}
+  .breakdown:not(.geo-card) {gap:7px;padding:3px 6px}
+  .share {margin:0}
+}
+@media(max-width:599px) {
+  .bar {padding-block:4px;gap:3px 9px;flex-wrap:wrap}
+  .brand {font-size:13px;gap:4px;margin-right:auto}
+  .brand svg {height:20px}
+  .bar nav {order:3;width:100%;padding:2px}
+  .bar nav button {flex:1;padding:4px 6px}
+  .story-open {padding:5px 12px}
+  .origin {font-size:11px}
+}
+@media(max-width:499px) {
+  .share {display:none}
+  .legend {margin:0;flex:1;flex-wrap:nowrap}
+  .legend button {flex:1;height:35px}
+  .intro {display:none}
+  :where(#root) > main {grid-template-rows:0 auto minmax(0,1.15fr) auto minmax(0,1fr) auto;padding-top:0}
+}
+@media(max-width:369px) {
+  .prompts button {font-size:10px;padding:4px 6px}
+}
+@media(min-width:760px) and (max-width:866px) {
+  .legend {display:grid}
+}
+@media(max-height:743px) {
+  .intro,:where(main) > footer a {display:none}
+  :where(#root) > main {grid-template-rows:0 auto minmax(0,1fr) auto auto;padding-top:0}
+  .bar {min-height:42px}
+}
+@media(min-width:760px) and (max-width:1039px) and (min-height:531px) and (max-height:655px) {
+  :where(#root) > main:has(.geo-card) {--gap:6px;--card:8px}
+  :where(#root) > main:has(.geo-card) .stat {display:flex;align-items:center;justify-content:space-between;padding-block:5px}
+  :where(#root) > main:has(.geo-card) .stat strong {margin:0}
+}
+@media(max-height:743px) and (min-width:760px) and (max-width:1039px) {
+  .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:clamp(23px,calc(15dvh - 58px),45px)}
+}
+@media(max-height:743px) and (max-width:759px) {
+  :where(#root) > main {grid-template-rows:0 auto minmax(0,1.15fr) auto minmax(0,1fr) auto}
+  .metrics span {font-size:11px}
+  .metrics :is(button,.stat) {padding:4px}
+  .assistant h2 {font-size:14px}
+  .assistant {gap:3px}
+  .caption {font-size:11px;padding:2px 4px}
+  .ranking button {flex-direction:row;gap:5px}
+  .prompts button {padding:3px 6px}
+  .chart.vzf {padding-bottom:39px}
+  .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:min(26px,5dvh - 9px)}
+}
+@media(max-height:639px) and (max-width:759px) {
+  :root {--gap:4px;--card:7px}
+  .bar {min-height:37px}
+  .caption {font-size:10px}
+  .metrics span {font-size:10px;min-height:26px;line-height:13px}
+  .bar {gap:1px 5px;padding-block:2px}
+  .bar nav button {font-size:11px;padding:3px}
+  .story-open {font-size:11px;padding:4px 9px}
+  .assistant {gap:2px}
+  .bubble {padding:3px 7px}
+  .bubble .context {margin-bottom:0}
+  .bubble details {display:inline-block;font-size:10px}
+  .bubble .replay {font-size:10px;margin:0 0 0 5px}
+  .transcript {padding-block:2px}
+  .assistant p {font-size:12px}
+  .assistant h2 {font-size:13px}
+  :where(main) > footer {font-size:10px;line-height:1.18}
+  .chart .vzf-tick,.chart .vzf-barval {font-size:19px}
+}
+@media(max-height:530px) and (min-width:540px) {
+  :root {--gap:4px;--card:6px;--pad:7px}
+  .bar {min-height:34px;padding-block:0;flex-wrap:nowrap}
+  .brand {margin-right:0}
+  .bar nav {order:0;width:auto}
+  .bar nav button {padding:3px 5px}
+  nav {padding:2px}
+  nav button {padding:4px 8px;font-size:12px}
+  .brand {font-size:14px}
+  .brand svg {width:23px;height:22px}
+  :where(#root) > main {grid-template-columns:minmax(0,1fr) clamp(242px,38vw,360px);grid-template-rows:0 auto minmax(0,1fr) auto}
+  .assistant {grid-area:2/2/5/3;gap:5px}
+  .assistant h2 {font-size:15px}
+  .assistant p {font-size:13px}
+  .prompts {flex-wrap:nowrap;overflow:auto}
+  .prompts button {font-size:11px;padding:3px 6px}
+  .intro,:where(main) > footer,.plot .kicker,.share {display:none}
+  h2 {font-size:14px;margin-top:0}
+  .metrics :is(button,.stat) {padding:4px 6px}
+  .metrics span {line-height:12px;font-size:11px;min-height:0}
+  .metrics strong {font-size:16px;margin-top:1px}
+  .breakdown:not(.geo-card) {padding:2px}
+  .legend {margin:0 auto}
+  .ranking button {flex-direction:row;gap:5px}
+  .caption {font-size:11px;padding:2px 4px}
+  .chart.vzf {padding-block:0 37px}
+  .chart .vzf-tick,.chart .vzf-barval {font-size:18px}
+  .vzf-pointer .vzf-pointer-note:not([data-alone]) {margin-top:clamp(16px,calc(17.7dvh - 41px),45px)}
+}

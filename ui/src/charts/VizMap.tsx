@@ -44,7 +44,8 @@ import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { EMPTY_FILL, rampStep, SEQ_RAMP_STEPS } from '../primitives/scales.js';
 import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
-import type { LocatePort } from '../contract/locate.js';
+import { MAX_SCREEN_ROWS, type LocatePort, type MarkScreen } from '../contract/locate.js';
+import { useMarkScreen, markOutline } from './markScreen.js';
 
 /** A lon/lat ring: `[ [lon, lat], … ]`. */
 export type GeoRing = readonly (readonly [number, number])[];
@@ -106,6 +107,8 @@ export interface VizMapProps {
    * that region. A map draws no axis, so a value has no place here.
    */
   readonly locate?: LocatePort;
+  /** Read nonnegative values supplied for drawn regions from this mount. */
+  readonly screen?: MarkScreen;
 }
 
 const PAD = { l: 12, r: 12, t: 12, b: 40 };
@@ -224,6 +227,8 @@ export function VizMap(props: VizMapProps): JSX.Element {
   // region itself (`onTop`): on a crescent, an archipelago or a region with a lake at its middle the press would
   // land on the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const screenMark = useMarkScreen(props.screen, svgRef, ['map', viewId, regionField, valueLabel], data.length,
+    shapes.features.length > MAX_SCREEN_ROWS ? 'context_too_large' : values.size !== measured.length ? 'ambiguous' : undefined);
   const regionBox = (name: string): MarkAnswer => {
     const named = regions.flatMap(region => (region.name === name ? [drawnRings(region.feature, project)] : []));
     if (named.length === 0) return { missing: 'no-mark' };
@@ -268,6 +273,9 @@ export function VizMap(props: VizMapProps): JSX.Element {
         return (
           <path
             key={name}
+            ref={value !== undefined && value >= 0 ? screenMark?.({
+              address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
+            }) : undefined}
             className={`vzf-region${hasData ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
             d={featurePath(f, project)}
             fillRule="evenodd"

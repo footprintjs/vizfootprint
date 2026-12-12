@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
+import { archivesFor } from './archives.mjs';
+
+const optional = ['vizfootprint/mosaic', 'vizfootprint/mcp', 'vizfootprint-studio/story'];
+const json = path => JSON.parse(readFileSync(path, 'utf8'));
+
+function dependencies(lock, packs, full) {
+  const version = key => lock['node_modules/' + key].version;
+  const deps = Object.fromEntries(packs.map(({ name, filename }) => [name, 'file:./' + filename]));
+  const locked = ['@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom'];
+  if (full) {
+    locked.push('@modelcontextprotocol/sdk', '@uwdata/mosaic-core', '@uwdata/mosaic-sql', 'contextfootprint');
+    deps.agentfootprint = '20.23.0';
+    deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
+  }
+  for (const key of locked) deps[key] = version(key);
+  return { ...deps, footprintjs: '14.6.0', foottrace: '2.3.2' };
+}
+
+function inspect({ name, dir, bytes, version }, { root, scratch, report, full }, entries) {
+  const installed = join(scratch, 'node_modules', name);
+  const active = json(join(installed, 'package.json'));
+  assert.equal(active.name, name);
+  assert.equal(active.version, version);
+  assert.deepEqual(active.exports, json(join(root, dir, 'package.json')).exports, name + ' stale exports');
+  const files = new Set(readdirSync(installed, { recursive: true })
+    .filter(path => statSync(join(installed, path)).isFile()).map(path => path.split(sep).join('/')));
+  for (const path of ['LICENSE', 'README.md']) {
+    assert(readFileSync(join(installed, path)).equals(readFileSync(join(root, dir, path))), name + ' stale ' + path);
+  }
+  const tests = [...files].filter(path => /(?:^|[./])(?:__tests__|tests?|fixtures?|coverage\.helpers)[./]|\.spec\./.test(path));
+  report.packs.push({
+    name, version, private: active.private === true, sha256: createHash('sha256').update(bytes).digest('hex'),
+    fileCount: files.size, skillFiles: [...files].filter(path => path.startsWith('skills/')).length,
+    bytes: bytes.length, testFiles: tests.length, residuals: tests.slice(0, 4), exports: Object.keys(active.exports).length,
+  });
+  for (const [subpath, definition] of Object.entries(active.exports)) {
+    const spec = name + (subpath === '.' ? '' : subpath.slice(1));
+    const targets = typeof definition === 'string' ? [definition] : Object.values(definition);
+    for (const target of targets) assert(files.has(target.slice(2)), spec + ' → ' + target);
+    if (/\.(?:css|json)$|\/umd$/.test(spec)) entries.assets.push(spec);
+    else if (!full && optional.includes(spec)) entries.excluded.push(spec);
+    else entries.modules.push(spec);
+  }
+}
+
+export function install(context) {
+  const { scratch, full, online, run, write, report } = context;
+  const { packs, lock } = archivesFor(context);
+  const deps = dependencies(lock, packs, full);
+  write('package.json', { name: 'viz-consumer-check', version: '1.0.0', private: true, type: 'module', dependencies: deps });
+  const options = ['--ignore-scripts', '--strict-peer-deps', '--no-audit', '--no-fund', '--fetch-retries=1',
+    '--registry=https://registry.npmjs.org', online ? '--prefer-offline' : '--offline'];
+  run('npm', ['install', '--package-lock-only', ...options]);
+  run('npm', ['ci', ...options]);
+  const installed = json(join(scratch, 'package-lock.json')).packages;
+  const entries = { assets: [], modules: [], excluded: [] };
+  for (const pack of packs) {
+    assert.equal(installed['node_modules/' + pack.name].integrity, pack.integrity);
+    inspect(pack, context, entries);
+  }
+  report.host = Object.fromEntries(Object.keys(deps).filter(key => !key.startsWith('vizfootprint'))
+    .map(key => [key, installed['node_modules/' + key].version]));
+  report.imports = entries.modules.length;
+  report.resolutions = entries.assets.length;
+  report.excluded = entries.excluded;
+  return entries;
+}

@@ -471,14 +471,15 @@ describe('ports that break their laws', () => {
     expect(ports(scheduler)).toEqual(['the frame source "lossy" reported "again" for a slice that was cancelled or had already run.']);
   });
 
-  it('takes the source deadline as no deadline when it is not a time, and says so', () => {
+  it.each([Number.NaN, '3', null])('uses only the budget for an invalid source deadline (%s)', (given) => {
     const frames = manual();
     const scheduler = createScheduler({ frames, budget: fixed(5) });
     const seen: number[] = [];
     scheduler.startJob(owner().signal, (deadline) => { seen.push(deadline); return 1; }, { priority: 'draw' });
-    frames.runSlice(Number.NaN);
+    // A JavaScript frame source can break the typed contract. A numeric string must never shorten a slice.
+    frames.runSlice(given as number);
     expect(seen).toEqual([5]);
-    expect(ports(scheduler)).toEqual(['the frame source "manual" gave the deadline NaN, not a time; the budget alone set this slice\'s.']);
+    expect(ports(scheduler)).toEqual([`the frame source "manual" gave the deadline ${String(given)}, not a time; the budget alone set this slice's.`]);
   });
 
   it.each([

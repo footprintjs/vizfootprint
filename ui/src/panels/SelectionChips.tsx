@@ -6,12 +6,16 @@
  * of it away — as a commit, like any act. Words come from `formatCommitValue`
  * (the same spelling the commit log uses), never a second vocabulary.
  */
+import { SelectionStrip } from './SelectionStrip.js';
+import { compactInterval } from './compactInterval.js';
 import type { ClearedSelectionView, LinkGraphView, NarrowedAtView, SelectionView, TravelledAtView } from '../adapter/types.js';
 import { formatCommitValue, isSelfDescribing } from './format.js';
 // the ONE spelling of a relation (`edges.source → nodes.disease`) — the def door's own, so a chip and a refusal name an edge the same way
 import { relationEdgeId } from 'vizfootprint/def';
 
 export interface SelectionChipsProps {
+  /** Give a dashboard a stable single-row strip. Omit for the usual wrapping list. */
+  readonly strip?: { readonly onSaveAll?: () => void };
   readonly selections: readonly SelectionView[];
   /** Layer 4 `onClear`: views whose selection was cleared and what it was — shown as a KEPT chip wherever an edge's policy keeps it in force. */
   readonly cleared?: readonly ClearedSelectionView[];
@@ -137,13 +141,14 @@ function travelledNotes(s: SelectionView): JSX.Element[] | null {
   ));
 }
 
-export function SelectionChips({ selections, cleared = [], links, labels = {}, onClear, onClearAll, onSetPolarity, onSave, readOnly = false, className }: SelectionChipsProps): JSX.Element {
+export function SelectionChips({ selections, strip, cleared = [], links, labels = {}, onClear, onClearAll, onSetPolarity, onSave, readOnly = false, className }: SelectionChipsProps): JSX.Element {
   // a cleared clause is not a chip, and cleared has ONE spelling for every kind: `null` (src/session/README.md, beside law 6)
   const live = selections.filter((s) => s.value !== null);
   // … unless an edge KEEPS it in force after the clear — then a person must see why a target is still filtered
   const kept = keptClauses(cleared, links, live);
-  return (
-    <div className={`vzf vzf-selchips${className ? ' ' + className : ''}`} role="group" aria-label={kept.length > 0 ? 'selections, live and kept' : 'live selections'} data-vzf="selection-chips">
+  const count = kept.length + live.length;
+  const chips = (
+    <>
       {kept.map(({ clause: c, kept: edges }) => (
         <span
           key={`kept:${c.viewId}`}
@@ -167,10 +172,18 @@ export function SelectionChips({ selections, cleared = [], links, labels = {}, o
       ) : live.length === 0 ? null : (
         live.map((s) => {
           const excluded = isExcluded(s);
+          const compact = strip && s.kind === 'interval' ? compactInterval(s.value) : undefined;
           return (
             <span key={s.viewId} className={`vzf-selchip${excluded ? ' vzf-selchip-exclude' : ''}`} data-view={s.viewId} data-kind={s.kind}>
               <span className="vzf-selchip-view">{labels[s.viewId] ?? s.viewId}</span>
-              <span className="vzf-selchip-words">{chipWords(s)}</span>
+              <span className="vzf-selchip-words">
+                {compact === undefined ? chipWords(s) : (
+                  <>
+                    <span className="vzf-interval-short">{s.field} {compact}</span>
+                    <span className="vzf-interval-full">{chipWords(s)}</span>
+                  </>
+                )}
+              </span>
               {narrowedNotes(s)}
               {travelledNotes(s)}
               {onSetPolarity !== undefined && flippable(s) && (
@@ -199,10 +212,26 @@ export function SelectionChips({ selections, cleared = [], links, labels = {}, o
           );
         })
       )}
-      {live.length > 1 && onClearAll !== undefined && (
-        <button type="button" className="vzf-selchips-clearall" data-vzf="selection-clear-all" disabled={readOnly} onClick={onClearAll} aria-label="clear all selections">
-          clear all
-        </button>
+    </>
+  );
+  const clear = live.length > 1 && onClearAll !== undefined ? (
+    <button type="button" className={strip ? 'vzf-control vzf-control-quiet' : 'vzf-selchips-clearall'}
+      data-vzf="selection-clear-all" disabled={readOnly} onClick={onClearAll}
+      aria-label={strip ? undefined : 'clear all selections'}>
+      {strip ? 'Clear all' : 'clear all'}
+    </button>
+  ) : null;
+  const save = strip?.onSaveAll && (
+    <button type="button" className="vzf-control" data-vzf="save-picture"
+      disabled={readOnly || live.length === 0} title="Keep every live selection as one named picture" onClick={strip.onSaveAll}>
+      Save as…
+    </button>
+  );
+  const group = strip ? 'vzf-selection-bar' : 'vzf-selchips';
+  return (
+    <div className={`vzf ${group}${className ? ' ' + className : ''}`} role="group" aria-label={kept.length > 0 ? 'selections, live and kept' : 'live selections'} data-vzf="selection-chips">
+      {!strip ? <>{chips}{clear}</> : (
+        <SelectionStrip count={count} actions={<>{save}{clear}</>}>{chips}</SelectionStrip>
       )}
     </div>
   );

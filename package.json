@@ -1,7 +1,11 @@
 {
   "name": "vizfootprint",
-  "version": "6.2.0",
+  "version": "6.3.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/vizfootprint.git"
+  },
   "description": "Experimental Beta: Causal/agent provenance layer for coordinated interactive visualization — cause-tagged clauses on a selection port (built-in, or Mosaic behind an optional adapter), append-only branching provenance, declared analyses with online FDR. Part of the footprintjs family.",
   "type": "module",
   "license": "MIT",
@@ -15,6 +19,10 @@
     ".": {
       "types": "./dist/agent/index.d.ts",
       "default": "./dist/agent/index.js"
+    },
+    "./dashboard-charts": {
+      "types": "./dist/dashboardCharts/index.d.ts",
+      "default": "./dist/dashboardCharts/index.js"
     },
     "./browser": {
       "types": "./dist/browser/index.d.ts",
@@ -89,6 +97,13 @@
   "files": [
     "dist",
     "src",
+    "!**/*.test.*",
+    "!**/*.fixture.*",
+    "!**/fixture.*",
+    "!**/*.coverage.helpers.*",
+    "AGENTS.md",
+    "skills/vizfootprint",
+    "examples/README.md",
     "examples/profile-data.mjs",
     "examples/selection-history.mjs",
     "examples/group-profile-data.mjs",
@@ -109,10 +124,14 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
+    "postprepare": "npm run build:ui && npm run build:vega-lite",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p test/loop-table/tsconfig.json",
     "check:profile-package": "node --test scripts/routing-package/*.node-test.mjs && node scripts/check-profile-package.mjs",
+    "docs:generate": "node scripts/guides/generate.mjs && VIZ_WRITE_GUIDES=1 vitest run test/skill/comparison.test.mjs",
+    "docs:check": "node scripts/guides/generate.mjs --check && vitest run test/skill test/guides",
+    "check:consumer": "node scripts/release/consumer/smoke.mjs",
     "pack:release": "node scripts/release/pack.mjs",
     "check:release-install": "node scripts/release/installProof.mjs",
     "typecheck:demo": "tsc -p demo/tsconfig.json --noEmit",
@@ -124,6 +143,7 @@
     "demo:agent": "node demo-agent/server.mjs",
     "demo:agent:data": "node demo-agent/gen-data.mjs",
     "build:ui": "npm run build -w vizfootprint-ui",
+    "build:vega-lite": "npm run build -w vizfootprint-vega-lite",
     "test:ui": "npm run test -w vizfootprint-ui",
     "test:studio": "npm run test:coverage -w vizfootprint-studio",
     "typecheck:ui": "npm run typecheck -w vizfootprint-ui",

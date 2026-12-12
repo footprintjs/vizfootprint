@@ -1,6 +1,6 @@
 # time — the time-travel bar
 
-`<TimeTravelBar>` is the cockpit's strip over the commit log. The left side is always there: step back, step forward, "Step n of N", the rail, and the bookmark button. The right side holds only what applies now. It renders a `TimeTravelModel` and nothing else.
+`<TimeTravelBar>` is the cockpit's strip over the commit log. It renders a `TimeTravelModel`. The step buttons and the rail keep their positions as the count grows, you move through the past and you return to now.
 
 ## Three layers, one door
 
@@ -10,6 +10,7 @@
 | words | `railWords.ts` | Every sentence the bar says, from the model: the slider's value text, a tick's and a flag's hover text, "n steps behind now", why Present is off. |
 | rules | `rail.ts`, `railKeys.ts` | `railPlace` and `railIndexAt` (a step's place on the rail and back), `railKeyTarget` (where a key goes). Pure functions, no React. |
 | door | `useTimeTravel.ts` · `TimeTravel`, `useTimeTravel`, `timeTravelOf` | `TimeTravel` is the interface: a model, `viewingPast` and five actions, each handing back what the session said. `useTimeTravel(view)` is the adapter that fills it from a session view. |
+| layout | [timeBarLayout](timeBarLayout.ts) | Places the controls using the measured space, menu and path. The number of steps never determines the width. |
 | component | `TimeRail.tsx`, `TimeTravelBar.tsx` | Draw the model. They import no rule of the log and derive nothing from it. |
 
 Behind the head, the "n steps behind now" chip names each table whose count
@@ -82,7 +83,7 @@ The greys and the accent are the `--vzf-rail-*` dials on `.vzf-rail`, each read 
 
 ## The right side
 
-Only what applies is drawn. While viewing the past: "n steps behind now" and **Return to now**. When the host passes `onPresent`: **Present**, which is off, with the reason said, while this path has no bookmark. While `presenting`: **Stop presenting**, and the bookmark button is off. A host's path pill (`pathPill`) goes first.
+**Now** marks the current step. Behind it, the same space holds **Return to now** and the distance in steps. When space is tight, the button reads **Now** and keeps its full name and distance for assistive technology and on hover. A missing step shows a dash. A host can also provide the path control (`pathPill`) and **Present** (`onPresent`). Present explains why it is unavailable when this path has no bookmark. While `presenting`, **Stop presenting** replaces it and the bookmark button is off.
 
 ## Present
 
@@ -92,7 +93,7 @@ Bookmarks are ordered along the presented lineage (root → tip, see `presentBoo
 
 **Which commit a bookmark names is answered in exactly one place**, and `presentBookmark.ts` is it: `bookmarkTarget(record)` for a record you already hold, `bookmarkRefTarget(bookmarks, ref)` for the id a note's `@[bookmark]` link carries (a label is accepted second, for words written before bookmarks had ids). They are one rule called two ways. A consumer that finds the record itself and reads `.commitId` off it has written a second, different resolver: for a legacy `bookmark:` commit `commitId` is the ACT of naming and `at` is the moment NAMED. The rail's flags and the slideshow use the one rule.
 
-When the bar has less than 720 CSS pixels and the cockpit supplies a Dashboard menu, Present, the path control and the path description move into that menu. Return to now and Stop presenting stay on the bar. In narrower spaces the step count shortens and then the slider supplies it in words. A standalone bar keeps its controls inline and wraps.
+The bar uses its own available width. Below 720 CSS pixels, Present, the path control and the path description move into the cockpit's Dashboard menu when available. Below 260 pixels the bookmark action joins them. Return to now and Stop presenting stay on the bar. The step count shortens below 410 pixels and moves under **Now** below 350 pixels. The slider still supplies it in words. A standalone bar without a menu keeps its controls and wraps them below the rail.
 
 ## One control style
 

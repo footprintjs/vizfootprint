@@ -1,3 +1,4 @@
+// @example Discover supported analyses and report their limits.
 // Synthetic public-API example: progressive discovery, shared tool/UI meanings, and bounded findings.
 import assert from 'node:assert/strict';
 import { listProfileOperations, describeProfileOperation, profileGroups, createArrayProfileProvider, summarizeProfileResult,

@@ -2,7 +2,11 @@
 
 vizfootprint is a JavaScript library for dashboards of linked charts that a person and an AI agent use together. It keeps a record of who did what and why. You bring the agent; the library gives it tools.
 
-**Status: Beta.** The API can still change. It is not on npm yet: you build the package file from a clone of this repository ([Status and install](#status-and-install)).
+**Status: Beta.** The API can still change. Install the matching archives from [GitHub Releases](https://github.com/footprintjs/vizfootprint/releases) with npm or [build a tagged checkout](#status-and-install).
+
+**Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
+
+For contributors, `npm run docs:generate` refreshes the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
 ## The idea, as one loop
 
@@ -52,7 +56,7 @@ flowchart LR
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
 | Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
-| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | In a story, a phrase in the text is not a link to a chart. |
+| Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | A missing or unverifiable citation cannot light a chart mark. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
 
@@ -60,7 +64,7 @@ flowchart LR
 
 Each section below gives the reason for one capability, a small example and a link to the folder that holds the details.
 
-The examples are one script. Copy them in order into one `.mjs` file and run it with Node. A comment that starts `// →` shows the value of the expression before it. The test file [`readme.test.mjs`](readme.test.mjs) runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
+The examples are one script. Copy them in order into one `.mjs` file and run it with Node. A comment that starts `// →` shows the value of the expression before it. In a checkout, `npm run docs:check` runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
 
 ### A dashboard is data
 
@@ -356,7 +360,7 @@ Everything below this line is reference for people who already use the library.
 Routing requires a port: Viz names the candidates and validates their evidence;
 the consumer supplies the scorer, policy and decision. Chart-only consumers do
 not need an agent package. A host that uses AgentFootprint can keep its rule in
-one place with this adapter (application/test code, not a library entry):
+one place. This excerpt is for a repository checkout only. The surrounding caller supplies `phrase`, `nodes` and `incumbent`. The relative import is internal.
 
 ```ts
 import { DEFAULT_ROUTING_POLICY, decideTier2, keywordScorer } from 'agentfootprint/skill-graph';
@@ -391,11 +395,11 @@ scorer completed merely because it was cancelled.
 
 ## Importing it
 
-The library is `private`, but it is importable by name.
-`npm run build` emits `dist/`, and eighteen doors are declared in `package.json`'s
-`exports` map — `vizfootprint` (the L5 entry) plus `/agent`, `/def`, `/session`,
-`/analysis`, `/source`, `/source/file`, `/data`, `/cause`, `/meaning`, `/selection`, `/mosaic`,
-`/prose`, `/log`, `/branches`, `/renderer`, `/mcp` and `/browser`.
+The library is `private` and importable by name. `npm run build` emits `dist/`.
+The [package index](src/library.md) maps the public imports to their source and guides.
+Start with [chart proposals and history](skills/vizfootprint/references/grid.md)
+for `vizfootprint/dashboard-charts`, or the [replay example](skills/vizfootprint/examples/history.mjs)
+for saved notes and chart changes.
 
 ```ts
 import { buildDashboard, vizAsTools } from 'vizfootprint';
@@ -417,9 +421,9 @@ Node.js 22 or newer is required. The host supplies the required `footprintjs ^14
 peer; development uses engine 14.0.0. Viz executes the host's analysis charts, so
 one physical engine must own both ends of that boundary. `foottrace ^2.1.0` is a
 runtime dependency: Viz owns its recorded-value readers, without copied readers
-or re-exported Foottrace names. Agent integration uses published AgentFootprint 15.
+or re-exported Foottrace names. The development lock pins the test agent. Chart rendering does not require AgentFootprint. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
 
-### Migration: next major — stable engine 14 and Foottrace 2.1
+### Engine and recording compatibility
 
 Engine 11/12/13 and the engine 14 release candidate are no longer accepted. Update
 the host's engine and reader together, regenerate its genuine lock, and keep one

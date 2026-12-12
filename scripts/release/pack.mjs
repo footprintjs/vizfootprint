@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKSUM_FILES, checksumText } from './checksums.mjs';
 import { PACKAGES, lockstepProblems, readRelease, releaseVersion } from './lockstep.mjs';
+import { verifyPackedFiles, writeSnapshot } from './snapshot.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const RELEASE_DIR = join(ROOT, 'release');
@@ -40,24 +41,33 @@ function main(argv) {
 
   if (!argv.includes('--no-build')) {
     npm(['run', 'build']);
-    npm(['run', 'build:ui']);
+    npm(['run', 'postprepare']);
     npm(['run', 'build', '-w', 'vizfootprint-studio']);
   }
 
   rmSync(RELEASE_DIR, { recursive: true, force: true });
   mkdirSync(RELEASE_DIR);
-  const archives = PACKAGES.map(({ dir, name }) => {
+  const archives = PACKAGES.map(({ dir, name }, index) => {
     const where = dir === '.' ? ['--workspaces=false'] : ['-w', name];
-    const [report] = JSON.parse(npm(['pack', ...where, '--json', '--ignore-scripts', '--pack-destination', RELEASE_DIR], true));
+    const reports = JSON.parse(npm(['pack', ...where, '--json', '--ignore-scripts', '--pack-destination', RELEASE_DIR], true));
+    if (reports.length !== 1) throw new Error(`Expected exactly one archive for ${name}`);
+    const [report] = reports;
     const expected = `${name}-${version}.tgz`;
     if (report.filename !== expected) throw new Error(`npm packed ${report.filename} for ${name}; expected ${expected}`);
-    if (!report.files.some((f) => f.path === 'LICENSE')) throw new Error(`${expected} holds no LICENSE`);
+    verifyPackedFiles(release.packages[index].manifest, report);
     const bytes = readFileSync(join(RELEASE_DIR, report.filename));
     if (bytes.length !== report.size) throw new Error(`${expected} is ${bytes.length} bytes; npm reported ${report.size}`);
-    return { filename: report.filename, bytes };
+    return { filename: report.filename, bytes, report };
   });
   for (const [algorithm, file] of Object.entries(CHECKSUM_FILES)) {
     writeFileSync(join(RELEASE_DIR, file), checksumText(archives, algorithm));
+  }
+  if (argv.includes('--snapshot')) {
+    const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+    writeSnapshot(join(process.env.RUNNER_TEMP, 'viz-pack'), RELEASE_DIR, archives, {
+      head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'),
+      run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, node: process.version,
+    });
   }
   console.log(`packed ${version} into release/:\n${archives.map((a) => `  ${a.filename} (${a.bytes.length} bytes)`).join('\n')}\n  ${Object.values(CHECKSUM_FILES).join('\n  ')}`);
 }

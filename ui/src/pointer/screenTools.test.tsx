@@ -74,11 +74,28 @@ describe('an opt-in guided point', () => {
     await advance();
     expect(await result).toEqual({ ok: true, mark: args.mark, display: 'shown', action: 'point_only' });
     expect(ring()).toBeTruthy();
+    expect(stage()!.querySelector('.vzf-pointer-arrow:not([hidden])')).toBeNull();
     expect(stage()!.dataset.presses).toBeUndefined();
     expect(emit).not.toHaveBeenCalled();
     expect(scroll).not.toHaveBeenCalled();
     rerender(<VizBar {...props} />);
     expect(stage()).toBeNull();
+  });
+
+  it.each([false, true])('can keep the cursor on the verified ring until retirement (reduce %s)', async reduced => {
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+    const { port, emit } = mount(createVizScreenTools({ charts: [chart], revision: open, glide: true, showCursor: true }));
+    const pending = port.call('point_at_mark', await ask(port));
+    await advance();
+    expect(await pending).toMatchObject({ ok: true, display: 'shown' });
+    const arrow = () => stage()?.querySelector('.vzf-pointer-arrow:not([hidden])');
+    expect(arrow()).toBeTruthy();
+    expect(stage()!.dataset.pointer).toBe('highlighted');
+    expect(stage()!.dataset.at).toBeTruthy();
+    expect(emit).not.toHaveBeenCalled();
+    await advance(1500);
+    expect(arrow()).toBeNull();
+    expect(ring()).toBeNull();
   });
 
   it('keeps the immediate ring for reduced motion and removes it when the host ends the request', async () => {

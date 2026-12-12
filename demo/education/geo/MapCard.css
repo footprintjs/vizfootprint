@@ -1,0 +1,80 @@
+.card.breakdown.geo-card {
+  display:grid;grid-template-rows:auto minmax(110px,1fr) auto;
+  padding:var(--card);gap:8px;align-items:stretch;overflow:auto;
+}
+.geo-card .geo-head,.geo-card .geo-meta {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+.geo-card .geo-head h2 {display:block;margin:0;font-size:16px}
+.geo-card .geo-head button {
+  color:var(--teal);background:var(--mint);border-radius:8px;
+  padding:7px 10px;font-size:13px;font-weight:600;white-space:nowrap;
+}
+.geo-card .geo-plot {
+  min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr);
+  border-radius:12px;background:#f7faf9;--vzf-ink-faint:#375751;--vzf-brand:#a5460f;
+}
+.geo-plot .vzf-map {width:100%;height:100%;display:block}
+.geo-plot .vzf-region:hover {stroke:#183c37;stroke-width:1.5}
+.geo-card .geo-meta {flex-wrap:wrap;color:var(--muted);font-size:12px;gap:2px 8px}
+.geo-card .geo-meta a {text-decoration:none}
+.geo-card .geo-meta a:hover {text-decoration:underline}
+.geo-dialog {
+  color:inherit;box-sizing:border-box;width:min(1024px,96vw);height:min(760px,94dvh);
+  max-height:98dvh;max-width:98vw;padding:clamp(12px,2vw,24px);
+  border:1px solid var(--line);border-radius:18px;margin:auto;
+}
+.geo-dialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap)}
+.geo-dialog::backdrop {background:rgba(13,41,40,.5)}
+.geo-dialog strong {font-size:clamp(16px,2vw,22px);letter-spacing:-.4px}
+.geo-body {
+  display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);gap:var(--gap);min-height:0;overflow:auto;
+}
+.geo-detail {display:grid;grid-template-rows:minmax(120px,1fr) auto;gap:6px}
+.geo-detail p,.geo-directory p {color:var(--muted);font-size:13px}
+.geo-directory {
+  display:grid;grid-template-rows:auto auto auto minmax(70px,1fr);
+  gap:9px;min-height:0;min-width:0;
+}
+.geo-directory select,.geo-directory input {
+  appearance:auto;font:inherit;font-size:16px;color:inherit;min-width:0;width:100%;
+  padding:8px 10px;background:white;border:1px solid #acc7c1;border-radius:8px;
+}
+.geo-directory ul {list-style:none;margin:0;padding:0 5px 0 0;overflow:auto;overscroll-behavior:contain}
+.geo-directory li {border-top:1px solid var(--line);padding:9px 1px;overflow-wrap:anywhere;font-size:14px}
+.geo-directory small {display:block;margin-top:2px;color:var(--muted)}
+@media(max-width:759px),(max-height:530px) {
+  .card.breakdown.geo-card {grid-template-rows:auto;gap:0;padding:4px 8px}
+  .geo-card .geo-head span {font-size:12px}
+}
+@media(max-width:649px) and (min-height:531px) {
+  .geo-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(145px,1fr) minmax(195px,1.1fr)}
+}
+@media(max-height:530px) {
+  .geo-dialog {height:98dvh;padding:7px 12px}
+  .geo-directory {gap:4px}
+  .geo-directory input,.geo-directory select {padding:4px 6px}
+}
+.geo-overview {display:contents}
+.geo-hint {display:none}
+.geo-hint:not(:empty) {
+  display:inline-block;background:#fae8d3;color:#743407;
+  font-weight:700;padding:3px 7px;border-radius:6px;
+}
+.geo-overview:has(.geo-hint:not(:empty)) .geo-base {display:none}
+.geo-card .geo-plot [data-education-cue],.plot .vzf-barrect[data-education-cue] {
+  stroke:#763b04;stroke-width:2;fill:#f5b356;opacity:1;stroke-linejoin:round;
+}
+.geo-card .geo-plot [data-education-cue=guide],.plot .vzf-barrect[data-education-cue=guide] {
+  stroke:#552798;fill:#c8acf9;
+}
+.vzf-pointer .vzf-pointer-arrow svg {fill:#6027a7;stroke:white;filter:drop-shadow(0 1px 2px #26024077)}
+.vzf-pointer .vzf-pointer-highlight {border-color:#6027a7}
+.vzf-pointer .vzf-pointer-note,.vzf-pointer .vzf-pointer-label {background:#4b2380;color:white;font-size:14px;font-weight:600}
+.vzf-pointer .vzf-pointer-arrow,.vzf-pointer .vzf-pointer-arrow svg {width:25px;height:30px}
+
+.geo-directory summary {cursor:pointer;line-height:1.35}
+.geo-directory details[open] {background:#f4faf9;padding:8px;border-radius:8px}
+.geo-directory details p {margin:6px 0 0;line-height:1.4}
+.geo-directory [lang=ar] {font-size:16px;color:inherit}

@@ -9,6 +9,7 @@
  *   dist/story.js      a story over a live session in StoryDeck's scroll lens —
  *                      the one place StoryDeck and vizfootprint meet
  *   dist/report.js     optional inline reader, loadable without StoryDeck
+ *   dist/dashboardCharts.js     optional agent-suggested dashboard panels
  *   types/**.d.ts      declarations, flat and OURS ONLY (tsc -p tsconfig.build.json)
  * Run:  npm run build
  *
@@ -41,7 +42,7 @@ const OPTIONAL = ['storydeck'];
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-for (const door of ['desk', 'make', 'cards', 'story', 'report']) {
+for (const door of ['desk', 'make', 'cards', 'story', 'report', 'dashboardCharts']) {
   await esbuild.build({
     ...base,
     entryPoints: [`src/${door}/index.ts`],
