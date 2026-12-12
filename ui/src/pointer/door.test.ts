@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI = path.dirname(path.dirname(HERE));
 
-const NAMES = ['LANDS_ON', 'LINGER_MS', 'NO_PLACEMENT_REASONS', 'SAME_PLACE', 'SPEEDS', 'TIMES', 'animate', 'createPointer', 'createVizScreenContext', 'createVizScreenTools', 'cssString', 'domStage', 'easeCubicInOut', 'onScreen', 'placementOf', 'vizScreenInstructions', 'whereOnPage'];
+const NAMES = ['LANDS_ON', 'LINGER_MS', 'NO_PLACEMENT_REASONS', 'SAME_PLACE', 'SPEEDS', 'TIMES', 'animate', 'createPointer', 'createVizChartActions', 'createVizScreenContext', 'createVizScreenTools', 'cssString', 'domStage', 'easeCubicInOut', 'onScreen', 'placementOf', 'vizScreenInstructions', 'whereOnPage'];
 
 describe('the door', () => {
   it('loads through a dynamic import, with exactly its public names', async () => {

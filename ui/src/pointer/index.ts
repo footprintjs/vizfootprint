@@ -45,3 +45,4 @@ export { vizScreenInstructions, type VizScreenInstructionOptions } from './scree
 export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';
 export { createVizScreenContext } from './screenContext.js';
 export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';
+export { createVizChartActions, type VizChartActions, type VizChartAction, type VizChartActionsOptions } from './chartActions.js';

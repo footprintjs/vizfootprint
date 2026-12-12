@@ -1,5 +1,49 @@
 import type { ChartChannel, ChartDescription, ChartDescriptionInput, ChartSelection, DashboardContextOptions } from './types.js';
 
+// Never read a getter, inherit a value, or use the host array's species or methods.
+function data(object: object, key: PropertyKey): unknown {
+  return Object.getOwnPropertyDescriptor(object, key)?.value;
+}
+
+function axisValue(item: unknown): item is string | number {
+  return typeof item === 'string' ? item.length <= 160 : typeof item === 'number' && Number.isFinite(item);
+}
+
+function cell(item: unknown, depth = 0): unknown {
+  if (item === null || typeof item === 'boolean' || axisValue(item)) return item;
+  if (typeof item !== 'object') return undefined;
+  if (Array.isArray(item)) {
+    const n = data(item, 'length') as number;
+    if (depth >= 2 || n > 12) return undefined;
+    const copy = [];
+    for (let i = 0; i < n; i++) {
+      const entry = cell(data(item, i), depth + 1);
+      if (entry === undefined) return undefined;
+      copy.push(entry);
+    }
+    return copy;
+  }
+  const exclusive = data(item, 'exclusive');
+  return axisValue(exclusive) ? { exclusive } : undefined;
+}
+
+function match(input: object) {
+  const values = cell(data(input, 'values'));
+  const exclude = 'exclude' in input ? data(input, 'exclude') : false;
+  if (Array.isArray(values) && typeof exclude === 'boolean') return { values, exclude };
+}
+
+function selectionValue(raw: unknown, kind: string) {
+  if (raw && typeof raw === 'object') {
+    if (kind === 'match') return match(raw);
+    if (kind === 'neighbourhood') {
+      const ids = cell(data(raw, 'ids'));
+      return Array.isArray(ids) ? { ids } : undefined;
+    }
+  }
+  return cell(raw);
+}
+
 /** Bound each chart independently. Do not walk source rows, execute a predicate or serialize user objects. */
 export function describe(input: ChartDescriptionInput, options: DashboardContextOptions): ChartDescription {
   let partial = input.partial === true;
@@ -14,17 +58,13 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     return value.slice(0, 159) + '…';
   }
   const words = (v: string | undefined) => v === undefined ? undefined : text(v);
-  // Values can be point, range, cell, match or walk. Keep only plain scalar
-  // cells and their bounded lists. Never invoke a cell's stringifier.
-  function value(v: unknown, depth = 0): unknown {
-    if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return v;
-    if (typeof v === 'string' && v.length <= 160) return v;
-    if (depth < 2 && Array.isArray(v) && v.length <= 12) {
-      const entries = v.map(item => value(item, depth + 1));
-      return entries.includes(undefined) ? undefined : entries;
+  function capture<T>(read: () => T | undefined): T | undefined {
+    try {
+      const result = read();
+      if (result !== undefined) return result;
+    } catch {
+      // A revoked object cannot supply a value. Other chart facts still stand.
     }
-    if (v && typeof v === 'object' && 'exclusive' in v && (typeof v.exclusive === 'string' && v.exclusive.length <= 160 ||
-        typeof v.exclusive === 'number' && Number.isFinite(v.exclusive))) return { exclusive: v.exclusive };
     partial = true;
     return undefined;
   }
@@ -37,11 +77,18 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     const declared = channel.field && supplied?.field && supplied.field !== channel.field ? undefined : supplied;
     const field = channel.field ?? declared?.field;
     const column = input.fieldLabels?.find(c => c.field === field) ?? input.columns?.find(c => c.field === field);
-    let domain = include && channel.domain ? limited(channel.domain) : undefined;
-    if (domain?.some(n => typeof n === 'string' ? n.length > 160 : !Number.isFinite(n))) {
-      domain = undefined;
-      partial = true;
-    }
+    const domain = include && channel.domain ? capture(() => {
+      const source = channel.domain!;
+      const n = source.length;
+      if (n > 12) partial = true;
+      const copy = [];
+      for (let i = 0; i < Math.min(n, 12); i++) {
+        const entry = data(source, i);
+        if (!axisValue(entry)) return undefined;
+        copy.push(entry);
+      }
+      return copy;
+    }) : undefined;
     channels.push([text(key), {
       field: words(field), label: words(declared?.label ?? channel.label), unit: words(channel.unit ?? declared?.unit ?? column?.unit),
       scale: words(channel.scale), domain,
@@ -51,15 +98,7 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
   if (input.selection) for (const [source, clause] of input.selection.clauses) {
     if (selections.length === 8) { partial = true; break; }
     const effect = clause.narrowed ? 'not-applied' : source === input.selection.selfClauseId ? 'self' : clause.response ?? 'filter';
-    let selected: unknown;
-    if (include) {
-      const raw = clause.value;
-      if (clause.kind === 'match' && raw && typeof raw === 'object' && 'values' in raw) {
-        selected = { values: value(raw.values), exclude: 'exclude' in raw && raw.exclude === true };
-      } else if (clause.kind === 'neighbourhood' && raw && typeof raw === 'object' && 'ids' in raw) {
-        selected = { ids: value(raw.ids) };
-      } else selected = value(raw);
-    }
+    const selected = include ? capture(() => selectionValue(data(clause, 'value'), clause.kind)) : undefined;
     selections.push({
       source: text(source), effect, kind: clause.kind, field: text(clause.field), value: selected,
       fields: clause.fields && [text(clause.fields[0]), text(clause.fields[1])],
@@ -71,10 +110,9 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     if (hoveredKeys.length === 12) { partial = true; break; }
     hoveredKeys.push(text(key));
   }
-  const outlined = include && input.outline && value(input.outline.values);
-  const outline = Array.isArray(outlined) ? { values: outlined, exclude: input.outline!.exclude } : undefined;
+  const outline = include && input.outline ? capture(() => match(input.outline!)) : undefined;
   const details = input.details && Object.fromEntries(Object.entries(input.details).filter(([, v]) => v !== undefined)
-    .map(([key, v]) => [key, typeof v === 'string' ? text(v) : v]));
+    .map(([key, v]) => [key, !include && key === 'sortNotice' ? 'unavailable' : typeof v === 'string' ? text(v) : v]));
   return {
     viewId: text(input.viewId), kind: input.kind, title: words(meta?.title ?? input.title),
     channels: Object.fromEntries(channels), details, selections, resolve: input.selection?.resolve, outline,

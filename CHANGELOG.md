@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hosts can [offer a chart action](ui/src/pointer/README.md#offer-actions-on-a-chart) through `createVizChartActions` in `vizfootprint-ui/pointer`. A single-use ticket points to a host-chosen hover, selection or one-axis interval. Changes require a visible target and viewer approval. The host keeps its own data grants and dialog.
 - Direct bar charts can supply a supporting `rowCount` for hover. This lets an accessible label describe one underlying row even if the bar's height is a measurement in the thousands.
 - Screen tools can [move an arrow to a shared bar](ui/src/pointer/GLIDE.md) before highlighting it. Enable `glide` and supply an optional cancellation signal. The pointer checks the mark on arrival and keeps the immediate ring for reduced motion.
 - One optional [dashboard context](ui/src/chartContext/README.md) now describes the nine built-in charts and layered frames as they render. It includes resolved axes, interactions, partial results and an optional cursor. Hosts can subscribe locally and request just the changed chart descriptions on a follow-up turn.

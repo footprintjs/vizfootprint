@@ -5,6 +5,7 @@
  */
 import type { VizTool, VizToolsPort, VizToolResult } from 'vizfootprint/agent';
 import { MAX_BARS, type BarFrame, type BarScreen } from '../contract/locate.js';
+import { screenId } from './screenId.js';
 import { screenCue } from './screenCue.js';
 
 export interface ScreenToolsOptions {
@@ -158,7 +159,7 @@ export function createVizScreenTools({ charts, revision, glide = false, signal }
     const version = generation;
     const grant = revision();
     if (!text(grant)) return fail('unavailable');
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    const token = screenId();
     const result = project(bindings, token);
     if (!result.ok) return result;
     if (grant !== revision() || version !== generation) return fail('unavailable');

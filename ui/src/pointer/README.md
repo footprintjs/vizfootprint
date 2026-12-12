@@ -174,6 +174,66 @@ conversation or a single bar can be cheaper with plain full reads.
   middle of a bar prevents a successful point. This entry works with direct
   bar components. It adds no tools to `vizAsTools` or the default browser menu.
 
+## Offer actions on a chart
+
+Use `createVizChartActions` when a host knows which marks and intervals the
+current viewer may act on. It gives each offer a single-use ticket. An assistant
+can choose a ticket without supplying a selector, a field, a predicate or an
+approval. The host keeps the data and the full session result locally.
+
+```ts
+import { vizAsTools } from 'vizfootprint/agent';
+import { createVizChartActions } from 'vizfootprint-ui/pointer';
+
+const actions = createVizChartActions(vizAsTools(session, { gestures: ['hover'] }), {
+  pointer, views, hover: dashboardHover.set, revision, signal: controller.signal,
+  ask: async ({ act, signal }) => await confirmWithViewer(act, signal)
+    ? { approval: { by: 'user' } }
+    : { decline: { by: 'user' } },
+});
+
+// Resolve typed values against the same authorized rows the user sees.
+const location = { viewId: 'depots', field: 'stop', value: selectedStop };
+const look = await actions.offer({ kind: 'hover', ...location });
+const pick = await actions.offer({ kind: 'select', ...location, intent: 'Compare this stop' });
+const brush = await actions.offer({
+  kind: 'brush', viewId: 'ridership~daily', field: 'day',
+  range: [firstVisibleDay, lastVisibleDay], intent: 'Compare these dates',
+});
+
+// On an explicit request, pass only the corresponding ticket back to the library.
+if (pick.ok) {
+  const result = await actions.perform(pick.ticket);
+  if (result.ok && result.commit) await refreshFromSession();
+}
+```
+
+- Use the native, unwrapped session port with the default names. Keep one
+  `locatePort()` per chart and return its matching element and actual field
+  bindings from [the view lookup](#from-a-recorded-act-to-a-placement).
+  The host supplies a visible approval dialog, bound to the exact act. Dismiss
+  it on abort. A missed or covered target cannot commit. A visible press or
+  reduced-motion highlight may commit only after the viewer agrees.
+- The host alone calls `offer`. Verify the viewer, data version, chart,
+  field and values first. An assistant must never construct an offer. Give it
+  just the allowed labels and successful tickets. Return only a small authorized
+  outcome to the model. A native result can contain commit details. Check the
+  resulting selection before reporting a change. A decline can add a diagnostic
+  gap but leaves the selection alone.
+- Include the viewer, grant, data, history position and visible bindings in
+  the synchronous `revision` string. Change it on replacement, return `null`
+  when unavailable and abort on a scope change or teardown. Use a fresh
+  controller per scope. Include the original `asOf` from `viz.whats_here`
+  for a selection or brush when available. A ticket is consumed on the first
+  attempt, even after a refusal. There can be up to 24 pending offers at once.
+- Linked hover lights a present row on a declared table key. Pass the actor
+  through to the shared hover store. Call `actions.clearHover()` to remove
+  just the assistant's highlight. An aggregate can be pointed at without
+  identifying any individual row. Pointing IDs and tickets are separate.
+- Brush only a continuous one-dimensional interval on the bound field.
+  A category drag or a two-axis selection needs its own native gesture.
+  A chart description by itself grants no permission to act.
+
 ## A placement
 
 | part | what |

@@ -3,6 +3,7 @@ import { StrictMode, Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { VizBar } from '../charts/VizBar.js';
+import { VizTable } from '../charts/VizTable.js';
 import type { RenderSelection, SelectionClauseView } from '../contract/types.js';
 import { createDashboardContext, DashboardContextProvider, type DashboardContext, type DashboardSnapshot } from './index.js';
 import { useChartDescription } from './useChartDescription.js';
@@ -261,4 +262,55 @@ describe('bounded chart facts', () => {
     expect(invalid.outline).toBeUndefined();
     expect(fail).not.toHaveBeenCalled();
   });
+});
+
+it('never evaluates a selection getter or serializes an unchecked replacement cell', () => {
+  const read = vi.fn(() => { throw Error('untrusted getter'); });
+  const serialize = vi.fn(() => 'unapproved');
+  let reads = 0;
+  const moving = { get exclusive() { return ++reads <= 2 ? 'n' : { toJSON: serialize }; } };
+  const accessor = (name: string) => Object.defineProperty({}, name, { get: read });
+  const unreadable = Proxy.revocable({}, {});
+  unreadable.revoke();
+  for (const item of [
+    clause([1, moving], 'interval'), clause([1, accessor('exclusive')], 'interval'),
+    clause([1, Object.create({ exclusive: 4 })], 'interval'), clause(accessor('values'), 'match'),
+    clause(accessor('ids'), 'neighbourhood'), clause({ values: [1], get exclude() { return read(); } }, 'match'),
+    clause(Object.defineProperty([1, 2], '1', { get: read }), 'interval'), clause(new Array(2), 'interval'),
+    clause(unreadable.proxy), clause({ ids: 'bad' }, 'neighbourhood'), clause({ values: [Infinity] }, 'match'),
+    Object.defineProperty(clause(1), 'value', { get: read }),
+  ]) {
+    const chart = project({ ...input, selection: fold({ x: item }) }, {});
+    const serialized = JSON.stringify(chart);
+    expect(chart.partial).toBe(true);
+    expect(JSON.parse(serialized).selections[0]).not.toHaveProperty('value');
+  }
+  expect(reads).toBe(0);
+  expect(serialize).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+});
+
+it('copies only own data cells, including domains and outlines, without calling host array methods', () => {
+  const fail = vi.fn(() => { throw Error('array method or getter'); });
+  const items = Object.assign(['A', 'B'], { map: fail, slice: fail, toJSON: fail });
+  const hidden = Object.defineProperty([1], '0', { get: fail });
+  const chart = project({ ...input, channels: { x: { domain: items }, y: { domain: hidden } },
+    selection: fold({ a: clause({ values: items }, 'match') }), outline: { values: items, get exclude() { return fail(); } },
+  }, {});
+  expect(chart.partial).toBe(true);
+  expect(chart.outline).toBeUndefined();
+  expect(chart.channels.y?.domain).toBeUndefined();
+  expect(JSON.parse(JSON.stringify(chart)).channels.x.domain).toEqual(['A', 'B']);
+  expect(chart.selections[0]?.value).toEqual({ values: ['A', 'B'], exclude: false });
+  expect(fail).not.toHaveBeenCalled();
+});
+
+it('keeps a table refusal visible locally while withholding the detailed reason from metadata', () => {
+  const ctx = createDashboardContext({ includeValues: false });
+  const { getByRole } = render(<DashboardContextProvider context={ctx}>
+    <VizTable viewId="table" columns={['field']} data={[{ id: 'one', field: 3 }]} sortNotice="private sort detail" />
+  </DashboardContextProvider>);
+  expect(getByRole('status').textContent).toBe('private sort detail');
+  expect(JSON.stringify(ctx.read())).not.toContain('private sort detail');
+  expect(ctx.read().charts[0]?.details?.sortNotice).toBe('unavailable');
 });
