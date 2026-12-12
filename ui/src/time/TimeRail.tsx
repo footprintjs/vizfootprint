@@ -24,13 +24,14 @@ import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords
 
 export interface TimeRailProps {
   readonly explore: ExploreModel;
+  readonly shortHint?: boolean;
   readonly onSeek?: (commitId: string) => void;
 }
 
 /** A place along the rail, as the stylesheet reads it (`--vzf-x`, 0 to 1). */
 const at = (place: number): CSSProperties => ({ ['--vzf-x' as string]: place }) as CSSProperties;
 
-export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
+export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Element {
   const { bars, coverage } = explore;
   const count = bars.length;
   const hint = useId();
@@ -43,9 +44,12 @@ export function TimeRail({ explore, onSeek }: TimeRailProps): JSX.Element {
 
   if (count === 0) {
     // "no commits yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
+    const empty = coverage.total === 0;
+    const words = empty ? 'no commits yet — select a mark or make a recorded change to start the timeline'
+      : `none of the ${String(coverage.total)} recorded steps is on a path that can be drawn here`;
     return (
-      <div className="vzf-rail vzf-rail-empty" data-vzf="timeline">
-        {coverage.total === 0 ? 'no commits yet — select a mark or make a recorded change to start the timeline' : `none of the ${String(coverage.total)} recorded steps is on a path that can be drawn here`}
+      <div className="vzf-rail vzf-rail-empty" data-vzf="timeline" title={words}>
+        {shortHint ? <><span aria-hidden="true">{empty ? 'Empty' : 'No path'}</span><span className="vzf-sr-only">{words}</span></> : words}
       </div>
     );
   }

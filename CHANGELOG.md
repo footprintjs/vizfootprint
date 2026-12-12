@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep Studio charts and the time slider in place as filters and step counts change. Open the [selection strip](ui/src/panels/README.md#selection-strip) for complete labels and actions on small screens. The agent pointer can reach the same **Clear all** button.
+
 - Clear the drag preview on release so a filter that moves the chart leaves one selection band in the right place.
 
 - [Replay approved additions and removals](skills/vizfootprint/examples/history.mjs) on the dashboard time bar. Inspect which registered charts were present at a verified citation without moving the viewer.

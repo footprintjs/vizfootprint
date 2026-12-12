@@ -53,11 +53,12 @@ describe('the ☰ menu', () => {
 });
 
 describe('the In force row', () => {
-  it('is not drawn while nothing is in force, and offers Save as… once something is', async () => {
+  it('reserves a row from the start and offers Save as… with the first live selection', async () => {
     const { session, view } = openLibrary();
     await view.refresh();
     render(<Desk view={view} charts={twoCells} />);
-    expect(document.querySelector('[data-vzf="cockpit-below"]')).toBeNull();
+    const empty = document.querySelector('[data-vzf="cockpit-below"]');
+    expect(empty?.textContent).toContain('No active selections');
     expect(document.querySelector('[data-vzf="save-picture"]')).toBeNull();
 
     await act(async () => {
@@ -65,6 +66,7 @@ describe('the In force row', () => {
       await view.refresh();
     });
     const row = document.querySelector('[data-vzf="cockpit-below"]') as HTMLElement;
+    expect(row).toBe(empty);
     expect(row.textContent).toContain('In force');
     vi.spyOn(window, 'prompt').mockReturnValue('  the poetry shelf  ');
     fireEvent.click(within(row).getByRole('button', { name: 'Save as…' }));

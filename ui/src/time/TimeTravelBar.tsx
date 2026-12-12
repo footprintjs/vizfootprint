@@ -2,11 +2,12 @@
  * `<TimeTravelBar>` — one row over the story: moving through time on the left,
  * what applies right now on the right.
  *
- *   LEFT, always   — step back and step forward, "Step n of N", the rail (a
- *                    slider over the steps of the path in view, `TimeRail`) and
- *                    the button that names a bookmark at the step in view.
- *   RIGHT, when it applies — how far the step in view is behind now, with
- *                    Return to now (only while viewing the past); Present, which
+ *   LEFT           — step back and step forward, the count and the rail.
+ *                    On small screens the count shares the position slot
+ *                    and Bookmark can move into the dashboard menu.
+ *   POSITION       — Now, replaced in place by Return to now and how far
+ *                    behind the viewer is. It never takes width from the slider.
+ *   RIGHT, when it applies — Present, which
  *                    hands the bookmarks to the host's show and becomes the way
  *                    out while it runs; and the host's path pill, when given.
  *
@@ -25,6 +26,7 @@ import { useContext, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TimeMenu } from '../layout/timeMenu.js';
 import { useBarWidth } from './useBarWidth.js';
+import { timeBarLayout } from './timeBarLayout.js';
 import type { ReactNode } from 'react';
 import type { TimeTravelModel } from './model.js';
 import { railScope } from './rail.js';
@@ -64,21 +66,36 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   const { explore, present } = model;
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
   const presentReason = useId();
+  const pastReason = useId();
   const bar = useRef<HTMLDivElement>(null);
   const width = useBarWidth(bar);
   const menu = useContext(TimeMenu);
-  const compact = width !== null && width < 720 && menu !== undefined;
-  const shortCount = width !== null && width < 410;
-  const hideCount = width !== null && width < 310;
 
   const where = presenting ? null : whereWords(explore, viewingPast);
   const moved = (props.notJudgedReports ?? props.notJudged ?? []).map(notJudgedSentence);
   const whereSaid = ['Viewing the past. A new edit here starts a path.', ...moved].join(' ');
   // what the rail is showing when it is not the whole story on one path: said out loud, it is a fork; in silence it reads as data loss
   const scope = railScope(explore.coverage);
+  const hasPath = props.pathPill !== undefined || scope !== null;
+  const { stack, compact, narrow, shortHint, shortCount, tight, menuBookmark } =
+    timeBarLayout(width, menu !== undefined, hasPath);
   const presentOff = presentOffWords(present.stops.length, present.elsewhere);
   const count = explore.bars.length;
   const inView = explore.at === null ? undefined : explore.bars[explore.at - 1];
+  const fraction = <><span>{explore.at ?? '–'}/</span><span>{count}</span></>;
+  const underNow = tight && count > 0 && (
+    <span className="vzf-timebar-fraction" data-vzf="step-count" aria-hidden="true">{fraction}</span>
+  );
+
+  const bookmark = (
+    <button type="button" className={menuBookmark ? 'vzf-control' : 'vzf-control vzf-control-icon'}
+      data-vzf="bookmark-open" role={menuBookmark ? 'menuitem' : undefined}
+      aria-label="Bookmark this step" title={presenting ? 'Naming a bookmark is off while presenting' : 'Bookmark this step'}
+      disabled={presenting} onClick={() => setBookmarkModalOpen(true)}>
+      <Icon name="bookmark" />
+      {menuBookmark && 'Bookmark this step'}
+    </button>
+  );
 
   const presentButton = props.onPresent !== undefined && (
     <button
@@ -105,25 +122,13 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   );
 
   const right =
-    (!compact && (props.pathPill !== undefined || scope !== null || props.onPresent !== undefined)) || where !== null || presenting ? (
+    (!compact && (hasPath || props.onPresent !== undefined)) || presenting ? (
       <div className="vzf-timebar-now" data-vzf="time-now">
         {!compact && props.pathPill}
         {!compact && scope !== null && (
-          <span className="vzf-timebar-scope" data-vzf="rail-scope" title="The rail draws the path you are standing on. The other steps are on other paths: open Paths to see them all.">
+          <span className="vzf-timebar-scope" data-vzf="rail-scope" title={scope}>
             {scope}
           </span>
-        )}
-        {where !== null && (
-          // the sentence behind the few words rides the title and the screen-reader text, so the row stays one row
-          <span className="vzf-timebar-where" data-vzf="past-mark" role="status" title={whereSaid}>
-            {where}{' '}
-            <span className="vzf-sr-only">{whereSaid}</span>
-          </span>
-        )}
-        {where !== null && (
-          <button type="button" className="vzf-control vzf-control-primary" data-vzf="return-now" onClick={() => props.onReturnToNow?.()}>
-            Return to now
-          </button>
         )}
         {presenting ? (
           <button type="button" className="vzf-control" data-vzf="present" data-presenting="true" onClick={() => props.onStopPresenting?.()}>
@@ -137,7 +142,8 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     ) : null;
 
   return (
-    <div ref={bar} className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}>
+    <div ref={bar} className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}
+      data-stack={stack || undefined} data-tight={tight || undefined}>
       <div className="vzf-timebar-seek" role="group" aria-label="Time travel">
         <button type="button" className="vzf-control vzf-control-icon" data-step="back" aria-label="Step back" title="Step back" disabled={explore.back === null} onClick={() => props.onStepBack?.()}>
           <Icon name="back" />
@@ -145,33 +151,45 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
         <button type="button" className="vzf-control vzf-control-icon" data-step="forward" aria-label="Step forward" title="Step forward" disabled={explore.forward === null} onClick={() => props.onStepForward?.()}>
           <Icon name="forward" />
         </button>
-        {count > 0 && !hideCount && (
+        {!tight && (count === 0 ? (
+          <span className="vzf-timebar-count" data-short={shortCount || undefined} aria-hidden="true">History</span>
+        ) : (
           // the slider says the same in words; the hover names the commit in view
           <span className="vzf-timebar-count" data-short={shortCount || undefined} data-vzf="step-count" aria-hidden="true" title={inView === undefined ? 'No step in view' : `In view: #${inView.id} ${inView.label}`}>
-            {shortCount ? `${explore.at ?? '–'}/${count}` : <>
+            {shortCount ? fraction : <>
               <span className="vzf-timebar-step">{explore.at === null ? 'No step' : `Step ${String(explore.at)}`}</span>
               <span className="vzf-timebar-of">of {count}</span>
             </>}
           </span>
-        )}
-        <TimeRail explore={explore} {...(props.onSeek !== undefined ? { onSeek: props.onSeek } : {})} />
-        <button
-          type="button"
-          className="vzf-control vzf-control-icon"
-          data-vzf="bookmark-open"
-          aria-label="Bookmark this step"
-          title={presenting ? 'Naming a bookmark is off while presenting' : 'Bookmark this step'}
-          disabled={presenting}
-          onClick={() => setBookmarkModalOpen(true)}
-        >
-          <Icon name="bookmark" />
-        </button>
+        ))}
+        <TimeRail explore={explore} shortHint={shortHint} onSeek={props.onSeek} />
+        {!menuBookmark && bookmark}
       </div>
+      {(!presenting || tight) && (
+        <div className="vzf-timebar-position" data-short={narrow || undefined}>
+          {where === null ? (
+            <span aria-hidden="true">{inView?.head ? 'Now' : '–'}{underNow}</span>
+          ) : (
+            <>
+              <button type="button" className="vzf-control vzf-control-primary" data-vzf="return-now"
+                aria-label="Return to now" aria-describedby={pastReason} title={`Return to now. ${where}. ${whereSaid}`}
+                onClick={() => props.onReturnToNow?.()}>
+                {narrow ? 'Now' : 'Return to now'}{underNow}
+              </button>
+              <span id={pastReason} className={narrow ? 'vzf-sr-only' : 'vzf-timebar-where'} data-vzf="past-mark" role="status" title={whereSaid}>
+                {where}{' '}
+                <span className="vzf-sr-only">{whereSaid}</span>
+              </span>
+            </>
+          )}
+        </div>
+      )}
       {right}
       {compact && menu?.slot && createPortal(<div data-time-overflow="" onClick={event => {
         const button = (event.target as Element).closest('button');
         if (button !== null && button.getAttribute('aria-disabled') !== 'true' && !button.disabled) menu.close();
       }}>
+        {menuBookmark && bookmark}
         {props.pathPill}
         {scope !== null && <span className="vzf-timebar-scope" data-vzf="rail-scope">{scope}</span>}
         {!presenting && presentButton}

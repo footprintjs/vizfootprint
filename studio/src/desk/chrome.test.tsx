@@ -57,12 +57,12 @@ describe('the selection chips', () => {
     const { view } = await deskWithAClause();
     const chip = within(screen.getByRole('group', { name: 'live selections' }));
     vi.spyOn(window, 'prompt').mockReturnValue(null);
-    fireEvent.click(chip.getByRole('button', { name: /save/i }));
+    fireEvent.click(chip.getByRole('button', { name: 'save the Shelves selection under a name' }));
     expect(view.getState().saved).toHaveLength(0);
 
     vi.spyOn(window, 'prompt').mockReturnValue('the poetry shelf');
     await act(async () => {
-      fireEvent.click(chip.getByRole('button', { name: /save/i }));
+      fireEvent.click(chip.getByRole('button', { name: 'save the Shelves selection under a name' }));
     });
     await waitFor(() => expect(view.getState().saved.map((s) => s.name)).toEqual(['the poetry shelf']));
   });
@@ -75,20 +75,24 @@ describe('the selection chips', () => {
       await session.dispatch({ verb: 'select', viewId: 'years', field: 'year', value: 1971, cause });
       await view.refresh();
     });
-    await act(async () => {
-      fireEvent.click(row().getByRole('button', { name: 'Clear all' }));
-    });
+    const clear = row().getByRole('button', { name: 'Clear all' });
+    // The pointer and the person must reach the very same control.
+    expect(document.querySelector('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')).toBe(clear);
+    await act(async () => { fireEvent.click(clear); });
     await waitFor(() => expect(view.getState().selections.every((s) => s.value === null)).toBe(true));
   });
 
-  it('the In force row leaves once nothing is in force', async () => {
+  it('the same row returns to an idle state after clearing', async () => {
     const { view } = await deskWithAClause();
-    expect(document.querySelector('[data-vzf="cockpit-below"]')!.textContent).toContain('In force');
+    const row = document.querySelector('[data-vzf="cockpit-below"]')!;
+    expect(row.textContent).toContain('In force');
     await act(async () => {
       await view.clearAll();
       await view.refresh();
     });
-    await waitFor(() => expect(document.querySelector('[data-vzf="cockpit-below"]')).toBeNull());
+    await waitFor(() => expect(row.textContent).toContain('No active selections'));
+    expect(document.querySelector('[data-vzf="cockpit-below"]')).toBe(row);
+    expect(row.querySelector('[data-vzf="save-picture"]')).toBeNull();
   });
 });
 
