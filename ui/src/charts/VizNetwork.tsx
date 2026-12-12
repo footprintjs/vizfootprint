@@ -55,6 +55,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
 import { useMemo, useRef, useState } from 'react';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
@@ -397,9 +398,8 @@ function descGesture(question: NetworkWalkQuestion | undefined): string {
 export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const nodes = useMemo(() => props.nodes.filter(placedNode), [props.nodes]);
   const edges = useMemo(() => props.edges.filter(placedEdge), [props.edges]);
-  const { noValue, groups, report } = useMarkWarnings([], {
-    noValue: props.nodes.length - nodes.length + props.edges.length - edges.length,
-  });
+  const omitted = props.nodes.length - nodes.length + props.edges.length - edges.length;
+  const { noValue, groups, report } = useMarkWarnings([], { noValue: omitted });
   const { viewId = 'network', keyField, selection, edgeSelection, onEmit, walk, width = 420, height = 340 } = props;
   const question = walk?.question;
   const radius = radiusOf(props.nodeRadius);
@@ -466,6 +466,16 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const held = pointed ?? focused;
   const hovered = held !== null && byId.has(held) ? held : null;
   const near = nearOf(hovered, edges);
+  const title = props.ariaLabel ?? `node-link of ${nodes.length} ${keyField} nodes and ${edges.length} links`;
+  // Positions are layout coordinates. No quantitative field or axis is implied.
+  useChartDescription(() => ({
+    viewId, kind: 'network', title,
+    channels: { node: { field: keyField }, walk: walk && { field: walk.field } },
+    marks: nodes.length + edges.length, omitted, selection, outline: set,
+    hover: { hovered: hovered === null ? null : new Set([hovered]) },
+    actions: nodes.length ? ['hover', ...(onEmit ? ['select'] : []), ...(walk ? ['walk'] : [])] : [],
+    details: { nodes: nodes.length, edges: edges.length, edgeClauses: edgeSelection?.clauses.size, walkedNodes: ego?.size },
+  }));
 
   /** Does this node survive the OTHER views' clauses? No row is no evidence, so it stays bright. */
   const survivesById = (id: string): boolean => brightById.get(id) ?? true;
@@ -578,7 +588,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
       className={`vzf-chart vzf-network${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
-      aria-label={(props.ariaLabel ?? `node-link of ${nodes.length} ${keyField} nodes and ${edges.length} links`) + noValueNote(noValue)}
+      aria-label={title + noValueNote(noValue)}
     >
       {/* WHY the GESTURE and not the counts: a node's own `aria-label` wins over
           its `<title>` under accname, so "click to clear" reaches a tooltip and

@@ -59,6 +59,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -290,7 +291,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const x = scaleFor(xKind)(d0, d1, padL, width - PAD.r);
   // the input cells whose bucket the transform could not place: the marks not drawn
   const excluded = excludedCols.size === 0 ? 0 : data.filter((c) => excludedCols.has(`${c.x0}`)).length;
-  const { excluded: unheld, noValue: missing, outside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded, noValue });
+  const { excluded: unheld, noValue: missing, outside, hasOutside, groups, report, linesAt } = useMarkWarnings(outsideAxes, { excluded, noValue });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -431,22 +432,28 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
         }
       : {}),
   }, view);
-  if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
-
-  return (
+  const name = props.ariaLabel ?? `${countLabel} by ${xName} and ${yName}`;
+  // Count cells in the actual drawing pass. A sparse grid paints neutral cells
+  // for absent combinations but leaves an explicit missing count blank.
+  let cells = 0;
+  let supplied = 0;
+  const picture = cramped !== undefined ? <>{report}<ChartRefusal sentence={cramped} /></> : (
     <>
       <svg
         ref={svgRef}
         className={`vzf-chart vzf-heatmap${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `${countLabel} by ${xName} and ${yName}`) + excludedNote(unheld) + noValueNote(missing) + outside.map((note) => ` — ${note}`).join('')}
+        aria-label={name + excludedNote(unheld) + noValueNote(missing) + outside.map((note) => ` — ${note}`).join('')}
       >
         {/* cells: color = count on the shared ramp; 0 = the honest neutral */}
         {rows.map((yLabel) =>
           cols.map((c) => {
             if (unknown.has(`${c.x0}|${yLabel}`)) return null;
-            const count = counts.get(`${c.x0}|${yLabel}`) ?? 0;
+            const value = counts.get(`${c.x0}|${yLabel}`);
+            cells++;
+            if (value !== undefined) supplied++;
+            const count = value ?? 0;
             const hasData = count > 0 && max > 0;
             const drawn = isDrawnInForce(c, yLabel);
             const clears = isSelected(c, yLabel);
@@ -536,4 +543,19 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       />
     </>
   );
+  useChartDescription(() => ({
+    viewId, kind: 'heatmap', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
+    channels: {
+      x: { field: xField, label: xName, scale: isDate ? 'date' : xKind ?? 'linear', domain: cols.length || props.domain?.x ? x.domain : undefined },
+      y: { field: yField, label: yName, scale: 'band', domain: rows },
+      color: { label: countLabel, scale: 'quantized', domain: max > 0 ? [0, max] : undefined },
+    },
+    marks: hasOutside ? undefined : cells, omitted: input.length - supplied, selection,
+    actions: [
+      ...(onEmit && cells ? ['select'] : []),
+      ...(axes && (onReencodeRequest || onReencode) ? ['reencode'] : []),
+    ],
+    details: { rows: rows.length, columns: cols.length, sparseCells: cells - supplied, outsideAxis: hasOutside },
+  }));
+  return picture;
 }

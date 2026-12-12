@@ -59,6 +59,7 @@ import { useViewRoom } from './refusal/viewRoom.js';
 import { groupInk, groupOf, groupedName } from './groups/groups.js';
 import { groupedBars } from './groups/plan.js';
 import { useBarScreen } from './barScreen.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { BarDatum, VizBarProps } from './barProps.js';
 import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type PlotGeometry, type SvgBox } from './locate/index.js';
 
@@ -157,7 +158,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // (`bandOrder`, ../primitives/scales.ts). One slot per category, holding this layer's datum for it or
   // NOTHING — so two bar layers on one frame put "Casual" over the same slot, and a category this layer
   // has no row for stays an EMPTY band instead of a bar claiming zero.
-  const bands = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]).map((category) => ({ category, datum: counted.find((d) => d.category === category) }));
+  const categories = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]);
+  const bands = categories.map((category) => ({ category, datum: counted.find((d) => d.category === category) }));
   // WHAT THIS CHART'S SLOTS STAND FOR — its own rows as the one owner of that question reads them
   // (`../primitives/slotValues.ts`): the label a slot is drawn with, and the CELL the row holds there.
   // This chart's rows are already one per slot, so there is nothing to fold — the `cell` is simply
@@ -176,7 +178,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const groupNotes = grouping === undefined ? [] : grouping.notes;
   /** The notices at a band width: the crowded-marks sentence comes and goes with the slots' width. */
   const notesAt = (slot: number) => ({ ...(uncounted === undefined ? {} : { undrawn: uncounted }), crowded: crowdedMarksNote(slot), ...(groupNotes.length === 0 ? {} : { groups: groupNotes }) });
-  const { outside, crowded, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(band));
+  const { outside, hasOutside, crowded, grouped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(band));
   // a grouped chart standing alone draws its key at the top of its own box, below its notes (a frame draws it beside the plot)
   const keyAt = (w: number) => (groupRead !== undefined && props.groupKey !== false ? groupKeyLayout(groupRead, w - PAD.l - PAD.r, 'fill') : undefined);
   /** The plot's top at a width: the notes' room, then the key's rows and the gap under them (a function, so the room check reads the same layout). */
@@ -349,10 +351,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, max, geometry });
   // groups a reader could not tell apart (more than the palette holds, or two values that print alike): the
   // chart is refused in words, never truncated and never merged
-  if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
-  const cramped = plotRoomRefusal('bar chart', { width, height }, {
+  const cramped = grouping?.refused ?? plotRoomRefusal('bar chart', { width, height }, {
     // the chart's layout at a size: its slots, their notices, its key and its slant room. The category labels
     // slant and shorten to their slots (`fitTick`), and crowded slots are drawn and said (`crowdedMarksNote`),
     // so no labels are judged along the width
@@ -365,6 +366,23 @@ export function VizBar(props: VizBarProps): JSX.Element {
     // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
     ...(drawY ? { labelsFit: { height: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
+  const name = props.ariaLabel ?? `count by ${label}`;
+  useChartDescription(() => ({
+    viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
+    channels: {
+      x: { field, label, scale: 'band', domain: categories },
+      y: { label: 'count', scale: 'linear', domain: tickY ? [0, max] : undefined },
+      group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
+    },
+    marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
+    selection, outline: set, hover: props.hover, details: { outsideAxis: hasOutside },
+    actions: [
+      ...(onEmit && barsDrawn ? ['select', 'brush'] : []),
+      ...(props.hover?.say && barsDrawn ? ['hover'] : []),
+      ...(drawX && (onReencodeRequest || onReencode) ? ['reencode'] : []),
+    ],
+  }));
+  if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   const inkOf = (group: string): string => groupInk(groupRead!, group, colorOf);
   const empty = nothingDrawn({ drawn: barsDrawn, given: input.length, ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }), takes: 'number', ...(uncounted === undefined ? {} : { unsaid: uncounted }) });
@@ -376,7 +394,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={(props.ariaLabel ?? `count by ${label}`) + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={name + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}

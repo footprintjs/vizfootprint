@@ -37,6 +37,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
 import { useRef } from 'react';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
@@ -200,11 +201,22 @@ export function VizMap(props: VizMapProps): JSX.Element {
     : []);
   const geo = { ...shapes, features: regions.map(region => region.feature) };
   const measured = data.filter((d) => !missingPosition(d.region) && Number.isFinite(d.value));
-  const { noValue, groups, report } = useMarkWarnings([], {
-    noValue: shapes.features.length - geo.features.length + data.length - measured.length,
-  });
+  const omitted = shapes.features.length - geo.features.length + data.length - measured.length;
+  const { noValue, groups, report } = useMarkWarnings([], { noValue: omitted });
   const values = new Map(measured.map((d) => [d.region, d.value]));
   const max = Math.max(0, ...measured.map((d) => d.value));
+  const title = props.ariaLabel ?? `${valueLabel} by ${regionField}`;
+  // A neutral region still has a path. Only a positive legend has a numeric range.
+  useChartDescription(() => ({
+    viewId, kind: 'map', title,
+    channels: {
+      region: { field: regionField },
+      color: { label: valueLabel, scale: 'quantized', domain: max > 0 ? [0, max] : undefined },
+    },
+    marks: regions.length, omitted, selection, outline: set,
+    actions: onEmit && regions.length ? ['select'] : [],
+    details: { coordinates: props.coordinates ?? 'lonlat', missingGeometry: shapes.features.length - regions.length },
+  }));
   const project = fitProjection(geo, { x: PAD.l, y: PAD.t, w: width - PAD.l - PAD.r, h: height - PAD.t - PAD.b }, props.coordinates === 'planar');
 
   // WHERE IS IT ON SCREEN (`./locate`): a region by its name, read only when the host asks. Its box is the box
@@ -247,7 +259,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
       className={`vzf-chart vzf-map${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
-      aria-label={(props.ariaLabel ?? `${valueLabel} by ${regionField}`) + noValueNote(noValue)}
+      aria-label={title + noValueNote(noValue)}
     >
       {regions.map(({ feature: f, name }) => {
         const value = values.get(name);

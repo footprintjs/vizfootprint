@@ -79,3 +79,4 @@ export * from './onScreen/index.js';
 // Single-chart SVG and PNG export and readback of host-supplied provenance.
 export { bindChartExport, exportView, readViewExport } from './export/index.js';
 export type { ChartExportRecord, ChartPngRecord, ChartProvenance, ChartExportFrame, ChartPaint, ChartExportOptions, ChartPngExportOptions, ExportRenderer } from './export/index.js';
+export * from './chartContext/index.js';

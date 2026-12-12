@@ -76,6 +76,7 @@ import type { LocatePort } from '../contract/locate.js';
 import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type ShownChannel, type WindowShown } from './window/index.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
 import { undrawnWords } from '../contract/marks/words.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface ScatterDatum extends HoverRows {
@@ -395,7 +396,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // ("rows"), said in the name whether or not a point is drawn
   const rowWords = undrawnWords({ filtered: 0, noValue: unpaintedCounts.noValue, notANumber: unpaintedCounts.notANumber, outside: 0 }, { takes: 'number' });
   const notes = { excluded, ...(rowWords === undefined ? {} : { undrawn: rowWords }), zero: zeroNotes, draw: drawEnd.words === undefined ? [] : [drawEnd.words] };
-  const { excluded: unheld, undrawn: rowsUndrawn, zero, outside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
+  const { excluded: unheld, undrawn: rowsUndrawn, zero, outside, hasOutside, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notes);
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`)
   const room = noteRoom(groups);
   // THE LEGEND (`./legend`, the band the line's key is drawn with too): each colour group, its points, and under a selection made
@@ -692,6 +693,29 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       },
     } } : {}),
   }));
+  const chartTitle = props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`;
+  useChartDescription(() => ({
+    viewId, kind: 'scatter', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
+    unavailable: cramped,
+    channels: {
+      x: { field: xField, label: xLabel, scale: xKind ?? 'linear', domain: tickX ? x.domain : undefined },
+      y: { field: yField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
+      color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
+    },
+    // Clipping and partial draws leave the total of paintable points intact.
+    // Neither permits reporting that total as the visible count.
+    marks: draw.status === 'whole' && !windowX && !windowY && !hasOutside ? painted : undefined,
+    partial: draw.status !== 'whole' ? true : undefined,
+    omitted: data.length - painted,
+    details: { draw: draw.status, zoomed: !!(windowX || windowY), brushAxis: mode, filtered: props.undrawn?.filtered },
+    actions: [
+      ...(onEmit && painted ? ['brush'] : []),
+      ...(press && legendOn ? ['select'] : []),
+      ...(gestures.on ? ['zoom'] : []),
+      ...(voiced && painted ? ['hover'] : []),
+      ...(drawY && (onReencode || onReencodeRequest) ? ['reencode'] : []),
+    ],
+  }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
   // WHAT A CHART WITH A WINDOW SAYS (`./window`, the core's words): the windows drawn, the ones it could not draw,
   // whether any mark falls inside, and the view's note
@@ -730,7 +754,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
         role={labels || brushEdges !== null || legendOn || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

@@ -167,6 +167,7 @@ import { BrushBand } from '../primitives/brushAxis.js';
 import { WindowClip, WindowKeys, WindowNote, useWindowGestures, windowSpan, windowWordsNow, zoomable, type ChartWindow, type WindowShown } from './window/index.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
 import { undrawnWords } from '../contract/marks/words.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
 import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
 import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
@@ -749,7 +750,19 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const excluded = everySeries.reduce((n, s) => n + s.points.length, 0) - allMeans.length;
   // THE POINTS IT PAINTS: a placed mean that is a number at a position that is one. With none, no axis is
   // ticked over a span the chart made up (`ticksOn`), and the chart says why it is empty (`nothingDrawn`)
-  const painted = useMemo(() => allMeans.reduce((n, p) => n + (Number.isFinite(p.mean) && Number.isFinite(p.at) ? 1 : 0), 0), [allMeans]);
+  // Multiple readings can supply one mean. Count its contributing rows in the same pass so
+  // a description never calls the other readings missing.
+  const { painted, contributors } = useMemo(() => {
+    let painted = 0;
+    let contributors = 0;
+    for (const p of allMeans) {
+      if (Number.isFinite(p.mean) && Number.isFinite(p.at)) {
+        painted++;
+        contributors += p.n;
+      }
+    }
+    return { painted, contributors };
+  }, [allMeans]);
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
   // axis takes none of; that helper is also log-aware about a chart with nothing placeable
   const ownY = useMemo(() => roomyExtent(allMeans, (p) => p.mean, yKind), [allMeans, yKind]);
@@ -778,7 +791,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const drawEnd = useDrawEnd();
   /** The notices at a slot width: on a band the crowded-marks sentence comes and goes with the slots' width. */
   const notesAt = (slotWidth: number) => ({ excluded, undated, noValue, ...(valueWords === undefined ? {} : { undrawn: valueWords }), zero: zeroNotes, crowded: band === undefined ? '' : crowdedMarksNote(slotWidth), draw: drawEnd.words === undefined ? [] : [drawEnd.words] });
-  const { excluded: unheld, undated: unplaced, noValue: missing, undrawn: valuesUndrawn, zero, outside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
+  const { excluded: unheld, undated: unplaced, noValue: missing, undrawn: valuesUndrawn, zero, outside, hasOutside, crowded, draw: stopped, groups, report, linesAt } = useMarkWarnings(outsideAxes, notesAt(slot));
   // kind has already ruled out band/numeric points: read the original cell, never a converted Date string.
   const dateNote = useMemo(() => kind === 'dates' ? dateOrderNote(props.dateOrder ?? lineDateOrder(undefined, scoped.map(p => 'cell' in p ? p.cell : (p as DatedLinePoint).date))) : undefined, [kind, props.dateOrder, scoped, dateField]);
   const dateWords = dateNote?.full ?? '';
@@ -1308,6 +1321,35 @@ export function VizLine(props: VizLineProps): JSX.Element {
       return on === undefined || namesRow(on.p.ids, (name as { readonly id: string }).id);
     },
   }));
+  const chartTitle = props.ariaLabel ?? `${yLabel} over ${xLabel}`;
+  useChartDescription(() => ({
+    viewId, kind: 'line', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
+    unavailable: noPlot ? 'No room for the date-order notes and plot' : cramped,
+    channels: {
+      x: {
+        field: dateField, label: xLabel, scale: kind === 'dates' ? 'date' : banded ? 'band' : xKind ?? 'linear',
+        domain: band ?? (ticksOn(painted, windowX ?? props.domain?.x, xKind) ? x.domain : undefined),
+      },
+      y: { field: valueField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
+      color: encoding.color === undefined ? undefined : { field: encoding.color, scale: 'band' },
+    },
+    // Zoom clips vertices, and suppressing dots can hide a singleton. Neither
+    // the vertex total nor the scheduled slice count is a visible count then.
+    marks: draw.status === 'whole' && !windowX && !hasOutside && dots !== 'none' ? painted : undefined,
+    partial: draw.status !== 'whole' ? true : undefined,
+    omitted: scoped.length - contributors,
+    details: {
+      series: placed.length, aggregate: 'mean', dots: dots ?? 'all', draw: draw.status, zoomed: !!windowX,
+      outsideScope: data.length - scoped.length, filtered: props.undrawn?.filtered,
+    },
+    actions: [
+      ...(onEmit && painted ? ['brush'] : []),
+      ...(onEmit && painted && (banded || seriesField !== undefined) ? ['select'] : []),
+      ...(gestures.on ? ['zoom'] : []),
+      ...(voiced && painted ? ['hover'] : []),
+      ...(drawY && (onReencode || onReencodeRequest) ? ['reencode'] : []),
+    ],
+  }));
   if (noPlot) return <DateOrderRefusal words={[dateWords]} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
@@ -1344,7 +1386,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on ? 'group' : 'img'}
-        aria-label={(props.ariaLabel ?? `${yLabel} over ${xLabel}`) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
       >

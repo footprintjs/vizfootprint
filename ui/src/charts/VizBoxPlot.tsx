@@ -58,6 +58,7 @@ import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit,
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
+import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { togglePointEmission, keyActivates } from '../primitives/pointSelect.js';
 import { slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
@@ -313,7 +314,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
     },
   ];
   const missingOutliers = geoms.reduce((count, box) => count + box.outliers.filter(missingPosition).length, 0);
-  const { outside, noValue, groups, report, linesAt } = useMarkWarnings(outsideAxes, { noValue: input.length - data.length + missingOutliers });
+  const { outside, hasOutside, noValue, groups, report, linesAt } = useMarkWarnings(outsideAxes, { noValue: input.length - data.length + missingOutliers });
   // the top margin grows only when this chart draws more than one note line itself (`noteRoom`), decided
   // before the plot is laid out, so the first render is already right
   const top = PAD.t + noteRoom(groups);
@@ -402,6 +403,21 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
     layoutAt: (at) => { const lines = linesAt({}); return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - PAD.t - lines.room - PAD.b }, entries: lines.entries }; },
     ...(axes ? { labelsFit: { height: (length: number) => { const sy = linearScale(rawLo - outerPad, rawHi + outerPad, top + length, top); return labelsFit(yTicksOn(sy), sy, 'height'); } } } : {}),
   }, view);
+  const name = props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`;
+  useChartDescription(() => ({
+    viewId, kind: 'boxplot', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
+    channels: {
+      x: { field: xField, label: xLabel, scale: 'band' },
+      y: { field: yField, label: yLabel, scale: isDate ? 'date' : 'linear', domain: geoms.length || props.domain?.y ? y.domain : undefined },
+    },
+    marks: hasOutside ? undefined : geoms.length, omitted: input.length - geoms.length, selection,
+    outline: { values: selected === null ? [] : [selected], exclude: false },
+    actions: [
+      ...(onEmit && geoms.length ? ['select'] : []),
+      ...(axes && (onReencodeRequest || onReencode) ? ['reencode'] : []),
+    ],
+    details: { missingOutliers, outsideAxis: hasOutside },
+  }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
 
   return (
@@ -411,7 +427,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         className={`vzf-chart vzf-boxplot${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={(props.ariaLabel ?? `box plot of ${yLabel} by ${xLabel}`) + noValueNote(noValue) + outside.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={name + noValueNote(noValue) + outside.map((note) => ` — ${note}`).join('') + target.words}
       >
         {/* axes frame — absent while the FRAME draws one merged guide for the stack */}
         {axes && <line className="vzf-axis" x1={PAD.l} y1={height - PAD.b} x2={width - PAD.r} y2={height - PAD.b} />}
