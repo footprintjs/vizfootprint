@@ -11,6 +11,7 @@
  * The step rules and the bookmark rules are not restated here. They live in
  * `adapter/stepNav.ts` and `presentBookmark.ts`; this file composes them.
  */
+import { visibleSteps } from './visibleSteps.js';
 import type { Actor, BookmarkView, CommitView } from '../adapter/types.js';
 import { pathToRoot, stepBackTarget, stepForwardTarget } from '../adapter/stepNav.js';
 import { bookmarkTarget, currentBookmarkIndex, orderedBookmarks } from './presentBookmark.js';
@@ -18,6 +19,8 @@ import { bookmarkTarget, currentBookmarkIndex, orderedBookmarks } from './presen
 /** What the model is derived from. All of it is on `SessionViewState`. */
 export interface TimeTravelInput {
   readonly commits: readonly CommitView[];
+  /** Hide rail steps only, without rewriting the path, cursor, or named bookmark tour. */
+  readonly skip?: (commit: CommitView) => boolean;
   readonly cursor: string | null;
   readonly head: string | null;
   readonly bookmarks?: readonly BookmarkView[];
@@ -80,12 +83,16 @@ export interface RailCoverage {
    * no bar can carry it. The rail then draws the head's lineage and says so.
    */
   readonly cursorMissing: boolean;
+  /** Omitted on a full rail. Count of hidden steps on this path. */
+  readonly hidden?: number;
 }
 
 /** Explore mode: every commit of one lineage. */
 export interface ExploreModel {
   /** The lineage the CURSOR stands on, root first. The head's lineage when the cursor is on it or there is no cursor. */
   readonly bars: readonly RailBar[];
+  /** Number of visible steps before a hidden cursor. No visible bar owns its position. */
+  readonly cursorGap?: number;
   /**
    * The ONE bar the keyboard enters the rail on: the cursor's when it is on the
    * rail, else the head's, else the last bar; null for an empty rail. A rail is
@@ -165,7 +172,10 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
   // an empty id is no cursor, as the step rules and the bookmark rules already read it
   const cursorMissing = cursor !== null && cursor !== '' && !commits.some((c) => c.id === cursor);
   const onHeadLineage = cursor === null || cursor === '' || cursorMissing || headLineage.some((c) => c.id === cursor);
-  const lineage = onHeadLineage ? headLineage : pathToRoot(commits, cursor);
+  const path = onHeadLineage ? headLineage : pathToRoot(commits, cursor);
+  const projected = input.skip && visibleSteps(path, cursor, input.skip);
+  const lineage = projected?.visible ?? path;
+  const gap = projected?.gap;
   const cursorAt = lineage.findIndex((c) => c.id === cursor);
   // a flag stands on the moment its bookmark NAMES (`bookmarkTarget`), the one resolver every bookmark anchor uses
   const flags = new Map<string, string[]>();
@@ -176,6 +186,7 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
   }
   const headAt = lineage.findIndex((c) => c.id === head);
   return {
+    ...(gap !== undefined && { cursorGap: gap }),
     bars: lineage.map((c, i) => ({
       id: c.id,
       label: c.label,
@@ -185,7 +196,7 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
       cursor: c.id === cursor,
       head: c.id === head,
       // -1 = the cursor is on no bar of this lineage, so nothing here is ahead of it
-      ahead: cursorAt >= 0 && i > cursorAt,
+      ahead: gap !== undefined ? i >= gap : cursorAt >= 0 && i > cursorAt,
       bookmarked: flags.has(c.id),
       bookmarkNames: flags.get(c.id) ?? [],
       position: i + 1,
@@ -194,10 +205,11 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
     stop: cursorAt >= 0 ? lineage[cursorAt]!.id : (lineage.find((c) => c.id === head) ?? lineage.at(-1))?.id ?? null,
     at: cursorAt >= 0 ? cursorAt + 1 : null,
     behind: cursorAt >= 0 && headAt >= cursorAt ? headAt - cursorAt : null,
-    back: stepBackTarget(commits, cursor),
-    forward: stepForwardTarget(commits, cursor, head),
+    back: projected ? projected.back : stepBackTarget(commits, cursor),
+    forward: projected ? projected.forward : stepForwardTarget(commits, cursor, head),
     coverage: {
       shown: lineage.length,
+      ...(projected && { hidden: projected.hidden }),
       total: commits.length,
       pathCount: input.pathCount ?? 0,
       ...(onHeadLineage && input.pathName !== undefined ? { pathName: input.pathName } : {}),

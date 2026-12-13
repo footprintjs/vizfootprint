@@ -2,14 +2,7 @@
 import { MAX_BARS } from '../contract/locate.js';
 import { fail, MAX_BYTES, text, type Binding, type Page } from './screenProjection.js';
 
-export const pageSchema = {
-  chart: { type: 'string', pattern: '^c[1-9][0-9]?$' },
-  offset: { type: 'integer', minimum: 0 },
-  limit: { type: 'integer', minimum: 1, maximum: MAX_BARS },
-  after: { type: 'string', pattern: '^[a-f0-9]{32}$' },
-};
-
-export const pageHelp = ' For a dense screen try a registered chart (c1, c2 in registration order) and limit. Registration does not confirm visibility. Continue with the same chart, nextOffset as offset and the last snapshot as after. Restart on refresh_context. A page alone cannot rank the chart. Reread the target page with after before pointing.';
+import { pageSchema } from './screenMenu.js';
 
 export function parsePage(args: object, keys: readonly PropertyKey[]): Page | undefined {
   if (!keys.every(k => Object.hasOwn(pageSchema, k))) return;

@@ -1,4 +1,4 @@
-import { applyDashboardUpdate } from 'vizfootprint-ui';
+import { applyDashboardUpdate } from 'vizfootprint-ui/screen';
 
 // The receiver has already bound this chain to one viewer and authorized the contents.
 export function applyUpdate(prior, packet) {

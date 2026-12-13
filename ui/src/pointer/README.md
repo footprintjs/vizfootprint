@@ -11,9 +11,9 @@ made the act: the host hands it a **placement** (plain data) and a `land`
 callback, and lands the act itself when `land` is called. For an agent's tool
 calls, `onScreen` does that joining (below, "A tool call on screen").
 
-It is its own entry, `vizfootprint-ui/pointer`, built into its own file and
-imported by nothing else in the package (`../layers.test.ts`, rule 5), so an
-app that never shows an act never loads it:
+The renderer has its own entry, `vizfootprint-ui/pointer`. A server can import
+the tool menu and instructions from `vizfootprint-ui/screen` without loading
+the renderer. See [follow-up questions and sequential points](FOLLOW_UPS.md).
 
 ```ts
 const { createPointer, placementOf } = await import('vizfootprint-ui/pointer');
@@ -69,6 +69,11 @@ browser, viewer and conversation binding on the host. For a read, send
 `display: 'shown'` means the pointer showed the mark. The ring is temporary.
 Neither call selects, filters, scrolls or adds a history entry.
 
+For [a two-mark comparison](FOLLOW_UPS.md#show-a-comparison-in-one-call)
+opt in with `pairedPoints: true` and pass `secondMark` on the same call.
+The pointer checks the pair and displays the marks one at a time.
+The default tool accepts only the single mark.
+
 To lead the eye to a bar, [enable a moving pointer](GLIDE.md) with
 `glide: true`. Pass `signal` to stop a cue when a turn is cancelled.
 The default and reduced-motion presentations show the ring immediately.
@@ -76,11 +81,15 @@ Set `showCursor: true` to leave the assistant arrow on the verified mark
 during the highlight, with or without a glide. It vanishes with the ring.
 Neither option moves the system pointer or changes a selection.
 
-If the host already reads and verifies the screen before each turn, use
-`visualAnswerInstructions` from this entry alongside the actual tool schema.
-It makes a relevant point part of an ordinary answer. It never grants authority
-to change the chart. The full `vizScreenInstructions()` includes the same guidance
-when the model is responsible for requesting its own fresh read.
+If the host supplies a fresh measurement read, pass the `turn.system`
+returned by `prepareWithMeasurements` alongside its matching tools. For a
+pausing page with a paired port, use the [same settings](FOLLOW_UPS.md) on
+both sides, including `onePointPerMessage: true` and `pairedPoints: true`.
+A host preparing its own measured packet can call `measuredInstructions`
+with those options. For a model that requests its own read, use
+`vizScreenInstructions` with the matching options. The fixed
+`visualAnswerInstructions` string is only general guidance. It does
+not describe page pauses or authorize changes to a chart.
 
 Optionally append `systemInstructions` to the model's system message when
 registering both tools. This fixed text works without a browser. It contains
@@ -97,6 +106,10 @@ to `true` when the host provides that capability. No flag registers a tool.
 
 | Flag | Host support |
 |---|---|
+| `focus` | The current turn includes an authorized selection and the last delivered subject, when known. |
+| `pointBeforeAnswer` | Ask for a verified point before naming a visible mark on an ordinary question. |
+| `pairedPoints` | The port accepts a second mark from the same read in one comparison call. |
+| `onePointPerMessage` | Ask for one screen call per model message and a result before the next call. |
 | `hover` | A session port with `gestures: ['hover']` and the default `viz.hover` name. The host provides the on-screen response. |
 | `proposeSelection` | A separate action that requires the viewer's confirmation before changing a selection or filter. |
 | `notes` | A session port with `notes: true` and the default `viz.note` name. Cite verified session references. |
@@ -140,8 +153,9 @@ const instructions = vizScreenInstructions({ changes: true });
 function forTurn(scope: string, retained?: string) {
   return {
     chart_context: () => context.read({ scope, ...(retained && { retained }) }),
-    point_at_mark: ({ snapshot, mark }: { snapshot: string; mark: string }) =>
-      context.point(snapshot, mark),
+    point_at_mark: ({ snapshot, mark, secondMark }: {
+      snapshot: string; mark: string; secondMark?: string;
+    }) => context.point(snapshot, mark, secondMark),
   };
 }
 ```
@@ -237,8 +251,10 @@ All new turns retire old mark IDs. The [host example](../../../skills/vizfootpri
 demonstrates both paths.
 
 The optional investigation (`compare`, `trend` or `distribution`) changes
-guidance only. Preparation refuses a dashboard with omitted or unregistered
-charts. Review the packet's metadata separately. `includeValues: false`
+guidance only. Preparation refuses omitted or unapproved views. Use
+`describeOnly: ['scatter']` to share that view’s description without a
+measurement reader. Keep those IDs out of `charts`. Review the packet's
+metadata separately. `includeValues: false`
 limits the description, while `chart_context` still shares approved
 measurements. Use a fresh tool read for values.
 

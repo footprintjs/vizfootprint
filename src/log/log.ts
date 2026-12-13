@@ -168,10 +168,12 @@ export interface CommitRecord {
    * silently re-answered.
    */
   readonly data?: Readonly<Record<string, string>>;
-  /** JSON tuple of the dashboard revision, default table and chart table when the point was selected. */
+  /** JSON tuple of the dashboard revision, default table and chart table when the point or enrolled interval/set was selected. */
   readonly pointSource?: string;
   /** The original commit id for each bookmark cited in this note, captured when the note was written. */
   readonly bookmarkTargets?: Readonly<Record<string, string>>;
+  /** Saved condition digests at note creation. No row IDs or condition values. */
+  readonly savedSources?: Readonly<Record<string, string>>;
   /**
    * The RESOURCES this commit was true of: name → the version the dashboard
    * held when it landed (absent when the def declares none).
@@ -240,6 +242,8 @@ export interface CommitInput {
   pointSource?: string;
   /** Original bookmark targets. See {@link CommitRecord.bookmarkTargets}. */
   bookmarkTargets?: Readonly<Record<string, string>>;
+  /** Original saved condition digests. See {@link CommitRecord.savedSources}. */
+  savedSources?: Readonly<Record<string, string>>;
   /** The resource versions this commit is true of; absent = ask the log's `stampResources` hook, if any. */
   resources?: Readonly<Record<string, string>>;
   /** The extents this commit is true of (table → row count); absent = ask the log's `stampExtents` hook, if any. */
@@ -574,7 +578,7 @@ export function serializeLog(records: readonly CommitRecord[]): string {
 const RECORD_KEYS = new Set([
   'id', 'parent', 'correlationId', 'agentCall', 'approval', 'viewId', 'actorMeta', 'kind', 'field',
   'value', 'fields', 'clientViewIds', 'predicateSQL', 'cause', 'ts', 'data',
-  'pointSource', 'bookmarkTargets', 'resources', 'extents', 'clears',
+  'pointSource', 'bookmarkTargets', 'savedSources', 'resources', 'extents', 'clears',
 ]);
 
 /**
@@ -716,7 +720,7 @@ function recordProblems(raw: unknown): string[] {
 }
 
 /** Rebuild ONE record data-only, from named fields. Nothing smuggled survives. */
-function rebuildRecord(raw: Record<string, unknown>, stamps: Pick<CommitRecord, 'pointSource' | 'bookmarkTargets'>): CommitRecord {
+function rebuildRecord(raw: Record<string, unknown>, stamps: Pick<CommitRecord, 'pointSource' | 'bookmarkTargets' | 'savedSources'>): CommitRecord {
   const record: CommitRecord = {
     id: raw.id as string,
     parent: raw.parent as string | null,

@@ -395,6 +395,7 @@ describe('createSessionView — in-process session source', () => {
     const refusing = { ...session, dispatch: (() => ({ ok: false, verb: 'describe', intent: 'requested', rejection: { code: 'guard-failed', detail: 'no words' } })) as unknown as SessionLike['dispatch'] };
     const view = createSessionView(sessionSource(refusing as unknown as SessionLike));
     await view.refresh();
+    expect(await view.tryBookmark!('refused')).toEqual({ ok: false, sentence: 'no words' });
     expect(await view.describe('note:n1', 'caption', { text: '', author: { kind: 'human' } })).toEqual({ ok: false, sentence: 'no words' });
     const ok = createSessionView(sessionSource(session as unknown as SessionLike));
     await ok.refresh();

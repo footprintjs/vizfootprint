@@ -123,11 +123,12 @@ function DeskBody(props: DeskProps): ReactNode {
     const clause = c.clauseId ?? c.id;
     return {
       id: c.id,
+      label: c.label,
       ...(c.weight !== undefined ? { weight: c.weight } : {}),
       ...(c.caption !== undefined ? { caption: c.caption } : {}),
       render: c.render,
       active: liveViews.has(clause),
-      onClear: () => void view.clear(clause, `clear ${desk.label(c.id)}`),
+      onClear: () => void view.clear(clause, `clear ${c.label ?? desk.label(c.id)}`),
       onEdit: () => editChart(c.id),
     };
   });

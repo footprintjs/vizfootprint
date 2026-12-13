@@ -105,7 +105,8 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
       fields: clause.fields && [text(clause.fields[0]), text(clause.fields[1])],
     });
   }
-  const hovered = input.hover?.hovered;
+  const hover = options.includeHover === false ? undefined : input.hover;
+  const hovered = hover?.hovered;
   const hoveredKeys: string[] = [];
   if (include && options.hoverKeys && hovered) for (const key of hovered) {
     if (hoveredKeys.length === 12) { partial = true; break; }
@@ -119,7 +120,9 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     channels: Object.fromEntries(channels), details, selections, resolve: input.selection?.resolve, outline,
     marks: input.unavailable ? undefined : input.marks, omitted: input.omitted, unavailable: !include && input.unavailable ? 'unavailable' : words(input.unavailable),
     actions: input.unavailable ? [] : input.actions && limited(input.actions).map(text),
-    hovered: hovered?.size ?? 0, partlyHovered: input.hover?.partly?.size ?? 0, hoveredKeys: hoveredKeys.length ? hoveredKeys : undefined,
+    ...(options.includeHover !== false && {
+      hovered: hovered?.size ?? 0, partlyHovered: hover?.partly?.size ?? 0, hoveredKeys: hoveredKeys.length ? hoveredKeys : undefined,
+    }),
     ...(partial && { partial: true }),
   };
 }

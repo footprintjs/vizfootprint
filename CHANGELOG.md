@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Add [server-side context helpers](ui/src/screen/README.md) and a CommonJS entry for dashboard chart proposals.
+- Let a [screen assistant](ui/src/pointer/FOLLOW_UPS.md) carry a current selection and delivered subject, report binding availability and share dense descriptions separately from measured marks.
+- **Breaking:** `ChartDescription.hovered` and `partlyHovered` are optional. With `includeHover: false` their absence means that hover is unreported. Default snapshots still include both counts.
+- **Breaking:** Bookmark callbacks can now return a refusal sentence or `{ ok: false, sentence }`. If a callback used to return an incidental string, use a block body to discard it. Numeric returns are still ignored. The callback from `useTimeTravel()` can resolve to a result as well as `void`.
+- Show two measured marks in order with one page call when paired points are enabled. Require a fresh picture before the second gesture.
+- Verify opt-in [group citations](src/session/noteCitation/README.md) when reopening a report, including a saved selection on a second table. Add static reports, custom bylines and slide labels.
+- Expose proposal decisions and themed approvals, retain recipe titles and explain why comparison bars require nonnegative values.
+- Keep bookmark refusals visible, project the time rail and its keys over the same visible steps and expose per-view mark locators.
+
 ## 6.5.0 — 2026-12-12
 
 - Load [individual charts and dashboard context](ui/src/entries/README.md) on demand. The main entry and lazy imports share one registry. Serve the ESM files with their sibling chunks if copying the distribution.

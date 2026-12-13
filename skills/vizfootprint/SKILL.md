@@ -13,6 +13,7 @@ Work from the installed version's public exports. Pick the reference that matche
 | Share context on the next turn or after compaction | [Retained context](references/turns.md) |
 | Compare actual before and after payloads | [Click example](references/comparison.md) |
 | Port the entire example to another app | [Integration](references/integration.md) |
+| Read packets on a server | [Server](examples/server.mjs) |
 | Connect model tools and check a follow-up | [Tool calls](references/tools.md) |
 | Point, hover, select or brush | [Interaction](references/actions.md) |
 | Add or remove a chart in the dashboard | [Dashboard grid](references/grid.md) |

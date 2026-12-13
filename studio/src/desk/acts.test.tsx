@@ -428,3 +428,12 @@ describe('who is answerable for the session', () => {
     expect(disposed).toEqual(['mine']); // the host's is still the host's
   });
 });
+
+it('uses an approved panel label for both the spoken control and the action history', async () => {
+  const { session, view } = openLibrary();
+  await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
+  await view.refresh();
+  render(<Desk view={view} charts={desk => twoCells(desk).map(cell => ({ ...cell, label: 'Reading list' }))} />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Clear the Reading list selection' })); });
+  expect(view.getState().commits.some(c => c.intent === 'clear Reading list')).toBe(true);
+});

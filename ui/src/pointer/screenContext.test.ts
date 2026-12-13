@@ -246,3 +246,16 @@ it('a real VizBar points with fresh delta IDs and refuses the old picture after 
     delete (document as { elementFromPoint?: unknown }).elementFromPoint;
   }
 });
+
+it('checks both held IDs and forwards the ordered pair with the actual per-mark result', async () => {
+  const outcome = { ok: false, reason: 'stopped', points: [{ display: 'shown' }, { display: 'not_attempted' }] };
+  const api = start(frame('a'), outcome, frame('b'));
+  await api.read({ scope });
+  expect(await api.point('a', 'a-0', 'a-0')).toEqual({ ok: false, reason: 'bad_arguments' });
+  expect(await api.point('a', 'a-0', 'other')).toEqual({ ok: false, reason: 'unknown_mark' });
+  expect(await api.point('a', 'other', 'a-0')).toEqual({ ok: false, reason: 'unknown_mark' });
+  expect(api.call).toHaveBeenCalledTimes(1);
+  expect(await api.point('a', 'a-0', 'a-1')).toEqual(outcome);
+  expect(api.call).toHaveBeenLastCalledWith('point_at_mark', { snapshot: 'a', mark: 'a-0', secondMark: 'a-1' });
+  expect(await api.read({ scope, retained: 'a' })).toMatchObject({ kind: 'full' });
+});

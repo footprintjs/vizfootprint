@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { applyDashboardUpdate } from 'vizfootprint-ui';
+import { applyDashboardUpdate } from 'vizfootprint-ui/screen';
 import { screenVersion } from '../measurements.mjs';
 import { unspecified } from '../geo/picture.mjs';
 

@@ -14,7 +14,7 @@ const compare = {
 } as const;
 const bins = { id: 'duration', title: 'Wait times', goal: 'distribution', bins: 2, measure } as const;
 const rows = [{ desk: 'A', wait: 3 }, { desk: 'B', wait: 5 }];
-function openBoard(cell?: DashboardChartsOptions['cell'], session: DashboardChartsOptions['view'] = 'local') {
+function openBoard(cell?: DashboardChartsOptions['cell'], session: DashboardChartsOptions['view'] = 'local', onDecision?: DashboardChartsOptions['onDecision']) {
   let state = { revision: '1', rowsFor: (): typeof rows | undefined => rows };
   let chart!: ReturnType<typeof useDashboardCharts>;
   let pause = false;
@@ -25,7 +25,7 @@ function openBoard(cell?: DashboardChartsOptions['cell'], session: DashboardChar
   }
   const current = vi.fn<DashboardChartsOptions['current']>(() => state);
   function Board({ recipes }: {recipes: readonly ChartRecipe[]}) {
-    chart = useDashboardCharts({ view: session, recipes, current, cell });
+    chart = useDashboardCharts({ view: session, recipes, current, cell, onDecision });
     return <>
       {chart.cells.map(c => <section key={c.id}>{c.caption}{c.render({ width: 460, height: 210 })}</section>)}
       {chart.approval}<Wait />
@@ -70,7 +70,7 @@ it('adds a native measured cell only on approval, follows data and supports keep
   h.request();
   await h.press('Add chart');
   expect(menu.propose('viz.add_chart', { goal: 'distribution' }).status).toBe('refused');
-  expect(h.chart.cells[0]).toMatchObject({ id: 'desks', caption: 'Same theme', weight: 2, clauseId: 'desk' });
+  expect(h.chart.cells[0]).toMatchObject({ id: 'desks', label: 'Queue', caption: 'Same theme', weight: 2, clauseId: 'desk' });
   expect(h.view.getByRole('status').textContent).toContain('added');
   const bars = () => h.view.container.querySelectorAll('.vzf-barrect');
   expect(bars()).toHaveLength(2);
@@ -220,4 +220,79 @@ it('holds the menu while an accepted change is being confirmed', async () => {
   await act(async () => release());
   expect(h.chart.cells.map(c => c.id)).toEqual(['desks']);
   expect(view.getState().commits).toHaveLength(1);
+});
+
+it('keeps stable host controls, emits decisions exactly once and retires stale callbacks', async () => {
+  const decisions = vi.fn();
+  const h = openBoard(undefined, 'local', decisions);
+  h.request();
+  const { approval, pending } = h.chart;
+  h.refresh();
+  expect(h.chart.approval).toBe(approval);
+  expect(h.chart.pending).toBe(pending);
+  expect(h.view.getByRole('button', { name: 'Add chart' }).getAttribute('style')).toContain('--vzf-ink');
+  h.state.revision = '2';
+  h.refresh();
+  expect(h.chart.pending).toBeNull();
+  await pending!.approve();
+  h.request();
+  const next = h.chart.pending!;
+  await act(async () => {
+    await next.approve();
+    await next.decline();
+  });
+  h.request('desks', true);
+  await h.press('Keep chart');
+  expect(decisions.mock.calls.map(([d]) => [d.id, d.action, d.status])).toEqual([
+    ['desks', 'add', 'awaiting-viewer'], ['desks', 'add', 'expired'],
+    ['desks', 'add', 'awaiting-viewer'], ['desks', 'add', 'applied'],
+    ['desks', 'remove', 'awaiting-viewer'], ['desks', 'remove', 'declined'],
+  ]);
+});
+
+it('reports a missing acknowledgement once, without promoting it to a decline', async () => {
+  const { view } = openLibrary();
+  await view.refresh();
+  const decisions = vi.fn(() => { throw Error('observer failed'); });
+  const h = openBoard(undefined, view, decisions);
+  vi.spyOn(view, 'setLayoutNote').mockRejectedValueOnce(Error('lost ack'));
+  h.request();
+  await h.press('Add chart');
+  expect(h.view.getByRole('status').textContent).toContain('check the outcome');
+  expect(decisions).toHaveBeenLastCalledWith({ id: 'desks', action: 'add', status: 'unknown' });
+  expect(h.chart.cells).toEqual([]);
+  h.request();
+  await h.press('Add chart');
+  expect(decisions).toHaveBeenLastCalledWith({ id: 'desks', action: 'add', status: 'applied' });
+  expect(decisions).toHaveBeenCalledTimes(4);
+});
+
+it('announces expiry on a refusal at write time', async () => {
+  const statuses: string[] = [];
+  const h = openBoard(undefined, 'local', d => statuses.push(d.status));
+  h.request();
+  h.state.revision = '3';
+  await h.press('Add chart');
+  expect(statuses).toEqual(['awaiting-viewer', 'expired']);
+});
+
+it('a revision change during a write cannot replace a lost acknowledgement with expiry', async () => {
+  const { view } = openLibrary();
+  await view.refresh();
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  vi.spyOn(view, 'setLayoutNote').mockImplementation(async () => {
+    await wait;
+    throw Error('lost acknowledgement');
+  });
+  const statuses: string[] = [];
+  const h = openBoard(undefined, view, d => statuses.push(d.status));
+  h.request();
+  await h.press('Add chart');
+  h.state.revision = '2';
+  h.refresh();
+  expect(h.chart.pending).toBeNull();
+  expect(statuses).toEqual(['awaiting-viewer']);
+  await act(async () => release());
+  expect(statuses).toEqual(['awaiting-viewer', 'unknown']);
 });

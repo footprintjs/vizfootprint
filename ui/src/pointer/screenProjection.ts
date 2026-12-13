@@ -1,8 +1,9 @@
 /** Keep the model's evidence separate from identities and placement held by the browser. */
 import {
   MAX_BARS, MAX_SCREEN_ROWS,
-  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
+  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenBar, type ScreenMark,
 } from '../contract/locate.js';
+import type { ScreenAxis } from './screenFields.js';
 
 export const MAX_BYTES = 4096;
 export const fail = (reason: string) => ({ ok: false as const, reason });
@@ -19,37 +20,48 @@ export interface Binding {
   readonly field: string;
   readonly title: string;
   readonly unit: string;
+  readonly axis: ScreenAxis;
   readonly readers: Set<() => BarFrame | MarkFrame | undefined>;
   readonly screen: BarScreen & MarkScreen;
 }
 
 export type CueFrame = BarFrame | { readonly element: Element };
 interface Target {
+  readonly viewId: string;
+  readonly field: string;
   readonly frame: CueFrame;
   readonly label: string;
   readonly measure: number;
   readonly unit: string;
 }
 
-function available(element: Element) {
+export function available(element: Element) {
   if (!element.isConnected || element.ownerDocument !== document) return false;
   if (element.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return false;
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0;
 }
 
-/** Distinguish marks with equal *values*. Refuse ambiguous addresses even across page boundaries. */
-function validate(root: Element, marks: readonly ScreenMark[]) {
-  const keys = new Set<string>();
+/** Both bar and mark ports accept host-provided rows. Check even the
+ * off-page labels, because the locator searches the entire chart. */
+export function invalidRows(rows: readonly ScreenBar[]) {
   const labels = new Set<string>();
+  for (const { label, measure, outline } of rows) {
+    if (!text(label) || !Number.isFinite(measure) || !['none', 'selected', 'excluded'].includes(outline)) return 'unsupported';
+    if (labels.has(label)) return 'ambiguous';
+    labels.add(label);
+  }
+  return undefined;
+}
+
+function validateElements(root: Element, marks: readonly ScreenMark[]) {
+  const keys = new Set<string>();
   const elements = new Set<Element>();
-  for (const { key, label, measure, outline, element } of marks) {
-    if (!text(key) || !text(label) || !Number.isFinite(measure)
-      || !['none', 'selected', 'excluded'].includes(outline)) return 'unsupported';
-    if (keys.has(key) || labels.has(label) || elements.has(element)) return 'ambiguous';
+  for (const { key, element } of marks) {
+    if (!text(key)) return 'unsupported';
+    if (keys.has(key) || elements.has(element)) return 'ambiguous';
     if (root === element || !root.contains(element) || !available(element)) return 'unavailable';
     keys.add(key);
-    labels.add(label);
     elements.add(element);
   }
   return undefined;
@@ -72,16 +84,25 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
     if (!Number.isSafeInteger(omitted) || omitted < 0) return fail('unsupported');
     const nativeBar = 'bars' in frame;
     if (nativeBar && (frame.viewId !== binding.viewId || frame.field !== binding.field)) return fail('unavailable');
-    const rows = nativeBar ? frame.bars : frame.marks;
-    if (typeof rows === 'string') return fail(rows);
+    const raw = nativeBar ? frame.bars : frame.marks;
+    if (typeof raw === 'string') return fail(raw);
     const { title, unit } = binding;
-    if (rows.length > MAX_SCREEN_ROWS || title.length > MAX_BYTES || unit.length > MAX_BYTES) return fail('context_too_large');
+    if (raw.length > MAX_SCREEN_ROWS || title.length > MAX_BYTES || unit.length > MAX_BYTES) return fail('context_too_large');
+    // Keep only the exact public values checked here, even for an adapter with getters.
+    const rows = raw.map(row => {
+      const { label, measure, outline } = row;
+      if (nativeBar) return { label, measure, outline };
+      const { key, element } = row as ScreenMark;
+      return { label, measure, outline, key, element };
+    });
+    const invalid = invalidRows(rows);
+    if (invalid) return fail(invalid);
     const start = page?.offset ?? 0;
     if (start > rows.length) return fail('bad_arguments');
     const end = page ? Math.min(rows.length, start + page.limit) : rows.length;
     if (marks.length + end - start > MAX_BARS) return fail('context_too_large');
     if (!nativeBar) {
-      const reason = validate(element, frame.marks as readonly ScreenMark[]);
+      const reason = validateElements(element, rows as readonly ScreenMark[]);
       if (reason) return fail(reason);
     }
     identity.push(element);
@@ -90,20 +111,21 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
     if (page) {
       identity.push(String(omitted));
       for (const row of rows) identity.push(row.label, String(row.measure), row.outline);
-      if (!nativeBar) for (const row of frame.marks as readonly ScreenMark[]) identity.push(row.key, row.element);
+      if (!nativeBar) for (const row of rows as readonly ScreenMark[]) identity.push(row.key, row.element);
     }
-    charts.push({ chart, title, unit, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
+    charts.push({ chart, title, unit, ...binding.axis, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
     for (let i = start; i < end; i++) {
       const row = rows[i]!;
       const { label, measure, outline } = row;
       if (label.length > MAX_BYTES) return fail('context_too_large');
       const mark: string = snapshot.slice(0, 12) + '-' + (marks.length + 1);
       marks.push({ mark, chart, label, measure, outline });
-      if (nativeBar) targets.set(mark, { frame, label, measure, unit });
+      const targetData = { viewId: binding.viewId, field: binding.field, label, measure, unit };
+      if (nativeBar) targets.set(mark, { frame, ...targetData });
       else {
         const { element: target, key } = row as ScreenMark;
         if (!page) identity.push(key, target);
-        targets.set(mark, { frame: { element: target }, label, measure, unit });
+        targets.set(mark, { frame: { element: target }, ...targetData });
       }
     }
   }

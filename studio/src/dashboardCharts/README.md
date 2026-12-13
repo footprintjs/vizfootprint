@@ -129,3 +129,33 @@ Seeking shows a previous layout. To change today's layout, approve a new change.
 Find the runnable host and replay example in the core package under
 `skills/vizfootprint/examples/history.mjs`. See the [report reader](../report/README.md)
 for slides and scrolling findings.
+
+## Follow the viewer's decision
+
+```tsx
+import { DashboardChartApproval, useDashboardCharts } from 'vizfootprint-studio/dashboard-charts';
+
+const extra = useDashboardCharts({
+  ...options,
+  onDecision({ id, action, status }) {
+    showDecision(id, action, status);
+    if (status === 'unknown') refreshBoard();
+  },
+});
+
+return <aside>{extra.approval}</aside>;
+```
+
+`awaiting-viewer` means approval is pending. `declined` leaves the dashboard
+unchanged. `expired` means the preview lost its binding or the write was refused.
+Only `applied` confirms the change. A missing acknowledgement gives `unknown`,
+even if another revision arrived while the write was in flight. Check the new
+layout before trying again. Keep the component keyed by viewer and conversation.
+
+The default control uses the dashboard's surface, ink and line tokens.
+`extra.pending` is stable until the proposal changes. When present, pass it to
+`<DashboardChartApproval pending={extra.pending} />` in a separate host region
+or draw your own buttons over `pending.result`, `pending.approve()` and
+`pending.decline()`. Render a single approval control. Send only the data
+returned by `propose` to the model. The Desk uses the recipe title as the
+spoken label and keeps the recipe ID for selection, layout and replay.

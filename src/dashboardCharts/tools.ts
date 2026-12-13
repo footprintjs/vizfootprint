@@ -1,4 +1,6 @@
-import { createToolNameMap, type VizToolNameStyle } from '../agent/toolNames.js';
+import { chartNames, refuse, requestFor, resolveRecipe, type ChartRefusal } from './receipt.js';
+import { signedComparison } from './signed.js';
+import type { VizToolNameStyle } from '../agent/toolNames.js';
 import type { VizTool } from '../agent/port.js';
 import { buildChart, validateChartRecipe, type ChartData, type ChartRecipe } from './model.js';
 
@@ -26,7 +28,7 @@ export interface DashboardChartHost {
   /** Compare and set against current viewer, permissions and revision at write time. */
   readonly commit: (change: ChartChange) => boolean | Promise<boolean>;
 }
-export type ChartRefusal = { readonly status: 'refused'; readonly reason: string };
+export type { ChartRefusal } from './receipt.js';
 export interface PendingChart {
   readonly status: 'ready';
   /** The only part of the proposal intended for a tool result. */
@@ -49,11 +51,6 @@ export interface DashboardChartPort {
   readonly panels: () => readonly { recipe: ChartRecipe; data: ChartData | null }[];
 }
 
-const why = {
-  compare: 'Bars compare the same measure across categories. Grouped bars split each category using a common scale.',
-  distribution: 'A histogram shows how many observations fall in each range. All groups use the same boundaries.',
-  correlation: 'A signed heatmap compares pairs of numeric fields on the same rows. Correlation does not establish cause.',
-};
 export const dashboardChartSkill = [
   'Use viz.add_chart only when the user wants a new chart. Choose compare for category or grouped comparisons,',
   'distribution for bins or spread, and correlation for linear relationships between numeric measurements.',
@@ -61,28 +58,11 @@ export const dashboardChartSkill = [
   'Use viz.remove_chart only for a named visible panel. A proposal is pending until the viewer approves it.',
   'Never infer an anomaly, significance or a cause from one of these descriptive charts.',
 ].join(' ');
-const refuse = (reason: string): ChartRefusal => ({ status: 'refused', reason });
-const stale = () => refuse('The dashboard changed or access expired. Request a new preview.');
-const spent = () => refuse('This proposal has already been answered.');
-
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
-function argsOf(input: unknown): { id?: string; goal?: string } | undefined {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return;
-  const args: { id?: string; goal?: string } = {};
-  for (const key of Reflect.ownKeys(input)) {
-    if (key !== 'id' && key !== 'goal') return;
-    const value = Object.getOwnPropertyDescriptor(input, key)?.value;
-    if (typeof value !== 'string' || !value) return;
-    args[key] = value;
-  }
-  return args;
-}
-
 /** One port per authorized catalog. Rebuild on catalog, owner or field grant changes. */
 export function dashboardChartTools(host: DashboardChartHost): DashboardChartPort {
-  const namespace = host.namespace ?? 'viz';
-  const map = createToolNameMap(namespace, host.names ?? 'dotted', [{name:'add_chart'}, {name:'remove_chart'}]);
-  const ADD = map.encode(namespace + '.add_chart'), REMOVE = map.encode(namespace + '.remove_chart');
+  const names = chartNames(host);
+  const { add: ADD, remove: REMOVE } = names;
   const instructions = dashboardChartSkill.replace('viz.add_chart', ADD).replace('viz.remove_chart', REMOVE);
   const recipes = host.recipes.map(validateChartRecipe);
   const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
@@ -101,7 +81,7 @@ export function dashboardChartTools(host: DashboardChartHost): DashboardChartPor
     try {
       const rows = snap.rowsFor(recipe.id);
       return rows && buildChart(recipe, rows);
-    } catch { return undefined; }
+    } catch (error) { return error === signedComparison ? 'signed' as const : undefined; }
   }
   return {
     instructions,
@@ -134,50 +114,51 @@ export function dashboardChartTools(host: DashboardChartHost): DashboardChartPor
       const panels = [];
       for (const id of snap.visible) {
         const recipe = byId.get(id)!;
-        const data = project(snap, recipe) ?? null;
+        const reading = project(snap, recipe);
+        const data = reading === 'signed' ? null : reading ?? null;
         if (snap.revision !== read()?.revision) return [];
         panels.push({ recipe: structuredClone(recipe), data });
       }
       return panels;
     },
     prepare(name, input) {
-      const args = argsOf(input);
-      const adding = name === ADD;
-      if (!args || !(adding ? args.goal : name === REMOVE && args.id && !args.goal)) return refuse('Invalid chart request.');
+      const request = requestFor(names, name, input);
+      if (!request) return refuse('invalid');
       const snap = read();
-      if (!snap) return stale();
+      if (!snap) return refuse('stale');
       const { revision } = snap;
       const before = Object.freeze([...snap.visible]);
-      if (adding && before.length >= 6) return refuse('Remove a panel before adding another.');
-      const matches = recipes.filter(r => (args.id === undefined || args.id === r.id) &&
-        (adding ? r.goal === args.goal && !before.includes(r.id) : before.includes(r.id)));
-      if (matches.length !== 1) return refuse(matches.length ? 'Choose one matching recipe by id.' : 'That chart is not available for this action.');
-      const recipe = matches[0]!, { id, title } = recipe;
-      if (adding && !project(snap, recipe)) return refuse('No complete usable data for this chart.');
-      if (revision !== read()?.revision) return stale();
+      const found = resolveRecipe(recipes, before, request);
+      if ('status' in found) return found;
+      const { recipe, result } = found;
+      const { id, action } = result;
+      const { adding } = request;
+      const reading = adding && project(snap, recipe);
+      if (revision !== read()?.revision) return refuse('stale');
+      if (reading === 'signed') return refuse('signed');
+      if (adding && !reading) return refuse('data');
       const after = Object.freeze(adding ? [...before, id] : before.filter(v => v !== id));
-      const action = adding ? 'add' : 'remove';
       const change: ChartChange = Object.freeze({ revision, action, id, before, after });
       let answered = false;
       return {
         status: 'ready',
-        result: Object.freeze({ status: 'awaiting-viewer', action, id, title,
-          why: adding ? why[recipe.goal] : 'Remove only this panel. The underlying data and filters stay in place.' }),
+        result,
         decline() {
-          if (answered) return spent();
+          if (answered) return refuse('spent');
           answered = true;
           return { status: 'declined' };
         },
         async approve() {
-          if (answered) return spent();
+          if (answered) return refuse('spent');
           answered = true;
           const current = read();
-          if (current?.revision !== revision || !same(current.visible, before) ||
-              (adding && !project(current, recipe)) || read()?.revision !== revision) return stale();
+          if (current?.revision !== revision || !same(current.visible, before)) return refuse('stale');
+          const fresh = adding && project(current, recipe);
+          if ((adding && !fresh) || fresh === 'signed' || read()?.revision !== revision) return refuse('stale');
           try {
             const applied = await host.commit(change);
             if (applied === true) return { status: 'applied', change };
-            if (applied === false) return stale();
+            if (applied === false) return refuse('stale');
           } catch { /* A missing acknowledgement does not prove there was no write. */ }
           return { status: 'unknown', reason: 'Refresh the dashboard to check the outcome before requesting another change.' };
         },

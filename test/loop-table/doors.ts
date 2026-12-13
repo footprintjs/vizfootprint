@@ -81,7 +81,8 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'return-to-now': ['store.returnToNow', 'prop.TimeTravelBarProps.onReturnToNow'],
   'undo': ['store.undo', 'session.undo', 'prop.BranchMapProps.onUndo'],
   'bring-over': ['store.bringOver', 'session.bringOver', 'prop.BranchMapProps.onBringOver'],
-  'bookmark': ['store.bookmark', 'session.bookmark', 'act.bookmark', 'tool.viz.bookmark', 'prop.BookmarkModalProps.onSave', 'prop.TimeTravelBarProps.onNameBookmark'],
+  // The native reply-bearing method performs the same gesture (bookmark.test.tsx).
+  'bookmark': ['store.bookmark', 'store.tryBookmark', 'session.bookmark', 'act.bookmark', 'tool.viz.bookmark', 'prop.BookmarkModalProps.onSave', 'prop.TimeTravelBarProps.onNameBookmark'],
   'bookmark-rename': ['session.renameBookmark'],
   'bookmark-describe': ['session.describeBookmark'],
   'bookmark-forget': ['session.forgetBookmark'],

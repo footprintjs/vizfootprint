@@ -5,8 +5,12 @@
  * Esc / Cancel / backdrop click cancel, and it shows WHICH commit the flag will
  * mark. An empty name falls back to `defaultName` (the bar passes `bookmark-N`).
  */
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { DescribeOutcome } from '../adapter/sessionView.js';
 import { VizModal } from '../layout/VizModal.js';
+
+export type BookmarkAnswer = void | string | DescribeOutcome;
+const unconfirmed = 'The bookmark could not be confirmed. Check your bookmarks before trying again.';
 
 export interface BookmarkModalProps {
   readonly open: boolean;
@@ -16,7 +20,9 @@ export interface BookmarkModalProps {
   readonly commitLabel?: string;
   /** Used when the field is left empty (e.g. `bookmark-3`). */
   readonly defaultName?: string;
-  readonly onSave: (label: string) => void;
+  /** A sentence or an explicit refusal keeps the dialog open. The separate void
+   * signature also accepts legacy callbacks such as label => names.push(label). */
+  readonly onSave: ((label: string) => BookmarkAnswer | Promise<BookmarkAnswer>) | ((label: string) => void);
   readonly onClose: () => void;
 }
 
@@ -24,14 +30,35 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
   const { open, onSave, onClose } = props;
   const [name, setName] = useState('');
 
-  // a fresh field every time the prompt opens
-  useEffect(() => {
-    if (open) setName('');
+  const [message, setMessage] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const current = useRef<object | null>(null);
+
+  // A late reply for a closed dialog cannot close or annotate the next one.
+  useLayoutEffect(() => {
+    setName('');
+    setMessage('');
+    setWaiting(false);
+    return () => { current.current = null; };
   }, [open]);
 
-  const save = (): void => {
-    onSave(name.trim() || props.defaultName || 'bookmark');
-    onClose();
+  const save = async (): Promise<void> => {
+    if (current.current) return;
+    const request = {};
+    current.current = request;
+    setWaiting(true);
+    setMessage('');
+    let answer: BookmarkAnswer;
+    try {
+      const result = onSave(name.trim() || props.defaultName || 'bookmark');
+      answer = result && typeof result === 'object' && 'then' in result ? await result : result;
+    } catch { answer = unconfirmed; }
+    if (current.current !== request) return;
+    current.current = null;
+    setWaiting(false);
+    if (typeof answer === 'string') setMessage(answer || unconfirmed);
+    else if (answer && typeof answer === 'object' && answer.ok === false) setMessage(answer.sentence || unconfirmed);
+    else onClose();
   };
 
   return (
@@ -47,7 +74,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
           <button type="button" className="vzf-btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="vzf-btn vzf-btn-primary" data-vzf="bookmark-save" onClick={save}>
+          <button type="button" className="vzf-btn vzf-btn-primary" data-vzf="bookmark-save" disabled={waiting} onClick={save}>
             Save bookmark
           </button>
         </>
@@ -59,6 +86,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
           type="text"
           placeholder={props.defaultName ?? 'name this point'}
           aria-label="bookmark name"
+          disabled={waiting}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -71,6 +99,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
             }
           }}
         />
+        {message && <p role="alert">{message}</p>}
         <div className="vzf-bookmark-target">
           {props.commitId !== null ? (
             <>

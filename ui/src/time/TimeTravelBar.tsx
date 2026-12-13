@@ -22,7 +22,7 @@
  * bookmarks there are. The bar derives nothing from the log, and every
  * navigation is a callback: the bar never changes state itself.
  */
-import { useContext, useId, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TimeMenu } from '../layout/timeMenu.js';
 import { useBarWidth } from './useBarWidth.js';
@@ -32,10 +32,17 @@ import type { TimeTravelModel } from './model.js';
 import { railScope } from './rail.js';
 import { presentOffWords, whereWords } from './railWords.js';
 import { TimeRail } from './TimeRail.js';
-import { BookmarkModal } from './BookmarkModal.js';
+import { BookmarkModal, type BookmarkModalProps } from './BookmarkModal.js';
 import { notJudgedSentence } from './notJudgedWords.js';
 import { Icon } from '../primitives/icons.js';
 import type { NotJudgedReport, NotJudgedView } from '../adapter/types.js';
+
+export type TimeBarButton = 'back' | 'forward' | 'bookmark' | 'now' | 'present' | 'stop';
+interface ButtonProps {
+  readonly 'data-testid'?: string;
+  readonly 'aria-label'?: string;
+  readonly name?: string;
+}
 
 export interface TimeTravelBarProps {
   /** What to draw: `timeTravelModel(…)`, or `useTimeTravel(view).model`. */
@@ -53,7 +60,9 @@ export interface TimeTravelBarProps {
   readonly onSeek?: (commitId: string) => void;
   readonly onStepBack?: () => void;
   readonly onStepForward?: () => void;
-  readonly onNameBookmark?: (label: string) => void;
+  readonly onNameBookmark?: BookmarkModalProps['onSave'];
+  readonly showBookmark?: boolean;
+  readonly buttonProps?: Partial<Record<TimeBarButton, ButtonProps>>;
   readonly onReturnToNow?: () => void;
   /** Present the bookmarks: the host owns the show (see `VizCockpit`'s `slideshow`). Omitted, no Present button. */
   readonly onPresent?: () => void;
@@ -64,7 +73,18 @@ export interface TimeTravelBarProps {
 export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   const { model, viewingPast = false, presenting = false } = props;
   const { explore, present } = model;
+  const button = (id: TimeBarButton, label?: string) => {
+    const slot = props.buttonProps?.[id];
+    return { 'data-testid': slot?.['data-testid'], name: slot?.name, 'aria-label': slot?.['aria-label'] || label };
+  };
+  const step = (id: string | null, fallback: TimeTravelBarProps['onStepBack']) => {
+    if (explore.coverage.hidden !== undefined && id !== null) props.onSeek?.(id);
+    else fallback?.();
+  };
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (props.showBookmark === false) setBookmarkModalOpen(false);
+  }, [props.showBookmark]);
   const presentReason = useId();
   const pastReason = useId();
   const bar = useRef<HTMLDivElement>(null);
@@ -87,10 +107,10 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     <span className="vzf-timebar-fraction" data-vzf="step-count" aria-hidden="true">{fraction}</span>
   );
 
-  const bookmark = (
+  const bookmark = props.showBookmark !== false && (
     <button type="button" className={menuBookmark ? 'vzf-control' : 'vzf-control vzf-control-icon'}
       data-vzf="bookmark-open" role={menuBookmark ? 'menuitem' : undefined}
-      aria-label="Bookmark this step" title={presenting ? 'Naming a bookmark is off while presenting' : 'Bookmark this step'}
+      {...button('bookmark', 'Bookmark this step')} title={presenting ? 'Naming a bookmark is off while presenting' : 'Bookmark this step'}
       disabled={presenting} onClick={() => setBookmarkModalOpen(true)}>
       <Icon name="bookmark" />
       {menuBookmark && 'Bookmark this step'}
@@ -101,7 +121,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     <button
       type="button"
       className="vzf-control"
-      data-vzf="present"
+      data-vzf="present" {...button('present')}
       role={compact ? 'menuitem' : undefined}
       // off, but still focusable and readable: the reason says what to do instead
       aria-disabled={presentOff !== null ? 'true' : undefined}
@@ -131,7 +151,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
           </span>
         )}
         {presenting ? (
-          <button type="button" className="vzf-control" data-vzf="present" data-presenting="true" onClick={() => props.onStopPresenting?.()}>
+          <button type="button" className="vzf-control" data-vzf="present" {...button('stop')} data-presenting="true" onClick={() => props.onStopPresenting?.()}>
             <Icon name="stop" />
             Stop presenting
           </button>
@@ -145,10 +165,10 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     <div ref={bar} className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}
       data-stack={stack || undefined} data-tight={tight || undefined}>
       <div className="vzf-timebar-seek" role="group" aria-label="Time travel">
-        <button type="button" className="vzf-control vzf-control-icon" data-step="back" aria-label="Step back" title="Step back" disabled={explore.back === null} onClick={() => props.onStepBack?.()}>
+        <button type="button" className="vzf-control vzf-control-icon" data-step="back" {...button('back', 'Step back')} title="Step back" disabled={explore.back === null} onClick={() => step(explore.back, props.onStepBack)}>
           <Icon name="back" />
         </button>
-        <button type="button" className="vzf-control vzf-control-icon" data-step="forward" aria-label="Step forward" title="Step forward" disabled={explore.forward === null} onClick={() => props.onStepForward?.()}>
+        <button type="button" className="vzf-control vzf-control-icon" data-step="forward" {...button('forward', 'Step forward')} title="Step forward" disabled={explore.forward === null} onClick={() => step(explore.forward, props.onStepForward)}>
           <Icon name="forward" />
         </button>
         {!tight && (count === 0 ? (
@@ -172,7 +192,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
           ) : (
             <>
               <button type="button" className="vzf-control vzf-control-primary" data-vzf="return-now"
-                aria-label="Return to now" aria-describedby={pastReason} title={`Return to now. ${where}. ${whereSaid}`}
+                {...button('now', 'Return to now')} aria-describedby={pastReason} title={`Return to now. ${where}. ${whereSaid}`}
                 onClick={() => props.onReturnToNow?.()}>
                 {narrow ? 'Now' : 'Return to now'}{underNow}
               </button>
@@ -195,7 +215,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
         {!presenting && presentButton}
       </div>, menu.slot)}
       <BookmarkModal
-        open={bookmarkModalOpen}
+        open={bookmarkModalOpen && props.showBookmark !== false}
         commitId={model.cursor}
         commitLabel={model.cursorLabel}
         defaultName={model.suggestedBookmarkName}

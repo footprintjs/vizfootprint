@@ -25,6 +25,7 @@ const bookmarkWords = (bar: RailBar): string => (bar.bookmarkNames.length === 0 
 /** The slider's `aria-valuetext`: where the step in view stands and what it was. */
 export function stepValueText(explore: ExploreModel): string {
   const bar = explore.at === null ? undefined : explore.bars[explore.at - 1];
+  if (explore.cursorGap !== undefined) return 'The current step is hidden on this rail';
   if (bar === undefined) return explore.coverage.cursorMissing ? 'No step in view: the cursor is not among the recorded steps' : 'No step in view';
   return `Step ${String(bar.position)} of ${String(bar.of)}, ${writerWords(bar.writer)}: ${bar.label}${bookmarkWords(bar)}${bar.head ? ', now' : ''}`;
 }

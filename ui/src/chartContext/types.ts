@@ -69,8 +69,8 @@ export interface ChartDescription extends Omit<ChartDescriptionInput, 'fieldLabe
   readonly selections: readonly ChartSelection[];
   readonly resolve?: 'union' | 'intersect';
   /** Row identifiers carried by the hover port. Neither count is a count of marks. */
-  readonly hovered: number;
-  readonly partlyHovered: number;
+  readonly hovered?: number;
+  readonly partlyHovered?: number;
   readonly hoveredKeys?: readonly string[];
   /** One or more fields were over the local bound. Never treat this summary as exhaustive. */
   readonly partial?: true;
@@ -85,6 +85,8 @@ export interface DashboardSnapshot {
 }
 
 export interface DashboardContextOptions {
+  /** Set false to omit transient pointer counts and keys from the committed picture. */
+  readonly includeHover?: boolean;
   /** Count hovers without publishing row identifiers unless explicitly permitted. */
   readonly hoverKeys?: boolean;
   /** Withhold domains, literal selections and outlines. Labels and field metadata are still readable. */

@@ -7,6 +7,18 @@ import { analystTag, modelTag, noteAuthorName, noteByline, sameAuthor, slotsByli
 import type { NoteAuthor } from './index.js';
 
 describe('noteByline', () => {
+  it('preserves bare callback aliases and ignores empty labels', () => {
+    const authors: NoteAuthor[] = [{ kind: 'agent' }, { kind: 'agent' }];
+    expect(authors.map(analystTag)).toEqual(['by the analyst', 'by the analyst']);
+    expect(authors.map(noteByline)).toEqual(['by the analyst', 'by the analyst']);
+    expect(authors.map(noteAuthorName)).toEqual(['the analyst', 'the analyst']);
+    expect(noteByline(authors[0]!, '    ')).toBe('by the analyst');
+  });
+  it('uses an explicit assistant name without dropping model attribution or relabelling the human editor', () => {
+    const agent = { kind: 'agent' as const, model: 'm' };
+    expect(noteByline(agent, 'Guide')).toBe('by Guide, model m');
+    expect(slotsByline({ kind: 'human', by: 'Reader' }, agent, 'Guide')).toBe('title by Reader; words by Guide (model m)');
+  });
   it.each<[NoteAuthor, string]>([
     [{ kind: 'human', by: 'Ada' }, 'by Ada'],
     [{ kind: 'human' }, 'by a person'],

@@ -319,3 +319,13 @@ describe('a thumbnail of a chart taller than the default is drawn at its declare
     expect(drawn.querySelector('[data-chart="heat"] svg.vzf-heatmap')).not.toBeNull();
   });
 });
+
+it('uses a proposed chart title for controls without changing the layout address', () => {
+  const title = 'Mean wait';
+  const charts = [cell('fixed'), { ...cell('extra-2'), label: title, onEdit: vi.fn(), onClear: vi.fn(), active: true }];
+  const { container, getByRole } = render(<VizCockpit charts={charts} layout={flow({ preset: 'focus' })} onLayoutChange={vi.fn()} />);
+  expect(container.querySelector('[data-chart="extra-2"]')?.getAttribute('aria-label')).toBe(title);
+  for (const name of ['Edit Mean wait', 'Clear the Mean wait selection', 'Focus Mean wait']) {
+    expect(getByRole('button', { name })).toBeDefined();
+  }
+});

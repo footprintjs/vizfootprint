@@ -50,6 +50,7 @@ Links use the source checkout. With installed archives, open each entry path ins
 | [Open a story page](../ui/src/story/page/README.md) | `vizfootprint-ui/story/page` | [src/story/page/index.ts](../ui/src/story/page/index.ts) | `DashboardPage` |
 | [Encode a story](../ui/src/story/page/README.md) | `vizfootprint-ui/story/payload` | [src/story/page/payload.ts](../ui/src/story/page/payload.ts) | `encodeStoryPayload` |
 | [Schedule drawing work](../ui/src/scheduler/README.md) | `vizfootprint-ui/scheduler` | [src/scheduler/index.ts](../ui/src/scheduler/index.ts) | `createScheduler` |
+| [Read screen packets on a server](../ui/src/screen/README.md) | `vizfootprint-ui/screen` | [src/screen/index.ts](../ui/src/screen/index.ts) | [`applyDashboardUpdate`](../skills/vizfootprint/examples/server.mjs) |
 | [Read and point at marks](../ui/src/pointer/README.md) | `vizfootprint-ui/pointer` | [src/pointer/index.ts](../ui/src/pointer/index.ts) | [`createVizDashboardAssistant`](../skills/vizfootprint/examples/dashboard.mjs) |
 | [Read chart changes](../ui/src/chartContext/README.md) | `vizfootprint-ui/context` | [src/chartContext/index.ts](../ui/src/chartContext/index.ts) | `createDashboardContext` |
 | [Mount a scatter grid](../ui/src/facets/README.md) | `vizfootprint-ui/facets` | [src/facets/index.ts](../ui/src/facets/index.ts) | `mountFacetGrid` |

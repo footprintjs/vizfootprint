@@ -1,4 +1,4 @@
-export { DashboardContextProvider } from './DashboardContextProvider.js';
+export { DashboardContextProvider, DashboardContextScope } from './DashboardContextProvider.js';
 export { createDashboardContext, type DashboardContext, type DashboardUpdate } from './store.js';
 export { useChartDescription } from './useChartDescription.js';
 export type { ChartDescriptionInput, DashboardSnapshot, DashboardContextOptions, ChartDescription, ChartChannel, ChartSelection } from './types.js';

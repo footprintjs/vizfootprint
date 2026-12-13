@@ -391,9 +391,18 @@ function pointerOverreach(file: Source, files: readonly Source[]): string[] {
 }
 
 describe('rule 5 — the pointer is its own entry, loaded only when a host asks for it', () => {
-  it('no file outside the pointer folder names it, by any import form (a dynamic import included)', () => {
-    const outside = FILES.filter((f) => !f.name.startsWith('pointer/'));
-    expect(outside.flatMap((f) => targetsOf(f, FILES).filter((t) => t.startsWith('pointer/')).map((t) => `${f.name} → ${t}`))).toEqual([]);
+  it('only the lazy pointer and server entries can reach the pointer protocol', () => {
+    const outside = FILES.filter(f => !f.name.startsWith('pointer/'));
+    const edges = outside.flatMap(f => targetsOf(f, FILES)
+      .filter(t => t.startsWith('pointer/') || t === 'screen/index.ts')
+      .map(t => `${f.name} → ${t}`));
+    // No re-export from the UI root. Keep the server entry independent of runtime
+    // rendering as well, checked on the built import graph in packaging.test.mjs.
+    const contract = [
+      'screenInstructions', 'screenMenu', 'captions', 'recordWords',
+      'screenContext', 'screenBindings', 'screenRefusal', 'screenFields', 'screenFocus', 'placementOf',
+    ];
+    expect(edges.sort()).toEqual(contract.map(file => `screen/index.ts → pointer/${file}.ts`).sort());
   });
 
   it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the axis\'s window rule, three named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {

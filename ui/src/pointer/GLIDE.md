@@ -42,7 +42,9 @@ Call `beginTurn()` when a new question supersedes the old one. It clears
 any unfinished flight or lingering ring. Read a fresh picture for that
 question. Pass only a snapshot and a mark ID from the same reply to
 `point_at_mark`. Await the result. Only `ok: true` and `display: 'shown'`
-confirm that the viewer was shown the bar.
+confirm that the viewer was shown the bar. For an opt-in pair,
+[read both display results](FOLLOW_UPS.md#show-a-comparison-in-one-call)
+before describing the comparison.
 
 Keep `revision()` synchronous. Change its value whenever the authorized
 data, scope or history changes. Return `null` while access is unavailable.

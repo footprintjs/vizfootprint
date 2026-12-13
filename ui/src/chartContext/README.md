@@ -2,6 +2,20 @@
 
 One dashboard can describe its committed charts to a local inspector, an assistant, or both. Registration is optional. A chart outside a provider does no description work. Enabling it adds no markup, tool calls, network traffic or automatic prompts.
 
+Use one `DashboardContextProvider` for the dashboard position. For charts in
+other React roots, wrap each subtree in
+`<DashboardContextScope context={dashboard}>…</DashboardContextScope>`.
+Those mounts only own their descriptions. Closing a card leaves the owner’s
+`cursor` and `dataVersion` in place. Use a provider with `context={null}`
+to exclude a preview.
+
+By default the description includes hover counts. To keep transient hover
+out of a conversation, set `createDashboardContext({ includeHover: false })`.
+This omits both counts and all hover keys, even when `hoverKeys` is enabled.
+Leave the host revision unchanged for hover-only gestures. Keep advancing it
+for selection, source, history and permission changes. A fresh measurement
+still catches changes to values on a fixed axis.
+
 ```tsx
 import { useState, useSyncExternalStore } from 'react';
 import {

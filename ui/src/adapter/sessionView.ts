@@ -1427,6 +1427,8 @@ export interface SessionViewOptions {
   readonly as?: Actor;
   /** Refresh the snapshot after each action (default true). */
   readonly refreshOnAction?: boolean;
+  /** Only for a polling host whose bookmark endpoint returns a dispatch result. */
+  readonly bookmarkReplies?: boolean;
   /** The arrangement before any layout commit lands (a host's choice; default `'flow'`). A landed layout always wins. */
   readonly defaultLayout?: LayoutPreset;
 }
@@ -1721,6 +1723,8 @@ export interface SessionView {
    * the wire, which is a different packet.
    */
   bookmark(label: string): Promise<void>;
+  /** For a native session or an opted-in polling endpoint. */
+  tryBookmark?(label: string): Promise<DescribeOutcome>;
   // ── saved selections: saved LOGIC in the library's store (never a commit somebody named) ──
   /**
    * Name a picture: the whole live selection (the default), one view's, or
@@ -2247,6 +2251,14 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       return { ok: true, name: r.name ?? picture.name, applied: (r.applied ?? []).length, cleared: (r.cleared ?? []).length, refused: r.refused ?? [] };
     },
 
+    ...(source.kind === 'session' || options.bookmarkReplies ? {
+      async tryBookmark(label: string) {
+        if (source.kind === 'session') return dispatch({ verb: 'bookmark', label, cause: cause(`bookmark ${label}`) }, { label });
+        const result = await postForOutcome(endpoints.bookmark, { label });
+        await afterAction();
+        return result;
+      },
+    } : {}),
     async bookmark(label) {
       // NOT routed through the generic dispatch() helper: for a poll source that
       // helper always POSTs to endpoints.dispatch, but the demo's bookmark

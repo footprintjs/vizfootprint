@@ -27,6 +27,8 @@ A session that reads a saved selection's rows (`StoryPageSession.savedRows`, opt
 
 ## Present saved findings one at a time
 
+Use `stepLabel="Finding"` to announce “Finding 1 of 3” in the position indicator. The default is “Step”.
+
 `StorySlides` displays one item from a list you already hold. Use it for
 detached snapshots. It does not open a session, restore filters, verify evidence
 or advance on a timer. For a story that drives a live session, use the

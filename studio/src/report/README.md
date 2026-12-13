@@ -2,7 +2,7 @@
 
 A report is an ordered list of saved paragraphs. Each paragraph shows the
 charts its words cite. Move over a linked phrase, focus it with Tab or tap
-it to highlight one mark. Escape clears the highlight. Reading leaves the
+it to highlight the verified marks. Escape clears the highlight. Reading leaves the
 dashboard's filters, timeline and history alone.
 
 ## Load only when the reader opens
@@ -33,6 +33,39 @@ For a single paragraph, import `InlineFinding` from the same entry and pass
 `noteCommitId` instead of `paragraphs`. A page that already uses
 [`StoryPage`](../story/README.md#read-saved-findings-inline) can pass `inline`.
 The page loads this module only when it needs that layout.
+
+## Build from an existing session
+
+Try [the complete saved group example](saved-group.md) to write a note,
+restore a checkpoint and export the cited bars without a running dashboard.
+
+```tsx
+import { reportFromNotes, ReportReader } from 'vizfootprint-studio/report'
+
+const paragraphs = reportFromNotes(session, access)
+const reader = <ReportReader session={session} paragraphs={paragraphs}
+  access={access} charts={charts} agentName="Guide" mode="slides"
+  index={index} onIndexChange={setIndex} stepLabel="Finding" />
+```
+
+The helper reads the active head in first-written order. It keeps the latest
+edits to both slots and omits removed notes. Recompute after a head change.
+Only the ID, writing commit, approved chart map, layout, sticky offset, column
+count and repeat policy belong to a paragraph. The reader always takes its
+session, grant, abort signal and assistant name from the current report.
+Use a grant authorized for these notes and give the reader only approved
+figures. This works directly with the original session. It makes no copy of
+the dashboard definition, rows or providers. The optional agent name leaves
+human bylines and model attribution alone. The position label defaults to
+“Step”.
+
+For a group enable `recordNoteGroups: true` at authoring time and
+`allowGroups: true` on the reader grant. Keep the saved conditions beside
+the ordered checkpoint. Verify that all projected IDs are present on
+distinct marks in the chart at the saved version and extent. The default
+point reader still refuses multiple filters. See the
+[group citation contract](https://github.com/footprintjs/vizfootprint/blob/main/src/session/noteCitation/README.md#verify-a-group-of-rows)
+for the table limit and the difference between a saved rule and a position.
 
 ## Save the words with the evidence
 
@@ -205,13 +238,48 @@ Figures that take more than 45% of a narrow screen or 85% of a wide one,
 including the inset, scroll with the text. Without `ResizeObserver` the
 reading order stays usable. No scroll handler seeks or changes the session.
 
+## Highlight a read-only desk figure
+
+For an `InlineChart` whose renderer uses the desk, pass its cited address and
+IDs into the existing `DeskFigure`. Only that address's `desk.hoverPortOf`
+receives the controlled light. Other cells and the live hover keep their own
+state. Use a view bound to the immutable cited figure.
+
+```tsx
+render: ({ highlighted, citation }) => (
+  <DeskFigure view={figureView} charts={deskCharts} show={[cellId]}
+    highlighted={{ viewId: citation.viewId, ids: highlighted }} />
+)
+```
+
+## Export an authorized static copy
+
+```tsx
+import { renderToStaticMarkup } from 'react-dom/server'
+import { renderStaticReport } from 'vizfootprint-studio/report'
+
+const html = await renderStaticReport({ session, access, charts, paragraphs }, renderToStaticMarkup)
+```
+
+Authorize export separately. Pass immutable chart registrations with
+server-renderable, read-only figures such as fixed-size SVGs. A component
+that waits for browser layout cannot supply a static drawing. The exporter
+uses the same row checks as the interactive reader. It prints a numbered
+figure with the cited IDs lit for each verified phrase. It leaves failed
+references as text and includes the reason. There are no slide controls
+in the exported article. A changed session, revoked grant or withdrawn
+citation during preparation invalidates the export. Once downloaded a copy
+cannot be recalled. Treat it as disclosed data and protect it accordingly.
+The supplied renderer must evaluate the element synchronously during export.
+Retaining the element for later rendering will fail.
+
 ## When a phrase stays plain
 
 The host authorizes the note and the visible rows of each chart. Keep the
 grant and chart registry immutable. Abort the supplied signal when closing
 or revoking access, and install new options for the next authorized snapshot.
 The reader additionally checks each point against its saved source and the
-current grant. An old unstamped point, changed default table, retargeted
+current grant. Under the default point rules an old unstamped point, changed default table, retargeted
 bookmark, missing key, stale version, multiple active filters or ambiguous
 row leaves that link inactive with an explanation. A chart with no verified
 references stays out of the report. The complete table must fit 10,000 rows.

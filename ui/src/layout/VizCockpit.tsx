@@ -66,6 +66,8 @@ import { useFlowRoom } from './useFlowRoom.js';
 /** One chart cell — rendered at its measured size so it fills its share of the middle band. */
 export interface CockpitChart {
   readonly id: string;
+  /** Spoken name for controls. Id remains the stable address. */
+  readonly label?: string;
   /** Relative width on the desktop grid (default 1 — e.g. 3 vs 2 gives a wider scatter). */
   readonly weight?: number;
   /**
@@ -768,6 +770,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                   dragId === c.id ? ' vzf-dragging' : ''
                 }${overId === c.id ? ' vzf-drop-target' : ''}`}
                 data-chart={c.id}
+                aria-label={c.label}
                 data-focused={isFocused ? 'true' : undefined}
                 style={placement}
               >
@@ -783,7 +786,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                   </div>
                 )}
                 {c.onEdit !== undefined && !readOnly && (
-                  <button type="button" className="vzf-cell-edit" data-vzf="cell-edit" aria-label={`Edit ${c.id}`} title="Edit this chart" onClick={c.onEdit}>
+                  <button type="button" className="vzf-cell-edit" data-vzf="cell-edit" aria-label={`Edit ${c.label ?? c.id}`} title="Edit this chart" onClick={c.onEdit}>
                     ✎
                   </button>
                 )}
@@ -798,7 +801,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     type="button"
                     className="vzf-chart-clear"
                     data-vzf="clear-selection"
-                    aria-label={`Clear the ${c.id} selection`}
+                    aria-label={`Clear the ${c.label ?? c.id} selection`}
                     // clearing is an ACT: paused in Present mode, and paused
                     // means inert — a `disabled` button, not one the mouse
                     // merely cannot reach (the keyboard could, and did)
@@ -815,7 +818,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     type="button"
                     className="vzf-thumb-overlay"
                     data-vzf="focus-thumb"
-                    aria-label={`Focus ${c.id}`}
+                    aria-label={`Focus ${c.label ?? c.id}`}
                     disabled={!canArrange}
                     onClick={() => emitLayout({ focusId: c.id })}
                   />

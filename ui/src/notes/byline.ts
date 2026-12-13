@@ -16,9 +16,17 @@ export interface NoteAuthor {
   readonly model?: string;
 }
 
+// Keep one-argument formatters safe as Array.map callbacks. A callback
+// index is never a display name, even when a host passes a bare function.
+function agentLabel(name: unknown): string {
+  return typeof name === 'string' && name.trim() ? name.trim() : 'the analyst';
+}
+
 /** The cell's tag for an agent's words: `by the analyst`, or `the analyst's words, edited`. Undefined for a person's own words, which the cell does not tag. */
-export function analystTag(author: NoteAuthor): string | undefined {
-  if (author.kind === 'agent') return 'by the analyst';
+export function analystTag(author: NoteAuthor): string | undefined;
+export function analystTag(author: NoteAuthor, agentName?: string): string | undefined;
+export function analystTag(author: NoteAuthor, agentName?: string): string | undefined {
+  if (author.kind === 'agent') return `by ${agentLabel(agentName)}`;
   if (author.kind === 'humanEdited') return "the analyst's words, edited";
   return undefined;
 }
@@ -34,13 +42,15 @@ export function modelTag(author: NoteAuthor): string | undefined {
  * `the analyst's words, edited by Ada, model m-1`. A person who gave no name is
  * `a person`; nothing is invented beyond that.
  */
-export function noteByline(author: NoteAuthor): string {
+export function noteByline(author: NoteAuthor): string;
+export function noteByline(author: NoteAuthor, agentName?: string): string;
+export function noteByline(author: NoteAuthor, agentName?: string): string {
   const who =
     author.kind === 'human'
       ? `by ${author.by ?? 'a person'}`
       : author.kind === 'derived'
         ? 'derived by the library'
-        : `${analystTag(author)!}${author.kind === 'humanEdited' && author.by !== undefined ? ` by ${author.by}` : ''}`;
+        : `${analystTag(author, agentName)!}${author.kind === 'humanEdited' && author.by !== undefined ? ` by ${author.by}` : ''}`;
   const model = modelTag(author);
   return model === undefined ? who : `${who}, ${model}`;
 }
@@ -51,8 +61,10 @@ export function noteByline(author: NoteAuthor): string {
  * `the analyst (model m-1), edited by Ada`. The model stays beside the analyst
  * it belongs to, so an edit's person is never read as the model.
  */
-export function noteAuthorName(author: NoteAuthor): string {
-  const who = author.kind === 'human' ? (author.by ?? 'a person') : author.kind === 'derived' ? 'the library' : 'the analyst';
+export function noteAuthorName(author: NoteAuthor): string;
+export function noteAuthorName(author: NoteAuthor, agentName?: string): string;
+export function noteAuthorName(author: NoteAuthor, agentName?: string): string {
+  const who = author.kind === 'human' ? (author.by ?? 'a person') : author.kind === 'derived' ? 'the library' : author.kind === 'agent' ? agentLabel(agentName) : 'the analyst';
   const named = author.model === undefined ? who : `${who} (model ${author.model})`;
   return author.kind === 'humanEdited' ? `${named}, edited${author.by === undefined ? '' : ` by ${author.by}`}` : named;
 }
@@ -67,6 +79,6 @@ export function sameAuthor(a: NoteAuthor, b: NoteAuthor): boolean {
  * said, so neither is credited with the other's words —
  * `title by Ada; words by the analyst (model m-1)`.
  */
-export function slotsByline(title: NoteAuthor, words: NoteAuthor): string {
-  return `title by ${noteAuthorName(title)}; words by ${noteAuthorName(words)}`;
+export function slotsByline(title: NoteAuthor, words: NoteAuthor, agentName?: string): string {
+  return `title by ${noteAuthorName(title, agentName)}; words by ${noteAuthorName(words, agentName)}`;
 }

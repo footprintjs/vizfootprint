@@ -11,7 +11,7 @@
  * story asked for four is a figure that has lied about what it is.
  */
 import { useState, type ReactNode } from 'react';
-import { ChartFrame, createDashboardHover, useSessionView, type DashboardHover, type SessionView } from 'vizfootprint-ui';
+import { ChartFrame, createDashboardHover, hoverPort, useSessionView, viewTableOf, type DashboardHover, type SessionView } from 'vizfootprint-ui';
 import { useDeskProjection } from './projection.js';
 import { deskTokenStyle, T, type DeskTokens } from './tokens.js';
 import type { DeskChart, DeskCharts } from './types.js';
@@ -97,6 +97,8 @@ export interface DeskFigureProps {
   readonly className?: string;
   /** The dashboard's hover, shared with the words beside the figure (a story strip). Omitted = the figure holds its own. */
   readonly hover?: DashboardHover;
+  /** Report-controlled marks at one exact address. Omit to restore the shared hover. */
+  readonly highlighted?: { readonly viewId: string; readonly ids: readonly string[] };
 }
 
 /** A pinned figure has no drawer and no editor, so a cell that asks for one gets nothing — quietly, because there is nothing here that could honour it. */
@@ -109,7 +111,14 @@ export function DeskFigure(props: DeskFigureProps): ReactNode {
   // A figure is pinned: it draws what the session holds and authors nothing, so
   // the two chrome acts a cell could ask for have nowhere to go here.
   const { desk } = useDeskProjection({ view, state, readOnly: true, acts: { openAside: nowhere, editChart: nowhere }, hover });
-  const picked = pickFigureCells(charts(desk), show);
+  // A cited row may have the same key in a sibling table. Keep the light local
+  // to the cited address and never write a report gesture into live hover.
+  const { highlighted } = props;
+  const picked = pickFigureCells(charts(highlighted ? {
+    ...desk, hover: null, setHover: nowhere,
+    hoverPortOf: address => hoverPort(address === highlighted.viewId && viewTableOf(state, address) !== undefined
+      ? highlighted.ids : null),
+  } : desk), show);
 
   return (
     <div className={['vzfs', 'vzfs-figure', className].filter(Boolean).join(' ')} style={deskTokenStyle(tokens)}>
