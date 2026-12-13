@@ -8,8 +8,7 @@
  *      values land on equal pixels. The charts have different margins of their
  *      own (a line keeps 52px for its y ticks, a bar 38), so the frame takes
  *      the UNION of them as its own margin and then offsets each layer by ITS
- *      pad — the chart stays the one owner of its box (`PAD`, exported from
- *      each chart), and the frame never re-states it.
+ *      pad. The frame and each chart import their margins from chartPads.
  *   2. ONE GUIDE, OR TWO SIDES. Under `guide: 'merged'` every layer is drawn
  *      with `axes={false}` and the FRAME draws the axes once, from the frame's
  *      own domain. Under `'per-layer'` a single layer draws its own pair,
@@ -62,13 +61,10 @@ import { ViewRoomLayer } from './refusal/viewRoom.js';
 import { useMountedFrame } from './frameWarnings/markWarnings.js';
 import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
+import { CAPTION_ROOM, scaleDetails, useCaptionRoom } from './frameCaption.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
 import { fitTick } from './tickFit.js';
-import { PAD as LINE_PAD } from './VizLine.js';
-import { PAD as BAR_PAD } from './VizBar.js';
-import { PAD as POINT_PAD } from './VizScatter.js';
-import { PAD as HISTOGRAM_PAD } from './VizHistogram.js';
-import { PAD as BOXPLOT_PAD } from './VizBoxPlot.js';
+import { LINE_PAD, BAR_PAD, POINT_PAD, HISTOGRAM_PAD, BOXPLOT_PAD } from './chartPads.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
 import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
@@ -119,13 +115,7 @@ function unionPads(pads: readonly FramePad[]): FramePad {
   return { l: side((p) => p.l), r: side((p) => p.r), t: side((p) => p.t), b: side((p) => p.b) };
 }
 
-/**
- * Pixels the caption strip takes beneath the plot when the frame has words to
- * say: two lines of the caption's small type, so a sentence that wraps once on
- * a narrow frame is still whole. Added to the margin union ONLY when `words`
- * is given — a wordless frame keeps its plot.
- */
-export const CAPTION_ROOM = 32;
+export { CAPTION_ROOM };
 
 /** The rectangle the marks are drawn in — the SAME rectangle for every layer, which is the whole promise. */
 export interface FramePlotBox {
@@ -193,6 +183,8 @@ export interface VizFrameLayer {
    * Absent = false: on such a frame the layer draws no axes of its own.
    */
   readonly ownY?: boolean;
+  /** The field and optional unit actually plotted on this layer's y axis. */
+  readonly yChannel?: { readonly field: string; readonly unit?: string };
   render(draw: FrameLayerDraw): JSX.Element;
 }
 
@@ -202,7 +194,8 @@ export interface VizFrameLayer {
  * guide or margin decision, so a stack with an overlay draws its layers and
  * axes as the stack without one does. Its draw's `domain` holds the spans the
  * layers DRAW on (`drawnSpan`), so a value stands where a mark of that value
- * stands.
+ * stands. Keep this decoration free of focusable controls. Pointer gestures
+ * pass through it to the data layers.
  */
 export interface VizFrameOverlay {
   readonly layerId: string;
@@ -564,14 +557,14 @@ function layerPad(layer: VizFrameLayer, decided: LayerGuide): FramePad {
  * date-order notes, then the plot box inside them. One function, so the frame draws by it and a layer's
  * room check finds the frame size that gives it room by it (`./refusal/viewRoom.tsx`).
  */
-function frameLayout(props: VizFrameProps, guides: readonly LayerGuide[], width: number, height: number) {
+function frameLayout(props: VizFrameProps, guides: readonly LayerGuide[], width: number, height: number, captionRoom: number) {
   const { layers, words } = props;
   // THE MARGIN UNION, with a right pad only when a right axis is drawn and a caption strip only when
   // there are words — so a frame with neither keeps the plot rectangle it always had
   const union = unionPads(layers.map((layer, i) => layerPad(layer, guides[i]!)));
   // the caption strip is BELOW the margin: the guide's floor is its top, so the x label and slant room stay above it
-  const floor = words === undefined ? height : height - CAPTION_ROOM;
-  const captionPad = words === undefined ? union : { ...union, b: union.b + CAPTION_ROOM };
+  const floor = words === undefined ? height : height - captionRoom;
+  const captionPad = words === undefined ? union : { ...union, b: union.b + captionRoom };
   const dateLayout = dateOrderLayout(props.dateOrderNotes ?? [], width - union.l - union.r, height - captionPad.t - captionPad.b - 40);
   const pad = dateLayout.height === 0 ? captionPad : { ...captionPad, t: captionPad.t + dateLayout.height };
   return { union, floor, dateLayout, plot: framePlotBox(pad, width, height) };
@@ -591,7 +584,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
   const unplaced = layers.find((layer) => padOf(layer) === undefined);
   const domainFor = frameTarget(props.domain, layers, guide);
   const guides = layerGuides(layers, guide, words);
-  const layout = unplaced || typeof domainFor === 'string' ? undefined : frameLayout(props, guides, width, height);
+  const caption = useCaptionRoom(words, width, height);
+  const layout = unplaced || typeof domainFor === 'string' ? undefined : frameLayout(props, guides, width, height, caption.room);
   const dateRefusal = layout && layout.dateLayout.height > 0 && layout.plot.bottom - layout.plot.top < 40;
   useChartDescription(() => {
     const axis = (side: 'x' | 'y') => {
@@ -608,7 +602,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
     return {
       viewId: props.viewId ?? 'frame', kind: 'frame', title: props.ariaLabel,
       unavailable: unplaced ? 'Unknown layer margin' : typeof domainFor === 'string' ? domainFor : dateRefusal ? 'No room for the date-order notes and plot' : undefined,
-      channels: { x: axis('x'), y: axis('y') }, details: { layers: layers.length, guide },
+      channels: { x: axis('x'), y: axis('y') },
+      details: { layers: layers.length, guide, ...(guide === 'per-layer' && scaleDetails(layers, words)) },
     };
   });
   if (unplaced !== undefined) return <p className="vzf-chart-refusal" role="status">{`layer "${unplaced.layerId}" is a ${unplaced.kind}, a mark this frame keeps no margin for — give the layer its pad.`}</p>;
@@ -646,7 +641,7 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
             <MarkWarningLayer layer={layer.layerId}>
               <FrameLegendActions.Provider value={layer.seriesKey?.actions}>
                 {/* the layer's box at any frame size, by the frame's own layout: so a layer refused for its size names the frame's */}
-                <ViewRoomLayer size={{ width, height }} chartAt={(view) => { const at = frameLayerBox(layerPad(layer, decided), frameLayout(props, guides, view.width, view.height).plot); return { width: at.width, height: at.height }; }}>
+                <ViewRoomLayer size={{ width, height }} chartAt={(view) => { const at = frameLayerBox(layerPad(layer, decided), frameLayout(props, guides, view.width, view.height, caption.room).plot); return { width: at.width, height: at.height }; }}>
                   {layer.render({ width: box.width, height: box.height, domain: domainFor(layer), ...decided })}
                 </ViewRoomLayer>
               </FrameLegendActions.Provider>
@@ -655,8 +650,8 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
         );
       })}</FrameYFormat.Provider>
       {props.overlay === undefined ? null : (
-        // above every layer, over the plot box exactly; it takes the pointer nowhere (styles.css, and its own marks say so)
-        <div className="vzf-frame-layer vzf-frame-over" data-layer={props.overlay.layerId} style={{ position: 'absolute', left: plot.left, top: plot.top, width: plot.right - plot.left, height: plot.bottom - plot.top }}>
+        // Only data layers get vzf-frame-over, which makes their marks interactive.
+        <div className="vzf-frame-layer vzf-frame-overlay" data-layer={props.overlay.layerId} style={{ position: 'absolute', left: plot.left, top: plot.top, width: plot.right - plot.left, height: plot.bottom - plot.top, pointerEvents: 'none' }}>
           <MarkWarningLayer layer={props.overlay.layerId}>{props.overlay.render(overlayDraw(props, layers, plot))}</MarkWarningLayer>
         </div>
       )}
@@ -664,8 +659,9 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
       {words === undefined ? null : (
         // the caption strip: inside the frame's height, beneath the x axis label, spanning the plot — the
         // words a sighted reader meets; the accessible label above carries the same sentence
-        <p className="vzf-frame-caption vzf-chart-caption" role="note" style={{ position: 'absolute', left: plot.left, width: plot.right - plot.left, bottom: 0, height: CAPTION_ROOM, margin: 0, overflow: 'hidden', lineHeight: 1.35 }}>
-          {words}
+        <p className="vzf-frame-caption vzf-chart-caption" role="note" tabIndex={caption.scrolls ? 0 : undefined}
+          style={{ position: 'absolute', left: plot.left, width: plot.right - plot.left, bottom: 0, height: caption.room, margin: 0, overflow: 'auto', lineHeight: 1.35, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          <span ref={caption.ref} style={{ display: 'block' }}>{words}</span>
         </p>
       )}
     </FrameWarnings>

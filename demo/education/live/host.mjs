@@ -16,10 +16,16 @@ export function chatHost(native, { now = Date.now, run = runTurn, db, grant = ()
         !(previous === null || typeof previous === 'string')) return [400];
     const time = now();
     for (const [key, record] of memory) if (time - record.time > 30 * 60 * 1000) memory.delete(key);
-    const prior = memory.get(previous);
+    const record = memory.get(previous);
     const audience = grant();
     const current = () => !!audience && grant() === audience;
-    if (!audience || (previous !== null && prior?.audience !== audience)) return [409];
+    if (!audience || (previous !== null && record?.audience !== audience)) return [409];
+    // The browser can confirm only the entire pointer issued with this answer.
+    // A missed or stale cue still leaves the dialogue available for follow-ups.
+    const prior = record && {
+      checkpoint: record.checkpoint, screen: record.screen,
+      view: { ...record.view, indicatedBars: record.pointer && input.shown === record.pointer.id ? record.pointer.labels : [] },
+    };
     if (input.dashboard?.kind === 'delta' && !prior?.screen) return [428];
     let context, charts, screen;
     try {
@@ -59,9 +65,11 @@ export function chatHost(native, { now = Date.now, run = runTurn, db, grant = ()
       // token comes back from the browser. A late, abandoned response cannot win.
       // Keep the description chain inside the four-turn dialogue window.
       const retained = screen?.chain.length >= 4 ? null : screen;
-      memory.set(next, { checkpoint, view, audience, screen: retained, time: now() });
+      const pointer = targets.length ? { id: randomUUID(), labels: targets.slice() } : undefined;
+      memory.set(next, { checkpoint, view, pointer, audience, screen: retained, time: now() });
       while (memory.size > 32) memory.delete(memory.keys().next().value);
       return [200, { text, targets, calls, next, modelCalls: count,
+        ...(pointer && { pointerReceipt: pointer.id }),
         ...(retained && { retained: retained.snapshot.revision }),
         ...(context.directoryEvidence && { directoryEvidence: context.directoryEvidence }), ...(proposal && { proposal }) }];
     } catch (error) {

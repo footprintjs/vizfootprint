@@ -27,6 +27,7 @@
  * never the second — `mayTakeFirstScale`, the one predicate the def door and
  * the frame both ask).
  */
+import { BAR_PAD as PAD } from './chartPads.js';
 import { missingPosition, missingSlot } from './positions/missing.js';
 
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
@@ -72,7 +73,7 @@ export type { BarDatum, VizBarProps } from './barProps.js';
  * (`VizFrame`): the frame offsets each layer by its own pad, so an alignment
  * computed there can never drift from the box drawn here.
  */
-export const PAD = { l: 38, r: 14, t: 20, b: 48 };
+export { PAD };
 /** Extra bottom room when any tick has to slant (the plot gives it up). */
 const SLANT_PAD = 40;
 /** Bottom pixels kept for the axis label, beneath the ticks. */

@@ -1,0 +1,45 @@
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { expect, it } from 'vitest';
+import { chartEntries } from './chartEntries.mjs';
+import { lazyScheduler } from './lazyScheduler.mjs';
+
+// Traverse the delivered modules, including every static shared chunk.
+function closure(outputs, name) {
+  const files = new Set();
+  function visit(file) {
+    if (files.has(file)) return;
+    files.add(file);
+    for (const edge of outputs[file].imports) {
+      if (!edge.external && edge.kind !== 'dynamic-import') visit(edge.path);
+    }
+  }
+  visit('dist/' + name + '.js');
+  return [...files].flatMap(file => Object.keys(outputs[file].inputs));
+}
+
+it('loads one chart at a time and builds one copy of each context owner', async () => {
+  const { metafile: { outputs } } = await build({
+    ...chartEntries, absWorkingDir: fileURLToPath(new URL('.', import.meta.url)),
+    external: ['vizfootprint', 'react', 'react-dom'], plugins: [lazyScheduler],
+    bundle: true, minify: true, format: 'esm', jsx: 'automatic', write: false,
+  });
+  const charts = Object.entries(chartEntries.entryPoints).filter(([, file]) => file.startsWith('src/entries/'));
+  expect(charts).toHaveLength(10);
+  const component = /^src\/charts\/Viz\w+\.tsx$/;
+  expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
+  for (const [key] of charts) {
+    const files = closure(outputs, key);
+    expect(files.filter(file => component.test(file)).map(file => file.slice(14, -4).toLowerCase()), key).toEqual([key]);
+    expect(files.some(file => /^src\/(pointer|scheduler|editor|story)\//.test(file)), key).toBe(false);
+  }
+  for (const owner of ['store.ts', 'useChartDescription.ts']) {
+    const path = 'src/chartContext/' + owner;
+    const copies = Object.values(outputs).filter(out => out.inputs[path]?.bytesInOutput > 0);
+    expect(copies, path).toHaveLength(1);
+    expect(closure(outputs, 'context')).toContain(path);
+    expect(closure(outputs, 'vizfootprint-ui')).toContain(path);
+    // The provider owns the store. The mark reads the registry through React.
+    if (owner === 'useChartDescription.ts') expect(closure(outputs, 'bar')).toContain(path);
+  }
+});

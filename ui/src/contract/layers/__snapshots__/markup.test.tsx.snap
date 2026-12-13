@@ -130,7 +130,7 @@ exports[`the markup each door draws (fingerprints captured on main before the la
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the hello of a point frame' 1`] = `"{"protocolVersion":"2.3","capabilities":{"canBrush":true,"canPointSelect":false,"canHighlight":true,"canReencode":false,"canPanZoom":false,"emissionKinds":["interval"],"canLayer":true},"transforms":[]}"`;
 
-exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the two-axis figure' 1`] = `"38ebce6c961333fb5b3e256a864463428b4505f0f5c965cbe51b31cd36a9d4c6 · 6509 bytes"`;
+exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'the two-axis figure' 1`] = `"d7fd584c57893fe791815ea30940fabfcb62c32903b72a76c295e2a65b2a8fbc · 6590 bytes"`;
 
 exports[`the markup each door draws (fingerprints captured on main before the layer port) > 'two bars on one band' 1`] = `"60c9d6505a708d71de557c9833c6cfdf9de537bb512cb3a42f41919712e1ed12 · 4977 bytes"`;
 

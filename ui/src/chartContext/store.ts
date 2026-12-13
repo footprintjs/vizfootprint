@@ -52,6 +52,9 @@ function freeze<T>(item: T): T {
 
 function registry(options: DashboardContextOptions) {
   const charts = new Map<object, ChartDescription>();
+  // Cache the comparison key only for published, deeply frozen descriptions.
+  // A retained turn can outlive several renders without pinning an old dashboard.
+  const encoded = new WeakMap<ChartDescription, string>();
   const listeners = new Set<Listener>();
   const issued = new WeakSet<DashboardSnapshot>();
   let position: Position = {};
@@ -62,13 +65,28 @@ function registry(options: DashboardContextOptions) {
     if (dirty) {
       dirty = false;
       const current: ChartDescription[] = [];
-      for (const chart of charts.values()) {
+      for (const [id, chart] of charts) {
         if (current.length === MAX_CONTEXT_CHARTS) break;
-        if (isContextViewId(chart.viewId)) current.push(chart);
+        if (!isContextViewId(chart.viewId)) continue;
+        const before = snapshot.charts[current.length];
+        if (chart === before) {
+          current.push(chart);
+          continue;
+        }
+        const json = JSON.stringify(chart);
+        if (before && encoded.get(before) === json) {
+          charts.set(id, before);
+          current.push(before);
+        } else {
+          encoded.set(chart, json);
+          current.push(freeze(chart));
+        }
       }
-      const next = { revision: snapshot.revision, charts: current, omittedCharts: charts.size - current.length, ...position };
-      if (JSON.stringify(next) !== JSON.stringify(snapshot)) {
-        snapshot = freeze({ ...next, revision: snapshot.revision + 1 });
+      const omittedCharts = charts.size - current.length;
+      if (snapshot.cursor !== position.cursor || snapshot.dataVersion !== position.dataVersion ||
+          snapshot.omittedCharts !== omittedCharts || snapshot.charts.length !== current.length ||
+          current.some((chart, index) => chart !== snapshot.charts[index])) {
+        snapshot = Object.freeze({ revision: snapshot.revision + 1, charts: Object.freeze(current), omittedCharts, ...position });
         issued.add(snapshot);
       }
     }
@@ -92,14 +110,18 @@ function registry(options: DashboardContextOptions) {
       const full = { kind: 'full' as const, ...now };
       if (!retained || !issued.has(retained) || retained.dataVersion !== now.dataVersion ||
           now.omittedCharts || retained.omittedCharts || retained.charts.length !== now.charts.length) return full;
+      // Include the JSON envelope and array separators without serializing every sibling again.
+      let fullSize = JSON.stringify({ ...full, charts: [] }).length + Math.max(0, now.charts.length - 1);
       const changed = [];
       for (const [index, chart] of now.charts.entries()) {
         const before = retained.charts[index]!;
         if (before.viewId !== chart.viewId || before.kind !== chart.kind) return full;
-        if (before !== chart && JSON.stringify(chart) !== JSON.stringify(before)) changed.push({ index, chart });
+        const json = encoded.get(chart)!;
+        fullSize += json.length;
+        if (before !== chart && json !== encoded.get(before)) changed.push({ index, chart });
       }
       const delta = { kind: 'delta' as const, base: retained.revision, revision: now.revision, cursor: now.cursor, changed };
-      return JSON.stringify(delta).length + 64 < JSON.stringify(full).length ? delta : full;
+      return JSON.stringify(delta).length + 64 < fullSize ? delta : full;
     },
     subscribe(fn: Listener) {
       if (!listeners.size) notified = read();

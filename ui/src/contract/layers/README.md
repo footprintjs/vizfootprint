@@ -10,6 +10,24 @@ The convention is Observable Plot's custom mark: a mark declares the channels it
 
 For vertical error bars from row fields, pass the [error-bar adapter](errorBars/README.md) alongside the stock adapters.
 
+## How a frame decides what to draw
+
+For a bar and a trend over the same months, declare the two marks through the public renderer. The frame must bind both horizontal channels to categories. A month added by either layer gets the same slot in both marks and in the guide.
+
+```ts
+import { layeredRenderer } from 'vizfootprint-ui';
+
+const renderer = layeredRenderer({ layers: { bars: { kind: 'bar' }, trend: { kind: 'line' } } });
+```
+
+[The renderer](../renderers.tsx) handles mounting and drawing. The following modules decide which marks share a plot and which scales each receives.
+
+1. [Framing](framed.ts) asks adapters for facts about the layers. [Channels](channels.ts) reads their bindings and the host's scale declarations.
+2. [Layer checks](layerRefusal.ts) apply to single charts and to each member of a stack. [Stack checks](stackRefusal.ts) also catch incompatible combinations, such as a numeric run drawn over category slots. [Counts](counts.ts) handles count baselines and shared spans. [Two scales](twoScales.ts) assigns independent y axes and explains their different units to the reader.
+3. [Axes](axes.ts) computes the common band order and labels. [Domains](domains.ts) passes the guide and each layer their bounds, transforms and zero guides. A layer receives only the scales it binds.
+
+[Policy tests](policy.test.ts) walk the two-layer example and its incompatible counterpart without mounting React. [Markup tests](markup.test.tsx) compare the rendered results.
+
 ## The port
 
 ```ts

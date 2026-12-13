@@ -69,7 +69,15 @@ test('a browser selection changes one chart on the next request and after a tool
   const [origin] = payloads(requests[0]);
   const [history, current] = payloads(requests[1]);
   assert.equal(origin.dashboard.kind, 'full');
-  assert.deepEqual(history, { dashboard: origin.dashboard, question: origin.question });
+  assert.deepEqual(history.dashboard, origin.dashboard);
+  assert.equal(history.question, origin.question);
+  assert.equal(current.chart_context.barsFromRevision, origin.dashboard.revision);
+  assert.equal(current.chart_context.bars, undefined);
+  assert.equal(current.chart_context.descending, undefined);
+  assert.deepEqual(history.measurements.columns, ['bar', 'count', 'area']);
+  assert.deepEqual(history.measurements.rows, origin.chart_context.bars.map(b => [b.bar, b.count, b.area]));
+  assert.deepEqual(history.measurements.descending, origin.chart_context.descending.map(r => r.labels));
+  assert.equal(JSON.stringify([history, current]).includes('pointerReceipt'), false);
   assert.equal(current.dashboard.kind, 'delta');
   assert.equal(current.dashboard.base, origin.dashboard.revision);
   assert.deepEqual(current.dashboard.changed.map(({ index }) => index), [0]);
@@ -93,6 +101,8 @@ test('a browser selection changes one chart on the next request and after a tool
   assert.equal(posts[3].layout, 'extra');
   const extra = JSON.parse(requests.at(-1).messages.at(-1).content);
   assert.equal(extra.dashboard.kind, 'full');
+  assert.equal(extra.chart_context.barsFromRevision, undefined);
+  assert.equal(extra.chart_context.bars.length, 5);
   assert.deepEqual(extra.dashboard.charts.map(c => c.viewId), ['comparison', 'extra']);
   assert.equal(extra.chart_context.comparison.bars.length, 10);
   for (const post of [posts[0], posts[3]]) {

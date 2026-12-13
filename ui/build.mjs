@@ -1,15 +1,17 @@
 /*
- * Builds dist/ from the TypeScript source — two bundles, the stylesheet, and
+ * Builds dist/ from the TypeScript source — ESM entries, shared chunks, a script build, the stylesheet and
  * the .d.ts types (atui's pattern; §"Build/test discipline"):
  *   dist/vizfootprint-ui.js       ESM, React + `vizfootprint` externalized  → bundler users
  *   dist/vizfootprint-ui.umd.js   IIFE on window.VizfootprintUI, React from window, library INLINED  → <script>
  *   dist/vizfootprint-ui.css      the stylesheet
+ *   dist/chart-<hash>.js         shared by the main entry and charts. Keep these next to the entries.
  *   dist/<entry>.js               each lazily loaded subpath (links, editor, story, scheduler, pointer …), ESM
  *   types/**.d.ts                 declarations, flat and ours only (tsc -p tsconfig.build.json)
  * Run:  npm run build
  */
 import esbuild from 'esbuild';
-import { mkdirSync, copyFileSync } from 'node:fs';
+import { chartEntries } from './chartEntries.mjs';
+import { mkdirSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lazyScheduler } from './lazyScheduler.mjs';
 
@@ -63,14 +65,21 @@ const REACT = ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-await esbuild.build({
+// One graph owns the dashboard registry, layer identity and React contexts.
+const charts = await esbuild.build({
   ...base,
-  entryPoints: ['src/index.ts'],
+  ...chartEntries,
   format: 'esm',
-  outfile: 'dist/vizfootprint-ui.js',
   external: [...REACT, ...LIBRARY],
   plugins: [lazyScheduler],
 });
+
+// Only retire content-addressed chart chunks left over from a previous build.
+for (const file of readdirSync('dist')) {
+  if (/^chart-[A-Z0-9]{8}\.js(?:\.map)?$/.test(file) && !Object.hasOwn(charts.metafile.outputs, 'dist/' + file)) {
+    unlinkSync('dist/' + file);
+  }
+}
 
 // Only the prose helpers needed by a linked report.
 await esbuild.build({

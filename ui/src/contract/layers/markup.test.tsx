@@ -19,7 +19,7 @@
  * | each kind as one layer, no frame       | `layeredRenderer`        | drawn on its own extents     | the same bytes   |
  * | each kind as one layer, merged frame   | `layeredRenderer`        | drawn on the frame's scales  | the same bytes   |
  * | bar + line on one band; line + point on one run; two bars on one band | `layeredRenderer` | one frame | the same bytes |
- * | the two-axis figure (bar left, line right) | `layeredRenderer`    | two scales, the sentence     | the same bytes   |
+ * | the two-axis figure (bar left, line right) | `layeredRenderer`    | two scales, the sentence     | re-captured for F2's measured caption span and wrapping styles (+81 bytes) |
  * | a stack, hover on                      | `layeredRenderer`        | hovered marks outlined       | the same bytes   |
  * | a stack with a warning, list / badge   | `layeredRenderer`        | the warning collection       | the same bytes (the badge's marker as above, re-captured) |
  * | a line with a series key and selection | `layeredRenderer`        | the key beside the plot      | the same bytes   |
@@ -177,7 +177,7 @@ const STACKS: readonly Case[] = [
   ['bar + line on one band', () => stack({ b: { kind: 'bar' }, l: { kind: 'line' } }, [barLayer(), L('l', BAND_LINE, { x: 'k', y: 'y' })], BAND)],
   ['line + point on one run', () => stack({ l: { kind: 'line' }, p: { kind: 'point' } }, [lineLayer(), pointLayer()], RUN)],
   ['two bars on one band', () => stack({ b: { kind: 'bar' }, c: { kind: 'bar' } }, [barLayer(), barLayer('c', BARS_TWO)], { category: shared('categorical', ['A', 'B', 'C']), y: shared('quantitative', [0, 100]) })],
-  ['the two-axis figure', () => stack({ b: { kind: 'bar' }, l: { kind: 'line' } }, [barLayer(), L('l', BAND_LINE, { x: 'k', y: 'y' })], { category: BAND.category, x: BAND.x, y: independent() })],
+  ['the two-axis figure', () => stack({ b: { kind: 'bar' }, l: { kind: 'line' } }, [barLayer(), L('l', BAND_LINE, { x: 'k', y: 'y' })], { category: BAND.category, x: BAND.x, y: independent() }), 'left is count, right is y; heights are not comparable across them'],
   ['a stack, hover on', () => stack({ l: { kind: 'line' }, p: { kind: 'point' } }, [lineLayer(), pointLayer()], RUN, { hover: ['p1', 'l3'] })],
   ['a stack with a warning as a list', () => stack({ l: { kind: 'line' }, p: { kind: 'point' } }, [lineLayer(), pointLayer('p', ZERO_POINTS)], { x: RUN.x, y: shared('quantitative', [1, 10], { transform: 'log' }) }), 'no place for zero'],
   ['a stack with a warning as a badge', () => stack({ l: { kind: 'line' }, p: { kind: 'point' } }, [lineLayer(), pointLayer('p', ZERO_POINTS)], { x: RUN.x, y: shared('quantitative', [1, 10], { transform: 'log' }) }, { placement: 'badge' }), 'no place for zero'],

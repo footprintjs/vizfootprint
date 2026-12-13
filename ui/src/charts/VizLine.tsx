@@ -135,9 +135,9 @@
  * series: each slice adds its dots and the stretch of path that reaches them,
  * and the chart says how far it has come until its last point is in.
  */
-import { lineXMissing, lineSections } from './positions/line.js';
+import { LINE_PAD as PAD } from './chartPads.js';
+import { lineXMissing } from './positions/line.js';
 import { missingPosition } from './positions/missing.js';
-
 import type { TitledColumn } from 'vizfootprint/def';
 import { FrameLegendActions, useSeriesControls } from './lineSelection/controls.js';
 import { forField } from './lineSelection/selection.js';
@@ -157,7 +157,7 @@ import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPiece
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, labelsFit, pointerValue, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, undatedNote, type OutsideAsk, declaredOn, bandOrder, bandWidth, bandCentre, slotsCovered, slotAt, noSlotsCoveredNote, valuesCovered, noValuesCoveredNote, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { extentFor, labelsFit, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, undatedNote, type OutsideAsk, declaredOn, bandWidth, bandCentre, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
 import { fitTick } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
@@ -170,13 +170,9 @@ import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js'
 import { undrawnWords } from '../contract/marks/words.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { UndrawnRows } from '../contract/marks/types.js';
-import { inForceOn, finiteBound, positionTest, type InForce } from '../primitives/rangeInForce.js';
-import { valueOnScale, type BrushKeyOptions } from '../primitives/brushKeys.js';
-import { matchEmission, clickEmission } from '../primitives/pointSelect.js';
-import { slotValues, slotPress, noSlotValuesNote, type SlotRow } from '../primitives/slotValues.js';
+import { positionTest } from '../primitives/rangeInForce.js';
 import { selfSelectedInterval } from '../contract/selection.js';
 import { markClass, selectedSet } from '../primitives/useSelection.js';
-import { announce } from '../primitives/announce.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
 import { EncodingPicker } from './EncodingPicker.js';
@@ -185,8 +181,13 @@ import { lineCompat } from './lineCompat.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-export { lineCompat } from './lineCompat.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
+import { slotRowOf, runPositionOf, xKindOf, type SeriesPoint, bandOf, sectionKey, runGeometry, bandGeometry, segmentsOf } from './line/geometry.js';
+import { lineBrush } from './line/brush.js';
+import { describeLineMarks } from './line/description.js';
+
+export { runPositionOf } from './line/geometry.js';
+export { lineCompat } from './lineCompat.js';
 
 /** A point on a RUN of dates. */
 export interface DatedLinePoint extends LineSeriesPoint, HoverRows {
@@ -436,196 +437,13 @@ const OUTLINES = ['', ' vzf-selected', ' vzf-excluded'];
 /** The hover of a series nobody hovers and nobody listens to: it says and shows nothing. */
 const UNHOVERED = markHover(undefined);
 
-/** A band point carries a category, a dated one a date — the discriminant is what the point was given, never a prop. */
-function isBandPoint(p: LinePoint): p is BandLinePoint {
-  return 'category' in p;
-}
-
-/** …and a point on a run of NUMBERS carries the number it sits at — the third arm of the same discriminant. */
-function isNumericPoint(p: LinePoint): p is NumericLinePoint {
-  return 'at' in p;
-}
-
-/** The x KEY a point is bucketed under: its category on a band, its number's own text on a numeric run, its ISO date on a run of dates. */
-function keyOf(p: LinePoint): string {
-  if (isBandPoint(p)) return p.category;
-  return isNumericPoint(p) ? String(p.at) : p.date;
-}
-
-/**
- * ONE POINT AS THE SLOT OWNER READS IT — its key (the slot it is drawn under)
- * and the CELL its column holds there, handed to `slotValues`/`slotPress`
- * (`../primitives/slotValues.ts`, the one owner of what a slot's name stands
- * for). A dated point offers no cell because its ISO string IS its value; a
- * NUMERIC point handed to a band offers `at` — which is the whole first-party
- * shape of this defect, since `xKindOf` lets a band win over the points' own
- * quantity and `keyOf` then names that slot `String(p.at)`.
- */
-function slotRowOf(p: LinePoint): SlotRow {
-  if (isBandPoint(p)) return { name: p.category, cell: p.cell };
-  return isNumericPoint(p) ? { name: String(p.at), cell: p.at } : { name: p.date };
-}
-
-/**
- * WHERE A POINT SITS ON A RUN, or null when this axis cannot place it: the
- * EPOCH of its date, or the number itself. One owner, asked by the navigate
- * window and by the run's geometry alike, so the two can never disagree about
- * which points exist — and the reason the two runs are ONE arm with two
- * readers rather than two geometries.
- */
-export function runPositionOf(p: LinePoint): number | null {
-  if (!isNumericPoint(p)) return epochOf(keyOf(p));
-  return Number.isFinite(p.at) ? p.at : null;
-}
-
-/** WHICH X THIS CHART IS ON — three answers, one owner. */
-type XKind = 'band' | 'numbers' | 'dates';
-
-/**
- * THE ONE OWNER OF "WHAT KIND IS THIS AXIS" for this chart's own positioning,
- * and it reads only what the chart was HANDED — the band order a frame merged
- * (or a point carrying a category, through {@link bandOf}) and then the points
- * themselves. Never a prop: the x column's type is a fact the definition and
- * the fold already carry (`frameScaleOf`, `src/encoding/frame.ts`), and a prop
- * would be a second owner that could disagree with them (`ui/src/contract/README.md`
- * records that refusal by name).
- *
- * A BAND WINS, because a band is an order a frame declared and the points'
- * own quantity cannot outvote it — a number handed to a band becomes a slot
- * named by its number, exactly as a date does. Otherwise ONE numeric point
- * makes the axis numbers, which is `bandOf`'s own `some` discipline: a mixed
- * bag has to land on one axis, and the run that can place a number is the
- * only one that can place it honestly.
- */
-function xKindOf(band: readonly string[] | undefined, data: readonly LinePoint[]): XKind {
-  if (band !== undefined) return 'band';
-  return data.some(isNumericPoint) ? 'numbers' : 'dates';
-}
-
-/**
- * One position along x: its key, and `at` — the EPOCH of a date (placed through
- * the linear scale) or the SLOT INDEX of a category (placed at `bandCentre`).
- * One number in both arms so that ordering, adjacency and placement read it the
- * same way and never ask which kind of x they are on.
- */
-interface XPosition {
-  readonly key: string;
-  readonly at: number;
-}
-
-interface SeriesPoint extends XPosition {
-  readonly section: number;
-  readonly mean: number;
-  readonly n: number;
-  /** The rows this mean is taken over, one entry per row that listed its id (`./hover`); `n` counts them all. */
-  readonly ids: readonly (string | undefined)[];
-}
-
-interface SeriesGeom {
-  readonly name: string | undefined;
-  /** Mean value per position this series has a bucket for, in position order. */
-  readonly points: readonly SeriesPoint[];
-}
-
-/**
- * The band this chart stands on, or `undefined` for a run of dates: the frame's
- * order first, then every key the points carry that it does not name
- * (`bandOrder` — nothing is dropped, a dated point handed to a band becomes a
- * slot named by its date). A band exists when the frame handed one OR any
- * point carries a category; with neither, x is the run it always was.
- */
-function bandOf(given: readonly string[] | undefined, data: readonly LinePoint[]): readonly string[] | undefined {
-  if (given === undefined && !data.some(isBandPoint)) return undefined;
-  return bandOrder(given, [...new Set(data.filter((p) => !lineXMissing(p)).map(keyOf))]);
-}
-
-/** A missing x ends one section. Equal x values share a mean only inside that section. */
-const sectionKey = (section: number, key: string): string => JSON.stringify([section, key]);
-interface Bucket { key: string; sum: number; n: number; ids: (string | undefined)[]; section: number }
-function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, Bucket>> {
-  const bySeries = new Map<string | undefined, Map<string, Bucket>>();
-  const sections = lineSections();
-  for (const p of data) {
-    const section = sections(p);
-    if (section === undefined) continue;
-    let buckets = bySeries.get(p.series);
-    if (!buckets) {
-      buckets = new Map();
-      bySeries.set(p.series, buckets);
-    }
-    const key = keyOf(p);
-    const id = sectionKey(section, key);
-    const b = buckets.get(id) ?? { key, sum: 0, n: 0, ids: [], section };
-    buckets.set(id, b);
-    // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
-    // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
-    // position stays, with no mean where it holds no other value, so the line breaks there (d3's `line.defined`)
-    if (!Number.isFinite(p.value)) continue;
-    b.sum += p.value;
-    b.n += 1;
-    b.ids.push(...(p.rowIds ?? []));
-  }
-  return bySeries;
-}
-
-/** Mean per (series, position): each series' points in position order, only where it has a bucket. */
-function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): SeriesGeom[] {
-  const byKey = new Map(positions.map(pos => [pos.key, pos]));
-  return [...bucketise(data)].map(([name, buckets]) => ({
-    name,
-    points: [...buckets.values()].flatMap((b) => {
-      const pos = byKey.get(b.key);
-      return pos ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, section: b.section }] : [];
-    }).sort((a, b) => a.section - b.section || a.at - b.at),
-  }));
-}
-
-/**
- * A RUN's geometry — dates or numbers, ONE arm: every distinct POSITIONABLE x
- * in the axis's own order, and the series over exactly those points. A value
- * the axis cannot place is skipped and never guessed (an unparseable date, a
- * number that is not finite) — which is the date arm's own law, now asked
- * through {@link runPositionOf} so a numeric run keeps it for free.
- */
-function runGeometry(data: readonly LinePoint[]): { series: SeriesGeom[]; positions: XPosition[] } {
-  const placed = data.filter((p) => runPositionOf(p) !== null);
-  const ats = new Map<string, number>();
-  for (const p of placed) ats.set(keyOf(p), runPositionOf(p)!);
-  const positions = [...ats.entries()].map(([key, at]) => ({ key, at })).sort((a, b) => a.at - b.at);
-  return { series: seriesOf(data, positions), positions };
-}
-
-/** A BAND's geometry: one position per slot, in the band's order, and the series over those slots. */
-function bandGeometry(data: readonly LinePoint[], band: readonly string[]): { series: SeriesGeom[]; positions: XPosition[] } {
-  const positions = band.map((key, at) => ({ key, at }));
-  return { series: seriesOf(data, positions), positions };
-}
-
-/**
- * THE RUNS OF ONE SERIES' PATH. On a run of dates every consecutive pair
- * connects — the line joins the data dates it has, as it always did. On a band a
- * slot with no point is a GAP: the segments on either side stop at their own
- * points, because a line does not invent a value for an empty slot, and on a
- * band there is no between for a connector to claim. `adjacent` is that law,
- * spelled by the caller for the x it is on.
- */
-function segmentsOf(points: readonly SeriesPoint[], adjacent: (a: SeriesPoint, b: SeriesPoint) => boolean): readonly (readonly SeriesPoint[])[] {
-  const out: SeriesPoint[][] = [];
-  for (const p of points) {
-    const last = out[out.length - 1];
-    if (last !== undefined && adjacent(last[last.length - 1]!, p)) last.push(p);
-    else out.push([p]);
-  }
-  return out;
-}
-
 /**
  * THE MARGIN BOX this chart draws inside — and its ONE owner. EXPORTED so a
  * frame can put this chart's plot box exactly where every other layer's is
  * (`VizFrame`): the frame offsets each layer by its own pad, so an alignment
  * computed there can never drift from the box drawn here.
  */
-export const PAD = { l: 52, r: 18, t: 18, b: 44 };
+export { PAD };
 /** Extra bottom room when a band label has to slant (the plot gives it up) — `VizBar`'s law, so a band line and a bar slant alike. */
 const SLANT_PAD = 40;
 /** Bottom pixels kept for the axis label, beneath the ticks. */
@@ -856,36 +674,6 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const bottom = height - padB;
   const y = scaleFor(yKind)(vlo, vhi, bottom, top);
 
-  /**
-   * A DRAG OVER A RUN OF NUMBERS: the span the pointer covered, in the axis's own quantity — the
-   * inverted pixels themselves, never snapped to a mark and never rounded (the header's argument: a
-   * snap or an outward round claims a value the reader did not drag over). `null` when the span covers
-   * no data value at all, which is the brush primitive's own NOTHING — the brush clears, no emission
-   * fires, and the reader is told out loud rather than meeting silence or a clause no row can answer.
-   */
-  const numericSpan = (loPx: number, hiPx: number): [number, number] | null => {
-    // the value under each end, as it is; a pointer held at an edge of the plot is the axis's own end,
-    // exactly (`pointerValue`): the edge pixel's inverse can miss it in the last bit, and with it the
-    // highest point of a drag across everything
-    const lo = pointerValue(x, loPx);
-    const hi = pointerValue(x, hiPx);
-    if (valuesCovered(positions.map((d) => d.at), lo, hi).length === 0) {
-      announce(noValuesCoveredNote());
-      return null;
-    }
-    return [lo, hi];
-  };
-
-  /** The distinct data date NEAREST an epoch (positions are chronological on a run, monotone in their argument). */
-  const snapToDate = (epoch: number): XPosition | null => {
-    if (positions.length === 0) return null;
-    let best = positions[0]!;
-    for (const d of positions) {
-      if (Math.abs(d.at - epoch) < Math.abs(best.at - epoch)) best = d;
-    }
-    return best;
-  };
-
   // THE VIEW'S OWN SET — read for the band's outlines and for the POLARITY a band drag keeps (`VizBar` ·
   // `endRun` passes the same `set.exclude`: a drag inside an exclude-set removes from it, it never flips).
   // With no `selection` it is the empty keep-set, so `markClass` returns '' and a run is untouched.
@@ -925,112 +713,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
     const holds = positionTest(ownSpan);
     return (mark: number): number => (holds(allMeans[mark]!.at) ? 1 : 0);
   }, [band, set, ownSpan, allMeans]);
-  // A BAND DRAG IS A RUN OF SLOTS, NOT AN INTERVAL (law 13): the slots whose POINTS the drag crossed
-  // (`slotsCovered`, the one owner), named in the BAND's order, landed as the match `VizBar` lands over the
-  // same band. No slot crossed ⇒ NOTHING, said out loud — never an empty keep-list, which matches nothing.
-  const selectSlots = (names: readonly string[], loPx: number, hiPx: number): ChartEmission | null => {
-    const covered = slotsCovered(pad.l, width - pad.r, names.length, loPx, hiPx);
-    if (covered.length === 0) {
-      announce(noSlotsCoveredNote());
-      return null;
-    }
-    // …AND A SLOT IS A NAME FOR A VALUE, so the clause carries what the ROWS hold under those slots
-    // and never the labels they are drawn with (`slotValues`, the one owner — a band over a column of
-    // numbers selects `63`, not `"63"`). On a band of strings the names ARE the values and nothing
-    // moves. Every covered slot skipped ⇒ NOTHING, said out loud in the owner's own words: the rows
-    // name no value there, and an empty keep-list would match everything's opposite — nothing at all.
-    const values = slotValues(covered.map((at) => names[at]!), slotRows);
-    if (values.length === 0) {
-      announce(noSlotValuesNote());
-      return null;
-    }
-    return matchEmission(dateField, values, set.exclude);
-  };
-
-  // A TAP ON A BAND SELECTS ITS SLOT. It used to RELEASE the match, which left a 5px slot reachable by
-  // nothing but a drag — the measured defect: 185 residues across a 940px pane, and a browser driver
-  // refused to click one as unstable. So a tap now lands the slot the pointer is inside (`slotAt`, the one
-  // owner of that question — `VizBar` · `bandAt` asks it for the same pixel, so a bar's slot and this
-  // line's slot can never be two different slots), spelled as the clause the BAR's own click lands
-  // (`clickEmission` against this view's live set, byte for byte) — so two charts over one band cannot
-  // mean two different things on the same gesture, and an exclude-set keeps its polarity here exactly as
-  // it does under the drag. THE RELEASE IS STILL REACHABLE, in the place every other chart puts it:
-  // clicking the SELECTED slot again clears it (`clickEmission` → `togglePointEmission`, the
-  // click-again-clears arm `VizBar`'s click and the histogram's click-a-bucket-again both ride).
-  const tapSlot = (names: readonly string[], px: number): void => {
-    const at = slotAt(pad.l, width - pad.r, names.length, px);
-    // NO SLOT AT ALL — a band a frame declared with no categories and no point to name one. Nothing was
-    // pressed and there is nothing to release, so nothing is emitted: the same NOTHING an uncovered drag
-    // lands, and never a fabricated clause.
-    if (at < 0) return;
-    // WHAT THAT SLOT STANDS FOR is the drag's own question asked for one slot (`slotPress` — literally
-    // `slotValues` over a one-name list, so a press and a drag cannot read one band two ways). A slot
-    // the rows name no value for, and a slot naming SEVERAL (a point addresses one), land nothing and
-    // say why — never a clause spelled from the label, which is the defect this whole arm exists for.
-    const pressed = slotPress(names[at]!, slotRows);
-    if ('note' in pressed) {
-      announce(pressed.note);
-      return;
-    }
-    onEmit?.(clickEmission(dateField, pressed.value, set));
-  };
-
-  // drag→interval on the run — the brush primitive's completion discipline (a
-  // sub-4px release clears, on BOTH runs: a run has no tiled target for a tap
-  // to land in, so the nearest-mark guess is the clause the reader did not
-  // make). WHICH interval is the axis's: the span covered on a run of NUMBERS
-  // (`numericSpan`), and on a run of dates snap-to-data = the nearest DISTINCT
-  // data date per endpoint, so the emitted bounds are actual column values (or
-  // nothing). One `snap` slot, the kind picks the arm.
-  // THE RANGE IN FORCE on a run: the view's own interval on its x field (`inForceOn`, the one owner), placed
-  // as the points are — a date by its epoch, a number as itself — and said as the ticks say it. Read at every
-  // render, so an act from anywhere is drawn and a drag is drawn only while it lasts. A BAND holds a match, not
-  // a range: its outlined slots are its reading, and a drag over it is drawn only while it lasts.
-  const inForce: InForce = band !== undefined ? { notes: [] } : inForceOn(xSelection, { x: {
-    scale: x, kind: xKind, field: dateField, label: xLabel,
-    read: (b) => (kind === 'numbers' ? finiteBound(b) : typeof b === 'string' ? epochOf(b) : null),
-    // a date the axis cannot read is said as it was recorded: a caller's date formatter is never handed a non-date,
-    // and never the words the range adds to an end (the owner of range words adds those after the formatter's)
-    format: (b) => (kind === 'dates' && typeof b === 'string' && epochOf(b) !== null ? formatDate(b) : String(b)),
-  } }, (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text);
-  // THE KEYBOARD PATH to the same act (`../primitives/brushKeys.tsx`), stepping as the drag lands: a hundredth
-  // of the drawn axis on a run of numbers (its bounds are the axis's, never snapped), one DATE on a run of dates
-  // (a drag snaps to the data's own dates), one SLOT on a band (a drag selects the slots it crosses)
-  // Only where a gesture can land an act (`onEmit`). A thumb says what the ticks say: a number as written
-  // (the run's ticks are its own values), a date by `formatDate`, a slot by its name. A bound is said only once
-  // the chart's own reading (`inForceOn` above) placed it, so it is a finite number or a date string here.
-  // A date thumb's bound is the data's own date as written (`bound`), so a key lands the record's type, never an epoch.
-  const across = { label: xLabel, crossStart: top, crossSpan: height - top - pad.b };
-  const keyAxis: BrushKeyOptions = band !== undefined
-    ? { ...across, stops: Array.from({ length: band.length + 1 }, (_, at) => pad.l + at * slot), valueAt: (px) => { const at = Math.max(0, slotAt(pad.l, width - pad.r, band.length, px)); return { now: at, text: band[at] ?? '' }; } }
-    : kind === 'numbers'
-      ? { ...across, valueAt: valueOnScale(x, xKind), say: (b) => ({ now: b as number, text: String(b) }) }
-      : { ...across, stops: positions.map((p) => x(p.at)), valueAt: (px) => { const near = snapToDate(x.invert(px)); return near === null ? { now: x.invert(px), text: '', bound: dateOfEpoch(Math.round(x.invert(px))) } : { now: near.at, text: formatDate(near.key), bound: near.key }; }, say: (b) => ({ now: epochOf(b as string)!, text: formatDate(b as string) }) };
-  const { svgRef, brush, handlers, edges: brushEdges, drop: dropBrush } = useHorizontalBrush({
-    held: inForce.held?.x ?? null,
-    ...(onEmit === undefined ? {} : { keys: keyAxis }),
+  const { inForce, options } = lineBrush({
+    x, xKind, kind, positions, band, slot, slotRows, width, height, top, pad,
+    dateField, xLabel, formatDate, xSelection, set, onEmit,
+    titleOf: (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text,
     onMarkTap: seriesField === undefined ? undefined : controls.tap,
-    plotLeft: pad.l,
-    plotRight: width - pad.r,
-    width,
-    field: dateField,
-    snap: kind === 'numbers' ? numericSpan : (loPx, hiPx) => {
-      const lo = snapToDate(x.invert(loPx));
-      const hi = snapToDate(x.invert(hiPx));
-      // no dated rows at all — nothing to snap to; never fabricate an interval
-      if (lo === null || hi === null) return null;
-      // ISO strings on the interval rail: src/selection/emission.ts's ChartEmission tuple is
-      // typed numerically (predates date intervals); src/data's IntervalClause
-      // types + evaluates [string, string] — the documented cast, nowhere else.
-      return [lo.key, hi.key] as unknown as [number, number];
-    },
-    // the two BAND arms, absent on a run so a dated line is byte-identical to the chart before law 13: the
-    // drag lands its slots, and the sub-4px release SELECTS THE SLOT UNDER THE POINTER (`tapSlot` — the
-    // reachability law; the brush's default tap arm is the run's cleared interval, a clause this x cannot
-    // hold at all)
-    ...(band === undefined ? {} : { select: (loPx: number, hiPx: number) => selectSlots(band, loPx, hiPx), onTap: (px: number): void => tapSlot(band, px) }),
-    onEmit,
   });
+  const { svgRef, brush, handlers, edges: brushEdges, drop: dropBrush } = useHorizontalBrush(options);
 
   gestures.place(svgRef, { left: pad.l, right: width - pad.r, top, bottom, width, height });
 
@@ -1352,22 +1041,13 @@ export function VizLine(props: VizLineProps): JSX.Element {
       y: { field: valueField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
       color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
     },
-    // Zoom clips vertices, and suppressing dots can hide a singleton. Neither
-    // the vertex total nor the scheduled slice count is a visible count then.
-    marks: draw.status === 'whole' && !windowX && !hasOutside && dots !== 'none' ? painted : undefined,
-    partial: draw.status !== 'whole' ? true : undefined,
-    omitted: scoped.length - contributors,
-    details: {
-      series: placed.length, aggregate: 'mean', dots: dots ?? 'all', draw: draw.status, zoomed: !!windowX,
-      outsideScope: data.length - scoped.length, filtered: props.undrawn?.filtered,
-    },
-    actions: [
-      ...(onEmit && painted ? ['brush'] : []),
-      ...(onEmit && painted && (banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)) ? ['select'] : []),
-      ...(gestures.on ? ['zoom'] : []),
-      ...(voiced && painted && layer.some(run => run.visible) ? ['hover'] : []),
-      ...(drawY && (onReencode || onReencodeRequest) ? ['reencode'] : []),
-    ],
+    ...describeLineMarks({
+      painted, draw: draw.status, zoomed: !!windowX, hasOutside, dots,
+      series: placed.length, data: data.length, scoped: scoped.length, contributors, filtered: props.undrawn?.filtered,
+      canEmit: !!onEmit, canZoom: gestures.on, canReencode: !!(drawY && (onReencode || onReencodeRequest)),
+      canSelect: !!(banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)),
+      canHover: !!(voiced && painted && layer.some(run => run.visible)),
+    }),
   }));
   if (noPlot) return <DateOrderRefusal words={[dateWords]} />;
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;

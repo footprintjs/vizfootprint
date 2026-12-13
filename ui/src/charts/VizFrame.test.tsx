@@ -84,6 +84,20 @@ describe('one margin box', () => {
 });
 
 describe('paint order and the pointer', () => {
+  it('keeps the interactive upper layer separate from the decorative overlay and preserves its accessible note', () => {
+    const overlay = {
+      layerId: 'shade',
+      render: () => <svg role="img" aria-label="Peak season"><rect width={200} height={100} /></svg>,
+    };
+    const { container, getByRole } = render(<VizFrame layers={[fake('under', 'bar'), fake('over', 'line')]} overlay={overlay} />);
+    const shade = getByRole('img', { name: 'Peak season' }).parentElement!;
+    expect(shade.getAttribute('data-layer')).toBe('shade');
+    expect(shade.style.pointerEvents).toBe('none');
+    expect(shade.classList.contains('vzf-frame-overlay')).toBe(true);
+    expect(shade.classList.contains('vzf-frame-over')).toBe(false);
+    expect(container.querySelector('.vzf-frame-over')?.getAttribute('data-layer')).toBe('over');
+  });
+
   it('DOM order is DECLARATION order (first = bottom), and only the first layer keeps the pointer over its whole box', () => {
     const { container } = render(<VizFrame layers={[fake('under', 'bar'), fake('over', 'line')]} width={400} height={300} />);
     expect(Array.from(container.querySelectorAll('[data-layer]')).map((el) => el.getAttribute('data-layer'))).toEqual(['under', 'over']);

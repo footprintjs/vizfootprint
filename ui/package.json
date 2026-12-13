@@ -7,7 +7,7 @@
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
     "directory": "ui"
   },
-  "description": "The designed, reusable component library for vizfootprint \u2014 a headless session-view adapter plus layout, chart, time-travel, and panel React components that render a coordinated, cause-tagged, branching-provenance dashboard. Part of the footprintjs family.",
+  "description": "The designed, reusable component library for vizfootprint — a headless session-view adapter plus layout, chart, time-travel, and panel React components that render a coordinated, cause-tagged, branching-provenance dashboard. Part of the footprintjs family.",
   "type": "module",
   "license": "MIT",
   "types": "./types/index.d.ts",
@@ -63,6 +63,66 @@
       "types": "./types/pointer/index.d.ts",
       "import": "./dist/pointer.js",
       "default": "./dist/pointer.js"
+    },
+    "./context": {
+      "types": "./types/chartContext/index.d.ts",
+      "import": "./dist/context.js",
+      "default": "./dist/context.js"
+    },
+    "./facets": {
+      "types": "./types/facets/index.d.ts",
+      "import": "./dist/facets.js",
+      "default": "./dist/facets.js"
+    },
+    "./bar": {
+      "types": "./types/entries/bar.d.ts",
+      "import": "./dist/bar.js",
+      "default": "./dist/bar.js"
+    },
+    "./line": {
+      "types": "./types/entries/line.d.ts",
+      "import": "./dist/line.js",
+      "default": "./dist/line.js"
+    },
+    "./map": {
+      "types": "./types/entries/map.d.ts",
+      "import": "./dist/map.js",
+      "default": "./dist/map.js"
+    },
+    "./scatter": {
+      "types": "./types/entries/scatter.d.ts",
+      "import": "./dist/scatter.js",
+      "default": "./dist/scatter.js"
+    },
+    "./histogram": {
+      "types": "./types/entries/histogram.d.ts",
+      "import": "./dist/histogram.js",
+      "default": "./dist/histogram.js"
+    },
+    "./boxplot": {
+      "types": "./types/entries/boxplot.d.ts",
+      "import": "./dist/boxplot.js",
+      "default": "./dist/boxplot.js"
+    },
+    "./heatmap": {
+      "types": "./types/entries/heatmap.d.ts",
+      "import": "./dist/heatmap.js",
+      "default": "./dist/heatmap.js"
+    },
+    "./network": {
+      "types": "./types/entries/network.d.ts",
+      "import": "./dist/network.js",
+      "default": "./dist/network.js"
+    },
+    "./table": {
+      "types": "./types/entries/table.d.ts",
+      "import": "./dist/table.js",
+      "default": "./dist/table.js"
+    },
+    "./frame": {
+      "types": "./types/entries/frame.d.ts",
+      "import": "./dist/frame.js",
+      "default": "./dist/frame.js"
     }
   },
   "files": [
