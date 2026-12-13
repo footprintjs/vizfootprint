@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep [both comparison highlights](ui/src/pointer/FOLLOW_UPS.md) visible for about 700 ms each. Verify the final ring through its last tick and clear it before returning control to the page.
 - Add [size-aware measurements](src/data/calculation/README.md) and comparisons to `vizfootprint/data`. An automatic measurement can move up to a larger engine when the preferred adapter is missing. It refuses when no eligible adapter exists. Dashboard defaults are unchanged.
 
 ## 7.0.0 — 2026-12-13

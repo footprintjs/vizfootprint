@@ -207,11 +207,6 @@ export function createScreenPort(
           }
         };
         if (glide || pair) saved.inFlight = fresh;
-        if (index === 1) {
-          // The final check of the first ring captured this same picture.
-          if (!cue.visible()) return refuse('stopped');
-          cue.clear();
-        }
         points[index]!.display = 'unconfirmed';
         const cueResult = cue.show(() => frame, bar.label, bar.measure, bar.unit, fresh, glide, stop);
         const display = typeof cueResult === 'string' ? cueResult : await cueResult;
@@ -224,12 +219,17 @@ export function createScreenPort(
           onShown({ viewId, field, label, measure, unit });
           if (held !== saved || !fresh()) return stale();
         }
-        if (pair && index === 0) {
+        if (pair) {
+          // Hold each verified ring before the next gesture or the host's reply
+          // can change the layout. A newer read owns its own cue.
+          const active = () => cue.visible() && !stop?.aborted;
           saved.dwelling = true;
-          await dwell(() => held === saved && cue.visible() && fresh());
-          // Still evaluate the first ring at the end of the last timer tick.
+          await dwell(() => held === saved && active() && fresh());
           if (held !== saved || !fresh()) return stale();
+          const complete = active();
+          cue.clear();
           saved.dwelling = false;
+          if (!complete) return refuse('stopped');
         }
       }
       return success();
