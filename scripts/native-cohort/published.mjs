@@ -63,14 +63,15 @@ function inspectInstalled(root, pins) {
 
 function inspectFloor(manifest, versions) {
   // This source contract is deliberately closed: an exact development engine
-  // and a positive-major stable reader caret. npm remains the general resolver.
+  // and the two supported reader floors. npm remains the general resolver.
   assert.equal(versions.footprintjs, manifest.devDependencies.footprintjs, 'authored development engine differs');
   assert.equal(manifest.peerDependencies.footprintjs, '^' + manifest.devDependencies.footprintjs,
     'authored engine peer differs from its development floor');
-  const floor = /^\^([1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.exec(manifest.dependencies.foottrace);
-  assert(floor, 'authored stable reader caret required');
-  const minimum = floor.slice(1).map(Number), reader = versions.foottrace.split('.').map(Number);
-  assert([...minimum, ...reader].every(Number.isSafeInteger), 'bounded reader version required');
-  assert(reader[0] === minimum[0] && (reader[1] > minimum[1]
-    || reader[1] === minimum[1] && reader[2] >= minimum[2]), 'installed reader excludes authored range');
+  const floors = [[2, 1, 0], [3, 1, 0]];
+  assert.equal(manifest.dependencies.foottrace, floors.map(v => '^' + v.join('.')).join(' || '),
+    'authored stable reader ranges changed');
+  const reader = versions.foottrace.split('.').map(Number);
+  assert(reader.every(Number.isSafeInteger), 'bounded reader version required');
+  assert(floors.some(([major, minor, patch]) => reader[0] === major &&
+    (reader[1] > minor || reader[1] === minor && reader[2] >= patch)), 'installed reader excludes authored range');
 }

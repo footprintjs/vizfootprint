@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './examples.mjs';
 
-export function types({ scratch, full, adapters, test, run, write }, modules) {
+export function types({ scratch, adapters, test, run, write }, modules) {
   function check(name, source, bundler = false, extra = []) {
     write(name + '.mts', source);
     test(name, () => run(process.execPath, [
@@ -27,7 +27,7 @@ export function types({ scratch, full, adapters, test, run, write }, modules) {
   assert(example, 'Lazy chart example missing');
   write('lazy-chart.tsx', example[1]);
   check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx']);
-  if (full) check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true);
+  check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true);
   if (adapters) {
     check('story-nodenext', "import * as story from 'vizfootprint-studio/story';");
     check('strict-mosaic', "import * as mosaic from 'vizfootprint/mosaic';");

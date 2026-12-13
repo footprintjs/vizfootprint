@@ -12,7 +12,7 @@ export function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'viz-published-fixture-'));
   for (const path of manifestPaths) put(root, path, { private: true,
     ...(path === 'package.json' ? { workspaces: workspacePaths, peerDependencies: { footprintjs: '^14.0.0' },
-      devDependencies: { footprintjs: '14.0.0' }, dependencies: { foottrace: '^2.1.0' } } : {}) });
+      devDependencies: { footprintjs: '14.0.0' }, dependencies: { foottrace: '^2.1.0 || ^3.1.0' } } : {}) });
   const packages = {};
   for (const [name, version] of [['footprintjs', '14.0.0'], ['foottrace', '2.1.0']]) {
     put(root, `node_modules/${name}/package.json`, { name, version, main: 'index.js' });

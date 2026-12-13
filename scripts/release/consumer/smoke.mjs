@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,8 @@ import { types } from './types.mjs';
 
 const args = new Set(process.argv.slice(2));
 const full = args.has('--full');
-const report = { node: process.version, profile: full ? 'all' : 'base', packs: [], tests: [] };
+const agent21RC = args.has('--agent21-rc');
+const report = { node: process.version, profile: agent21RC ? 'agent21-rc' : full ? 'all' : 'base', packs: [], tests: [] };
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), 'viz-npm-consumer-'));
 const write = (name, data) => writeFileSync(join(scratch, name), typeof data === 'string' ? data : JSON.stringify(data));
@@ -31,12 +33,22 @@ function test(name, body) {
 }
 
 try {
-  for (const arg of args) assert(['--full', '--online', '--strict-adapters', '--publication'].includes(arg), 'Unknown option ' + arg);
-  const context = { root, scratch, report, full, test, run, write, archives: process.env.VIZ_ARCHIVES,
+  for (const arg of args) assert(['--full', '--agent21-rc', '--online', '--strict-adapters', '--publication'].includes(arg), 'Unknown option ' + arg);
+  const context = { root, scratch, report, full, agent21RC, test, run, write, archives: process.env.VIZ_ARCHIVES,
     adapters: args.has('--strict-adapters'), online: args.has('--online') };
   assert(!context.adapters || full, '--strict-adapters requires --full');
   const entries = install(context);
   test('strict-dependencies', () => run('npm', ['ls', '--all', '--json']));
+  const host = createRequire(join(scratch, 'package.json'));
+  if (!full) test('no-agent-installed', () => assert.throws(() => host.resolve('agentfootprint'), { code: 'MODULE_NOT_FOUND' }));
+  test('shared-engine-and-reader', () => {
+    const owners = [...report.packs.map(p => p.name), 'footprintjs', ...(full ? ['agentfootprint'] : [])];
+    for (const name of owners) {
+      const owner = createRequire(join(scratch, 'node_modules', name, 'package.json'));
+      for (const dependency of ['footprintjs', 'foottrace'])
+        assert.equal(owner.resolve(dependency), host.resolve(dependency), name + ' resolves a different ' + dependency);
+    }
+  });
   test('no-test-artifacts', () => {
     for (const pack of report.packs) assert.equal(pack.testFiles, 0, pack.name + ' contains ' + pack.residuals.join(', '));
   });
