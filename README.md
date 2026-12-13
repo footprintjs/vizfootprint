@@ -308,22 +308,24 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 <!-- integration-checks -->
 ## Dashboard host checks
 
-These checks apply to this source tree. For published versions see the [changelog](CHANGELOG.md).
+**11 groups released · 0 remaining**
+
+These changes are in [7.0.0](CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
 Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server entry](ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
 
 | Request | Area | Check | Evidence or next step |
 | --- | --- | --- | --- |
-| 1 2 T9 | Focus & pointing | Testing | Both live six-question runs passed. Independent browser checks show both targets only on a current comparison. Moving the chart or losing the first cue stops the second. |
-| 3/A6 | One call at a time | Testing | One page action showed two marks in order through a JSON checkpoint. Six ordinary questions passed with an actual model. One point call can contain two marks. Independent actions keep separate results. |
-| G1 G16 G2 | Measurements | Testing | The bounded directory survives eager refusal. A 315-mark description-only chart can sit beside the measured bar. Dense pages still require a complete read for ranking. |
-| G6 G9 G10 G18 | Bindings | Testing | Binding availability and cue cleanup passed. A permission change retires the sequence. Ambiguous labels and non-finite rows are rejected. |
-| G12 G14 G15 G17 | Lifetime | Testing | Scope and hover controls preserve the shared position. A changed selection or revoked access retires the turn. The guide covers synchronous hosts and active cues. |
-| G3 G4 G7 | Server import | Testing | Node loaded the screen entry while a hook refused React imports. Both ends shared the menu and instructions. A stale delta failed. All 34 import and package checks passed. |
-| 4 R3 R5 R8 | Historical evidence | Testing | A 53-row selection and second-table references survived reopen. Revocation and identical restore retired the pending reads. Rechecked both in an independent probe. |
-| R2 R4 R6 R7 | Report presentation | Testing | 72 focused Studio tests passed. The independent reader check rejected stale permissions and late static rendering. Authorized highlighting still reached both rows. |
-| P1 P2 P3 P4 P5 B1 | Chart approvals | Testing | 344 core and UI tests and 57 Studio checks passed across proposal, receipt and navigation behavior. Themed approvals distinguish pending, applied, declined, expired and unconfirmed. |
-| G13 B3 | Chart compatibility | Testing | The new require entry passed untransformed Jest 29 on Node 22 and 24. Signed comparison requests explain the nonnegative scale limit. |
-| FH-1 FH-2 FH-3 | Time travel | Testing | Numeric callback returns remain compatible. Explicit refusals keep the name. Visible steps, keyboard and scatter rebinding passed on Node 22 and 24. |
+| 1 2 T9 | Focus & pointing | Released | Both live six-question runs passed. Independent browser checks show both targets only on a current comparison. Moving the chart or losing the first cue stops the second. |
+| 3/A6 | One call at a time | Released | One page action showed two marks in order through a JSON checkpoint. Six ordinary questions passed with an actual model. One point call can contain two marks. Independent actions keep separate results. |
+| G1 G16 G2 | Measurements | Released | The bounded directory survives eager refusal. A 315-mark description-only chart can sit beside the measured bar. Dense pages still require a complete read for ranking. |
+| G6 G9 G10 G18 | Bindings | Released | Binding availability and cue cleanup passed. A permission change retires the sequence. Ambiguous labels and non-finite rows are rejected. |
+| G12 G14 G15 G17 | Lifetime | Released | Scope and hover controls preserve the shared position. A changed selection or revoked access retires the turn. The guide covers synchronous hosts and active cues. |
+| G3 G4 G7 | Server import | Released | Node loaded the screen entry while a hook refused React imports. Both ends shared the menu and instructions. A stale delta failed. All 34 import and package checks passed. |
+| 4 R3 R5 R8 | Historical evidence | Released | A 53-row selection and second-table references survived reopen. Revocation and identical restore retired the pending reads. Rechecked both in an independent probe. |
+| R2 R4 R6 R7 | Report presentation | Released | 72 focused Studio tests passed. The independent reader check rejected stale permissions and late static rendering. Authorized highlighting still reached both rows. |
+| P1 P2 P3 P4 P5 B1 | Chart approvals | Released | 344 core and UI tests and 57 Studio checks passed across proposal, receipt and navigation behavior. Themed approvals distinguish pending, applied, declined, expired and unconfirmed. |
+| G13 B3 | Chart compatibility | Released | The new require entry passed untransformed Jest 29 on Node 22 and 24. Signed comparison requests explain the nonnegative scale limit. |
+| FH-1 FH-2 FH-3 | Time travel | Released | Numeric callback returns remain compatible. Explicit refusals keep the name. Visible steps, keyboard and scatter rebinding passed on Node 22 and 24. |
 <!-- /integration-checks -->
 
 ## Dashboard foundations
