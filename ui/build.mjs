@@ -1,9 +1,10 @@
 /*
- * Builds dist/ from the TypeScript source — two bundles, the stylesheet, and
+ * Builds dist/ from the TypeScript source — ESM entries, shared chunks, a script build, the stylesheet and
  * the .d.ts types (atui's pattern; §"Build/test discipline"):
  *   dist/vizfootprint-ui.js       ESM, React + `vizfootprint` externalized  → bundler users
  *   dist/vizfootprint-ui.umd.js   IIFE on window.VizfootprintUI, React from window, library INLINED  → <script>
  *   dist/vizfootprint-ui.css      the stylesheet
+ *   dist/chart-<hash>.js         shared by the main entry and charts. Keep these next to the entries.
  *   dist/<entry>.js               each lazily loaded subpath (links, editor, story, scheduler, pointer …), ESM
  *   types/**.d.ts                 declarations, flat and ours only (tsc -p tsconfig.build.json)
  * Run:  npm run build

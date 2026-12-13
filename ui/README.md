@@ -1,6 +1,6 @@
 # vizfootprint-ui
 
-[Dashboard foundations](../README.md#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
+[Dashboard foundations](https://github.com/footprintjs/vizfootprint#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
 
 [Load one chart at a time](src/entries/README.md) with React.lazy. The main entry and individual charts share the same dashboard context.
 
@@ -23,7 +23,7 @@ The source guides cover [drawing primitives](src/primitives/README.md),
 [charts](src/charts/README.md) and [dashboard panels](src/panels/README.md).
 
 ```
-npm run build      # dist/vizfootprint-ui.{js,umd.js,css} + types/
+npm run build      # dist/ including shared chart-*.js files, styles, UMD and types/
 npm test           # vitest (jsdom units + a Playwright gallery smoke)
 npm run gallery    # http://localhost:5177 — the cockpit on a scripted real session
 ```

@@ -14,7 +14,7 @@ export function Results({ visible }: { visible: boolean }) {
   const [dashboard] = useState(() => createDashboardContext());
   return (
     <DashboardContextProvider context={dashboard}>
-      {visible && <div style={{ height: 240 }}>
+      {visible && <div className="vzf" style={{ display: 'flex', flexDirection: 'column', height: 240 }}>
         <ChartFrame>{({ width, height }) => (
           <Suspense fallback={<span>Loading results…</span>}>
             <Bars viewId="scores" field="group" width={width} height={height}
@@ -27,6 +27,6 @@ export function Results({ visible }: { visible: boolean }) {
 }
 ```
 
-Use `/bar`, `/line`, `/scatter`, `/map`, `/table`, `/histogram`, `/boxplot`, `/heatmap` or `/network` for a single chart. The `/frame` default is VizFrame for overlays. Its named ChartFrame measures the parent. The `/facets` entry provides mountFacetGrid, which loads the stock renderer.
+Use `/bar`, `/line`, `/scatter`, `/map`, `/table`, `/histogram`, `/boxplot`, `/heatmap` or `/network` for a single chart. The `/frame` default is VizFrame for overlays. Its named ChartFrame measures its own flex box. Give its parent a height, a flex layout and the `.vzf` class as above. The `/facets` entry provides mountFacetGrid, which loads the stock renderer.
 
 A lazy chart joins [dashboard context](../chartContext/README.md) only after mounting. Handle the initial empty picture and read again after a commit. Unmounting a chart retires its description. Keep the whole installed dist directory together when serving modules directly. The ESM entries import shared files beside them. The single script build remains standalone.
