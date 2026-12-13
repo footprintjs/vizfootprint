@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 6.5.0 — 2026-12-12
 
 - Load [individual charts and dashboard context](ui/src/entries/README.md) on demand. The main entry and lazy imports share one registry. Serve the ESM files with their sibling chunks if copying the distribution.
 - A chart that collapses to zero width or height retires its picture and live description. It registers again when visible. Dual-axis frames make room for their warning and report each layer’s axis and unit. Decorative overlays leave chart gestures available.
