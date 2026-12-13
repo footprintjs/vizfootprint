@@ -212,16 +212,12 @@ root holds older ones. Its archive ships the `LICENSE`. See the
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.
 
-`storydeck` is an **optional peer** and reaches this package only through
-`src/story/` (`vizfootprint-studio/story`), which the Story tab mounts. It is the
-one place StoryDeck and vizfootprint meet: `vizfootprint-ui` imports no StoryDeck
-(a test fails if it does), StoryDeck imports no vizfootprint, and they meet through
-StoryDeck's framework-neutral `StoryFigure` — `sessionAsStoryFigure` is the
-session's side of it (`src/story/README.md`). A host that passes
-`story` needs it installed; a host that does not, does not use the tab — but the
-import is static, so today it must still resolve at build time. That is the one
-place this package asks for more than it uses, and it is written down here rather
-than discovered.
+The `storydeck` peer is optional for entries that never load the Story tab.
+The `desk`, `make` and `story` entries load it statically, even if the host never
+opens that tab. Install the alias above before importing those entries.
+The integration lives in `src/story/`. See [the adapter](src/story/README.md)
+for how `sessionAsStoryFigure` supplies a framework-neutral `StoryFigure`.
+The UI package can render charts independently of StoryDeck.
 
 ## Tests
 
