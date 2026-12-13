@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 8.0.0 — 2026-12-13
 
 - **Breaking:** Screen readiness now includes `suspended` and, when detailed status is requested, `unhanded`. Handle both in exhaustive switches. Hosts implementing `VizScreenTools` must implement `subscribe`, `suspend` and `resume`, or use `createVizScreenTools`.
 - Support a shared Foottrace 3 reader alongside existing Foottrace 2 installations. Use one compatible reader across the host and library.
