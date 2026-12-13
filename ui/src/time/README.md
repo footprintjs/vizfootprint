@@ -139,7 +139,10 @@ Use `buttonProps` for `back`, `forward`, `bookmark`, `present`, `stop` and
 `onNameBookmark(label)` may return a refusal sentence or
 `{ ok: false, sentence }`, synchronously or by promise. The modal keeps the
 name editable and announces the reason. Return `{ ok: true }` on success.
-Legacy callbacks returning nothing still close the modal. Native session
+Legacy callbacks returning nothing or an incidental value such as the
+length from `label => names.push(label)` still close the modal. A returned
+string is a refusal message. If a callback saves a name and returns that
+name, use `label => { save(label) }` to discard it. Native session
 views pass through the actual outcome. For a polling endpoint returning
 a JSON dispatch result use `createSessionView(source, { bookmarkReplies: true })`.
 The default polling protocol keeps its existing fire-and-refresh behavior.

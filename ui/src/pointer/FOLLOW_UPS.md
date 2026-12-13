@@ -76,7 +76,7 @@ turn and prevents late cleanup from the old mount clearing the new one.
 `onShown` receives the host’s view ID and field along with the label,
 measure and unit. Use a separately authorized transient highlight in
 linked views. Keep the viewer’s hover and selection intact. A dense chart
-in `describeOnly` supplies no values. To measure a dense chart, enroll it
+in `describeOnly` supplies no measured marks or point IDs. Its description may still include axis bounds and selection counts. To measure a dense chart, enroll it
 in `charts` with paging instead. An oversized whole-screen read retains
 its bounded `retry` hint and directory when available.
 

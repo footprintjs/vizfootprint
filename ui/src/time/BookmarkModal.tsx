@@ -20,8 +20,9 @@ export interface BookmarkModalProps {
   readonly commitLabel?: string;
   /** Used when the field is left empty (e.g. `bookmark-3`). */
   readonly defaultName?: string;
-  /** An explicit refusal keeps the original name and modal open. Void preserves legacy callbacks. */
-  readonly onSave: (label: string) => BookmarkAnswer | Promise<BookmarkAnswer>;
+  /** A sentence or an explicit refusal keeps the dialog open. The separate void
+   * signature also accepts legacy callbacks such as label => names.push(label). */
+  readonly onSave: ((label: string) => BookmarkAnswer | Promise<BookmarkAnswer>) | ((label: string) => void);
   readonly onClose: () => void;
 }
 
@@ -56,7 +57,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
     current.current = null;
     setWaiting(false);
     if (typeof answer === 'string') setMessage(answer || unconfirmed);
-    else if (answer && !answer.ok) setMessage(answer.sentence || unconfirmed);
+    else if (answer && typeof answer === 'object' && answer.ok === false) setMessage(answer.sentence || unconfirmed);
     else onClose();
   };
 

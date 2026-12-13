@@ -88,4 +88,7 @@ it('pairs the selected subject and a peer within the single-call budget', () => 
   expect(text).toContain('secondMark');
   expect(text).not.toContain('one mark at a time');
   expect(text).toContain('A read is not a point');
+  expect(text).toContain('Read chart_context first if current measurements or IDs are missing');
+  expect(text).toContain('Never pair IDs across pages or snapshots');
+  expect(text).not.toContain('your first action is point_at_mark');
 });

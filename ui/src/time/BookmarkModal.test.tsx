@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { mapPollState, type RawPollState } from '../adapter/sessionView.js';
-import { BookmarkModal } from './BookmarkModal.js';
+import { BookmarkModal, type BookmarkModalProps } from './BookmarkModal.js';
+import type { TimeTravelBarProps } from './TimeTravelBar.js';
 import { RawBar } from './rawBar.test.helper.js';
 
 afterEach(cleanup);
@@ -130,6 +131,32 @@ describe('TimeTravelBar — bookmark naming always rides the modal', () => {
     expect(open.disabled).toBe(true);
     expect(open.title).toBe('Naming a bookmark is off while presenting');
   });
+});
+
+it('accepts a legacy callback returning the array length and closes after a single save', () => {
+  const names: string[] = [];
+  // Both public callback types used to accept callbacks with incidental return values.
+  const save: BookmarkModalProps['onSave'] = label => names.push(label);
+  const onNameBookmark: TimeTravelBarProps['onNameBookmark'] = save;
+  render(<RawBar commits={[]} cursor={null} head={null} onNameBookmark={onNameBookmark} />);
+  fireEvent.click(screen.getByLabelText('Bookmark this step'));
+  const input = screen.getByLabelText('bookmark name');
+  fireEvent.change(input, { target: { value: 'first view' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(names).toEqual(['first view']);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByLabelText('bookmark name')).toBeNull();
+});
+
+it('waits for legacy asynchronous saves while ignoring their incidental result', async () => {
+  const names: string[] = [];
+  const onClose = vi.fn();
+  render(<BookmarkModal open commitId="b" onSave={async label => names.push(label)} onClose={onClose} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save bookmark' }));
+  expect(onClose).not.toHaveBeenCalled();
+  await screen.findByRole('button', { name: 'Save bookmark' });
+  expect(names).toEqual(['bookmark']);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 it('keeps rejected names editable, announces the refusal and closes only after a confirmed retry', async () => {

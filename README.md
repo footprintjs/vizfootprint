@@ -323,7 +323,7 @@ Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server ent
 | R2 R4 R6 R7 | Report presentation | Testing | 72 focused Studio tests passed. The independent reader check rejected stale permissions and late static rendering. Authorized highlighting still reached both rows. |
 | P1 P2 P3 P4 P5 B1 | Chart approvals | Testing | 344 core and UI tests and 57 Studio checks passed across proposal, receipt and navigation behavior. Themed approvals distinguish pending, applied, declined, expired and unconfirmed. |
 | G13 B3 | Chart compatibility | Testing | The new require entry passed untransformed Jest 29 on Node 22 and 24. Signed comparison requests explain the nonnegative scale limit. |
-| FH-1 FH-2 FH-3 | Time travel | Testing | Projected time steps, bookmark refusal and hiding, keyboard movement and scatter rebinding passed. Unmount retires the locator. |
+| FH-1 FH-2 FH-3 | Time travel | Testing | Numeric callback returns remain compatible. Explicit refusals keep the name. Visible steps, keyboard and scatter rebinding passed on Node 22 and 24. |
 <!-- /integration-checks -->
 
 ## Dashboard foundations
