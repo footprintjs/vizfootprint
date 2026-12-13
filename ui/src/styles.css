@@ -1193,6 +1193,11 @@
 :where(.vzf) .vzf-frame-layer.vzf-frame-over :where(rect, circle, path, line, text) {
   pointer-events: auto;
 }
+/* Decoration can include custom SVG marks with their own pointer styles.
+   Keep this override inside the overlay so data layers still receive gestures. */
+:where(.vzf) .vzf-frame-overlay * {
+  pointer-events: none !important;
+}
 /* a chart that refuses a frame says so in words, in the space the chart would have filled */
 :where(.vzf) .vzf-chart-refusal {
   margin: 0;

@@ -89,8 +89,12 @@ export function ChartFrame(props: ChartFrameProps): JSX.Element {
     // transform and freeze the pre-morph size into the chart (see header).
     const width = Math.floor(el.offsetWidth);
     const height = Math.floor(el.offsetHeight);
-    // zero-size (display:none, or an environment without layout) — keep waiting
-    if (width < 1 || height < 1) return;
+    // Keep observing the empty frame. Unmount its drawing so its chart
+    // description and any pointing handles retire together on collapse.
+    if (width < 1 || height < 1) {
+      setMeasured(null);
+      return;
+    }
     const layout = layoutRef.current;
     setMeasured((prev) => (prev !== null && prev.size.width === width && prev.size.height === height && prev.layout === layout ? prev : { size: { width, height }, layout }));
   };

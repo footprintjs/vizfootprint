@@ -44,6 +44,7 @@
  * epoch (`epochOf` — an unparseable edge's bucket is SKIPPED, never guessed)
  * and emitted through the one documented numeric-tuple cast.
  */
+import { HISTOGRAM_PAD as PAD } from './chartPads.js';
 import { completeBin } from './positions/aggregates.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
@@ -177,7 +178,7 @@ export interface VizHistogramProps {
  * (`VizFrame`): the frame offsets each layer by its own pad, so an alignment
  * computed there can never drift from the box drawn here.
  */
-export const PAD = { l: 30, r: 30, t: 20, b: 48 };
+export { PAD };
 
 export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)

@@ -14,7 +14,7 @@ export async function askTurn({ dashboard, retained, valid, ...options }) {
   }
 }
 
-export async function askChart({ port, state, question, last, signal, live, packet, valid, layout }) {
+export async function askChart({ port, state, question, last, shown, signal, live, packet, valid, layout }) {
   const read = await port.call('chart_context', {});
   signal.throwIfAborted();
   if (valid && !valid()) throw Error('422');
@@ -45,7 +45,7 @@ export async function askChart({ port, state, question, last, signal, live, pack
     const request = await fetch('/education/chat', {
       method: 'POST', signal, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, state, bars, layout, dashboard: packet, previous: last?.next ?? null }),
+      body: JSON.stringify({ question, state, bars, layout, dashboard: packet, previous: last?.next ?? null, shown }),
     });
     if (!request.ok) throw Error(String(request.status));
     reply = await request.json();
@@ -75,7 +75,7 @@ export async function point({ points, port, valid, landed }) {
     if (i) await new Promise(resolve => setTimeout(resolve, 1520));
     if (!valid()) return false;
     const result = await port.call('point_at_mark', args);
-    if (!valid() || !result.ok || result.display !== 'shown') return false;
+    if (!valid() || result?.ok !== true || result.display !== 'shown') return false;
     landed?.(i, region);
   }
   return true;

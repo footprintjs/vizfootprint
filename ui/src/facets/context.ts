@@ -1,7 +1,7 @@
 import type { FacetDecl } from 'vizfootprint/def';
 import { describe } from '../chartContext/describe.js';
 import { createDashboardContext, mountContexts, storeFor, type DashboardContext } from '../chartContext/store.js';
-import type { FacetPanelDescription } from '../chartContext/types.js';
+import type { DashboardSnapshot, FacetPanelDescription } from '../chartContext/types.js';
 import type { HostHandshake } from '../contract/types.js';
 import type { FacetGridState } from './grid.js';
 
@@ -17,8 +17,8 @@ export interface PanelCapture {
 }
 
 /** Read what the mounted point layer committed, including its own clipping and refusal decisions. */
-function readPanel({ panel, label, rows }: PanelCapture, includeValues: boolean): FacetPanelDescription {
-  const point = panel.context.read().charts.find(c => c.kind === 'scatter');
+function readPanel({ panel, label, rows }: PanelCapture, includeValues: boolean, snapshot: DashboardSnapshot): FacetPanelDescription {
+  const point = snapshot.charts.find(c => c.kind === 'scatter');
   const oversized = includeValues && label.length > 160;
   const base = { id: panel.id, rows, label: includeValues && !oversized ? label : undefined };
   if (!point || point.unavailable) return { ...base, partial: true, unavailable: 'Panel unavailable' };
@@ -71,8 +71,15 @@ export function facetContext(dashboard: DashboardContext, viewId: string) {
         channels: { facet: { field }, x: { field: x }, y: { field: y } },
       }, store.options);
       const scales = { x: facet.scales?.x ?? 'shared', y: facet.scales?.y ?? 'shared' };
-      function refresh() {
-        const entries = panels.map(p => readPanel(p, includeValues));
+      const seen: DashboardSnapshot[] = [];
+      let entries: FacetPanelDescription[] = [];
+      function refresh(changed?: { index: number; snapshot: DashboardSnapshot }) {
+        entries = panels.map((p, i) => {
+          const next = changed?.index === i ? changed.snapshot : p.panel.context.read();
+          if (next === seen[i]) return entries[i]!;
+          seen[i] = next;
+          return readPanel(p, includeValues, next);
+        });
         if (!current()) return;
         store.commit(slot, {
           ...parent,
@@ -80,8 +87,12 @@ export function facetContext(dashboard: DashboardContext, viewId: string) {
           ...(!complete || entries.some(p => p.partial) ? { partial: true } : {}),
         });
       }
-      // Large point layers can finish drawing in later animation frames.
-      listeners = panels.map(p => p.panel.context.subscribe(refresh));
+      // The first notification observes every panel already committed in this batch.
+      // A later drawing slice still publishes immediately, without a second microtask.
+      listeners = panels.map(({ panel }, index) => panel.context.subscribe(() => {
+        const snapshot = panel.context.read();
+        if (snapshot !== seen[index]) refresh({ index, snapshot });
+      }));
       refresh();
     },
   };

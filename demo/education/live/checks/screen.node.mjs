@@ -3,7 +3,7 @@ import test from 'node:test';
 import { initial, screenVersion } from '../../measurements.mjs';
 import { askTurn } from '../../conversation.mjs';
 import { chatHost } from '../host.mjs';
-import { withHistory } from '../screen.mjs';
+import { withHistory, receiveScreen, promptScreen } from '../screen.mjs';
 
 const signal = new AbortController().signal;
 const state = initial('schools');
@@ -95,4 +95,35 @@ test('description loss retries one full read before dispatch, keeping delivered 
   assert.ok(log.at(-1).messages.some(m => m.content === 'Question 3'));
   await assert.rejects(askTurn({ ...options, valid: () => false }), /422/);
   assert.equal(statuses.length, 2);
+});
+
+test('measurement reuse requires the exact question chain and freshly verified equal rows', () => {
+  const context = { title: chart.title, bars: bars.map(b => ({ bar: b.label, count: b.measure })),
+    selection: null, descending: [{ count: 793295, labels: ['Private'] }, { count: 287725, labels: ['Public'] }] };
+  const previous = receiveScreen(first, undefined, context);
+  const next = { ...first, dashboard: delta, question: 'and now?' };
+  const same = receiveScreen(next, { screen: previous }, context);
+  const transcript = () => [{ role: 'user', content: first.question }, { role: 'assistant', content: 'Private.' }];
+  const history = transcript();
+  const result = promptScreen(history, same, context);
+  assert.equal(result.chart_context.barsFromRevision, 1);
+  assert.deepEqual(JSON.parse(history[0].content).measurements.rows, [['Public', 287725], ['Private', 793295]]);
+  assert.equal(result.chart_context.bars, undefined);
+  for (const missing of [[], [{ role: 'user', content: 'different turn' }]]) {
+    const packet = promptScreen(missing, same, context);
+    assert.equal(packet.dashboard.kind, 'full');
+    assert.deepEqual(packet.chart_context, context);
+  }
+  const changed = structuredClone(context);
+  changed.bars[0].count = changed.descending[1].count = 42;
+  const changedScreen = receiveScreen(next, { screen: previous }, changed);
+  for (const screen of [same, changedScreen]) {
+    const h = transcript();
+    const packet = promptScreen(h, screen, changed);
+    assert.equal(packet.chart_context.bars[0].count, 42);
+    assert.equal(packet.chart_context.barsFromRevision, undefined);
+    assert.doesNotMatch(JSON.stringify(h), /287725/);
+  }
+  const restored = receiveScreen(next, { screen: changedScreen }, context);
+  assert.equal(promptScreen([...transcript(), { role: 'user', content: next.question }], restored, context).chart_context, context);
 });

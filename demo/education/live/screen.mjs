@@ -3,8 +3,8 @@ import { applyDashboardUpdate } from 'vizfootprint-ui';
 import { screenVersion } from '../measurements.mjs';
 import { unspecified } from '../geo/picture.mjs';
 
-// Only the visible chart identities and outlines belong in conversational
-// history. Measurements and actionable labels come from verify() each time.
+// Project only the visible, validated description. Re-read each measurement
+// independently from the source, including on a same-revision question.
 function visible(chart, state, context) {
   const { viewId, kind, title, marks, omitted, outline } = chart;
   const map = viewId === 'emirate-map' && context.mapped;
@@ -47,7 +47,11 @@ export function receiveScreen({ dashboard, state, question, layout = 'base' }, p
     : { kind: 'full', ...checked };
   const chain = delta ? prior.screen.chain.slice() : [];
   chain.push({ question, packet });
-  return { snapshot: checked, chain };
+  // Equality witness only. No browser object, tool ID or old reading supplies a value.
+  // A changed reading at fixed axes drops reuse until the next full picture.
+  const bars = JSON.stringify(context.bars);
+  const barBase = !delta || prior.screen.barBase === bars ? bars : undefined;
+  return { snapshot: checked, chain, barBase };
 }
 
 // Place each packet alongside its own question. A stateless model needs to
@@ -64,4 +68,29 @@ export function withHistory(history, screen) {
     turns[offset + i].content = JSON.stringify({ question, dashboard: packet });
   });
   return screen.chain.at(-1).packet;
+}
+
+// Stateless providers need the base in the very same request. Keep unchanged
+// measurements with the retained full picture, and put selection, question-
+// specific comparisons and newly authorized pointers only on the current turn.
+export function promptScreen(history, screen, context) {
+  const dashboard = withHistory(history, screen);
+  const full = { dashboard, chart_context: context };
+  if (dashboard?.kind !== 'delta' || !screen.barBase ||
+      JSON.stringify(context.bars) !== screen.barBase) return full;
+
+  const { bars, descending, ...rest } = context;
+  const origin = screen.chain[0];
+  const first = history.filter(m => m.role === 'user').at(1 - screen.chain.length);
+  const columns = context.mapped ? ['bar', 'count', 'area'] : ['bar', 'count'];
+  const measurements = {
+    columns, rows: bars.map(bar => columns.map(field => bar[field])),
+    descending: descending.map(group => group.labels),
+  };
+  const next = { dashboard, chart_context: { barsFromRevision: origin.packet.revision, ...rest } };
+  const content = JSON.stringify({ question: origin.question, dashboard: origin.packet, measurements });
+  const bytes = value => Buffer.byteLength(JSON.stringify(value));
+  if (bytes(next) + Buffer.byteLength(content) >= bytes(full) + Buffer.byteLength(first.content)) return full;
+  first.content = content;
+  return next;
 }

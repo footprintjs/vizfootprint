@@ -26,6 +26,20 @@ a per-layer guide can still show one shared y span; its target omits `layerId`.
 For separate local scales name the bound layer. Histogram bins and targets
 use the same linear count scale, with zero at the baseline.
 
+For two y axes, the [frame](VizFrame.tsx) places the first `ownY` layer on the left and the second on the right.
+The stock renderer supplies a caution for independent scales. It wraps beneath the x axis and is part of the
+frame's accessible name. The caption grows with the text. If very long names need more than half the frame,
+the note can be focused and scrolled. A shared scale drawn twice needs no caution.
+
+The frame's dashboard `details.yScales` reads `independent` or `shared`. The keys `leftLayer`, `leftField`,
+`leftUnit` and their right-side counterparts name the two bindings. The `caution` key carries the same notice
+when present. For custom render callbacks, supply `yChannel: { field: 'temperature', unit: '°C' }` on each
+layer and pass the independent-scale caution as `words` on the frame. Undeclared fields and units stay absent.
+
+Use `overlay` for a note or decoration over the plot. Presses and brushes go through the decoration to
+the marks underneath. Give meaningful notes an accessible name and omit focusable controls from this slot.
+To draw interactive marks above other marks, supply another data layer.
+
 A scatter can name individual points from their source rows with `labelField`.
 See [scatter point labels](scatterLabels/README.md) for the React and renderer options and how crowded points are handled.
 

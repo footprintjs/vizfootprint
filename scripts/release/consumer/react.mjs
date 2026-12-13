@@ -12,3 +12,16 @@ assert.match(bars, /Coffee/);
 const layout = renderToStaticMarkup(createElement(ReportTemplatePicker, { value: 'scroll', onChange() {} }));
 assert.equal((layout.match(/type="radio"/g) || []).length, 3);
 assert.match(layout, /Story layout/);
+
+// A second bundled context would make lazily mounted charts invisible to the host.
+const main = await import('vizfootprint-ui');
+const ctx = await import('vizfootprint-ui/context');
+for (const key of ['createDashboardContext', 'DashboardContextProvider', 'useChartDescription']) {
+  assert.equal(typeof ctx[key], 'function');
+  assert.equal(ctx[key], main[key], key);
+}
+for (const name of ['Bar', 'Line', 'Map', 'Scatter', 'Table', 'Frame', 'Histogram', 'Heatmap', 'BoxPlot', 'Network']) {
+  const entry = await import('vizfootprint-ui/' + name.toLowerCase());
+  assert.equal(typeof entry.default, 'function', name);
+  assert.equal(entry.default, main['Viz' + name], name);
+}

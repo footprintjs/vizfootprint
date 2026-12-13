@@ -28,6 +28,8 @@ function scripted(...replies) {
     runTurn({ native, question, context, prior, signal: new AbortController().signal }) };
 }
 const point = (id, label) => ({ id, name: 'point_at_mark', args: { labels: [label] } });
+// These agent-only cases start the follow-up with a confirmed browser landing.
+const displayed = turn => ({ ...turn, view: { ...turn.view, indicatedBars: turn.targets } });
 const payload = request => JSON.parse(request.messages.findLast(message => message.role === 'user').content);
 const peak = 'Which year had the most ICT graduates?';
 const answer = 'ICT had 6,124 graduates in 2024.';
@@ -37,7 +39,8 @@ const corrected = 'In 2024, 3,019 women graduated in ICT.';
 test('that year follows the indicated 2024 bar through a measure change, leaving 2022 selected', async () => {
   const { requests, ask } = scripted(point('initial', '2024'), answer, point('follow', '2024'), corrected);
   const first = await ask(peak, ict('total'));
-  const second = await ask(followUp, ict('female'), first);
+  assert.equal(first.view.indicatedBars, undefined);
+  const second = await ask(followUp, ict('female'), displayed(first));
   assert.equal(requests.length, 4);
   const [,, follow, finish] = requests;
   assert.deepEqual(follow.messages.slice(0, -1), [{ role: 'user', content: peak }, { role: 'assistant', content: answer }]);
@@ -61,7 +64,7 @@ test('that year follows the indicated 2024 bar through a measure change, leaving
 test('an explicit question about the selection can still point to 2022', async () => {
   const { requests, ask } = scripted(point('initial', '2024'), answer, point('current', '2022'), '2,327 women in 2022.');
   const prior = await ask(peak, ict('total'));
-  const next = await ask('Show me that year in the current selection.', ict('female'), prior);
+  const next = await ask('Show me that year in the current selection.', ict('female'), displayed(prior));
   assert.equal(payload(requests[2]).chart_context.referencedBar, undefined);
   assert.deepEqual(next.targets, ['2022']);
 });
@@ -75,7 +78,7 @@ for (const [reason, bad] of [
   test('a follow-up retries and discards ' + reason, async () => {
     const { requests, ask } = scripted(point('initial', '2024'), answer, bad, point('fixed', '2024'), corrected);
     const prior = await ask(peak, ict('total'));
-    const next = await ask(followUp, ict('female'), prior);
+    const next = await ask(followUp, ict('female'), displayed(prior));
     assert.ok(payload(requests[3]).correction);
     assert.equal(next.text, corrected);
     assert.equal(next.count, 3);

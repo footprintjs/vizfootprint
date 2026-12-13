@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Load [individual charts and dashboard context](ui/src/entries/README.md) on demand. The main entry and lazy imports share one registry. Serve the ESM files with their sibling chunks if copying the distribution.
+- A chart that collapses to zero width or height retires its picture and live description. It registers again when visible. Dual-axis frames make room for their warning and report each layer’s axis and unit. Decorative overlays leave chart gestures available.
+- Keep unchanged chart descriptions stable for subscribed inspectors and combine synchronous facet updates. See the [subscription example](ui/src/chartContext/README.md).
+- In the [education dashboard](demo/education/README.md), reuse measurements only after checking them against the data and a retained base. Refer to an earlier pointer only if the complete cue was shown.
+- Separate line geometry and interaction from chart rendering, and layer policy from the stock renderer.
+
 ## 6.4.0 — 2026-12-12
 
 - Read [dashboard descriptions and measurements together](ui/src/pointer/README.md#prepare-an-assistant-turn) with `prepareWithMeasurements`. A stable access scope lets history steps reuse delivered context while retiring old pointers. Rebuild the description with `applyDashboardUpdate`.

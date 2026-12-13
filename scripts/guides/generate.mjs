@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
-import { document, read, snippet } from './document.mjs';
+import { checkedFile, document, read, snippet } from './document.mjs';
+import { foundationSummary } from './foundations.mjs';
 import { libraryIndex } from './library.mjs';
 
 const write = process.argv.length === 2;
@@ -16,6 +17,7 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
+checkedFile('README.md', foundationSummary(read('README.md')), write);
 document('src/library.md', libraryIndex(), write);
 document('examples/README.md', [
   '# Runnable examples', '',
@@ -24,6 +26,7 @@ document('examples/README.md', [
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
   '[Run the complete browser walkthrough](host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
+  '[Check responsive charts and overlays](frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.', '',
   '[Renderer comparison](renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <core.tgz> <ui.tgz>` with matching local archives. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
 ].join('\n'), write);
 

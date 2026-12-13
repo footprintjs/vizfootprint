@@ -6,7 +6,9 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-For contributors, `npm run docs:generate` refreshes the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
+**[Dashboard foundations](#dashboard-foundations)** · 3 released · 7 remaining <!-- foundations -->
+
+For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
 ## The idea, as one loop
 
@@ -302,6 +304,29 @@ These are gaps between the idea above and the code today.
 - **Not on npm.** The four packages in this repository are marked `private`, so none can be published to the registry by mistake. A release is a GitHub tag; from 5.6.0 on it carries the four package files and their checksums, and a host installs those files.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
+
+## Dashboard foundations
+
+With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
+
+The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The follow-up review covers resizing, hit testing and lazy loading. The observations below use 6.4.0 as the baseline. An item in testing or awaiting release still counts as open.
+
+| ID | Status | Finding | Evidence or next check |
+| --- | --- | --- | --- |
+| CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
+| CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
+| CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
+| CTX4 | Testing | Follow-ups in two host applications | The education host passed 41 checks per Node version. A second host verified 787 fewer UTF-8 bytes in a selected timeline result, plus full recovery after losing its base. Full app checks are running. |
+| F1 | Testing | Charts hidden after first render | Chromium verified collapse at zero width or height, one registration after reveal and refusal of a stale pointer. All 12 frame tests passed. |
+| F2 | Testing | Independent axis scales | At 320 px the dual-axis notice fits in 49 px. At 720 px it uses 32 px. Chromium verified that the visible warning, accessible name and layer descriptions agree on sides, fields and units. |
+| F3 | Testing | Decorative overlays | On both Node versions, Chromium delivered the same click, drag, keyboard and pointer actions with and without a decorative overlay. The overlay text remains accessible. |
+| F4 | Testing | Lazy chart imports | The [chart imports](ui/src/entries/README.md) share one registry. In Chromium on Node 22 and 24, a lazy bar and a main-entry bar registered together, only the changed bar updated and both retired on unmount. |
+| F5 | Testing | Renderer and chart responsibilities | Seven [layer policy modules](ui/src/contract/layers/README.md) and three [line modules](ui/src/charts/line/README.md) now own scales, layout decisions, geometry, descriptions and brushes. UI and example type checks passed. |
+| F6 | Testing | Unchanged chart work | Both Node versions passed 88 checks. A title change kept 31 of 32 inspector snapshots stable. Rendering 16 panels together produced one grid update. |
+
+**Loading baseline.** In a minified ES2022 browser build with esbuild 0.28.1, importing only `createDashboardContext` through `vizfootprint-ui` cost 73,417 gzip bytes. Building the store source alone cost 750 gzip bytes. Both measurements exclude React, React DOM, optional DuckDB and styles. The second figure is an experiment. For available imports see the [library index](src/library.md).
+
+When a task changes, update its row with the latest check and any remaining work. Record the release version when it ships. Run `npm run docs:generate` and `npm run docs:check` to refresh and verify the summary.
 
 ## Status and install
 

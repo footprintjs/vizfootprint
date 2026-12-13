@@ -1,5 +1,9 @@
 # vizfootprint-ui
 
+[Dashboard foundations](../README.md#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
+
+[Load one chart at a time](src/entries/README.md) with React.lazy. The main entry and individual charts share the same dashboard context.
+
 [Live chart context](src/chartContext/README.md) lets one provider collect the committed charts, effective axes, hover and selection for an inspector or assistant.
 
 The designed, reusable component library for [vizfootprint](../README.md) — a headless

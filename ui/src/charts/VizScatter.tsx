@@ -36,6 +36,7 @@
  * is done in slices through the frame scheduler, and the chart says how far
  * it has come until its last point is in.
  */
+import { POINT_PAD as PAD } from './chartPads.js';
 import { missingPosition } from './positions/missing.js';
 
 import type { TitledColumn } from 'vizfootprint/def';
@@ -269,7 +270,7 @@ const POINTS = { one: 'point', many: 'points' } as const;
  * (`VizFrame`): the frame offsets each layer by its own pad, so an alignment
  * computed there can never drift from the box drawn here.
  */
-export const PAD = { l: 52, r: 18, t: 18, b: 44 };
+export { PAD };
 
 /**
  * What a scatter's drag selects, the one reading of `brushAxis`: `'y'` and `'xy'` as given, anything else `'x'`.

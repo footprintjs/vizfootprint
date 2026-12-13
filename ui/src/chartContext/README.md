@@ -56,6 +56,18 @@ A delta replaces whole chart entries by index in the retained chart array. Apply
 
 Only committed renders publish. A group of updates schedules one local notification. Unmount removes that chart. Repainting an unchanged description preserves snapshot identity. This revision tracks the description. A value can change inside a fixed axis without changing that description. Pass a changing, non-sensitive `dataVersion` for source refreshes and use the host's authenticated snapshot for measurements. Capture the cursor and version with the displayed rows. Discard stale responses before showing a pointer or acting. During a multi-stage refresh, wait for the host's ready state.
 
+An unchanged chart in the same slot keeps its object identity even when a sibling changes. All subscribers get the dashboard notification. To redraw an inspector only for its own chart, select that chart in the snapshot reader.
+
+```tsx
+function RegionInspector({ dashboard }: { dashboard: DashboardContext }) {
+  const read = () => dashboard.read().charts.find(chart => chart.viewId === 'regions');
+  const regions = useSyncExternalStore(dashboard.subscribe, read, read);
+  return <pre>{JSON.stringify(regions, null, 2)}</pre>;
+}
+```
+
+Use the complete dashboard read when the cursor, data version or other charts also matter. A facet grid publishes one chart containing its panels. When several panels finish drawing together, their counts appear in the same update.
+
 ## Data boundaries
 
 Snapshots include at most 32 mounted charts, 16 channels per chart, 12 domain entries per channel and 8 selection clauses per chart. Chart text is bounded at 160 code units. A missing or longer view ID counts as an omitted chart. Addresses must match exactly, including the layer suffix. The host supplies the cursor and data version unchanged. Use short, non-sensitive opaque identifiers for both and bound them before sharing. `omittedCharts` and `partial` flag incomplete information. Oversized selection lists, missing array entries and accessor-backed values are withheld together with their predicate values. A saved sort warning remains visible in the table. Metadata-only reads report a generic warning. No raw rows, predicates or geometry callbacks are copied.

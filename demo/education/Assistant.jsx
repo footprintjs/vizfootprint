@@ -22,6 +22,7 @@ export function Assistant({ layout, extras, links, port, dashboard, data, state,
   const sequence = useRef(0);
   const task = useRef();
   const base = useRef();
+  const shown = useRef();
   const last = turns.at(-1);
   const prompts = live ? [data.selected ? 'What’s selected?' : 'Which leads?', 'How do they compare?', 'Which is lowest?'] :
     [data.selected ? 'Show my selection' : 'Show the highest', 'Compare the bars', 'Show the lowest'];
@@ -48,6 +49,7 @@ export function Assistant({ layout, extras, links, port, dashboard, data, state,
     links.current?.clear();
     task.current?.controller.abort();
     task.current = base.current = null;
+    shown.current = undefined;
     setTurns([]); setWaiting(''); setNotice(''); setCue(''); setInput('');
     void port.call('chart_context', {});
   }
@@ -68,17 +70,22 @@ export function Assistant({ layout, extras, links, port, dashboard, data, state,
     try {
       const retained = base.current?.dashboard === dashboard ? base.current.current : undefined;
       base.current = null; // A failed, interrupted or unacknowledged turn requires a fresh full read.
-      const result = await askTurn({ dashboard, layout, retained, valid, port, state, question, last, signal, live });
+      const result = await askTurn({ dashboard, layout, retained, valid, port, state, question, last, shown: shown.current, signal, live });
       if (!valid()) throw Error('422');
       base.current = (!live || result.retained === current.revision) ? { current, dashboard } : null;
       const turn = { ...result, id: 'live-' + (++sequence.current), question, cursor, state, scope: data.subject + ' · ' + data.label };
+      shown.current = undefined;
       request.waiting = false;
       setWaiting('');
       setTurns(live ? [...turns.slice(-19), turn] : [turn]);
       if (turn.points.length) {
         const ok = await point({ points: turn.points, port, valid,
           landed: (i, region) => links.current?.point(turn.targets[i], region) });
-        if (valid()) setCue(ok ? 'shown' : 'could not display');
+        if (valid()) {
+          // A pair is one request. Never confirm it from just the first landing.
+          if (ok) shown.current = turn.pointerReceipt;
+          setCue(ok ? 'shown' : 'could not display');
+        }
       }
     } catch (error) {
       if (task.current !== request || signal.aborted) return;

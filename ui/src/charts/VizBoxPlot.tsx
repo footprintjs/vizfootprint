@@ -42,6 +42,7 @@
  * applied per-band; the full name always rides the hit column's
  * `aria-label`/`title`.
  */
+import { BOXPLOT_PAD as PAD } from './chartPads.js';
 import { edgeLabel, edgePos } from './histogramBins.js';
 import { missingSlot, missingPosition } from './positions/missing.js';
 import { noValueNote } from '../primitives/scales.js';
@@ -176,7 +177,7 @@ export interface VizBoxPlotProps {
  * (`VizFrame`): the frame offsets each layer by its own pad, so an alignment
  * computed there can never drift from the box drawn here.
  */
-export const PAD = { l: 48, r: 16, t: 16, b: 48 };
+export { PAD };
 
 /**
  * The x-channel compat: a box-plot category wants a string OR numeric column

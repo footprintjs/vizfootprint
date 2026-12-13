@@ -116,13 +116,18 @@ const holdsScaleFor = (): boolean => /export function scaleFor\(/.test(read('../
 /** …and the words for what a transform could not place, which `src/encoding/frame.ts` cites by name. */
 const holdsExcludedNote = (): boolean => /export function excludedNote\(/.test(read('../primitives/scales.ts'));
 
+const layerPolicy = (): string => [
+  'renderers.tsx', 'layers/channels.ts', 'layers/axes.ts', 'layers/counts.ts', 'layers/domains.ts',
+  'layers/layerRefusal.ts', 'layers/stackRefusal.ts', 'layers/twoScales.ts',
+].map(file => read(file)).join('\n');
+
 /**
  * A LINE ON A BAND really ships: the line's point has a band arm, the frame
  * classifies a layer by its x COLUMN (`bandX`) rather than by a list of marks,
  * and the two marks place a slot through the one geometry.
  */
 const holdsBandLine = (): boolean =>
-  /export interface BandLinePoint/.test(read('../charts/VizLine.tsx')) && /function bandX\(/.test(read('renderers.tsx')) && !/BAND_X_KINDS/.test(read('renderers.tsx')) && /export function bandCentre\(/.test(read('../primitives/scales.ts'));
+  /export interface BandLinePoint/.test(read('../charts/VizLine.tsx')) && /function bandX\(/.test(read('layers/channels.ts')) && !/BAND_X_KINDS/.test(layerPolicy()) && /export function bandCentre\(/.test(read('../primitives/scales.ts'));
 
 /**
  * THE SECOND AXIS really ships: a side on the two charts that may stand one on
@@ -132,7 +137,8 @@ const holdsBandLine = (): boolean =>
 const holdsSecondAxis = (): boolean =>
   /readonly axisSide\?: AxisSide;/.test(read('../charts/VizLine.tsx')) &&
   /readonly axisSide\?: AxisSide;/.test(read('../charts/VizScatter.tsx')) &&
-  /export function twoScalesSentence\(/.test(read('renderers.tsx')) &&
+  /export function twoScalesSentence\(/.test(read('layers/twoScales.ts')) &&
+  read('renderers.tsx').includes("export { twoScalesSentence } from './layers/twoScales.js'") &&
   /readonly ownY\?: boolean;/.test(read('../charts/VizFrame.tsx'));
 
 /**
@@ -337,10 +343,10 @@ describe('the layers law says only what is true', () => {
     expect(readme).toContain('band versus run is a property of the x COLUMN, not of the mark');
     // the narrowed refusal's exact sentence, as the code says it
     expect(readme).toContain('a line over bands must bind a category to x, or take a frame of its own');
-    expect(read('renderers.tsx')).toContain('over bands must bind a category to x, or take a frame of its own');
+    expect(read('layers/stackRefusal.ts')).toContain('over bands must bind a category to x, or take a frame of its own');
     // the old, half-true sentence is gone from both
     expect(readme).not.toContain('whatever the column says');
-    expect(read('renderers.tsx')).not.toContain('one frame cannot be both');
+    expect(layerPolicy()).not.toContain('one frame cannot be both');
   });
 
   it('the second axis on the right really ships, so the outstanding list no longer counts it — and the README carries the three laws, the sentence and the two refused remedies', () => {
@@ -353,18 +359,18 @@ describe('the layers law says only what is true', () => {
     expect(readme).toContain('Two scales on one frame are two claims, and the frame must say so');
     // the words, exactly as the code says them
     expect(readme).toContain('two scales — left is temperature, right is rainfall; heights are not comparable across them');
-    expect(read('renderers.tsx')).toContain('heights are not comparable across them');
+    expect(read('layers/twoScales.ts')).toContain('heights are not comparable across them');
     // the two refusals of law 1, as the code says them
     for (const sentence of ['one frame has one x, drawn once by the frame', 'a frame has two sides, left and right, and no third']) {
       expect(readme).toContain(sentence);
-      expect(read('renderers.tsx')).toContain(sentence);
+      expect(read('layers/twoScales.ts')).toContain(sentence);
     }
     // the two refused remedies, by name
     expect(readme).toContain("`derive: 'align-extent'`");
     expect(readme).toContain('a merged guide is a DECLARATION');
     // and the old overprint sentence is gone from both
     expect(readme).not.toContain('overprint');
-    expect(read('renderers.tsx')).not.toContain('per-layer guides overprint');
+    expect(layerPolicy()).not.toContain('per-layer guides overprint');
   });
 
   it('the INK MATCHES THE SCALE really ships (law 4), so the README may claim four laws and name the two hue tokens', () => {

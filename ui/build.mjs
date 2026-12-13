@@ -9,7 +9,8 @@
  * Run:  npm run build
  */
 import esbuild from 'esbuild';
-import { mkdirSync, copyFileSync } from 'node:fs';
+import { chartEntries } from './chartEntries.mjs';
+import { mkdirSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lazyScheduler } from './lazyScheduler.mjs';
 
@@ -63,14 +64,21 @@ const REACT = ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-await esbuild.build({
+// One graph owns the dashboard registry, layer identity and React contexts.
+const charts = await esbuild.build({
   ...base,
-  entryPoints: ['src/index.ts'],
+  ...chartEntries,
   format: 'esm',
-  outfile: 'dist/vizfootprint-ui.js',
   external: [...REACT, ...LIBRARY],
   plugins: [lazyScheduler],
 });
+
+// Only retire content-addressed chart chunks left over from a previous build.
+for (const file of readdirSync('dist')) {
+  if (/^chart-[A-Z0-9]{8}\.js(?:\.map)?$/.test(file) && !Object.hasOwn(charts.metafile.outputs, 'dist/' + file)) {
+    unlinkSync('dist/' + file);
+  }
+}
 
 // Only the prose helpers needed by a linked report.
 await esbuild.build({

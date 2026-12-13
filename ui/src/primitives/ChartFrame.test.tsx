@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import { useState } from 'react';
 import { ChartFrame, thumbnailSize } from './ChartFrame.js';
+import { createDashboardContext, DashboardContextProvider } from '../chartContext/index.js';
+import { VizBar } from '../charts/VizBar.js';
 
 afterEach(() => {
   cleanup();
@@ -74,6 +76,50 @@ describe('ChartFrame — container measurement', () => {
     const before = seen.at(-1)!;
     act(() => fire!());
     expect(seen.at(-1)).toBe(before);
+  });
+
+  it('retires the registered chart and its mark reader at either zero dimension, including a layout change', () => {
+    const box = mockRect(720, 330);
+    let measure!: () => void;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(notify: () => void) { measure = notify; }
+      observe() {}
+      disconnect() {}
+    });
+    const context = createDashboardContext();
+    const detach = vi.fn();
+    const screen = { attach: vi.fn(() => detach) };
+    const chart = (layout: string, count: number) => <DashboardContextProvider context={context}>
+      <ChartFrame layout={layout}>{size =>
+        <VizBar {...size} viewId="sales" field="region" markScreen={screen} data={[{ category: 'East', count }]} />}
+      </ChartFrame>
+    </DashboardContextProvider>;
+    const { container, rerender } = render(chart('grid', 5));
+    const wide = context.read();
+    expect(wide.charts).toMatchObject([{ viewId: 'sales', marks: 1 }]);
+    box.set(320, 330);
+    act(measure);
+    expect(context.read()).toBe(wide);
+    box.set(0, 330);
+    act(measure);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(context.read().charts).toEqual([]);
+    expect(detach).toHaveBeenCalledTimes(1);
+    rerender(chart('grid', 9));
+    expect(context.read().charts).toEqual([]);
+    box.set(320, 330);
+    act(measure);
+    expect(context.read().charts).toMatchObject([{ channels: { y: { domain: [0, 9] } } }]);
+    expect(screen.attach).toHaveBeenCalledTimes(2);
+    box.set(320, 0);
+    rerender(chart('flow', 9));
+    expect(context.read().charts).toEqual([]);
+    expect(detach).toHaveBeenCalledTimes(2);
+    box.set(320, 330);
+    act(measure);
+    act(measure);
+    expect(context.read().charts).toHaveLength(1);
+    expect(screen.attach).toHaveBeenCalledTimes(3);
   });
 
   it('disconnects its observer on unmount', () => {

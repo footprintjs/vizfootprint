@@ -22,7 +22,11 @@ export function types({ scratch, full, adapters, test, run, write }, modules) {
     "declare const points: Parameters<typeof VizScatter>[0]['data'];",
     snippet[1],
   ].join('\n'));
-  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx']);
+  const entries = readFileSync(join(scratch, 'node_modules/vizfootprint-ui/src/entries/README.md'), 'utf8');
+  const example = entries.match(/^```tsx\n([\s\S]*?)^```/m);
+  assert(example, 'Lazy chart example missing');
+  write('lazy-chart.tsx', example[1]);
+  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx']);
   if (full) check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true);
   if (adapters) {
     check('story-nodenext', "import * as story from 'vizfootprint-studio/story';");
