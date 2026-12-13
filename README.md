@@ -8,7 +8,7 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 10 released · 2 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 12 released · 0 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -333,20 +333,20 @@ Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server ent
 <!-- host-follow-ups -->
 ## Dashboard integration follow-ups
 
-These are checks on the source branch. A local check does not establish provider accuracy or a publication date. Agent configuration and resume events belong to the agent package.
+These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](ui/src/pointer/readiness.md).
 
 | ID | Change | Status |
 | --- | --- | --- |
-| H1 | [Evidence-linked pointing](ui/src/pointer/README.md) | Local checks passed |
-| H2 | Selected mark IDs and complete ties | Local checks passed |
-| H3 | Full refresh and retained subjects | Local checks passed |
-| H4 | External selection metadata | Local checks passed |
-| H5 | Description-only assistants | Local checks passed |
-| H6 | Chart binding notifications and suspension | Local checks passed |
-| H7 | Incomplete full snapshots | Local checks passed |
-| H8 | [Server screen imports](ui/src/screen/README.md) | Local checks passed |
-| H9 | [Static figures, session options and note filters](studio/src/report/README.md) | Local checks passed |
-| H10 | Labels for fields and row picks | Local checks passed |
+| H1 | [Evidence-linked pointing](ui/src/pointer/README.md) | Released |
+| H2 | Selected mark IDs and complete ties | Released |
+| H3 | Full refresh and retained subjects | Released |
+| H4 | External selection metadata | Released |
+| H5 | Description-only assistants | Released |
+| H6 | Chart binding notifications and suspension | Released |
+| H7 | Incomplete full snapshots | Released |
+| H8 | [Server screen imports](ui/src/screen/README.md) | Released |
+| H9 | [Static figures, session options and note filters](studio/src/report/README.md) | Released |
+| H10 | Labels for fields and row picks | Released |
 <!-- /host-follow-ups -->
 
 ## Dashboard foundations
@@ -357,8 +357,8 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
-| M1 | Testing | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Awaiting release. |
-| PTR1 | Testing | [Paired highlights](ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Awaiting release. |
+| M1 | Released | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Released in 8.0.0. |
+| PTR1 | Released | [Paired highlights](ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
