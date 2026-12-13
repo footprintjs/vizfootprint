@@ -69,6 +69,12 @@ try {
   assert.equal(groupedDirect.examples.length, 4);
   console.log('PASS packed public import: vizfootprint/data; no separately installed optional engines; seven synthetic profile/group fixtures');
 
+  const measureExample = await readFile(join(packageDir, 'examples/measure-data.mjs'), 'utf8');
+  await writeFile(join(consumer, 'measure.mjs'), measureExample);
+  const comparison = JSON.parse(run(process.execPath, ['measure.mjs'], consumer));
+  assert.equal(comparison.percentChange, 50);
+  assert.equal(comparison.baseline.known, 600_000);
+
   const semanticExample = await readFile(join(packageDir, 'examples/profile-semantics.mjs'), 'utf8');
   await writeFile(join(consumer, 'semantics.mjs'), semanticExample);
   const semanticDirect = JSON.parse(run(process.execPath, ['semantics.mjs'], consumer));
@@ -115,7 +121,7 @@ try {
   assert([...assertionInputs].some(path => path.endsWith('/data/profile/assertion.js')),
     'The example must use the Viz observation adapter');
   const entry = join(consumer, 'profile-entry.mjs');
-  await writeFile(entry, "export { profileData, profileGroups, createArrayProfileProvider, listProfileOperations, describeProfileOperation, summarizeProfileResult, rankData, summarizeRankResult, summarizeDataResult, listDataOperations, createFieldNamespace, FIELD_NAMESPACE_PREFIX } from 'vizfootprint/data';\n");
+  await writeFile(entry, "export { calculateMeasure, compareMeasures, profileMeasureAdapter, sqlMeasureAdapter, profileData, profileGroups, createArrayProfileProvider, listProfileOperations, describeProfileOperation, summarizeProfileResult, rankData, summarizeRankResult, summarizeDataResult, listDataOperations, createFieldNamespace, FIELD_NAMESPACE_PREFIX } from 'vizfootprint/data';\n");
   const bundled = await build({
     absWorkingDir: consumer, entryPoints: [entry], outfile: join(consumer, 'profile-only.mjs'),
     bundle: true, format: 'esm', platform: 'neutral', target: 'es2022', treeShaking: true, metafile: true,

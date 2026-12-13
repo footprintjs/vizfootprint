@@ -106,6 +106,7 @@
     "skills/vizfootprint",
     "examples/README.md",
     "examples/profile-data.mjs",
+    "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",

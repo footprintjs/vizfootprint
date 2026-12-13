@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add [size-aware measurements](src/data/calculation/README.md) and comparisons to `vizfootprint/data`. An automatic measurement can move up to a larger engine when the preferred adapter is missing. It refuses when no eligible adapter exists. Dashboard defaults are unchanged.
+
 ## 7.0.0 — 2026-12-13
 
 - Add [server-side context helpers](ui/src/screen/README.md) and a CommonJS entry for dashboard chart proposals.

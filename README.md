@@ -336,6 +336,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| M1 | Testing | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Awaiting release. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
@@ -499,6 +500,12 @@ packed build is not a claim that an application has adopted or tested it. See
 [CHANGELOG.md](CHANGELOG.md) for the migration and corrections to the old notes.
 
 ## Data analysis without a dashboard
+
+For a single number, [choose a calculation by size](src/data/calculation/README.md).
+`calculateMeasure` routes to a scoped profile, a local SQL engine or a backend
+adapter. `compareMeasures` checks that two observations refer to comparable
+peers or periods. [Run the example](examples/measure-data.mjs) to compare two
+windows with different row counts.
 
 `profileData` and `profileGroups`, exported from `vizfootprint/data`, calculate
 descriptive statistics over a selected snapshot. Grouped profiling partitions

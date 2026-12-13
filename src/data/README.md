@@ -1,5 +1,12 @@
 # data — the rows, the engine, and one walk over them
 
+## One number from a small selection or a large table
+
+[Measure a scoped field](calculation/README.md) using the existing row and byte
+thresholds. A host adapter can run the aggregate at the source. The response
+carries one value, its unit, scope and counts. See the
+[installed example](../../examples/measure-data.mjs).
+
 ## Qualified fields over the native column port
 
 `createFieldNamespace` is a standalone metadata compiler from `vizfootprint/data`.
