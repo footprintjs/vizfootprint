@@ -21,6 +21,8 @@ export interface Binding {
   readonly title: string;
   readonly unit: string;
   readonly axis: ScreenAxis;
+  suspended?: boolean;
+  handed?: boolean;
   readonly readers: Set<() => BarFrame | MarkFrame | undefined>;
   readonly screen: BarScreen & MarkScreen;
 }
@@ -68,16 +70,19 @@ function validateElements(root: Element, marks: readonly ScreenMark[]) {
 }
 
 /** Only the named view is opened on a paged read. Recheck it in exactly that scope at landing. */
-export function project(bindings: Map<string, Binding>, snapshot: string, page?: Page) {
+export function project(bindings: Map<string, Binding>, snapshot: string, page: Page | undefined, current: () => boolean) {
   const charts = [];
   const marks = [];
+  const chartTokens = new Map<string, string>();
   const targets = new Map<string, Target>();
   const identity: (Element | string)[] = [];
   let ordinal = 0;
   for (const binding of bindings.values()) {
     const chart = 'c' + (++ordinal);
+    if (binding.suspended) continue;
     if (page && chart !== page.chart) continue;
-    if (binding.readers.size !== 1) return fail('unavailable');
+    // A host reader for a previous chart can retire the grant or replace the binding.
+    if (!current() || binding.readers.size !== 1) return fail('unavailable');
     const frame = binding.readers.values().next().value!();
     if (!frame || !available(frame.element)) return fail('unavailable');
     const { omitted, element } = frame;
@@ -113,6 +118,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
       for (const row of rows) identity.push(row.label, String(row.measure), row.outline);
       if (!nativeBar) for (const row of rows as readonly ScreenMark[]) identity.push(row.key, row.element);
     }
+    chartTokens.set(binding.viewId, chart);
     charts.push({ chart, title, unit, ...binding.axis, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
     for (let i = start; i < end; i++) {
       const row = rows[i]!;
@@ -133,5 +139,5 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page?:
   const answer = { ok: true as const, snapshot, charts, marks };
   const json = JSON.stringify(answer);
   if (new TextEncoder().encode(json).length > MAX_BYTES) return fail('context_too_large');
-  return { ok: true as const, answer, json, targets, identity };
+  return { ok: true as const, answer, json, targets, identity, chartTokens };
 }

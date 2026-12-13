@@ -1,5 +1,5 @@
-import { isContextViewId, MAX_CONTEXT_CHARTS, type DashboardUpdate } from './store.js';
-import type { ChartDescription, DashboardSnapshot } from './types.js';
+import { isContextViewId, MAX_CONTEXT_CHARTS } from './store.js';
+import type { ChartDescription, DashboardSnapshot, DashboardUpdate } from './snapshot.js';
 
 const revision = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const stamp = (value: unknown) => value === undefined || typeof value === 'string' || Number.isFinite(value);
@@ -7,8 +7,11 @@ const cursor = (value: unknown) => value === null || stamp(value);
 const chartSlot = (chart: ChartDescription) =>
   isContextViewId(chart?.viewId) && typeof chart.kind === 'string';
 
-function complete(picture: DashboardSnapshot) {
-  return stamp(picture.dataVersion) && cursor(picture.cursor) && picture.omittedCharts === 0 && Array.isArray(picture.charts) &&
+function valid(picture: DashboardSnapshot, allowPartial = false) {
+  return stamp(picture.dataVersion) && cursor(picture.cursor) &&
+    Array.isArray(picture.charts) &&
+    (picture.omittedCharts === 0 || (allowPartial && revision(picture.omittedCharts) &&
+      picture.omittedCharts + picture.charts.length <= Number.MAX_SAFE_INTEGER)) &&
     picture.charts.length <= MAX_CONTEXT_CHARTS && picture.charts.every(chartSlot);
 }
 
@@ -21,15 +24,17 @@ function complete(picture: DashboardSnapshot) {
 export function applyDashboardUpdate(
   prior: DashboardSnapshot | undefined,
   packet: DashboardUpdate & { readonly focus?: unknown },
+  /** Accept a partial full packet for descriptions only. It cannot seed a delta. */
+  options?: { readonly allowPartial?: boolean },
 ): DashboardSnapshot | undefined {
   if (!revision(packet?.revision)) return;
   if (packet.kind === 'full') {
-    if (!complete(packet) || 'base' in packet || 'changed' in packet) return;
+    if (!valid(packet, options?.allowPartial === true) || 'base' in packet || 'changed' in packet) return;
     // A host may attach the turn's transient focus. It is not a chart fact.
     const { kind: _, focus: _focus, ...snapshot } = packet;
     return snapshot;
   }
-  if (packet.kind !== 'delta' || !prior || !complete(prior) || !revision(packet.base) ||
+  if (packet.kind !== 'delta' || !prior || !valid(prior) || !revision(packet.base) ||
       'charts' in packet || 'omittedCharts' in packet || 'dataVersion' in packet || !cursor(packet.cursor) ||
       prior.revision !== packet.base || packet.revision < packet.base ||
       !Array.isArray(packet.changed) || packet.changed.length > prior.charts.length) return;

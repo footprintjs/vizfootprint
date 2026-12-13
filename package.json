@@ -106,6 +106,7 @@
     "skills/vizfootprint",
     "examples/README.md",
     "examples/profile-data.mjs",
+    "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
@@ -184,7 +185,7 @@
     "footprintjs": "14.0.0"
   },
   "dependencies": {
-    "foottrace": "^2.1.0"
+    "foottrace": "^2.1.0 || ^3.1.0"
   },
   "peerDependencies": {
     "@duckdb/duckdb-wasm": ">=1.29.0 || >=1.33.1-dev",

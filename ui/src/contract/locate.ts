@@ -50,6 +50,8 @@
  * `seenAt(element, point)` (`../onScreen`).
  */
 import { quote } from 'vizfootprint/def';
+import type { ScreenBar } from './screenBar.js';
+export type { ScreenBar } from './screenBar.js';
 
 /** The two position channels on screen: `x` runs across, `y` runs down the page. */
 export type LocateChannel = 'x' | 'y';
@@ -263,13 +265,6 @@ export function noPlace(question: LocateQuestion, reason: NoPlaceReason): Place 
 export const MAX_BARS = 24;
 /** Host-side validation bound. One tool response still contains at most 24 marks. */
 export const MAX_SCREEN_ROWS = 512;
-
-/** Only the aggregate and the outline the chart drew. No source cells or row ids. */
-export interface ScreenBar {
-  readonly label: string;
-  readonly measure: number;
-  readonly outline: 'selected' | 'excluded' | 'none';
-}
 
 /** One committed chart, with its own element and the very locator that knows its scales. */
 export interface BarFrame {

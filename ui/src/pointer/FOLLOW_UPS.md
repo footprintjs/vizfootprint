@@ -66,7 +66,9 @@ true. A real view or permission change still requires immediate retirement.
 ## Check what can be shown
 
 `assistant.usable()` reports each host view’s current `state` without
-creating mark IDs. States include `unmounted`, `duplicate`, `hidden`,
+creating mark IDs. For late mounts, use [binding notifications](readiness.md)
+and `usable({ detailed: true })` to distinguish `unhanded` from `unmounted`.
+States include `unmounted`, `duplicate`, `hidden`,
 `unavailable`, `empty` and `drawn`. A drawn mark can still be offscreen
 or covered. Only a successful point confirms a particular target.
 For a replaced renderer pass the fresh binding from
@@ -106,13 +108,16 @@ two distinct IDs in that order. If the selected mark already leads
 without a tie, omit `secondMark`. Never combine IDs from different
 snapshots or pages.
 
-Both IDs must resolve before any gesture begins. On the first
-confirmed display the pointer pauses for about 700 ms, including
-with reduced motion. The second gesture needs the same authorized
-picture, a first ring still at the verified position and its own
-successful landing. Even a brief revocation observed by `usable()`
-retires the turn. `onShown` fires separately
-for each confirmed mark. The tool changes no selections or history.
+Both IDs must resolve before any gesture begins. The pointer holds each
+landed ring for about 700 ms, including with reduced motion. During both
+pauses it rechecks the authorized picture and the ring's position. Even
+a brief revocation observed by `usable()` retires the turn. The final
+ring clears before the host receives the result so a new answer can
+resize the chart safely.
+
+`onShown` fires separately for each confirmed landing. Interrupting a
+pause fails the comparison even if both marks were already shown. The
+tool changes no selections or history.
 
 For a pair, `points[0]` and `points[1]` correspond to `mark` and
 `secondMark`. Each `display` is `shown`, `unconfirmed` for an attempted

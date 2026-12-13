@@ -27,9 +27,9 @@ export function narrow(bindings: Map<string, Binding>, page?: Page) {
   const retry = 'read_one_chart';
   const charts = [];
   let index = 0;
-  for (const { title, unit, readers } of bindings.values()) {
+  for (const { title, unit, readers, suspended } of bindings.values()) {
     index++;
-    if (readers.size === 1 && title.length <= MAX_BYTES && unit.length <= MAX_BYTES)
+    if (!suspended && readers.size === 1 && title.length <= MAX_BYTES && unit.length <= MAX_BYTES)
       charts.push({ chart: 'c' + index, title, unit });
   }
   const result = { ...failure, retry, charts };

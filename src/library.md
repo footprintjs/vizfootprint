@@ -31,7 +31,7 @@ Links use the source checkout. With installed archives, open each entry path ins
 
 - **Agent** · [attention](agent/attention/README.md) · [chart kinds](agent/chartKinds/README.md) · [compare result](agent/compareResult/README.md) · [declared acts](agent/declaredActs/README.md) · [gestures](agent/gestures/README.md) · [note](agent/note/README.md) · [overview budget](agent/overviewBudget/README.md) · [path event paging](agent/pathEventPaging/README.md) · [point approval](agent/pointApproval/README.md) · [application](agent/pointApproval/application/README.md) · [tool arguments](agent/toolArguments/README.md) · [tool call](agent/toolCall/README.md) · [tool menu](agent/toolMenu/README.md) · [walk selection](agent/walkSelection/README.md) · [prepare](agent/walkSelection/prepare/README.md)
 - **Analysis** · [scalar provenance](analysis/scalarProvenance/README.md)
-- **Data** · [profile](data/profile/README.md) · [profile groups](data/profile/groups.README.md) · [profile semantics](data/profile/semantics.README.md) · [rank](data/rank/README.md) · [table notes](data/tableNotes/README.md)
+- **Data** · [calculation](data/calculation/README.md) · [profile](data/profile/README.md) · [profile groups](data/profile/groups.README.md) · [profile semantics](data/profile/semantics.README.md) · [rank](data/rank/README.md) · [table notes](data/tableNotes/README.md)
 - **Def** · [host locator](def/hostLocator/README.md)
 - **Features** · [derive](derive/README.md) · [detach](detach/README.md) · [earlier](earlier/README.md) · [encoding](encoding/README.md) · [links](links/README.md) · [name](name/README.md) · [why](why/README.md)
 - **Links** · [route](links/route/README.md)

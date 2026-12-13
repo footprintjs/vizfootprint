@@ -22,3 +22,12 @@ if (!shown.ok || shown.display !== 'shown') throw Error('Pointing was not confir
 3. If earlier observations are unavailable, state exactly which measurement is missing. An hourly mean cannot establish yesterday's P95. A formatter must preserve the new result. Replaying the previous comparison fails the task.
 
 [Test provider and real session](../examples/agent.mjs) · [Browser tool adapter](../examples/dashboard.mjs)
+
+## A question about a number
+
+Resolve the authorized snapshot, unit, selection and time window before a
+measurement with `vizfootprint/data`. Use `calculateMeasure`
+for one result and `compareMeasures` for a difference, ratio or percentage.
+Return the measured values and counts. Keep a peer comparison distinct from a
+historical baseline. If a prior period is missing, say which observation the
+host needs. Resolve the same measured keys again before showing the marks.

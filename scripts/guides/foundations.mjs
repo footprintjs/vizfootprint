@@ -3,7 +3,7 @@ export function foundationSummary(readme) {
   const bookmark = /^.*<!-- foundations -->$/gm;
   if (readme.match(bookmark)?.length !== 1) throw Error('Expected one foundations bookmark.');
   const section = readme.split(/^## Dashboard foundations$/m)[1]?.split(/^## /m)[0];
-  const rows = section?.match(/^\| (?:CTX|F)\d+ \|.*$/gm) ?? [];
+  const rows = section?.match(/^\| [A-Z]+\d+ \|.*$/gm) ?? [];
   const ids = new Set();
   let released = 0;
   for (const row of rows) {

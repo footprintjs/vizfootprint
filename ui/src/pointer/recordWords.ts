@@ -9,6 +9,9 @@
  * differ from the record's.
  */
 
+import { quote } from 'vizfootprint/def';
+import { fieldName, type FieldWording } from './fieldWording.js';
+
 /** Text said byte for byte by the record's sentence words: plain letters, digits, space, `_`, `.`, `-`, at most 40. */
 const PLAIN = /^[A-Za-z0-9 _.-]{1,40}$/;
 
@@ -56,8 +59,10 @@ function range(raw: unknown): string | undefined {
 }
 
 /** The record's words for a plain `select` of one value or `filter` of a number range; `undefined` outside those. */
-export function recordWords(kind: 'select' | 'filter', viewId: string, field: string, value: unknown): string | undefined {
+export function recordWords(kind: 'select' | 'filter', viewId: string, field: string, value: unknown, wording?: FieldWording): string | undefined {
   if (!PLAIN.test(field) || LANES.has(field) || viewId.includes(':')) return undefined;
   const said = kind === 'filter' ? range(value) : scalar(value);
-  return said === undefined ? undefined : `${field} = ${said}`;
+  if (said === undefined) return undefined;
+  const label = fieldName(field, wording);
+  return `${PLAIN.test(label) ? label : quote(label)} = ${said}`;
 }

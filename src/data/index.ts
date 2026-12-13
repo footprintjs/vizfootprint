@@ -286,3 +286,10 @@ export { summarizeRankResult } from './rank/summary.js';
 export type { RankResultSummary, RankSummaryOptions } from './rank/summary.js';
 export { listDataOperations, summarizeDataResult } from './summary.js';
 export type { DataOperationSummary, DataResult, DataResultSummary, DataSummaryOptions } from './summary.js';
+
+export { calculateMeasure } from './calculation/route.js';
+export { profileMeasureAdapter } from './calculation/profile.js';
+export { sqlMeasureAdapter } from './calculation/sql.js';
+export { compareMeasures } from './calculation/compare.js';
+export type { MeasureComparison } from './calculation/compare.js';
+export type { MeasureAdapter, MeasureOptions, MeasureQuery, MeasureReading, MeasureResult } from './calculation/types.js';

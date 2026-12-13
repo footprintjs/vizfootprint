@@ -34,6 +34,7 @@ it('packs the UI implementation and leaves test-only sources and declarations in
   const sources = readdirSync(join(cwd, 'src'), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile() && !/\.(?:test|fixture|coverage\.helpers)\./.test(entry.name))
     .map(entry => relative(cwd, join(entry.parentPath, entry.name)).split(sep).join('/'));
+  expect(paths).toEqual(expect.arrayContaining(['dist/screen.cjs', 'dist/screen.js', 'types/screen/index.d.ts']));
   expect(paths.filter(path => path.startsWith('src/')).sort()).toEqual(sources.sort());
   expect(paths.filter(path => /\.(?:test|fixture|coverage\.helpers)\./.test(path))).toEqual([]);
 });
@@ -112,7 +113,7 @@ it('loads the bridge with Node directly, outside the test runner’s TypeScript 
   `], { cwd, env: { ...process.env, NODE_OPTIONS: '' } });
 });
 
-it('keeps the screen protocol independent of the browser, React and session runtime', async () => {
+it('reads only the definition entry from the screen source and no chart components', async () => {
   const cwd = fileURLToPath(new URL('.', import.meta.url));
   const result = await esbuild.build({
     entryPoints: [join(cwd, 'src/screen/index.ts')], format: 'esm', platform: 'neutral',

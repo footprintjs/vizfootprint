@@ -16,4 +16,6 @@ For dashboard deltas, replace each changed slot by index, replace the cursor eve
 
 Bar measurements have a separate protocol. When using `createVizScreenContext(port)`, pass the private scope and only an acknowledged `retained` snapshot ID to `read`. For a delta, require its base, truncate to `markIds.length`, replace changed rows, then replace **every** pointing ID. Use `point` on that same context. Forget the chain with `reset()` on loss of scope.
 
+For an explicitly scoped, versioned board, `prepareWithMeasurements(false, { keepDelivered: true })` may keep a confirmed subject as a reference after compaction. This always starts fresh measurements. Enable `linkFocus` to attach current chart and mark IDs. Use `turn.leaders(chart)` for all tied maxima on a complete chart. If it refuses the read, explain that you cannot verify the ranking.
+
 [Executable host logic](../examples/turns.mjs)

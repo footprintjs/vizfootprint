@@ -4,9 +4,11 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Status: Beta.** The API can still change. Install the matching archives from [GitHub Releases](https://github.com/footprintjs/vizfootprint/releases) with npm or [build a tagged checkout](#status-and-install).
 
+**Choosing an agent framework?** Viz provides chart context and callable tools. Your host chooses the model, grants access, keeps conversation history and dispatches tool calls. AgentFootprint is used by the examples and integration tests. The chart packages do not install it. See the [tool contract](skills/vizfootprint/references/tools.md) and [server example](skills/vizfootprint/examples/server.mjs).
+
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 10 released · 0 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 10 released · 2 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -328,6 +330,25 @@ Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server ent
 | FH-1 FH-2 FH-3 | Time travel | Released | Numeric callback returns remain compatible. Explicit refusals keep the name. Visible steps, keyboard and scatter rebinding passed on Node 22 and 24. |
 <!-- /integration-checks -->
 
+<!-- host-follow-ups -->
+## Dashboard integration follow-ups
+
+These are checks on the source branch. A local check does not establish provider accuracy or a publication date. Agent configuration and resume events belong to the agent package.
+
+| ID | Change | Status |
+| --- | --- | --- |
+| H1 | [Evidence-linked pointing](ui/src/pointer/README.md) | Local checks passed |
+| H2 | Selected mark IDs and complete ties | Local checks passed |
+| H3 | Full refresh and retained subjects | Local checks passed |
+| H4 | External selection metadata | Local checks passed |
+| H5 | Description-only assistants | Local checks passed |
+| H6 | Chart binding notifications and suspension | Local checks passed |
+| H7 | Incomplete full snapshots | Local checks passed |
+| H8 | [Server screen imports](ui/src/screen/README.md) | Local checks passed |
+| H9 | [Static figures, session options and note filters](studio/src/report/README.md) | Local checks passed |
+| H10 | Labels for fields and row picks | Local checks passed |
+<!-- /host-follow-ups -->
+
 ## Dashboard foundations
 
 With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
@@ -336,6 +357,8 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| M1 | Testing | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Awaiting release. |
+| PTR1 | Testing | [Paired highlights](ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Awaiting release. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
@@ -499,6 +522,12 @@ packed build is not a claim that an application has adopted or tested it. See
 [CHANGELOG.md](CHANGELOG.md) for the migration and corrections to the old notes.
 
 ## Data analysis without a dashboard
+
+For a single number, [choose a calculation by size](src/data/calculation/README.md).
+`calculateMeasure` routes to a scoped profile, a local SQL engine or a backend
+adapter. `compareMeasures` checks that two observations refer to comparable
+peers or periods. [Run the example](examples/measure-data.mjs) to compare two
+windows with different row counts.
 
 `profileData` and `profileGroups`, exported from `vizfootprint/data`, calculate
 descriptive statistics over a selected snapshot. Grouped profiling partitions

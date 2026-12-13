@@ -62,6 +62,7 @@
     "./screen": {
       "types": "./types/screen/index.d.ts",
       "import": "./dist/screen.js",
+      "require": "./dist/screen.cjs",
       "default": "./dist/screen.js"
     },
     "./pointer": {

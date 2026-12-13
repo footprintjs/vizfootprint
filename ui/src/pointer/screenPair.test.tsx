@@ -74,13 +74,85 @@ it.each([false, true])('one comparison request shows A then B, with a dwell, in 
   expect(onShown).toHaveBeenCalledTimes(1);
   expect(onShown.mock.calls[0]![0].label).toBe('A');
   expect(await point()).toEqual({ ok: false, reason: 'busy' });
-  await advance(1500);
+  await advance(2500);
   expect(await pending).toEqual({
     ok: true, display: 'shown', action: 'point_only', mark: pair.mark, secondMark: pair.secondMark, points: [shown, shown],
   });
   expect(onShown.mock.calls.map(([mark]) => mark.label)).toEqual(['A', 'B']);
   expect(signal).toHaveBeenCalledTimes(1);
   expect(onEmit).not.toHaveBeenCalled();
+});
+
+it('holds each comparison ring for 700 ms and clears the last one before the answer can reflow the chart', async () => {
+  const { point, assistant, onShown } = await mount();
+  const finish = vi.fn((_answer: unknown) => ring());
+  const pending = point().then(finish);
+  await advance(699);
+  const first = ring();
+  expect(first).toBeTruthy();
+  expect(onShown).toHaveBeenCalledTimes(1);
+  await advance(1);
+  expect(first!.isConnected).toBe(false);
+  const second = ring();
+  expect(second).toBeTruthy();
+  expect(onShown.mock.calls.map(([mark]) => mark.label)).toEqual(['A', 'B']);
+  await advance(699);
+  expect(finish).not.toHaveBeenCalled();
+  expect(ring()).toBe(second);
+  expect(assistant.cueShowing()).toBe(true);
+  expect(await point()).toEqual({ ok: false, reason: 'busy' });
+  await advance(1);
+  expect(await pending).toBeNull();
+  expect(finish).toHaveBeenCalledWith(expect.objectContaining({ ok: true, points: [shown, shown] }));
+  expect(assistant.cueShowing()).toBe(false);
+});
+
+it.each(['abort', 'scroll', 'revision', 'move', 'hide', 'data'])('rechecks the last ring at the final tick on %s', async why => {
+  const { point, controller, scope, svg, data, onShown } = await mount();
+  const pending = point();
+  await advance(1399);
+  expect(onShown).toHaveBeenCalledTimes(2);
+  switch (why) {
+    case 'abort': controller.abort(); break;
+    case 'scroll': window.dispatchEvent(new Event('scroll')); break;
+    case 'revision': scope.value = null; break;
+    case 'move': svg.getBoundingClientRect = () => ({ left: 130, top: 0, width: 400, height: 250 }) as DOMRect; break;
+    case 'hide': ring()!.setAttribute('hidden', ''); break;
+    case 'data': data[0]!.count++; break;
+  }
+  await advance(1);
+  expect(await pending).toEqual({
+    ok: false, reason: why === 'abort' || why === 'scroll' ? 'stopped' : 'refresh_context',
+    points: [shown, shown],
+  });
+  expect(ring()).toBeNull();
+});
+
+it('leaves a successor ring intact when the old pair loses its final dwell', async () => {
+  const { point, assistant } = await mount();
+  const pending = point();
+  await advance(1050);
+  const next = await assistant.prepareWithMeasurements();
+  const read = next.measurements;
+  if (!read.ok || read.kind !== 'full') throw Error('Missing picture');
+  expect(await next.call('point_at_mark', { snapshot: read.snapshot, mark: read.marks[0]!.mark })).toMatchObject({ ok: true });
+  const successor = ring();
+  await advance(350);
+  expect(await pending).toEqual({ ok: false, reason: 'refresh_context', points: [shown, shown] });
+  expect(successor).toBeTruthy();
+  expect(ring()).toBe(successor);
+});
+
+it('samples the signal even when another abort listener keeps the ring mounted', async () => {
+  const { point, controller } = await mount();
+  controller.signal.addEventListener('abort', event => event.stopImmediatePropagation());
+  const pending = point();
+  await advance(1399);
+  controller.abort();
+  expect(ring()).toBeTruthy();
+  await advance(1);
+  expect(await pending).toEqual({ ok: false, reason: 'stopped', points: [shown, shown] });
+  expect(ring()).toBeNull();
 });
 
 it('validates both IDs on one page before showing either, with no getters or extra operations', async () => {
@@ -249,8 +321,49 @@ it.each([false, true])('requires the real port to enroll the optional third poin
   if (!read.ok || read.kind !== 'full') throw Error('Missing snapshot');
   const result = context.point(read.snapshot, read.marks[0]!.mark, read.marks[1]!.mark);
   await advance(850);
+  expect(!!ring()).toBe(pairedPoints);
+  await advance(550);
   expect(await result).toMatchObject(pairedPoints
     ? { ok: true, points: [shown, shown] }
     : { ok: false, reason: 'bad_arguments' });
-  expect(!!ring()).toBe(pairedPoints);
+  expect(ring()).toBeNull();
+});
+
+it('binds an opt-in evidence choice to the measured turn and never claims an intentional skip failed', async () => {
+  const {turn, pair, onShown, onEmit, assistant} = await mount();
+  const choose = (subject: string) => turn.finding(pair.snapshot, {subject});
+  expect(await choose('selection')).toMatchObject({ok:false,reason:'missing_or_ambiguous'});
+  for (const subject of ['text_only','clarify']) {
+    expect(await choose(subject)).toEqual({ok:true,action:'none',display:'not_attempted',reason:subject});
+  }
+  expect(await turn.finding('older', {subject:'leaders',chart:'c1'})).toMatchObject({reason:'refresh_context'});
+  expect(await turn.showFinding({snapshot:pair.snapshot,subject:{chart:'c1',label:'other'}})).toMatchObject({ok:false});
+  expect(onShown).not.toHaveBeenCalled();
+  const actual = await turn.finding(pair.snapshot,{subject:'leaders',chart:'c1'});
+  expect(actual).toMatchObject({ok:true,display:'shown',facts:{unit:'people',values:[{label:'B',measure:8}]}});
+  expect(onShown).toHaveBeenCalledTimes(1);
+  expect(onEmit).not.toHaveBeenCalled();
+  assistant.reset();
+  expect(await choose('text_only')).toMatchObject({reason:'refresh_context'});
+  expect(await turn.showFinding({snapshot:pair.snapshot,subject:{chart:'c1',label:'B'}})).toMatchObject({reason:'refresh_context'});
+});
+it('does not convert a refused comparison into a single point or a measured answer', async () => {
+  const {turn, pair, onShown} = await mount({pairedPoints:false});
+  const reply = await turn.finding(pair.snapshot,{subject:'mark',mark:pair.mark,peerLabel:'B'});
+  expect(reply).toEqual({ok:false, reason:'pair_unavailable'});
+  expect(onShown).not.toHaveBeenCalled();
+});
+
+it('withholds facts if the scope closes after the display has settled', async () => {
+  const {assistant,scope} = await mount();
+  const turn = assistant.prepare();
+  const read = await turn.call('chart_context');
+  const display = turn.showFinding;
+  vi.spyOn(turn, 'showFinding').mockImplementation(async request => {
+    const receipt = await display(request);
+    expect(receipt.display).toBe('shown');
+    scope.value = null;
+    return receipt;
+  });
+  expect(await turn.finding(String(read.snapshot), {subject:'leaders',chart:'c1'})).toEqual({ok:false,reason:'refresh_context'});
 });

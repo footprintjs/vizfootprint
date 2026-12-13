@@ -3,21 +3,22 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { archivesFor } from './archives.mjs';
+import { readerDependencies, verifyReaderGraph } from './reader-cohort.mjs';
 
-const optional = ['vizfootprint/mosaic', 'vizfootprint/mcp', 'vizfootprint-studio/story'];
+const optional = ['vizfootprint/mosaic', 'vizfootprint/mcp'];
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 
-function dependencies(lock, packs, full) {
+function dependencies(lock, packs, context) {
   const version = key => lock['node_modules/' + key].version;
   const deps = Object.fromEntries(packs.map(({ name, filename }) => [name, 'file:./' + filename]));
   const locked = ['@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom'];
-  if (full) {
+  // Desk, Make and Story all use this peer, even in a host without an agent.
+  deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
+  if (context.full) {
     locked.push('@modelcontextprotocol/sdk', '@uwdata/mosaic-core', '@uwdata/mosaic-sql', 'contextfootprint');
-    deps.agentfootprint = '20.23.0';
-    deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
   }
   for (const key of locked) deps[key] = version(key);
-  return { ...deps, footprintjs: '14.6.0', foottrace: '2.3.2' };
+  return { ...deps, ...readerDependencies(context) };
 }
 
 function inspect({ name, dir, bytes, version }, { root, scratch, report, full }, entries) {
@@ -48,13 +49,14 @@ function inspect({ name, dir, bytes, version }, { root, scratch, report, full },
 }
 
 export function install(context) {
-  const { scratch, full, online, run, write, report } = context;
+  const { scratch, online, run, write, report } = context;
   const { packs, lock } = archivesFor(context);
-  const deps = dependencies(lock, packs, full);
+  const deps = dependencies(lock, packs, context);
   write('package.json', { name: 'viz-consumer-check', version: '1.0.0', private: true, type: 'module', dependencies: deps });
   const options = ['--ignore-scripts', '--strict-peer-deps', '--no-audit', '--no-fund', '--fetch-retries=1',
     '--registry=https://registry.npmjs.org', online ? '--prefer-offline' : '--offline'];
   run('npm', ['install', '--package-lock-only', ...options]);
+  verifyReaderGraph(json(join(scratch, 'package-lock.json')), context);
   run('npm', ['ci', ...options]);
   const installed = json(join(scratch, 'package-lock.json')).packages;
   const entries = { assets: [], modules: [], excluded: [] };

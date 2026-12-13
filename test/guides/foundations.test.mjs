@@ -34,3 +34,11 @@ it('keeps all original context findings and six follow-ups visible', () => {
     expect(readme).toContain('| ' + id + ' |');
   }
 });
+
+it('counts measurement and pointer work until each release lands', () => {
+  const extra = '| M1 | Testing | Measure | Run checks. |\n| PTR1 | Merged | Highlight | Package pending. |';
+  const list = sample.replace('## More', extra + '\n## More');
+  expect(foundationSummary(list)).toContain('1 released · 3 remaining');
+  expect(foundationSummary(list.replace('Testing', 'Released').replace('Merged', 'Released')))
+    .toContain('3 released · 1 remaining');
+});

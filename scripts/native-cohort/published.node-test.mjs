@@ -9,7 +9,7 @@ test('current authored contract admits only the stable engine peer and reader li
   const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url)));
   assert.equal(root.peerDependencies.footprintjs, '^14.0.0');
   assert.equal(root.dependencies.footprintjs, undefined);
-  assert.equal(root.dependencies.foottrace, '^2.1.0');
+  assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0');
   assert.equal(root.devDependencies.footprintjs, '14.0.0');
   assert.equal(root.devDependencies.contextfootprint, '0.1.1');
 });
@@ -56,9 +56,23 @@ test('the engine is a required host peer, not an optional or hidden second owner
   }
 });
 
-test('coherent stale core metadata refuses, while a newer compatible reader remains supported', () => {
+test('the two explicit reader floors cannot be widened or silently dropped', () => {
+  for (const range of ['*', '^2.1.0', '^3.1.0', '^2.1.0 || ^3.0.0', '^2.1.0 || ^3.1.0 || ^4.0.0']) {
+    const root = fixture();
+    try {
+      const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
+      pkg.dependencies.foottrace = range;
+      put(root, 'package.json', pkg);
+      assert.throws(() => inspectPublished(root), /authored stable reader ranges/);
+    } finally { rmSync(root, { recursive: true }); }
+  }
+});
+
+test('coherent stale core metadata refuses and only the two supported reader lines pass', () => {
   for (const [name, version, accepted] of [['footprintjs', '13.0.0', false],
-    ['foottrace', '1.11.1', false], ['foottrace', '2.0.0', false], ['foottrace', '2.2.0', true]]) {
+    ['foottrace', '1.11.1', false], ['foottrace', '2.0.0', false], ['foottrace', '2.2.0', true],
+    ['foottrace', '3.0.99', false], ['foottrace', '3.1.0', true], ['foottrace', '3.3.1', true],
+    ['foottrace', '4.0.0', false], ['foottrace', '3.9007199254740992.0', false]]) {
     const root = fixture();
     try {
       put(root, `node_modules/${name}/package.json`, { name, version, main: 'index.js' });

@@ -9,6 +9,7 @@ Run a file with Node 22 or 24 from a built checkout or an installed core package
 | --- | --- |
 | [field-namespace.mjs](field-namespace.mjs) | Distinguish identical field names from separate tables. |
 | [group-profile-data.mjs](group-profile-data.mjs) | Compare summaries for groups in a single source. |
+| [measure-data.mjs](measure-data.mjs) | Route a calculation by size and compare two measured windows. |
 | [profile-assertion.mjs](profile-assertion.mjs) | Check a statistic against a claim with the optional ContextFootprint peer. |
 | [profile-data.mjs](profile-data.mjs) | Summarize observed request data without a database. |
 | [profile-semantics.mjs](profile-semantics.mjs) | Discover supported analyses and report their limits. |

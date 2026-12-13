@@ -5,7 +5,7 @@ import { checkSkill } from './skill.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 export const fixture = name => read(new URL('./' + name, import.meta.url));
-const names = ['field-namespace', 'group-profile-data', 'profile-assertion', 'profile-data', 'profile-semantics', 'selection-history'];
+const names = ['field-namespace', 'group-profile-data', 'measure-data', 'profile-assertion', 'profile-data', 'profile-semantics', 'selection-history'];
 
 export function namedImports(scratch, packs) {
   const named = [];
@@ -56,5 +56,5 @@ export function examples(context) {
     if (full || name !== 'profile-assertion') execute(name, read(join(folder, name + '.mjs')));
   }
   checkSkill(context, core);
-  for (const name of ['react', 'vega', ...(full ? ['agent'] : [])]) execute(name, fixture(name + '.mjs'));
+  for (const name of ['react', 'vega', 'reader', ...(full ? ['agent'] : [])]) execute(name, fixture(name + '.mjs'));
 }

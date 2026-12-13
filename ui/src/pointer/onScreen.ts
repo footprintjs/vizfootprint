@@ -1,29 +1,12 @@
 /**
- * A TOOL CALL ON SCREEN. `onScreen(port, options)` wraps an agent's tool port
- * so that an act a call makes is shown where a person would have made it: the
- * arrow glides to the place and performs the gesture, the act lands at the
- * press, and the tool's result says how it was shown (`shown`).
+ * `onScreen` prepares a tool call, locates each act with `placementOf`,
+ * then asks the pointer to play it. The host chooses when the act lands.
+ * The result's `shown` field reports what actually happened.
  *
- * It joins three parts and adds nothing of its own: the port's `prepare` (what
- * act a call would make, before it lands), `placementOf` (where that act is
- * made) and the pointer's `play` (show it, land it at the press). Every
- * sentence comes from the pointer or from `placementOf`.
- *
- * It reads the agent port only as a type, as `placementOf` reads the session's
- * act: the pointer never holds a session or a port of its own making.
- *
- * It never hangs the line: the host's `reveal` is raced against the call's
- * stop and released after `revealWithin`, so a reveal that never settles (or
- * one that waits on this port, whose turn it holds) costs at most that wait.
- *
- * WITH `ask`, a person says yes or no before an act lands: the pointer goes to
- * the place and says so (`wait`, holding the pointer), the host's `ask` is
- * awaited (`./ask.ts`), and then the press is drawn and the act lands with the
- * yes as its approval, or the no is handed to the port's `decline`, or, with
- * no answer, nothing lands. A yes is pressed only while the call would still
- * land where it was prepared (`stale`, asked just before the press). The
- * person's turn is the call's: a waiting ask holds the line, as a play does.
- * With no `ask`, nothing here differs.
+ * Stop and `revealWithin` bound how long the pointer waits for the host
+ * to reveal a chart. Optional approval holds the queue while the pointer
+ * waits. Recheck freshness before pressing on yes, decline on no, and
+ * leave the call unexecuted if no answer arrives.
  */
 import { readLandOptions, type VizHeldRefusal, type VizLandOptions, type VizLooksAt, type VizPrepare, type VizPrepared, type VizShowing, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
 import type { DispatchAction } from 'vizfootprint/session';
@@ -34,14 +17,9 @@ import { placementOf, type NoPlacementReason, type PlacementAnswer, type Recorde
 import { LANDS_ON } from './play.js';
 import type { LandingStatus, Placement, PlayStatus, Pointer, PointerTarget, WaitResult } from './types.js';
 import { ASKED_DETAIL, notLandedDetail, said } from './words.js';
+import { createCaptions, type CaptionOptions } from './captions.js';
 
-import { createCaptions, type StepCaption, type StepCount } from './captions.js';
-
-export interface OnScreenOptions {
-  /** Default: the pointer's stage. Pass false to hide progress, or render each update (null clears it). */
-  readonly captions?: false | ((data: StepCaption | null) => void);
-  /** Host-owned position in the larger task, sampled once per shown act. */
-  readonly stepCount?: (act: RecordedAct) => StepCount | undefined;
+export interface OnScreenOptions extends CaptionOptions {
   /** The pointer that shows each act. */
   readonly pointer: Pointer;
   /** The host's lookup from a view id to the view on screen. */
@@ -241,7 +219,10 @@ export function screenPort(port: VizToolsPort & VizPrepare, options: OnScreenOpt
   const { pointer, views, ask, conditionPanels } = options;
   const expired = (ready: Ready) => ticketed && ready.stale!();
   const refresh = () => ({ ok: false, reason: 'refresh_context', shown: { status: 'stopped', says: 'Refresh the chart before showing this action.' } });
-  const captions = createCaptions(options.captions === false ? undefined : options.captions ?? pointer.caption, options.stepCount);
+  const captions = createCaptions(
+    options.captions === false ? undefined : options.captions ?? pointer.caption,
+    options.stepCount, options.captionWording,
+  );
   const landOn = options.landOn ?? LANDS_ON;
   const revealWithin = options.revealWithin ?? REVEAL_WITHIN;
   const askWithin = options.askWithin ?? Infinity;

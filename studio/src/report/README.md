@@ -48,6 +48,12 @@ const reader = <ReportReader session={session} paragraphs={paragraphs}
   index={index} onIndexChange={setIndex} stepLabel="Finding" />
 ```
 
+To omit bookkeeping notes, pass a synchronous predicate as the third argument,
+for example `reportFromNotes(session, access, { include: id => publicNotes.has(id) })`.
+It sees each held note's logical ID once, the same ID that `viz.note` returns
+as `note`. A change of reader grant, head or cursor invalidates the result.
+Use the predicate for presentation only. Always authorize the reader first.
+
 The helper reads the active head in first-written order. It keeps the latest
 edits to both slots and omits removed notes. Recompute after a head change.
 Only the ID, writing commit, approved chart map, layout, sticky offset, column
@@ -254,6 +260,13 @@ render: ({ highlighted, citation }) => (
 
 ## Export an authorized static copy
 
+[Try the fixed-size desk example](static-desk.md). Give `DeskFigure` a
+`cellWidth` in pixels to render each cell immediately. `cellHeight` defaults
+to 190. Both dimensions must be finite and positive. Omit `cellWidth` for
+the usual responsive layout. The chart renderer must itself support the
+server. A nested component that measures its DOM after mounting will still
+be empty in a static export.
+
 ```tsx
 import { renderToStaticMarkup } from 'react-dom/server'
 import { renderStaticReport } from 'vizfootprint-studio/report'
@@ -282,7 +295,15 @@ The reader additionally checks each point against its saved source and the
 current grant. Under the default point rules an old unstamped point, changed default table, retargeted
 bookmark, missing key, stale version, multiple active filters or ambiguous
 row leaves that link inactive with an explanation. A chart with no verified
-references stays out of the report. The complete table must fit 10,000 rows.
+references stays out of the report.
+
+A saved condition written without a group digest or read without group
+access yields `no-position`. An unstamped point or a retargeted bookmark can
+yield `unverified-source`. Preserve the original revision, default and
+receiving tables, source versions and extents, saved conditions and ordered
+checkpoint when restoring a board. Rebuilding a definition with the same
+field names cannot establish the original citation on its own.
+The complete table must fit 10,000 rows.
 When a cited bookmark is forgotten or restored, the reader retires the
 old result and checks the finding again, including any outstanding reads.
 Renaming a bookmark or editing an unrelated one leaves the highlight in

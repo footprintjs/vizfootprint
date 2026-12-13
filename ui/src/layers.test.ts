@@ -247,7 +247,7 @@ describe('rule 3 — a component chooses no colour, and no number in an inline s
 const targetsOf = (file: Source, files: readonly Source[]): string[] => importsOf(file).map((i) => resolve(file, i.from, files)?.name ?? i.from);
 
 /** The locate port's chart side reads the port's types, the scales and React — nothing a pointer, a tour or an agent would bring. */
-const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/locate\.ts$|primitives\/scales\.ts$|react$)/;
+const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/(?:locate|screenBar)\.ts$|primitives\/scales\.ts$|react$)/;
 
 /**
  * And from the definition door, exactly three names, each the library's one owner of a rule a sentence or a
@@ -302,7 +302,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
   });
 
   it("the locate port's chart side and the port itself reach only the port, the scales, React and three named rules of the definition door", () => {
-    const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || f.name === 'contract/locate.ts');
+    const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || /^contract\/(?:locate|screenBar)\.ts$/.test(f.name));
     expect(locate.length).toBeGreaterThan(1);
     expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF).map((t) => `${f.name} → ${t}`))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
@@ -353,7 +353,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * read by the same rule, in the same words, as the port reads it. A host that wires `onScreen` has already loaded
  * that door: it hands `onScreen` the port.
  */
-const POINTER_MAY_READ = /^(pointer\/|contract\/locate\.ts$|onScreen\/|primitives\/slotValues\.ts$|charts\/window\/windowSpan\.ts$)/;
+const POINTER_MAY_READ = /^(pointer\/|contract\/(?:locate|screenBar)\.ts$|onScreen\/|primitives\/slotValues\.ts$|charts\/window\/windowSpan\.ts$)/;
 const SESSION = 'vizfootprint/session';
 const AGENT = 'vizfootprint/agent';
 const TYPES_ONLY: readonly string[] = [SESSION, AGENT];
@@ -399,8 +399,9 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     // No re-export from the UI root. Keep the server entry independent of runtime
     // rendering as well, checked on the built import graph in packaging.test.mjs.
     const contract = [
-      'screenInstructions', 'screenMenu', 'captions', 'recordWords',
-      'screenContext', 'screenBindings', 'screenRefusal', 'screenFields', 'screenFocus', 'placementOf',
+      'screenInstructions', 'screenMenu', 'captions', 'recordWords', 'fieldWording',
+      'screenLeaders', 'screenPointPlan',
+      'screenPacket', 'screenFields', 'screenFocus', 'recordedAct',
     ];
     expect(edges.sort()).toEqual(contract.map(file => `screen/index.ts → pointer/${file}.ts`).sort());
   });
