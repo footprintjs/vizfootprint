@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.0 — 2026-12-13
 
 - Add [server-side context helpers](ui/src/screen/README.md) and a CommonJS entry for dashboard chart proposals.
 - Let a [screen assistant](ui/src/pointer/FOLLOW_UPS.md) carry a current selection and delivered subject, report binding availability and share dense descriptions separately from measured marks.
