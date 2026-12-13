@@ -6,7 +6,7 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 3 released · 7 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 10 released · 0 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -309,20 +309,20 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
 
-The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The follow-up review covers resizing, hit testing and lazy loading. The observations below use 6.4.0 as the baseline. An item in testing or awaiting release still counts as open.
+The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The [6.5.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.5.0) covers the remaining host example and six follow-ups. The checks below compare the two versions. An item in testing or awaiting release still counts as open.
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
-| CTX4 | Testing | Follow-ups in two host applications | The education host passed 41 checks per Node version. A second host verified 787 fewer UTF-8 bytes in a selected timeline result, plus full recovery after losing its base. Full app checks are running. |
-| F1 | Testing | Charts hidden after first render | Chromium verified collapse at zero width or height, one registration after reveal and refusal of a stale pointer. All 12 frame tests passed. |
-| F2 | Testing | Independent axis scales | At 320 px the dual-axis notice fits in 49 px. At 720 px it uses 32 px. Chromium verified that the visible warning, accessible name and layer descriptions agree on sides, fields and units. |
-| F3 | Testing | Decorative overlays | On both Node versions, Chromium delivered the same click, drag, keyboard and pointer actions with and without a decorative overlay. The overlay text remains accessible. |
-| F4 | Testing | Lazy chart imports | The [lazy chart guide](ui/src/entries/README.md) mounted, hid and reopened in a 240 px cell. In Chromium, a lazy bar and main-entry bar shared one registry and sent only the changed title. |
-| F5 | Testing | Renderer and chart responsibilities | Seven [layer policy modules](ui/src/contract/layers/README.md) and three [line modules](ui/src/charts/line/README.md) now own the extracted logic. All 18 server-rendered line cases matched on Node 22 and 24. |
-| F6 | Testing | Unchanged chart work | Both Node versions passed 88 checks. A title change kept 31 of 32 inspector snapshots stable. Rendering 16 panels together produced one grid update. |
+| CTX4 | Released | Follow-ups in two host applications | 6.5.0. The [education example](demo/education/README.md) passed 41 tests on each Node version. A live follow-up reused eight freshly checked rows. A second host merged after 6,927 seeded and 6,112 SQLite checks. |
+| F1 | Released | Charts hidden after first render | 6.5.0. [Collapsing a frame](examples/frame-foundations/README.md) to zero width or height retired the picture. Reveal registered once and rejected the stale pointer. |
+| F2 | Released | Independent axis scales | 6.5.0. At 320 px the two-axis notice fits in 49 px. Chromium verified the visible warning, accessible name and each layer’s side, field and unit. |
+| F3 | Released | Decorative overlays | 6.5.0. Click, drag, keyboard and pointer checks matched with and without a decoration. Overlay text remains accessible. |
+| F4 | Released | Lazy chart imports | 6.5.0. The [lazy chart example](ui/src/entries/README.md) mounted, hid and reopened at 240 px high. A delayed bar and a main-entry bar shared one dashboard and updated only the changed title. |
+| F5 | Released | Renderer and chart responsibilities | 6.5.0. Seven [layer policy modules](ui/src/contract/layers/README.md) and three [line modules](ui/src/charts/line/README.md) own the extracted logic. All 18 line rendering comparisons matched on Node 22 and 24. |
+| F6 | Released | Unchanged chart work | 6.5.0. One title change kept 31 of 32 [inspector snapshots](ui/src/chartContext/README.md) stable. A synchronous 16-panel redraw published once. Snapshots and deltas matched across 2,500 seeded operations per Node version. |
 
 **Loading baseline.** In a minified ES2022 browser build with esbuild 0.28.1, importing only `createDashboardContext` through `vizfootprint-ui` cost 73,417 gzip bytes. Building the store source alone cost 750 gzip bytes. Both measurements exclude React, React DOM, optional DuckDB and styles. The second figure is an experiment. For available imports see the [library index](src/library.md).
 
