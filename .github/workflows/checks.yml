@@ -78,7 +78,9 @@ jobs:
     # Keep the real browser's apt prerequisites on an explicit supported LTS.
     # The moving latest alias reached Ubuntu 26 before this locked install worked.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The root suite alone took 16m40s on Node 24. Leave time for Studio,
+    # archive installation and the browser control after root coverage.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
