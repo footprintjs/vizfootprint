@@ -1,3 +1,4 @@
+import { signedComparison } from './signed.js';
 import { equalWidthBins, recountBins } from '../data/bins.js';
 import { matrix } from './matrix.js';
 
@@ -241,7 +242,7 @@ export function buildChart(recipe: ChartRecipe, rows: readonly Row[]): ChartData
     if (group !== undefined) remember(groups, group, 8);
     const label = group === undefined ? '' : shown(group);
     if (cell !== undefined) {
-      check(value >= 0, 'Comparison bars need nonnegative measurements.');
+      if (value < 0) throw signedComparison;
       remember(categories, cell, 24);
       // NUL is forbidden in text labels.
       const key = shown(cell) + '\u0000' + label;

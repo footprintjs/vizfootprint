@@ -111,3 +111,48 @@ it('loads the bridge with Node directly, outside the test runner’s TypeScript 
     assert.equal(result.gated.point.field, 'id');
   `], { cwd, env: { ...process.env, NODE_OPTIONS: '' } });
 });
+
+it('keeps the screen protocol independent of the browser, React and session runtime', async () => {
+  const cwd = fileURLToPath(new URL('.', import.meta.url));
+  const result = await esbuild.build({
+    entryPoints: [join(cwd, 'src/screen/index.ts')], format: 'esm', platform: 'neutral',
+    bundle: true, minify: true, write: false, metafile: true, external: ['vizfootprint', 'vizfootprint/*'],
+  });
+  const [entry] = Object.values(result.metafile.outputs);
+  expect([...new Set(entry.imports.map(item => item.path))]).toEqual(['vizfootprint/def']);
+  expect(result.outputFiles[0].text).not.toMatch(/\b(document|window|HTMLElement|ReactDOM)\b/);
+  expect(Object.keys(entry.inputs).some(path => path.endsWith('.tsx'))).toBe(false);
+  expect(entry.exports).toEqual(expect.arrayContaining([
+    'applyDashboardUpdate', 'measuredInstructions', 'vizScreenToolsMenu', 'stepWords', 'recordWords',
+  ]));
+});
+
+it('resolves proposal and screen contracts from a server without a browser or React', () => {
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { createRequire, registerHooks } from 'node:module';
+    const require = createRequire(import.meta.url);
+    registerHooks({
+      resolve(specifier, context, next) {
+        if (/^react(?:-dom)?(?:\\/|$)/.test(specifier)) throw Error('Unexpected runtime dependency');
+        return next(specifier, context);
+      }
+    });
+    assert.match(require.resolve('vizfootprint/dashboard-charts'), /\\.cjs$/);
+    const common = require('vizfootprint/dashboard-charts');
+    const esm = await import('vizfootprint/dashboard-charts');
+    assert.deepEqual(common.CHART_REFUSALS, esm.CHART_REFUSALS);
+    assert.equal(common.chartWhy('compare'), esm.chartWhy('compare'));
+    const { screenForServer } = await import('./skills/vizfootprint/examples/server.mjs');
+    const server = screenForServer();
+    assert.equal(server.tools.length, 2);
+    const input = { kind: 'full', charts: [], omittedCharts: 0, revision: 1 };
+    const first = server.rebuild(undefined, input);
+    assert.equal(first.revision, 1);
+    assert.equal(server.rebuild(first, {kind:'delta', changed:[], base:1, revision:2}).revision, 2);
+    assert.equal(server.rebuild(first, {kind:'delta', changed:[], base:0, revision:2}), undefined);
+  `], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env: { ...process.env, NODE_OPTIONS: '' },
+  });
+});

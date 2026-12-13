@@ -100,3 +100,42 @@ Use the optional [Studio integration](../../studio/src/dashboardCharts/README.md
 for a local approval control and measured Desk cells. A host with a persisted
 layout can keep this port and append `dashboardChartCells(port.panels(), cell)`
 to its fixed cells. Reproject after each filter, seek or permission change.
+
+## Check a page result on the server
+
+Keep the authorized recipes and visible IDs for the originating turn on the
+server. Use the same namespace and name style as the registered port. Pass
+decoded JSON as the receipt. A valid proposal still needs the viewer's choice
+and a confirmed write. A valid refusal only carries public wording.
+
+```ts
+import { checkChartReceipt, CHART_REFUSALS, chartWhy } from 'vizfootprint/dashboard-charts';
+
+const menu = { recipes, visible, names: 'api-safe' as const };
+const call = { name: 'add_chart', args: { goal: 'compare', id: 'by-desk' } };
+if (!checkChartReceipt(menu, call, receipt)) throw Error('Invalid chart preview');
+if (receipt.status === 'refused' && receipt.reason === CHART_REFUSALS.refresh) refresh();
+const explanation = chartWhy('compare');
+```
+
+The checker verifies the exact proposal fields or a refusal from the shared
+vocabulary, including the Studio hook's refresh refusal. It never executes the
+proposal. Check the turn, viewer, grants and revision independently. Discard
+stale replies and keep the host's approval functions off the wire.
+
+Comparison bars measure length from zero to a nonnegative peak. A negative
+observation would extend past that scale. The entire proposal returns
+`CHART_REFUSALS.signed` before approval, including when a group average would
+be positive. The library never hides the negative rows or takes absolute values.
+
+## CommonJS and Jest 29
+
+The dashboard entry supports both ES imports and CommonJS. A CommonJS
+server or a Jest 29 test can require the public subpath directly with
+transforms off. The dedicated CommonJS build covers this entry only.
+
+```js
+const { checkChartReceipt, chartWhy, CHART_REFUSALS } = require('vizfootprint/dashboard-charts');
+expect(chartWhy('compare')).toContain('Bars');
+expect(CHART_REFUSALS.signed).toContain('nonnegative');
+```

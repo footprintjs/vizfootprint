@@ -56,6 +56,7 @@ import { readSavedRows, type RowsReads, type RowsStanding, type SavedRowsPlace, 
 import { narrowerExtent, rowsAt as positionRowsAt } from './positionRows.js';
 import { readMomentRows, type MomentRowsResult } from './momentRows.js';
 import { pointSource, registerCitationSource } from './noteCitation/read.js';
+import { retireSaved, savedSources } from './noteCitation/saved.js';
 import { capturePathEventOverview, pathEventOverview, projectPaths, type OverviewProjection } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { actTarget, approvalOf, commitFree, declineAct, declinedDetail, readApproved, NO_COMMIT_TO_APPROVE, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -843,6 +844,7 @@ class InteractionSessionImpl implements InteractionSession {
   /** Layer 4 offers: when true, a select/filter must name a current asOf (the act door enforces what whats_here served). */
   private readonly requireOffer: boolean;
   private readonly recordNoteCitations: boolean;
+  private readonly recordNoteGroups: boolean;
   /** Layer 4 `onClear`: each view whose last selection was CLEARED, with what it was, the clearing commit and the landing one — a target edge's policy reads it. */
   private readonly clearedFilters = new Map<string, { readonly clause: PredicateClause; readonly clearedBy: string; readonly landedBy: string }>();
   /**
@@ -949,7 +951,8 @@ class InteractionSessionImpl implements InteractionSession {
     const log = new CauseSelectionSession(opts.selection);
     this.log = log;
     this.requireOffer = opts.requireOffer === true;
-    this.recordNoteCitations = opts.recordNoteCitations === true;
+    this.recordNoteGroups = opts.recordNoteGroups === true;
+    this.recordNoteCitations = this.recordNoteGroups || opts.recordNoteCitations === true;
     this.runtime = runtime;
     // minted from the DASHBOARD's counter, like a commit id: `sess1`, `sess2`, …
     runtime.sessionIds.minted += 1;
@@ -968,6 +971,7 @@ class InteractionSessionImpl implements InteractionSession {
     registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
     registerCitationSource(this, {
       bookmarkStore: runtime.bookmarks,
+      savedStore: runtime.saved,
       path: () => this.branchPath(this._head),
       cursor: () => this._cursor,
       bookmarks: this.bookmarks.bind(this),
@@ -3848,7 +3852,7 @@ class InteractionSessionImpl implements InteractionSession {
   }
 
   restoreSaved(list: readonly RestorableSaved[]): RestoreResult {
-    return restoreSavedInto(this.runtime.saved, list, new Set(this.runtime.views.keys()), this.runtime.commitIds);
+    return restoreSavedInto(this.runtime.saved, list, new Set(addressesOf(this.runtime.views.values())), this.runtime.commitIds);
   }
 
   saveSelection(name: string, source: SaveSelectionSource, as: Actor = 'user'): SaveSelectionResult {
@@ -3933,6 +3937,7 @@ class InteractionSessionImpl implements InteractionSession {
     const linked = this.notesLinking(current.id);
     if (linked.length > 0) return { ok: false, rejected: `"${name}" is linked from ${linked.join(', ')} — change the link in the words first` };
     this.replaceSaved(current.id, null);
+    retireSaved(this.runtime.saved, current.id);
     return { ok: true, saved: current };
   }
 
@@ -4650,7 +4655,8 @@ class InteractionSessionImpl implements InteractionSession {
         parent: this._cursor,
         ...(correlationId !== undefined ? { correlationId } : {}),
         viewId,
-        ...(this.recordNoteCitations && kind === 'point' && value !== null && { pointSource: pointSource(this, this.tableFor(viewId)) }),
+        ...(this.recordNoteCitations && (kind === 'point' || this.recordNoteGroups) && value !== null
+          && { pointSource: pointSource(this, this.tableFor(viewId)) }),
         actorMeta: this.metaFor(viewId), // a layer lands as its own source under its address
         kind,
         field,
@@ -5231,6 +5237,7 @@ class InteractionSessionImpl implements InteractionSession {
       parent: this._cursor,
       ...(correlationId !== undefined ? { correlationId } : {}),
       viewId: `${PROSE_VIEW_PREFIX}${viewId}`,
+      ...(targets && this.recordNoteGroups && savedSources(this, this.runtime.saved, value as ProseRecord | null)),
       ...(targets?.size && { bookmarkTargets: Object.fromEntries(this.runtime.bookmarks.list
         .filter(mark => targets.has(mark.id)).map(mark => [mark.id, mark.commitId])) }),
       actorMeta: this.holdsView(viewId) ? this.metaFor(viewId) : isNoteSubject(viewId) ? NOTE_ACTOR_META : DASHBOARD_ACTOR_META,

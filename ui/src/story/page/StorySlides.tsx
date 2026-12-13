@@ -13,12 +13,14 @@ export interface StorySlidesProps<T extends Slide> {
   readonly actions?: ReactNode;
   readonly pageClassName?: string;
   readonly toolsClassName?: string;
+  /** Noun for the current slide in both visible and spoken position text. */
+  readonly stepLabel?: string;
 }
 
 /** Show one saved picture at a time without opening or seeking a dashboard session. */
 export function StorySlides<T extends Slide>({
   steps, index, onIndexChange, renderStep, actions, empty = 'No steps yet.',
-  pageClassName = 'story-page', toolsClassName = 'story-tools',
+  pageClassName = 'story-page', toolsClassName = 'story-tools', stepLabel = 'Step',
 }: StorySlidesProps<T>): JSX.Element {
   const last = steps.length - 1;
   const position = Number.isFinite(index) ? Math.min(last, Math.max(0, Math.trunc(index))) : 0;
@@ -55,7 +57,7 @@ export function StorySlides<T extends Slide>({
     </div>
     {step && <nav className={toolsClassName} aria-label="Story navigation">
       <button type="button" disabled={position === 0} onClick={() => onIndexChange(position - 1)}>Previous</button>
-      <span role="status" aria-atomic="true">Step {position + 1} of {steps.length}</span>
+      <span role="status" aria-atomic="true">{stepLabel} {position + 1} of {steps.length}</span>
       <button type="button" disabled={position === last} onClick={() => onIndexChange(position + 1)}>Next</button>
       {actions}
     </nav>}

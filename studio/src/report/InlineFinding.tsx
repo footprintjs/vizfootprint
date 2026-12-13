@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
 import { CitedLink } from 'vizfootprint-ui/phrases';
-import { grantFor, observeNoteBookmarks, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
+import { grantFor, observeNoteBookmarks, observeNoteSelections, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
 
 /** One saved finding. Focusing its words is strictly local, even while a story is being explored. */
 export function InlineFinding(props: InlineFindingProps): JSX.Element {
@@ -15,7 +15,7 @@ export function InlineFinding(props: InlineFindingProps): JSX.Element {
     const current = () => !signal?.aborted && grant !== undefined && grantFor(props) === grant
       && grant.revision === revision && grant.session.head === head;
     return { grant, current };
-  }, [session, noteCommitId, charts, access, signal, grant, head, repeat, generation]);
+  }, [session, noteCommitId, charts, access, signal, grant, head, repeat, generation, props.agentName]);
   const [answer, setAnswer] = useState<{ request: typeof request; value: Finding | string; current: () => boolean }>();
   useEffect(() => {
     const { grant, current } = request;
@@ -36,16 +36,20 @@ export function InlineFinding(props: InlineFindingProps): JSX.Element {
     // native citation read that has not yet finished waiting for its rows.
     const scoped = { as: access.as, currentGrant: () => stillCurrent() ? grant : undefined };
     const bookmarks = new Set<string>();
-    const stop = observeNoteBookmarks(grant.session, id => {
-      if (live && bookmarks.has(id)) {
+    const saved = new Set<string>();
+    const changed = (ids: Set<string>) => (id: string) => {
+      if (live && ids.has(id)) {
         live = false;
         refresh();
       }
-    });
-    void readFinding(grant.session, { ...props, access: scoped }, bookmarks).then(finish, () => finish('The saved evidence could not be read.'));
+    };
+    const stop = observeNoteBookmarks(grant.session, changed(bookmarks));
+    const stopSaved = observeNoteSelections?.(grant.session, changed(saved));
+    void readFinding(grant.session, { ...props, access: scoped }, bookmarks, saved).then(finish, () => finish('The saved evidence could not be read.'));
     return () => {
       live = false;
       stop?.();
+      stopSaved?.();
       signal?.removeEventListener('abort', abort);
     };
   }, [request]);

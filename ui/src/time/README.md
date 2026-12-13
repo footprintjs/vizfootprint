@@ -106,3 +106,40 @@ Video player control bars (the scrubber, the playhead, step buttons beside it), 
 ## Not here, on purpose
 
 The bar never records anything itself: every gesture is a call the host turns into a commit through the adapter.
+
+## Show only the steps the viewer navigates
+
+```tsx
+const time = useTimeTravel(view, { skip: commit => internalIds.has(commit.id) });
+<TimeTravelBar
+  {...time}
+  showBookmark={canName}
+  buttonProps={{
+    back: { 'data-testid': 'previous-finding', 'aria-label': 'Previous finding' },
+    bookmark: { name: 'save-finding' },
+  }}
+/>
+```
+
+The optional `skip` function also works on `timeTravelModel` and the second
+argument of `timeTravelOf`. Supply a stable, pure predicate over already
+authorized commits. Do not remove records from the input log. The rail traces
+the actual branch, then filters its bars. Arrows, page keys, Home, End, drag,
+back and forward target the same visible commit IDs. With a custom store, wire
+`onSeek` to the real commit reader. If the current commit is hidden the rail
+says so and leaves the playhead off. The next arrow requests the nearest
+visible step in that direction. A wholly hidden path has no slider. Named
+bookmark tours and Return to now retain their explicit original targets.
+Hiding a rail step does not control access to it.
+
+Use `buttonProps` for `back`, `forward`, `bookmark`, `present`, `stop` and
+`now`. Each accepts `name`, `data-testid` and `aria-label`. Set
+`showBookmark={false}` to hide naming in both wide and compact layouts.
+
+`onNameBookmark(label)` may return a refusal sentence or
+`{ ok: false, sentence }`, synchronously or by promise. The modal keeps the
+name editable and announces the reason. Return `{ ok: true }` on success.
+Legacy callbacks returning nothing still close the modal. Native session
+views pass through the actual outcome. For a polling endpoint returning
+a JSON dispatch result use `createSessionView(source, { bookmarkReplies: true })`.
+The default polling protocol keeps its existing fire-and-refresh behavior.

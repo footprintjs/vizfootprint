@@ -256,3 +256,10 @@ describe('an empty rail', () => {
     expect(container.querySelector('[data-vzf="timeline"]')!.textContent).toContain('no commits yet — select a mark or make a recorded change');
   });
 });
+
+it('distinguishes an entirely hidden path from an empty history at compact width', () => {
+  const { explore } = timeTravelModel({ commits: SEVEN, head: 'c7', cursor: 'c7', skip: () => true });
+  const rail = render(<TimeRail explore={explore} shortHint />);
+  expect(rail.getByText('Hidden').getAttribute('aria-hidden')).toBe('true');
+  expect(rail.getByText('All steps on this path are hidden')).toBeTruthy();
+});

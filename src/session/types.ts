@@ -1053,6 +1053,8 @@ export interface SessionOptions {
   readonly requireOffer?: boolean;
   /** Record the original chart source and cited bookmark positions for readNoteCitation. Off by default. */
   readonly recordNoteCitations?: boolean;
+  /** Also bind saved conditions at the writing step and stamp range and set selections. Includes recordNoteCitations. */
+  readonly recordNoteGroups?: boolean;
   /** Override the runtime default table. Must be a declared table. */
   readonly defaultTable?: string;
 }

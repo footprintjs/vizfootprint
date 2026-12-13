@@ -31,7 +31,7 @@ The core package exposes nineteen module entries and its manifest.
 | door | what it is |
 |---|---|
 | `vizfootprint` | the same module as `/agent`. The L5 entry declares itself "the one L5 entry" and re-exports the declare + connect halves, so the root is that barrel rather than a second list that could drift from it |
-| `vizfootprint/dashboard-charts` | Propose adding or removing an optional chart, then recheck the dashboard revision before applying the viewer’s decision. |
+| `vizfootprint/dashboard-charts` | Propose adding or removing a chart, then recheck the revision before applying a decision. Includes a dedicated CommonJS require target. |
 | `vizfootprint/agent` | L5 — `buildDashboard` → `createSession` → `vizAsTools` |
 | `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), the builtin-analysis record that lets a def be JSON, and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
 | `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds |

@@ -48,7 +48,9 @@ describe('optional system text for the two screen tools', () => {
       proposeSelection: 'viewer’s explicit confirmation',
       notes: 'viz.note',
       story: 'host’s story builder',
-    } satisfies Record<keyof VizScreenInstructionOptions, string>;
+      focus: 'focus.selection',
+      pairedPoints: 'secondMark',
+    } satisfies Record<Exclude<keyof VizScreenInstructionOptions, 'onePointPerMessage' | 'pointBeforeAnswer' | 'investigation'>, string>;
     const plain = vizScreenInstructions();
     for (const [key, phrase] of Object.entries(options)) {
       const one = vizScreenInstructions({ [key]: true });
@@ -77,4 +79,13 @@ describe('optional system text for the two screen tools', () => {
     expect(vizScreenInstructions(flags)).toBe(vizScreenInstructions());
     expect(read).not.toHaveBeenCalled();
   });
+});
+
+it('pairs the selected subject and a peer within the single-call budget', () => {
+  const text = vizScreenInstructions({ pairedPoints: true, pointBeforeAnswer: true, onePointPerMessage: true });
+  expect(text).toContain('one screen tool call per message');
+  expect(text).toContain('tie between two visible marks');
+  expect(text).toContain('secondMark');
+  expect(text).not.toContain('one mark at a time');
+  expect(text).toContain('A read is not a point');
 });

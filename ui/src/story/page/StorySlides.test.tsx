@@ -20,6 +20,11 @@ function setup() {
 }
 
 describe('StorySlides', () => {
+  it('allows a report label without changing the numeric position', () => {
+    const page = render(<StorySlides steps={steps} index={1} onIndexChange={vi.fn()}
+      stepLabel="Finding" renderStep={s => s.title} />);
+    expect(page.getByRole('status').textContent).toBe('Finding 2 of 3');
+  });
   it('requests only valid neighbors and waits for the host to change the visible step', () => {
     const { getByRole, onIndexChange, change, previous, next } = setup();
     expect(getByRole('navigation', { name: 'Story navigation' }).lastChild?.textContent).toBe('Save');

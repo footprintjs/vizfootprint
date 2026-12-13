@@ -20,12 +20,13 @@ function complete(picture: DashboardSnapshot) {
  */
 export function applyDashboardUpdate(
   prior: DashboardSnapshot | undefined,
-  packet: DashboardUpdate,
+  packet: DashboardUpdate & { readonly focus?: unknown },
 ): DashboardSnapshot | undefined {
   if (!revision(packet?.revision)) return;
   if (packet.kind === 'full') {
     if (!complete(packet) || 'base' in packet || 'changed' in packet) return;
-    const { kind: _, ...snapshot } = packet;
+    // A host may attach the turn's transient focus. It is not a chart fact.
+    const { kind: _, focus: _focus, ...snapshot } = packet;
     return snapshot;
   }
   if (packet.kind !== 'delta' || !prior || !complete(prior) || !revision(packet.base) ||

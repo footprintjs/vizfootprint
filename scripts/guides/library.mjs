@@ -41,6 +41,7 @@ const tasks = {
   'vizfootprint-ui/editor': ['Edit a chart', 'ChartEditor'],
   'vizfootprint-ui/links': ['Edit links between views', 'LinkMatrix'],
   'vizfootprint-ui/phrases': ['Link a phrase to a chart', 'CitedLink'],
+  'vizfootprint-ui/screen': ['Read screen packets on a server', 'applyDashboardUpdate', 'skills/vizfootprint/examples/server.mjs'],
   'vizfootprint-ui/pointer': ['Read and point at marks', 'createVizDashboardAssistant', 'skills/vizfootprint/examples/dashboard.mjs'],
   'vizfootprint-ui/scheduler': ['Schedule drawing work', 'createScheduler'],
   'vizfootprint-ui/story': ['Build a story', 'toStory'],

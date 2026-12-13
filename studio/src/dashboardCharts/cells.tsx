@@ -16,7 +16,7 @@ export function dashboardChartCells(
     const { caption, clauseId, weight, ...plot } = options?.(recipe) ?? {};
     const unit = recipe.goal === 'compare' && recipe.measure.unit;
     return {
-      id: recipe.id, clauseId, weight,
+      id: recipe.id, label: recipe.title, clauseId, weight,
       caption: caption ?? (unit ? recipe.title + ' (' + unit + ')' : recipe.title),
       render: ({ width, height }) => data
         ? <DashboardChart {...plot} recipe={recipe} data={data} layout="plot" width={width} height={height} />

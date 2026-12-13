@@ -146,6 +146,8 @@ export interface DeskProjection {
  */
 export interface DeskChart {
   readonly id: string;
+  /** Spoken name for controls. Id remains the stable address. */
+  readonly label?: string;
   /**
    * The address this cell's marks actually SELECT under, when it is not the
    * cell's own id — a layered chart's marks belong to a LAYER, so a node-link

@@ -19,6 +19,7 @@ import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from './model.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
+import { keyFromGap } from './visibleSteps.js';
 import { railKeyTarget } from './railKeys.js';
 import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
 
@@ -45,11 +46,11 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
   if (count === 0) {
     // "no commits yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
     const empty = coverage.total === 0;
-    const words = empty ? 'no commits yet — select a mark or make a recorded change to start the timeline'
+    const words = coverage.hidden ? 'All steps on this path are hidden' : empty ? 'no commits yet — select a mark or make a recorded change to start the timeline'
       : `none of the ${String(coverage.total)} recorded steps is on a path that can be drawn here`;
     return (
       <div className="vzf-rail vzf-rail-empty" data-vzf="timeline" title={words}>
-        {shortHint ? <><span aria-hidden="true">{empty ? 'Empty' : 'No path'}</span><span className="vzf-sr-only">{words}</span></> : words}
+        {shortHint ? <><span aria-hidden="true">{coverage.hidden ? 'Hidden' : empty ? 'Empty' : 'No path'}</span><span className="vzf-sr-only">{words}</span></> : words}
       </div>
     );
   }
@@ -72,7 +73,8 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
     if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser's or the system's, never the rail's
     // with no step in view the keys move on from the step the keyboard would enter on (the model's stop)
     const from = current ?? bars.findIndex((b) => b.id === explore.stop);
-    const to = railKeyTarget(count, from, event.key);
+    const to = explore.cursorGap === undefined ? railKeyTarget(count, from, event.key)
+      : keyFromGap(count, explore.cursorGap, event.key);
     if (to === null) return;
     event.preventDefault();
     event.stopPropagation(); // a host's own arrow-key handler does not also act on a key the rail took

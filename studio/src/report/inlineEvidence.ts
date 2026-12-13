@@ -48,6 +48,8 @@ export interface InlineStoryOptions extends ParagraphLayout {
   /** Full native view or layer address, never a series name or displayed number. */
   readonly charts: ReadonlyMap<string, InlineChart>;
   readonly access: CitationAccess;
+  /** Optional name for agent bylines. Human and derived authors keep their own attribution. */
+  readonly agentName?: string;
   /** Abort on revocation, replacement or close, including while reads are pending. */
   readonly signal?: AbortSignal;
 }
@@ -85,8 +87,9 @@ export function grantFor({ session, access }: InlineFindingProps): ReturnType<Ci
 }
 
 export const observeNoteBookmarks = sessionApi.observeNoteBookmarks;
+export const observeNoteSelections = sessionApi.observeNoteSelections;
 
-export async function readFinding(session: InteractionSession, { noteCommitId, access, charts, repeat }: InlineFindingProps, bookmarks: Set<string>): Promise<Finding | string> {
+export async function readFinding(session: InteractionSession, { noteCommitId, access, charts, repeat, agentName }: InlineFindingProps, bookmarks: Set<string>, saved: Set<string>): Promise<Finding | string> {
   const records = sessionApi.branchPathOf(session.commits('anywhere'), session.head);
   const written = records.find((r) => r.id === noteCommitId);
   const subject = written?.viewId.slice(PROSE_VIEW_PREFIX.length) ?? '';
@@ -107,11 +110,14 @@ export async function readFinding(session: InteractionSession, { noteCommitId, a
   if (!words) return 'The saved finding has been removed.';
   // Register the whole dependency set before the first grant callback or await.
   for (const slot of slots.values()) {
-    for (const ref of slot.record.refs ?? []) if (ref.bookmark !== undefined) bookmarks.add(ref.bookmark);
+    for (const ref of slot.record.refs ?? []) {
+      if (ref.bookmark !== undefined) bookmarks.add(ref.bookmark);
+      if (ref.saved !== undefined) saved.add(ref.saved);
+    }
   }
   const byline = title && !sameAuthor(title.record.author, words.record.author)
-    ? slotsByline(title.record.author, words.record.author)
-    : noteByline(words.record.author);
+    ? slotsByline(title.record.author, words.record.author, agentName)
+    : noteByline(words.record.author, agentName);
 
   // Validate an immutable figure inventory once, but authorize each reference independently.
   const inventories = new Map<InlineChart, Set<string>>();

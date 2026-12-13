@@ -42,7 +42,7 @@ export interface DomStage extends PointerStage {
   remove(): void;
 }
 
-export function domStage(options: DomStageOptions = {}): DomStage {
+export function domStage(options: DomStageOptions = {}): DomStage & { highlighting(): boolean } {
   const doc = options.document ?? document;
   const part = (name: string): HTMLElement => {
     const element = doc.createElement('div');
@@ -112,6 +112,8 @@ export function domStage(options: DomStageOptions = {}): DomStage {
   };
 
   return {
+    highlighting: () => layer.isConnected && layer.contains(highlight) && !layer.hidden && !highlight.hidden
+      && highlight.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false,
     caption: captions.show,
     captionTarget: captions.avoid,
     arrow(point) {

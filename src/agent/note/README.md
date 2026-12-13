@@ -135,6 +135,23 @@ A pure function. It does not read a session.
 | `writers.ts` | Which notes stand at the cursor, and who wrote them. |
 | `markers.ts` | `noteFromMarkers`. |
 
+## Move a report without inventing a new basis
+
+When possible present the existing session with
+[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/main/studio/src/report/README.md#build-from-an-existing-session).
+To reopen elsewhere, restore the authenticated ordered history on the same
+definition and data revision. Preserve every original `author`, `basis`,
+`text` and reference. A basis is what the author was looking at, including
+`filters` and `atCommit`. A new session can have a different commit with the
+same short ID. Never substitute its current filters or copy IDs by label.
+If a genuinely new analysis must be made, obtain the target session's
+evidence again and call `viz.note` there with newly verified references.
+The tool writes its own basis. A copied sentence alone has no evidence.
+
+For multirow references opt into
+[verified group citations](../../session/noteCitation/README.md#verify-a-group-of-rows).
+Persist saved conditions separately alongside the ordered history.
+
 ## Reopen the evidence
 
 Enable `recordNoteCitations: true` on the authoring session before selecting the points.

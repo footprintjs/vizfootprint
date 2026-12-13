@@ -31,6 +31,7 @@ export function railIndexAt(fraction: number, count: number): number | null {
 export interface RailScope {
   /** Bars on the rail — the lineage it drew. */
   readonly shown: number;
+  readonly hidden?: number;
   /** Steps in the whole story, every path counted. */
   readonly total: number;
   /** The named path the rail's bars belong to, when the host knows it names THESE bars. */
@@ -67,5 +68,6 @@ export function railScope(scope: RailScope): string | null {
   const now = offLane ? ' · now is on another path' : '';
   // said in words because the mark a reader navigates by is absent: no bar is the cursor's
   const lost = cursorMissing ? ' · the cursor is not among the recorded steps' : '';
-  return `${String(shown)} of ${String(total)} steps · ${path}${of}${now}${lost}`;
+  const hidden = scope.hidden ? ` · ${String(scope.hidden)} hidden on this path` : '';
+  return `${String(shown)} of ${String(total)} steps · ${path}${of}${now}${lost}${hidden}`;
 }

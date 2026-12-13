@@ -178,3 +178,11 @@ describe('the doors that answer NOTHING still answer nothing', () => {
     view.dispose();
   });
 });
+
+it('reads bookmark refusals only for an opted-in reply endpoint', async () => {
+  const { impl, posts } = server({ ok: false, rejection: { detail: 'Name in use' } });
+  const view = createSessionView(pollingSource({ fetchImpl: impl }), { bookmarkReplies: true });
+  expect(await view.tryBookmark!('New')).toEqual({ ok: false, sentence: 'Name in use' });
+  expect(posts).toEqual([{ url: '/api/bookmark', body: { label: 'New' } }]);
+  view.dispose();
+});

@@ -1,16 +1,9 @@
 import type { VizToolResult } from 'vizfootprint/agent';
-import { vizScreenInstructions, measuredInstructions } from './screenInstructions.js';
+import { vizScreenInstructions, measuredInstructions, type Investigation } from './screenInstructions.js';
 import { createVizScreenContext } from './screenContext.js';
 import { createScreenPort, type ScreenToolsOptions } from './screenTools.js';
 import { fail, text } from './screenProjection.js';
-
-/** A host chooses the investigation. No layout, provider or additional tool is required. */
-const investigations = {
-  compare: 'Compare peers on matching units. Name ties, missing marks and the comparison set. Structure a report as a comparison followed by the evidence for each peer.',
-  trend: 'Verify the time axis, periods and units before comparing. Leave missing intervals as gaps. Structure a report in time order, with a baseline and the latest observed period.',
-  distribution: 'Check the bin boundaries, counts, population and missing observations. Do not infer an exact value from a bin. Structure a report around the distribution and its limits.',
-} as const;
-export type Investigation = keyof typeof investigations;
+import { bindFocus, type ScreenFocus, type ScreenSelection, type ScreenSubject } from './screenFocus.js';
 
 /** Structural subset of DashboardContext. The optional pointer import keeps React out of its dependency graph. */
 type Summary = { readonly revision: number; readonly dataVersion?: string | number; readonly charts: readonly { readonly viewId: string; readonly kind?: string; readonly facets?: unknown }[]; readonly omittedCharts: number };
@@ -29,6 +22,12 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
   dashboard: Dashboard<S, U>,
   options: ScreenToolsOptions & {
     readonly investigation?: Investigation;
+    /** Explicitly share authorized selection metadata. Return null for no selection. */
+    readonly focus?: () => ScreenSelection | null;
+    readonly onePointPerMessage?: boolean;
+    readonly pointBeforeAnswer?: boolean;
+    /** Permit just these extra chart descriptions without exposing any marks. */
+    readonly describeOnly?: readonly string[];
     /** Shared history identity for this viewer, conversation, grant and dataset.
      * Keep stable across gestures. Null denies. Defaults conservatively to revision. */
     readonly scope?: () => string | null;
@@ -38,21 +37,29 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     readonly facets?: readonly string[];
   },
 ) {
-  const { charts, revision, scope: readScope, investigation } = options;
+  const { charts, revision, scope: readScope, investigation, focus: readFocus } = options;
   const allowed = new Set(charts.map(chart => chart.viewId));
+  const summaries = new Set(options.describeOnly);
+  for (const id of summaries) if (allowed.has(id)) throw Error('A description-only view cannot have a mark reader');
   const frames = new Set(options.frames);
   const grids = new Set(options.facets);
   function admitted(chart: Summary['charts'][number]) {
     if (chart.kind === 'frame') return frames.has(chart.viewId);
     if (chart.kind === 'scatter' && chart.facets !== undefined) return grids.has(chart.viewId);
-    return allowed.has(chart.viewId);
+    return allowed.has(chart.viewId) || summaries.has(chart.viewId);
   }
   let closed = false;
   let generation = 0;
-  let retained: { scope: string; snapshot: S; measured?: string } | undefined;
+  let retained: { scope: string; snapshot: S; measured?: string; delivered?: ScreenSubject | null } | undefined;
   // The port checks authority throughout a glide. Only the turn checks the
   // projected values, so a reader never recurses into its own projection.
-  let active: () => string | null;
+  function betweenTurns() {
+    const picture = revision();
+    const scope = readScope ? readScope() : picture;
+    return text(picture) && text(scope) ? JSON.stringify([scope, picture]) : null;
+  }
+  // A diagnostic read during a turn must observe the same irrevocable grant.
+  let active: () => string | null = betweenTurns;
   // Pin the first read of each chart (or whole screen) for this turn. A
   // repeat must also agree with its own fresh projection before delivery.
   // This remains bounded even if the model requests many overlapping pages.
@@ -61,12 +68,13 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     checks.set(checks.has(chart) ? 'repeat' : chart, verify);
   });
   const evidence = createVizScreenContext(screen);
-  const task = investigation ? '\n' + investigations[investigation] : '';
-  const system = vizScreenInstructions() + task;
-  const measuredSystem = measuredInstructions() + task;
+  const guidance = { investigation, pairedPoints: options.pairedPoints, focus: !!readFocus, onePointPerMessage: options.onePointPerMessage, pointBeforeAnswer: options.pointBeforeAnswer };
+  const system = vizScreenInstructions(guidance);
+  const measuredSystem = measuredInstructions(guidance);
 
   function retire() {
     generation++;
+    active = betweenTurns;
     checks.clear();
     retained = undefined;
     screen.reset();
@@ -87,7 +95,9 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     if (snapshot.omittedCharts || snapshot.charts.some(chart => !admitted(chart))) throw Error('View unavailable');
     const base = hasHistory && prior?.scope === scope && prior.snapshot.dataVersion === snapshot.dataVersion
       ? prior : undefined;
-    const packet = dashboard.forTurn(base?.snapshot);
+    const context = dashboard.forTurn(base?.snapshot);
+    const focus = readFocus && bindFocus(readFocus, new Set(snapshot.charts.map(chart => chart.viewId)), base?.delivered);
+    const packet: U & { readonly focus?: ScreenFocus } = focus ? { ...context, focus: focus.focus } : context;
     let valid = true;
     let measured: string | undefined;
 
@@ -97,7 +107,7 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
       try {
         const now = revision();
         if (text(now) && (readScope ? readScope() : now) === scope) {
-          valid = valid && now === picture && dashboard.read() === snapshot && ticket === generation;
+          valid = valid && now === picture && (!focus || focus.current()) && dashboard.read() === snapshot && ticket === generation;
           return valid;
         }
       } catch {
@@ -128,10 +138,14 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
         const answer = await screen.call(name, args);
         if (current()) return answer;
         if (ticket === generation) screen.reset();
-        return fail('refresh_context');
+        // Preserve only the ordered display states when the turn retired
+        // between landings. Never return expired mark IDs or chart data.
+        return { ...fail('refresh_context'), ...(Array.isArray(answer.points) && { points: answer.points }) };
       },
-      acknowledge() {
-        if (current()) retained = { scope, snapshot, measured };
+      acknowledge(subject?: ScreenSubject | null) {
+        if (!current()) return;
+        const delivered = focus?.delivered(subject);
+        if (!focus || current()) retained = { scope, snapshot, measured, delivered };
       },
     };
     const withMeasurements = async () => {
@@ -144,7 +158,11 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
   }
 
   return {
-    bar: screen.bar, marks: screen.marks, reset,
+    bar: screen.bar, marks: screen.marks, reset, usable: screen.usable, cueShowing: screen.cueShowing,
+    rebind(viewId: string) {
+      reset();
+      return screen.rebind(viewId);
+    },
     prepare(hasHistory = false) {
       evidence.reset();
       return begin(hasHistory).turn;

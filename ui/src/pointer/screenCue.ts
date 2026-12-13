@@ -3,7 +3,7 @@ import { locatePort, noPlace, type ScreenBox } from '../contract/locate.js';
 import type { CueFrame } from './screenProjection.js';
 import { seenAt } from '../onScreen/index.js';
 import { domStage } from './domStage.js';
-import { createPointer } from './play.js';
+import { createPointer, SAME_PLACE } from './play.js';
 import { whereOnPage } from './where.js';
 
 /** A region can be concave or consist of separated islands. Only use a hit
@@ -28,6 +28,8 @@ function markBox(element: Element): ScreenBox {
 /** A moving pointer and its ring belong to one picture. Retire them if that picture moves. */
 export function screenCue(showCursor: boolean) {
   let active: (() => void) | undefined;
+  let ring: (() => boolean) | undefined;
+  let aligned: (() => boolean) | undefined;
 
   return {
     clear() {
@@ -36,6 +38,8 @@ export function screenCue(showCursor: boolean) {
     visible() {
       return active !== undefined;
     },
+    showing: () => ring?.() ?? false,
+    aligned: () => aligned!(),
     show(frame: () => CueFrame, label: string, measure: number, unit: string, current: () => boolean, glide: boolean, signal?: AbortSignal) {
       const initial = frame();
       const { element } = initial;
@@ -53,11 +57,16 @@ export function screenCue(showCursor: boolean) {
       // Only the actual element that supplied this frame can answer. A label never becomes a selector.
       const where = whereOnPage({ querySelector: () => element });
       const stage = domStage({ fitNote: true, cursorOnHighlight: showCursor });
+      let anchor: ScreenBox;
       const pointer = createPointer({
         stage,
         where(placement) {
           // Do not move the viewer to make a hidden mark look visible.
           const spot = where(placement, 'again');
+          if (spot.found) {
+            const { left, top, width, height } = spot.box;
+            anchor = { left, top, width, height };
+          }
           if (!current()) pointer.clear();
           return spot;
         },
@@ -67,6 +76,8 @@ export function screenCue(showCursor: boolean) {
       const words = quote(label) + ' · ' + measure + ' ' + unit;
       const stop = () => {
         active = undefined;
+        ring = undefined;
+        aligned = undefined;
         window.removeEventListener('scroll', stop, true);
         window.removeEventListener('resize', stop);
         signal?.removeEventListener('abort', stop);
@@ -74,6 +85,15 @@ export function screenCue(showCursor: boolean) {
         stage.remove();
       };
       active = stop;
+      ring = stage.highlighting;
+      // A repaint can move the SVG while preserving the same IDs and data.
+      // Check the actual drawn target again without scrolling or revealing it.
+      aligned = () => {
+        if (!stage.highlighting()) return false;
+        const now = where(placement, 'again');
+        return now.found && (['left', 'top', 'width', 'height'] as const)
+          .every(key => Math.abs(now.box[key] - anchor[key]) <= SAME_PLACE) && stage.highlighting();
+      };
       window.addEventListener('scroll', stop, true);
       window.addEventListener('resize', stop);
       signal?.addEventListener('abort', stop);

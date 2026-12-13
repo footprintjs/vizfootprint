@@ -106,3 +106,4 @@ export type {
   AggregatePick, MeasurePick,
   // The Sources rows, so a host drawing its own can name what it is holding.
   TableView, SourceInfoView, RefreshRecordView, RefreshOutcomeView, RefreshDeltaView } from './types.js';
+export { createViewLocators } from './viewLocators.js';

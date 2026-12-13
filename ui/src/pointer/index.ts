@@ -41,12 +41,17 @@ export type {
   Where,
 } from './types.js';
 export { createVizScreenTools } from './screenTools.js';
-export { visualAnswerInstructions, vizScreenInstructions, type VizScreenInstructionOptions } from './screenInstructions.js';
-export type { ScreenToolsOptions, VizScreenTools } from './screenTools.js';
+export { vizScreenToolsMenu } from './screenMenu.js';
+export { measuredInstructions, visualAnswerInstructions, vizScreenInstructions, type VizScreenInstructionOptions, type Investigation } from './screenInstructions.js';
+export type { ScreenToolsOptions, VizScreenTools, ShownMark } from './screenTools.js';
+export type { ScreenAxis, ScreenChart } from './screenFields.js';
+export type { ScreenReadiness } from './screenBindings.js';
+export type { ScreenFocus, ScreenSelection, ScreenSubject } from './screenFocus.js';
 export { createVizScreenContext } from './screenContext.js';
 export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';
+export type { ScreenReadRefusal } from './screenRefusal.js';
 export { createVizChartActions, type VizChartActions, type VizChartAction, type VizChartActionsOptions } from './chartActions.js';
-export type { MarkScreen, MarkFrame, ScreenMark } from '../contract/locate.js';
+export type { BarScreen, BarFrame, MarkScreen, MarkFrame, ScreenMark } from '../contract/locate.js';
 export { attachHighcharts, type HighchartsBars } from './adapters/highcharts.js';
 export { attachVisx, type VisxBars } from './adapters/visx.js';
-export { createVizDashboardAssistant, type Investigation } from './screenAssistant.js';
+export { createVizDashboardAssistant } from './screenAssistant.js';

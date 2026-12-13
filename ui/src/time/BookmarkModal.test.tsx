@@ -131,3 +131,52 @@ describe('TimeTravelBar — bookmark naming always rides the modal', () => {
     expect(open.title).toBe('Naming a bookmark is off while presenting');
   });
 });
+
+it('keeps rejected names editable, announces the refusal and closes only after a confirmed retry', async () => {
+  const onClose = vi.fn();
+  const onSave = vi.fn().mockReturnValueOnce('Name is in use').mockReturnValueOnce('')
+    .mockResolvedValueOnce({ ok: false, sentence: 'Not permitted' }).mockReturnValueOnce({ ok: false, sentence: '' })
+    .mockRejectedValueOnce(Error('internal')).mockResolvedValueOnce({ ok: true });
+  render(<BookmarkModal open commitId="b" onSave={onSave} onClose={onClose} />);
+  const input = screen.getByLabelText<HTMLInputElement>('bookmark name');
+  fireEvent.change(input, { target: { value: 'kept' } });
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Save bookmark' }));
+  for (const message of ['Name is in use', 'could not be confirmed', 'Not permitted', 'could not be confirmed', 'could not be confirmed']) {
+    press();
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect(input.value).toBe('kept');
+    expect(onClose).not.toHaveBeenCalled();
+  }
+  press();
+  await screen.findByRole('button', { name: 'Save bookmark' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('consumes one pending save and ignores its reply after cancel and reopen', async () => {
+  let resolve!: () => void;
+  const onSave = vi.fn(() => new Promise<void>(r => { resolve = r; }));
+  const onClose = vi.fn();
+  const modal = (open: boolean) => <BookmarkModal open={open} commitId="b" onSave={onSave} onClose={onClose} />;
+  const dialog = render(modal(true));
+  const input = screen.getByLabelText('bookmark name');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onSave).toHaveBeenCalledTimes(1);
+  dialog.rerender(modal(false));
+  dialog.rerender(modal(true));
+  resolve();
+  await Promise.resolve();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('hiding the bookmark control retires the open dialog as well', () => {
+  const bar = (showBookmark: boolean) => <RawBar commits={[]} cursor={null} head={null} showBookmark={showBookmark} />;
+  const page = render(bar(true));
+  fireEvent.click(screen.getByLabelText('Bookmark this step'));
+  expect(screen.getByLabelText('bookmark name')).toBeTruthy();
+  page.rerender(bar(false));
+  expect(screen.queryByLabelText('Bookmark this step')).toBeNull();
+  page.rerender(bar(true));
+  expect(screen.queryByLabelText('bookmark name')).toBeNull();
+});

@@ -1724,8 +1724,8 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     }),
     journal: () => Object.freeze([...journal]), // the entries are already frozen; the list is a fresh one each read
     saved: () => saved.list.map((c) => structuredClone(c)), // a host gets its own copies, never the store's objects
-    /* v8 ignore next -- a validated def always declares its actors; the fallback keeps the type honest */
-    restoreSaved: (list) => restoreSavedInto(saved, list, new Set(Object.keys(def.actors ?? {})), commitIds),
+    // A saved condition can target a declared layer on a different table.
+    restoreSaved: (list) => restoreSavedInto(saved, list, new Set([...views.keys(), ...layerViews.map(layer => layer.viewId)]), commitIds),
     bookmarks: () => bookmarks.list.map((t) => ({ ...t })),
     restoreBookmarks: (list) => restoreBookmarksInto(bookmarks, list, commitIds),
     createSession: (opts) => createInteractionSession(runtime, opts),

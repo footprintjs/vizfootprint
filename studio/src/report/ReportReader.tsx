@@ -8,6 +8,8 @@ interface Navigation {
   readonly actions?: ReactNode;
   readonly pageClassName?: string;
   readonly toolsClassName?: string;
+  /** The noun used when announcing the current slide. Defaults to “Step”. */
+  readonly stepLabel?: string;
 }
 
 export type ReportReaderProps = FindingReportProps & (
@@ -21,7 +23,7 @@ const Slides = lazy(async () => ({ default: (await import('vizfootprint-ui/story
 
 /** A controlled presentation of the same findings, grants and chart registrations. */
 export function ReportReader({
-  mode, index, onIndexChange, actions, pageClassName, toolsClassName, ...report
+  mode, index, onIndexChange, actions, pageClassName, toolsClassName, stepLabel, ...report
 }: ReportReaderProps): JSX.Element {
   if (mode === 'read') return <FindingReport {...report} />;
 
@@ -33,7 +35,7 @@ export function ReportReader({
   return (
     <Suspense fallback={<p role="status">Opening slides…</p>}>
       <Slides steps={steps} index={index} onIndexChange={onIndexChange} actions={actions}
-        pageClassName={pageClassName} toolsClassName={toolsClassName}
+        pageClassName={pageClassName} toolsClassName={toolsClassName} stepLabel={stepLabel}
         empty={<FindingReport {...report} />}
         renderStep={({ paragraph }) => <FindingReport {...report} paragraphs={[paragraph]} />} />
     </Suspense>

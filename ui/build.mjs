@@ -81,6 +81,17 @@ for (const file of readdirSync('dist')) {
   }
 }
 
+// The server imports this contract without React or a browser.
+await esbuild.build({
+  ...base,
+  entryPoints: ['src/screen/index.ts'],
+  format: 'esm',
+  outfile: 'dist/screen.js',
+  external: LIBRARY,
+  platform: 'neutral',
+  plugins: [lazyScheduler],
+});
+
 // Only the prose helpers needed by a linked report.
 await esbuild.build({
   ...base,
