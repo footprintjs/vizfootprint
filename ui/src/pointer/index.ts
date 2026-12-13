@@ -46,7 +46,8 @@ export { measuredInstructions, visualAnswerInstructions, vizScreenInstructions, 
 export type { ScreenToolsOptions, VizScreenTools, ShownMark } from './screenTools.js';
 export type { ScreenAxis, ScreenChart } from './screenFields.js';
 export type { ScreenReadiness } from './screenBindings.js';
-export type { ScreenFocus, ScreenSelection, ScreenSubject } from './screenFocus.js';
+export { SCREEN_FOCUS_LIMIT, type ScreenFocus, type ScreenSelection, type ScreenSubject } from './screenFocus.js';
+export { screenLeaders, type ScreenLeaders } from './screenLeaders.js';
 export { createVizScreenContext } from './screenContext.js';
 export type { VizScreenContext, ScreenContextRead, ScreenContextResult } from './screenContext.js';
 export type { ScreenReadRefusal } from './screenRefusal.js';
@@ -55,3 +56,6 @@ export type { BarScreen, BarFrame, MarkScreen, MarkFrame, ScreenMark } from '../
 export { attachHighcharts, type HighchartsBars } from './adapters/highcharts.js';
 export { attachVisx, type VisxBars } from './adapters/visx.js';
 export { createVizDashboardAssistant } from './screenAssistant.js';
+export { planScreenPoint, type ScreenPointSubject, type ScreenPointRequest } from './screenPointPlan.js';
+export type { FieldWording } from './fieldWording.js';
+export { screenFindingTool, screenFindingInstructions } from './screenMenu.js';

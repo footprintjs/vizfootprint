@@ -1,9 +1,13 @@
 # Use a measured dashboard from a server
 
-Import `vizfootprint-ui/screen` in the server process. It uses the same functions as the
-browser and loads no React components, document, chart renderers or agent runtime.
-The package still declares its normal peer dependencies. See the
-[server example](../../../skills/vizfootprint/examples/server.mjs).
+Use `import { stepWords } from 'vizfootprint-ui/screen'` or
+`const { stepWords } = require('vizfootprint-ui/screen')` on Node.
+Both formats bundle the same screen functions and load no other runtime
+modules. No browser globals or test-runner transforms are needed.
+Install the package's normal peers. TypeScript uses `vizfootprint/session`
+for the full recorded action type. The server declarations work with Node
+types without the DOM library or a `vizfootprint/agent` mapping.
+See the [server example](../../../skills/vizfootprint/examples/server.mjs).
 
 1. Choose the capabilities on the server. Use `vizScreenToolsMenu({ pages: true })`
    only when the browser permits paged reads. Use `measuredInstructions(options)` when
@@ -33,3 +37,37 @@ together. The `point_at_mark` request takes a snapshot, a mark and an optional
 in one tool call. Check both display results. A failed second point does
 not undo the first. [Browser setup and cancellation](../pointer/FOLLOW_UPS.md)
 cover the single-call contract and how to clear a stale read.
+
+## Display words
+
+Pass labels separately from recorded data. A host that knows the unique
+row key for this view can also opt into row counts.
+
+```js
+import { recordWords, stepWords } from 'vizfootprint-ui/screen';
+
+recordWords('select', 'nodes', 'avg_us', 37, { fieldLabel: 'Mean latency' });
+// Mean latency = 37
+stepWords({
+  verb: 'select', viewId: 'nodes', field: 'node_id', values: [1, 2],
+  cause: { requestedBy: 'agent', computedBy: 'agent' },
+}, { rowField: 'node_id' });
+// Selecting 2 rows
+```
+
+Only an exact key match counts distinct valid row IDs. This describes the
+requested pick. The tool result tells you what landed. The options leave
+field addresses, filter values and stored history untouched. Omit them to
+preserve the original wording.
+
+## Partial descriptions and evidence choices
+
+`applyDashboardUpdate(undefined, full, { allowPartial: true })` accepts a capped
+full packet and preserves its omission count. Never use that snapshot as a
+delta base. Request another full snapshot for the next turn. Enable
+`allowPartial` separately on the page assistant to share incomplete structure
+without measurements or actions. The default continues to refuse omissions.
+
+For hosts with one verified, measured turn, the optional
+[screen finding tool and instructions](../pointer/finding.md) are available
+from this entry. The server chooses the tool and the page checks the gesture.

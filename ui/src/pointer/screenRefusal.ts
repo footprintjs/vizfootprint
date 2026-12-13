@@ -1,13 +1,8 @@
 import { MAX_BARS } from '../contract/locate.js';
 import { fail, MAX_BYTES, text } from './screenProjection.js';
 
-export interface ScreenReadRefusal {
-  readonly ok: false;
-  readonly reason: string;
-  readonly retry?: 'read_one_chart' | 'reduce_limit_or_filter' | 'narrow_source';
-  readonly registered?: number;
-  readonly charts?: readonly { readonly chart: string; readonly title: string; readonly unit: string }[];
-}
+import type { ScreenReadRefusal } from './screenPacket.js';
+export type { ScreenReadRefusal } from './screenPacket.js';
 
 const data = (value: object, name: PropertyKey): unknown => Object.getOwnPropertyDescriptor(value, name)?.value;
 

@@ -18,6 +18,8 @@ the implementation and its guides, and the `LICENSE`. Tests and their helpers st
 It carries the core's version and names the core of its own release as a peer (`"vizfootprint": "^<version>"`), so it
 loads that core even where an app's root holds an older one ([release scripts](../scripts/release/README.md)).
 Import components from `vizfootprint-ui` and styles from `vizfootprint-ui/styles.css`.
+For server-side tools and captions, [the screen entry](src/screen/README.md) supports
+both ESM and CommonJS with no runtime imports.
 
 The source guides cover [drawing primitives](src/primitives/README.md),
 [charts](src/charts/README.md) and [dashboard panels](src/panels/README.md).

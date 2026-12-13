@@ -66,7 +66,9 @@ true. A real view or permission change still requires immediate retirement.
 ## Check what can be shown
 
 `assistant.usable()` reports each host view’s current `state` without
-creating mark IDs. States include `unmounted`, `duplicate`, `hidden`,
+creating mark IDs. For late mounts, use [binding notifications](readiness.md)
+and `usable({ detailed: true })` to distinguish `unhanded` from `unmounted`.
+States include `unmounted`, `duplicate`, `hidden`,
 `unavailable`, `empty` and `drawn`. A drawn mark can still be offscreen
 or covered. Only a successful point confirms a particular target.
 For a replaced renderer pass the fresh binding from

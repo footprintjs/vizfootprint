@@ -6,14 +6,15 @@
 import type { VizToolsPort, VizToolResult } from 'vizfootprint/agent';
 import { vizScreenToolsMenu } from './screenMenu.js';
 import { narrow, parsePage } from './screenPages.js';
-import { MAX_BARS, type BarScreen, type MarkScreen } from '../contract/locate.js';
-import { fail, project, text, type Binding, type Page } from './screenProjection.js';
+import { type BarScreen, type MarkScreen } from '../contract/locate.js';
+import { fail, project, text, type Page } from './screenProjection.js';
 export { MAX_BYTES } from './screenProjection.js';
 import { screenId } from './screenId.js';
 import { dwell, pointReceipt } from './screenPair.js';
+import { screenRegistry } from './screenRegistry.js';
 import { screenCue } from './screenCue.js';
-import { axisFields, type ScreenChart } from './screenFields.js';
-import { inspect, mountBindings, type ScreenReadiness } from './screenBindings.js';
+import type { ScreenChart } from './screenFields.js';
+import { inspect, type ScreenReadiness } from './screenBindings.js';
 
 /** A host can link other views after a confirmed point. No DOM reference or row key is passed. */
 export interface ShownMark {
@@ -45,7 +46,12 @@ export interface ScreenToolsOptions {
 
 export interface VizScreenTools extends VizToolsPort {
   /** Read mount status without issuing point IDs. A lost grant retires the picture. */
-  usable(): readonly { readonly viewId: string; readonly state: ScreenReadiness }[];
+  usable(options?: { readonly detailed?: boolean }): readonly { readonly viewId: string; readonly state: ScreenReadiness }[];
+  /** Subscribe to committed readiness changes. Re-read usable() after notification. */
+  subscribe(listener: () => void): () => void;
+  /** Stop or restart measurement sharing for one chart without changing its address. */
+  suspend(viewId: string): boolean;
+  resume(viewId: string): boolean;
   /** Replace a retired renderer at the same declared address. Pass the result to its successor. */
   rebind(viewId: string): BarScreen & MarkScreen;
   /** A new preparation retires the visible cue. Delay speculative preparation while this is true. */
@@ -109,7 +115,8 @@ export function createVizScreenTools(options: ScreenToolsOptions): VizScreenTool
 /** The turn coordinator also checks the issued picture before accepting an answer. */
 export function createScreenPort(
   { charts, revision, pages = false, pairedPoints = false, glide = false, showCursor = false, signal, onShown }: ScreenToolsOptions,
-  remember?: (chart: string, current: () => boolean) => void,
+  remember?: (chart: string, current: () => boolean, picture: Extract<Picture, { ok: true }>) => void,
+  allowEmpty = false,
 ): VizScreenTools {
   let held: Snapshot | undefined;
   let closed = false;
@@ -123,17 +130,14 @@ export function createScreenPort(
     generation++;
     cue.clear();
   }
-  const bindings = new Map<string, Binding>();
   function reset() {
     held = undefined;
     changed();
   }
-  if (!charts.length || charts.length > MAX_BARS) throw new RangeError('Expected 1 to 24 charts');
-  for (const { viewId, field, title, unit, shareField, xLabel, binned } of charts) {
-    if (bindings.has(viewId) || ![viewId, field, title, unit].every(text)) throw new TypeError('Expected distinct views with a field, title and unit');
-    const axis = axisFields({ field: shareField === true ? field : undefined, xLabel, binned });
-    bindings.set(viewId, { viewId, field, title, unit, axis, ...mountBindings(bindings, viewId, pages, reset, changed) });
-  }
+  const registry = screenRegistry(charts, pages, allowEmpty, {
+    reset, changed, status: () => port.usable({ detailed: true }),
+  });
+  const { bindings, screenFor, setSuspended, enabled } = registry;
 
   function read(page?: Page): VizToolResult {
     const prior = held;
@@ -144,21 +148,25 @@ export function createScreenPort(
     if (page?.after && (prior?.token !== page.after || prior.revision !== grant || prior.page?.chart !== page.chart))
       return fail('refresh_context');
     const token = screenId();
-    const result = project(bindings, token, page);
-    if (grant !== revision() || version !== generation) return fail('unavailable');
+    const current = () => grant === revision() && version === generation;
+    const result = project(bindings, token, page, current);
+    if (!current()) return fail('unavailable');
     if (!result.ok) return pages && result.reason === 'context_too_large' ? narrow(bindings, page) : result;
     if (page?.after && !sameMarks(prior!, result)) return fail('refresh_context');
     held = { token, revision: grant, json: result.json, identity: result.identity, page };
     // A new point token retires the previous token. It does not retire the
     // evidence the model has already seen. Each page binds the whole chart.
     const saved = held;
+    const mounted = registry.version;
     remember?.(page?.chart ?? '*', () => {
       try {
-        return matches(saved, project(bindings, token, page));
+        const version = generation;
+        const valid = () => mounted === registry.version && grant === revision() && version === generation;
+        return matches(saved, project(bindings, token, page, valid)) && valid();
       } catch {
         return false;
       }
-    });
+    }, result);
     return result.answer;
   }
 
@@ -176,11 +184,11 @@ export function createScreenPort(
     try {
       const stop = signal?.();
       if (stop?.aborted) return refuse('stopped');
-      if (revision() !== saved.revision) return stale();
-      const now = project(bindings, snapshot, saved.page);
+      const current = () => revision() === saved.revision && version === generation;
+      if (!current()) return stale();
+      const now = project(bindings, snapshot, saved.page, current);
       if (!matches(saved, now)) return stale();
       if (ids.some(id => !now.targets.has(id))) return refuse('unknown_mark');
-      const current = () => revision() === saved.revision && version === generation;
       if (!current()) return stale();
       let picture = now;
       let valid = true;
@@ -195,7 +203,7 @@ export function createScreenPort(
           valid = false;
           try {
             if (!current()) return false;
-            const next = project(bindings, snapshot, saved.page);
+            const next = project(bindings, snapshot, saved.page, current);
             if (!matches(saved, next) || !current()) return false;
             picture = next;
             frame = picture.targets.get(id)!.frame;
@@ -241,16 +249,13 @@ export function createScreenPort(
     }
   }
 
-  function bindingFor(viewId: string) {
-    const binding = bindings.get(viewId);
-    if (!binding) throw new RangeError('Unknown view');
-    return binding;
-  }
-  const screenFor = (viewId: string) => bindingFor(viewId).screen;
-  return {
+  const port: VizScreenTools = {
+    subscribe: registry.subscribe,
+    suspend: id => setSuspended(id, true),
+    resume: id => setSuspended(id, false),
     reset,
     cueShowing: () => (held?.inFlight !== undefined && !held.dwelling) || cue.showing(),
-    usable() {
+    usable(options) {
       if (closed) return [];
       const before = generation;
       const unavailable = () => {
@@ -264,7 +269,9 @@ export function createScreenPort(
         if (!text(grant)) return [];
         const status = [];
         for (const binding of bindings.values()) {
-          status.push({ viewId: binding.viewId, state: inspect(binding) });
+          const state: ScreenReadiness = binding.suspended ? 'suspended'
+            : options?.detailed && !binding.handed ? 'unhanded' : inspect(binding);
+          status.push({ viewId: binding.viewId, state });
           if (grant !== revision() || before !== generation) return unavailable();
         }
         return status;
@@ -272,18 +279,13 @@ export function createScreenPort(
         return unavailable();
       }
     },
-    rebind(viewId) {
-      const binding = bindingFor(viewId);
-      reset();
-      const next = mountBindings(bindings, viewId, pages, reset, changed);
-      bindings.set(viewId, { ...binding, ...next });
-      return next.screen;
-    },
-    tools: () => vizScreenToolsMenu({ pages, pairedPoints }),
+    rebind: registry.rebind,
+    tools: () => enabled() ? vizScreenToolsMenu({ pages, pairedPoints }) : [],
     bar: screenFor,
     marks: screenFor,
     async call(name, args = {}) {
       if (closed) return fail('closed');
+      if (!enabled()) return fail('unavailable');
       if (busy || (name === 'point_at_mark' && held?.inFlight)) return fail('busy');
       busy = true;
       try {
@@ -301,7 +303,8 @@ export function createScreenPort(
     dispose() {
       closed = true;
       reset();
-      bindings.clear();
+      registry.dispose();
     },
   };
+  return port;
 }

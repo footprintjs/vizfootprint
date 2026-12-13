@@ -153,6 +153,9 @@ even if another revision arrived while the write was in flight. Check the new
 layout before trying again. Keep the component keyed by viewer and conversation.
 
 The default control uses the dashboard's surface, ink and line tokens.
+Outside the desk's themed subtree the control has light defaults. For dark
+mode or a custom palette, wrap the dashboard and the approval area in the
+same `VizTheme` from `vizfootprint-ui`, or give both areas matching tokens.
 `extra.pending` is stable until the proposal changes. When present, pass it to
 `<DashboardChartApproval pending={extra.pending} />` in a separate host region
 or draw your own buttons over `pending.result`, `pending.approve()` and

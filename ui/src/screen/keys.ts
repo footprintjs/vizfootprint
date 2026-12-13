@@ -1,4 +1,4 @@
-import type { ChartDescription } from '../chartContext/types.js';
+import type { ChartDescription } from '../chartContext/snapshot.js';
 
 // A new optional property must be accounted for, even if it is absent from every example.
 const description = {

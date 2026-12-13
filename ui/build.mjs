@@ -6,11 +6,13 @@
  *   dist/vizfootprint-ui.css      the stylesheet
  *   dist/chart-<hash>.js         shared by the main entry and charts. Keep these next to the entries.
  *   dist/<entry>.js               each lazily loaded subpath (links, editor, story, scheduler, pointer …), ESM
+ *   dist/screen.{js,cjs}           self-contained server protocol, ES modules and CommonJS
  *   types/**.d.ts                 declarations, flat and ours only (tsc -p tsconfig.build.json)
  * Run:  npm run build
  */
 import esbuild from 'esbuild';
 import { chartEntries } from './chartEntries.mjs';
+import { buildScreen } from './buildScreen.mjs';
 import { mkdirSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lazyScheduler } from './lazyScheduler.mjs';
@@ -81,16 +83,8 @@ for (const file of readdirSync('dist')) {
   }
 }
 
-// The server imports this contract without React or a browser.
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/screen/index.ts'],
-  format: 'esm',
-  outfile: 'dist/screen.js',
-  external: LIBRARY,
-  platform: 'neutral',
-  plugins: [lazyScheduler],
-});
+// The server consumes plain data without loading a chart, React or core.
+await buildScreen(base);
 
 // Only the prose helpers needed by a linked report.
 await esbuild.build({
@@ -188,11 +182,8 @@ await esbuild.build({
   plugins: [lazyScheduler],
 });
 
-// The UMD build is the ONE that still inlines the library, and deliberately: a
-// <script> tag has no module resolver, so a self-contained file is the whole
-// point of this artifact. It takes React from window and everything else from
-// inside itself. Anything that resolves imports — a bundler, the demo, Node —
-// gets the ESM entries above and one shared library.
+// The UMD bundle includes the library for a script tag with no module loader.
+// All React ESM entries resolve core at the host and share one live instance.
 await esbuild.build({
   ...base,
   entryPoints: ['src/index.ts'],

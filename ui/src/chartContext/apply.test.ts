@@ -43,3 +43,16 @@ it('accepts a cleared cursor and a finite numeric data version from a full packe
   const first = apply(undefined, { ...full, dataVersion: 1, cursor: 'step' });
   expect(apply(first, { ...update, cursor: null })).toMatchObject({ cursor: null, dataVersion: 1 });
 });
+
+it('allows capped descriptions by request only and never continues an incomplete chain', () => {
+  const capped = { ...full, omittedCharts: 3 };
+  const opt = { allowPartial: true };
+  const initial = apply(undefined, JSON.parse(JSON.stringify(capped)), opt)!;
+  expect(initial.omittedCharts).toBe(3);
+  expect(apply(initial, update, opt)).toBeUndefined();
+  expect(apply(initial, full, opt)).toEqual(apply(undefined, full));
+  expect(apply(undefined, capped)).toBeUndefined();
+  for (const omittedCharts of [-1, 1.1, Infinity, NaN, Number.MAX_SAFE_INTEGER]) {
+    expect(apply(undefined, { ...full, omittedCharts }, opt)).toBeUndefined();
+  }
+});

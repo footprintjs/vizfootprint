@@ -207,6 +207,11 @@ print whichever answer came first. `openDesk` opens through the library's own
 door, `openSession` in `vizfootprint/def`, and adds only the screen's parts, so a
 host with no screen opens the same session and reads the same refusals
 (`open.session.test.ts` holds the two, and `openDesk` as it was before, equal).
+
+Use `openDesk(def, { session: { recordNoteGroups: true } })` to record
+group evidence from the first selection. The desk passes session options
+through to `openSession`. Authorize the reader separately.
+[Export a fixed-size desk chart](../report/static-desk.md).
 A desk opens from data: unlike `openSession`, it does not read JSON text.
 
 ## Three chart kinds, and why not nine

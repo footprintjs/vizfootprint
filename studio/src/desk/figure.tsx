@@ -48,19 +48,28 @@ export function figureRefusal(missing: readonly string[]): string | null {
     : `this figure names ${named}, which are not cells on this desk — the rest are drawn`;
 }
 
-export interface FigureGridProps extends FigurePick {
+interface FigureSize {
   /** How many across. Default 2 — a story column is half a screen wide. */
   readonly columns?: number;
   /** How tall each cell is drawn. Default 190. */
   readonly cellHeight?: number;
+  /** Fix each cell to this width and draw immediately, including on a server.
+   * Omit for responsive browser measurement. */
+  readonly cellWidth?: number;
 }
+
+export interface FigureGridProps extends FigurePick, FigureSize {}
 
 /**
  * The grid itself, over cells already picked — shared by {@link DeskFigure} and
  * the desk's own Story tab, so the pinned figure a reader scrolls and the one a
  * page carries are the same drawing.
  */
-export function FigureGrid({ cells, missing, columns = 2, cellHeight = 190 }: FigureGridProps): ReactNode {
+export function FigureGrid({ cells, missing, columns = 2, cellWidth, cellHeight = 190 }: FigureGridProps): ReactNode {
+  if (cellWidth !== undefined && ![cellWidth, cellHeight].every(n => Number.isFinite(n) && n > 0)) {
+    throw new RangeError('Fixed figure dimensions must be finite and positive.');
+  }
+  const track = cellWidth === undefined ? '1fr' : `${cellWidth}px`;
   const refusal = figureRefusal(missing);
   return (
     <>
@@ -69,13 +78,15 @@ export function FigureGrid({ cells, missing, columns = 2, cellHeight = 190 }: Fi
           {refusal}
         </p>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${String(columns)}, 1fr)`, gap: T.gap, padding: T.gap }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${String(columns)}, ${track})`, gap: T.gap, padding: T.gap }}>
         {cells.map((cell) => (
           // `display: flex` because `.vzf-chart-frame` is `flex: 1` — a block
           // parent gives it a zero height, ChartFrame measures nothing, and the
           // cell draws nothing at all
           <div key={cell.id} style={{ height: cellHeight, minWidth: 0, display: 'flex' }}>
-            <ChartFrame>{cell.render}</ChartFrame>
+            {cellWidth === undefined
+              ? <ChartFrame>{cell.render}</ChartFrame>
+              : cell.render({ width: cellWidth, height: cellHeight })}
           </div>
         ))}
       </div>
@@ -83,16 +94,12 @@ export function FigureGrid({ cells, missing, columns = 2, cellHeight = 190 }: Fi
   );
 }
 
-export interface DeskFigureProps {
+export interface DeskFigureProps extends FigureSize {
   /** The same session the cockpit is bound to. The figure never creates one. */
   readonly view: SessionView;
   readonly charts: DeskCharts;
   /** Which cells, in order. Omitted = all of them. */
   readonly show?: readonly string[];
-  /** How many across. Default 2 — a story column is half a screen wide. */
-  readonly columns?: number;
-  /** How tall each cell is drawn. Default 190. */
-  readonly cellHeight?: number;
   readonly tokens?: DeskTokens;
   readonly className?: string;
   /** The dashboard's hover, shared with the words beside the figure (a story strip). Omitted = the figure holds its own. */
@@ -105,7 +112,7 @@ export interface DeskFigureProps {
 const nowhere = (): void => undefined;
 
 export function DeskFigure(props: DeskFigureProps): ReactNode {
-  const { view, charts, show, columns, cellHeight, tokens, className } = props;
+  const { view, charts, show, columns, cellWidth, cellHeight, tokens, className } = props;
   const state = useSessionView(view);
   const [hover] = useState(() => props.hover ?? createDashboardHover());
   // A figure is pinned: it draws what the session holds and authors nothing, so
@@ -122,7 +129,10 @@ export function DeskFigure(props: DeskFigureProps): ReactNode {
 
   return (
     <div className={['vzfs', 'vzfs-figure', className].filter(Boolean).join(' ')} style={deskTokenStyle(tokens)}>
-      <FigureGrid {...picked} {...(columns !== undefined ? { columns } : {})} {...(cellHeight !== undefined ? { cellHeight } : {})} />
+      <FigureGrid {...picked}
+        {...(columns !== undefined ? { columns } : {})}
+        {...(cellWidth !== undefined ? { cellWidth } : {})}
+        {...(cellHeight !== undefined ? { cellHeight } : {})} />
     </div>
   );
 }

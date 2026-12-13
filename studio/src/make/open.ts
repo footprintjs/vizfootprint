@@ -9,7 +9,7 @@
  * driving the engine headlessly (a test, a script, an agent) opens the same
  * session through the same door, and its refusals are this desk's refusals.
  */
-import { openSession, buildRefusals, parseDashboardDef, type Dashboard, type DashboardDef } from 'vizfootprint/def';
+import { openSession, buildRefusals, parseDashboardDef, type Dashboard, type DashboardDef, type OpenSessionOptions } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionView } from 'vizfootprint-ui';
 import { planFromDef, type MadePlan } from './cells.js';
@@ -35,12 +35,12 @@ export type OpenedDesk = { readonly ok: true; readonly desk: MadeDesk } | { read
 export { buildRefusals };
 
 /** Parse it, build it, open a session on it — the library's door — then give the screen its store and its plan. */
-export function openDesk(def: unknown): OpenedDesk {
+export function openDesk(def: unknown, options: Pick<OpenSessionOptions, 'session'> = {}): OpenedDesk {
   // A desk opens from DATA. The library's door also reads JSON text; a desk
   // never did, so text keeps the refusal the parse has always given it.
   // (a string is never a plain object, so the parse always refuses it)
   if (typeof def === 'string') return { ok: false, refusals: (parseDashboardDef(def) as { readonly problems: readonly string[] }).problems };
-  const opened = openSession(def);
+  const opened = openSession(def, { session: options.session });
   if (!opened.ok) return opened;
   const { dashboard: dash, session, def: built } = opened;
   return { ok: true, desk: { dash, session, view: createSessionView(sessionSource(session), { as: 'user' }), plan: planFromDef(built), def: built } };

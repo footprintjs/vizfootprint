@@ -50,7 +50,7 @@ describe('optional system text for the two screen tools', () => {
       story: 'host’s story builder',
       focus: 'focus.selection',
       pairedPoints: 'secondMark',
-    } satisfies Record<Exclude<keyof VizScreenInstructionOptions, 'onePointPerMessage' | 'pointBeforeAnswer' | 'investigation'>, string>;
+    } satisfies Record<Exclude<keyof VizScreenInstructionOptions, 'onePointPerMessage' | 'pointBeforeAnswer' | 'investigation' | 'guidance'>, string>;
     const plain = vizScreenInstructions();
     for (const [key, phrase] of Object.entries(options)) {
       const one = vizScreenInstructions({ [key]: true });

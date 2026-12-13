@@ -3,10 +3,11 @@
  * in the UI alone says nothing about that. Every read still consults the port.
  */
 import type { VizToolResult } from 'vizfootprint/agent';
-import type { ScreenBar } from '../contract/locate.js';
+import type { Chart, Delta, Full, Mark, ScreenContextResult } from './screenPacket.js';
+export type { ScreenContextResult } from './screenPacket.js';
 import { MAX_BYTES, type VizScreenTools } from './screenTools.js';
-import { axisFields, type ScreenAxis } from './screenFields.js';
-import { refusal, type ScreenReadRefusal } from './screenRefusal.js';
+import { axisFields } from './screenFields.js';
+import { refusal } from './screenRefusal.js';
 
 // Near-equal JSON sizes can reverse under tokenization. This is a byte heuristic.
 const MIN_SAVING_BYTES = 64;
@@ -17,22 +18,6 @@ export interface ScreenContextRead {
   /** Supply only when the entire chain ending at this snapshot survives in the next prompt. */
   readonly retained?: string;
 }
-
-type Chart = ScreenAxis & { readonly chart: string; readonly title: string; readonly unit: string; readonly omitted: number };
-type Row = ScreenBar & { readonly chart: string };
-type Mark = Row & { readonly mark: string };
-type Full = { readonly ok: true; readonly kind: 'full'; readonly snapshot: string; readonly charts: readonly Chart[]; readonly marks: readonly Mark[] };
-type Delta = {
-  readonly ok: true;
-  readonly kind: 'delta';
-  readonly base: string;
-  readonly snapshot: string;
-  /** The new length and ALL current pointing IDs, in order. Chart metadata stays unchanged. */
-  readonly markIds: readonly string[];
-  /** Replace all fields at each listed zero-based position. Unlisted positions retain their fields. */
-  readonly changes: readonly (Row & { readonly index: number })[];
-};
-export type ScreenContextResult = Full | Delta | ScreenReadRefusal;
 
 export interface VizScreenContext {
   read(options: ScreenContextRead): Promise<ScreenContextResult>;

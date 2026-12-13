@@ -1,5 +1,6 @@
 import { quote } from 'vizfootprint/def';
-import type { RecordedAct } from './placementOf.js';
+import type { RecordedAct } from './recordedAct.js';
+import { fieldName, rowWords, type FieldWording } from './fieldWording.js';
 import { recordWords } from './recordWords.js';
 import { columnLookWords, lookWords, viewLookWords } from './words.js';
 
@@ -10,18 +11,37 @@ export interface StepCaption {
   readonly step?: StepCount;
 }
 
-export function stepWords(act: RecordedAct): string {
-  if ('looksAt' in act) return act.looksAt.field === undefined ? viewLookWords(act.looksAt.viewId) : columnLookWords(act.looksAt.field);
-  if ('look' in act) return lookWords(act.look.field, act.look.value);
+export interface CaptionOptions {
+  /** Default: the pointer's stage. Pass false to hide progress, or render each update (null clears it). */
+  readonly captions?: false | ((data: StepCaption | null) => void);
+  /** Supply a display label and verified row key for the current act. */
+  readonly captionWording?: (act: RecordedAct) => FieldWording | undefined;
+  /** Host-owned position in the larger task, sampled once per shown act. */
+  readonly stepCount?: (act: RecordedAct) => StepCount | undefined;
+}
+
+export function stepWords(act: RecordedAct, wording?: FieldWording): string {
+  if ('looksAt' in act) return act.looksAt.field === undefined ? viewLookWords(act.looksAt.viewId) : columnLookWords(fieldName(act.looksAt.field, wording));
+  if ('look' in act) return lookWords(fieldName(act.look.field, wording), act.look.value);
   if ('step' in act) return 'Stepping ' + act.step;
   if ('seek' in act) return 'Going to step ' + quote(act.seek);
-  if (act.verb === 'navigate' && act.sort) return act.sort.length ? 'Sorting by ' + act.sort.map(k => quote(k.field) + ' ' + k.dir).join(', ') : 'Clearing the sort';
-  if (act.verb === 'filter') return recordWords('filter', act.viewId, act.field, act.range) ?? 'Changing the filter on ' + quote(act.field);
-  if (act.verb === 'select' && 'field' in act && 'value' in act) return recordWords('select', act.viewId, act.field, act.value) ?? 'Changing the selection on ' + quote(act.field);
-  if (act.verb === 'reencode' && 'field' in act) return 'Changing ' + quote(act.channel) + ' to ' + quote(act.field);
+  if (act.verb === 'navigate' && act.sort) {
+    if (!act.sort.length) return 'Clearing the sort';
+    const label = act.sort.length === 1 ? wording : undefined;
+    return 'Sorting by ' + act.sort.map(k => quote(fieldName(k.field, label)) + ' ' + k.dir).join(', ');
+  }
+  if (act.verb === 'filter') return recordWords('filter', act.viewId, act.field, act.range, wording) ?? 'Changing the filter on ' + quote(fieldName(act.field, wording));
+  if (act.verb === 'select' && 'field' in act && 'value' in act) {
+    const rows = rowWords(act.field, [act.value], wording);
+    if (rows) return 'Selecting ' + rows;
+    return recordWords('select', act.viewId, act.field, act.value, wording) ?? 'Changing the selection on ' + quote(fieldName(act.field, wording));
+  }
+  if (act.verb === 'reencode' && 'field' in act) return 'Changing ' + quote(act.channel) + ' to ' + quote(fieldName(act.field, wording));
   if (act.verb === 'select' && 'field' in act && 'values' in act) {
-    if (act.values === null) return 'Clearing the selection on ' + quote(act.field);
-    return (act.exclude ? 'Leaving out ' : 'Selecting ') + act.values.length + ' values of ' + quote(act.field);
+    if (act.values === null) return 'Clearing the selection on ' + quote(fieldName(act.field, wording));
+    const subject = rowWords(act.field, act.values, wording) ??
+      act.values.length + ' values of ' + quote(fieldName(act.field, wording));
+    return (act.exclude ? 'Leaving out ' : 'Selecting ') + subject;
   }
   const words = {
     select: 'Changing the selection', annotate: 'Adding a note', link: 'Changing a link',
@@ -50,7 +70,11 @@ function stepOf(count: ((act: RecordedAct) => StepCount | undefined) | undefined
  * The step caption of one port. Every host call here (the renderer and the count) is best effort, as `hover` is: a
  * host's caption code can never change what an act did, or what the port answers about it.
  */
-export function createCaptions(draw: ((data: StepCaption | null) => void) | undefined, count?: (act: RecordedAct) => StepCount | undefined) {
+export function createCaptions(
+  draw: ((data: StepCaption | null) => void) | undefined,
+  count?: (act: RecordedAct) => StepCount | undefined,
+  wording?: (act: RecordedAct) => FieldWording | undefined,
+) {
   let current: StepCaption | null = null;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   function paint(data: StepCaption | null): void {
@@ -82,7 +106,10 @@ export function createCaptions(draw: ((data: StepCaption | null) => void) | unde
       if (!draw) return;
       clearTimeout(expiry);
       const step = stepOf(count, act);
-      current = { phase:'showing', words:stepWords(act), ...(step && { step }) };
+      let words: string;
+      try { words = stepWords(act, wording?.(act)); }
+      catch { words = stepWords(act); }
+      current = { phase:'showing', words, ...(step && { step }) };
       visible.set(draw, current);
       paint(current);
     },

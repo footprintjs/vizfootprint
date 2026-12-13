@@ -197,3 +197,16 @@ it('a step is announced once: the caption\'s status speaks, the pointer adds no 
     stage.remove();
   }
 });
+
+it('applies the step label to the caption only, leaving the submitted pick unchanged', async () => {
+  const pointer = createPointer({ stage: domStage(), frames: null, where: () => found });
+  const captions = vi.fn();
+  const port = onScreen(inner(), { pointer, views, captions,
+    captionWording: act => 'field' in act && act.field === 'score' ? { fieldLabel: 'Final score' } : undefined,
+  });
+  const args = Object.freeze({ ...pick });
+  expect((await port.call('viz.dispatch', args)).ok).toBe(true);
+  expect(captions.mock.calls[0]![0].words).toBe('Final score = 2');
+  expect(args.field).toBe('score');
+  pointer.dispose();
+});

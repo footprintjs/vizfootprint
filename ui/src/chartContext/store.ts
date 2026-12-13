@@ -1,3 +1,5 @@
+import type { DashboardUpdate } from './snapshot.js';
+export type { DashboardUpdate } from './snapshot.js';
 import type { DashboardContextOptions, DashboardSnapshot, ChartDescription } from './types.js';
 
 export const MAX_CONTEXT_CHARTS = 32;
@@ -8,15 +10,6 @@ export function isContextViewId(value: unknown): value is string {
 
 type Position = Pick<DashboardSnapshot, 'cursor' | 'dataVersion'>;
 type Listener = () => void;
-
-/** Replace changed charts by index in the exact retained snapshot, preserving chart order. */
-export type DashboardUpdate = (DashboardSnapshot & { readonly kind: 'full' }) | {
-  readonly kind: 'delta';
-  readonly base: number;
-  readonly revision: number;
-  readonly cursor: DashboardSnapshot['cursor'];
-  readonly changed: readonly { readonly index: number; readonly chart: ChartDescription }[];
-};
 
 export interface DashboardContext {
   /** A stable, frozen snapshot suitable for useSyncExternalStore. */

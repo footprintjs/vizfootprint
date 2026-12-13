@@ -328,6 +328,25 @@ Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server ent
 | FH-1 FH-2 FH-3 | Time travel | Released | Numeric callback returns remain compatible. Explicit refusals keep the name. Visible steps, keyboard and scatter rebinding passed on Node 22 and 24. |
 <!-- /integration-checks -->
 
+<!-- host-follow-ups -->
+## Dashboard integration follow-ups
+
+These are checks on the source branch. A local check does not establish provider accuracy or a publication date. Agent configuration and resume events belong to the agent package.
+
+| ID | Change | Status |
+| --- | --- | --- |
+| H1 | [Evidence-linked pointing](ui/src/pointer/README.md) | Local checks passed |
+| H2 | Selected mark IDs and complete ties | Local checks passed |
+| H3 | Full refresh and retained subjects | Local checks passed |
+| H4 | External selection metadata | Local checks passed |
+| H5 | Description-only assistants | Local checks passed |
+| H6 | Chart binding notifications and suspension | Local checks passed |
+| H7 | Incomplete full snapshots | Local checks passed |
+| H8 | [Server screen imports](ui/src/screen/README.md) | Local checks passed |
+| H9 | [Static figures, session options and note filters](studio/src/report/README.md) | Local checks passed |
+| H10 | Labels for fields and row picks | Local checks passed |
+<!-- /host-follow-ups -->
+
 ## Dashboard foundations
 
 With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).

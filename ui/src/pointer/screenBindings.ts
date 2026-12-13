@@ -1,29 +1,33 @@
+import type { ScreenReadiness } from './screenPacket.js';
+export type { ScreenReadiness } from './screenPacket.js';
 import { MAX_SCREEN_ROWS } from '../contract/locate.js';
 import { available, invalidRows, type Binding } from './screenProjection.js';
 
 /** Mounts belong to a specific binding. A retired cleanup cannot clear a newer picture. */
 export function mountBindings(
-  bindings: Map<string, Binding>, viewId: string, pages: boolean, reset: () => void, changed: () => void,
+  bindings: Map<string, Binding>, viewId: string, pages: boolean, retire: () => void, changed: () => void, notify: () => void,
 ) {
   const readers: Binding['readers'] = new Set();
   const current = () => bindings.get(viewId)?.readers === readers;
+  // A suspended mount can come back later. Until then its rendering must
+  // neither read a value nor retire an unrelated chart's current picture.
+  const active = () => current() && !bindings.get(viewId)!.suspended;
+  function remounted() {
+    if (active()) retire();
+  }
   const screen: Binding['screen'] = {
     pages,
-    changed() { if (current()) changed(); },
+    changed() { if (active()) { changed(); notify(); } },
     attach(read) {
       if (!current()) throw new Error('Retired chart binding');
-      reset();
       const reader = () => read();
       readers.add(reader);
-      return () => {
-        if (readers.delete(reader) && current()) reset();
-      };
+      remounted();
+      return () => { if (readers.delete(reader)) remounted(); };
     },
   };
   return { readers, screen };
 }
-
-export type ScreenReadiness = 'unmounted' | 'duplicate' | 'unavailable' | 'hidden' | 'empty' | 'drawn';
 
 /** Local mount health. A point still needs a fresh read and a hit test at the actual target. */
 export function inspect({ readers, viewId, field }: Binding): ScreenReadiness {

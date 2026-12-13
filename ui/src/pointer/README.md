@@ -201,6 +201,10 @@ descriptions for external renderers or inspect arbitrary SVG or canvas.
 
 ### Prepare an assistant turn
 
+For compact guidance, deterministic point plans and a single optional
+evidence decision, see [show evidence before answering](finding.md).
+The [provider comparison](finding-pilot.md) records the tradeoffs.
+
 Use `createVizDashboardAssistant` to combine the [dashboard description](../chartContext/README.md)
 with the two screen tools. Create one instance per viewer and conversation.
 Mount the authorized charts inside `DashboardContextProvider` with this
@@ -258,6 +262,11 @@ metadata separately. `includeValues: false`
 limits the description, while `chart_context` still shares approved
 measurements. Use a fresh tool read for values.
 
+See [focus and tied leaders](focus.md) for current chart and mark links, table selections and retaining only an acknowledged subject after compaction.
+
+See [changing dashboards](readiness.md) for an assistant with no mark tools,
+late mounts, suspended charts and changes to description grants.
+
 ### Layered charts
 
 Give the frame and each visible layer distinct view IDs. Put the frame's
@@ -279,7 +288,7 @@ pointing access to an individual panel.
   stay local. Return a nonempty revision string synchronously. Change it on
   data, history or permission changes, even at the same cursor. Return
   `null` while access is unavailable or the view is updating.
-- **Size.** Register 1–24 views. Each `chart_context` reply can hold up to
+- **Size.** Register 1–24 measured views, or use a description-only assistant with `charts: []`. Each `chart_context` reply can hold up to
   24 marks and 4,096 UTF-8 bytes. The port refuses ambiguous or oversized
   reads. Mark readers allow up to 512 entries per chart. The category locator
   limits bar inputs, bands, slot cells and selection values to 24 by default
@@ -991,5 +1000,10 @@ A plain select or filter (numbers, or plain text) is said in the record's own wo
 Use `stepCount: () => ({ current: 2, total: 4 })` when the host knows the position in the task. Without a valid count, only the act's words appear. A land or stop clears the caption. A refusal replaces it with the tool's sentence for 1,400 ms. A new step takes its place immediately.
 
 Pass `captions: false` to turn step captions off, or pass a function to place them in your own UI. It receives `{ phase, words, step? }` and receives `null` when the caption clears. A custom renderer owns its live region and placement. A custom pointer stage can implement `caption` and `captionTarget` to use the default delivery path.
+
+To use display labels, pass `captionWording(act)` alongside `stepCount`. Return
+`{ fieldLabel }` for a single field or `{ rowField }` for a verified row key.
+A missing lookup or one that throws leaves the original caption in place.
+[The server helper](../screen/README.md#display-words) uses the same options.
 
 Caption code is best effort, as `hover` is. A renderer, a stage's `caption` or a `stepCount` that throws changes nothing about the act: a landed act is answered as landed, once, and a count that throws shows no step number.

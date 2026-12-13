@@ -328,3 +328,42 @@ it.each([false, true])('requires the real port to enroll the optional third poin
     : { ok: false, reason: 'bad_arguments' });
   expect(ring()).toBeNull();
 });
+
+it('binds an opt-in evidence choice to the measured turn and never claims an intentional skip failed', async () => {
+  const {turn, pair, onShown, onEmit, assistant} = await mount();
+  const choose = (subject: string) => turn.finding(pair.snapshot, {subject});
+  expect(await choose('selection')).toMatchObject({ok:false,reason:'missing_or_ambiguous'});
+  for (const subject of ['text_only','clarify']) {
+    expect(await choose(subject)).toEqual({ok:true,action:'none',display:'not_attempted',reason:subject});
+  }
+  expect(await turn.finding('older', {subject:'leaders',chart:'c1'})).toMatchObject({reason:'refresh_context'});
+  expect(await turn.showFinding({snapshot:pair.snapshot,subject:{chart:'c1',label:'other'}})).toMatchObject({ok:false});
+  expect(onShown).not.toHaveBeenCalled();
+  const actual = await turn.finding(pair.snapshot,{subject:'leaders',chart:'c1'});
+  expect(actual).toMatchObject({ok:true,display:'shown',facts:{unit:'people',values:[{label:'B',measure:8}]}});
+  expect(onShown).toHaveBeenCalledTimes(1);
+  expect(onEmit).not.toHaveBeenCalled();
+  assistant.reset();
+  expect(await choose('text_only')).toMatchObject({reason:'refresh_context'});
+  expect(await turn.showFinding({snapshot:pair.snapshot,subject:{chart:'c1',label:'B'}})).toMatchObject({reason:'refresh_context'});
+});
+it('does not convert a refused comparison into a single point or a measured answer', async () => {
+  const {turn, pair, onShown} = await mount({pairedPoints:false});
+  const reply = await turn.finding(pair.snapshot,{subject:'mark',mark:pair.mark,peerLabel:'B'});
+  expect(reply).toEqual({ok:false, reason:'pair_unavailable'});
+  expect(onShown).not.toHaveBeenCalled();
+});
+
+it('withholds facts if the scope closes after the display has settled', async () => {
+  const {assistant,scope} = await mount();
+  const turn = assistant.prepare();
+  const read = await turn.call('chart_context');
+  const display = turn.showFinding;
+  vi.spyOn(turn, 'showFinding').mockImplementation(async request => {
+    const receipt = await display(request);
+    expect(receipt.display).toBe('shown');
+    scope.value = null;
+    return receipt;
+  });
+  expect(await turn.finding(String(read.snapshot), {subject:'leaders',chart:'c1'})).toEqual({ok:false,reason:'refresh_context'});
+});

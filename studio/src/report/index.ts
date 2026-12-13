@@ -6,7 +6,7 @@ export { ReportReader, type ReportReaderProps } from './ReportReader.js';
 export type {
   ChartCitation, InlineChart, InlineFindingProps, InlineStoryOptions, ParagraphLayout,
 } from './inlineEvidence.js';
-export { reportFromNotes } from './reportFromNotes.js';
+export { reportFromNotes, type ReportNoteOptions } from './reportFromNotes.js';
 export { renderStaticReport } from './staticReport.js';
 export { ReportTemplatePicker } from './ReportTemplatePicker.js';
 export type { ReportTemplate, ReportTemplatePickerProps } from './ReportTemplatePicker.js';
