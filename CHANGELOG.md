@@ -2,10 +2,12 @@
 
 ## Unreleased
 
+- **Breaking:** Screen readiness now includes `suspended` and, when detailed status is requested, `unhanded`. Handle both in exhaustive switches. Hosts implementing `VizScreenTools` must implement `subscribe`, `suspend` and `resume`, or use `createVizScreenTools`.
+- Support a shared Foottrace 3 reader alongside existing Foottrace 2 installations. Use one compatible reader across the host and library.
+
 - Add [evidence choices and compact guidance](ui/src/pointer/finding.md), current focus links, tied leaders and acknowledged subjects across full refreshes. Support authorized table selections and field labels for row picks.
 - Add [description-only stages and binding notifications](ui/src/pointer/readiness.md), suspend and resume, and opt-in incomplete full descriptions. Provide dependency-free ESM and CommonJS [server screen imports](ui/src/screen/README.md).
 - Allow [fixed-size report figures](studio/src/report/static-desk.md), session options on desk open and explicit note inclusion.
-
 - Keep [both comparison highlights](ui/src/pointer/FOLLOW_UPS.md) visible for about 700 ms each. Verify the final ring through its last tick and clear it before returning control to the page.
 - Add [size-aware measurements](src/data/calculation/README.md) and comparisons to `vizfootprint/data`. An automatic measurement can move up to a larger engine when the preferred adapter is missing. It refuses when no eligible adapter exists. Dashboard defaults are unchanged.
 

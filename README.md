@@ -4,9 +4,11 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Status: Beta.** The API can still change. Install the matching archives from [GitHub Releases](https://github.com/footprintjs/vizfootprint/releases) with npm or [build a tagged checkout](#status-and-install).
 
+**Choosing an agent framework?** Viz provides chart context and callable tools. Your host chooses the model, grants access, keeps conversation history and dispatches tool calls. AgentFootprint is used by the examples and integration tests. The chart packages do not install it. See the [tool contract](skills/vizfootprint/references/tools.md) and [server example](skills/vizfootprint/examples/server.mjs).
+
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 10 released · 0 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 10 released · 2 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
