@@ -28,7 +28,8 @@ for (const dir of ['', ...workspaces]) {
   checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
-const exampleSource = 'https://github.com/footprintjs/vizfootprint/blob/v' + version + '/examples/';
+const releaseTag = `v${version}`;
+const exampleSource = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/examples/`;
 document('examples/README.md', [
   '# Runnable examples', '',
   'Find a [public import, source file or feature guide](../src/library.md) across all four packages.', '',

@@ -45,6 +45,7 @@ it('points installed readers to the source examples at their release tag', () =>
   for (const name of ['host-walkthrough', 'composition', 'frame-foundations', 'renderer-bridge']) {
     const path = 'examples/' + name + '/README.md';
     expect(existsSync(here(path)), path).toBe(true);
-    expect(examples).toContain('](https://github.com/footprintjs/vizfootprint/blob/v' + version + '/' + path + ')');
+    const url = new URL(`v${version}/${path}`, 'https://github.com/footprintjs/vizfootprint/blob/');
+    expect(examples).toContain(`](${url.href})`);
   }
 });
