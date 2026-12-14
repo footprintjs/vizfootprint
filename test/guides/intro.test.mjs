@@ -38,3 +38,13 @@ it('starts with the runnable example and pins its runtime dependencies to the te
   expect(quick).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
   expect(readme.indexOf('shasum -a 256')).toBeLessThan(readme.indexOf('Upgrading from 8.x'));
 });
+
+it('points installed readers to the source examples at their release tag', () => {
+  const { version } = JSON.parse(read('./package.json'));
+  const examples = read('./examples/README.md');
+  for (const name of ['host-walkthrough', 'composition', 'frame-foundations', 'renderer-bridge']) {
+    const path = 'examples/' + name + '/README.md';
+    expect(existsSync(here(path)), path).toBe(true);
+    expect(examples).toContain('](https://github.com/footprintjs/vizfootprint/blob/v' + version + '/' + path + ')');
+  }
+});

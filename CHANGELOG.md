@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 9.3.0 — 2026-12-14
 
 - Compose a measured bar, stem and dot or custom SVG glyph from one record binding in `vizfootprint-ui/compose`. A guide adds no observation. Connect bars, regions and custom marks by typed record key for temporary emphasis.
 - Declare required layer addresses with `expectedCharts` on `DashboardContextProvider` or `useExpectedCharts`. An absent, failed or conflicting required layer prevents the assistant from using an incomplete picture.
