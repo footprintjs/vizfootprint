@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 8.1.0 — 2026-12-13
 
 - With `pointBeforeAnswer: true`, a single highlight stays visible for about 700 ms and clears before the reply can resize the plot. A lost target or interrupted hold returns a refusal. Ordinary single points retain their existing timing.
 - Read and point at individual SVG markers in [line and scatter charts](examples/renderer-bridge/README.md). The existing bar bindings stay unchanged.
