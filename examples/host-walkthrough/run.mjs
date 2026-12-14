@@ -59,9 +59,11 @@ try {
   }), ['select North (8)', 'false', 'applied · 1 step']);
   await check('North had the longest wait at 8 min. · 1 step');
   assert.equal(await ring.count(), 0);
+  await check('full · Wait by desk · Tickets by desk');
   await click('select North (8)');
   await click('Follow up');
   await check('Yes. North had the longest wait at 8 min. · 2 steps');
+  await check('delta · Wait by desk');
   // The accessible button state alone cannot detect a missing stylesheet scope.
   const selected = page.locator('.vzf-barrect.vzf-selected');
   assert.equal(await selected.count(), 1);

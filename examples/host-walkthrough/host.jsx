@@ -13,6 +13,11 @@ const rows = [{ id: 'n', desk: 'North', wait: 8 }, { id: 's', desk: 'South', wai
 const identity = { stream: 'desks', generation: '1', dataRevision: 'sample-1' };
 const recipe = { id: 'waits', title: 'Wait by desk', goal: 'compare', aggregate: 'mean',
   category: { field: 'desk' }, measure: { field: 'wait', unit: 'min' } };
+// An unchanged chart makes a one-chart description delta useful on the next turn.
+// It has no selection handler and the host grants no mark reader for it.
+const volume = { ...recipe, id: 'tickets', title: 'Tickets by desk',
+  measure: { field: 'tickets', unit: 'tickets' } };
+const counts = buildChart(volume, [{ desk: 'North', tickets: 12 }, { desk: 'South', tickets: 22 }]);
 const { id: viewId, title, category: { field }, measure: { unit } } = recipe;
 const create = () => buildDashboard({
   data: { desks: { rows, key: 'id' } }, defaultTable: 'desks',
@@ -38,10 +43,16 @@ const charts = dashboardChartTools({
 
 const dashboard = createDashboardContext();
 const assistant = createVizDashboardAssistant(dashboard, {
-  charts: [{ viewId, field, title, unit }],
+  charts: [{ viewId, field, title, unit }], describeOnly: [volume.id],
   revision, pointBeforeAnswer: true,
   scope: () => String(access), // The viewer and dataset are fixed in this example.
 });
+// Show just the chart names from each delivered description in the walkthrough.
+function contextLabel(packet) {
+  const changed = packet.kind === 'full' ? packet.charts : packet.changed.map(change => change.chart);
+  return [packet.kind, ...changed.map(chart => chart.title)].join(' · ');
+}
+
 const dialogue = [];
 let pending, noteId;
 
@@ -141,6 +152,9 @@ function render(message) {
       <h2>{title} ({unit})</h2>
       <DashboardChart {...panel} layout="plot" width={420} height={220} markScreen={assistant.marks(viewId)}
         selected={selected ?? null} onEmit={async event => { await view.emit(viewId, event); render('Selected'); }} />
+      <h2>{volume.title}</h2>
+      <DashboardChart recipe={volume} data={counts} layout="plot" width={420} height={160} />
+      {!!dialogue.length && <p>{contextLabel(dialogue.at(-1).packet)}</p>}
       {!dialogue.length && <button onClick={() => ask('Which desk had the longest wait?')}>Ask</button>}
       {selected && dialogue.length === 1 && <button onClick={() => ask('Did I choose that desk?')}>Follow up</button>}
       {dialogue.length === 2 && selected === dialogue[0].desk && !noteId && <button onClick={save}>Save finding</button>}
