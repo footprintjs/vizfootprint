@@ -49,6 +49,16 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 - TypeScript checks the public consumer and UI quick start in strict NodeNext mode. The Studio Story adapter
   uses bundler resolution. Optional Mosaic declarations are outside this gate.
 
+## FootPrintJS 15 and the chart core
+
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/engine-15.mjs --online`
+to check the same core archive in a separate host. Omit `--online` to use the
+local npm cache. Both checksum lists and the registry pins are checked before
+the program runs. The installed reader probe checks an exact writer and a
+missing link through the session and tool. This host excludes Studio, the
+legacy StoryDeck alias and AgentFootprint. The full example check above
+continues to exercise the original FootPrintJS 14 combination.
+
 ## Separate diagnostics
 
 - Without `--full` the host omits AgentFootprint, ContextFootprint, MCP and Mosaic. It rejects an installed

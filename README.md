@@ -492,10 +492,16 @@ It exposes scalar point selections and live path names. The host authorizes
 the full projection and rechecks authority at send. See the
 [browser registration contract](src/browser/README.md).
 
-Use Node.js 22 or newer. The host supplies the required `footprintjs ^14.0.0`
-peer. Viz executes the host's analysis charts, so one physical engine must own
-both ends of that boundary. Viz uses `foottrace ^2.1.0 || ^3.1.0` to read
-recorded values. The development lock selects FootPrintJS 14.11.0 and Foottrace
+Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
+Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0` and reads records with
+`foottrace ^2.1.0 || ^3.1.0`. With FootPrintJS 15, choose Foottrace 3.1 or
+later in major 3. The installed core check uses 15.0.0 with 3.3.1. Keep one
+copy of each package across the chart and host so both can read the same values.
+
+Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
+Keep FootPrintJS 14 when using the checkout’s StoryDeck 0.14.1 alias. The
+`report` entry does not load StoryDeck. The development lock selects
+FootPrintJS 14.11.0 and Foottrace
 3.3.1. A root `npm ci` builds core, UI and the Vega-Lite bridge without AgentFootprint.
 Run `npm run build -w vizfootprint-studio` to build Studio.
 
