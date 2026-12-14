@@ -357,7 +357,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
-| VZ1 | Testing | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](demo-agent/README.md). |
+| VZ1 | Testing | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](#demo-setup). |
 | PTR2 | Released | [Single-point visibility](ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
 | C8 | Released | [External chart markers](examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
 | C9 | Released | [Smaller host setup](examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
@@ -499,9 +499,24 @@ recorded values. The development lock selects FootPrintJS 14.11.0 and Foottrace
 3.3.1. A root `npm ci` builds core, UI and the Vega-Lite bridge without AgentFootprint.
 Run `npm run build -w vizfootprint-studio` to build Studio.
 
-For the mixed dashboard demo and agent integration tests, run `npm run install:demo-agent`
-after `npm ci`. The separate demo lock selects AgentFootprint 21.3.0 and shares the root
-engine and reader. Run `npm run typecheck:demo-agent` and `npm test` for the full suite.
+### Demo setup
+
+To run the dashboard demo and agent tests from a source checkout, install the
+private host after building the chart packages. Its separate lock selects
+AgentFootprint 21.3.0 and shares the root engine and reader.
+
+```sh
+npm ci --strict-peer-deps
+npm run install:demo-agent
+npm run typecheck:demo-agent
+npm test
+npm run demo:agent
+```
+
+A chart application can use another framework. Keep one authorized dashboard
+session and give the framework the tool definitions from `vizAsTools(session)`.
+Dispatch each call through that same port and return its result to the caller.
+
 The [routing example](#routing-with-a-consumer-owned-rule) uses a host-owned scorer. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
 
 ### Engine and recording compatibility
