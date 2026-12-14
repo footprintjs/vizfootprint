@@ -1,6 +1,6 @@
 /**
  * A3 — the SANCTIONED-PATH test (adjudication C4). A real agentfootprint run
- * (mock provider, devDep) drives the agent tier. The exact address is native
+ * (mock provider, private demo install) drives the agent tier. The exact address is native
  * `(runId, payload.toolCallId)`, never a model-argument echo. EventMeta still
  * carries the run-option correlationId as a turn label, but it cannot select
  * a particular call. The in-repo native-host regression additionally proves
@@ -8,8 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { Agent, defineTool } from 'agentfootprint';
-import { mock } from 'agentfootprint/providers';
+import { Agent, defineTool, mock } from '../../demo-agent/routing-host.js';
 import { resolveAgentTier, why } from '../../src/why/index.js';
 import type { AgentEventFrame, WhySources } from '../../src/why/index.js';
 import { CauseSelectionSession } from '../../src/log/index.js';

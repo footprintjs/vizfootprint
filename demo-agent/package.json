@@ -1,0 +1,15 @@
+{
+  "name": "vizfootprint-agent-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "agentfootprint": "21.3.0",
+    "agentthinkingui": "0.23.0",
+    "contextfootprint": "file:../node_modules/contextfootprint",
+    "footprintjs": "file:../node_modules/footprintjs",
+    "foottrace": "file:../node_modules/foottrace",
+    "react": "file:../node_modules/react",
+    "react-dom": "file:../node_modules/react-dom"
+  }
+}

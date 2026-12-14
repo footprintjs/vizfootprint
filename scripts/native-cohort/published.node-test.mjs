@@ -11,9 +11,18 @@ test('current authored contract admits only the stable engine peer and reader li
   assert.equal(root.dependencies.footprintjs, undefined);
   assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0');
   assert.equal(root.devDependencies.footprintjs, '14.11.0');
-  assert.equal(root.devDependencies.agentfootprint, '21.3.0');
+  assert.equal(root.devDependencies.agentfootprint, undefined);
+  assert.equal(root.devDependencies.agentthinkingui, undefined);
+  const demo = JSON.parse(readFileSync(new URL('../../demo-agent/package.json', import.meta.url)));
+  const demoLock = JSON.parse(readFileSync(new URL('../../demo-agent/package-lock.json', import.meta.url)));
+  assert.equal(demo.private, true);
+  assert.equal(demo.dependencies.agentfootprint, '21.3.0');
+  const agentPaths = Object.keys(demoLock.packages).filter(path => path.endsWith('node_modules/agentfootprint'));
+  assert.deepEqual(agentPaths, ['node_modules/agentfootprint']);
+  assert.equal(demoLock.packages[agentPaths[0]].version, '21.3.0');
   const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url)));
-  for (const [name, version] of [['agentfootprint', '21.3.0'], ['footprintjs', '14.11.0'], ['foottrace', '3.3.1']]) {
+  for (const [name, version] of [['footprintjs', '14.11.0'], ['foottrace', '3.3.1']]) {
+    assert.equal(demoLock.packages['../node_modules/' + name].version, version);
     const paths = Object.keys(lock.packages).filter(path => path.endsWith('node_modules/' + name));
     assert.deepEqual(paths, ['node_modules/' + name]);
     assert.equal(lock.packages[paths[0]].version, version);

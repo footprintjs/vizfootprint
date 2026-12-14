@@ -29,7 +29,7 @@ export async function checkRoutingPackage(packageDir, files) {
   const manifest = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'));
   const isHost = name => typeof name === 'string' && name.toLowerCase() === 'agentfootprint';
   const isHostAlias = spec => typeof spec === 'string' && /^npm:agentfootprint(?:@|$)/i.test(spec.trim());
-  for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta']) {
+  for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta', 'devDependencies']) {
     for (const [name, spec] of Object.entries(manifest[section] ?? {})) {
       assert(!isHost(name) && !isHostAlias(spec), `${section} must not require the host agent`);
     }

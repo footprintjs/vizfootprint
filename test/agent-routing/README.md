@@ -1,6 +1,9 @@
 # Agent routing integration
 
-The fixture wires the real development-only host scorer and decision function
+Run `npm ci`, then `npm run install:demo-agent` and `npm test -- test/agent-routing` from the root.
+The [private host](../../demo-agent/routing-host.ts) imports AgentFootprint from its own locked install.
+
+The fixture wires the real host scorer and decision function
 to Viz's own port. The old route body remains here only as an equivalence
 reference; the library contains neither that body nor a vendor adapter.
 

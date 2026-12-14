@@ -5,6 +5,8 @@ on:
     paths:
       - package.json
       - package-lock.json
+      - demo-agent/**
+      - scripts/native-cohort/**
       - scripts/agent-peer-report/**
       - src/links/**
       - test/**
