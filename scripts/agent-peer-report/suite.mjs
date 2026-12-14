@@ -3,8 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { manifestPaths } from '../native-cohort/manifests.mjs';
-import { inspectAlternate, inspectPublished } from '../native-cohort/published.mjs';
-import { inspectDemo } from '../native-cohort/demo.mjs';
+import { inspectAlternate } from '../native-cohort/published.mjs';
 import { checkSheetMutant } from '../sheet-mutant.mjs';
 import { inspectCoreLock, inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
 
@@ -57,7 +56,7 @@ function inspectIdentity(qualifiedLock) {
   for (const [key, dir] of Object.entries(paths))
     requireSameSuiteLock(qualifiedLock[key], readFileSync(dir + 'package-lock.json'));
   verifyTemporaryMetadata();
-  return profile.pins ? inspectAlternate(root, profile.pins) : inspectDemo(root, inspectPublished(root));
+  return inspectAlternate(root, profile.pins);
 }
 
 try {
@@ -69,7 +68,7 @@ try {
   const prepare = ['install', '--package-lock-only', '--ignore-scripts', '--strict-peer-deps',
     '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'];
   // The demo points at the installed engine and reader. Prepare that graph first.
-  if (profile.pins) run('strict lock preparation', 'npm', ...prepare);
+  run('strict lock preparation', 'npm', ...prepare);
   const prepared = readFileSync('package-lock.json');
   inspectCoreLock(JSON.parse(originalLock.root), JSON.parse(prepared), manifest.root, profile);
   run('strict install', 'npm', 'ci', '--strict-peer-deps', '--ignore-scripts=false');

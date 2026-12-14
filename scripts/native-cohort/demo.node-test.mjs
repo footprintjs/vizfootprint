@@ -13,7 +13,7 @@ function setup(t) {
   const root = fixture();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const demo = join(root, 'demo-agent');
-  const dependencies = { agentfootprint: '15.0.0', agentthinkingui: '0.23.0' };
+  const dependencies = { agentfootprint: '21.3.0', agentthinkingui: '0.23.0' };
   const packages = {};
   for (const [name, version] of Object.entries(dependencies)) {
     put(demo, 'node_modules/' + name + '/package.json', { name, version, main: 'index.js' });
@@ -43,12 +43,12 @@ test('the demo is a private host outside the four clean chart namespaces', t => 
   const { root } = setup(t);
   const result = inspect(root);
   assert.equal(result.workspaces, 4);
-  assert.equal(result.demo.versions.agentfootprint, '15.0.0');
+  assert.equal(result.demo.versions.agentfootprint, '21.3.0');
   assert.equal(result.demo.links.length, 5);
 });
 
 for (const [where, file, edit, reason] of [
-  ['root', 'package.json', manifest => manifest.devDependencies.agentfootprint = '15.0.0', /demo-only dependency/],
+  ['root', 'package.json', manifest => manifest.devDependencies.agentfootprint = '21.3.0', /demo-only dependency/],
   ['root', 'package-lock.json', lock => lock.packages['node_modules/alias'] = { name: 'agentthinkingui' }, /chart lock/],
   ['demo', 'package.json', manifest => manifest.private = false, /stay private/],
   ['demo', 'package-lock.json', lock => lock.packages['../node_modules/foottrace'].version = '9.9.9', /stale demo/],

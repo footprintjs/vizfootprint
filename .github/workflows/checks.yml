@@ -48,13 +48,26 @@ jobs:
         env:
           SOURCE_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # A migration changes its required packages, not main's whole toolchain.
-          # npm owns every output entry; the main baseline stays independently bound.
-          git show "$SOURCE_BASE:package-lock.json" > package-lock.json
-          npm update footprintjs foottrace storydeck contextfootprint --package-lock-only --ignore-scripts --strict-peer-deps --no-audit --no-fund
-          git diff --exit-code -- package.json ui/package.json studio/package.json bridges/vega-lite/package.json
+          # Work from the base lock in a private copy of the authored manifests.
+          # npm can reject a coordinated upgrade against its own stale peer entries.
+          # Let npm retire the old group, then resolve all of the original requests together.
+          scratch=$(mktemp -d "$RUNNER_TEMP/viz-resolve.XXXXXX")
+          trap 'rm -rf -- "$scratch"' EXIT
+          manifests=(package.json ui/package.json studio/package.json bridges/vega-lite/package.json)
+          for path in "${manifests[@]}"; do
+            mkdir -p "$scratch/$(dirname "$path")"
+            git show "HEAD:$path" > "$scratch/$path"
+          done
+          git show "$SOURCE_BASE:package-lock.json" > "$scratch/package-lock.json"
+          flags=(--package-lock-only --ignore-scripts --strict-peer-deps --no-audit --no-fund)
+          owners=(footprintjs foottrace)
+          (cd "$scratch" && npm uninstall "${owners[@]}" "${flags[@]}")
+          git show HEAD:package.json > "$scratch/package.json"
+          (cd "$scratch" && npm update "${owners[@]}" storydeck contextfootprint "${flags[@]}")
+          for path in "${manifests[@]}"; do cmp "$path" "$scratch/$path"; done
+          git diff --exit-code HEAD -- "${manifests[@]}" package-lock.json
           mkdir "$RUNNER_TEMP/viz-lock"
-          cp package-lock.json "$RUNNER_TEMP/viz-lock/package-lock.json"
+          cp "$scratch/package-lock.json" "$RUNNER_TEMP/viz-lock/package-lock.json"
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           import { join } from 'node:path';
@@ -62,8 +75,12 @@ jobs:
           import { execFileSync } from 'node:child_process';
           const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
           const baseline = { head: process.env.SOURCE_BASE, lockSha256: createHash('sha256').update(execFileSync('git', ['show', `${process.env.SOURCE_BASE}:package-lock.json`])).digest('hex') };
-          const hashes = Object.fromEntries(['package.json', 'ui/package.json', 'studio/package.json', 'bridges/vega-lite/package.json', 'package-lock.json'].map(path => [path, createHash('sha256').update(readFileSync(path)).digest('hex')]));
-          writeFileSync(join(process.env.RUNNER_TEMP, 'viz-lock/source.json'), JSON.stringify({ head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'), run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, baseline, hashes }, null, 2) + '\n');
+          const output = join(process.env.RUNNER_TEMP, 'viz-lock');
+          const sha256 = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+          const hashes = Object.fromEntries(['package.json', 'ui/package.json', 'studio/package.json', 'bridges/vega-lite/package.json'].map(path => [path, sha256(path)]));
+          hashes['package-lock.json'] = sha256(join(output, 'package-lock.json'));
+          const committedLockSha256 = sha256('package-lock.json');
+          writeFileSync(join(output, 'source.json'), JSON.stringify({ head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'), run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, baseline, committedLockSha256, hashes }, null, 2) + '\n');
           NODE
       - if: steps.changed.outputs.value == 'true'
         uses: actions/upload-artifact@v4

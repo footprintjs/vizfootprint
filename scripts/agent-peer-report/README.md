@@ -14,13 +14,14 @@ workflow uploads only the compact report/log files, not consumer installations.
 Viz remains private: a file install of its real pack is not npm publication.
 
 The same workflow runs the original whole-suite command list with two
-alternate Node 22 graphs. The AgentFootprint 16 row changes only the agent in the private demo.
+alternate Node 22 graphs. The AgentFootprint 16 row keeps the public engine
+floor under test with FootPrintJS 14.0.0 and Foottrace 2.2.0.
 The host row pins AgentFootprint 20.2.0, FootPrintJS 14.3.0 and Foottrace 2.3.2 in
 temporary metadata. It checks their npm archive identities and physical package
 owners before and after running the suite. Both rows preserve the published
 peer declarations and every unrelated lock entry, run the original
 thresholds and browser controls, and restore both manifests and locks after
-success or failure. The required Node 22/24 jobs certify the committed floor.
+success or failure. The required Node 22/24 jobs test the current development lock.
 
 The root install must work with no agent present. Its lock is checked before
 running any prepare script. The private demo lock is then prepared against the

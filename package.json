@@ -181,7 +181,7 @@
     "react-dom": "^18.3.1",
     "typescript": "^5.5.0",
     "vitest": "^4.0.0",
-    "footprintjs": "14.0.0"
+    "footprintjs": "14.11.0"
   },
   "dependencies": {
     "foottrace": "^2.1.0 || ^3.1.0"

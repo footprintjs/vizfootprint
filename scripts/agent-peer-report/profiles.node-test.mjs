@@ -6,29 +6,36 @@ import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } f
 const read = path => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url)));
 const pair = file => ({ root: read(file), demo: read('demo-agent/' + file) });
 
-for (const id of ['af16', 'af20']) test(id + ' changes the private host and only the selected shared entries', () => {
+for (const [id, agent, engine, reader] of [
+  ['af16', '16.0.0', '14.0.0', '2.2.0'],
+  ['af20', '20.2.0', '14.3.0', '2.3.2'],
+]) test(id + ' changes the private host and only the selected shared entries', () => {
   const profile = suiteProfile(id);
   const originalManifest = pair('package.json');
   const original = pair('package-lock.json');
   const manifest = suiteManifest(originalManifest, profile);
-  assert.equal(originalManifest.root.devDependencies.footprintjs, '14.0.0');
+  assert.equal(originalManifest.root.devDependencies.footprintjs, '14.11.0');
+  assert.equal(originalManifest.demo.dependencies.agentfootprint, '21.3.0');
+  assert.equal(manifest.demo.dependencies.agentfootprint, agent);
+  assert.equal(manifest.root.devDependencies.footprintjs, engine);
+  assert.equal(manifest.root.dependencies.foottrace, reader);
   assert.equal(manifest.root.devDependencies.agentfootprint, undefined);
   assert.equal(manifest.root.peerDependencies.footprintjs, '^14.0.0');
   assert.deepEqual(manifest.root.peerDependencies, originalManifest.root.peerDependencies);
   const lock = structuredClone(original);
-  if (profile.pins) Object.assign(lock.root.packages[''], {
+  Object.assign(lock.root.packages[''], {
     devDependencies: manifest.root.devDependencies, dependencies: manifest.root.dependencies,
   });
   lock.demo.packages[''].dependencies = manifest.demo.dependencies;
-  for (const [name, pin] of Object.entries(profile.pins ?? { agentfootprint: { version: profile.agent } })) {
+  for (const [name, pin] of Object.entries(profile.pins)) {
     const target = name === 'agentfootprint' ? lock.demo : lock.root;
     target.packages['node_modules/' + name] = { ...pin,
       resolved: `https://registry.npmjs.org/${name}/-/${name}-${pin.version}.tgz` };
     if (name !== 'agentfootprint') lock.demo.packages['../node_modules/' + name].version = pin.version;
   }
-  const shared = profile.pins ? ['node_modules/footprintjs', 'node_modules/foottrace'] : [];
+  const shared = ['node_modules/footprintjs', 'node_modules/foottrace'];
   assert.deepEqual(inspectSuiteLock(original, lock, manifest, profile).changed, {
-    root: profile.pins ? ['', ...shared] : [],
+    root: ['', ...shared],
     demo: ['', ...shared.map(path => '../' + path), 'node_modules/agentfootprint'],
   });
   for (const key of ['root','demo']) {
@@ -42,11 +49,9 @@ for (const id of ['af16', 'af20']) test(id + ' changes the private host and only
     [data => { data.demo.packages['node_modules/agentfootprint/node_modules/foottrace'] = {}; }, /unexpected alternate/],
     [data => { data.root.packages[''].peerDependencies.footprintjs = '^14.3.0'; }, /unexpected temporary lock root/],
     [data => { data.demo.packages['node_modules/agentthinkingui'].version = '99.0.0'; }, /unexpected alternate/],
-    ...(profile.pins ? [
-      [data => { data.root.packages['node_modules/footprintjs'] = original.root.packages['node_modules/footprintjs']; }, /wrong locked version/],
-      [data => { data.root.packages['node_modules/foottrace'].integrity = 'sha512-wrong'; }, /wrong registry integrity/],
-      [data => { data.demo.packages['node_modules/agentfootprint'].integrity = 'sha512-wrong'; }, /wrong registry integrity/],
-    ] : []),
+    [data => { data.root.packages['node_modules/footprintjs'] = original.root.packages['node_modules/footprintjs']; }, /wrong locked version/],
+    [data => { data.root.packages['node_modules/foottrace'].integrity = 'sha512-wrong'; }, /wrong registry integrity/],
+    [data => { data.demo.packages['node_modules/agentfootprint'].integrity = 'sha512-wrong'; }, /wrong registry integrity/],
   ]) {
     const edited = structuredClone(lock);
     change(edited);

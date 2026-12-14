@@ -492,13 +492,15 @@ It exposes scalar point selections and live path names. The host authorizes
 the full projection and rechecks authority at send. See the
 [browser registration contract](src/browser/README.md).
 
-Node.js 22 or newer is required. The host supplies the required `footprintjs ^14.0.0`
-peer; development uses engine 14.0.0. Viz executes the host's analysis charts, so
-one physical engine must own both ends of that boundary. `foottrace ^2.1.0 || ^3.1.0` is a
-runtime dependency: Viz owns its recorded-value readers, without copied readers
-or re-exported Foottrace names. A root `npm ci` builds core, UI and the Vega-Lite bridge. Run `npm run build -w vizfootprint-studio` to build Studio.
+Use Node.js 22 or newer. The host supplies the required `footprintjs ^14.0.0`
+peer. Viz executes the host's analysis charts, so one physical engine must own
+both ends of that boundary. Viz uses `foottrace ^2.1.0 || ^3.1.0` to read
+recorded values. The development lock selects FootPrintJS 14.11.0 and Foottrace
+3.3.1. A root `npm ci` builds core, UI and the Vega-Lite bridge without AgentFootprint.
+Run `npm run build -w vizfootprint-studio` to build Studio.
+
 For the mixed dashboard demo and agent integration tests, run `npm run install:demo-agent`
-after `npm ci`. This second install uses the private demo lock and shares the root
+after `npm ci`. The separate demo lock selects AgentFootprint 21.3.0 and shares the root
 engine and reader. Run `npm run typecheck:demo-agent` and `npm test` for the full suite.
 The [routing example](#routing-with-a-consumer-owned-rule) uses a host-owned scorer. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
 

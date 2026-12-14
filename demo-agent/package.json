@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "agentfootprint": "15.0.0",
+    "agentfootprint": "21.3.0",
     "agentthinkingui": "0.23.0",
     "contextfootprint": "file:../node_modules/contextfootprint",
     "footprintjs": "file:../node_modules/footprintjs",
