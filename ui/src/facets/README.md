@@ -62,3 +62,27 @@ The grid occupies one chart slot under the original view ID. Its `facets` field 
 An observed-only membership is partial. A missing grant, incomplete window or refused grid replaces the picture with an unavailable description. Its `facets: null` still requires the grid grant because the notice may report a group count. A single undrawable panel is marked unavailable in its own entry. Captions longer than 160 characters are withheld and marked partial. With `includeValues: false`, all panel captions and domains are withheld, as are literal selections and hover keys.
 
 Replace the source object and call `update` when access changes. Unmounting removes the grid from context. Start a new dashboard and discard retained snapshots when the authorized recipient or grant changes.
+
+## Measure a point in its panel
+
+A point can move from 15 to 20 without changing either domain or any panel count. For exact values, authorize the grid summary in `facets`, register the same view in `charts`, and pass its mark reader at mount. This example replaces the mount above.
+
+```ts
+import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+
+const assistant = createVizDashboardAssistant(dashboardContext, {
+  facets: ['dots'],
+  charts: [{ viewId: 'dots', field: 'response', title: 'Response', unit: 'units' }],
+  revision: currentPicture, scope: currentConversationGrant,
+});
+const grid = mountFacetGrid(element, {
+  view, table: 'measurements', callbacks: dotsCallbacks, current: () => permitted,
+  dashboardContext, screen: assistant.marks('dots'),
+});
+await grid.update(renderState);
+const turn = await assistant.prepareWithMeasurements(hasRetainedHistory);
+```
+
+Use the [turn protocol](../pointer/README.md) for freshness, acknowledgement and history. Check both `turn.packet` and `turn.measurements`. A label such as `p1 · dose 3 · response 20` refers to the panel with ID `p1` in the current grid summary. Its measure is the plotted y value. The panel ID distinguishes coincident points in different panels. Row keys stay private to the point reader. Dimming leaves points visible. Read the selection separately before describing a subset.
+
+Without the grid's `screen` option, the grid contributes summaries alone. Missing dashboard context or `includeValues: false` disables the point reader. Replacing or revoking the source invalidates old points. A pending read cannot supply points. Missing positions count as omitted. Duplicate point labels within a panel or inconsistent row IDs prevent an exact read. Limit the whole grid to 512 input rows for measurements. The normal screen limits of 24 marks and 4,096 bytes per reply still apply. Use bounded pages or narrow the input when a reply is too large.

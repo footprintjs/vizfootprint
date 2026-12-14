@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { resizeCharts } from './resize.mjs';
 
 const ring = '.vzf-pointer-highlight:not([hidden])';
 const pressed = 'svg [role=button][aria-pressed]';
@@ -71,11 +72,7 @@ export async function checks(page) {
   const tied = 'West and South had the most returns (12).';
   await show(tied, 'West');
 
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.waitForFunction(() => {
-    const charts = [...document.querySelectorAll('section svg')];
-    return charts.length === 2 && charts.every(svg => svg.getBoundingClientRect().width === 333);
-  }, undefined, { timeout: 3000 });
+  await resizeCharts(page, { width: 375, height: 812 }, 333, 3000);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'point');
   await refused('resize');
@@ -96,8 +93,7 @@ export async function checks(page) {
   await tabTo(page, west);
   await page.keyboard.press('Enter');
   assert.deepEqual((await read()).marks.filter(m => m.outline !== 'none').map(m => [m.chart, m.label]), [['c2','West']]);
-  await page.setViewportSize({ width: 1050, height: 810 });
-  await page.waitForFunction(() => document.querySelector('section svg').getBoundingClientRect().width === 380);
+  await resizeCharts(page, { width: 1050, height: 810 }, 380);
   assert.equal(await page.locator(west).evaluate(el => el.matches(':focus-visible[aria-pressed=true]')), true);
   await page.keyboard.press('Space');
   assert.equal((await read()).marks.filter(m => m.outline !== 'none').length, 0);

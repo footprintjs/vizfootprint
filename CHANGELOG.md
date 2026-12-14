@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Custom charts can register descriptions and optional measured marks. If you switch exhaustively over chart kinds, handle the new `custom` value. The sequence logo example now supports Enter and Space.
+- Read individual error-bar endpoints and scatter panel points with explicit access. A new measurement retires earlier targets even when the axis limits stay fixed.
+- Bundle in-memory charts in esbuild without installing the optional DuckDB browser engine. The renderer comparison now checks real resize events on both dependency sets.
+
 ## 8.2.0 — 2026-12-14
 
 - Use the chart core with stable FootPrintJS 15 and Foottrace 3.1 or later in major 3. FootPrintJS 14 remains supported, including for Studio hosts using the existing StoryDeck alias.

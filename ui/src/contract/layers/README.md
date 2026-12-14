@@ -36,16 +36,46 @@ interface LayerAdapter<Spec> {
   check(spec): { spec: Spec } | { refused: string };          // its options; a refusal is a sentence
   facts(spec: Spec, rows, encodings): LayerFacts;             // what the frame asks about the layer
   describe(spec: Spec, rows, encodings?): string;             // the layer in words: its mount's accessible name
-  mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): { update(draw): void; unmount(): void };
+  mount(g: SVGGElement, draw: MarkDraw, spec: Spec, context: LayerContext): LayerMount;
   seriesKey?(spec: Spec, draw): FrameSeriesKey | undefined;   // names beside the plot (a line's legend)
 }
-interface LayerContext { report(warnings: readonly string[]): void } // the layer's warnings, into the frame's collection
+interface LayerContext {
+  readonly includeValues?: boolean;
+  report(warnings: readonly string[]): void;
+}
+interface LayerMount {
+  update(draw: MarkDraw): void;
+  unmount(): void;
+  summary?(): LayerSummary;
+}
 ```
 
 - **Framework-free.** `mount` draws into the `<g>`, which spans the layer's box (its pad included) at one user unit per pixel. A consumer needs no React.
 - **`facts` answers every per-kind question**: the channels its axes are bound on, whether its x is a band, a run or its column's, whether its y is a count, its margin, its capabilities and emission kinds, which edge of a two-scale frame it may take, the scales its drag can be drawn over, where it draws a zero guide, whether its default legend sits in its own box, whether it reads its x column's dates as text (`dateText`: the frame's date-order note), and the sentences only its kind can say (a point on a band, a logarithmic y under a length, a box plot on a shared band). `facts` is asked with no rows when the frame states its capabilities at mount, so what a mark can do must not depend on its rows.
 - **Passed explicitly.** `layeredRenderer({ layers, adapters })`; the default list is `defaultLayerAdapters` (line, bar, point, histogram, boxplot). The first adapter whose `kind` a spec names draws it. A kind no adapter in the list draws is refused in words.
 - **Acts go through `draw.callbacks`**, the layer's own bundle, as for every mark: an adapter never writes the record.
+
+## Share a layer with the dashboard
+
+Bind the renderer with `bindRenderer(renderer, element, { viewId, callbacks, dashboardContext })`.
+To share a custom SVG layer, return a synchronous `summary()` from its mount.
+Report the final drawing after placement, clipping and omissions.
+The frame calls the function after a successful paint and publishes the result at
+`layerAddress(viewId, layerId)`. Its kind is `custom`. A failed draw or unmount
+removes the entry. A failed summary replaces the prior description with a generic
+unavailable message and leaves the drawing alone.
+
+The summary contains nonnegative integer counts `marks` and `omitted`. It can include
+`partial: true` and up to 16 approved `details` with string, finite number or boolean
+values. Keep keys and strings within 160 code units. The frame never infers values
+from the accessible name. A dashboard with `includeValues: false` withholds all custom
+details. Honor that setting when connecting any additional readers.
+
+An assistant can receive just the description when the host lists this address in
+`describeOnly`. Measurement and pointing require their own grant. The
+[error-bar adapter](errorBars/README.md) shows both paths. On a source or
+permission change, advance the data version or replace the scope even when the
+summary happens to be identical.
 
 ## Laws the frame enforces now
 

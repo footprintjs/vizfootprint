@@ -46,6 +46,6 @@ node examples/build.mjs
 3. Once the receiver confirms it has retained the packet, call `acknowledge()` on that turn. Click **Blue**, then call `prepare(true)` only if the next request includes the full prior state. Otherwise ask for a fresh description.
 4. Apply the [update](examples/turns.mjs) against its matching base. Resolve any pointer from the latest read. Dispose the adapter when leaving the conversation.
 
-Load the UI stylesheet when mounting the browser example. For in-memory data, esbuild can leave the optional DuckDB import external with `--external:@duckdb/duckdb-wasm`. Install that peer for DuckDB dashboards.
+Load the UI stylesheet when mounting the browser example. In-memory charts bundle with esbuild without a database dependency. Install `@duckdb/duckdb-wasm` for DuckDB dashboards.
 
 The browser and session examples illustrate separate integration points. Your host connects them, enforces access and supplies any historical queries.

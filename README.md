@@ -8,7 +8,7 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 15 released · 1 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 15 released · 6 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -231,7 +231,7 @@ onScreen.commits.at(-1).actor; // → 'agent'
 
 The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. `mcpServer(session, { notes: true })` serves `viz.note` too. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
 
-Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](ui/README.md) (the components).
+Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/README.md) (the components).
 
 ### Analyses and new columns without writing code
 
@@ -287,7 +287,7 @@ screen.dispose();
 
 On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; a note with no title is headed by its author, such as "A note by Sam". In the studio's story a note's cited phrases are links like any other. `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
 
-Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](studio/src/story/README.md) (the story with live charts).
+Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/studio/src/story/README.md) (the story with live charts).
 
 ## Not yet
 
@@ -296,7 +296,7 @@ These are gaps between the idea above and the code today.
 - **The words a desk prints beside a chart are not linked to the charts.** A cited phrase in a note, in a reply added as a note, and in a story's words and strip is linked both ways. The dashboard's own words beside a chart in the studio's desk link by click only. A phrase that cites a commit or a bookmark lights the rows the selection in force at that step picked, as they stood at that step; a table replaced since then lights nothing and says so. On a session that a server holds, neither a saved selection's rows nor a step's can be read yet, so pointing at their phrases lights nothing.
 - **A line over dates cannot be zoomed by hand.** A view's window, the range of x and y it shows, is recorded (`navigate` with `window`) and drawn by `VizLine` and `VizScatter`, with a reset on the chart. A person zooms a scatter and a line over a run of numbers (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, keys), one recorded act per gesture. On a line over dates an agent or a host sets the window. No other chart has one. A `navigate` with no window is accepted and adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
-- **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](ui/src/contract/arrangement/README.md)
+- **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/contract/arrangement/README.md)
 - **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
 - **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
@@ -313,7 +313,7 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 **11 groups released · 0 remaining**
 
 These changes are in [7.0.0](CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
-Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server entry](ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
+Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/pointer/FOLLOW_UPS.md), the [server entry](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
 
 | Request | Area | Check | Evidence or next step |
 | --- | --- | --- | --- |
@@ -333,46 +333,51 @@ Start with the [screen assistant](ui/src/pointer/FOLLOW_UPS.md), the [server ent
 <!-- host-follow-ups -->
 ## Dashboard integration follow-ups
 
-These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](ui/src/pointer/readiness.md).
+These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/pointer/readiness.md).
 
 | ID | Change | Status |
 | --- | --- | --- |
-| H1 | [Evidence-linked pointing](ui/src/pointer/README.md) | Released |
+| H1 | [Evidence-linked pointing](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/pointer/README.md) | Released |
 | H2 | Selected mark IDs and complete ties | Released |
 | H3 | Full refresh and retained subjects | Released |
 | H4 | External selection metadata | Released |
 | H5 | Description-only assistants | Released |
 | H6 | Chart binding notifications and suspension | Released |
 | H7 | Incomplete full snapshots | Released |
-| H8 | [Server screen imports](ui/src/screen/README.md) | Released |
-| H9 | [Static figures, session options and note filters](studio/src/report/README.md) | Released |
+| H8 | [Server screen imports](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/screen/README.md) | Released |
+| H9 | [Static figures, session options and note filters](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/studio/src/report/README.md) | Released |
 | H10 | Labels for fields and row picks | Released |
 <!-- /host-follow-ups -->
 
 ## Dashboard foundations
 
-With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
+With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
 
-The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The [6.5.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.5.0) covers the remaining host example and six follow-ups. The checks below compare the two versions. An item in testing or awaiting release still counts as open.
+The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The [6.5.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.5.0) covers the remaining host example and six follow-ups. The table also tracks later work. The bookmark counts tasks awaiting a public release, including verified local fixes.
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
-| VZ1 | Testing | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](#demo-setup). |
-| PTR2 | Released | [Single-point visibility](ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
-| C8 | Released | [External chart markers](examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
-| C9 | Released | [Smaller host setup](examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
+| F16 | Testing | Range layers | Chromium located both equal bounds separately. Moving 5 → 6 updated only the range layer and one measured endpoint. Awaiting merge. |
+| F17 | Testing | Faceted scatter | 55 checks passed per Node. In Chromium a 15 → 20 update replaced one reading and retired the stale pointer. Awaiting merge. |
+| F18 | Testing | Custom charts | At 375 px Chromium retired the 4 ms target, pointed at 6 ms and kept zero distinct from omissions. Click, Enter and Space matched. Awaiting merge. |
+| F19 | Testing | First install | Ten imports bundled without a database exception. The installed engine produced a lazy chunk. Example and image links are versioned. Awaiting merge. |
+| F20 | Testing | Renderer comparison | Both dependency sets passed on Node 22 and 24 with 48 stale targets refused. Awaiting merge. |
+| VZ1 | Merged | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](#demo-setup). Included on the 8.2.0 branch. |
+| PTR2 | Released | [Single-point visibility](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
+| C8 | Released | [External chart markers](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
+| C9 | Released | [Smaller host setup](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
 | M1 | Released | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Released in 8.0.0. |
-| PTR1 | Released | [Paired highlights](ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
+| PTR1 | Released | [Paired highlights](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
-| CTX4 | Released | Follow-ups in two host applications | 6.5.0. The [education example](demo/education/README.md) passed 41 tests on each Node version. A live follow-up reused eight freshly checked rows. A second host merged after 6,927 seeded and 6,112 SQLite checks. |
-| F1 | Released | Charts hidden after first render | 6.5.0. [Collapsing a frame](examples/frame-foundations/README.md) to zero width or height retired the picture. Reveal registered once and rejected the stale pointer. |
+| CTX4 | Released | Follow-ups in two host applications | 6.5.0. The [education example](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/demo/education/README.md) passed 41 tests on each Node version. A live follow-up reused eight freshly checked rows. A second host merged after 6,927 seeded and 6,112 SQLite checks. |
+| F1 | Released | Charts hidden after first render | 6.5.0. [Collapsing a frame](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/examples/frame-foundations/README.md) to zero width or height retired the picture. Reveal registered once and rejected the stale pointer. |
 | F2 | Released | Independent axis scales | 6.5.0. At 320 px the two-axis notice fits in 49 px. Chromium verified the visible warning, accessible name and each layer’s side, field and unit. |
 | F3 | Released | Decorative overlays | 6.5.0. Click, drag, keyboard and pointer checks matched with and without a decoration. Overlay text remains accessible. |
-| F4 | Released | Lazy chart imports | 6.5.0. The [lazy chart example](ui/src/entries/README.md) mounted, hid and reopened at 240 px high. A delayed bar and a main-entry bar shared one dashboard and updated only the changed title. |
-| F5 | Released | Renderer and chart responsibilities | 6.5.0. Seven [layer policy modules](ui/src/contract/layers/README.md) and three [line modules](ui/src/charts/line/README.md) own the extracted logic. All 18 line rendering comparisons matched on Node 22 and 24. |
-| F6 | Released | Unchanged chart work | 6.5.0. One title change kept 31 of 32 [inspector snapshots](ui/src/chartContext/README.md) stable. A synchronous 16-panel redraw published once. Snapshots and deltas matched across 2,500 seeded operations per Node version. |
+| F4 | Released | Lazy chart imports | 6.5.0. The [lazy chart example](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/entries/README.md) mounted, hid and reopened at 240 px high. A delayed bar and a main-entry bar shared one dashboard and updated only the changed title. |
+| F5 | Released | Renderer and chart responsibilities | 6.5.0. Seven [layer policy modules](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/contract/layers/README.md) and three [line modules](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/charts/line/README.md) own the extracted logic. All 18 line rendering comparisons matched on Node 22 and 24. |
+| F6 | Released | Unchanged chart work | 6.5.0. One title change kept 31 of 32 [inspector snapshots](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/chartContext/README.md) stable. A synchronous 16-panel redraw published once. Snapshots and deltas matched across 2,500 seeded operations per Node version. |
 
 **Loading baseline.** In a minified ES2022 browser build with esbuild 0.28.1, importing only `createDashboardContext` through `vizfootprint-ui` cost 73,417 gzip bytes. Building the store source alone cost 750 gzip bytes. Both measurements exclude React, React DOM, optional DuckDB and styles. The second figure is an experiment. For available imports see the [library index](src/library.md).
 
@@ -384,7 +389,7 @@ The library is in Beta. Its four packages are `vizfootprint` (the library), `viz
 
 The four packages share one version, the release's. The ui, studio and bridge each name the core of their own release as a peer (`"vizfootprint": "^<version>"`), and the studio and bridge name the ui the same way, the way `react-dom` names `react`. So npm 7 or later places them where they load that release's core and ui, even when an app's root already holds older ones. Where it cannot, the install fails instead of mixing releases: an app whose root holds an older core and adds only the new studio gets `ERESOLVE … peer vizfootprint@"^<version>" from vizfootprint-studio@<version>`; install the release's core (and ui) beside it. `--legacy-peer-deps` makes npm ignore peers and removes this protection.
 
-You need Node.js 22 or newer. Your app also installs `footprintjs` 14, which this library runs its analyses on.
+Use Node.js 22 or newer. Core supports `footprintjs` 14 and 15. For version 15, use `foottrace` 3.1 or later in major 3. Keep version 14 for Studio entries using StoryDeck 0.14.1.
 
 When the release you want carries its package files, download them with `SHA256SUMS`, check them and install them:
 
@@ -422,9 +427,9 @@ npm install ../vizfootprint/vizfootprint-ui-<version>.tgz react@^18 react-dom@^1
 
 ### Making a release
 
-1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. In all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) it sets that version, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. Then it runs `npm install --package-lock-only`, which carries all of them into the lock; never edit the lock by hand. [`scripts/release/release.test.mjs`](scripts/release/release.test.mjs) fails until the manifests and the lock agree.
+1. The release heading pull request renames `## Unreleased` in the changelog to the version and date. In all four `package.json` files (the root, `ui`, `studio`, `bridges/vega-lite`) it sets that version, every first-party peer range to `^<version>`, and every sibling a workspace develops against to `<version>`. Then it runs `npm install --package-lock-only`, which carries all of them into the lock; never edit the lock by hand. [`scripts/release/release.test.mjs`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/scripts/release/release.test.mjs) fails until the manifests and the lock agree.
 2. After the merge, tag the merge commit and run `npm run pack:release` there. It builds the four packages and writes their package files, `SHA256SUMS` and `SHA512SUMS` into `release/`, and refuses if the four versions differ.
-3. Attach the six files in `release/` to the GitHub release. `npm run check:release-install` proves a host with an older core at its root installs them whole; the checks run it on every pull request. See [the release scripts](scripts/release/README.md).
+3. Attach the six files in `release/` to the GitHub release. `npm run check:release-install` proves a host with an older core at its root installs them whole; the checks run it on every pull request. See [the release scripts](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/scripts/release/README.md).
 
 ## Reference
 
@@ -583,9 +588,9 @@ scope, units, methods, coverage and saved references. See the
 [semantic context guide](src/data/profile/semantics.README.md). Agent hosts can
 serve these through their existing skill state and context ledger.
 
-The optional [semantic evaluation harness](scripts/profile-semantics-eval/README.md)
+The optional [semantic evaluation harness](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/scripts/profile-semantics-eval/README.md)
 checks this path through a real SkillGraph and recorded model requests. See the
-[first controlled Haiku result](docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
+[first controlled Haiku result](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
 for measured outcomes, experiment corrections and limits.
 
 `rankData` ranks a declared numeric observation over a bounded selected snapshot,
@@ -603,7 +608,7 @@ structural test). footprintjs records a run of a pre-drawn plan, so its log
 is a straight line; this records an exploration with no pre-drawn plan, so
 its log is a tree — a branching record of everywhere you went, not just
 where you ended up. Its future package name is **foottrail**. Read
-[`docs/foottrail.md`](docs/foottrail.md) for the full pattern, what it
+[`docs/foottrail.md`](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/docs/foottrail.md) for the full pattern, what it
 deliberately leaves out, and the rule for when it becomes its own package.
 
 ## The interaction grammar — four planes, one shape

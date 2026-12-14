@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { install } from './prepare-consumer.mjs';
 import { examples, fixture, namedImports } from './examples.mjs';
+import { checkReadmeLinks } from './readme-links.mjs';
 import { types } from './types.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -55,6 +56,11 @@ try {
   if (args.has('--publication')) test('publishable', () => {
     for (const pack of report.packs) assert(!pack.private, pack.name + ' is marked private');
   });
+  test('installed-readme-links', () => checkReadmeLinks(context));
+  write('first-install.mjs', fixture('first-install.mjs'));
+  // Mosaic brings the optional database into the full consumer.
+  test(full ? 'lazy-duckdb-chunk' : 'browser-entries-without-duckdb',
+    () => run(process.execPath, ['first-install.mjs', full ? 'with-db' : 'no-db']));
   const names = full ? namedImports(scratch, report.packs) : [];
   report.docImports = names.length;
   write('selected.mjs', 'export const {assets,modules,names}=' + JSON.stringify({ ...entries, names }) + ';');

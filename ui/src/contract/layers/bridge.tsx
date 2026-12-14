@@ -5,6 +5,7 @@ import { LayerWarnings, WarningLayer } from '../../charts/frameWarnings/markWarn
 import type { Publish } from '../../charts/frameWarnings/reports.js';
 import type { MarkDraw } from '../markDraw.js';
 import { layerThrew } from './failure.js';
+import { useLayerSummary } from './summary.js';
 import type { LayerAdapter, LayerContext, LayerMount } from './types.js';
 
 /** A React mark over the one draw every first-party kind is drawn from (`barMark`, `lineMark`, …). */
@@ -138,19 +139,21 @@ function MountedLayer<Spec>(props: MountedProps<Spec>): JSX.Element {
 function LiveLayer<Spec>({ adapter, spec, draw, slot, fail }: MountedProps<Spec> & { readonly fail: (hook: 'mount' | 'update', thrown: unknown) => void }): JSX.Element {
   const g = useRef<SVGGElement>(null);
   const mounted = useRef<{ readonly layer: LayerMount; drawn: MarkDraw } | null>(null);
+  const { publish, includeValues } = useLayerSummary(draw.viewId, slot.layerId);
   const latest = useRef(draw);
   latest.current = draw;
   const [reported, setReported] = useState(NONE);
   const [hosted, setHosted] = useState<JSX.Element | null>(null);
   const context = useMemo<HostedContext>(
     () => ({
+      includeValues,
       report: (warnings) => {
         const texts = Array.from(warnings).filter((text): text is string => typeof text === 'string' && text.length > 0);
         setReported((previous) => (same(previous, texts) ? previous : texts));
       },
       [REACT_HOST]: { show: setHosted },
     }),
-    [],
+    [includeValues],
   );
   useLayoutEffect(() => {
     let layer: LayerMount;
@@ -162,11 +165,12 @@ function LiveLayer<Spec>({ adapter, spec, draw, slot, fail }: MountedProps<Spec>
       return;
     }
     mounted.current = { layer, drawn: latest.current };
+    publish(layer);
     return () => {
       mounted.current = null;
       unmountQuietly(layer);
     };
-  }, [adapter, spec]);
+  }, [adapter, spec, context, publish]);
   useLayoutEffect(() => {
     // the mount above drew this draw already (or failed, and the sentence is on its way); every later one is an update
     const current = mounted.current;
@@ -174,10 +178,11 @@ function LiveLayer<Spec>({ adapter, spec, draw, slot, fail }: MountedProps<Spec>
     current.drawn = draw;
     try {
       current.layer.update(draw);
+      publish(current.layer);
     } catch (thrown) {
       fail('update', thrown);
     }
-  }, [draw]);
+  }, [draw, publish]);
   return (
     <>
       <LayerWarnings texts={reported} />

@@ -9,7 +9,7 @@ const { chromium } = require('playwright-core');
 const { build } = require('esbuild');
 const bundle = await build({
   stdin: { contents: readFileSync(new URL('host.jsx', import.meta.url), 'utf8'), loader: 'jsx', resolveDir: process.cwd() },
-  bundle: true, minify: true, write: false, format: 'esm', jsx: 'automatic', external: ['@duckdb/duckdb-wasm'],
+  bundle: true, minify: true, write: false, format: 'esm', jsx: 'automatic',
 });
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 try {

@@ -1,5 +1,7 @@
 # What does pointing add to two bar charts?
 
+These are historical measurements. Use the [two pinned configurations](README.md#run-from-local-packages) to check a newer release. Each new run records installed versions and archive hashes alongside the measurements. The original results below predate that metadata and the separate line and scatter checks.
+
 On December 12, 2026, adding read and point controls to this eight-bar example added **11,459 to 12,843 bytes** of compressed JavaScript. All three implementations pointed at the requested bar even when labels and numbers repeated. Choose a renderer for the chart you need. These results apply to the example and its controls, and do not predict download sizes or response times for a different dashboard.
 
 ## Paired runs

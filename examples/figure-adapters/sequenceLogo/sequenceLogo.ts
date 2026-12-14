@@ -82,7 +82,17 @@ function columnNode(column: Extract<LogoColumn, { letters: unknown }>, at: { rea
     group.addEventListener('pointerleave', () => draw.callbacks.hover(null));
   }
   const field = draw.encodings['x'];
-  if (field !== undefined) group.addEventListener('click', () => draw.callbacks.emit({ rawValue: column.position, encoding: { kind: 'point', field } }));
+  if (field !== undefined) {
+    const select = () => draw.callbacks.emit({ rawValue: column.position, encoding: { kind: 'point', field } });
+    group.setAttribute('role', 'button');
+    group.setAttribute('tabindex', '0');
+    group.addEventListener('click', select);
+    group.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (!event.repeat) select();
+    });
+  }
   return group;
 }
 

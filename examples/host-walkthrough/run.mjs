@@ -19,7 +19,7 @@ try {
   const require = createRequire(join(cwd, 'package.json'));
   const { outputFiles } = await require('esbuild').build({
     stdin: { contents: readFileSync(new URL('host.jsx', import.meta.url), 'utf8'), loader: 'jsx', resolveDir: cwd },
-    bundle: true, write: false, minify: true, jsx: 'automatic', format: 'esm', external: ['@duckdb/duckdb-wasm'],
+    bundle: true, write: false, minify: true, jsx: 'automatic', format: 'esm',
   });
   browser = await require('playwright-core').chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const page = await browser.newPage();
@@ -27,7 +27,7 @@ try {
   page.on('pageerror', err => { errors.push(err.message); console.error(err.message); });
   page.setDefaultTimeout(5000);
   // Serve an in-memory secure page for the checkpoint digest. No web server needed.
-  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><main></main>' }));
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><main class="vzf"></main>' }));
   await page.goto('https://host.invalid/');
   await page.addStyleTag({ content: readFileSync(require.resolve('vizfootprint-ui/styles.css'), 'utf8') });
   await page.addScriptTag({ type: 'module', content: outputFiles[0].text });
@@ -62,6 +62,10 @@ try {
   await click('select North (8)');
   await click('Follow up');
   await check('Yes. North had the longest wait at 8 min. · 2 steps');
+  // The accessible button state alone cannot detect a missing stylesheet scope.
+  const selected = page.locator('.vzf-barrect.vzf-selected');
+  assert.equal(await selected.count(), 1);
+  assert.notEqual(await selected.evaluate(bar => getComputedStyle(bar).stroke), 'none');
   await click('Save finding');
   await check('Saved · 3 steps');
   await click('Propose removal');

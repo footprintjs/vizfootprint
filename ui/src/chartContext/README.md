@@ -90,6 +90,44 @@ Hover keys are off by default. `hoverKeys: true` permits up to 12 full-hover row
 
 ## Custom React charts
 
-On the development branch, `useChartDescription` is also a public export of `vizfootprint-ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
+`useChartDescription` is a public export of `vizfootprint-ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
 
 The stock layered renderer reports each mark under its session address, such as `sales~trend`. For a direct frame callback, pass distinct child addresses. Array positions track registration order. For visual order or placement use the layout, never infer position from a context index.
+
+### Measured custom marks
+
+Use `useCustomChart` under `DashboardContextProvider`. The same visible stations determine the count, the omission notice and the targets. A wait of zero still has a visible tick.
+
+```tsx
+import { useCustomChart } from 'vizfootprint-ui/context';
+import type { MarkScreen } from 'vizfootprint-ui/pointer';
+
+type Station = { id: string, name: string, wait: number | null };
+
+export function WaitMeter({ rows, screen }: { rows: Station[], screen?: MarkScreen }) {
+  const visible = rows.filter((row): row is Station & { wait: number } =>
+    row.wait !== null && row.wait >= 0 && row.wait <= 10);
+  const refs = useCustomChart({
+    viewId: 'wait', kind: 'custom', title: 'Wait by station',
+    channels: { x: { field: 'wait', unit: 'ms', domain: [0, 10] } },
+    marks: visible.length, omitted: rows.length - visible.length,
+    details: { renderer: 'meter' },
+  }, screen);
+  return <div ref={refs?.root}>
+    {visible.map(({ id, name, wait }) => <div key={id}>
+      {name}
+      <div style={{ position: 'relative', height: 16, marginInline: 6 }}>
+        <span ref={refs?.mark({ key: id, label: name, measure: wait })}
+          style={{ position: 'absolute', left: wait * 10 + '%', marginLeft: -5,
+            width: 10, height: 16, background: 'currentColor' }} />
+      </div>
+      {wait} ms
+    </div>)}
+    <small>{rows.length - visible.length} omitted</small>
+  </div>;
+}
+```
+
+Grant `describeOnly: ['wait']` and omit the screen for questions about axes, units or counts. To answer numeric questions, move that view into `charts` with `field: 'wait'`, title and unit, and pass `screen={assistant.marks('wait')}`. Use `await assistant.prepareWithMeasurements(hasHistory)` for each question. An empty description change can accompany a new value. Acknowledge only after delivery. Return a null revision on withdrawal.
+
+Keys stay local. Supply distinct display labels and stable keys for the marks. Ambiguous marks or hidden targets cannot be pointed at. Without an active provider, with `includeValues: false` or when the chart is unavailable, this hook supplies no mark refs. The values policy also withholds all custom details. Only put authorized display metadata in titles and field names.

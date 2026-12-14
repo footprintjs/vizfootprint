@@ -7,6 +7,8 @@ type Value = string | number | boolean;
 export function readDetails(
   input: ChartDescriptionInput, includeValues: boolean, text: (s: string) => string, omit: () => void,
 ): ChartDescriptionInput['details'] {
+  // A renderer may put measured values in any detail, including a key.
+  if (!includeValues && input.kind === 'custom') return undefined;
   try {
     const property = Object.getOwnPropertyDescriptor(input, 'details');
     if (!property) return undefined;
