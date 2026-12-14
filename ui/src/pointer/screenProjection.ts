@@ -141,3 +141,23 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
   if (new TextEncoder().encode(json).length > MAX_BYTES) return fail('context_too_large');
   return { ok: true as const, answer, json, targets, identity, chartTokens };
 }
+
+export interface Snapshot {
+  readonly token: string;
+  readonly revision: string;
+  readonly json: string;
+  readonly identity: (Element | string)[];
+  readonly page?: Page;
+  /** Present only while the guided point owns this snapshot. */
+  inFlight?: () => boolean;
+  dwelling?: boolean;
+}
+
+export type Picture = ReturnType<typeof project>;
+export function sameMarks(saved: Snapshot, picture: Extract<Picture, { ok: true }>) {
+  return picture.identity.length === saved.identity.length && picture.identity.every((value, i) => value === saved.identity[i]);
+}
+
+export function matches(saved: Snapshot, picture: Picture): picture is Extract<Picture, { ok: true }> {
+  return picture.ok && picture.json === saved.json && sameMarks(saved, picture);
+}

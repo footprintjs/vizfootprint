@@ -1,51 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { DashboardContextProvider, createDashboardContext } from '../chartContext/index.js';
+import { render } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
 import { VizBar } from '../charts/VizBar.js';
-import { createVizDashboardAssistant, createVizScreenContext, createVizScreenTools, measuredInstructions, vizScreenToolsMenu } from './index.js';
+import { createVizScreenContext, createVizScreenTools, measuredInstructions, vizScreenToolsMenu } from './index.js';
+import { advance, chart, cleanups, mount, ring } from './screenGesture.test.helpers.js';
 
-const chart = { viewId: 'peers', field: 'region', title: 'Visitors', unit: 'people' };
-const cleanups: Array<() => void> = [];
-const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const ring = () => document.querySelector('.vzf-pointer-highlight:not([hidden])');
 const skipped = { display: 'not_attempted' };
 const shown = { display: 'shown' };
 const uncertain = { display: 'unconfirmed' };
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => {
-  for (const dispose of cleanups.splice(0)) dispose();
-  cleanup();
-  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-async function mount({ pairedPoints = true, glide = false, zero = false, pages = false } = {}) {
-  const dashboard = createDashboardContext();
-  const scope: { value: string | null } = { value: 'authorized' };
-  const controller = new AbortController();
-  const signal = vi.fn(() => controller.signal);
-  const onShown = vi.fn(), onEmit = vi.fn();
-  const assistant = createVizDashboardAssistant(dashboard, {
-    charts: [chart], revision: () => 'screen', scope: () => scope.value,
-    pairedPoints, pages, onePointPerMessage: true, onShown, glide, signal,
-  });
-  cleanups.push(assistant.dispose);
-  const data = [{ category: 'A', count: 3 }, { category: 'B', count: zero ? 0 : 8 }];
-  const view = render(<DashboardContextProvider context={dashboard}>
-    <VizBar viewId={chart.viewId} field={chart.field} data={data} selected="A" screen={assistant.bar(chart.viewId)} onEmit={onEmit} />
-  </DashboardContextProvider>);
-  const svg = view.container.querySelector('svg')!;
-  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 250 }) as DOMRect;
-  document.elementFromPoint = () => svg;
-  const turn = await assistant.prepareWithMeasurements();
-  const read = turn.measurements;
-  if (!read.ok || read.kind !== 'full') throw Error('Missing picture');
-  const pair = { snapshot: read.snapshot, mark: read.marks[0]!.mark, secondMark: read.marks[1]!.mark };
-  const point = (args: unknown = pair) => turn.call('point_at_mark', args);
-  return { point, pair, turn, assistant, svg, scope, onShown, onEmit, signal, controller, data };
-}
 
 it('keeps one-mark calls, the ordinary menu and system text unchanged without explicit enrollment', async () => {
   const { turn, pair, point, onShown } = await mount({ pairedPoints: false });

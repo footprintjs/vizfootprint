@@ -17,6 +17,31 @@ const east = { key: 'private-a', label: 'East', measure: 8 };
 const west = { key: 'private-b', label: 'West', measure: 3, outline: 'excluded' } as const;
 
 describe('visx innerRef binding', () => {
+  it('publishes only mounted point circles, including same-value replacements beside a line', () => {
+    const changed = vi.fn();
+    const { refs, read } = example(changed);
+    const chart = (key: number) => (
+      <svg ref={refs.root}>
+        <path d="M0,0L10,10" />
+        <circle key={key} ref={refs.point(east)} />
+        <circle ref={refs.point(west)} />
+      </svg>
+    );
+    const view = render(chart(1));
+    const [first, second] = view.container.querySelectorAll('circle');
+    refs.point({ ...east, measure: 999 });
+    expect(read()?.marks).toEqual([{ ...east, outline: 'none', element: first }, { ...west, element: second }]);
+    view.rerender(chart(2));
+    expect(changed).toHaveBeenCalled();
+    const next = read()!.marks;
+    if (typeof next === 'string') throw new Error(next);
+    expect(next[0]!.element).toBe(view.container.querySelector('circle'));
+    expect(next[0]!.element).not.toBe(first);
+    expect(next[1]!.element).toBe(second);
+    view.unmount();
+    expect(read()).toBeUndefined();
+  });
+
   it('commits only mounted refs, then follows a new measurement on the same rectangle and detaches', () => {
     const changed = vi.fn();
     const { refs, read, detach } = example(changed);

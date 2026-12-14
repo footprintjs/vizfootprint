@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- With `pointBeforeAnswer: true`, a single highlight stays visible for about 700 ms and clears before the reply can resize the plot. A lost target or interrupted hold returns a refusal. Ordinary single points retain their existing timing.
+- Read and point at individual SVG markers in [line and scatter charts](examples/renderer-bridge/README.md). The existing bar bindings stay unchanged.
+- Simplify the [dashboard walkthrough](examples/host-walkthrough/README.md) by reusing a chart recipe and the assistant’s measured leaders.
+
 ## 8.0.0 — 2026-12-13
 
 - **Breaking:** Screen readiness now includes `suspended` and, when detailed status is requested, `unhanded`. Handle both in exhaustive switches. Hosts implementing `VizScreenTools` must implement `subscribe`, `suspend` and `resume`, or use `createVizScreenTools`.

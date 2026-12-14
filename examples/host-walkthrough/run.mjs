@@ -39,6 +39,7 @@ try {
   await click('Propose comparison');
   await click('Decline');
   await check('declined · 0 steps');
+  assert.equal(await page.locator('svg').count(), 0);
   await click('Propose comparison');
   await click('Renew access');
   await click('Approve add');
@@ -48,7 +49,16 @@ try {
   await click('Approve add');
   await check('applied · 1 step');
   await click('Ask');
+  // Observe the actual highlighted bar while the first answer is still withheld.
+  const ring = page.locator('.vzf-pointer-highlight:not([hidden])');
+  await ring.waitFor({ state: 'visible' });
+  assert.deepEqual(await ring.evaluate(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const bar = document.elementFromPoint(x + width / 2, y + height / 2);
+    return [bar.getAttribute('aria-label'), bar.getAttribute('aria-pressed'), document.querySelector('output').textContent];
+  }), ['select North (8)', 'false', 'applied · 1 step']);
   await check('North had the longest wait at 8 min. · 1 step');
+  assert.equal(await ring.count(), 0);
   await click('select North (8)');
   await click('Follow up');
   await check('Yes. North had the longest wait at 8 min. · 2 steps');

@@ -11,60 +11,66 @@ import { createDashboardChartHistory, DashboardChart } from 'vizfootprint-studio
 
 const rows = [{ id: 'n', desk: 'North', wait: 8 }, { id: 's', desk: 'South', wait: 3 }];
 const identity = { stream: 'desks', generation: '1', dataRevision: 'sample-1' };
+const recipe = { id: 'waits', title: 'Wait by desk', goal: 'compare', aggregate: 'mean',
+  category: { field: 'desk' }, measure: { field: 'wait', unit: 'min' } };
+const { id: viewId, title, category: { field }, measure: { unit } } = recipe;
 const create = () => buildDashboard({
   data: { desks: { rows, key: 'id' } }, defaultTable: 'desks',
-  actors: { waits: { actor: 'user', label: 'Wait by desk' } },
+  actors: { [viewId]: { actor: 'user', label: title } },
 }).createSession({ recordNoteCitations: true });
-const recipes = [{ id: 'waits', title: 'Wait by desk', goal: 'compare', aggregate: 'mean',
-  category: { field: 'desk' }, measure: { field: 'wait', unit: 'min' } }];
+
+async function openView(session) {
+  const view = createSessionView(sessionSource(session), { as: 'user' });
+  await view.refresh();
+  return { view, layout: createDashboardChartHistory(view, [recipe]) };
+}
+
 const journal = openOrderedHistory(create(), identity);
-const view = createSessionView(sessionSource(journal.session), { as: 'user' });
-await view.refresh();
-const layout = createDashboardChartHistory(view, recipes);
+const { view, layout } = await openView(journal.session);
 let access = 1, epoch = 0;
 const stop = view.subscribe(() => { epoch++; });
 const revision = () => [identity.dataRevision, access, epoch].join('/');
 const charts = dashboardChartTools({
-  recipes,
-  current: () => ({ revision: revision(), visible: layout.visible(), rowsFor: id => id === 'waits' ? rows : undefined }),
+  recipes: [recipe],
+  current: () => ({ revision: revision(), visible: layout.visible(), rowsFor: id => id === viewId ? rows : undefined }),
   commit: change => change.revision === revision() && layout.commit(change),
 });
 
 const dashboard = createDashboardContext();
 const assistant = createVizDashboardAssistant(dashboard, {
-  charts: [{ viewId: 'waits', field: 'desk', title: 'Wait by desk', unit: 'min' }],
-  revision,
+  charts: [{ viewId, field, title, unit }],
+  revision, pointBeforeAnswer: true,
   scope: () => String(access), // The viewer and dataset are fixed in this example.
 });
 const dialogue = [];
 let pending, noteId;
 
-// This scripted receiver gets the prior messages, never the host's approval handles.
-function answer({ question, prior, packet, read }) {
-  const [high, low] = read.marks.toSorted((a, b) => b.measure - a.measure);
-  if (high.measure === low.measure) throw Error('No unique longest wait');
-  const last = prior.at(-1);
-  if (packet.kind === 'delta' && packet.base !== last?.packet.revision) throw Error('Need full context');
-  const selected = read.marks.find(mark => mark.outline === 'selected');
-  const text = last ? (selected?.label === last.desk ? 'Yes. ' : 'No. ') + last.text
-    : high.label + ' had the longest wait at ' + high.measure + ' min.';
-  return { question, packet, text, desk: high.label };
-}
-
 async function ask(question) {
-  const turn = assistant.prepare(dialogue.length > 0);
+  const last = dialogue.at(-1);
+  const turn = assistant.prepare(!!last);
+  const { packet } = turn;
+  if (packet.kind === 'delta' && packet.base !== last?.packet.revision) throw Error('Need full context');
   const read = await turn.call('chart_context');
-  if (!turn.current() || !read.ok || read.charts[0].omitted || read.marks.length !== 2) throw Error('Refresh the chart');
-  const reply = answer({ question, prior: dialogue, packet: turn.packet, read });
-  dialogue.push(reply);
+  if (!read.ok || read.charts.length !== 1) throw Error('Refresh the chart');
+  const top = turn.leaders(read.charts[0].chart);
+  if (!top.ok || top.leaders.length !== 1) throw Error('Need one verified longest wait');
+  const [{ label: desk, mark }] = top.leaders;
+  if (!last) {
+    const point = await turn.call('point_at_mark', { snapshot: top.snapshot, mark });
+    if (!point.ok || point.display !== 'shown' || !turn.current()) return;
+  }
+  const selected = read.marks.find(item => item.outline === 'selected');
+  const text = last ? (selected?.label === last.desk ? 'Yes. ' : 'No. ') + last.text
+    : desk + ' had the longest wait at ' + top.measure + ' ' + top.unit + '.';
+  dialogue.push({ question, packet, text, desk });
   turn.acknowledge();
-  render(reply.text);
+  render(text);
 }
 
 // Keep both functions in the host. Only pending.result can cross a tool boundary.
 function propose(adding) {
-  pending = adding ? charts.prepare('viz.add_chart', { goal: 'compare' })
-    : charts.prepare('viz.remove_chart', { id: 'waits' });
+  pending = adding ? charts.prepare('viz.add_chart', { goal: recipe.goal })
+    : charts.prepare('viz.remove_chart', { id: viewId });
   if (pending.status !== 'ready') throw Error(pending.reason);
   render(pending.result.title);
 }
@@ -79,7 +85,7 @@ async function save() {
   const notes = vizAsTools(journal.session, { notes: { model: 'scripted' } });
   const { cursor, filters } = view.getState();
   const { desk, text } = dialogue[0];
-  if (filters.waits.value !== desk) throw Error('Select the cited desk');
+  if (filters[viewId].value !== desk) throw Error('Select the cited desk');
   const saved = await notes.call('viz.note', {
     text, refs: [{ span: [0, desk.length], commit: cursor }],
   });
@@ -95,28 +101,25 @@ async function reopen() {
   assistant.dispose();
   view.dispose();
   const { session } = await restoreOrderedHistory(create, identity, body, sha256);
-  const replay = createSessionView(sessionSource(session), { as: 'user' });
-  await replay.refresh();
-  const restored = createDashboardChartHistory(replay, recipes);
+  const { view: replay, layout: restored } = await openView(session);
   let grant;
   const resolve = () => readNoteCitation(session, noteId, 0, { as: 'user', currentGrant: () => grant });
   if ((await resolve()).reason !== 'not-authorized') throw Error('Expected refusal without a grant');
   grant = {
     session, reader: 'user', revision: 'sample-policy',
-    allows: (id, field) => id === 'waits' && field === 'desk',
-    allowsRows: (id, table, key) => id === 'waits' && table === 'desks' && key === 'id',
+    allows: (id, name) => id === viewId && name === field,
+    allowsRows: (id, table, key) => id === viewId && table === 'desks' && key === 'id',
   };
   const hit = await resolve();
   if (!hit.ok || restored.visible().length) throw Error('Expected a cited row and a removed chart');
   await replay.seek(hit.commitId);
   const { filters, notes } = replay.getState();
-  if (notes?.length || restored.visible()[0] !== 'waits') throw Error('Expected the chart before the note');
+  if (notes?.length || restored.visible()[0] !== viewId) throw Error('Expected the chart before the note');
   await replay.seek(noteId);
-  if (replay.getState().notes.length !== 1) throw Error('Missing note');
+  if (replay.getState().notes.length !== 1 || restored.visible()[0] !== viewId) throw Error('Missing note or chart');
   // The host also permits this viewer to read the original public comparison.
-  const recipe = recipes.find(item => item.id === restored.visible()[0]);
   root.render(<>
-    <output>Replayed {filters.waits.value} · row {hit.rowIds.join(',')} · {recipe.id}</output>
+    <output>Replayed {filters[viewId].value} · row {hit.rowIds.join(',')} · {viewId}</output>
     <DashboardChart recipe={recipe} data={buildChart(recipe, rows)} />
   </>);
   replay.dispose();
@@ -125,9 +128,9 @@ async function reopen() {
 const root = createRoot(document.querySelector('main'));
 function render(message) {
   const { commits, cursor, filters } = view.getState();
-  const selected = filters?.waits?.value;
+  const selected = filters?.[viewId]?.value;
   const [panel] = charts.panels();
-  root.render(<>
+  root.render(<div style={{ maxWidth: 420 }}>
     <output>{message} · {commits.length} {commits.length === 1 ? 'step' : 'steps'}</output>
     {pending ? <>
       <button onClick={() => decide(false)}>Decline</button>
@@ -135,14 +138,14 @@ function render(message) {
       {!panel && !noteId && <button onClick={() => { access++; }}>Renew access</button>}
     </> : <button onClick={() => propose(!panel)}>{panel ? 'Propose removal' : 'Propose comparison'}</button>}
     {panel?.data && <DashboardContextProvider context={dashboard} cursor={cursor} dataVersion={identity.dataRevision}>
-      <h2>{panel.recipe.title} (min)</h2>
-      <DashboardChart {...panel} layout="plot" width={420} height={220} markScreen={assistant.marks('waits')}
-        selected={selected ?? null} onEmit={async event => { await view.emit('waits', event); render('Selected'); }} />
+      <h2>{title} ({unit})</h2>
+      <DashboardChart {...panel} layout="plot" width={420} height={220} markScreen={assistant.marks(viewId)}
+        selected={selected ?? null} onEmit={async event => { await view.emit(viewId, event); render('Selected'); }} />
       {!dialogue.length && <button onClick={() => ask('Which desk had the longest wait?')}>Ask</button>}
       {selected && dialogue.length === 1 && <button onClick={() => ask('Did I choose that desk?')}>Follow up</button>}
       {dialogue.length === 2 && selected === dialogue[0].desk && !noteId && <button onClick={save}>Save finding</button>}
     </DashboardContextProvider>}
     {noteId && !panel && <button onClick={reopen}>Reopen</button>}
-  </>);
+  </div>);
 }
 render('Ready');

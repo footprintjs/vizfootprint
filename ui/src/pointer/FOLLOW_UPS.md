@@ -75,6 +75,17 @@ For a replaced renderer pass the fresh binding from
 `assistant.rebind('teams')` to its successor. This retires the current
 turn and prevents late cleanup from the old mount clearing the new one.
 
+### Single points
+
+For a single mark, set `pointBeforeAnswer: true` and await the point
+result before adding a reply that can move the chart. The pointer keeps
+the ring in place for about 700 ms even with reduced motion. A resize,
+a hidden mark, a lost grant or a superseding turn can interrupt the
+hold. Claim success only when the result has `ok: true` and
+`display: 'shown'`. An `onShown` callback confirms the landing only.
+Omitting the option preserves the immediate single-point result.
+A pair always holds both rings in order.
+
 `onShown` receives the host’s view ID and field along with the label,
 measure and unit. Use a separately authorized transient highlight in
 linked views. Keep the viewer’s hover and selection intact. A dense chart

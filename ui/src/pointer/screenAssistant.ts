@@ -34,7 +34,6 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     /** Additional authorized table aliases for non-chart selections. */
     readonly focusTables?: readonly string[];
     readonly onePointPerMessage?: boolean;
-    readonly pointBeforeAnswer?: boolean;
     /** Permit just these extra chart descriptions without exposing any marks. */
     readonly describeOnly?: readonly string[];
     /** Shared history identity for this viewer, conversation, grant and dataset.
