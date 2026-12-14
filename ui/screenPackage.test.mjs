@@ -23,6 +23,15 @@ it('loads both built screen entries without resolving any runtime dependency', (
     assert.deepEqual(Object.keys(common).sort(), Object.keys(esm).sort());
     assert.deepEqual(common.screenFindingTool(), esm.screenFindingTool());
     assert.equal(common.screenFindingTool().name, 'screen_finding');
+    const optionsForBins = { histograms: true };
+    assert.deepEqual(common.screenFindingTool(optionsForBins), esm.screenFindingTool(optionsForBins));
+    for (const api of [common, esm]) {
+      const args = { subject: 'largest_value', chart: 'c1' };
+      assert.equal(api.checkFindingArgs(args, optionsForBins).ok, true);
+      assert.equal(api.checkFindingArgs(args).ok, false);
+      assert.equal(api.screenFindingHandoff({ ok: false }), undefined);
+      assert.ok(api.screenFindingNotice({ ok: false }));
+    }
     assert.equal(common.screenFindingInstructions, esm.screenFindingInstructions);
     const options = { pairedPoints: true, pages: true };
     assert.deepEqual(common.vizScreenToolsMenu(options), esm.vizScreenToolsMenu(options));

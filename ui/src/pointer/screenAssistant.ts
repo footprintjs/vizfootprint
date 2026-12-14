@@ -176,9 +176,9 @@ export function createVizDashboardAssistant<S extends Summary, U extends Update>
     const turn = {
       packet, current, system: tools.length ? system : summary, tools,
       /** Opt-in screen_finding handler. Bind the snapshot from the read served to this model call. */
-      async finding(snapshot: string, args: unknown, policy?: { readonly textOnly?: boolean }): Promise<VizToolResult> {
+      async finding(snapshot: string, args: unknown, policy?: { readonly textOnly?: boolean; readonly histograms?: boolean }): Promise<VizToolResult> {
         if (!current()) return fail('refresh_context');
-        const decision = links.finding(snapshot, linkFocus && focus ? focus.focus : undefined, args);
+        const decision = links.finding(snapshot, linkFocus && focus ? focus.focus : undefined, args, policy?.histograms === true);
         if (!decision.ok) {
           if (decision.reason === 'text_only' || decision.reason === 'clarify')
             return { ok: true, action: 'none', display: 'not_attempted', reason: decision.reason };

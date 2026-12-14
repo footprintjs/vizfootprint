@@ -503,6 +503,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                 className="vzf-hist-hit"
                 ref={g.count >= 0 && g.count <= max && g.p0 >= d0 && g.p1 <= d1 ? screenMark?.({
                   address: [g.x0, g.x1], label: range + shareTip(share), measure: g.count, outline: markOutline(sel),
+                  numericBin: typeof g.x0 === 'number' && typeof g.x1 === 'number' ? [g.x0, g.x1] : undefined,
                 }) : undefined}
                 x={px0}
                 y={top}

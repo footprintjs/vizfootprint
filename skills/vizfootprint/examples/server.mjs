@@ -2,7 +2,7 @@
 // per viewer, conversation, grant and dataset. A scope change starts over.
 import {
   CHART_DESCRIPTION_KEYS, applyDashboardUpdate, applyMeasurementUpdate, measuredInstructions,
-  vizScreenToolsMenu,
+  checkFindingArgs, screenFindingHandoff, screenFindingNotice, vizScreenToolsMenu,
 } from 'vizfootprint-ui/screen';
 
 export function screenForServer() {
@@ -14,6 +14,11 @@ export function screenForServer() {
     // Discard the previous measurements on undefined. A description alone
     // cannot identify which mark should receive a pointer.
     rebuildMeasurements: applyMeasurementUpdate,
+    // Optional two-agent flow. The page confirms current scope before
+    // pointing. Recheck access before starting an independent analysis.
+    checkFindingArgs,
+    screenFindingHandoff,
+    screenFindingNotice,
     rebuild(previous, authorizedPacket) {
       const snapshot = applyDashboardUpdate(previous, authorizedPacket);
       if (!snapshot) return undefined;

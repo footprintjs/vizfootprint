@@ -3,7 +3,7 @@ import type { MarkScreen, ScreenMark } from '../../contract/locate.js';
 // Bound host work before sorting or projecting a single page.
 export const MAX_SCREEN_ROWS = 512;
 
-export type Datum = Omit<ScreenMark, 'element' | 'outline'> & { readonly outline?: ScreenMark['outline'] };
+export type Datum = Omit<ScreenMark, 'element' | 'outline' | 'numericBin'> & { readonly outline?: ScreenMark['outline'] };
 
 // Read only elements whose callback refs reached a committed render.
 export function markRefs(screen: MarkScreen, omitted: number) {

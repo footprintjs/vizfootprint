@@ -96,3 +96,11 @@ describe('visx innerRef binding', () => {
     expect(detach).toHaveBeenCalledTimes(1);
   });
 });
+
+it('keeps the simple bar and point adapters distinct from numeric histogram readers', () => {
+  const { refs } = example();
+  // @ts-expect-error This adapter registers a displayed measure, with no bin edges.
+  refs.bar({ ...east, numericBin: [1, 2] });
+  // @ts-expect-error A point also has no numeric interval.
+  refs.point({ ...east, numericBin: [1, 2] });
+});

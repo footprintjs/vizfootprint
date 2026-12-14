@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.2.0 — 2026-12-14
+
+- Check `screen_finding` arguments with `checkFindingArgs` from `vizfootprint-ui/screen` before contacting the page. Malformed calls identify a known argument or a fixed category. An unknown or absent subject now reports `bad_arguments`. The page still checks live evidence and permissions.
+- Enable `{ histograms: true }` on the finding tool, checker and page to distinguish `largest_value` from `most_frequent`. Register each histogram with `binned: true`. Numeric bins are ranked locally by their committed edges. The default `leaders` choice still ranks displayed measures.
+- Clarify how the screen assistant handles ties and active subsets. The dashboard chart guide separates comparison questions from requests to add a chart.
+- Optionally call `screenFindingHandoff(receipt)` from `vizfootprint-ui/screen` after a confirmed finding. It supplies fixed guidance for the next analysis step and omits chart data. Use `screenFindingNotice` to disclose an unconfirmed highlight beside the answer.
+
 ## 9.1.0 — 2026-12-14
 
 - Rebuild full chart measurements from authorized updates with `applyMeasurementUpdate` in `vizfootprint-ui/screen`. A delta refreshes every pointing ID, even for unchanged values. Missing history or a refused read requires a fresh full picture.
