@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import { registryEntry } from '../native-cohort/registry-lock.mjs';
 
+// The older agent exercises the public engine floor, including its compatible reader.
+const floorPins = Object.freeze({
+  agentfootprint: Object.freeze({
+    version: '16.0.0',
+    integrity: 'sha512-cTM5/XDuJwfUGoMj73ZS/jk40l8omEvbozhE1aXLOyzCRuDZ499Aktco27DwKklrhPbF2jskRERmI3WHMmsHGw==',
+  }),
+  footprintjs: Object.freeze({
+    version: '14.0.0',
+    integrity: 'sha512-u3KY0b8E4PKeneYzb77vk1qWvX9HeLlKewagFYjsdBFXK7EjEv+x9XjOItiP8/8okTDlYwvBvWBMtEuIsYEP2w==',
+  }),
+  foottrace: Object.freeze({
+    version: '2.2.0',
+    integrity: 'sha512-jVs9jjZwQbByxPHFMS4sDX0RC4JIFAihD1llnsB0BSXn9LVwkfr17h9Kl+LFryp5H3axDOyHYonxQKdCncABfA==',
+  }),
+});
+
 const hostPins = Object.freeze({
   agentfootprint: Object.freeze({
     version: '20.2.0',
@@ -17,20 +33,16 @@ const hostPins = Object.freeze({
 });
 
 export function suiteProfile(id) {
-  switch (id) {
-    case 'af16': return { agent: '16.0.0', pins: null, packages: ['agentfootprint'] };
-    case 'af20': return { agent: hostPins.agentfootprint.version, pins: hostPins, packages: Object.keys(hostPins) };
-    default: throw Error('Unknown AgentFootprint report profile');
-  }
+  const pins = id === 'af16' ? floorPins : id === 'af20' ? hostPins : null;
+  if (!pins) throw Error('Unknown AgentFootprint report profile');
+  return { agent: pins.agentfootprint.version, pins, packages: Object.keys(pins) };
 }
 
 export function suiteManifest(original, profile) {
   const manifest = structuredClone(original);
   manifest.devDependencies.agentfootprint = profile.agent;
-  if (profile.pins) {
-    manifest.devDependencies.footprintjs = profile.pins.footprintjs.version;
-    manifest.dependencies.foottrace = profile.pins.foottrace.version;
-  }
+  manifest.devDependencies.footprintjs = profile.pins.footprintjs.version;
+  manifest.dependencies.foottrace = profile.pins.foottrace.version;
   return manifest;
 }
 
@@ -46,7 +58,7 @@ export function inspectSuiteLock(original, lock, manifest, profile) {
   };
   assert.deepEqual(lock.packages[''], expectedRoot, 'unexpected temporary lock root');
   const selected = Object.fromEntries(profile.packages.map(name =>
-    [name, registryEntry(lock, name, profile.pins?.[name])]));
+    [name, registryEntry(lock, name, profile.pins[name])]));
   assert.equal(selected.agentfootprint.version, profile.agent);
   assert.deepEqual(changed, allowed, 'unexpected alternate package graph');
   return { changed, selected };
