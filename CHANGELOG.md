@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 9.1.0 — 2026-12-14
 
 - Rebuild full chart measurements from authorized updates with `applyMeasurementUpdate` in `vizfootprint-ui/screen`. A delta refreshes every pointing ID, even for unchanged values. Missing history or a refused read requires a fresh full picture.
 
