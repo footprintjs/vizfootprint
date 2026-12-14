@@ -77,6 +77,10 @@ An assistant can receive just the description when the host lists this address i
 permission change, advance the data version or replace the scope even when the
 summary happens to be identical.
 
+For a point layer, pass `pointScreen: assistant.marks(layerAddress(viewId, layerId))`
+in its layer spec. With `includeValues: false`, both point and error-bar layers
+still draw but neither attaches a measurement reader.
+
 ## Laws the frame enforces now
 
 On every adapter, the library's five included (`portLaws.test.tsx`):

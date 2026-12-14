@@ -15,7 +15,7 @@ import type { MarkScreen } from '../locate.js';
 export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
-  /** point only. Opt in to the committed scatter marks of this layer. */
+  /** point only. Opt in to the committed scatter marks of this layer. Disabled with includeValues: false. */
   readonly pointScreen?: MarkScreen;
   /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
   readonly idField?: string;

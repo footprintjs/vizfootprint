@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { Registry } from '../../chartContext/useChartDescription.js';
 import { LayerWarnings, WarningLayer } from '../../charts/frameWarnings/markWarnings.js';
 import type { Publish } from '../../charts/frameWarnings/reports.js';
 import type { MarkDraw } from '../markDraw.js';
@@ -9,7 +10,7 @@ import { useLayerSummary } from './summary.js';
 import type { LayerAdapter, LayerContext, LayerMount } from './types.js';
 
 /** A React mark over the one draw every first-party kind is drawn from (`barMark`, `lineMark`, …). */
-export type ReactMark<Spec> = (draw: MarkDraw, spec: Spec) => JSX.Element;
+export type ReactMark<Spec> = (draw: MarkDraw, spec: Spec, includeValues: boolean) => JSX.Element;
 
 /** Everything an adapter answers, except `mount`: the bridge builds that from the React mark. */
 export type ReactLayerSpec<Spec> = Omit<LayerAdapter<Spec>, 'mount'> & { readonly mark: ReactMark<Spec> };
@@ -72,14 +73,15 @@ export function reactLayer<Spec>(spec: ReactLayerSpec<Spec>): LayerAdapter<Spec>
   const { mark, ...answers } = spec;
   const mount: LayerAdapter<Spec>['mount'] = (g, draw, given, context) => {
     const host = (context as HostedContext)[REACT_HOST];
+    const render = (next: MarkDraw) => mark(next, given, context.includeValues !== false);
     if (host !== undefined) {
-      host.show(mark(draw, given));
-      return { update: (next) => host.show(mark(next, given)), unmount: () => host.show(null) };
+      host.show(render(draw));
+      return { update: (next) => host.show(render(next)), unmount: () => host.show(null) };
     }
     const root = createRoot(g);
     const owner = { layer: 'layer', publish: reporter(context) };
     // synchronous, as the whole-chart bridge renders: the caller's next line sees the drawn layer
-    const paint = (next: MarkDraw): void => flushSync(() => root.render(<WarningLayer.Provider value={owner}>{mark(next, given)}</WarningLayer.Provider>));
+    const paint = (next: MarkDraw): void => flushSync(() => root.render(<WarningLayer.Provider value={owner}>{render(next)}</WarningLayer.Provider>));
     paint(draw);
     return { update: paint, unmount: () => root.unmount() };
   };
@@ -98,7 +100,9 @@ export interface LayerSlot {
 /** One layer as the frame draws it: the adapter's React mark inline where its `mount` is the bridge's, its own `mount` otherwise. */
 export function layerElement<Spec>(adapter: LayerAdapter<Spec>, spec: Spec, draw: MarkDraw, slot: LayerSlot): JSX.Element {
   const mark = REACT_MARKS.get(adapter.mount as LayerAdapter<never>['mount']) as ReactMark<Spec> | undefined;
-  return mark === undefined ? <MountedLayer adapter={adapter} spec={spec} draw={draw} slot={slot} /> : mark(draw, spec);
+  if (!mark) return <MountedLayer adapter={adapter} spec={spec} draw={draw} slot={slot} />;
+  // Inline marks bypass mount. Apply the same dashboard policy as the mounted layer.
+  return <Registry.Consumer>{store => mark(draw, spec, store?.options.includeValues !== false)}</Registry.Consumer>;
 }
 
 /** A layer that is not drawn: its sentence in its place, and the same sentence in the frame's warning collection. */
