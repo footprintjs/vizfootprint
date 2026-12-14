@@ -192,7 +192,7 @@
     "@modelcontextprotocol/sdk": ">=1.0.0",
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
-    "footprintjs": "^14.0.0"
+    "footprintjs": "^14.0.0 || 15.0.0-rc.0"
   },
   "peerDependenciesMeta": {
     "@duckdb/duckdb-wasm": {

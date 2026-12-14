@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { fixture, put } from './published-fixture.mjs';
 import { inspectPublished } from './published.mjs';
 
-test('current authored contract admits only the stable engine peer and reader line', () => {
+test('the host may supply engine 14 or exactly 15 RC0 while the development install stays stable', () => {
   const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url)));
-  assert.equal(root.peerDependencies.footprintjs, '^14.0.0');
+  assert.equal(root.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0');
   assert.equal(root.dependencies.footprintjs, undefined);
   assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0');
   assert.equal(root.devDependencies.footprintjs, '14.11.0');
@@ -55,6 +55,9 @@ test('the engine is a required host peer, not an optional or hidden second owner
   for (const change of [pkg => { pkg.peerDependenciesMeta = { footprintjs: { optional: true } }; },
     pkg => { pkg.dependencies.footprintjs = '^14.0.0'; },
     pkg => { pkg.peerDependencies.footprintjs = '^14.11.0'; },
+    pkg => { pkg.peerDependencies.footprintjs = '^14.0.0'; },
+    pkg => { pkg.peerDependencies.footprintjs = '^14.0.0 || 15.0.0-rc.1'; },
+    pkg => { pkg.peerDependencies.footprintjs = '^14.0.0 || ^15.0.0'; },
     pkg => { pkg.devDependencies.footprintjs = '14.0.0'; }]) {
     const root = fixture();
     try {

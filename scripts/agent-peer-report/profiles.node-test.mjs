@@ -17,7 +17,7 @@ for (const [id, agent, engine, reader] of [
   assert.equal(manifest.devDependencies.agentfootprint, agent);
   assert.equal(manifest.devDependencies.footprintjs, engine);
   assert.equal(manifest.dependencies.foottrace, reader);
-  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0');
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0');
   assert.deepEqual(manifest.peerDependencies, originalManifest.peerDependencies);
   const lock = structuredClone(original);
   Object.assign(lock.packages[''], {

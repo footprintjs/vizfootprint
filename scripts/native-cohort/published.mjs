@@ -37,7 +37,7 @@ function inspectInstalled(root, pins) {
       'selected core missing from actual hidden lock');
   }
   if (pins) {
-    assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0', 'authored engine floor changed');
+    assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0', 'authored engine range changed');
     assert.equal(manifest.devDependencies.agentfootprint, pins.agentfootprint.version);
     assert.equal(manifest.devDependencies.footprintjs, pins.footprintjs.version);
     assert.equal(manifest.dependencies.foottrace, pins.foottrace.version);
@@ -63,7 +63,7 @@ function inspectInstalled(root, pins) {
 
 function inspectFloor(manifest, versions) {
   // Keep the public floor independent of the newer engine required by the development agent.
-  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0', 'authored engine floor changed');
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0', 'authored engine range changed');
   assert.equal(manifest.devDependencies.footprintjs, '14.11.0', 'authored development engine changed');
   assert.equal(versions.footprintjs, manifest.devDependencies.footprintjs, 'authored development engine differs');
   const floors = [[2, 1, 0], [3, 1, 0]];
