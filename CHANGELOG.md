@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 8.2.0 — 2026-12-14
+
 - Use the chart core with stable FootPrintJS 15 and Foottrace 3.1 or later in major 3. FootPrintJS 14 remains supported, including for Studio hosts using the existing StoryDeck alias.
 
 - Build the library from a clean root install without AgentFootprint. For the dashboard agent demo, routing integration and full test suite, run `npm run install:demo-agent` after `npm ci`. The private demo shares the checkout’s engine and Foottrace reader.
