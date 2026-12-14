@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { manifestPaths } from '../native-cohort/manifests.mjs';
-import { inspectAlternate, inspectPublished } from '../native-cohort/published.mjs';
+import { inspectAlternate } from '../native-cohort/published.mjs';
 import { checkSheetMutant } from '../sheet-mutant.mjs';
 import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
 
@@ -52,7 +52,7 @@ function verifyTemporaryMetadata() {
 function inspectIdentity(qualifiedLock) {
   requireSameSuiteLock(qualifiedLock, readFileSync('package-lock.json'));
   verifyTemporaryMetadata();
-  return profile.pins ? inspectAlternate(root, profile.pins) : inspectPublished(root);
+  return inspectAlternate(root, profile.pins);
 }
 
 try {

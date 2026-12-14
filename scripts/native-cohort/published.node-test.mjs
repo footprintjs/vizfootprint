@@ -10,14 +10,21 @@ test('current authored contract admits only the stable engine peer and reader li
   assert.equal(root.peerDependencies.footprintjs, '^14.0.0');
   assert.equal(root.dependencies.footprintjs, undefined);
   assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0');
-  assert.equal(root.devDependencies.footprintjs, '14.0.0');
+  assert.equal(root.devDependencies.footprintjs, '14.11.0');
+  assert.equal(root.devDependencies.agentfootprint, '21.3.0');
+  const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url)));
+  for (const [name, version] of [['agentfootprint', '21.3.0'], ['footprintjs', '14.11.0'], ['foottrace', '3.3.1']]) {
+    const paths = Object.keys(lock.packages).filter(path => path.endsWith('node_modules/' + name));
+    assert.deepEqual(paths, ['node_modules/' + name]);
+    assert.equal(lock.packages[paths[0]].version, version);
+  }
   assert.equal(root.devDependencies.contextfootprint, '0.1.1');
 });
 
 test('normal lock and every workspace resolve one real engine and reader without executing packages', () => {
   const root = fixture();
   try {
-    assert.deepEqual(inspectPublished(root).versions, { footprintjs: '14.0.0', foottrace: '2.1.0' });
+    assert.deepEqual(inspectPublished(root).versions, { footprintjs: '14.11.0', foottrace: '3.3.1' });
     assert.equal(inspectPublished(root).workspaces, 4);
   } finally { rmSync(root, { recursive: true }); }
 });
@@ -46,7 +53,9 @@ test('changed selected bytes metadata, missing locks and package aliases refuse'
 
 test('the engine is a required host peer, not an optional or hidden second owner', () => {
   for (const change of [pkg => { pkg.peerDependenciesMeta = { footprintjs: { optional: true } }; },
-    pkg => { pkg.dependencies.footprintjs = '^14.0.0'; }]) {
+    pkg => { pkg.dependencies.footprintjs = '^14.0.0'; },
+    pkg => { pkg.peerDependencies.footprintjs = '^14.11.0'; },
+    pkg => { pkg.devDependencies.footprintjs = '14.0.0'; }]) {
     const root = fixture();
     try {
       const pkg = JSON.parse(readFileSync(join(root, 'package.json'))); change(pkg);
@@ -70,7 +79,7 @@ test('the two explicit reader floors cannot be widened or silently dropped', () 
 
 test('coherent stale core metadata refuses and only the two supported reader lines pass', () => {
   for (const [name, version, accepted] of [['footprintjs', '13.0.0', false],
-    ['foottrace', '1.11.1', false], ['foottrace', '2.0.0', false], ['foottrace', '2.2.0', true],
+    ['foottrace', '1.11.1', false], ['foottrace', '2.0.0', false], ['foottrace', '2.1.0', true], ['foottrace', '2.2.0', true],
     ['foottrace', '3.0.99', false], ['foottrace', '3.1.0', true], ['foottrace', '3.3.1', true],
     ['foottrace', '4.0.0', false], ['foottrace', '3.9007199254740992.0', false]]) {
     const root = fixture();

@@ -5,12 +5,18 @@ import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } f
 
 const read = path => JSON.parse(readFileSync(new URL('../../' + path, import.meta.url)));
 
-test('the host report admits only the three exact public archive entries', () => {
-  const profile = suiteProfile('af20');
+for (const [id, agent, engine, reader] of [
+  ['af16', '16.0.0', '14.0.0', '2.2.0'],
+  ['af20', '20.2.0', '14.3.0', '2.3.2'],
+]) test(`${id} admits only its three exact public archive entries`, () => {
+  const profile = suiteProfile(id);
   const originalManifest = read('package.json');
   const original = read('package-lock.json');
   const manifest = suiteManifest(originalManifest, profile);
-  assert.equal(originalManifest.devDependencies.footprintjs, '14.0.0');
+  assert.equal(originalManifest.devDependencies.footprintjs, '14.11.0');
+  assert.equal(manifest.devDependencies.agentfootprint, agent);
+  assert.equal(manifest.devDependencies.footprintjs, engine);
+  assert.equal(manifest.dependencies.foottrace, reader);
   assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0');
   assert.deepEqual(manifest.peerDependencies, originalManifest.peerDependencies);
   const lock = structuredClone(original);

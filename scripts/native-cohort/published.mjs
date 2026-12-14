@@ -62,11 +62,10 @@ function inspectInstalled(root, pins) {
 }
 
 function inspectFloor(manifest, versions) {
-  // This source contract is deliberately closed: an exact development engine
-  // and the two supported reader floors. npm remains the general resolver.
+  // Keep the public floor independent of the newer engine required by the development agent.
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0', 'authored engine floor changed');
+  assert.equal(manifest.devDependencies.footprintjs, '14.11.0', 'authored development engine changed');
   assert.equal(versions.footprintjs, manifest.devDependencies.footprintjs, 'authored development engine differs');
-  assert.equal(manifest.peerDependencies.footprintjs, '^' + manifest.devDependencies.footprintjs,
-    'authored engine peer differs from its development floor');
   const floors = [[2, 1, 0], [3, 1, 0]];
   assert.equal(manifest.dependencies.foottrace, floors.map(v => '^' + v.join('.')).join(' || '),
     'authored stable reader ranges changed');
