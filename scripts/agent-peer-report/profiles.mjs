@@ -18,38 +18,63 @@ const hostPins = Object.freeze({
 
 export function suiteProfile(id) {
   switch (id) {
-    case 'af16': return { agent: '16.0.0', pins: null, packages: ['agentfootprint'] };
-    case 'af20': return { agent: hostPins.agentfootprint.version, pins: hostPins, packages: Object.keys(hostPins) };
+    case 'af16': return { agent: '16.0.0', pins: null };
+    case 'af20': return { agent: hostPins.agentfootprint.version, pins: hostPins };
     default: throw Error('Unknown AgentFootprint report profile');
   }
 }
 
 export function suiteManifest(original, profile) {
-  const manifest = structuredClone(original);
-  manifest.devDependencies.agentfootprint = profile.agent;
+  const { root, demo } = structuredClone(original);
+  demo.dependencies.agentfootprint = profile.agent;
   if (profile.pins) {
-    manifest.devDependencies.footprintjs = profile.pins.footprintjs.version;
-    manifest.dependencies.foottrace = profile.pins.foottrace.version;
+    root.devDependencies.footprintjs = profile.pins.footprintjs.version;
+    root.dependencies.foottrace = profile.pins.foottrace.version;
   }
-  return manifest;
+  return { root, demo };
 }
 
-export function inspectSuiteLock(original, lock, manifest, profile) {
-  const allowed = ['', ...profile.packages.map(name => 'node_modules/' + name)].sort();
+function changedRows(original, lock, allowed) {
   const paths = new Set([...Object.keys(original.packages), ...Object.keys(lock.packages)]);
   const changed = [...paths].filter(path =>
     JSON.stringify(original.packages[path]) !== JSON.stringify(lock.packages[path])).sort();
-  const expectedRoot = {
+  assert.deepEqual(changed, allowed.sort(), 'unexpected alternate package graph');
+  return changed;
+}
+
+const shared = ['footprintjs', 'foottrace'];
+const changedCore = profile => profile.pins ? shared.map(name => 'node_modules/' + name) : [];
+
+// Admit only the selected core packages before npm runs the root prepare scripts.
+export function inspectCoreLock(original, lock, manifest, profile) {
+  assert.deepEqual(lock.packages[''], {
     ...original.packages[''],
     dependencies: manifest.dependencies,
     devDependencies: manifest.devDependencies,
-  };
-  assert.deepEqual(lock.packages[''], expectedRoot, 'unexpected temporary lock root');
-  const selected = Object.fromEntries(profile.packages.map(name =>
-    [name, registryEntry(lock, name, profile.pins?.[name])]));
+  }, 'unexpected temporary lock root');
+  const selected = {};
+  for (const name of shared) selected[name] = registryEntry(lock, name, profile.pins?.[name]);
+  const paths = changedCore(profile);
+  const changed = changedRows(original, lock, paths.length ? ['', ...paths] : []);
+  return { selected, changed };
+}
+
+export function inspectSuiteLock(original, lock, manifest, profile) {
+  const core = inspectCoreLock(original.root, lock.root, manifest.root, profile);
+  assert.deepEqual(lock.demo.packages[''], {
+    ...original.demo.packages[''],
+    dependencies: manifest.demo.dependencies,
+  }, 'unexpected temporary demo root');
+  const selected = { ...core.selected, agentfootprint: registryEntry(lock.demo, 'agentfootprint', profile.pins?.agentfootprint) };
   assert.equal(selected.agentfootprint.version, profile.agent);
-  assert.deepEqual(changed, allowed, 'unexpected alternate package graph');
-  return { changed, selected };
+  for (const name of shared) {
+    const location = 'node_modules/' + name;
+    assert.equal(lock.demo.packages['../' + location].version, selected[name].version, 'stale demo link');
+    assert.deepEqual(lock.demo.packages[location], { resolved: '../' + location, link: true });
+  }
+  const paths = changedCore(profile);
+  const demo = changedRows(original.demo, lock.demo, ['', 'node_modules/agentfootprint', ...paths.map(path => '../' + path)]);
+  return { changed: { root: core.changed, demo }, selected };
 }
 
 export function requireSameSuiteLock(qualified, current) {

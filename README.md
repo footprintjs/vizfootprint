@@ -8,7 +8,7 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 15 released · 0 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 15 released · 1 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -357,6 +357,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| VZ1 | Testing | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](demo-agent/README.md). |
 | PTR2 | Released | [Single-point visibility](ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
 | C8 | Released | [External chart markers](examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
 | C9 | Released | [Smaller host setup](examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
@@ -493,9 +494,13 @@ the full projection and rechecks authority at send. See the
 
 Node.js 22 or newer is required. The host supplies the required `footprintjs ^14.0.0`
 peer; development uses engine 14.0.0. Viz executes the host's analysis charts, so
-one physical engine must own both ends of that boundary. `foottrace ^2.1.0` is a
+one physical engine must own both ends of that boundary. `foottrace ^2.1.0 || ^3.1.0` is a
 runtime dependency: Viz owns its recorded-value readers, without copied readers
-or re-exported Foottrace names. The development lock pins the test agent. Chart rendering does not require AgentFootprint. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
+or re-exported Foottrace names. A root `npm ci` builds core, UI and the Vega-Lite bridge. Run `npm run build -w vizfootprint-studio` to build Studio.
+For the mixed dashboard demo and agent integration tests, run `npm run install:demo-agent`
+after `npm ci`. This second install uses the private demo lock and shares the root
+engine and reader. Run `npm run typecheck:demo-agent` and `npm test` for the full suite.
+The [routing example](#routing-with-a-consumer-owned-rule) uses a host-owned scorer. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
 
 ### Engine and recording compatibility
 

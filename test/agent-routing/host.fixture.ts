@@ -1,5 +1,5 @@
-import { DEFAULT_ROUTING_POLICY, decideTier2, keywordScorer, validateIntentScores } from 'agentfootprint/skill-graph';
-import type { IntentCandidate, IntentScorer, RoutingPolicy } from 'agentfootprint/skill-graph';
+import { DEFAULT_ROUTING_POLICY, decideTier2, keywordScorer, validateIntentScores } from '../../demo-agent/routing-host.js';
+import type { IntentCandidate, IntentScorer, RoutingPolicy } from '../../demo-agent/routing-host.js';
 import type { RouteNode, RoutePort, RouteVerdict } from '../../src/links/route.js';
 
 /** Exactly the thin adapter a consumer owns; scorer traits stay with its rule. */
