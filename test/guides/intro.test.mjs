@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import root from '../../vitest.config.ts';
@@ -31,7 +32,11 @@ it('keeps local assets and links in the introduction usable from a checkout', ()
 
 it('starts with the runnable example and pins its runtime dependencies to the tested lock', () => {
   const quick = section('Quick start');
-  const lock = JSON.parse(read('./package-lock.json'));
+  // The peer report temporarily replaces the working lock to exercise older
+  // hosts. The quick start always describes the authored release graph.
+  const lock = JSON.parse(process.env.SOURCE_HEAD
+    ? execFileSync('git', ['show', 'HEAD:package-lock.json'], { cwd: here('./'), encoding: 'utf8' })
+    : read('./package-lock.json'));
   for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
     expect(quick).toContain(name + '@' + lock.packages['node_modules/' + name].version);
   }
