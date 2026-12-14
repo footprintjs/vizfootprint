@@ -493,8 +493,9 @@ the full projection and rechecks authority at send. See the
 
 Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
 The stable range is `^14.0.0`. This branch also admits exactly `15.0.0-rc.0`
-for testing with Foottrace 3.3.1. The Studio installation needs its own
-compatible StoryDeck before it can run on this candidate. Viz executes the host's analysis charts, so one physical engine must own
+for testing with Foottrace 3.3.1. Studio’s `desk`, `make` and `story`
+entries need a compatible StoryDeck for this trial. The `report` entry does
+not load StoryDeck. Viz executes the host's analysis charts, so one physical engine must own
 both ends of that boundary. Viz uses `foottrace ^2.1.0 || ^3.1.0` to read
 recorded values. The development lock selects FootPrintJS 14.11.0, Foottrace
 3.3.1 and AgentFootprint 21.3.0. Chart rendering does not require AgentFootprint. The [offline agent example](skills/vizfootprint/examples/agent.mjs) targets AgentFootprint 20.23.0.
