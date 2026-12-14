@@ -33,7 +33,7 @@ export function Sales() {
   const [active, activate] = useState('orders');
   const [split, resize] = useState<WorkspaceSplit | null>(null);
   return <Suspense fallback={<p>Opening dashboards…</p>}>
-    <Boards scope="public-sample-v1" style={{ height: 480 }}
+    <Boards scope="public-sample" style={{ height: 480 }}
       sheets={[{ id: 'orders', label: 'Orders' }, { id: 'returns', label: 'Returns' }]}
       activeId={active} onActivate={activate} split={split} onSplitChange={resize}
       openSheet={async ({ id }) => ({

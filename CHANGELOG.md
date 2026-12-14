@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 9.0.0 — 2026-12-14
 
-- Load Studio’s optional `/workspace` entry for independent dashboard sheets, resizable panes, saved figures from several sheets on a slide and assistant turns scoped to the active sheet.
+- **Breaking:** Handle `custom` in exhaustive switches on `ChartDescription.kind`. Error-bar layers now publish a description under their own layer address, even for existing frames. If a frame permits summaries, add the authorized range layer to `describeOnly` alongside the current entries. Use `layerAddress(viewId, layerId)` from `vizfootprint/def`. Without a grant for a visible layer, the assistant refuses preparation with `View unavailable`. Grant measured mark access separately only when intended.
 
-- Custom charts can register descriptions and optional measured marks. If you switch exhaustively over chart kinds, handle the new `custom` value. The sequence logo example now supports Enter and Space.
+- Load Studio’s optional `vizfootprint-studio/workspace` entry for independent dashboard sheets, resizable panes, saved figures from several sheets on a slide and assistant turns scoped to the active sheet.
+- Custom charts can register descriptions and optional measured marks. The sequence logo example now supports Enter and Space.
 - Read individual error-bar endpoints and scatter panel points with explicit access. A new measurement retires earlier targets even when the axis limits stay fixed.
+- Layered scatter points respect the dashboard’s `includeValues: false` setting on initial render and updates. This also applies when the host supplies a point reader.
 - Bundle in-memory charts in esbuild without installing the optional DuckDB browser engine. The renderer comparison now checks real resize events on both dependency sets.
 
 ## 8.2.0 — 2026-12-14
