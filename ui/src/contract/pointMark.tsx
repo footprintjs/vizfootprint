@@ -35,7 +35,7 @@ function coordinate(cell: unknown, temporal: boolean): number {
 }
 
 /** One layer (or one view) of points. */
-export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Element {
+export function pointMark(d: MarkDraw, options: ScatterRendererOptions, screen?: VizScatterProps['screen']): JSX.Element {
   const x = boundField(d.encodings, 'x', 'x');
   const y = boundField(d.encodings, 'y', 'y');
   const color = d.encodings['color'];
@@ -69,6 +69,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions): JSX.Ele
       // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
       {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
+      screen={screen}
       labelField={options.labelField} brushAxis={options.brushAxis}
       {...(color === undefined ? {} : { colorField: color })}
       {...(options.legend === undefined ? {} : { legend: options.legend })}

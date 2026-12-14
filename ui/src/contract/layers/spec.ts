@@ -1,6 +1,7 @@
 import type { HistogramRendererOptions } from '../histogramMark.js';
 import type { LineRendererOptions } from '../lineMark.js';
 import type { ScatterRendererOptions } from '../pointMark.js';
+import type { MarkScreen } from '../locate.js';
 
 /**
  * One layer's MARK, as the host names it. The contract carries rows, never
@@ -14,6 +15,8 @@ import type { ScatterRendererOptions } from '../pointMark.js';
 export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
+  /** point only. Opt in to the committed scatter marks of this layer. Disabled with includeValues: false. */
+  readonly pointScreen?: MarkScreen;
   /** point · line: the row field carrying a stable STRING id (the id a mark says on the `hover` verb; a number is no id). Default `'id'`. */
   readonly idField?: string;
   /** bar · histogram: the row field listing the rows each mark counts (string ids; any other entry is a row with no id), for the `hover` verb and `RenderState.hover`. Default `'rowIds'`. */

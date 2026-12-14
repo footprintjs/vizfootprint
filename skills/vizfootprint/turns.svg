@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 472" width="960" height="472" role="img" aria-labelledby="title summary">
+<title id="title">One dashboard, two turns</title>
+<desc id="summary">The first question includes Wait and Tickets. The agent points at North, eight minutes. You click North. Your follow-up includes only the changed Wait chart. A note links back to your selection at step two.</desc>
+<defs>
+  <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#dedbd3"/></pattern>
+  <path id="cursor" d="M0 0L5 34L12 26L21 39L28 34L19 22L33 21Z" fill="#18181b" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:19px;fill:#18181b}
+    .title{font-weight:760;font-size:32px;letter-spacing:-1.1px}
+    .caps,.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;letter-spacing:1.35px;font-weight:600;fill:#605d59}
+    .code{font-size:16px;letter-spacing:0;fill:#5f42c8}.bold{font-weight:680}.muted{fill:#65636b;font-size:16px}
+    .pane{fill:#fff;stroke:#dcd9d2;stroke-width:1.4}.wire{stroke:#c6c3bd;stroke-width:2;stroke-dasharray:4 6}
+    .phase,.selected,.hand,.travel,.back,.advance{opacity:0}.one{opacity:1}
+    @keyframes frame{0%,18%{opacity:1}20%,98%{opacity:0}100%{opacity:1}}
+    @keyframes pick{0%,47%,99%,100%{opacity:0}48%,98%{opacity:1}}
+    @keyframes click{0%,40%,56%,100%{opacity:0;transform:translate(110px,55px)}43%{opacity:1}47%,51%{opacity:1;transform:translate(0,0)}48%{transform:scale(.87)}55%{opacity:0;transform:translate(50px,18px)}}
+    @keyframes pass{0%,3%,17%,100%{opacity:0}4%{opacity:1;transform:translateX(0)}16%{opacity:1;transform:translateX(122px)}17%{transform:translateX(122px)}}
+    @keyframes progress{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+    @media (prefers-reduced-motion:no-preference){
+      .phase{animation:frame 18s linear infinite both}.two{animation-delay:-14.4s}.three{animation-delay:-10.8s}.four{animation-delay:-7.2s}.five{animation-delay:-3.6s}
+      .selected{animation:pick 18s infinite}.hand{animation:click 18s ease-in-out infinite}
+      .travel,.back{animation:pass 18s ease-in-out infinite}.again{animation-delay:-7.2s}.back{animation-delay:-14.4s}
+      .advance{opacity:1;animation:progress 18s linear infinite}
+    }
+  </style>
+</defs>
+<rect width="960" height="472" rx="18" fill="#fbfaf7"/><rect width="960" height="472" rx="18" fill="url(#dots)"/>
+<g transform="translate(32 34)">
+  <circle cx="6" cy="-5" r="6" fill="#f8c533"/><text x="22" class="caps">VIZFOOTPRINT</text>
+  <text x="895" text-anchor="end" class="caps">SCRIPTED WALKTHROUGH</text>
+</g>
+<g transform="translate(32 83)">
+  <text class="title phase one">Your question travels with both charts.</text>
+  <text class="title phase two">The agent points without selecting.</text>
+  <text class="title phase three">You click North. The chart updates locally.</text>
+  <text class="title phase four">Your next question carries one changed chart.</text>
+  <text class="title phase five">The finding links back to your selection.</text>
+</g>
+<g transform="translate(32 110)">
+  <rect class="pane" width="378" height="316" rx="16"/>
+  <text x="22" y="36" class="bold">Wait by desk</text><text x="354" y="35" class="muted" text-anchor="end">minutes</text>
+  <rect x="53" y="79" width="102" height="104" rx="5" fill="#7354e9"/>
+  <rect x="220" y="144" width="102" height="39" rx="5" fill="#7354e9"/>
+  <path d="M22 183H356" stroke="#d7d4de"/>
+  <g text-anchor="middle"><text x="104" y="69" class="bold">8</text><text x="271" y="134" class="bold">3</text>
+    <text x="104" y="208">North</text><text x="271" y="208">South</text></g>
+  <path d="M22 228H356" stroke="#e6e4df"/><text x="22" y="257" class="bold">Tickets by desk</text>
+  <rect x="53" y="286" width="102" height="12" rx="3" fill="#9daabb"/><rect x="220" y="276" width="102" height="22" rx="3" fill="#9daabb"/>
+  <text x="104" y="280" text-anchor="middle" class="muted">12</text><text x="271" y="270" class="muted" text-anchor="middle">22</text>
+  <g class="phase two">
+    <rect x="47" y="73" width="114" height="116" rx="9" fill="none" stroke="#6840d7" stroke-width="3"/>
+    <rect x="100" y="90" width="144" height="40" rx="20" fill="#211e2c"/>
+    <text x="172" y="116" text-anchor="middle" style="fill:white;font-weight:600;font-size:17px">North · 8 min</text>
+  </g>
+  <rect class="selected" x="52" y="78" width="104" height="106" rx="6" fill="none" stroke="#15141c" stroke-width="4"/>
+  <g transform="translate(102 138)"><use href="#cursor" class="hand"/></g>
+</g>
+<g transform="translate(418 253)">
+  <path d="M0 0H124" class="wire"/>
+  <g class="phase one"><text x="62" y="-30" class="caps" text-anchor="middle">CONTEXT</text><path d="M113 -7L124 0L113 7" fill="none" stroke="#29252d" stroke-width="2.5"/></g>
+  <g class="phase two"><text x="62" y="-30" class="caps" text-anchor="middle">TOOL</text><path d="M11 -7L0 0L11 7" fill="none" stroke="#29252d" stroke-width="2.5"/></g>
+  <g class="phase three"><text x="62" y="-30" class="caps" text-anchor="middle">LOCAL</text><circle cx="62" r="14" fill="#fff" stroke="#c6c3bd"/><path d="M58 -6V6M66 -6V6" stroke="#433c32" stroke-width="3"/></g>
+  <g class="phase four"><text x="62" y="-30" class="caps" text-anchor="middle">DIFF</text><path d="M113 -7L124 0L113 7" fill="none" stroke="#29252d" stroke-width="2.5"/></g>
+  <g class="phase five"><text x="62" y="-30" class="caps" text-anchor="middle">CITATION</text><circle cx="8" r="5" fill="#7155df"/><circle cx="116" r="5" fill="#7155df"/></g>
+  <g fill="#ffcc3b" stroke="#cb9505"><circle class="travel" r="9"/><circle class="travel again" r="7"/>
+    <g transform="translate(124 0) scale(-1 1)"><circle class="back" r="9" fill="#7354e9" stroke="#5136b9"/></g>
+  </g>
+</g>
+<g transform="translate(550 110)">
+  <rect class="pane" width="378" height="316" rx="16"/>
+  <g transform="translate(23 36)">
+    <g class="phase one">
+      <text class="caps">YOU  /  TURN 1</text>
+      <text y="43" class="bold">Which desk had the longest wait?</text>
+      <rect y="76" width="332" height="124" rx="10" fill="#f6f4fc"/>
+      <text x="18" y="108" class="code">full · 2 charts</text>
+      <text x="18" y="143">Wait by desk</text><text x="18" y="177">Tickets by desk</text>
+      <text y="245" class="muted">Visible fields, axes and selection</text>
+    </g>
+    <g class="phase two">
+      <text class="caps">AGENT  /  TURN 1</text>
+      <text y="43" class="bold">North had the longest wait.</text>
+      <path d="M0 92H144" stroke="#ffda65" stroke-width="14"/>
+      <text y="94" class="title">8 minutes</text>
+      <text y="151" class="code">chart_context</text>
+      <text y="183" class="code">point_at_mark</text>
+      <text y="245" class="muted">Temporary pointer · Step 1</text>
+    </g>
+    <g class="phase three">
+      <text class="caps">YOU  /  ON THE DASHBOARD</text>
+      <text y="43" class="bold">North is selected.</text>
+      <rect y="76" width="332" height="124" rx="10" fill="#f6f4fc"/>
+      <text x="18" y="110" class="code">revision 1 → 2</text>
+      <text x="18" y="145">Wait by desk</text><text x="311" text-anchor="end" y="145" class="bold">North</text>
+      <text x="18" y="178">Tickets</text><text x="311" text-anchor="end" y="178" class="muted">unchanged</text>
+      <text y="245" class="muted">Selection saved locally · Step 2</text>
+    </g>
+    <g class="phase four">
+      <text class="caps">YOU  /  TURN 2</text><text y="43" class="bold">Did I choose that desk?</text>
+      <rect y="76" width="332" height="124" rx="10" fill="#f6f4fc"/>
+      <text x="18" y="110" class="code">delta · 1 chart</text>
+      <text x="18" y="145">Wait by desk</text>
+      <text x="18" y="178" class="bold">Selected · North</text>
+      <text y="245" class="muted">The earlier turn still has Tickets.</text>
+    </g>
+    <g class="phase five">
+      <text class="caps">AGENT  /  TURN 2</text>
+      <text y="43" class="bold">Yes. You chose North.</text>
+      <rect y="76" width="332" height="124" rx="10" fill="#fff5d1"/>
+      <text x="18" y="106" class="caps">SAVED FINDING</text>
+      <text x="18" y="142" class="bold">North · 8 minutes</text>
+      <text x="18" y="177">Linked to step 2</text>
+      <text y="245" class="code">viz.note</text>
+    </g>
+  </g>
+</g>
+<g transform="translate(32 449)"><rect width="896" height="5" rx="2" fill="#e0ddd7"/><rect class="advance" width="896" height="5" rx="2" fill="#f7c633"/></g>
+</svg>

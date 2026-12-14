@@ -122,8 +122,8 @@ export type {
 
 // the LAYER PORT: a frame layer as an adapter (`./layers/README.md`). The library's own five kinds are
 // adapters on it (`defaultLayerAdapters`), and `layeredRenderer({ adapters })` draws with any list.
-export { defaultLayerAdapters, errorBarLayer } from './layers/index.js';
-export type { LayerAdapter, LayerFacts, LayerCheck, LayerContext, LayerMount, LayerRefusals, LayerKeyDraw, ColumnScale, ExtentMark } from './layers/index.js';
+export { defaultLayerAdapters, createErrorBarsAdapter, errorBarLayer } from './layers/index.js';
+export type { LayerAdapter, LayerFacts, LayerCheck, LayerContext, LayerMount, LayerSummary, LayerRefusals, LayerKeyDraw, ColumnScale, ExtentMark } from './layers/index.js';
 // what a layer is drawn from (`mount`'s and `update`'s draw), and the key a layer's `seriesKey` returns
 export type { MarkDraw } from './markDraw.js';
 export type { FrameSeriesKey } from '../charts/lineLegend/frameKey.js';

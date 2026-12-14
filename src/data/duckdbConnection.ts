@@ -514,7 +514,11 @@ export function workerScriptFor(mainWorker: unknown): string {
 
 /** DuckDB-WASM in a browser: a bundle off the caller's map or the CDN's, a worker off a blob, an async database. */
 async function openInBrowser(options: DuckDBConnectionOptions): Promise<SqlConnection> {
-  const duckdb = await import('@duckdb/duckdb-wasm');
+  // Handle the optional import at its call site. Bundlers can then leave a
+  // missing peer out of in-memory charts and still split the installed peer.
+  const duckdb = await import('@duckdb/duckdb-wasm').catch((cause: unknown) => {
+    throw new Error('Could not load the optional @duckdb/duckdb-wasm browser engine.', { cause });
+  });
   const bundle = await duckdb.selectBundle(browserBundlesOf(options.bundles, duckdb.getJsDelivrBundles));
   // The worker is loaded from a blob that imports the bundle's own script — the recipe
   // DuckDB-WASM documents and Mosaic's own connector uses (`connectors/wasm.js`, `initDatabase`).

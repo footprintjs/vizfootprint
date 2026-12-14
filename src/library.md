@@ -80,7 +80,10 @@ Links use the source checkout. With installed archives, open each entry path ins
 | [Browse demos](../studio/src/cards/README.md) | `vizfootprint-studio/cards` | [src/cards/index.ts](../studio/src/cards/index.ts) | `DemoGallery` |
 | [Replay a story](../studio/src/story/README.md) | `vizfootprint-studio/story` | [src/story/index.ts](../studio/src/story/index.ts) | `StoryStage` |
 | [Replay approved chart changes](../studio/src/dashboardCharts/README.md) | `vizfootprint-studio/dashboard-charts` | [src/dashboardCharts/index.ts](../studio/src/dashboardCharts/index.ts) | [`createDashboardChartHistory`](../skills/vizfootprint/examples/history.mjs) |
+| [Compare independent sheets and save a story](../studio/src/workspace/README.md) | `vizfootprint-studio/workspace` | [src/workspace/index.ts](../studio/src/workspace/index.ts) | `DashboardWorkspace` |
 | [Read a saved report](../studio/src/report/README.md) | `vizfootprint-studio/report` | [src/report/index.ts](../studio/src/report/index.ts) | `ReportReader` |
+
+- **Workspace** · [assistant](../studio/src/workspace/assistant/README.md) · [evidence](../studio/src/workspace/evidence/README.md) · [panes](../studio/src/workspace/panes/README.md)
 
 ## [vizfootprint-vega-lite](../bridges/vega-lite/README.md)
 

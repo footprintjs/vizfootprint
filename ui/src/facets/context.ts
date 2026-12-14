@@ -45,6 +45,7 @@ export function facetContext(dashboard: DashboardContext, viewId: string) {
     listeners = [];
   }
   return {
+    includeValues,
     pause,
     clear() {
       pause();

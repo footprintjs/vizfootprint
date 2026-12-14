@@ -59,6 +59,7 @@ describe('the committed checkout is one release', () => {
 
 describe('lockstepProblems names each break', () => {
   const v = releaseVersion(committed);
+  const other = String(Number(v.split('.')[0]) + 1) + '.0.0';
   /** A copy of the committed release with one change applied. */
   const broken = (change) => {
     const copy = structuredClone(committed);
@@ -68,13 +69,13 @@ describe('lockstepProblems names each break', () => {
   const table = [
     {
       case: 'one package bumped, three not',
-      change: (r, at) => { at('studio').manifest.version = '9.0.0'; },
+      change: (r, at) => { at('studio').manifest.version = other; },
       expected: [
-        `the four packages must share one version; they have vizfootprint ${v}, vizfootprint-ui ${v}, vizfootprint-studio 9.0.0, vizfootprint-vega-lite ${v}`,
-        `vizfootprint-studio names vizfootprint "^${v}" as a peer; it ships in 9.0.0, so the range is "^9.0.0"`,
-        `vizfootprint-studio names vizfootprint-ui "^${v}" as a peer; it ships in 9.0.0, so the range is "^9.0.0"`,
-        `vizfootprint-studio develops against vizfootprint-ui "${v}"; the workspace sibling is "9.0.0"`,
-        `package-lock.json holds vizfootprint-studio at ${v}; its package.json says 9.0.0`,
+        `the four packages must share one version; they have vizfootprint ${v}, vizfootprint-ui ${v}, vizfootprint-studio ${other}, vizfootprint-vega-lite ${v}`,
+        `vizfootprint-studio names vizfootprint "^${v}" as a peer; it ships in ${other}, so the range is "^${other}"`,
+        `vizfootprint-studio names vizfootprint-ui "^${v}" as a peer; it ships in ${other}, so the range is "^${other}"`,
+        `vizfootprint-studio develops against vizfootprint-ui "${v}"; the workspace sibling is "${other}"`,
+        `package-lock.json holds vizfootprint-studio at ${v}; its package.json says ${other}`,
       ],
     },
     {

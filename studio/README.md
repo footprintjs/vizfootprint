@@ -1,11 +1,13 @@
 # vizfootprint-studio
 
+[Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint-studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
+
 For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint-studio/report`. It works without the dashboard editor or the scrolling player.
 
 A **desk** is a whole provenance dashboard, installable.
 
-[vizfootprint](../README.md) records what a person did to a dashboard and can say
-afterwards how it got to what it is showing. [vizfootprint-ui](../ui/README.md)
+[vizfootprint](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/README.md) records what a person did to a dashboard and can say
+afterwards how it got to what it is showing. [vizfootprint-ui](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/ui/README.md)
 draws the pieces of one — a cockpit shell, eight charts, a time-travel bar, a
 branch map, the honesty panels. Between those two there was, until now, a gap the
 size of a real application: somebody still had to write the eleven hundred lines
@@ -102,6 +104,7 @@ Two things follow that are easy to miss:
 | `vizfootprint-studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
 | `vizfootprint-studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
 | `vizfootprint-studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
+| `vizfootprint-studio/workspace` | [`DashboardWorkspace`, `WorkspaceStory` and `createWorkspaceAssistant`](src/workspace/README.md) for independent sheets, split views, saved evidence and active-sheet actions |
 | `vizfootprint-studio/package.json` | the convention |
 
 Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.
@@ -207,7 +210,7 @@ exists to prevent.
 The package carries the core's version, and names the core and the ui of its own
 release as peers (`^<version>`), so npm places it beside them even where an app's
 root holds older ones. Its archive ships the `LICENSE`. See the
-[release scripts](../scripts/release/README.md).
+[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/scripts/release/README.md).
 
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.

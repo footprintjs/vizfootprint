@@ -11,7 +11,7 @@ const json = path => JSON.parse(readFileSync(path, 'utf8'));
 function dependencies(lock, packs, context) {
   const version = key => lock['node_modules/' + key].version;
   const deps = Object.fromEntries(packs.map(({ name, filename }) => [name, 'file:./' + filename]));
-  const locked = ['@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom'];
+  const locked = ['esbuild', '@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom'];
   // Desk, Make and Story all use this peer, even in a host without an agent.
   deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
   if (context.full) {

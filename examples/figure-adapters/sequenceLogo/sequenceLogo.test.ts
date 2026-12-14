@@ -20,7 +20,7 @@
  * | a host hover on a position                       | —                                        | outlined through the shared hover rule                    |
  * | `checkLayerAdapter` on three cases               | —                                        | every step holds                                          |
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkLayerAdapter, emptySelection, layeredRenderer, RENDERER_PROTOCOL_VERSION, type LayerConformanceCase, type RenderRow } from 'vizfootprint-ui';
 import { logoPlan, logoWords, type LogoSpec } from './plan.js';
 import { sequenceLogo } from './sequenceLogo.js';
@@ -111,11 +111,32 @@ describe('drawn through the frame', () => {
   function draw(rows: readonly RenderRow[], hover: readonly string[] | null = null, spec: Readonly<Record<string, unknown>> = DNA) {
     const el = document.createElement('div');
     document.body.append(el);
-    const callbacks = { emit: () => {}, hover: () => {}, navigate: () => {}, reencodeRequest: () => {} };
+    const callbacks = { emit: vi.fn(), hover: () => {}, navigate: () => {}, reencodeRequest: () => {} };
     const mounted = layeredRenderer({ layers: { logo: spec as never }, adapters: [sequenceLogo] }).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'v', callbacks });
     mounted.update({ rows: [], encodings: {}, selection: emptySelection('v'), hover, theme: {}, size: { width: 480, height: 320 }, layers: [{ layerId: 'logo', table: 't', rows, encodings: BIND }] });
-    return { el, close: () => { mounted.unmount(); el.remove(); } };
+    return { el, emit: callbacks.emit, close: () => { mounted.unmount(); el.remove(); } };
   }
+
+  it('offers the same action by pointer, Enter and Space, once per press', () => {
+    const { el, emit, close } = draw(MOTIF);
+    const buttons = el.querySelectorAll<SVGGElement>('[role="button"][tabindex="0"]');
+    expect(buttons).toHaveLength(4);
+    const target = buttons[2]!;
+    target.focus();
+    expect(document.activeElement).toBe(target);
+    const press = (key: string, repeat = false) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, cancelable: true }));
+    target.dispatchEvent(new MouseEvent('click'));
+    expect(press('Enter')).toBe(false);
+    expect(press(' ')).toBe(false);
+    expect(press(' ', true)).toBe(false);
+    expect(press('ArrowRight')).toBe(true);
+    expect(emit).toHaveBeenCalledTimes(3);
+    expect(emit.mock.calls[0]![0]).toMatchObject({ rawValue: 3 });
+    expect(emit.mock.calls[1]).toEqual(emit.mock.calls[0]);
+    expect(emit.mock.calls[2]).toEqual(emit.mock.calls[0]);
+    close();
+  });
 
   it('each letter is the letter itself in its colour, and the mount is named position by position', () => {
     const { el, close } = draw(MOTIF);

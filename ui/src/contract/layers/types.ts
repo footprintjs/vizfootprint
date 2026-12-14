@@ -91,14 +91,26 @@ export interface ExtentMark {
  * warning inside its own box.
  */
 export interface LayerContext {
+  /** A metadata-only dashboard sets false. Do not register a measurement reader in that scope. */
+  readonly includeValues?: boolean;
   /** This layer's warnings, as sentences. Each call replaces the last; `[]` clears them. The frame lists them under this layer. */
   report(warnings: readonly string[]): void;
+}
+
+/** A committed layer's approved description. No gestures, DOM references or row objects. */
+export interface LayerSummary {
+  readonly marks: number;
+  readonly omitted: number;
+  readonly partial?: true;
+  readonly details?: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** A mounted layer: redrawn with each new draw, removed on unmount. */
 export interface LayerMount {
   update(draw: MarkDraw): void;
   unmount(): void;
+  /** Opt into dashboard descriptions. Called after a successful paint, only for an enrolled frame. */
+  summary?(): LayerSummary;
 }
 
 /** What a series key is built from: the layer's rows and bindings, the scales it is drawn on, its fold and its voice. */

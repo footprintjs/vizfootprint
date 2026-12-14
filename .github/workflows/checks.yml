@@ -208,6 +208,10 @@ jobs:
         with:
           name: viz-pack-${{ matrix.node }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/viz-pack
+      - name: Bundle installed charts without optional agents or DuckDB
+        env:
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: npm run check:consumer -- --online
       - name: Verify checksums and run examples with installed packages
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack

@@ -17,7 +17,6 @@ const size = bytes => ({ bytes: Buffer.byteLength(bytes), gzip: gzipSync(bytes, 
 async function bundle(renderer, screen) {
   const { outputFiles } = await build({
     entryPoints: ['dashboard.js'], bundle: true, minify: true, write: false, jsx: 'automatic',
-    external: ['@duckdb/duckdb-wasm'], // Optional lazy database is never called in this host.
     define: { WITH_SCREEN: JSON.stringify(screen) },
     alias: { 'example-renderer': resolve(renderer) },
   });
@@ -106,7 +105,6 @@ try {
   if (!show) {
     const { outputFiles } = await build({
       entryPoints: ['points.jsx'], bundle: true, minify: true, write: false, jsx: 'automatic',
-      external: ['@duckdb/duckdb-wasm'],
     });
     results.points = await pointChecks(browser, outputFiles[0].text, css);
     console.log(JSON.stringify(results, null, 2));

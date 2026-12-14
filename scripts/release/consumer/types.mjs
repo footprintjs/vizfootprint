@@ -26,7 +26,11 @@ export function types({ scratch, adapters, test, run, write }, modules) {
   const example = entries.match(/^```tsx\n([\s\S]*?)^```/m);
   assert(example, 'Lazy chart example missing');
   write('lazy-chart.tsx', example[1]);
-  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx']);
+  const context = readFileSync(join(scratch, 'node_modules/vizfootprint-ui/src/chartContext/README.md'), 'utf8');
+  const meter = context.match(/### Measured custom marks[\s\S]*?^```tsx\n([\s\S]*?)^```/m);
+  assert(meter, 'Measured chart example missing');
+  write('custom-chart.tsx', meter[1]);
+  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx', 'custom-chart.tsx']);
   check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true);
   if (adapters) {
     check('story-nodenext', "import * as story from 'vizfootprint-studio/story';");

@@ -7,7 +7,7 @@ export interface ChartChannel {
   readonly domain?: readonly (string | number)[] | undefined;
 }
 
-export type ChartKind = 'bar' | 'line' | 'scatter' | 'histogram' | 'heatmap' | 'boxplot' | 'table' | 'network' | 'map' | 'frame';
+export type ChartKind = 'bar' | 'line' | 'scatter' | 'histogram' | 'heatmap' | 'boxplot' | 'table' | 'network' | 'map' | 'frame' | 'custom';
 
 /** The fields shared by a render and its committed description. */
 export interface ChartFields {

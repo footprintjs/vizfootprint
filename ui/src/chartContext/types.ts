@@ -24,7 +24,7 @@ export interface DashboardContextOptions {
   readonly includeHover?: boolean;
   /** Count hovers without publishing row identifiers unless explicitly permitted. */
   readonly hoverKeys?: boolean;
-  /** Withhold domains, literal selections and outlines. Labels and field metadata are still readable. */
+  /** Withhold domains, literal selections, outlines and custom details. Labels and field metadata are still readable. */
   readonly includeValues?: boolean;
   /** Host metadata for derived measures. It may fill a missing field but cannot replace a bound field. */
   readonly metadata?: Readonly<Record<string, {

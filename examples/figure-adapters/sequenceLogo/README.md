@@ -12,6 +12,7 @@ const renderer = layeredRenderer({ layers: { motif }, adapters: [...defaultLayer
 // a layer { rows: [{ position: 1, frequencies: { A: 1 }, id: 'p1' }, …], encodings: { x: 'position' } }
 ```
 
+- Click a position or focus it and press Enter or Space. A held key selects only once.
 - A position's height is log2(N) − H bits, N the alphabet's size and H the entropy of its frequencies; each letter's share is its frequency, the most frequent on top (`plan.ts`).
 - Frequencies may sum to 1 within ±0.01 (rounding). Such a row is first divided by its sum, so it is drawn as the distribution it rounds and no stack rises above log2(N): `{ A: 1.009 }` is drawn at 2 bits, not 2.013.
 - Each letter is drawn as the letter itself in its colour (WebLogo's nucleotide colours, or the spec's `colors`), so colour is never the only cue.

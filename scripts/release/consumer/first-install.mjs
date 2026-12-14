@@ -1,0 +1,51 @@
+// Run inside the isolated consumer. A database exception in an example
+// must never be necessary for an ordinary chart to build.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
+import { build } from 'esbuild';
+
+const host = createRequire(import.meta.url);
+if (process.argv[2] === 'with-db') {
+  const { metafile } = await build({
+    stdin: { contents: "export { duckdbConnection } from 'vizfootprint/data'", resolveDir: process.cwd() },
+    write: false, bundle: true, format: 'esm', platform: 'browser', splitting: true,
+    outdir: 'split', metafile: true, logLevel: 'silent',
+  });
+  const loaded = Object.values(metafile.outputs).some(file =>
+    file.entryPoint?.includes('@duckdb/duckdb-wasm') && file.bytes > 0);
+  assert(loaded, 'Installed DuckDB engine needs its own lazy browser chunk');
+} else {
+  assert.equal(process.argv[2], 'no-db');
+  assert.throws(() => host.resolve('@duckdb/duckdb-wasm'), { code: 'MODULE_NOT_FOUND' });
+  await chartImports();
+}
+
+
+async function chartImports() {
+  const entries = [
+    ['vizfootprint-ui/bar', 'VizBar', 26000],
+    ['vizfootprint-ui', 'VizBar', 32000],
+    ['vizfootprint-ui', 'ChartFrame, Axis, linearScale', 8000],
+    ['vizfootprint-ui/context', 'createDashboardContext', 1500],
+    ['vizfootprint-ui/context', 'useCustomChart'],
+    ['vizfootprint-ui/map', 'VizMap'],
+    ['vizfootprint-ui/pointer', 'createVizDashboardAssistant'],
+    ['vizfootprint/agent', 'vizAsTools'],
+    ['vizfootprint', 'buildDashboard'],
+    ['vizfootprint-studio/report', 'ReportReader'],
+    ['vizfootprint-studio/workspace', 'DashboardWorkspace, WorkspaceStory, createWorkspaceAssistant'],
+  ];
+  // In-memory hosts must resolve all these imports without any database workaround.
+  for (const [path, names, budget] of entries) {
+    const { outputFiles, metafile } = await build({
+      stdin: { contents: 'export {' + names + '} from ' + JSON.stringify(path), resolveDir: process.cwd() },
+      write: false, bundle: true, format: 'esm', platform: 'browser', minify: true,
+      metafile: true, external: ['react', 'react-dom'], logLevel: 'silent',
+    });
+    const bytes = gzipSync(outputFiles[0].contents).length;
+    if (budget) assert(bytes <= budget, path + ' ' + names + ' grew to ' + bytes + ' gzip bytes');
+    assert(!Object.keys(metafile.inputs).some(key => key.includes('/agentfootprint/')), path);
+    console.log(path, names, bytes);
+  }
+}

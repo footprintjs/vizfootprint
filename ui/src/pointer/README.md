@@ -284,7 +284,7 @@ when a visible point above it has the same value.
 For a separately mounted scatter grid, pass the same dashboard to
 [`mountFacetGrid`](../facets/README.md) and list its view ID in
 `facets` to share the panel summaries. This grants no measurement or
-pointing access to an individual panel.
+pointing access to an individual panel. To opt in, see [measuring a point in its panel](../facets/README.md#measure-a-point-in-its-panel).
 
 ### Bounds and lifetime
 

@@ -8,7 +8,7 @@ const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
 const programs = readdirSync(new URL('../../examples/', import.meta.url))
   .filter(file => file.endsWith('.mjs')).sort();
-const files = JSON.parse(read('package.json')).files;
+const { files, workspaces, version } = JSON.parse(read('package.json'));
 const shipped = files.filter(name => /^examples\/[^/]+\.mjs$/.test(name)).sort();
 deepStrictEqual(shipped, programs.map(file => 'examples/' + file));
 const rows = programs.map(file => {
@@ -17,7 +17,16 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
-checkedFile('README.md', foundationSummary(read('README.md')), write);
+// Examples and screenshots outside the archive follow the same release tag.
+for (const dir of ['', ...workspaces]) {
+  const file = dir ? dir + '/README.md' : 'README.md';
+  const text = dir ? read(file) : foundationSummary(read(file));
+  const tagged = text.replace(
+    /(https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/blob|raw\.githubusercontent\.com\/footprintjs\/vizfootprint)\/v)[\d.]+(?=\/)/g,
+    (_, prefix) => prefix + version,
+  );
+  checkedFile(file, tagged, write);
+}
 document('src/library.md', libraryIndex(), write);
 document('examples/README.md', [
   '# Runnable examples', '',

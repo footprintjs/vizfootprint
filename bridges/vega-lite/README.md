@@ -1,6 +1,6 @@
 # vizfootprint-vega-lite
 
-The one first-party renderer bridge for [`vizfootprint-ui`](../../ui/README.md). It draws a single-view
+The one first-party renderer bridge for [`vizfootprint-ui`](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/ui/README.md). It draws a single-view
 Vega-Lite spec inside a dashboard as a contract `Renderer`: it answers the handshake, derives its
 capabilities from the spec, mirrors the host's data and selection, and sends one interval emission per
 completed brush gesture.
@@ -17,8 +17,8 @@ spec in Node before mounting a renderer in the browser. From the repository root
 
 - It carries the core's version and is released with the other three packages.
 - Peers: `vizfootprint` and `vizfootprint-ui`, each at `^<version>` of the release it ships in, so npm loads
-  that release's core and UI beside it ([release scripts](../../scripts/release/README.md)).
+  that release's core and UI beside it ([release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/scripts/release/README.md)).
 - Dependencies: `vega` and `vega-lite` at exact versions, never a range. `src/versionPin.test.ts` fails when
   the installed versions drift from the pin.
 
-Install and release steps are in the [top README](../../README.md#status-and-install).
+Install and release steps are in the [top README](https://github.com/footprintjs/vizfootprint/blob/v9.0.0/README.md#status-and-install).
