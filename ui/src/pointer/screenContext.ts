@@ -3,7 +3,8 @@
  * in the UI alone says nothing about that. Every read still consults the port.
  */
 import type { VizToolResult } from 'vizfootprint/agent';
-import { packetBytes, type Chart, type Delta, type Full, type Mark, type ScreenContextResult } from './screenPacket.js';
+import { packetBytes } from './screenRows.js';
+import type { Chart, Delta, Full, Mark, ScreenContextResult } from './screenPacket.js';
 export type { ScreenContextResult } from './screenPacket.js';
 import { MAX_BYTES, type VizScreenTools } from './screenTools.js';
 import { axisFields } from './screenFields.js';

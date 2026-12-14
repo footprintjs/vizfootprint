@@ -1,6 +1,4 @@
 /** A server can share the browser's packet contract without mounting a chart. */
-export { applyMeasurementUpdate } from './measurements.js';
-export type { Full as MeasurementSnapshot } from '../pointer/screenPacket.js';
 export { applyDashboardUpdate } from '../chartContext/apply.js';
 export type {
   DashboardUpdate, DashboardSnapshot, ChartDescription, ChartSelection, ChartChannel,
@@ -13,7 +11,8 @@ export { vizScreenToolsMenu, screenFindingTool, screenFindingInstructions } from
 export { SCREEN_FOCUS_LIMIT, type ScreenFocus, type ScreenSelection, type ScreenSubject } from '../pointer/screenFocus.js';
 export { screenLeaders, type ScreenLeaders } from '../pointer/screenLeaders.js';
 export type { ScreenAxis, ScreenChart } from '../pointer/screenFields.js';
-export type { ScreenReadiness, ScreenReadRefusal, ScreenContextResult } from '../pointer/screenPacket.js';
+export { applyMeasurementUpdate, type Full as MeasurementSnapshot,
+  type ScreenReadiness, type ScreenReadRefusal, type ScreenContextResult } from '../pointer/screenPacket.js';
 export { stepWords } from '../pointer/captions.js';
 export type { RecordedAct } from '../pointer/recordedAct.js';
 export { recordWords } from '../pointer/recordWords.js';

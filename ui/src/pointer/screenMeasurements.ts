@@ -1,7 +1,7 @@
 import { MAX_BARS } from '../contract/locate.js';
-import { axisFields } from '../pointer/screenFields.js';
-import { packetBytes, type Chart, type Delta, type Full, type Mark, type ScreenContextResult } from '../pointer/screenPacket.js';
-import { invalidRows, MAX_BYTES, text } from '../pointer/screenProjection.js';
+import { axisFields } from './screenFields.js';
+import type { Chart, Delta, Full, Mark, ScreenContextResult } from './screenPacket.js';
+import { invalidRows, MAX_BYTES, packetBytes, text } from './screenRows.js';
 
 const name = (value: string) => text(value) && value.length <= MAX_BYTES;
 const bounded = (items: readonly unknown[]) => Array.isArray(items) && items.length <= MAX_BARS;

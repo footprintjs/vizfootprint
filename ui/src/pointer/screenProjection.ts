@@ -1,13 +1,13 @@
 /** Keep the model's evidence separate from identities and placement held by the browser. */
 import {
   MAX_BARS, MAX_SCREEN_ROWS,
-  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenBar, type ScreenMark,
+  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
 } from '../contract/locate.js';
 import type { ScreenAxis } from './screenFields.js';
 
-export const MAX_BYTES = 4096;
+import { invalidRows, MAX_BYTES, text } from './screenRows.js';
+export { invalidRows, MAX_BYTES, text } from './screenRows.js';
 export const fail = (reason: string) => ({ ok: false as const, reason });
-export const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 export interface Page {
   readonly chart: string;
@@ -42,18 +42,6 @@ export function available(element: Element) {
   if (element.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return false;
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0;
-}
-
-/** Both bar and mark ports accept host-provided rows. Check even the
- * off-page labels, because the locator searches the entire chart. */
-export function invalidRows(rows: readonly ScreenBar[]) {
-  const labels = new Set<string>();
-  for (const { label, measure, outline } of rows) {
-    if (!text(label) || !Number.isFinite(measure) || !['none', 'selected', 'excluded'].includes(outline)) return 'unsupported';
-    if (labels.has(label)) return 'ambiguous';
-    labels.add(label);
-  }
-  return undefined;
 }
 
 function validateElements(root: Element, marks: readonly ScreenMark[]) {
