@@ -643,7 +643,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 25 released · 0 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 25 released · 1 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -701,6 +701,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| F21 | Testing | Rebuild measured updates | Local checks cover a 4 → 6 change, row removal, new pointing IDs and recovery after lost history. Awaiting release. |
 | W1 | Released | Dashboard sheets | 9.0.0. Chromium opened the CDC sheets on demand. Cases kept step 5 of 6 while Weekly stayed at step 4. |
 | W2 | Released | Split layout | 9.0.0. In Chromium the divider moved 50 → 55 → 49%. A 375 px viewport showed one sheet. Opening a third tab and widening restored the split. |
 | W3 | Released | Cross-sheet stories | 9.0.0. Two saved CDC maps highlighted independently. Slide replay left both live cursors unchanged. Different measures withheld the difference. |

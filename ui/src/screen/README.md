@@ -29,6 +29,36 @@ See the [server example](../../../skills/vizfootprint/examples/server.mjs).
 
 [Browser side](../pointer/README.md) · [Committed descriptions](../chartContext/README.md)
 
+## Follow a measurement
+
+A chart can keep its axes while West moves from 4 to 6. Feed the authorized
+`turn.measurements` into the server even when the description did not change.
+
+```js
+import { applyMeasurementUpdate, screenLeaders } from 'vizfootprint-ui/screen';
+
+function leadersForTurn(previous, measurements, chart) {
+  const current = applyMeasurementUpdate(previous, measurements);
+  if (!current) return { refresh: true };
+  return { current, result: screenLeaders(current, chart) };
+}
+```
+
+Start with `previous` undefined. Retain `current` only after delivery and
+only for this viewer, conversation, sheet, dataset and permission scope.
+A full read replaces the base. A delta replaces changed rows by index,
+removes rows beyond the new length and refreshes **all** pointing IDs.
+A refusal, missing base or invalid update returns `undefined`. Clear the base
+and request a new full read before quoting or pointing. A fresh full read
+can still have omitted rows. Check the ranking result before using it.
+
+The host authenticates and validates bounded JSON first. This helper checks
+continuity and the 4,096-byte packet budget. Only the current browser can
+confirm that a mark ID belongs to its snapshot. Wait for a successful
+pointing result before claiming a highlight appeared. Keep
+sending the small original packets when the model retains the chain.
+Use the reconstructed picture locally for calculations and current targets.
+
 ## A comparison on a pausing page
 
 Enable `pairedPoints: true` for the browser, server menu and instructions

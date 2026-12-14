@@ -1,4 +1,6 @@
 /** A server can share the browser's packet contract without mounting a chart. */
+export { applyMeasurementUpdate } from './measurements.js';
+export type { Full as MeasurementSnapshot } from '../pointer/screenPacket.js';
 export { applyDashboardUpdate } from '../chartContext/apply.js';
 export type {
   DashboardUpdate, DashboardSnapshot, ChartDescription, ChartSelection, ChartChannel,

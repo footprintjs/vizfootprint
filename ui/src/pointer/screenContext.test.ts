@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { applyMeasurementUpdate } from '../screen/index.js';
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
 import { VizBar } from '../charts/VizBar.js';
@@ -22,16 +23,6 @@ function frame(snapshot: string, labels = ['North', 'South', 'West', 'East']) {
 function start(...answers: VizToolResult[]) {
   const call = vi.fn(async (_name: string, _args?: unknown) => answers.shift()!);
   return { call, ...createVizScreenContext({ call }) };
-}
-
-// A host (or a retained prompt) needs only the preceding picture and this delta.
-function apply(prev: Full, delta: Delta): Full {
-  expect(delta.base).toBe(prev.snapshot);
-  const marks = delta.markIds.map((mark, i) => {
-    const { chart, label, measure, outline } = delta.changes.find(row => row.index === i) ?? prev.marks[i]!;
-    return { mark, chart, label, measure, outline };
-  });
-  return { ...prev, snapshot: delta.snapshot, marks };
 }
 
 describe('only a host-confirmed previous picture can shorten a fresh chart read', () => {
@@ -64,7 +55,7 @@ describe('only a host-confirmed previous picture can shorten a fresh chart read'
       expect(JSON.stringify(delta)).not.toContain(scope);
       expect(bytes(delta)).toBeLessThan(bytes({ kind: 'full', ...next }));
       if (next === b) expect(delta.changes).toEqual([]);
-      picture = apply(picture, delta);
+      picture = applyMeasurementUpdate(picture, JSON.parse(JSON.stringify(delta)))!;
       expect(picture).toEqual({ kind: 'full', ...next });
     }
     expect(await api.read({ scope, retained: picture.snapshot })).toEqual({ kind: 'full', ...e });
@@ -231,7 +222,7 @@ it('a real VizBar points with fresh delta IDs and refuses the old picture after 
     const first = await context.read({ scope }) as Full;
     const delta = await context.read({ scope, retained: first.snapshot }) as Delta;
     expect(delta.kind).toBe('delta');
-    const current = apply(first, delta);
+    const current = applyMeasurementUpdate(first, delta)!;
     expect(current.marks[1]!.label).toBe('South');
     expect(current.marks[1]!.mark).not.toBe(first.marks[1]!.mark);
     expect(await context.point(current.snapshot, current.marks[1]!.mark)).toMatchObject({ ok: true, display: 'shown' });

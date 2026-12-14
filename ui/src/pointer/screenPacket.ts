@@ -27,3 +27,8 @@ export type Delta = {
   readonly changes: readonly (Row & { readonly index: number })[];
 };
 export type ScreenContextResult = Full | Delta | ScreenReadRefusal;
+
+/** The wire budget counts UTF-8 bytes on both sides of the measurement chain. */
+export function packetBytes(packet: Full | Delta): number {
+  return new TextEncoder().encode(JSON.stringify(packet)).length;
+}

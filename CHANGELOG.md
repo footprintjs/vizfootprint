@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Rebuild full chart measurements from authorized updates with `applyMeasurementUpdate` in `vizfootprint-ui/screen`. A delta refreshes every pointing ID, even for unchanged values. Missing history or a refused read requires a fresh full picture.
+
 ## 9.0.0 — 2026-12-14
 
 - **Breaking:** Handle `custom` in exhaustive switches on `ChartDescription.kind`. Error-bar layers now publish a description under their own layer address, even for existing frames. If a frame permits summaries, add the authorized range layer to `describeOnly` alongside the current entries. Use `layerAddress(viewId, layerId)` from `vizfootprint/def`. Without a grant for a visible layer, the assistant refuses preparation with `View unavailable`. Grant measured mark access separately only when intended.
