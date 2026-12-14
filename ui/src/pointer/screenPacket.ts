@@ -27,3 +27,5 @@ export type Delta = {
   readonly changes: readonly (Row & { readonly index: number })[];
 };
 export type ScreenContextResult = Full | Delta | ScreenReadRefusal;
+
+export { applyMeasurementUpdate } from './screenMeasurements.js';

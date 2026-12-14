@@ -3,6 +3,7 @@
  * in the UI alone says nothing about that. Every read still consults the port.
  */
 import type { VizToolResult } from 'vizfootprint/agent';
+import { packetBytes } from './screenRows.js';
 import type { Chart, Delta, Full, Mark, ScreenContextResult } from './screenPacket.js';
 export type { ScreenContextResult } from './screenPacket.js';
 import { MAX_BYTES, type VizScreenTools } from './screenTools.js';
@@ -28,7 +29,6 @@ export interface VizScreenContext {
 }
 
 const fail = (reason: string) => ({ ok: false as const, reason });
-const bytes = (value: Full | Delta) => new TextEncoder().encode(JSON.stringify(value)).length;
 type Baseline = {
   scope: string;
   snapshot: string;
@@ -65,7 +65,7 @@ export function createVizScreenContext(port: Pick<VizScreenTools, 'call'>): VizS
       });
       const marks = (result.marks as Mark[]).map(({ mark, chart, label, measure, outline }) => ({ mark, chart, label, measure, outline }));
       const full: Full = { ok: true, kind: 'full', snapshot, charts, marks };
-      const fullBytes = bytes(full);
+      const fullBytes = packetBytes(full);
       if (fullBytes > MAX_BYTES) return fail('context_too_large');
       const fields = marks.map(({ chart, label, measure, outline }) => ({ chart, label, measure, outline }));
       const markIds = marks.map(item => item.mark);
@@ -75,7 +75,7 @@ export function createVizScreenContext(port: Pick<VizScreenTools, 'call'>): VizS
       if (previous && previous.charts === next.charts) {
         const changes = fields.flatMap((row, index) => previous.rows[index] === next.rows[index] ? [] : [{ index, ...row }]);
         const delta: Delta = { ok: true, kind: 'delta', base: previous.snapshot, snapshot, markIds: markIds.slice(), changes };
-        if (fullBytes - bytes(delta) >= MIN_SAVING_BYTES) answer = delta;
+        if (fullBytes - packetBytes(delta) >= MIN_SAVING_BYTES) answer = delta;
       }
       if (ticket !== generation) return fail('refresh_context');
       held = next;

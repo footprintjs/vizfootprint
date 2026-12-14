@@ -1,7 +1,7 @@
 // Trusted server configuration must match the mounted reader. Keep one base
 // per viewer, conversation, grant and dataset. A scope change starts over.
 import {
-  CHART_DESCRIPTION_KEYS, applyDashboardUpdate, measuredInstructions,
+  CHART_DESCRIPTION_KEYS, applyDashboardUpdate, applyMeasurementUpdate, measuredInstructions,
   vizScreenToolsMenu,
 } from 'vizfootprint-ui/screen';
 
@@ -11,6 +11,9 @@ export function screenForServer() {
     system: measuredInstructions({ onePointPerMessage: true, pointBeforeAnswer: true, pairedPoints: true, focus: true }),
     // The host first authenticates the sender and validates the JSON schema,
     // including field types, sizes, literal values and the permitted views.
+    // Discard the previous measurements on undefined. A description alone
+    // cannot identify which mark should receive a pointer.
+    rebuildMeasurements: applyMeasurementUpdate,
     rebuild(previous, authorizedPacket) {
       const snapshot = applyDashboardUpdate(previous, authorizedPacket);
       if (!snapshot) return undefined;

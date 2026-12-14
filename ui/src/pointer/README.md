@@ -117,9 +117,9 @@ to `true` when the host provides that capability. No flag registers a tool.
 | `changes` | A host that serves `createVizScreenContext` results through the same `chart_context({})` call. Only pass `retained` when the model's next prompt contains the entire chain through that snapshot. Otherwise omit it for a full picture. |
 
 For custom or API-safe names, leave the corresponding named flags off and
-supply the host's own wording. For a changes reply, apply replacements by
-zero-based index, truncate to `markIds.length`, then use **all** the new
-mark IDs and the new snapshot, even for bars whose values stayed the same.
+supply the host's own wording. For a changes reply, use [applyMeasurementUpdate](../screen/README.md#follow-a-measurement)
+to rebuild current values and replace every pointing ID, even for bars whose
+values stayed the same. Discard the base if the helper returns `undefined`.
 
 ### When to give the model data
 
