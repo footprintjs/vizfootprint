@@ -8,7 +8,7 @@ vizfootprint is a JavaScript library for dashboards of linked charts that a pers
 
 **Building an AI dashboard assistant?** Start with the [skill index](skills/vizfootprint/SKILL.md). Pick a short guide to rendering, follow-ups, tools, actions or cited reports. [Hand the task to another agent](skills/vizfootprint/references/handoff.md) or [run the example](skills/vizfootprint/README.md). See the [generated examples index](examples/README.md) for the other runnable programs.
 
-**[Dashboard foundations](#dashboard-foundations)** · 12 released · 3 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 15 released · 0 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -357,9 +357,9 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
-| PTR2 | Testing | [Single-point visibility](ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Awaiting release. |
-| C8 | Testing | [External chart markers](examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Awaiting release. |
-| C9 | Testing | [Smaller host setup](examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Awaiting release. |
+| PTR2 | Released | [Single-point visibility](ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
+| C8 | Released | [External chart markers](examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
+| C9 | Released | [Smaller host setup](examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
 | M1 | Released | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Released in 8.0.0. |
 | PTR1 | Released | [Paired highlights](ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
