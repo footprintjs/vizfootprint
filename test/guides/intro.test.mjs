@@ -1,0 +1,40 @@
+import { existsSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import root from '../../vitest.config.ts';
+import studio from '../../studio/vitest.config.ts';
+import { here, read, readme, section } from './fixture.mjs';
+
+const intro = readme.split('## Quick start')[0];
+
+it('links to main checks and release assets and distinguishes the coverage gate from a result', () => {
+  const workflow = read('./.github/workflows/checks.yml');
+  expect(intro).toContain('/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push');
+  expect(intro).toContain('/vizfootprint/releases/latest');
+  expect(intro).toContain('github/v/release/footprintjs/vizfootprint');
+  expect(intro).toContain('coverage_gate-100%25');
+  expect(intro).toContain('href="#quality-checks"');
+  expect(section('Status and install')).toContain('### Quality checks');
+  const threshold = { statements: 100, branches: 100, functions: 100, lines: 100 };
+  for (const config of [root, studio]) expect(config.test.coverage.thresholds).toMatchObject(threshold);
+  for (const cmd of ['test:coverage', 'test:studio']) expect(workflow).toContain('run: npm run ' + cmd);
+  expect(workflow).toContain('node: [22, 24]');
+  expect(JSON.parse(read('./package.json')).license).toBe('MIT');
+});
+
+it('keeps local assets and links in the introduction usable from a checkout', () => {
+  const anchors = new Set([...readme.matchAll(/^#{1,6} (.+)$/gm)].map(([, name]) => '#' + name.toLowerCase().replaceAll(' ', '-')));
+  for (const [, path] of intro.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (path.startsWith('#')) expect(anchors.has(path), path).toBe(true);
+    else if (!path.startsWith('https://')) expect(existsSync(here(path)), path).toBe(true);
+  }
+});
+
+it('starts with the runnable example and pins its runtime dependencies to the tested lock', () => {
+  const quick = section('Quick start');
+  const lock = JSON.parse(read('./package-lock.json'));
+  for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
+    expect(quick).toContain(name + '@' + lock.packages['node_modules/' + name].version);
+  }
+  expect(quick).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
+  expect(readme.indexOf('shasum -a 256')).toBeLessThan(readme.indexOf('Upgrading from 8.x'));
+});

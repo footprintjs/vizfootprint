@@ -37,6 +37,8 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
 import { useRef } from 'react';
+import { observeRecord } from './recordRef.js';
+import type { RecordRef } from '../compose/links/types.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
@@ -109,6 +111,8 @@ export interface VizMapProps {
   readonly locate?: LocatePort;
   /** Read nonnegative values supplied for drawn regions from this mount. */
   readonly screen?: MarkScreen;
+  /** Optional local preview binding. The input is the region key from the geometry. */
+  readonly recordRef?: (region: string) => RecordRef | undefined;
 }
 
 const PAD = { l: 12, r: 12, t: 12, b: 40 };
@@ -270,12 +274,11 @@ export function VizMap(props: VizMapProps): JSX.Element {
         const value = values.get(name);
         const hasData = value !== undefined && value > 0 && max > 0;
         const isSel = inSet(name, set);
-        return (
-          <path
-            key={name}
-            ref={value !== undefined && value >= 0 ? screenMark?.({
-              address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
-            }) : undefined}
+        const read = value !== undefined && value >= 0 ? screenMark?.({
+          address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
+        }) : undefined;
+        return observeRecord({ read, preview: props.recordRef?.(name), value, draw: ref =>
+          <path key={name} ref={ref}
             className={`vzf-region${hasData ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
             d={featurePath(f, project)}
             fillRule="evenodd"
@@ -298,7 +301,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
                 : `${name} · no ${valueLabel} under the current selection`}
             </title>
           </path>
-        );
+        }, name);
       })}
       {/* legend: the five ramp steps, bottom-left; the field label sits
           bottom-RIGHT (end-anchored) so the two never collide at narrow

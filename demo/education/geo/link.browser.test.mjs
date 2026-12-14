@@ -19,6 +19,7 @@ const replies = [
   ['Three listings have no emirate specified.', 'Unlisted'],
   ['Late reply for Dubai.', 'Dubai'],
   ['Late reply after reopening.', 'RAK'],
+  ['Restored Sharjah.', 'Sharjah'],
 ];
 
 it('links map and bar cues without moving the selection or reviving a stale answer', async () => {
@@ -53,7 +54,7 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     await page.getByRole('button', { name: 'Map', exact: true }).click();
     const bar = label => page.locator(`.plot .vzf-bar [aria-label^="select ${label} ("]`);
     const region = name => page.locator(`.geo-plot [data-region="${name}"]`);
-    const cues = page.locator('.geo-plot [data-region][data-education-cue], .plot .vzf-bar [data-education-cue]');
+    const cues = page.locator('.geo-plot [data-region][data-vzf-preview], .plot .vzf-bar [data-vzf-preview]');
     const linked = async (label, name = label) => {
       await bar(label).and(cues).waitFor();
       if (name) await region(name).and(cues).waitFor();
@@ -127,6 +128,10 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     await selection('Abu Dhabi');
     expect(turns.map(turn => turn.state.selected)).toEqual(['Sharjah', 'Sharjah', 'Sharjah']);
 
+    expect(turns.map(turn => turn.state.cursor)).toEqual([2, 2, 2]);
+    expect(turns[0].dashboard.charts.map(chart => chart.viewId)).toEqual(['comparison', 'emirate-map']);
+    expect(turns[0].dashboard.omittedCharts).toBe(0);
+
     // The inline reader was retired and replaced, even though the data and
     // selection are unchanged when the delayed reply finally arrives.
     const pending = page.waitForRequest(endpoint);
@@ -141,6 +146,19 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     expect(await page.getByText(replies[3][0]).count()).toBe(0);
     expect(await cues.count()).toBe(0);
     await selection('Abu Dhabi');
+    expect(turns[3].state.cursor).toBe(3);
+
+    // Reopen an earlier selection after changing the chart. Preview gestures
+    // and a refused point did not move the saved cursor.
+    await page.getByRole('button', { name: 'Save to story' }).first().click();
+    await page.getByRole('button', { name: 'Story · 1' }).click();
+    await page.getByRole('button', { name: 'Open live view' }).click();
+    await selection('Sharjah');
+    await ask('What was restored?');
+    await note.filter({ hasText: /Sharjah.*11/ }).waitFor();
+    await linked('Sharjah');
+    expect(turns[4].state).toMatchObject({ selected: 'Sharjah', cursor: 4 });
+    expect(turns[4].dashboard.cursor).toBe(4);
     expect(errors).toEqual([]);
   } finally {
     delayed.resolve();
@@ -188,7 +206,7 @@ it('points directly to each inline region, withdraws access in the dialog and us
     await box.fill('Show Ajman');
     await box.press('Enter');
     await page.locator('.assistant summary').filter({ hasText: 'could not display' }).waitFor();
-    expect(await page.locator('[data-education-cue]').count()).toBe(0);
+    expect(await page.locator('[data-vzf-preview]').count()).toBe(0);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.locator('.geo-plot').waitFor({ state: 'detached' });
     await ask('Dubai');

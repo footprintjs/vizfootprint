@@ -45,3 +45,14 @@ The live test suite uses Chromium and a local provider fixture. It checks both o
 - [Directory queries](query/README.md) use the VizFootprint DuckDB-WASM adapter. The live server compares every field with the snapshot before a map answer. It returns individual details only on request. From the project root, `node demo/education/query/export.mjs .` compares all rows with the memory engine and writes CSV and JSON.
 
 The reusable features are available through `vizfootprint-ui/pointer`, `vizfootprint/dashboard-charts` and `vizfootprint-ui/story/page`. The host owns its data, authorization, permitted chart recipes, saved evidence and layout. See the [integration guide](../../skills/vizfootprint/references/integration.md).
+
+## Linked previews
+
+The [emirate bindings](geo/emphasis.mjs) join the bar and its map shape by
+the directory's full region name. The bar can say “RAK” and the region can
+say “Ras Al Khaimah”. Both use the [same scoped link set](../../ui/src/compose/links/README.md).
+Hover, focus and a confirmed pointer briefly outline the matching marks.
+Selecting a region advances the dashboard cursor once. Reopening a saved
+view restores the selection. The live dashboard and its detached story
+have separate bindings. Missing required views stop a question before it
+can read marks or send a request.

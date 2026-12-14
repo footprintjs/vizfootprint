@@ -1,39 +1,53 @@
-# VizFootprint
+<h1 align="center"><img src="skills/vizfootprint/mark.svg" width="44" height="44" align="absmiddle" alt=""> VizFootprint</h1>
 
-**Give your AI agent the same dashboard your users see.**
+<p align="center"><strong>Ask a question. See the evidence on the chart. Replay how you got there.</strong></p>
 
-[Quick start](#quick-start) · [Agent tools](skills/vizfootprint/references/tools.md) · [Chart context](skills/vizfootprint/references/turns.md) · [Examples](examples/README.md) · [Coding agent guide](skills/vizfootprint/SKILL.md)
+<p align="center">A TypeScript and React library for dashboards that people and AI agents explore together.<br>
+Charts describe what they draw. Agents can point to a mark, filter a view and save a finding linked to that exact step.</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="skills/vizfootprint/references/turns.md">Chart context</a> ·
+  <a href="skills/vizfootprint/references/tools.md">Agent tools</a> ·
+  <a href="examples/README.md">Examples</a> ·
+  <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
+  <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
+  <a href="#status-and-install"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
+</p>
 
 ![The agent points to North at eight minutes. You click North. Your next question includes the changed Wait chart. A saved finding reopens that step.](skills/vizfootprint/turns.svg)
 
-*Scripted conversation with synthetic data. [Run the browser walkthrough](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/examples/host-walkthrough/README.md).*
+<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v9.2.0/examples/host-walkthrough/README.md">Run the browser walkthrough</a> · Scripted conversation with synthetic data</p>
 
-| | What VizFootprint does |
+| | What happens on the dashboard |
 | --- | --- |
-| **Chart → agent** | Charts describe what they draw. When you select North, the local description changes. Your app sends the next question with the changed chart if it can reuse the earlier context. |
-| **Agent → chart** | Tools read authorized marks, point to the answer and save a [cited finding](skills/vizfootprint/references/findings.md). A temporary pointer leaves your selection alone. |
+| **You ask** “Which desk has the longest wait?” | The agent reads the authorized measurements and points to North at eight minutes. Your selection stays unchanged. |
+| **You select** North | The chart updates locally. If the conversation still has the previous context, your next question can carry just the changes. |
+| **You save** the finding | A [citation](skills/vizfootprint/references/findings.md) connects the note to that step. Reopen it to inspect the original evidence. |
 
-Your app chooses the model, permissions and conversation history. Chart rendering makes no model call. [Read measurements separately](skills/vizfootprint/references/render.md) when you need exact values. If the earlier context is missing, start with a full read.
+Your app chooses the model, permissions and conversation history. Rendering makes no model calls. [Read measurements](skills/vizfootprint/references/render.md) for exact values, even if the axes and labels stayed the same. Start with a full read whenever the earlier context is missing.
 
 ## Quick start
 
-**New in 9.2.0** · [Check a screen decision and continue the analysis](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/screen/README.md#continue-after-pointing) with `checkFindingArgs` and `screenFindingHandoff` from `vizfootprint-ui/screen`. Enable the [histogram choices](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/pointer/finding.md#distinguish-a-count-from-a-size) to show the range containing the largest values. Identify the leaders from the underlying data.
+Replay four dashboard actions locally with **Node.js 22 or 24**. No model key is needed.
 
-**Measurement updates in 9.1.0** · When values change under fixed axes, read `turn.measurements` even if the chart description stays the same. [Rebuild the current marks](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/screen/README.md#follow-a-measurement) with `applyMeasurementUpdate` from `vizfootprint-ui/screen`. A missing base requires a fresh read.
-
-**Upgrading from 8.x** · Install all four packages at the same version if you use them together. Handle `custom` when switching on `ChartDescription.kind`. Error bars now describe their layer even on an existing frame. Include each permitted layer in the assistant configuration. For example, add `layerAddress('v', 'range')` from `vizfootprint/def` to the existing `describeOnly` list to share that summary. This leaves mark actions disabled for that layer. A visible layer with no grant prevents the assistant from preparing the view.
-
-**Beta · Node.js 22+ · No model key required.** Download the matching archives and checksum list from [GitHub Releases](https://github.com/footprintjs/vizfootprint/releases). In a fresh app directory with one set of archives, verify the files and replay four recorded steps.
+Download all four package archives and `SHA256SUMS` from the same [GitHub release](https://github.com/footprintjs/vizfootprint/releases/latest). In a fresh app directory, verify the set and install the three packages used in this example.
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz footprintjs@14 foottrace@3 react@18 react-dom@18
+npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz footprintjs@14.11.0 foottrace@3.3.1 react@18.3.1 react-dom@18.3.1
 node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs
 ```
 
 Expect `PASS — Add, Select, Save note and Remove replayed. North resolved to row n.`
 
-[Install options](#status-and-install) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
+[Install options](#status-and-install) · [Upgrade guide](#release-notes-and-upgrades) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
 
 AgentFootprint powers some examples and tests. The chart packages work without it. [Run the agent example](skills/vizfootprint/README.md).
 
@@ -353,6 +367,18 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 The library is in Beta. Its four packages are `vizfootprint` (the library), `vizfootprint-ui` (React components), `vizfootprint-studio` (a ready-made dashboard app built from them) and `vizfootprint-vega-lite` (draws a Vega-Lite chart inside a dashboard). None is on npm.
 
+### Quality checks
+
+[Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
+
+### Release notes and upgrades
+
+**New in 9.2.0** · [Check a screen decision and continue the analysis](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/screen/README.md#continue-after-pointing) with `checkFindingArgs` and `screenFindingHandoff` from `vizfootprint-ui/screen`. Enable the [histogram choices](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/pointer/finding.md#distinguish-a-count-from-a-size) to show the range containing the largest values. Identify the leaders from the underlying data.
+
+**Measurement updates in 9.1.0** · When values change under fixed axes, read `turn.measurements` even if the chart description stays the same. [Rebuild the current marks](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/screen/README.md#follow-a-measurement) with `applyMeasurementUpdate` from `vizfootprint-ui/screen`. A missing base requires a fresh read.
+
+**Upgrading from 8.x** · Install all four packages at the same version if you use them together. Handle `custom` when switching on `ChartDescription.kind`. Error bars now describe their layer even on an existing frame. Include each permitted layer in the assistant configuration. For example, add `layerAddress('v', 'range')` from `vizfootprint/def` to the existing `describeOnly` list to share that summary. This leaves mark actions disabled for that layer. A visible layer with no grant prevents the assistant from preparing the view.
+
 <details>
 <summary><strong>Peer versions, source builds and releases</strong></summary>
 
@@ -647,7 +673,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 31 released · 0 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 31 released · 5 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -697,6 +723,8 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+**Composition checks · 0 of 5 remaining locally.** F22–F26 are tracked separately from publication.
+
 [Studio workspace guide](skills/vizfootprint/references/workspace.md) · Load `vizfootprint-studio/workspace` on demand for separate dashboards, a resizable split, linked evidence slides and assistant actions on the active sheet. Available in 9.0.0.
 
 With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](https://github.com/footprintjs/vizfootprint/blob/v9.2.0/ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
@@ -705,6 +733,11 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| F22 | Testing | Semantic marks | Verified locally. Each observation has one target. Keyboard, zero, missing, clipping and duplicate cases passed. Narrow charts keep the category and series visible on separate lines. |
+| F23 | Testing | Coverage of declared layers | Verified locally. 60 checks per Node 22 and 24. Declared missing or conflicting charts retire the prior turn. Declare required views above loading boundaries. |
+| F24 | Testing | Authorized context changes | Verified locally. Rebuilt 4 → 6 for one and four marks. Old targets expired. Withdrawal and history loss passed. An empty layer kept its sibling readable in Chromium. |
+| F25 | Testing | Linked identity | Verified locally. Cues survive unchanged React renders and retire on changed values. UAE tests cover record matching, previews, one-step selections and replay on Node 22 and 24. |
+| F26 | Testing | Lazy composition | Verified locally. Clean installs passed Node 22 and 24. Chromium checked a lazy glyph with a built-in bar, linked pointing, resize recovery and CDC replay. Facets passed 54 cases per Node. |
 | V8 | Released | Distinguish size from frequency | 9.2.0. A numeric histogram resolves the highest occupied interval separately from the tallest bins. Exact leaders require an analysis read. |
 | V12 | Released | Respect the requested subset | 9.2.0. The guide separates selected and previous subjects and requires verification of a linked view’s filter. |
 | V10 | Released | Share finding argument checks | 9.2.0. Check the selected tool vocabulary on the server and the current mark, scope and permissions on the page. |

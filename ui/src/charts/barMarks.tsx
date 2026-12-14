@@ -4,6 +4,8 @@
  * transparent pointer target over its slot column ({@link BarHit}) and the bar
  * itself, the one accessible button ({@link BarButton}).
  */
+import { observeRecord } from './recordRef.js';
+import type { RecordRef } from '../compose/links/types.js';
 import { MAX_SCREEN_ROWS } from '../contract/locate.js';
 import { slotValues, type SlotRow } from '../primitives/slotValues.js';
 import type { BarDatum } from './barProps.js';
@@ -77,11 +79,12 @@ export function barMarkRefusal(categories: readonly string[], rows: readonly Slo
 }
 
 interface BarButtonProps {
+  readonly recordRef?: RecordRef;
+  readonly count: number;
   readonly mark?: {
     readonly bind: NonNullable<ReturnType<typeof useMarkScreen>>;
     readonly category: string;
     readonly group?: string;
-    readonly count: number;
     readonly max: number;
   };
   /** The class the selection outline reads (`markClass`). */
@@ -102,15 +105,15 @@ interface BarButtonProps {
 
 /** THE BAR, drawn exactly as the data says, and the one accessible button for it: role, aria-pressed, aria-label, Enter/Space. */
 export function BarButton(props: BarButtonProps): JSX.Element {
-  const { onPress, mark } = props;
-  return (
-    <rect
-      ref={mark && props.height > 0 && mark.count <= mark.max ? mark.bind({
-        address: [mark.category, mark.group],
-        label: (mark.group === undefined ? mark.category : `${mark.category} · ${mark.group}`) + shareTip(props.share),
-        measure: Number(mark.count),
-        outline: markOutline(props.selectedClass !== '', !props.pressed),
-      }) : undefined}
+  const { onPress, mark, count } = props;
+  const read = mark && props.height > 0 && count <= mark.max ? mark.bind({
+    address: [mark.category, mark.group],
+    label: (mark.group === undefined ? mark.category : `${mark.category} · ${mark.group}`) + shareTip(props.share),
+    measure: Number(count),
+    outline: markOutline(props.selectedClass !== '', !props.pressed),
+  }) : undefined;
+  return observeRecord({ read, preview: props.recordRef, value: count, band: true, draw: ref =>
+    <rect ref={ref}
       className={`vzf-barrect${props.selectedClass}${hoverClass(props.hovered)}`}
       {...hoverAttrs(props.hovered)}
       x={props.x}
@@ -135,5 +138,5 @@ export function BarButton(props: BarButtonProps): JSX.Element {
     >
       <title>{props.tip}</title>
     </rect>
-  );
+  });
 }

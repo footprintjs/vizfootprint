@@ -1,6 +1,7 @@
 import type { DashboardUpdate } from './snapshot.js';
 export type { DashboardUpdate } from './snapshot.js';
 import type { DashboardContextOptions, DashboardSnapshot, ChartDescription } from './types.js';
+import { chartCoverage } from './declared.js';
 
 export const MAX_CONTEXT_CHARTS = 32;
 
@@ -45,6 +46,7 @@ function freeze<T>(item: T): T {
 
 function registry(options: DashboardContextOptions) {
   const charts = new Map<object, ChartDescription>();
+  const expected = new Set<ReadonlySet<string>>();
   // Cache the comparison key only for published, deeply frozen descriptions.
   // A retained turn can outlive several renders without pinning an old dashboard.
   const encoded = new WeakMap<ChartDescription, string>();
@@ -57,10 +59,11 @@ function registry(options: DashboardContextOptions) {
   const read = (): DashboardSnapshot => {
     if (dirty) {
       dirty = false;
+      const coverage = chartCoverage(expected, charts);
       const current: ChartDescription[] = [];
       for (const [id, chart] of charts) {
         if (current.length === MAX_CONTEXT_CHARTS) break;
-        if (!isContextViewId(chart.viewId)) continue;
+        if (!isContextViewId(chart.viewId) || coverage?.withhold(chart)) continue;
         const before = snapshot.charts[current.length];
         if (chart === before) {
           current.push(chart);
@@ -75,7 +78,7 @@ function registry(options: DashboardContextOptions) {
           current.push(freeze(chart));
         }
       }
-      const omittedCharts = charts.size - current.length;
+      const omittedCharts = charts.size - current.length + (coverage?.missing ?? 0);
       if (snapshot.cursor !== position.cursor || snapshot.dataVersion !== position.dataVersion ||
           snapshot.omittedCharts !== omittedCharts || snapshot.charts.length !== current.length ||
           current.some((chart, index) => chart !== snapshot.charts[index])) {
@@ -123,6 +126,12 @@ function registry(options: DashboardContextOptions) {
     },
     commit(id: object, chart: ChartDescription) { charts.set(id, chart); change(); },
     detach(id: object) { charts.delete(id); change(); },
+    expectCharts(addresses: readonly string[]) {
+      const group = new Set(addresses);
+      expected.add(group);
+      change();
+      return () => { expected.delete(group); change(); };
+    },
     setPosition(next: Position) { position = next; change(); },
   };
 }

@@ -35,6 +35,7 @@ document('examples/README.md', [
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
   '[Run the complete browser walkthrough](host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
+  '[Compose measured marks](composition/README.md) from the source checkout. Load a custom forecast diamond beside a stock bar and check the evidence after a value changes.', '',
   '[Check responsive charts and overlays](frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.', '',
   '[Renderer comparison](renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <core.tgz> <ui.tgz>` with matching local archives. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
 ].join('\n'), write);

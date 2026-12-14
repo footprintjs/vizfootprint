@@ -1,4 +1,4 @@
-export { DashboardContextProvider, DashboardContextScope } from './DashboardContextProvider.js';
+export { DashboardContextProvider, DashboardContextScope, useExpectedCharts } from './DashboardContextProvider.js';
 export { createDashboardContext, type DashboardContext, type DashboardUpdate } from './store.js';
 export { useCustomChart } from './useCustomChart.js';
 export { useChartDescription } from './useChartDescription.js';

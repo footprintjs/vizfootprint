@@ -6,7 +6,7 @@ export const location = label => Object.keys(institutions).find(name => barLabel
 
 export function mapPicture(selected) {
   if (selected !== null && !Object.hasOwn(institutions, selected)) throw RangeError('Unknown emirate');
-  const rows = Object.entries(institutions).map(([name, list]) => ({ category: barLabel(name), count: list.length }));
+  const rows = Object.entries(institutions).map(([name, list]) => ({ region: name, category: barLabel(name), count: list.length }));
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const unknown = institutions[unspecified].length;
   return {

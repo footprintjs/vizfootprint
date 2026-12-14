@@ -17,6 +17,16 @@ export const initial = tab => ({
 export const screenVersion = ({ tab, metric, field, extra }, layout = 'base') =>
   ['education-1', tab, metric, field, extra ?? '', layout].join('/');
 
+// Layout comes from the host's panel and map controls, independently of
+// the registry. A compact screen really can display just the primary bars.
+export function expectedViews(state, layout) {
+  if (layout === 'extra' && state.extra) return ['comparison', 'extra'];
+  if (layout === 'map' && state.tab === 'map') return ['comparison', 'emirate-map'];
+  if (layout === 'compact' && (state.extra || state.tab === 'map')) return ['comparison'];
+  if (state.tab !== 'map' && layout === (state.extra ? 'original' : 'base')) return ['comparison'];
+  throw RangeError('Unexpected chart layout');
+}
+
 export function picture({ tab, metric, field, selected }) {
   if (tab === 'map') return mapPicture(selected);
   const school = tab === 'schools';

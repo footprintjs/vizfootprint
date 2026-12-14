@@ -28,15 +28,11 @@ function quote(text, labels, link) {
 }
 
 function SavedMap({ selected, active }) {
-  const frame = useRef();
-  useLayoutEffect(() => {
-    for (const region of frame.current.querySelectorAll('[data-region]')) {
-      if (region.dataset.region === emirate(active)) region.setAttribute('data-education-cue', 'viewer');
-      else region.removeAttribute('data-education-cue');
-    }
-  }, [active]);
-  return <div ref={frame} className="story-geo" inert="">
-    <Emirates selected={selected}/>
+  const name = emirate(active);
+  return <div className="story-geo" inert="">
+    <Emirates selected={selected} recordRef={region => element => {
+      if (element) element.toggleAttribute('data-education-cue', region === name);
+    }}/>
   </div>;
 }
 

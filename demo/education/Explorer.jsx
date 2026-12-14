@@ -6,7 +6,7 @@ import { barLabel, location } from './geo/picture.mjs';
 import React, { useLayoutEffect, useRef, useMemo, useState } from 'react';
 import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
 import { createVizScreenTools, LINGER_MS } from 'vizfootprint-ui/pointer';
-import { format, screenVersion } from './measurements.mjs';
+import { expectedViews, format, screenVersion } from './measurements.mjs';
 import { Assistant } from './Assistant.jsx';
 import { Breakdown } from './Breakdown.jsx';
 
@@ -43,10 +43,12 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
   const [panel, setPanel] = useState('extra');
   const layout = state.extra && panel !== 'original' ? panel :
     data.map ? (scope === 'inline' ? 'map' : 'compact') : state.extra ? 'original' : 'base';
-  const surface = useRef(), links = useRef();
+  const expected = useMemo(() => expectedViews(state, layout), [state.tab, state.extra, layout]);
+  const hint = useRef(), links = useRef();
   const receiver = useRef();
+  const map = useMemo(() => data.map && scope !== 'dialog' ? linkLocations(data.rows, hint) : null,
+    [data.map, cursor, scope, layout]);
   useLayoutEffect(() => {
-    const map = data.map ? linkLocations(surface.current, data.rows) : null;
     let timer;
     function clear() {
       clearTimeout(timer);
@@ -64,8 +66,8 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
         }
       },
     };
-    return () => { clearTimeout(timer); map?.dispose(); links.current = null; };
-  }, [cursor, data.map, state.extra, scope]);
+    return () => { clearTimeout(timer); map?.clear(); links.current = null; };
+  }, [cursor, map, state.extra]);
   const extras = useMemo(() => extraChartPort(state, change => {
     if (String(epoch.current) !== change.revision) return false;
     changeExtra(change.after[0] ?? null);
@@ -85,15 +87,15 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
     data.values.located + ' listings grouped by emirate. ' + data.values.unknown + ' have no published emirate.') : data.school ?
     (students / teachers).toFixed(1) + ' students per teacher across ' + (data.selected ? data.selected.toLowerCase() + ' schools' : 'both sectors') :
     format(data.values.total) + ' graduates in ' + data.year + ' · ' + data.subject;
-  const companion = data.map ? <MapCard data={data} select={select} setScope={setScope}
+  const companion = data.map ? <MapCard data={data} select={select} setScope={setScope} hint={hint} recordRef={map?.region}
     screen={scope === 'inline' ? port.marks('emirate-map') : undefined}/> : <Breakdown data={data} select={select} choose={choose}/>;
-  return <div className="layout" ref={surface}>
-    <DashboardContextProvider context={dashboard} cursor={cursor} dataVersion={screenVersion(state, layout)}>
+  return <div className="layout">
+    <DashboardContextProvider context={dashboard} expectedCharts={expected} cursor={cursor} dataVersion={screenVersion(state, layout)}>
     <section className="card plot">
       <div className="heading"><div><p className="kicker">{data.subject}</p><h2>{data.title}</h2></div>
         <button className="link" onClick={() => select(null)} disabled={!data.selected}>Clear focus</button></div>
       <div className="vzf chart" data-theme="light">
-          <VizBar viewId="comparison" field={data.fieldName} ariaLabel={data.title} data={data.rows}
+          <VizBar viewId="comparison" field={data.fieldName} recordRef={map?.bar} ariaLabel={data.title} data={data.rows}
             width={510} height={267} selected={selected} colorOf={colors} screen={port.bar('comparison')}
             onEmit={event => {
               if (event.rawValue == null) select(null);

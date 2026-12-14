@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Compose a measured bar, stem and dot or custom SVG glyph from one record binding in `vizfootprint-ui/compose`. A guide adds no observation. Connect bars, regions and custom marks by typed record key for temporary emphasis.
+- Declare required layer addresses with `expectedCharts` on `DashboardContextProvider` or `useExpectedCharts`. An absent, failed or conflicting required layer prevents the assistant from using an incomplete picture.
+
 ## 9.2.0 — 2026-12-14
 
 - Check `screen_finding` arguments with `checkFindingArgs` from `vizfootprint-ui/screen` before contacting the page. Malformed calls identify a known argument or a fixed category. An unknown or absent subject now reports `bad_arguments`. The page still checks live evidence and permissions.

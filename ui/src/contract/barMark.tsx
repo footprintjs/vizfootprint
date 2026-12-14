@@ -1,5 +1,5 @@
 import { boundField } from '../charts/binding.js';
-import { VizBar, type BarDatum } from '../charts/VizBar.js';
+import { VizBar, type BarDatum, type VizBarProps } from '../charts/VizBar.js';
 import type { RenderRow } from './types.js';
 import type { MarkDraw } from './markDraw.js';
 import { cellOf, num } from './rowValues.js';
@@ -29,6 +29,7 @@ export interface BarRendererOptions extends WarningPlacementOption {
    */
   readonly highlightCountField?: string;
   readonly colorOf?: (category: string) => string;
+  readonly recordRef?: VizBarProps['recordRef'];
   /**
    * The row field LISTING the rows each bar counts, one entry per row, so the
    * bar can take part in the contract's `hover`: it is drawn hovered when any
@@ -84,6 +85,7 @@ export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true)
       selection={d.selection}
       hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       colorOf={options.colorOf}
+      recordRef={options.recordRef}
       width={d.width}
       height={d.height}
       domain={d.domain}
