@@ -1,5 +1,7 @@
 # vizfootprint-studio
 
+[Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint-studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
+
 For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint-studio/report`. It works without the dashboard editor or the scrolling player.
 
 A **desk** is a whole provenance dashboard, installable.
@@ -102,6 +104,7 @@ Two things follow that are easy to miss:
 | `vizfootprint-studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
 | `vizfootprint-studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
 | `vizfootprint-studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
+| `vizfootprint-studio/workspace` | [`DashboardWorkspace`, `WorkspaceStory` and `createWorkspaceAssistant`](src/workspace/README.md) for independent sheets, split views, saved evidence and active-sheet actions |
 | `vizfootprint-studio/package.json` | the convention |
 
 Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.

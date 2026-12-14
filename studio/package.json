@@ -36,6 +36,11 @@
       "import": "./dist/dashboardCharts.js",
       "default": "./dist/dashboardCharts.js"
     },
+    "./workspace": {
+      "types": "./types/workspace/index.d.ts",
+      "import": "./dist/workspace.js",
+      "default": "./dist/workspace.js"
+    },
     "./report": {
       "types": "./types/report/index.d.ts",
       "import": "./dist/report.js",

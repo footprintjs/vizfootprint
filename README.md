@@ -641,7 +641,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 15 released · 6 remaining <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 15 released · 10 remaining <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -691,12 +691,18 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+[Studio workspace guide](skills/vizfootprint/references/workspace.md) · Load `vizfootprint-studio/workspace` on demand for separate dashboards, a resizable split, linked evidence slides and assistant actions on the active sheet. The W1–W4 changes are under test ahead of release.
+
 With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](https://github.com/footprintjs/vizfootprint/blob/v8.2.0/ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
 
 The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The [6.5.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.5.0) covers the remaining host example and six follow-ups. The table also tracks later work. The bookmark counts tasks awaiting a public release, including verified local fixes.
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| W1 | Testing | Dashboard sheets | Chromium opened the CDC sheets on demand. Cases kept step 5 of 6 while Weekly stayed at step 4. Awaiting merge. |
+| W2 | Testing | Split layout | In Chromium the divider moved 50 → 55 → 49%. A 375 px viewport showed one sheet. Opening a third tab and widening restored the split. Awaiting merge. |
+| W3 | Testing | Cross-sheet stories | Two saved CDC maps highlighted independently. Slide replay left both live cursors unchanged. Different measures withheld the difference. Awaiting merge. |
+| W4 | Testing | Sheet-aware context | All five scripted adapters found the same leader. The Analyst landed a selection, analysis and bookmark on Weekly. Cases stayed at step 6. Awaiting merge. |
 | F16 | Testing | Range layers | Chromium located both equal bounds separately. Moving 5 → 6 updated only the range layer and one measured endpoint. Awaiting merge. |
 | F17 | Testing | Faceted scatter | 55 checks passed per Node. In Chromium a 15 → 20 update replaced one reading and retired the stale pointer. Awaiting merge. |
 | F18 | Testing | Custom charts | At 375 px Chromium retired the 4 ms target, pointed at 6 ms and kept zero distinct from omissions. Click, Enter and Space matched. Awaiting merge. |

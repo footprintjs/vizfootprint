@@ -34,6 +34,7 @@ async function chartImports() {
     ['vizfootprint/agent', 'vizAsTools'],
     ['vizfootprint', 'buildDashboard'],
     ['vizfootprint-studio/report', 'ReportReader'],
+    ['vizfootprint-studio/workspace', 'DashboardWorkspace, WorkspaceStory, createWorkspaceAssistant'],
   ];
   // In-memory hosts must resolve all these imports without any database workaround.
   for (const [path, names, budget] of entries) {

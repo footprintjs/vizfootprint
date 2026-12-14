@@ -8,6 +8,7 @@
  *                      neither a desk nor an authoring flow
  *   dist/story.js      a story over a live session in StoryDeck's scroll lens —
  *                      the one place StoryDeck and vizfootprint meet
+ *   dist/workspace.js  independent sheets, cross-sheet slides and active-sheet assistant
  *   dist/report.js     optional inline reader, loadable without StoryDeck
  *   dist/dashboardCharts.js     optional agent-suggested dashboard panels
  *   types/**.d.ts      declarations, flat and OURS ONLY (tsc -p tsconfig.build.json)
@@ -42,7 +43,7 @@ const OPTIONAL = ['storydeck'];
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-for (const door of ['desk', 'make', 'cards', 'story', 'report', 'dashboardCharts']) {
+for (const door of ['desk', 'make', 'cards', 'story', 'report', 'dashboardCharts', 'workspace']) {
   await esbuild.build({
     ...base,
     entryPoints: [`src/${door}/index.ts`],

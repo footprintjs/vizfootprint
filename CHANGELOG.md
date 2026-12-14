@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Load Studio’s optional `/workspace` entry for independent dashboard sheets, resizable panes, saved figures from several sheets on a slide and assistant turns scoped to the active sheet.
+
 - Custom charts can register descriptions and optional measured marks. If you switch exhaustively over chart kinds, handle the new `custom` value. The sequence logo example now supports Enter and Space.
 - Read individual error-bar endpoints and scatter panel points with explicit access. A new measurement retires earlier targets even when the axis limits stay fixed.
 - Bundle in-memory charts in esbuild without installing the optional DuckDB browser engine. The renderer comparison now checks real resize events on both dependency sets.

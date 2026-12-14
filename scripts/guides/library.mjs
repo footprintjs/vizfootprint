@@ -52,6 +52,7 @@ const tasks = {
   'vizfootprint-studio/desk': ['Mount the dashboard', 'Desk'],
   'vizfootprint-studio/make': ['Build a dashboard interactively', 'Make'],
   'vizfootprint-studio/report': ['Read a saved report', 'ReportReader'],
+  'vizfootprint-studio/workspace': ['Compare independent sheets and save a story', 'DashboardWorkspace'],
   'vizfootprint-studio/story': ['Replay a story', 'StoryStage'],
   'vizfootprint-vega-lite': ['Mount a Vega-Lite chart', 'vegaLiteRenderer'],
 };
