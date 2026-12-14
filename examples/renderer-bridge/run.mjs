@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { checks } from './checks.mjs';
+import { pointChecks } from './pointChecks.mjs';
 import { measure } from './measure.mjs';
 
 const html = readFileSync('page.html', 'utf8');
@@ -102,7 +103,14 @@ try {
       plain: size(plain), connected: size(script), controls, browserTasks, plainRedraw: baseline, timings, teardown,
     };
   }
-  if (!show) console.log(JSON.stringify(results, null, 2));
+  if (!show) {
+    const { outputFiles } = await build({
+      entryPoints: ['points.jsx'], bundle: true, minify: true, write: false, jsx: 'automatic',
+      external: ['@duckdb/duckdb-wasm'],
+    });
+    results.points = await pointChecks(browser, outputFiles[0].text, css);
+    console.log(JSON.stringify(results, null, 2));
+  }
 } finally {
   await browser.close();
 }

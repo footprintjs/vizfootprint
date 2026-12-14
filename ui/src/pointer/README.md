@@ -107,7 +107,7 @@ to `true` when the host provides that capability. No flag registers a tool.
 | Flag | Host support |
 |---|---|
 | `focus` | The current turn includes an authorized selection and the last delivered subject, when known. |
-| `pointBeforeAnswer` | Ask for a verified point before naming a visible mark on an ordinary question. |
+| `pointBeforeAnswer` | Hold one verified highlight for about 700 ms before the tool returns. Await the result before rendering an answer. See [timing and cancellation](FOLLOW_UPS.md#single-points). |
 | `pairedPoints` | The port accepts a second mark from the same read in one comparison call. |
 | `onePointPerMessage` | Ask for one screen call per model message and a result before the next call. |
 | `hover` | A session port with `gestures: ['hover']` and the default `viz.hover` name. The host provides the on-screen response. |
@@ -189,13 +189,18 @@ provide these bindings.
 
 The optional bridges use the host's renderer. Call
 `attachHighcharts(screen.marks(id), chart, Highcharts.addEvent)` for one
-settled categorical SVG bar or column series. Destroying the chart detaches
-it. For visx, keep `const refs = attachVisx(screen.marks(id))` stable per
-chart. Bind `ref={refs.root}` on the SVG and
-`innerRef={refs.bar({ key, label, measure })}` on each approved `Bar`.
+settled categorical SVG bar or column series. For a single line or scatter
+series, enable individual SVG markers and pass `{ marks: 'points' }` as the
+fourth argument. This shares the category or numeric x as the label and y
+as the measure. Use a distinct label and x per point. Destroying the chart
+detaches it. For visx, keep `const refs = attachVisx(screen.marks(id))`
+stable per chart. Bind `ref={refs.root}` on the SVG and use
+`innerRef={refs.bar({ key, label, measure })}` on each approved `Bar`
+or `innerRef={refs.point({ key, label, measure })}` on each drawn `Circle`.
 The [renderer comparison](../../../examples/renderer-bridge/README.md)
 (source checkout only, `examples/renderer-bridge/`) runs the same two
-charts through all three renderers in Chromium.
+bar charts through all three renderers and tests line and scatter points
+in both external renderers in Chromium.
 These bridges supply mark measurements only. They do not create dashboard
 descriptions for external renderers or inspect arbitrary SVG or canvas.
 

@@ -1,18 +1,37 @@
-/** Commit visx SVG bars using React callback refs. Neither package is a runtime dependency here. */
+/** Commit visx SVG marks using React callback refs. Neither package is a runtime dependency here. */
 import { MAX_SCREEN_ROWS } from '../../contract/locate.js';
 import type { MarkScreen, ScreenMark } from '../../contract/locate.js';
+
+type Datum = Omit<ScreenMark, 'element' | 'outline'> & { readonly outline?: ScreenMark['outline'] };
 
 export interface VisxBars {
   /** Pass to the surrounding svg or g as its ref. Unmount detaches the reader. */
   root(element: SVGSVGElement | SVGGElement | null): void;
   /** Pass the result to the visx Bar's innerRef. Use the same values that drew this bar. */
-  bar(mark: Omit<ScreenMark, 'element' | 'outline'> & { readonly outline?: ScreenMark['outline'] }): (element: SVGRectElement | null) => void;
+  bar(mark: Datum): (element: SVGRectElement | null) => void;
+}
+
+interface VisxMarks extends VisxBars {
+  /** Pass to the innerRef of each drawn Circle in a line or scatter plot. */
+  point(mark: Datum): (element: SVGCircleElement | null) => void;
 }
 
 /** Make once per chart, e.g. useMemo(() => attachVisx(screen), [screen]). */
-export function attachVisx(screen: MarkScreen): VisxBars {
+export function attachVisx(screen: MarkScreen): VisxMarks {
   const marks = new Set<ScreenMark>();
   let detach: (() => void) | undefined;
+  function bind({ key, label, measure, outline = 'none' }: Datum) {
+    // A new render may never commit. It cannot publish or delete anything
+    // until React invokes this particular ref. Duplicate keys stay visible
+    // to the common ambiguity check instead of overwriting a neighbour.
+    let mounted: ScreenMark | undefined;
+    return (element: SVGRectElement | SVGCircleElement | null) => {
+      if (mounted) marks.delete(mounted);
+      mounted = element ? { key, label, measure, outline, element } : undefined;
+      if (mounted) marks.add(mounted);
+      if (detach) screen.changed?.();
+    };
+  }
   return {
     root(element) {
       detach?.();
@@ -33,17 +52,7 @@ export function attachVisx(screen: MarkScreen): VisxBars {
         release();
       };
     },
-    bar({ key, label, measure, outline = 'none' }) {
-      // A new render may never commit. It cannot publish or delete anything
-      // until React invokes this particular ref. Duplicate keys stay visible
-      // to the common ambiguity check instead of overwriting a neighbour.
-      let mounted: ScreenMark | undefined;
-      return element => {
-        if (mounted) marks.delete(mounted);
-        mounted = element ? { key, label, measure, outline, element } : undefined;
-        if (mounted) marks.add(mounted);
-        if (detach) screen.changed?.();
-      };
-    },
+    bar: bind,
+    point: bind,
   };
 }

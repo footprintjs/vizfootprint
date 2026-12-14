@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MarkFrame, MarkScreen } from '../../contract/locate.js';
 import { attachHighcharts } from './highcharts.js';
 
-function example(changed?: () => void) {
+function example(changed?: () => void, marks?: 'points') {
   const container = document.createElement('div');
   const element = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   container.append(element);
@@ -22,11 +22,51 @@ function example(changed?: () => void) {
     expect(target).toBe(chart);
     events.set(name, fn);
     return () => events.delete(name);
-  });
+  }, marks && { marks });
   return { chart, bars, point, read, stop, detach, events, redraw: () => events.get('render')!() };
 }
 
 describe('Highcharts SVG binding', () => {
+  it.each(['line', 'scatter'])('requires opt-in and follows the individual %s graphics through redraw', type => {
+    const { bars, point, read, redraw } = example(undefined, 'points');
+    expect(read()?.marks).toBe('unsupported'); // The opt-in is scoped to point plots.
+    bars.type = type;
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    bars.points.push({ ...point, category: 3.125, x: 3.125, selected: true, graphic: { element: dot } });
+    redraw();
+    expect(read()?.marks).toEqual([
+      { key: type + ':3', label: 'East', measure: 17, element: point.graphic!.element, outline: 'none' },
+      { key: type + ':3.125', label: '3.125', measure: 17, element: dot, outline: 'selected' },
+    ]);
+    const replacement = dot.cloneNode() as Element;
+    point.graphic = { element: replacement };
+    expect(read()).toBeUndefined();
+    redraw();
+    const next = read()!.marks;
+    if (typeof next === 'string') throw new Error(next);
+    expect(next[0]!.element).toBe(replacement);
+    point.y = 19;
+    expect(read()).toBeUndefined();
+    redraw();
+    expect(read()?.marks[0]).toMatchObject({ measure: 19 });
+  });
+
+  it('refuses missing or non-marker graphics and numeric categories different from x', () => {
+    const { bars, point, read, redraw } = example(undefined, 'points');
+    bars.type = 'line';
+    point.category = 42;
+    redraw();
+    expect(read()?.marks).toBe('unsupported');
+    point.category = 'East';
+    for (const element of [
+      document.createElement('circle'), document.createElementNS('http://www.w3.org/2000/svg', 'g'), undefined,
+    ]) {
+      point.graphic = element && { element };
+      redraw();
+      expect(read()?.marks).toBe('unsupported');
+    }
+  });
+
   it('reads one exact graphic and its painted category, ignores raw options and counts omitted points', () => {
     const changed = vi.fn();
     const { chart, point, bars, read, redraw } = example(changed);

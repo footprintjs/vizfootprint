@@ -1,8 +1,12 @@
-# Point at a bar in an existing chart
+# Point at marks in existing charts
 
 The same two charts run in [VizBar](native.jsx), [Airbnb visx](visx.jsx) and [Highcharts](highcharts.js). In each example the host owns selection, keyboard input and viewer access. The screen tools can read the displayed measures and briefly point at one. Initially the two West bars have different values. One control makes them equal and adds a tie within Returns.
 
 [See the measured page sizes, keyboard timings and pointing checks](MEASUREMENTS.md).
+
+The [line and scatter example](points.jsx) also runs in visx and Highcharts.
+Two samples have the same latency. The check targets the second sample,
+then replaces its SVG marker at the same position with the same value.
 
 ## Run from local packages
 
@@ -44,6 +48,23 @@ return <svg ref={refs.root}>
 ```
 
 Pass `tools.marks(viewId)` as `screen`. Bind only the visible bars you intend to share. Supply distinct keys and labels and, if drawn, the current `outline` of each bar. Keys and element references stay in the browser. Unmounting the root detaches the reader.
+
+## Bind line or scatter points
+
+**Highcharts** needs one settled `line` or `scatter` series with visible individual SVG markers. Set `marker.enabled` to `true` and disable animation. The opt-in below shares each point’s string category or numeric x as its label and y as its measure. Use it only when those values are approved for sharing. Keep x values and labels unique within a chart. The adapter refuses a series with a missing marker for an in-range sample.
+
+```js
+const stop = attachHighcharts(tools.marks(viewId), chart, Highcharts.addEvent, { marks: 'points' });
+```
+
+**visx** uses the same stable refs and SVG root as the bar example. Bind one `Circle` for each approved sample. Leave the connecting `LinePath` unbound.
+
+```jsx
+<Circle cx={x(sample)} cy={y(sample)} r={6}
+  innerRef={refs.point({ key: sample.id, label: String(sample.seconds), measure: sample.ms })} />
+```
+
+The [point checks](pointChecks.mjs) run in the default smoke command at 375 px. The `points` results cover four renderer and chart combinations. They check the exact hit element, refusal of a stale pointer after replacement, a fresh hit, revoked and restored access, and teardown. The bar timing measurements below exclude these separate checks.
 
 ## Reading the benchmark
 
