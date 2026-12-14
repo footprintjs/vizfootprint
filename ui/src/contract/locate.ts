@@ -289,6 +289,8 @@ export interface BarScreen {
 export interface ScreenMark extends ScreenBar {
   readonly key: string;
   readonly element: Element;
+  /** Private numeric interval of a histogram hit column. Never part of a tool result. */
+  readonly numericBin?: readonly [number, number];
 }
 
 /** The current committed marks within one registered chart or layer. */

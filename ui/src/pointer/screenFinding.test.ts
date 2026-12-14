@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
+import { checkFindingArgs } from '../screen/index.js';
 import { resolveFinding } from './screenFinding.js';
 import { screenFindingInstructions, screenFindingTool } from './screenMenu.js';
 
@@ -17,6 +18,34 @@ const focus = {
   lastDelivered: {viewId:'view',chart:'c1',label:'B',mark:'m1'},
 };
 const leaders = {subject:'leaders',chart:'c1'};
+it('rejects the same conflicting fields in server preflight and on a page with focus', () => {
+  for (const [key, input] of [
+    ['subject', {}], ['subject', Object.create({ subject: 'selection' })], ['subject', { subject: 'other' }],
+    ['unknown', { subject: 'selection', secret: 'private' }],
+    ['chart', { subject: 'selection', chart: 'c1' }], ['chart', { subject: 'leaders' }],
+    ['chart', { subject: 'mark', chart: 'c2', mark: 'm1' }],
+    ['mark', { subject: 'mark' }], ['mark', { ...leaders, mark: 'm1' }],
+    ['against', { ...leaders, against: 'leader' }], ['against', { subject: 'previous', against: 'other' }],
+    ['peerLabel', { ...leaders, peerLabel: 'A' }],
+    ['peerLabel', { subject: 'selection', against: 'leader', peerLabel: 'B' }],
+  ] as const) {
+    const refusal = { ok: false, reason: 'bad_arguments', key };
+    expect(checkFindingArgs(input)).toEqual(refusal);
+    expect(resolveFinding(p, focus, input)).toEqual(refusal);
+  }
+});
+it('reserves live missing, ambiguous and unclear focus decisions for the page', () => {
+  for (const input of [{ subject: 'mark', mark: 'expired' }, { subject: 'selection', peerLabel: 'unknown' }]) {
+    expect(checkFindingArgs(input)).toEqual({ ok: true });
+    expect(resolveFinding(p, focus, input)).toEqual({ ok: false, reason: 'missing_or_ambiguous' });
+  }
+  const choice = { subject: 'selection', against: 'invalid' };
+  expect(resolveFinding(p, undefined, choice)).toEqual({ ok: false, reason: 'missing_or_ambiguous' });
+  expect(resolveFinding(p, { ...focus, selection: null }, choice)).toEqual({ ok: false, reason: 'clarify' });
+  for (const subject of ['text_only', 'clarify']) {
+    expect(resolveFinding(p, focus, { subject, chart: 'c1' })).toEqual({ ok: false, reason: subject });
+  }
+});
 it('keeps the choice menu opt-in, with explicit ways to decline', () => {
   const tool = screenFindingTool();
   expect(tool.name).toBe('screen_finding');

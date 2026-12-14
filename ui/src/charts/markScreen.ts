@@ -4,6 +4,7 @@ import { MAX_SCREEN_ROWS, type MarkFrame, type MarkScreen, type ScreenMark } fro
 
 interface DrawnMark {
   readonly address: readonly (number | string | undefined)[];
+  readonly numericBin?: ScreenMark['numericBin'];
   readonly label: string;
   readonly measure: number;
   readonly outline: ScreenMark['outline'];
@@ -61,7 +62,8 @@ export function useMarkScreen(
         const key = JSON.stringify([scope, layer, address]);
         if (used.has(key)) return { element, marks: 'ambiguous', omitted: 0 };
         used.add(key);
-        marks.push({ key, element: node, label, measure, outline });
+        marks.push({ key, element: node, label, measure, outline,
+          ...(fact.numericBin && { numericBin: fact.numericBin }) });
         omitted -= fact.rows ?? 1;
       }
       marks.sort((a, b) => a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);

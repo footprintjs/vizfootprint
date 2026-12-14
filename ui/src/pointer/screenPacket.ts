@@ -29,3 +29,5 @@ export type Delta = {
 export type ScreenContextResult = Full | Delta | ScreenReadRefusal;
 
 export { applyMeasurementUpdate } from './screenMeasurements.js';
+export { checkFindingArgs } from './findingArgs.js';
+export { screenFindingHandoff, screenFindingNotice } from './findingHandoff.js';

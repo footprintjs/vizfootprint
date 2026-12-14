@@ -15,6 +15,25 @@ const shown = await turn.call('point_at_mark', { snapshot: read.snapshot, mark: 
 if (!shown.ok || shown.display !== 'shown') throw Error('Pointing was not confirmed');
 ```
 
+## When a separate agent answers
+
+Register numeric histograms with `binned: true`. To distinguish the largest
+item from the most common bin, pass `{ histograms: true }` to
+`screenFindingTool(options)`, `checkFindingArgs(args, options)` and
+`turn.finding(snapshot, args, options)`. Keep these options under host control.
+Use `largest_value` for the highest occupied interval and `most_frequent`
+for the greatest count.
+
+For a single decision use the tool with `screenFindingInstructions`
+from `vizfootprint-ui/screen`. Use the [server example](../examples/server.mjs)
+to check the arguments. The page calls `turn.finding` on its current snapshot.
+After checking that the result still belongs to this viewer, request and grant,
+start a separate analysis turn with its own tools. Use
+`screenFindingHandoff(receipt)` when defined. Keep labels and measurements in
+the data message. If the user asks which item is largest, check the underlying
+rows or a complete aggregate. A histogram bar can locate several different
+values. Report any requested point that failed.
+
 ## A follow-up that changes the task
 
 1. The user asks which group stands out. Read visible values and compare groups in the same metric and window. If only one period exists, explain that history would be needed.

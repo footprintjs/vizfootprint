@@ -4,6 +4,7 @@ import {
   type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
 } from '../contract/locate.js';
 import type { ScreenAxis } from './screenFields.js';
+import { copyNumericBin, highestOccupiedBin } from './screenBins.js';
 
 import { invalidRows, MAX_BYTES, text } from './screenRows.js';
 export { invalidRows, MAX_BYTES, text } from './screenRows.js';
@@ -62,6 +63,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
   const charts = [];
   const marks = [];
   const chartTokens = new Map<string, string>();
+  const highestBins = new Map<string, string>();
   const targets = new Map<string, Target>();
   const identity: (Element | string)[] = [];
   let ordinal = 0;
@@ -86,7 +88,8 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
       const { label, measure, outline } = row;
       if (nativeBar) return { label, measure, outline };
       const { key, element } = row as ScreenMark;
-      return { label, measure, outline, key, element };
+      const numericBin = binding.axis.binned ? copyNumericBin(row as ScreenMark) : undefined;
+      return { label, measure, outline, key, element, numericBin };
     });
     const invalid = invalidRows(rows);
     if (invalid) return fail(invalid);
@@ -94,9 +97,16 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
     if (start > rows.length) return fail('bad_arguments');
     const end = page ? Math.min(rows.length, start + page.limit) : rows.length;
     if (marks.length + end - start > MAX_BARS) return fail('context_too_large');
+    let highest: number | undefined;
     if (!nativeBar) {
-      const reason = validateElements(element, rows as readonly ScreenMark[]);
+      const drawn = rows as readonly ScreenMark[];
+      const reason = validateElements(element, drawn);
       if (reason) return fail(reason);
+      if (binding.axis.binned) {
+        // Pin the edges, including those off page, without sending them to the model.
+        for (const row of drawn) identity.push(row.numericBin?.join(',') ?? '');
+        if (!page && omitted === 0) highest = highestOccupiedBin(drawn);
+      }
     }
     identity.push(element);
     // A page can be compared only while the entire bounded picture stays equal.
@@ -113,6 +123,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
       const { label, measure, outline } = row;
       if (label.length > MAX_BYTES) return fail('context_too_large');
       const mark: string = snapshot.slice(0, 12) + '-' + (marks.length + 1);
+      if (i === highest) highestBins.set(chart, mark);
       marks.push({ mark, chart, label, measure, outline });
       const targetData = { viewId: binding.viewId, field: binding.field, label, measure, unit };
       if (nativeBar) targets.set(mark, { frame, ...targetData });
@@ -127,7 +138,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
   const answer = { ok: true as const, snapshot, charts, marks };
   const json = JSON.stringify(answer);
   if (new TextEncoder().encode(json).length > MAX_BYTES) return fail('context_too_large');
-  return { ok: true as const, answer, json, targets, identity, chartTokens };
+  return { ok: true as const, answer, json, targets, identity, chartTokens, highestBins };
 }
 
 export interface Snapshot {

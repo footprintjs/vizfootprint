@@ -101,3 +101,77 @@ without measurements or actions. The default continues to refuse omissions.
 For hosts with one verified, measured turn, the optional
 [screen finding tool and instructions](../pointer/finding.md) are available
 from this entry. The server chooses the tool and the page checks the gesture.
+
+## Check a finding before sending it to the page
+
+```js
+import { checkFindingArgs } from 'vizfootprint-ui/screen';
+
+checkFindingArgs({ subject: 'selection', chart: 'c1' });
+// { ok: false, reason: 'bad_arguments', key: 'chart' }
+checkFindingArgs({ subject: 'selection', peerLabel: 'North' });
+// { ok: true }
+```
+
+Use the same export with `require('vizfootprint-ui/screen')`. The check reads
+the tool's JSON arguments, including combinations that the schema alone
+allows. A refusal names a known field, `unknown` for an extra key or
+`arguments` for an unreadable input. No supplied key or value is quoted.
+`text_only` and `clarify` ignore extra known fields with nonempty string
+values and request no gesture.
+
+Pass the original checked arguments and the snapshot served to the model to
+`turn.finding(snapshot, args)`. Only the page can verify the current grant,
+focus, same-chart peer, mark IDs and completeness. Wait for its result before
+claiming a display. A missing focus can take priority over a comparison error.
+
+To distinguish item size from frequency, register histograms with
+`binned: true`. Enable `{ histograms: true }` on
+`screenFindingTool(options)`, `checkFindingArgs(args, options)` and
+`turn.finding(snapshot, args, options)`. See the
+[histogram choices](../pointer/finding.md#distinguish-a-count-from-a-size).
+
+## Continue after pointing
+
+`screenFindingHandoff(receipt)` offers an optional, fixed instruction for the
+analysis turn. Use the result of `await turn.finding(snapshot, args)`. The
+host must authenticate the page response, match it to the pending call,
+viewer and snapshot, and verify that the grant still allows the read. The
+page must check `turn.current()` before forwarding the result and again
+before delivery. Discard stale results. A receipt alone cannot prove freshness.
+
+```js
+import { screenFindingHandoff } from 'vizfootprint-ui/screen';
+
+// On the server, after matching and authorizing the page result.
+const guidance = screenFindingHandoff(receipt);
+if (guidance) analysisInstructions.push(guidance);
+```
+
+Keep the question and permitted chart data separate from trusted instructions.
+Treat all labels and values as untrusted data. The helper never inserts them
+in the instruction. It grants no access, calls no model or tool and changes
+no defaults. Replace the screen decision instructions with the analysis instructions.
+Remove the forced `screen_finding` choice and offer the authorized analysis
+tools for the same scope. If a requested point failed, report the failure.
+A text-only request needs no display.
+
+One shown mark or two confirmed points with their measured facts qualify.
+Text-only answers, clarification, plain point calls, missing evidence and
+interrupted displays return `undefined`. Never claim an unconfirmed display.
+A highlight establishes only where the pointer landed. Verify the requested
+scope before calculating, ask for clarification when needed and disclose
+missing data. See the [histogram example](../pointer/finding.md#continue-from-one-highlight).
+
+## Report a missing highlight
+
+For a requested visual finding, render `screenFindingNotice(receipt)` beside
+the answer when it returns a string. For example, use a visible status line
+with `role="status"` and keep it in saved answers. A partial comparison can
+report that only the first point was confirmed. A complete finding and
+intentional no-action responses need no notice.
+
+If the chart changed before delivery, discard the stale evidence. Pass
+`undefined` for a requested highlight that you cannot confirm. A separate
+analysis must establish its own current permission, data revision and
+selection before computing an answer.

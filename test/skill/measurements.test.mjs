@@ -29,3 +29,15 @@ it('delivers two independent measurement packets through the same server adapter
     client.dispose();
   }
 });
+
+it('checks a finding before dispatch and waits for display before handing off', () => {
+  const server = screenForServer();
+  expect(server.checkFindingArgs({ subject: 'mark' })).toMatchObject({ ok: false, key: 'mark' });
+  expect(server.checkFindingArgs({ subject: 'mark', mark: 'current' })).toEqual({ ok: true });
+  const receipt = {
+    ok: true, action: 'point_only', mark: 'current',
+    facts: { unit: 'groups', values: [{ label: '9–12', measure: 2 }] },
+  };
+  expect(server.screenFindingHandoff(receipt)).toBeUndefined();
+  expect(server.screenFindingHandoff({ ...receipt, display: 'shown' })).toContain('analysis tools');
+});

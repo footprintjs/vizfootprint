@@ -5,11 +5,15 @@ A host registers the fields, units, aggregation and data source for each allowed
 chart. The model chooses a goal and an optional recipe ID. Only the viewer can
 accept a change. Existing charts, saved findings and filters stay intact.
 
+“How do mean waits compare across desks?” asks for an answer. Use the
+available measurements. Propose a new panel only when the viewer asks to
+add a chart. They can describe the goal without naming a chart type.
+
 | Request | Goal | Appearance |
 | --- | --- | --- |
-| Compare service times by desk and shift | `compare` | Bars with one zero-based scale, optionally split by group |
-| Show where waits are concentrated | `distribution` | Histogram with shared edges and optional groups |
-| See which measurements move together | `correlation` | Signed Pearson matrix with a sample size for each pair |
+| Add a chart comparing mean waits by desk and shift | `compare` | Bars with one zero-based scale, optionally split by group |
+| Add a chart showing where waits are concentrated | `distribution` | Histogram with shared edges and optional groups |
+| Add a chart showing which measurements move together | `correlation` | Signed Pearson matrix with a sample size for each pair |
 
 ## Connect a host
 
@@ -41,6 +45,11 @@ The example uses `add_chart` and `remove_chart` for providers requiring simple
 names. Recompute the menu on every change. It describes eligible recipes and
 visible IDs without sending raw observations. The port never accepts raw rows,
 calculated expressions, arbitrary rendering code or consent from a tool input.
+
+The port checks the proposed arguments. It cannot infer intent from the
+original question. If the request is ambiguous, ask before calling
+`prepare`. A result of `awaiting-viewer` still requires explicit approval.
+Report an addition only after an `applied` result and a fresh view of the panel.
 
 ```ts
 const held = port.prepare(name, args);

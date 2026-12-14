@@ -11,7 +11,7 @@ export { vizScreenToolsMenu, screenFindingTool, screenFindingInstructions } from
 export { SCREEN_FOCUS_LIMIT, type ScreenFocus, type ScreenSelection, type ScreenSubject } from '../pointer/screenFocus.js';
 export { screenLeaders, type ScreenLeaders } from '../pointer/screenLeaders.js';
 export type { ScreenAxis, ScreenChart } from '../pointer/screenFields.js';
-export { applyMeasurementUpdate, type Full as MeasurementSnapshot,
+export { applyMeasurementUpdate, checkFindingArgs, screenFindingHandoff, screenFindingNotice, type Full as MeasurementSnapshot,
   type ScreenReadiness, type ScreenReadRefusal, type ScreenContextResult } from '../pointer/screenPacket.js';
 export { stepWords } from '../pointer/captions.js';
 export type { RecordedAct } from '../pointer/recordedAct.js';

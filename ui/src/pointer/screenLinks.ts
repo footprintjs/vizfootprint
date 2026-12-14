@@ -5,9 +5,9 @@ import { planScreenPoint, type ScreenPointRequest } from './screenPointPlan.js';
 import { screenLeaders } from './screenLeaders.js';
 
 type Picture = Extract<ReturnType<typeof project>, { ok: true }>;
-type Issued = Pick<Picture, 'json' | 'chartTokens'>;
+type Issued = Pick<Picture, 'json' | 'chartTokens' | 'highestBins'>;
 
-/** Keep only bounded public bytes and the private view-to-chart map. Never
+/** Keep only bounded public bytes and private lookup maps. Never
  * retain a DOM target, use the caller's mutable reply or guess a chart order. */
 export function focusRead() {
   let issued: Issued | undefined;
@@ -33,12 +33,12 @@ export function focusRead() {
   }
 
   return {
-    remember({ json, chartTokens }: Picture) { issued = { json, chartTokens }; },
+    remember({ json, chartTokens, highestBins }: Picture) { issued = { json, chartTokens, highestBins }; },
     clear() { issued = undefined; },
-    finding(snapshot: string, focus: ScreenFocus | undefined, args: unknown) {
+    finding(snapshot: string, focus: ScreenFocus | undefined, args: unknown, histograms: boolean) {
       const picture = read();
       if (!picture || picture.snapshot !== snapshot) return { ok: false as const, reason: 'refresh_context' };
-      return resolveFinding(picture, focus && link(focus, snapshot), args);
+      return resolveFinding(picture, focus && link(focus, snapshot), args, histograms ? issued!.highestBins : undefined);
     },
     plan(request: ScreenPointRequest) { return planScreenPoint(read() ?? {}, request); },
     leaders(chart: string) { return screenLeaders(read(), chart); },
