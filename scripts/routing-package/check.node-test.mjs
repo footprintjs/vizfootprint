@@ -9,7 +9,7 @@ async function fixture(body) {
   const root = await mkdtemp(join(tmpdir(), 'viz-routing-package-test-'));
   const put = async (path, value) => { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), value); };
   try {
-    await put('package.json', JSON.stringify({ devDependencies: { agentfootprint: '^15.0.0' } }));
+    await put('package.json', JSON.stringify({ devDependencies: { esbuild: '^0.28.0' } }));
     await put('dist/route.js', 'export const route = 1;');
     await put('src/route.ts', 'export const route = 1;');
     await put('README.md', "import { keywordScorer } from 'agentfootprint/skill-graph';");
@@ -17,16 +17,16 @@ async function fixture(body) {
   } finally { await rm(root, { recursive: true }); }
 }
 
-test('the packed package admits a dev-only host and its README adapter', async () => fixture(async (root, _put, files) => {
+test('the packed package admits a README adapter without requiring the demo host', async () => fixture(async (root, _put, files) => {
   await checkRoutingPackage(root, files);
 }));
-for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta']) {
+for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta', 'devDependencies']) {
   test(`the packed manifest refuses the host in ${section}`, async () => fixture(async (root, put, files) => {
     await put('package.json', JSON.stringify({ [section]: { agentfootprint: '^16.0.0' } }));
     await assert.rejects(checkRoutingPackage(root, files), /must not require/);
   }));
 }
-for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies']) {
   for (const spec of ['npm:agentfootprint', 'npm:agentfootprint@^16.0.0', ' npm:AgentFootprint@16 ']) {
     test(`the packed manifest refuses ${section} host alias ${spec}`, async () => fixture(async (root, put, files) => {
       await put('package.json', JSON.stringify({ [section]: { 'routing-host': spec } }));
@@ -45,10 +45,10 @@ for (const field of ['bundleDependencies', 'bundledDependencies']) {
   }));
   test(`the packed manifest refuses a dev alias made runtime by ${field}`, async () => fixture(async (root, put, files) => {
     await put('package.json', JSON.stringify({ devDependencies: { host: 'npm:agentfootprint@16' }, [field]: ['host'] }));
-    await assert.rejects(checkRoutingPackage(root, files), /must not bundle/);
+    await assert.rejects(checkRoutingPackage(root, files), /must not require/);
   }));
-  test(`the packed manifest admits unrelated boolean ${field} and dev-only aliases`, async () => fixture(async (root, put, files) => {
-    await put('package.json', JSON.stringify({ dependencies: { helper: 'npm:other-package@1' }, devDependencies: { host: 'npm:agentfootprint@16' }, [field]: true }));
+  test(`the packed manifest admits unrelated boolean ${field} and unrelated aliases`, async () => fixture(async (root, put, files) => {
+    await put('package.json', JSON.stringify({ dependencies: { helper: 'npm:other-package@1' }, devDependencies: { host: 'npm:another@16' }, [field]: true }));
     await checkRoutingPackage(root, files);
   }));
 }

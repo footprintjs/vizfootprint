@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { manifestPaths } from '../native-cohort/manifests.mjs';
 import { inspectAlternate } from '../native-cohort/published.mjs';
 import { checkSheetMutant } from '../sheet-mutant.mjs';
-import { inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
+import { inspectCoreLock, inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
 
 const [id, proofDirectory] = process.argv.slice(2);
 const profile = suiteProfile(id);
@@ -28,9 +28,12 @@ const out = resolve(proofDirectory);
 mkdirSync(out);
 const env = { ...process.env, SOURCE_HEAD: head, RUNNER_TEMP: out,
   npm_config_fetch_retries: '0', NPM_CONFIG_FETCH_RETRIES: '0' };
-const originalManifest = readFileSync('package.json');
-const originalLock = readFileSync('package-lock.json');
-const manifest = suiteManifest(JSON.parse(originalManifest), profile);
+const paths = { root: '', demo: 'demo-agent/' };
+const readPair = file => Object.fromEntries(Object.entries(paths).map(([key, dir]) => [key, readFileSync(dir + file)]));
+const parsed = pair => ({ root: JSON.parse(pair.root), demo: JSON.parse(pair.demo) });
+const originalManifest = readPair('package.json');
+const originalLock = readPair('package-lock.json');
+const manifest = suiteManifest(parsed(originalManifest), profile);
 const report = { profile: id, head, tree: git('rev-parse', 'HEAD^{tree}'),
   run: env.GITHUB_RUN_ID ?? null, attempt: env.GITHUB_RUN_ATTEMPT ?? null,
   node: process.version, npm: npmVersion, steps: [], status: 'failed', restored: false };
@@ -44,13 +47,14 @@ function run(label, executable, ...args) {
 }
 
 function verifyTemporaryMetadata() {
-  assert.deepEqual(JSON.parse(readFileSync('package.json')), manifest);
-  for (const path of manifestPaths) assert.equal(JSON.parse(readFileSync(path)).private, true, path);
-  return inspectSuiteLock(JSON.parse(originalLock), JSON.parse(readFileSync('package-lock.json')), manifest, profile);
+  assert.deepEqual(parsed(readPair('package.json')), manifest);
+  for (const path of [...manifestPaths, 'demo-agent/package.json']) assert.equal(JSON.parse(readFileSync(path)).private, true, path);
+  return inspectSuiteLock(parsed(originalLock), parsed(readPair('package-lock.json')), manifest, profile);
 }
 
 function inspectIdentity(qualifiedLock) {
-  requireSameSuiteLock(qualifiedLock, readFileSync('package-lock.json'));
+  for (const [key, dir] of Object.entries(paths))
+    requireSameSuiteLock(qualifiedLock[key], readFileSync(dir + 'package-lock.json'));
   verifyTemporaryMetadata();
   return inspectAlternate(root, profile.pins);
 }
@@ -59,20 +63,30 @@ try {
   // The fixture checks inspect the authored floor declarations.
   const floorTests = git('ls-files', 'scripts/native-cohort/*.node-test.mjs', 'scripts/agent-peer-report/*.node-test.mjs').split('\n');
   run('authored floor fixtures', process.execPath, '--test', ...floorTests);
-  writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n');
-  run('strict lock preparation', 'npm', 'install', '--package-lock-only', '--ignore-scripts',
-    '--strict-peer-deps', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org');
-  report.graph = verifyTemporaryMetadata();
-  const qualifiedLock = readFileSync('package-lock.json');
-  writeFileSync(join(out, 'package.json'), readFileSync('package.json'));
-  writeFileSync(join(out, 'package-lock.json'), qualifiedLock);
-
-  // Root prepare and postprepare build core, UI and bridge in dependency order.
+  for (const [key, dir] of Object.entries(paths))
+    writeFileSync(dir + 'package.json', JSON.stringify(manifest[key], null, 2) + '\n');
+  const prepare = ['install', '--package-lock-only', '--ignore-scripts', '--strict-peer-deps',
+    '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'];
+  // The demo points at the installed engine and reader. Prepare that graph first.
+  run('strict lock preparation', 'npm', ...prepare);
+  const prepared = readFileSync('package-lock.json');
+  inspectCoreLock(JSON.parse(originalLock.root), JSON.parse(prepared), manifest.root, profile);
   run('strict install', 'npm', 'ci', '--strict-peer-deps', '--ignore-scripts=false');
+  requireSameSuiteLock(prepared, readFileSync('package-lock.json'));
+  run('private demo lock', 'npm', ...prepare, '--prefix', 'demo-agent', '--install-links=false');
+  report.graph = verifyTemporaryMetadata();
+  const qualifiedLock = readPair('package-lock.json');
+  for (const [key, dir] of Object.entries(paths)) {
+    const prefix = key === 'demo' ? 'demo-' : '';
+    writeFileSync(join(out, prefix + 'package.json'), readFileSync(dir + 'package.json'));
+    writeFileSync(join(out, prefix + 'package-lock.json'), qualifiedLock[key]);
+  }
+  run('private demo install', 'npm', 'run', 'install:demo-agent');
   const playwright = ['--no-install', 'playwright-core', 'install'];
   if (env.GITHUB_ACTIONS === 'true') playwright.push('--with-deps');
   run('matching browser', 'npx', ...playwright, 'chromium-headless-shell');
-  run('dependency tree', 'npm', 'ls', 'agentfootprint', 'footprintjs', 'foottrace', '--all');
+  run('dependency tree', 'npm', 'ls', 'footprintjs', 'foottrace', '--all');
+  run('host tree', 'npm', 'ls', '--prefix', 'demo-agent', 'agentfootprint', 'footprintjs', 'foottrace', '--all');
   report.installed = inspectIdentity(qualifiedLock);
   run('routing boundary', 'npx', '--no-install', 'vitest', 'run', 'src/links/route.boundary.test.ts');
   for (const script of ['typecheck', 'typecheck:ui', 'typecheck:vega-lite',
@@ -88,10 +102,12 @@ try {
   throw error;
 } finally {
   try {
-    writeFileSync('package.json', originalManifest);
-    writeFileSync('package-lock.json', originalLock);
-    assert.deepEqual(readFileSync('package.json'), originalManifest);
-    assert.deepEqual(readFileSync('package-lock.json'), originalLock);
+    for (const [key, dir] of Object.entries(paths)) {
+      writeFileSync(dir + 'package.json', originalManifest[key]);
+      writeFileSync(dir + 'package-lock.json', originalLock[key]);
+    }
+    assert.deepEqual(readPair('package.json'), originalManifest);
+    assert.deepEqual(readPair('package-lock.json'), originalLock);
     requireCleanSource();
     report.restored = true;
   } catch (error) {

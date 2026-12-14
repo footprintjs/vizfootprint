@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { hash, regular } from './files.mjs';
 import { manifestPaths, requireWorkspaceDeclarations } from './manifests.mjs';
 
-const family = new Set(['agentfootprint', 'footprintjs', 'foottrace', 'footprint-storydeck', 'contextfootprint']);
+const family = new Set(['agentfootprint', 'agentthinkingui', 'footprintjs', 'foottrace', 'footprint-storydeck', 'contextfootprint']);
 const childPath = (root, path) => path === root || path.startsWith(root + '/');
 
 export function owner(entry, name, parse) {
@@ -24,7 +24,11 @@ export function owner(entry, name, parse) {
 export function physicalCensus(root, parse) {
   root = realpathSync(root);
   requireWorkspaceDeclarations(parse(regular(join(root, 'package.json'), 1024 * 1024)));
-  const workspaceRoots = manifestPaths.map(path => dirname(join(root, path)));
+  return scanNamespaces(root, parse, manifestPaths.map(path => dirname(join(root, path))));
+}
+
+// The private demo has its own lock. Only its declared local links can cross to the root.
+export function scanNamespaces(root, parse, workspaceRoots, shared = new Map()) {
   for (const workspace of workspaceRoots) assert.equal(realpathSync(workspace), workspace, 'aliased workspace root');
   const dependencyRoots = workspaceRoots.map(path => join(path, 'node_modules'));
   const allowedWorkspace = new Set(workspaceRoots), packages = [], links = [], hiddenLocks = [];
@@ -41,7 +45,10 @@ export function physicalCensus(root, parse) {
       const file = join(path, name), stat = lstatSync(file);
       if (stat.isSymbolicLink()) {
         const target = realpathSync(file), targetStat = lstatSync(target);
-        if (targetStat.isDirectory()) assert(allowedWorkspace.has(target), 'unexpected linked package or directory');
+        if (targetStat.isDirectory()) {
+          const allowed = shared.size ? shared.get(file) === target : allowedWorkspace.has(target);
+          assert(allowed, 'unexpected linked package or directory');
+        }
         else {
           assert(targetStat.isFile() && dependencyRoots.some(path => childPath(path, target)), 'unexpected file link');
           assert.equal(dirname(file).split('/').at(-1), '.bin', 'linked non-bin package file');

@@ -6,6 +6,7 @@ import { realpathSync as canonical } from 'node:fs';
 import { regular } from './files.mjs';
 import { owner, physicalCensus } from './installed.mjs';
 import { registryEntry } from './registry-lock.mjs';
+import { inspectDemo } from './demo.mjs';
 
 export function inspectPublished(root) {
   return inspectInstalled(root, null);
@@ -13,7 +14,7 @@ export function inspectPublished(root) {
 
 export function inspectAlternate(root, pins) {
   assert(pins?.agentfootprint && pins?.footprintjs && pins?.foottrace, 'exact host profile required');
-  return inspectInstalled(root, pins);
+  return inspectDemo(root, inspectInstalled(root, pins), pins.agentfootprint);
 }
 
 function inspectInstalled(root, pins) {
@@ -25,7 +26,14 @@ function inspectInstalled(root, pins) {
   assert.equal(typeof manifest.peerDependencies.footprintjs, 'string', 'required engine peer missing');
   assert.notEqual(manifest.peerDependenciesMeta?.footprintjs?.optional, true, 'engine peer must be required');
   const census = physicalCensus(root, parse), versions = {}, roots = {};
-  for (const name of pins ? ['agentfootprint', 'footprintjs', 'foottrace'] : ['footprintjs', 'foottrace']) {
+  for (const name of ['agentfootprint', 'agentthinkingui']) {
+    assert(!census.packages.some(pkg => pkg.name === name), 'demo-only package installed in root graph');
+    for (const section of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies'])
+      assert.equal(manifest[section]?.[name], undefined, 'demo-only dependency in chart manifest');
+    for (const [path, pkg] of Object.entries(lock.packages))
+      assert(!(path.endsWith('node_modules/' + name) || pkg.name === name), 'demo-only package in chart lock');
+  }
+  for (const name of ['footprintjs', 'foottrace']) {
     const actual = census.packages.filter(pkg => pkg.name === name);
     assert.equal(actual.length, 1, `one physical ${name} required`);
     const selected = registryEntry(lock, name, pins?.[name]);
@@ -38,11 +46,8 @@ function inspectInstalled(root, pins) {
   }
   if (pins) {
     assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0', 'authored engine range changed');
-    assert.equal(manifest.devDependencies.agentfootprint, pins.agentfootprint.version);
     assert.equal(manifest.devDependencies.footprintjs, pins.footprintjs.version);
     assert.equal(manifest.dependencies.foottrace, pins.foottrace.version);
-    assert.equal(owner(createRequire(join(root, 'package.json')).resolve('agentfootprint'),
-      'agentfootprint', parse), roots.agentfootprint, 'Viz resolves another AgentFootprint');
   } else {
     inspectFloor(manifest, versions);
   }

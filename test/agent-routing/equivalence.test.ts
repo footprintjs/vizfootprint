@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keywordScorer } from 'agentfootprint/skill-graph';
-import type { IntentScorer, RoutingPolicy } from 'agentfootprint/skill-graph';
+import { keywordScorer } from '../../demo-agent/routing-host.js';
+import type { IntentScorer, RoutingPolicy } from '../../demo-agent/routing-host.js';
 import { routeIntent, routeNodes } from '../../src/links/route.js';
 import type { LinkView } from '../../src/links/index.js';
 import { hostPort, oldRouteIntent } from './host.fixture.js';

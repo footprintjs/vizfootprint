@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Build the library from a clean root install without AgentFootprint. For the dashboard agent demo, routing integration and full test suite, run `npm run install:demo-agent` after `npm ci`. The private demo shares the checkout’s engine and Foottrace reader.
+
 ## 8.1.0 — 2026-12-13
 
 - With `pointBeforeAnswer: true`, a single highlight stays visible for about 700 ms and clears before the reply can resize the plot. A lost target or interrupted hold returns a refusal. Ordinary single points retain their existing timing.

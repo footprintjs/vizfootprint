@@ -252,9 +252,8 @@ Two consequences worth stating plainly:
   where **an open door and a closed one look identical**, and the whole finding
   this file was written on is that a relative path makes those two
   indistinguishable. So the demos import the package BY NAME — a package with an
-  `exports` map can self-reference, and `demo/` and `demo-agent/` now do, which
-  makes them the first readers of the surface rather than the last people
-  exempt from it. See "The demos walk through the doors" below. The moment code
+  `exports` map can self-reference. The basic demo does that. The private
+  agent demo resolves the same public entries through npm's workspace link. See "The demos walk through the doors" below. The moment code
   moves OUT of this package it stops being able to take the relative path at
   all, and the eleven paths in the demo repo are what that transition looked
   like.
@@ -262,6 +261,15 @@ Two consequences worth stating plainly:
 ---
 
 ## The demos walk through the doors
+
+A strict root `npm ci` builds the chart library without AgentFootprint. For the
+mixed dashboard and the complete test suite, run `npm run install:demo-agent`
+after that install. This uses a separate private package in `demo-agent/`.
+Its engine, reader, context and React packages are links to that exact root
+installation. The shared engine must own charts on both sides of an interaction.
+The agent and debugger live only in the private install. Neither travels in a
+release archive. Use `npm run typecheck:demo-agent` to check both the dashboard
+and the real host routing fixture.
 
 `demo/` and `demo-agent/` import `vizfootprint/log`, `vizfootprint/data`,
 `vizfootprint/agent` and the rest, exactly as an outside consumer would. Nothing

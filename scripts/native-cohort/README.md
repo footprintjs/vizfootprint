@@ -1,11 +1,17 @@
 # Published install identity
 
 This private CI helper observes the normal committed dependency installation.
+The workflow runs `node scripts/native-cohort.mjs core` after the clean root
+install. It checks all four chart namespaces for a single engine and reader and
+rejects any copy of AgentFootprint or AgentThinkingUI. Core type checking runs
+here, before installing the private host.
+
+Next, `npm run install:demo-agent` installs the separately locked dashboard host.
 The workflow calls `node scripts/native-cohort.mjs identity` before and after the
-source gates. The historical directory name remains so those callers have one
-fixed entry. The command requires this repository's Actions environment and no
-API token; it never fetches a producer, installs a package or imports package
-runtime code.
+remaining source gates. In addition to the chart checks, the demo must have its
+own host and debugger and five links back to the chart installation. The two
+checks inspect metadata and resolved paths without loading package code. Run
+them in this repository’s Actions environment without an API token.
 
 The host owns the required engine peer. Viz owns its Foottrace reader dependency.
 One physical engine and reader must serve every declared workspace and installed
@@ -31,10 +37,12 @@ to exercise the stable consumer and the exact AgentFootprint candidate.
 | --- | --- |
 | `../native-cohort.mjs` | Fixed identity CLI, called by `.github/workflows/checks.yml`. |
 | `published.mjs` | `inspectPublished`, called by the CLI and its focused tests. |
+| `demo.mjs` | Private demo manifest, locks, owner paths and shared links. |
+| `demo.node-test.mjs` | Denial tests for hidden agent installs, stale links and copied dependencies. |
 | `installed.mjs` | Physical census and resolved package owners, called by `published.mjs` and census tests. |
 | `manifests.mjs` | The closed root/UI/Studio/bridge workspace declarations, used by the census and fixtures. |
 | `files.mjs` | Canonical regular-file reads and raw digests, used by the census and published observer. |
-| `published-fixture.mjs` | Inert installed metadata for the two focused test files; entry text must never execute. |
+| `published-fixture.mjs` | Inert installed metadata for the focused test files; entry text must never execute. |
 | `published.node-test.mjs` | Stable declarations, coherent stale versions, locks, physical copies and required-peer controls. |
 | `workspace-census.node-test.mjs` | Four-namespace hidden copy/lock faults, once-only workspace scans, declared bins and namespace refusal. |
 

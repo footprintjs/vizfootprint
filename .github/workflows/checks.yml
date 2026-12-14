@@ -60,7 +60,7 @@ jobs:
           done
           git show "$SOURCE_BASE:package-lock.json" > "$scratch/package-lock.json"
           flags=(--package-lock-only --ignore-scripts --strict-peer-deps --no-audit --no-fund)
-          owners=(agentfootprint footprintjs foottrace)
+          owners=(footprintjs foottrace)
           (cd "$scratch" && npm uninstall "${owners[@]}" "${flags[@]}")
           git show HEAD:package.json > "$scratch/package.json"
           (cd "$scratch" && npm update "${owners[@]}" storydeck contextfootprint "${flags[@]}")
@@ -119,23 +119,29 @@ jobs:
       # optional peer graph before any test runs.
       - run: npm install --global npm@11.19.0
       - name: Keep the normal installed-identity refusal boundaries
-        run: node --test scripts/native-cohort/*.node-test.mjs
+        run: node --test scripts/native-cohort/*.node-test.mjs scripts/agent-peer-report/*.node-test.mjs
       - name: Install the committed graph and prepare core, UI and Vega-Lite
         run: npm ci --strict-peer-deps --ignore-scripts=false
-      - name: Install the matching real-browser test runtime
-        run: npx --no-install playwright-core install --with-deps chromium-headless-shell
-      - name: Verify the installed record and engine graph
+      - name: Verify the four chart namespaces and typecheck core without the demo host
         run: |
-          npm ls agentfootprint footprintjs foottrace --all
-          node scripts/native-cohort.mjs identity
-      - name: Keep every workspace private
-        run: |
-          node --input-type=module -e "import {readFileSync} from 'node:fs'; for (const file of ['package.json', 'ui/package.json', 'studio/package.json', 'bridges/vega-lite/package.json']) { if (JSON.parse(readFileSync(file, 'utf8')).private !== true) throw new Error(file + ' must stay private'); }"
-      - run: npm run typecheck
+          node scripts/native-cohort.mjs core
+          npm run typecheck
       - run: npm run build -w vizfootprint-studio
       - run: npm run typecheck:ui
       - run: npm run typecheck:vega-lite
       - run: npm run typecheck:demo
+      - name: Install only the private agent demo against the shared engine and reader
+        run: npm run install:demo-agent
+      - name: Install the matching real-browser test runtime
+        run: npx --no-install playwright-core install --with-deps chromium-headless-shell
+      - name: Verify the installed record and engine graph
+        run: |
+          npm ls footprintjs foottrace --all
+          npm ls --prefix demo-agent agentfootprint footprintjs foottrace --all
+          node scripts/native-cohort.mjs identity
+      - name: Keep every workspace private
+        run: |
+          node --input-type=module -e "import {readFileSync} from 'node:fs'; for (const file of ['package.json', 'ui/package.json', 'studio/package.json', 'bridges/vega-lite/package.json']) { if (JSON.parse(readFileSync(file, 'utf8')).private !== true) throw new Error(file + ' must stay private'); }"
       - run: npm run typecheck:demo-agent
       # the figure-adapter example is typed against the BUILT ui package's public types, as a consumer's code is
       - run: npm run typecheck:examples
