@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { applyDashboardUpdate } from 'vizfootprint-ui/screen';
-import { screenVersion } from '../measurements.mjs';
+import { expectedViews, screenVersion } from '../measurements.mjs';
 import { unspecified } from '../geo/picture.mjs';
 
 // Project only the visible, validated description. Re-read each measurement
@@ -17,16 +17,6 @@ function visible(chart, state, context) {
       marks !== (extra ? extra.bars.length : context.bars.length - (map ? 1 : 0)) ||
       !isDeepStrictEqual(outline, focus)) throw RangeError('Chart description mismatch');
   return { viewId, kind, title, marks, omitted, outline: focus };
-}
-
-// Layout comes from the host's panel and map controls, independently of
-// the registry. A compact screen really can display just the primary bars.
-function expectedViews(state, layout) {
-  if (layout === 'extra' && state.extra) return ['comparison', 'extra'];
-  if (layout === 'map' && state.tab === 'map') return ['comparison', 'emirate-map'];
-  if (layout === 'compact' && (state.extra || state.tab === 'map')) return ['comparison'];
-  if (state.tab !== 'map' && layout === (state.extra ? 'original' : 'base')) return ['comparison'];
-  throw RangeError('Unexpected chart layout');
 }
 
 export function receiveScreen({ dashboard, state, question, layout = 'base' }, prior, context) {

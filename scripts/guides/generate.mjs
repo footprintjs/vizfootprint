@@ -28,15 +28,18 @@ for (const dir of ['', ...workspaces]) {
   checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
+const releaseTag = `v${version}`;
+const exampleSource = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/examples/`;
 document('examples/README.md', [
   '# Runnable examples', '',
   'Find a [public import, source file or feature guide](../src/library.md) across all four packages.', '',
   'Run a file with Node 22 or 24 from a built checkout or an installed core package. For example, run `node examples/selection-history.mjs` from the package root.', '',
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
-  '[Run the complete browser walkthrough](host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
-  '[Check responsive charts and overlays](frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.', '',
-  '[Renderer comparison](renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <core.tgz> <ui.tgz>` with matching local archives. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
+  '[Run the complete browser walkthrough](' + exampleSource + 'host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
+  '[Compose measured marks](' + exampleSource + 'composition/README.md) from the source checkout. Load a custom forecast diamond beside a stock bar and check the evidence after a value changes.', '',
+  '[Check responsive charts and overlays](' + exampleSource + 'frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.', '',
+  '[Renderer comparison](' + exampleSource + 'renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <core.tgz> <ui.tgz>` with matching local archives. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
 ].join('\n'), write);
 
 const dir = 'skills/vizfootprint/';

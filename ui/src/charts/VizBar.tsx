@@ -430,6 +430,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
               <g key={category}>
                 <GroupedBand
                   markRef={markRef}
+                  recordRef={props.recordRef}
                   category={category}
                   slots={slots[i]!}
                   parts={hl.parts.slice(i * n, (i + 1) * n)}
@@ -465,8 +466,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
               )}
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
               <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
-              {d === undefined ? null : <BarButton
-                mark={markRef && { bind: markRef, category, count: d.count, max }}
+              {d === undefined ? null : <BarButton count={d.count}
+                recordRef={props.recordRef?.(d)}
+                mark={markRef && { bind: markRef, category, max }}
                 selectedClass={markClass(category, set)}
                 hovered={hovered}
                 share={share}

@@ -97,7 +97,7 @@ import { slotName } from '../primitives/slotValues.js';
 import { ViewWarnings } from '../charts/frameWarnings/WarningList.js';
 import type { WarningPlacement, WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import { VizFrame, framePlotBox, type VizFrameLayer } from '../charts/VizFrame.js';
-import { VizMap, type GeoFeatureCollection } from '../charts/VizMap.js';
+import { VizMap, type GeoFeatureCollection, type VizMapProps } from '../charts/VizMap.js';
 import { VizTable, type TableRow } from '../charts/VizTable.js';
 import { hoverPort } from '../charts/hover/index.js';
 import { VizHeatmap } from '../charts/VizHeatmap.js';
@@ -348,6 +348,11 @@ export function barRenderer(options: BarRendererOptions = {}): Renderer {
 export interface MapRendererOptions {
   /** The GeoJSON FeatureCollection the choropleth draws — geometry is host data, not chart data. */
   readonly geo: GeoFeatureCollection;
+  readonly coordinates?: VizMapProps['coordinates'];
+  readonly recordRef?: VizMapProps['recordRef'];
+  readonly locate?: VizMapProps['locate'];
+  /** Explicit local measurement grant. Withheld by a dashboard requesting descriptions only. */
+  readonly screen?: VizMapProps['screen'];
   /** The feature property carrying the region name. Default `'name'`. */
   readonly nameProperty?: string;
   /** The row field carrying the HOST-aggregated per-region value. Default `'value'`. */
@@ -372,6 +377,7 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
       emissionKinds: ['point', 'match'], // SET-1: shift-click adds to the view's own set
     },
     render(state, handshake) {
+      const context = mountContexts.get(handshake);
       const regionField = boundField(state.encodings, 'region', 'region');
       const valueField = options.valueField ?? 'value';
       const data = state.rows.map((r) => {
@@ -382,6 +388,10 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
         <VizMap
           viewId={handshake.viewId}
           geo={options.geo}
+          coordinates={options.coordinates}
+          recordRef={options.recordRef}
+          locate={options.locate}
+          screen={context && storeFor(context).options.includeValues === false ? undefined : options.screen}
           regionField={regionField}
           nameProperty={options.nameProperty}
           data={data}

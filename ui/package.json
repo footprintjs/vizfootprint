@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-ui",
-  "version": "9.2.0",
+  "version": "9.3.0",
   "private": true,
   "repository": {
     "type": "git",
@@ -69,6 +69,11 @@
       "types": "./types/pointer/index.d.ts",
       "import": "./dist/pointer.js",
       "default": "./dist/pointer.js"
+    },
+    "./compose": {
+      "types": "./types/compose/index.d.ts",
+      "import": "./dist/compose.js",
+      "default": "./dist/compose.js"
     },
     "./context": {
       "types": "./types/chartContext/index.d.ts",
@@ -156,7 +161,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
-    "vizfootprint": "^9.2.0"
+    "vizfootprint": "^9.3.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -172,6 +177,6 @@
     "vega-lite": "6.4.3",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-vega-lite": "9.2.0"
+    "vizfootprint-vega-lite": "9.3.0"
   }
 }

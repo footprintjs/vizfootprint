@@ -28,6 +28,12 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
+  const compose = closure(outputs, 'compose');
+  expect(compose).toContain('src/compose/Plot.tsx');
+  expect(compose.filter(f => component.test(f) || /^src\/(pointer|editor|story|scheduler)\//.test(f))).toEqual([]);
+  for (const name of ['vizfootprint-ui', 'context', 'bar']) {
+    expect(closure(outputs, name).filter(f => f.startsWith('src/compose/'))).toEqual([]);
+  }
   for (const [key] of charts) {
     const files = closure(outputs, key);
     expect(files.filter(file => component.test(file)).map(file => file.slice(14, -4).toLowerCase()), key).toEqual([key]);

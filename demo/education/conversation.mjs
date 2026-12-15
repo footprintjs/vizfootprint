@@ -15,6 +15,7 @@ export async function askTurn({ dashboard, retained, valid, ...options }) {
 }
 
 export async function askChart({ port, state, question, last, shown, signal, live, packet, valid, layout }) {
+  if (packet?.omittedCharts) throw Error('unavailable');
   const read = await port.call('chart_context', {});
   signal.throwIfAborted();
   if (valid && !valid()) throw Error('422');

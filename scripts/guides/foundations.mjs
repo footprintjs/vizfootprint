@@ -16,5 +16,5 @@ export function foundationSummary(readme) {
   }
   if (!ids.size) throw Error('Missing dashboard foundation tasks.');
   return readme.replace(bookmark,
-    `**[Dashboard foundations](#dashboard-foundations)** · ${released} released · ${ids.size - released} remaining <!-- foundations -->`);
+    `**[Dashboard foundations](#dashboard-foundations)** · ${released} released · ${ids.size - released} remaining for release <!-- foundations -->`);
 }

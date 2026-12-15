@@ -2,6 +2,7 @@
  * WHAT A BAR CHART IS HANDED: one host-aggregated datum per category, and the
  * props of `<VizBar>` (`./VizBar.tsx`, which draws them).
  */
+import type { RecordRef } from '../compose/links/types.js';
 import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
@@ -85,6 +86,8 @@ export interface VizBarProps {
   readonly screen?: BarScreen;
   /** Share individual painted bars, including a grouped bar's own slot. Zero-height bars count as omitted. */
   readonly markScreen?: MarkScreen;
+  /** Optional local preview binding for a drawn bar. No keys are sent to screen tools. */
+  readonly recordRef?: (datum: BarDatum) => RecordRef | undefined;
   readonly columns?: readonly ColumnView[];
   /**
    * The label and unit declared for the fields this chart draws, as a contract renderer is handed them

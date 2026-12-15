@@ -17,9 +17,9 @@ function observe(refresh) {
   return () => wide?.removeEventListener('change', refresh);
 }
 
-export function Emirates({ selected, select, screen }) {
+export function Emirates({ selected, select, screen, recordRef }) {
   return <div className="vzf geo-plot" data-theme="light">
-    <VizMap geo={geo} data={counts} viewId="emirate-map" regionField="Emirate" valueLabel="listings" screen={screen}
+    <VizMap geo={geo} data={counts} viewId="emirate-map" regionField="Emirate" recordRef={recordRef} valueLabel="listings" screen={screen}
       ariaLabel="Higher education listings by emirate" width={360} height={316}
       selected={selected === missing ? null : selected} onEmit={select && (({ rawValue }) => select(rawValue ?? null))}/>
   </div>;
@@ -54,7 +54,7 @@ function Directory({ selected, select }) {
   </div>;
 }
 
-export function MapCard({ data: { selected }, select, screen, setScope }) {
+export function MapCard({ data: { selected }, select, screen, setScope, hint, recordRef }) {
   const dialog = useRef();
   const inline = useSyncExternalStore(observe, () => wide?.matches ?? false, () => false);
   const [expanded, expand] = useState(false);
@@ -70,10 +70,10 @@ export function MapCard({ data: { selected }, select, screen, setScope }) {
   }, [expanded, inline, setScope]);
   const summary = selected ? selected + ' · ' + institutions[selected].length :
     mapped + ' by emirate · ' + institutions[missing].length + ' unspecified';
-  const overview = <span className="geo-overview"><span className="geo-base">{summary}</span><span className="geo-hint" role="status"/></span>;
+  const overview = <span className="geo-overview"><span className="geo-base">{summary}</span><span className="geo-hint" role="status" ref={hint}/></span>;
   const credit = <a href={source} target="_blank" rel="noreferrer">{attribution} ↗</a>;
   // Mount exactly one chart. A hidden copy would publish a duplicate to the dashboard context.
-  const map = <Emirates selected={selected} select={select} screen={expanded ? undefined : screen}/>;
+  const map = <Emirates selected={selected} select={select} recordRef={expanded ? undefined : recordRef} screen={expanded ? undefined : screen}/>;
   return <section className="card breakdown geo-card">
     <div className="geo-head">
       {inline ? <h2>Emirate map</h2> : overview}

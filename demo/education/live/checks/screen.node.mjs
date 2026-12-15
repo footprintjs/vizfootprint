@@ -62,6 +62,12 @@ test('compacted model history receives a complete current picture, without attac
   }
 });
 
+test('an expected chart missing from the current layout stops before reading marks or sending a request', async () => {
+  const port = { call() { assert.fail('unexpected mark read'); } };
+  const dashboard = { forTurn: () => ({ ...full, omittedCharts: 1 }) };
+  await assert.rejects(askTurn({ dashboard, port, live: true, state, signal }), /unavailable/);
+});
+
 test('description loss retries one full read before dispatch, keeping delivered dialogue', async t => {
   const log = [];
   const host = chatHost({ async complete(request) { log.push(request); return response; } });

@@ -1347,6 +1347,7 @@
    round a path is a box round the whole series. A path with only some of its rows hovered is widened
    AND broken into long dashes — the same "dashed is some" rule, kept apart from an excluded series'
    short 3 2 dashes by its width and its dash length. */
+:where(.vzf) [data-vzf-preview],
 :where(.vzf) .vzf-hovered {
   outline: 2px solid var(--vzf-ink);
   outline-offset: 2px;

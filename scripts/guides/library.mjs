@@ -26,6 +26,7 @@ const tasks = {
   'vizfootprint/source': ['Read over HTTP', 'httpSource'],
   'vizfootprint/source/file': ['Read a file in Node', 'fileSource'],
   'vizfootprint-ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
+  'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
   'vizfootprint-ui/context': ['Read chart changes', 'createDashboardContext'],
   'vizfootprint-ui/facets': ['Mount a scatter grid', 'mountFacetGrid'],
   'vizfootprint-ui/bar': ['Load bar charts on demand', 'VizBar'],

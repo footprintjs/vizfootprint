@@ -66,10 +66,10 @@
   font-weight:700;padding:3px 7px;border-radius:6px;
 }
 .geo-overview:has(.geo-hint:not(:empty)) .geo-base {visibility:hidden}
-.geo-card .geo-plot [data-education-cue],.plot .vzf-barrect[data-education-cue] {
+.geo-card .geo-plot [data-vzf-preview],.plot .vzf-barrect[data-vzf-preview] {
   stroke:#763b04;stroke-width:2;fill:#f5b356;opacity:1;stroke-linejoin:round;
 }
-.geo-card .geo-plot [data-education-cue=guide],.plot .vzf-barrect[data-education-cue=guide] {
+.geo-card .geo-plot [data-vzf-preview=guide],.plot .vzf-barrect[data-vzf-preview=guide] {
   stroke:#552798;fill:#c8acf9;
 }
 .vzf-pointer .vzf-pointer-arrow svg {fill:#6027a7;stroke:white;filter:drop-shadow(0 1px 2px #26024077)}

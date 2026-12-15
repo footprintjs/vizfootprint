@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { createRecordLinks } from './index.js';
+
+const el = () => document.body.appendChild(document.createElement('button'));
+const marked = () => [...document.querySelectorAll('[data-vzf-preview]')];
+afterEach(() => document.body.replaceChildren());
+
+it('joins typed keys within a link scope regardless of labels or order', () => {
+  const links = createRecordLinks(), other = createRecordLinks();
+  const [a, b, c, d, e] = [el(), el(), el(), el(), el()];
+  a.textContent = b.textContent = 'identical';
+  c.textContent = 'Localized';
+  links.bind('rows', 0)!(a);
+  links.bind('rows', '0')!(b);
+  links.bind('map', 0)!(c);
+  other.bind('map', 0)!(d);
+  const lonely = links.bind('rows', 'private-key')!;
+  lonely(e);
+  a.focus();
+  expect(marked()).toEqual([a, c]);
+  expect(c.dataset.vzfPreview).toBe('viewer');
+  a.blur();
+  expect(marked()).toEqual([]);
+  document.body.prepend(c);
+  links.point('map', 0);
+  expect(a.dataset.vzfPreview).toBe('guide');
+  expect(marked()).toEqual([c, a]);
+  c.dispatchEvent(new Event('pointerenter'));
+  expect(marked()).toEqual([c, a]);
+  a.dispatchEvent(new Event('pointerleave'));
+  expect(marked()).toEqual([c, a]);
+  c.dispatchEvent(new Event('pointerleave'));
+  expect(marked()).toEqual([]);
+  expect(links.point('map', 'private-key')).toBe(false);
+  expect(links.point('rows', 'private-key')).toBe(true);
+  expect(marked()).toEqual([e]);
+  expect(document.body.innerHTML).not.toContain('private-key');
+  lonely(null);
+  expect(marked()).toEqual([]);
+  links.dispose();
+  other.dispose();
+});
+
+it('retires cues on scope replacement, movement, duplicate bindings and detached nodes', () => {
+  const onChange = vi.fn();
+  const links = createRecordLinks({ onChange });
+  const first = el(), later = el(), twin = el();
+  const ref = links.bind('chart', 'A')!;
+  ref(first);
+  first.focus();
+  expect(onChange).toHaveBeenLastCalledWith('A');
+  window.dispatchEvent(new Event('resize'));
+  expect(marked()).toEqual([]);
+  expect(onChange).toHaveBeenLastCalledWith(null);
+  ref(later);
+  expect(links.point('chart', 'A')).toBe(true);
+  expect(marked()).toEqual([later]);
+  const ambiguous = links.bind('chart', 'A')!;
+  ambiguous(twin);
+  expect(marked()).toEqual([]);
+  expect(links.point('chart', 'A')).toBe(false);
+  ambiguous(null);
+  later.remove();
+  expect(links.point('chart', 'A')).toBe(false);
+  later.dispatchEvent(new Event('pointerenter'));
+  expect(marked()).toEqual([]);
+  document.body.append(later);
+  later.focus();
+  expect(marked()).toEqual([later]);
+  document.dispatchEvent(new Event('scroll'));
+  expect(marked()).toEqual([]);
+  expect(links.point('chart', 'A')).toBe(true);
+  links.dispose();
+  expect(marked()).toEqual([]);
+  ref(later);
+  later.dispatchEvent(new Event('pointerenter'));
+  expect(links.point('chart', 'A')).toBe(false);
+  expect(marked()).toEqual([]);
+});
+
+it('rejects empty keys, ignores stale senders and accepts string keys that look like properties', () => {
+  const links = createRecordLinks();
+  expect(links.bind('', 'id')).toBeUndefined();
+  const inactive = document.implementation.createHTMLDocument();
+  links.bind('map', 'no-window')!(inactive.body);
+  expect(links.point('map', 'no-window')).toBe(false);
+  for (const key of [null, undefined, '', '  ', NaN, Infinity]) expect(links.bind('map', key)).toBeUndefined();
+  const old = el(), current = el();
+  links.bind('map', '__proto__')!(old);
+  old.remove();
+  links.bind('map', '__proto__')!(current);
+  old.dispatchEvent(new Event('focusin'));
+  expect(marked()).toEqual([]);
+  current.focus();
+  expect(marked()).toEqual([current]);
+  links.dispose();
+});

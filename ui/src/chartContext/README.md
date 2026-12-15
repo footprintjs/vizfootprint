@@ -43,6 +43,38 @@ function Sales({ cursor, version }: { cursor: string | null; version: number }) 
 
 Use one stable context per live dashboard and authorization scope. Wrap a nested story or other excluded subtree in `<DashboardContextProvider context={null}>`. When using the stock React renderers through `bindRenderer`, supply the same context as the optional `dashboardContext` bind option. This lets separately mounted roots contribute without changing the renderer handshake. Custom renderers and external engines have to render an instrumented chart to participate.
 
+## Checking expected views
+
+List the views that must contribute a description on the current screen. Keep
+that list mounted above lazy and error boundaries so it also covers a chart
+that never mounted. For example, the sales dashboard above can require its
+regional chart with `<DashboardContextProvider context={dashboard} expectedCharts={['regions']}>`.
+An individual plot can declare its layers inside the same provider.
+
+```tsx
+import { layerAddress } from 'vizfootprint/def';
+import { useExpectedCharts } from 'vizfootprint-ui/context';
+
+function RequiredLayers({ showTrend }: { showTrend: boolean }) {
+  const views = [layerAddress('sales', 'bars')];
+  if (showTrend) views.push(layerAddress('sales', 'trend'));
+  useExpectedCharts(views);
+  return null;
+}
+```
+
+Call the hook on every render. Leave out decorations and intentionally hidden
+views. Multiple declarations can require the same address. Each missing address
+adds one to `omittedCharts`. An unavailable description or two charts claiming
+the same required address are withheld and counted once per withheld chart.
+Other views keep their normal registration. Without a declaration, arbitrary
+SVG marks remain outside this check.
+
+The dashboard assistant refuses an incomplete picture by default. With
+`allowPartial: true` it returns a full description of the available views and
+the omitted count. Measurements and pointing stay disabled until the picture
+is complete. A declaration grants no access to the chart or its values.
+
 ## What the chart supplies
 
 | Component | Description includes |
