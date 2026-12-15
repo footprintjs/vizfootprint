@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { VizCockpit } from '../layout/VizCockpit.js';
 import type { CommitView } from '../adapter/types.js';
 import { TimeTravelBar } from './TimeTravelBar.js';
-import { timeTravelModel } from './model.js';
+import { timeTravelModel } from '../history/model.js';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

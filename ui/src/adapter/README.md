@@ -235,7 +235,7 @@ knew and had not exported, so the copy that mattered lived somewhere the
 library's tests could not see it.
 
 ```ts
-// the door, in ui/src/time/presentBookmark.ts, beside the record resolver it calls
+// The resolver lives in ui/src/history/presentBookmark.ts.
 bookmarkRefTarget(state.bookmarks, ref);   // id first, then label; null when nothing matches
 ```
 

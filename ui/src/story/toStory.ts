@@ -48,7 +48,7 @@ import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
 import { noteAuthorName, noteByline, sameAuthor, slotsByline, type NoteAuthor } from '../notes/byline.js';
-import { bookmarkByRef, bookmarkTarget, orderedBookmarks } from '../time/presentBookmark.js';
+import { bookmarkByRef, bookmarkTarget, orderedBookmarks } from '../history/presentBookmark.js';
 
 /** The dashboard's words at one bookmark — the slots a `describe` on `'dashboard'` may set, as plain text. */
 export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;

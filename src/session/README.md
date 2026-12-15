@@ -1,5 +1,7 @@
 # session — the interaction session
 
+For a short list of recent actions, [read a page of ancestors](historyPages/README.md) with `openHistoryPages`. It uses the session index or an async index supplied by the host.
+
 One session = one person's (or agent's) walk through a dashboard: a commit log of acts (select, filter, describe, link, …), a cursor into it, branches, bookmarks, and the fold that turns the log into what is on screen. Every act lands as a commit with a cause; reads never land anything.
 
 A recorded clear can be carried across paths. For example, after a match was cleared with `values: null`, `await session.bringOver(clearId)` clears that view on the receiving path and records `cause.replayedFrom` with the original commit ID. A match with `values: []` is still a live match.

@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 import { TimeTravelBar } from '../../src/time/TimeTravelBar.js';
-import { timeTravelModel } from '../../src/time/model.js';
+import { timeTravelModel } from '../../src/history/model.js';
 import { VizCockpit } from '../../src/layout/VizCockpit.js';
 import type { CommitView } from '../../src/adapter/types.js';
 

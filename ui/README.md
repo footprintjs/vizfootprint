@@ -2,6 +2,8 @@
 
 Use [Context Binding](src/binding/README.md) for charts drawn by Highcharts, visx, D3, ECharts or your own renderer. Load just the adapter you need.
 
+Use [History Binding](src/history/README.md) to build Back, Forward and bookmark controls with the same cursor and navigation as the time bar. Load `vizfootprint-ui/history` on demand.
+
 [Dashboard foundations](https://github.com/footprintjs/vizfootprint#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
 
 [Load one chart at a time](src/entries/README.md) with React.lazy. The main entry and individual charts share the same dashboard context.

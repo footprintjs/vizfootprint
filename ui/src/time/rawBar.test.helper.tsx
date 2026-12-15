@@ -8,7 +8,7 @@
  * and rendering together.
  */
 import { TimeTravelBar, type TimeTravelBarProps } from './TimeTravelBar.js';
-import { timeTravelModel } from './model.js';
+import { timeTravelModel } from '../history/model.js';
 import type { BookmarkView, BranchView, CommitView } from '../adapter/types.js';
 
 export interface RawBarProps extends Omit<TimeTravelBarProps, 'model'> {

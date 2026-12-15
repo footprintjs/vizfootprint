@@ -1,5 +1,10 @@
 # Show the action
 
+For custom replay controls, load History Binding
+from `vizfootprint-ui/history`. Use the confirmed cursor and display any refusal
+before retrying. Request recent parents with `openHistoryPages` from
+`vizfootprint/session` when you only need a short list.
+
 ## One selection, several responses
 
 Bind each view with `useViewInteractions(view, address, { hover })` from

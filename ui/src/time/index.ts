@@ -1,14 +1,14 @@
 export { TimeTravelBar } from './TimeTravelBar.js';
 export type { TimeTravelBarProps, TimeBarButton } from './TimeTravelBar.js';
-export { timeTravelModel, stepWriter } from './model.js';
+export { timeTravelModel, stepWriter } from '../history/model.js';
 export { railKeyTarget, railTabStop, RAIL_PAGE, type RailKey } from './railKeys.js';
-export type { TimeTravelInput, TimeTravelModel, ExploreModel, PresentModel, PresentStop, RailBar, RailCoverage, StepWriter } from './model.js';
+export type { TimeTravelInput, TimeTravelModel, ExploreModel, PresentModel, PresentStop, RailBar, RailCoverage, StepWriter } from '../history/model.js';
 export { useTimeTravel, timeTravelOf } from './useTimeTravel.js';
 export type { TimeTravel } from './useTimeTravel.js';
 export { BookmarkModal } from './BookmarkModal.js';
 export type { BookmarkModalProps, BookmarkAnswer } from './BookmarkModal.js';
 export { BranchMap, undoBlockReason } from './BranchMap.js';
 export type { BranchMapProps } from './BranchMap.js';
-export { orderedBookmarks, currentBookmarkIndex, bookmarkTarget, bookmarkRefTarget, bookmarkByRef } from './presentBookmark.js';
+export { orderedBookmarks, currentBookmarkIndex, bookmarkTarget, bookmarkRefTarget, bookmarkByRef } from '../history/presentBookmark.js';
 export { railPlace, railIndexAt, railScope } from './rail.js';
 export type { RailScope } from './rail.js';

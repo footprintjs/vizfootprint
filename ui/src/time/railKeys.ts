@@ -62,3 +62,11 @@ export function railKeyTarget(count: number, at: number, key: string): number | 
 export function railTabStop(ids: readonly string[], focused: string | null, stop: string | null): string | null {
   return focused !== null && ids.includes(focused) ? focused : stop;
 }
+
+/** The hidden cursor sits between two bars. One arrow reaches the nearest visible bar. */
+export function keyFromGap(count: number, gap: number, key: string): number | null {
+  if (key === 'Home' || key === 'End') return railKeyTarget(count, 0, key);
+  const to = railKeyTarget(count + 1, gap, key);
+  if (to === null || to === gap) return null;
+  return to < gap ? to : to - 1;
+}

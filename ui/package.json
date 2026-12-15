@@ -90,6 +90,11 @@
       "import": "./dist/compose.js",
       "default": "./dist/compose.js"
     },
+    "./history": {
+      "types": "./types/history/index.d.ts",
+      "import": "./dist/history.js",
+      "default": "./dist/history.js"
+    },
     "./binding": {
       "types": "./types/binding/index.d.ts",
       "import": "./dist/binding.js",
