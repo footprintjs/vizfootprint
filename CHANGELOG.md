@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 9.5.0-beta.0 — 2026-12-15
+
+- Save findings across dashboard sheets with `appendFinding` and read them in one `WorkspaceArticle` from `vizfootprint-studio/workspace`. Hover or focus a linked phrase to emphasize its saved chart without moving the live dashboard. The host still owns snapshots, access and persistence.
 
 - Build custom history controls with `vizfootprint-ui/history`. The time bar shares their navigation and bookmark rules. Use `openHistoryPages` from `vizfootprint/session` to read recent ancestors from a session or a host index.
 

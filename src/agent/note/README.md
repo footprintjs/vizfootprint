@@ -162,5 +162,5 @@ its original bookmark or commit ID and span. Values and display names can
 repeat across charts.
 
 To present a paragraph with just the figures it cites, see
-[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/studio/src/report/README.md).
+[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.0/studio/src/report/README.md).
 This display is optional. Reading or focusing a saved phrase never dispatches a selection.

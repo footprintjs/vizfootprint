@@ -60,3 +60,16 @@ export function verifyFigure(saved: WorkspaceCitation, resolve: ResolveFigure): 
     return;
   }
 }
+
+/** Create an immutable report draft from new or restored entries. The
+ * caller owns persistence of the authorized measurements behind each pin. */
+export function appendFinding(slides: readonly WorkspaceSlide[], finding: WorkspaceSlide): readonly WorkspaceSlide[] {
+  const ids = new Set<string>();
+  return Object.freeze([...slides, finding].map(({ id, text, citations }) => {
+    if (!present(id) || ids.has(id) || !present(text) || !Array.isArray(citations) || citations.length === 0) {
+      throw new Error('Each finding needs a unique ID, text and at least one chart citation.');
+    }
+    ids.add(id);
+    return Object.freeze({ id, text, citations: Object.freeze(Array.from(citations, pinCitation)) });
+  }));
+}

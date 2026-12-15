@@ -59,3 +59,44 @@ show the second value minus the first. Include the aggregation and
 population definition in the measure, and the time zone and exact dates
 in the period. Different filters stay visible. A shared label alone
 cannot establish comparability.
+
+## One article across tabs
+
+Call `appendFinding` when the reader confirms a finding. Supply only the
+charts that support that paragraph. Keep each chart’s measurements in
+your authorized store under the five fields of its citation. Reopening
+the article does not require mounting the original sheets.
+
+```tsx
+import {
+  appendFinding, WorkspaceArticle, type ResolveFigure,
+} from 'vizfootprint-studio/workspace';
+
+const orders = appendFinding([], {
+  id: 'first', text: 'East recorded the most orders.',
+  citations: [{ sheetId: 'orders', revision: 'v1', sourceVersion: 'may',
+    commitId: 'c3', chartId: 'regions' }],
+});
+const story = appendFinding(orders, {
+  id: 'second', text: 'West recorded the fewest returns.',
+  citations: [{ sheetId: 'returns', revision: 'v1', sourceVersion: 'may',
+    commitId: 'c5', chartId: 'regions' }],
+});
+
+function Read({ resolve }: { resolve: ResolveFigure }) {
+  return <WorkspaceArticle slides={story} resolve={resolve} />;
+}
+```
+
+Return `phrase: 'East'` for the first figure and `phrase: 'West'` for the
+second. The reader links a unique, exact phrase in its paragraph to the
+corresponding chart. Missing, repeated or overlapping phrases keep an
+explicit control in the figure caption. Hover, tap or focus a link for
+temporary emphasis. Escape clears it. A single chart sits beside its
+paragraph when space permits. Several charts share a row below the text
+and stack in a narrow view.
+
+The returned array, entries and citations are frozen copies. Persist
+that array in reading order alongside the archived evidence. The host
+authorizes both on read. A missing figure hides the combined sentence.
+Use the same array with `WorkspaceStory` to present one slide at a time.
