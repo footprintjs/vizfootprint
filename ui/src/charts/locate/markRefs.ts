@@ -1,9 +1,32 @@
 import type { MarkScreen, ScreenMark } from '../../contract/locate.js';
+import { text } from '../../contract/screenBar.js';
 
 // Bound host work before sorting or projecting a single page.
 export const MAX_SCREEN_ROWS = 512;
 
 export type Datum = Omit<ScreenMark, 'element' | 'outline' | 'numericBin'> & { readonly outline?: ScreenMark['outline'] };
+
+/** A root or mark has to be present, visible and laid out on the current page. */
+export function available(element: Element) {
+  if (!element.isConnected || element.ownerDocument !== document) return false;
+  if (element.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return false;
+  const box = element.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+/** Each mark needs its own visible target within the root, even off the current page. */
+export function validateElements(root: Element, marks: readonly ScreenMark[]) {
+  const keys = new Set<string>();
+  const elements = new Set<Element>();
+  for (const { key, element } of marks) {
+    if (!text(key)) return 'unsupported';
+    if (keys.has(key) || elements.has(element)) return 'ambiguous';
+    if (root === element || !root.contains(element) || !available(element)) return 'unavailable';
+    keys.add(key);
+    elements.add(element);
+  }
+  return undefined;
+}
 
 // Read only elements whose callback refs reached a committed render.
 export function markRefs(screen: MarkScreen, omitted: number) {

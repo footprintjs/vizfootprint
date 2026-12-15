@@ -90,6 +90,31 @@
       "import": "./dist/compose.js",
       "default": "./dist/compose.js"
     },
+    "./binding": {
+      "types": "./types/binding/index.d.ts",
+      "import": "./dist/binding.js",
+      "default": "./dist/binding.js"
+    },
+    "./binding/highcharts": {
+      "types": "./types/binding/highcharts.d.ts",
+      "import": "./dist/binding-highcharts.js",
+      "default": "./dist/binding-highcharts.js"
+    },
+    "./binding/visx": {
+      "types": "./types/binding/visx.d.ts",
+      "import": "./dist/binding-visx.js",
+      "default": "./dist/binding-visx.js"
+    },
+    "./binding/d3": {
+      "types": "./types/binding/d3.d.ts",
+      "import": "./dist/binding-d3.js",
+      "default": "./dist/binding-d3.js"
+    },
+    "./binding/echarts": {
+      "types": "./types/binding/echarts.d.ts",
+      "import": "./dist/binding-echarts.js",
+      "default": "./dist/binding-echarts.js"
+    },
     "./context": {
       "types": "./types/chartContext/index.d.ts",
       "import": "./dist/context.js",

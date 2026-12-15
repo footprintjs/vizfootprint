@@ -37,6 +37,19 @@ it('loads one chart at a time and builds one copy of each context owner', async 
       expect(closure(outputs, entry).filter(f => f.startsWith('src/' + name + '/')), entry).toEqual([]);
     }
   }
+  const bindings = ['binding', ...['highcharts', 'visx', 'echarts', 'd3'].map(key => 'binding-' + key)];
+  for (const name of Object.keys(chartEntries.entryPoints)) {
+    const files = closure(outputs, name);
+    const own = name === 'binding' ? 'index' : name.slice(8);
+    if (bindings.includes(name)) {
+      expect(files).toContain('src/binding/' + own + '.ts');
+      expect(files.filter(file => /\.tsx$|^src\/(pointer|editor|story|scheduler)\//.test(file))).toEqual([]);
+    }
+    for (const other of bindings.filter(entry => entry !== name)) {
+      const entry = other === 'binding' ? 'bind' : other.slice(8);
+      expect(files, name).not.toContain('src/binding/' + entry + '.ts');
+    }
+  }
   const geo = closure(outputs, 'geo');
   expect(geo).toContain('src/geo/GeoMap.tsx');
   expect(geo).toContain('src/charts/VizMap.tsx');

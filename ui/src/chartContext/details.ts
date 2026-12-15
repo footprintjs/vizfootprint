@@ -5,7 +5,7 @@ type Value = string | number | boolean;
 
 /** Details carry printable facts. Never retain a custom renderer’s objects or invoke their getters. */
 export function readDetails(
-  input: ChartDescriptionInput, includeValues: boolean, text: (s: string) => string, omit: () => void,
+  input: Pick<ChartDescriptionInput, 'kind' | 'details'>, includeValues: boolean, text: (s: string) => string, omit: () => void,
 ): ChartDescriptionInput['details'] {
   // A renderer may put measured values in any detail, including a key.
   if (!includeValues && input.kind === 'custom') return undefined;

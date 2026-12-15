@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connect an external chart with `bindChartContext` from `vizfootprint-ui/binding`. Load Highcharts, visx, D3 or ECharts adapters separately to describe settled SVG draws and optionally point at measured marks.
+
 - Inspect open, high, low and close separately with `VizCandlestick` from `vizfootprint-ui/candlestick`. Select a period or point to an individual price. Gaps keep their place on the axis.
 - Add a fixed, mean or median `ReferenceLine` on either numeric axis with `vizfootprint-ui/reference`. A guide has its own address and measurement, so a screen tool can point to it without changing the data selection.
 

@@ -35,6 +35,11 @@ it('packs the UI implementation and leaves test-only sources and declarations in
     .filter(entry => entry.isFile() && !/\.(?:test|fixture|coverage\.helpers)\./.test(entry.name))
     .map(entry => relative(cwd, join(entry.parentPath, entry.name)).split(sep).join('/'));
   expect(paths).toEqual(expect.arrayContaining(['dist/screen.cjs', 'dist/screen.js', 'types/screen/index.d.ts']));
+  expect(paths).toContain('src/binding/README.md');
+  for (const adapter of ['index', 'highcharts', 'visx', 'd3', 'echarts']) {
+    const output = adapter === 'index' ? 'binding' : 'binding-' + adapter;
+    expect(paths).toEqual(expect.arrayContaining(['dist/' + output + '.js', 'types/binding/' + adapter + '.d.ts']));
+  }
   expect(paths.filter(path => path.startsWith('src/')).sort()).toEqual(sources.sort());
   expect(paths.filter(path => /\.(?:test|fixture|coverage\.helpers)\./.test(path))).toEqual([]);
 });

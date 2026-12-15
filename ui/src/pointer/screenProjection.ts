@@ -1,12 +1,13 @@
 /** Keep the model's evidence separate from identities and placement held by the browser. */
 import {
-  MAX_BARS, MAX_SCREEN_ROWS,
+  available, MAX_BARS, MAX_SCREEN_ROWS, validateElements,
   type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
 } from '../contract/locate.js';
 import type { ScreenAxis } from './screenFields.js';
 import { copyNumericBin, highestOccupiedBin } from './screenBins.js';
 
 import { invalidRows, MAX_BYTES, text } from './screenRows.js';
+export { available } from '../contract/locate.js';
 export { invalidRows, MAX_BYTES, text } from './screenRows.js';
 export const fail = (reason: string) => ({ ok: false as const, reason });
 
@@ -36,26 +37,6 @@ interface Target {
   readonly label: string;
   readonly measure: number;
   readonly unit: string;
-}
-
-export function available(element: Element) {
-  if (!element.isConnected || element.ownerDocument !== document) return false;
-  if (element.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return false;
-  const box = element.getBoundingClientRect();
-  return box.width > 0 && box.height > 0;
-}
-
-function validateElements(root: Element, marks: readonly ScreenMark[]) {
-  const keys = new Set<string>();
-  const elements = new Set<Element>();
-  for (const { key, element } of marks) {
-    if (!text(key)) return 'unsupported';
-    if (keys.has(key) || elements.has(element)) return 'ambiguous';
-    if (root === element || !root.contains(element) || !available(element)) return 'unavailable';
-    keys.add(key);
-    elements.add(element);
-  }
-  return undefined;
 }
 
 /** Only the named view is opened on a paged read. Recheck it in exactly that scope at landing. */

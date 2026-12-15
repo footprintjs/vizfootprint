@@ -1,5 +1,7 @@
 # Live chart context
 
+Use [Context Binding](../binding/README.md) for charts drawn by Highcharts, visx, D3, ECharts or your own renderer. Load just the adapter you need.
+
 One dashboard can describe its committed charts to a local inspector, an assistant, or both. Registration is optional. A chart outside a provider does no description work. Enabling it adds no markup, tool calls, network traffic or automatic prompts.
 
 Use one `DashboardContextProvider` for the dashboard position. For charts in
