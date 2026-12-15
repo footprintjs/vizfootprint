@@ -105,7 +105,7 @@ display state and make no inferential claim.
 
 ## Place approved charts in the dashboard
 
-Use the optional [Studio integration](../../studio/src/dashboardCharts/README.md)
+Use the optional [Studio integration](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/studio/src/dashboardCharts/README.md)
 for a local approval control and measured Desk cells. A host with a persisted
 layout can keep this port and append `dashboardChartCells(port.panels(), cell)`
 to its fixed cells. Reproject after each filter, seek or permission change.

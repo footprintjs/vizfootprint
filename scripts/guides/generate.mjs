@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 import { checkedFile, document, read, snippet } from './document.mjs';
 import { foundationSummary } from './foundations.mjs';
-import { libraryIndex } from './library.mjs';
+import { libraryIndex, sourceGuides } from './library.mjs';
 
 const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
@@ -17,15 +17,19 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
-// Examples and screenshots outside the archive follow the same release tag.
-for (const dir of ['', ...workspaces]) {
-  const file = dir ? dir + '/README.md' : 'README.md';
-  const text = dir ? read(file) : foundationSummary(read(file));
+// Cross-package guides, excluded examples and screenshots follow the release tag.
+const guides = ['PACKAGING.md', ...['', ...workspaces].flatMap(dir => {
+  const prefix = dir ? dir + '/' : '';
+  return [prefix + 'README.md', ...sourceGuides(prefix + 'src')];
+})];
+for (const file of guides) {
+  const original = read(file);
+  const text = file === 'README.md' ? foundationSummary(original) : original;
   const tagged = text.replace(
     /(https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/blob|raw\.githubusercontent\.com\/footprintjs\/vizfootprint)\/v)[\d.]+(?=\/)/g,
     (_, prefix) => prefix + version,
   );
-  checkedFile(file, tagged, write);
+  if (tagged !== original) checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
 const releaseTag = `v${version}`;

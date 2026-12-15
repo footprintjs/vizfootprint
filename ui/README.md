@@ -966,16 +966,16 @@ await view.reencodeSet('scatter', { x: 'rating', y: 'price' }, 'swap axes');
 
 ## The renderer contract — a versioned protocol
 
-Any charting stack — the five first-party charts, a canvas renderer, a
-wrapped external library — can join the coordinated, cause-tagged dashboard
-by implementing ONE small surface. The protocol is framework-agnostic and
-versioned (`RENDERER_PROTOCOL_VERSION`, currently `2.3`; its unreleased train also adds an optional positive `dateOrder: { compared, conflicted }` witness on folded temporal domains). The laws it is
-reviewed against — what a capability flag may claim, and why — are written up
-in `src/contract/README.md`.
+Built-in charts, canvas renderers and external libraries can join a coordinated
+dashboard through the same renderer contract. The current
+`RENDERER_PROTOCOL_VERSION` is `2.3`. Since protocol 1.12, a folded temporal
+domain can carry `dateOrder: { compared, conflicted }` when the inspected dates
+show an ordering conflict. The [renderer guide](src/contract/README.md)
+explains how to read this evidence and declare capabilities.
 
 **The handshake.** The host calls `renderer.mount(el, handshake)`; the
 handshake carries the protocol version the host speaks, the `viewId`, and the
-the outgoing callbacks. The renderer answers with a hello: the version IT speaks, its
+outgoing callbacks. The renderer answers with a hello: the version IT speaks, its
 honest capabilities (`canBrush`, `canPointSelect`, `canHighlight`,
 `canReencode`, `canPanZoom`, `canLayer`, `canBringIntoView`, and which
 `emissionKinds` it produces), and any

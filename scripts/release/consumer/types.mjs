@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { guideTypes } from './guide-types.mjs';
 import { fixture } from './examples.mjs';
 
 export function types({ scratch, adapters, test, run, write }, modules) {
@@ -30,8 +31,9 @@ export function types({ scratch, adapters, test, run, write }, modules) {
   const meter = context.match(/### Measured custom marks[\s\S]*?^```tsx\n([\s\S]*?)^```/m);
   assert(meter, 'Measured chart example missing');
   write('custom-chart.tsx', meter[1]);
-  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx', 'custom-chart.tsx']);
-  check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true);
+  const sheets = guideTypes({ scratch, write });
+  check('strict-public', [...imports, fixture('example.mts')].join('\n'), false, ['ui-example.tsx', 'lazy-chart.tsx', 'custom-chart.tsx', ...sheets]);
+  check('story-bundler', "import * as story from 'vizfootprint-studio/story';", true, ['books-desk.tsx']);
   if (adapters) {
     check('story-nodenext', "import * as story from 'vizfootprint-studio/story';");
     check('strict-mosaic', "import * as mosaic from 'vizfootprint/mosaic';");
