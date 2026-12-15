@@ -9,7 +9,8 @@ const read = path => readFileSync(here(path), 'utf8');
 const index = here('./src/library.md');
 const guide = read('./src/library.md');
 const { workspaces, version } = JSON.parse(read('./package.json'));
-const source = `https://github.com/footprintjs/vizfootprint/blob/v${version}/`;
+const releaseTag = `v${version}`;
+const source = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/`;
 const roots = ['', ...workspaces.map(dir => dir + '/')];
 
 const checkout = path => path.startsWith(source) ? here(path.slice(source.length)) : new URL(path, index);

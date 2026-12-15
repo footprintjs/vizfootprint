@@ -163,6 +163,10 @@ export const NOT_ACTS: readonly Aside[] = [
 /** Acts the table does not measure yet: the reason, and the smallest change that would measure each. */
 export const NOT_MEASURED: readonly Aside[] = [
   {
+    why: 'A candlestick asks its host to select or clear a period. The host decides whether to commit it. To measure a session change, bind the fixture to a period field and dispatch the accepted request',
+    members: ['prop.VizCandlestickProps.onSelect', 'prop.CandleGlyphProps.onSelect'],
+  },
+  {
     why: 'Apply filter sends a spatial request to the host. To measure it, give the fixture an authorized map layer and a row that follows the request through spatialKeySelection and view.emit',
     members: ['prop.SpatialBrushProps.onApply'],
   },

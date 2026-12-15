@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 import { checkedFile, document, read, snippet } from './document.mjs';
 import { foundationSummary } from './foundations.mjs';
-import { libraryIndex, sourceGuides } from './library.mjs';
+import { libraryIndex, releaseTag, sourceGuides } from './library.mjs';
 
 const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
@@ -32,7 +32,6 @@ for (const file of guides) {
   if (tagged !== original) checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
-const releaseTag = `v${version}`;
 const exampleSource = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/examples/`;
 document('examples/README.md', [
   '# Runnable examples', '',

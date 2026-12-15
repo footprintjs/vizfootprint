@@ -72,11 +72,12 @@ const shared = {
 const code = name => '`' + name + '`';
 const words = id => id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 const core = JSON.parse(read('package.json'));
+export const releaseTag = `v${core.version}`;
 function link(label, path) {
   read(path); // Verify checkout targets even on a clean build with no dist.
   // The index travels in core. Sibling workspaces install in their own archives.
   const target = core.workspaces.some(dir => path.startsWith(dir + '/'))
-    ? `https://github.com/footprintjs/vizfootprint/blob/v${core.version}/${path}`
+    ? `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/${path}`
     : relative('src', path);
   return '[' + label + '](' + target + ')';
 }

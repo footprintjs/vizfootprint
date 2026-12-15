@@ -6,7 +6,7 @@ import { fields, type PriceField, type Quote } from './model.js';
 
 type Refs = ReturnType<typeof useCustomChart>;
 
-interface Props {
+interface CandleGlyphProps {
   quote: Quote;
   unit: string;
   x: number;
@@ -20,7 +20,7 @@ interface Props {
 // Place the open and close outside the body, the high and low on opposite
 // sides of the wick. Even a completely flat candle has four distinct targets.
 function Tick({ field, quote, refs, selected, y, half }:
-  Pick<Props, 'quote' | 'refs' | 'selected' | 'y'> & { field: PriceField; half: number }) {
+  Pick<CandleGlyphProps, 'quote' | 'refs' | 'selected' | 'y'> & { field: PriceField; half: number }) {
   const label = quote.period + ' · ' + field;
   const measure = quote[field];
   const ref = useMemo(() => refs?.mark({
@@ -32,12 +32,12 @@ function Tick({ field, quote, refs, selected, y, half }:
 }
 
 const ink = {
-  up: 'var(--vzf-candle-up, var(--vzf-ok-deep, currentColor))',
-  down: 'var(--vzf-candle-down, var(--vzf-danger-deep, currentColor))',
-  flat: 'var(--vzf-candle-flat, var(--vzf-ink-soft, currentColor))',
+  up: 'var(--vzf-ok-deep, currentColor)',
+  down: 'var(--vzf-danger-deep, currentColor)',
+  flat: 'var(--vzf-ink-soft, currentColor)',
 };
 
-export function CandleGlyph({ quote, unit, x, step, y, selected, onSelect, refs }: Props) {
+export function CandleGlyph({ quote, unit, x, step, y, selected, onSelect, refs }: CandleGlyphProps) {
   const { period, open, close, high, low } = quote;
   const words = period + ' · ' + fields.map(key => key + ' ' + quote[key]).join(', ') + ' ' + unit;
   const direction = close === open ? 'flat' : close > open ? 'up' : 'down';
@@ -52,7 +52,7 @@ export function CandleGlyph({ quote, unit, x, step, y, selected, onSelect, refs 
     aria-label={words} transform={`translate(${x} 0)`} color={ink[direction]}>
     <title>{words}</title>
     <rect x={-step / 2 + 2} width={step - 4} height={y.range[0]} rx={5} fill="transparent"
-      stroke={selected ? 'var(--vzf-candle-selection, var(--vzf-brand-deep, currentColor))' : 'none'} strokeWidth={2}/>
+      stroke={selected ? 'var(--vzf-brand-deep, currentColor)' : 'none'} strokeWidth={2}/>
     <path d={`M0 ${y(high)}V${top}M0 ${bottom}V${y(low)}`} stroke="currentColor" strokeWidth={2}/>
     {direction === 'flat'
       ? <line x1={-half} x2={half} y1={top} y2={top} stroke="currentColor" strokeWidth={2}/>
