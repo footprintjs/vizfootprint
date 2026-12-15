@@ -9,7 +9,7 @@ import { hoverPort, rowIdsOf } from '../charts/hover/index.js';
 import { groupFieldOf } from '../charts/groups/groups.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 
-export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor'>, WarningPlacementOption {
+export interface HistogramRendererOptions extends Pick<VizHistogramProps, 'highlightColor' | 'recordRef'>, WarningPlacementOption {
   /** The colour of one group, where the layer binds `group` (`VizHistogramProps.groupField`). Absent = the group palette. */
   readonly colorOf?: (group: string) => string;
   /** The row field carrying the HOST-computed lower bucket edge. Default `'x0'`. */
@@ -72,6 +72,7 @@ export function histogramMark(d: MarkDraw, options: HistogramRendererOptions, ow
       field={field}
       countLabel={options.countLabel}
       highlightColor={options.highlightColor}
+      recordRef={options.recordRef}
       selection={d.selection}
       hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       width={d.width}

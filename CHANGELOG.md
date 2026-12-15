@@ -1,5 +1,13 @@
 # Changelog
 
+## 9.4.0 — 2026-12-14
+
+- Navigate maps with the optional `vizfootprint-ui/geo` entry. Share a projection with overlays, replay camera changes and explicitly apply box, lasso, radius or viewport filters. Set independent geometry limits and provide a renderer for larger maps.
+- Count distinct records by region with `countRegions` from `vizfootprint/data`. Measures and spatial queries share its size-based adapter choice. Treat failed and cancelled reads as terminal.
+- Keep unmatched and ambiguous map values out of the colour scale and measurements. Use `valueKind="metric"` to display a measured zero. Keep multiple UAE map picks together through the directory and story replay.
+- Bind a chart or control to a session with `useViewInteractions` from `vizfootprint-ui`. Each linked view follows its own response and clear rules. With `DataTime` from `vizfootprint-ui/compose`, preview a period and commit it once through the same selection API.
+- Preview the members of a histogram bin with `createRecordLinks().bindGroup`. The whole group must resolve to unique, mounted records. Call `endPoint()` when a guide finishes to restore the viewer’s current preview.
+
 ## 9.3.0 — 2026-12-14
 
 - Compose a measured bar, stem and dot or custom SVG glyph from one record binding in `vizfootprint-ui/compose`. A guide adds no observation. Connect bars, regions and custom marks by typed record key for temporary emphasis.

@@ -1,7 +1,8 @@
 import { declaration, invalid, record, textId } from '../profile/validate.js';
 import type { MeasureQuery, MeasureReading, MeasureResult } from './types.js';
 
-export const engines = ['memory', 'wasm', 'server'] as const;
+import { engines } from '../eligibleEngines.js';
+
 const queryKeys = ['source', 'selectionRef', 'field', 'unit', 'grain', 'statistic', 'window'];
 const readingKeys = ['query', 'rows', 'known', 'value'];
 

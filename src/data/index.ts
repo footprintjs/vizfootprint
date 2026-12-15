@@ -293,3 +293,11 @@ export { sqlMeasureAdapter } from './calculation/sql.js';
 export { compareMeasures } from './calculation/compare.js';
 export type { MeasureComparison } from './calculation/compare.js';
 export type { MeasureAdapter, MeasureOptions, MeasureQuery, MeasureReading, MeasureResult } from './calculation/types.js';
+
+// Group by region without bringing a large fact table into the browser.
+export { countRegions } from './regions/count.js';
+export { memoryRegionAdapter } from './regions/memory.js';
+export { sqlRegionAdapter } from './regions/sql.js';
+export type { RegionAdapter, RegionQuery, RegionOptions, RegionCounts, RegionResult } from './regions/types.js';
+export { executeBySize, type ExecutionOptions } from './executeBySize.js';
+export type { ExecutionBudget } from './eligibleEngines.js';

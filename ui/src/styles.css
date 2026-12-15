@@ -966,6 +966,38 @@
   flex-direction: column;
   gap: var(--vzf-space-2);
 }
+/* The map and area drawing overlay share one responsive containing block. */
+:where(.vzf) .vzf-geo {
+  max-width: 100%;
+  position: relative;
+}
+:where(.vzf) .vzf-spatial {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--vzf-space-2);
+  overflow-wrap: anywhere;
+}
+:where(.vzf) .vzf-spatial label { min-width: 0; }
+:where(.vzf) .vzf-spatial input { max-width: 100%; box-sizing: border-box; }
+:where(.vzf) .vzf-spatial svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+:where(.vzf) .vzf-geo-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--vzf-space-1);
+  flex-wrap: wrap;
+}
+:where(.vzf) .vzf-geo-nav .vzf-control {
+  min-width: 2rem;
+  min-height: 2.125rem;
+}
 :where(.vzf) .vzf-chart {
   width: 100%;
   height: auto;
@@ -3496,3 +3528,13 @@
   :where(.vzf) .vzf-selection-strip .vzf-control { padding-inline: 6px; font-size: 12px; }
   :where(.vzf) .vzf-strip-toggle .vzf-strip-label { display: none; }
 }
+
+/* Observation time belongs to the data, independently of the history rail. */
+:where(.vzf) .vzf-data-time { min-width: 0; overflow-wrap: anywhere; }
+:where(.vzf) .vzf-data-time input[type=range] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  min-height: 36px;
+}
+:where(.vzf) .vzf-data-time small { color: var(--vzf-ink-soft); }

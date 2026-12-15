@@ -14,7 +14,7 @@ writing a fold, and the studio's wizard calls the same doors.
 ```ts
 import { barMarks, histogramMarks, selectionForView, undrawnWords } from 'vizfootprint-ui';
 
-const selection = selectionForView(state.selections, 'prices', 'intersect', state.links, state.clearedSelections);
+const selection = selectionForView(state.selections, 'prices', 'intersect', state.links, state.cleared);
 const { marks, drawn, undrawn } = histogramMarks({ rows, encodings: { x: 'price' }, selection, idField: 'id' });
 // marks: [{ x0: 0, x1: 10, count: 3, rowIds: ['r1', 'r4', 'r9'] }, …]
 // undrawn: { filtered: 12, noValue: 2, notANumber: 1, outside: 0 }

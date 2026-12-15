@@ -2,7 +2,8 @@ import { linkLocations } from './geo/emphasis.mjs';
 import { AddedPanel } from './additions/Panel.jsx';
 import { extraChartPort } from './additions/catalog.mjs';
 import { MapCard } from './geo/MapCard.jsx';
-import { barLabel, location } from './geo/picture.mjs';
+import { barLabel } from './geo/selection.mjs';
+import { barControls } from './geo/outline.mjs';
 import React, { useLayoutEffect, useRef, useMemo, useState } from 'react';
 import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
 import { createVizScreenTools, LINGER_MS } from 'vizfootprint-ui/pointer';
@@ -52,7 +53,7 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
     let timer;
     function clear() {
       clearTimeout(timer);
-      map?.clear();
+      map?.endPoint();
       receiver.current?.(undefined);
     }
     links.current = {
@@ -76,14 +77,12 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
   const { port, dashboard } = useMemo(() => tools(data, epoch, scope), [state.tab, data.field, data.metric, scope]);
   useLayoutEffect(() => { epoch.current = cursor; }, [cursor]);
   useLayoutEffect(() => () => port.dispose(), [port]);
-  const selected = data.map && data.selected ? barLabel(data.selected) : data.selected;
-  const highlight = selected ?? (state.tab === 'graduates' ? '2024' : null);
-  const colors = label => label === 'Unlisted' ? '#7b8688' : label === 'Private' ? '#c18135' : label === highlight ? '#0c5048' : '#248877';
+  const highlight = data.map ? data.names.map(barLabel) : [data.selected ?? (state.tab === 'graduates' ? '2024' : null)];
+  const colors = label => label === 'Unlisted' ? '#7b8688' : label === 'Private' ? '#c18135' : highlight.includes(label) ? '#0c5048' : '#248877';
   const { students, teachers } = data.values;
-  const mapFocus = data.rows.find(r => r.category === selected);
-  const caption = data.map ? (mapFocus ?
-    data.selected + ' · ' + mapFocus.count + ' of ' + data.values.institutions + ' listings (' +
-    (100 * mapFocus.count / data.values.institutions).toFixed(1) + '%)' :
+  const caption = data.map ? (data.selected ?
+    data.name + ' · ' + data.count + ' of ' + data.values.institutions + ' listings (' +
+    (100 * data.count / data.values.institutions).toFixed(1) + '%)' :
     data.values.located + ' listings grouped by emirate. ' + data.values.unknown + ' have no published emirate.') : data.school ?
     (students / teachers).toFixed(1) + ' students per teacher across ' + (data.selected ? data.selected.toLowerCase() + ' schools' : 'both sectors') :
     format(data.values.total) + ' graduates in ' + data.year + ' · ' + data.subject;
@@ -96,15 +95,12 @@ export function Explorer({ save, saved, state, data, select, choose, cursor, cha
         <button className="link" onClick={() => select(null)} disabled={!data.selected}>Clear focus</button></div>
       <div className="vzf chart" data-theme="light">
           <VizBar viewId="comparison" field={data.fieldName} recordRef={map?.bar} ariaLabel={data.title} data={data.rows}
-            width={510} height={267} selected={selected} colorOf={colors} screen={port.bar('comparison')}
-            onEmit={event => {
-              if (event.rawValue == null) select(null);
-              else if (data.rows.some(r => r.category === event.rawValue)) select(data.map ? location(event.rawValue) : event.rawValue);
-            }}/>
+            width={510} height={267} colorOf={colors} screen={port.bar('comparison')}
+            {...barControls('comparison', data.fieldName, state, select)}/>
       </div>
       <p className="caption">{caption}</p>
     </section>
-    {state.extra ? <LinkedPanel receiver={receiver} onLayout={setPanel} state={state} select={select} selected={selected} remove={() => {
+    {state.extra ? <LinkedPanel receiver={receiver} onLayout={setPanel} state={state} select={select} remove={() => {
       const held = extras.prepare('remove_chart', { id: state.extra });
       if (held.status === 'ready') void held.approve();
     }}>{companion}</LinkedPanel> : companion}

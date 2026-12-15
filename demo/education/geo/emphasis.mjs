@@ -19,11 +19,12 @@ export function linkLocations(rows, hint) {
     bar: row => links.bind('comparison', row.region),
     region: name => links.bind('emirate-map', name),
     clear: links.clear,
+    endPoint: links.endPoint,
     point(label, region) {
       const matches = rows.filter(row => row.category === label);
       if (matches.length !== 1 || (region !== undefined && region !== matches[0].region)) return;
       const source = region === undefined ? 'comparison' : 'emirate-map';
-      if (links.point(source, matches[0].region)) timer = setTimeout(links.clear, LINGER_MS);
+      if (links.point(source, matches[0].region)) timer = setTimeout(links.endPoint, LINGER_MS);
     },
   };
 }

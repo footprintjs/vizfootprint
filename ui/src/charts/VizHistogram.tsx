@@ -60,6 +60,8 @@ import type { RenderSelection } from '../contract/types.js';
 import { selfSelectedInterval } from '../contract/selection.js';
 import { dateValue, findMark, namesRow, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort, MarkScreen } from '../contract/locate.js';
+import { observeRecord } from './recordRef.js';
+import type { RecordRef } from '../compose/links/types.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, noBucketsCoveredNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { announce } from '../primitives/announce.js';
@@ -113,6 +115,8 @@ export interface VizHistogramProps {
   readonly locate?: LocatePort;
   /** Read counts for individual bin hit columns, excluding grouped outlines from this mount. */
   readonly screen?: MarkScreen;
+  /** Optional companion outlines for a visible ungrouped bin. The original rows and count travel together. */
+  readonly recordRef?: (bin: HistogramBinDatum) => RecordRef | undefined;
   /** Columns offered by the encoding picker (from adapter state). */
   readonly columns?: readonly ColumnView[];
   /**
@@ -466,6 +470,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
           const px1 = x(g.p1);
           const barY = y(g.count);
           const h = countHeight(g.count);
+          const visible = g.count >= 0 && g.count <= max && g.p0 >= d0 && g.p1 <= d1;
           const sel = isSelected(g);
           const clears = pressClears(g);
           const range = `${edgeLabel(g.x0)}–${edgeLabel(g.x1)}`;
@@ -478,17 +483,21 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
             <g key={`${g.x0}`} {...voice.both(hovered, `${g.x0}`)}>
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and keeps its selection outline on top */}
               <ShareMark share={share} x={px0 + 1} y={barY} width={Math.max(1, px1 - px0 - 2)} height={h} colour="var(--vzf-brand)" partColour={props.highlightColor} />
-              <rect
-                className={`vzf-histbar${sel ? ' vzf-selected' : ''}${hoverClass(hovered)}`}
-                {...hoverAttrs(hovered)}
-                x={px0 + 1}
-                y={barY}
-                width={Math.max(1, px1 - px0 - 2)}
-                height={h}
-                fill="var(--vzf-brand)"
-                {...shareCover(share)}
-                aria-hidden="true"
-              />
+              {observeRecord({
+                preview: visible && g.count > 0 ? props.recordRef?.(g) : undefined,
+                value: g.count, band: true, draw: ref =>
+                  <rect ref={ref}
+                    className={`vzf-histbar${sel ? ' vzf-selected' : ''}${hoverClass(hovered)}`}
+                    {...hoverAttrs(hovered)}
+                    x={px0 + 1}
+                    y={barY}
+                    width={Math.max(1, px1 - px0 - 2)}
+                    height={h}
+                    fill="var(--vzf-brand)"
+                    {...shareCover(share)}
+                    aria-hidden="true"
+                  />
+              }, props.recordRef && JSON.stringify([g.x0, g.x1]))}
               {/* a selected bar too short to carry its stroke (a bin counting nothing draws none) wears the least-height outline */}
               {sel && h < MIN_SELECTED_HEIGHT && <SelectedBinOutline x0={px0} x1={px1} top={barY} baseline={plotBottom} />}
               {g.count > 0 && (
@@ -501,7 +510,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
                   (pointer gestures still bubble to the svg's brush surface) */}
               <rect
                 className="vzf-hist-hit"
-                ref={g.count >= 0 && g.count <= max && g.p0 >= d0 && g.p1 <= d1 ? screenMark?.({
+                ref={visible ? screenMark?.({
                   address: [g.x0, g.x1], label: range + shareTip(share), measure: g.count, outline: markOutline(sel),
                   numericBin: typeof g.x0 === 'number' && typeof g.x1 === 'number' ? [g.x0, g.x1] : undefined,
                 }) : undefined}

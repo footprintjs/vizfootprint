@@ -349,6 +349,7 @@ export interface MapRendererOptions {
   /** The GeoJSON FeatureCollection the choropleth draws — geometry is host data, not chart data. */
   readonly geo: GeoFeatureCollection;
   readonly coordinates?: VizMapProps['coordinates'];
+  readonly valueKind?: VizMapProps['valueKind'];
   readonly recordRef?: VizMapProps['recordRef'];
   readonly locate?: VizMapProps['locate'];
   /** Explicit local measurement grant. Withheld by a dashboard requesting descriptions only. */
@@ -389,6 +390,7 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
           viewId={handshake.viewId}
           geo={options.geo}
           coordinates={options.coordinates}
+          valueKind={options.valueKind}
           recordRef={options.recordRef}
           locate={options.locate}
           screen={context && storeFor(context).options.includeValues === false ? undefined : options.screen}

@@ -1,3 +1,4 @@
+import { outline } from '../geo/outline.mjs';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { DashboardContextProvider, VizBar } from 'vizfootprint-ui';
@@ -43,7 +44,7 @@ function Finding({ turn, print = false }) {
   const { bars, question, text, targets, scope } = turn;
   const [field, credit, href] = sources[turn.state.tab];
   const data = bars.map(({ label, measure }) => ({ category: label, count: measure }));
-  const selected = bars.find(bar => bar.selected)?.label;
+  const selected = bars.filter(bar => bar.selected).map(bar => bar.label);
   const extra = turn.state.extra;
   const evidence = useMemo(() => extra ? comparisonEvidence(turn.state) : undefined, [turn.state]);
   const cited = [...new Set(targets)].filter(label => label && (!extra || evidence?.rows.has(label)) && bars.filter(bar =>
@@ -89,15 +90,15 @@ function Finding({ turn, print = false }) {
       <blockquote>{print ? text : quote(text, [...names.keys()], name => link(names.get(name)))}</blockquote>
     </div>
     <figure>
-      {extra && <Comparison state={turn.state} evidence={evidence} selected={selected} active={active}>{marks}</Comparison>}
+      {extra && <Comparison state={turn.state} evidence={evidence} active={active}>{marks}</Comparison>}
       {!extra && <div role="img" aria-label={[scope, ...bars.map(b => b.label + ' ' + b.measure)].join(', ')}>
         <div className="vzf" data-theme="light" inert="">
           <VizBar viewId={'saved-' + turn.id} field={field} data={data} width={420} height={255}
-            selected={selected ?? null} colorOf={color} ariaLabel={scope}/>
+            {...outline('saved-' + turn.id, field, selected)} colorOf={color} ariaLabel={scope}/>
         </div>
       </div>}
       <figcaption>
-        {selected && <div>Saved selection · <strong>{selected}</strong></div>}
+        {selected.length > 0 && <div>Saved selection · <strong>{selected.join(' + ')}</strong></div>}
         {!extra && marks}
         {turn.state.tab === 'map' && <span>RAK = Ras Al Khaimah · UAQ = Umm Al Quwain · Unlisted = emirate unspecified</span>}
         <a href={href} rel="noreferrer" target="_blank">{credit} ↗</a>

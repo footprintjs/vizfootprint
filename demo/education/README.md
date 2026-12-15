@@ -56,3 +56,25 @@ Selecting a region advances the dashboard cursor once. Reopening a saved
 view restores the selection. The live dashboard and its detached story
 have separate bindings. Missing required views stop a question before it
 can read marks or send a request.
+
+### Selecting several emirates
+
+Select Sharjah, then Shift-click Dubai or press Shift+Enter on its region.
+Both the bars and the map outline the two groups. **Open full map** lists
+62 institutions out of 96. The [selection adapter](geo/selection.mjs)
+keeps full names for the directory and saved story. Shift-click **Unlisted**
+to include the three records with no known emirate. Their bar is marked
+and the map still outlines just the two emirates. A plain
+click chooses one group again. **Clear focus** restores all listings.
+
+### Exploring the full map
+
+**Open full map** starts [GeoMap](geo/FullMap.jsx) with the dashboard’s
+current selection. **Zoom to selection**, drag to pan, then use **Fit map**
+to see every emirate. **Back** and **Forward** replay the map session,
+including the directory filter. Moving the camera leaves the list unchanged.
+Closing the dialog keeps the selected groups and ends this map history.
+The guide can point to the inline chart again when the dialog closes.
+
+The module initializes when the dialog opens. The single-file export
+includes its code so the map also works offline.

@@ -28,8 +28,16 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
+  const geo = closure(outputs, 'geo');
+  expect(geo).toContain('src/geo/GeoMap.tsx');
+  expect(geo).toContain('src/charts/VizMap.tsx');
+  for (const name of ['vizfootprint-ui', 'compose', 'map', 'context']) {
+    expect(closure(outputs, name).filter(file => file.startsWith('src/geo/'))).toEqual([]);
+  }
   const compose = closure(outputs, 'compose');
   expect(compose).toContain('src/compose/Plot.tsx');
+  expect(compose).toContain('src/compose/period/DataTime.tsx');
+  expect(compose).toContain('src/compose/links/members.ts');
   expect(compose.filter(f => component.test(f) || /^src\/(pointer|editor|story|scheduler)\//.test(f))).toEqual([]);
   for (const name of ['vizfootprint-ui', 'context', 'bar']) {
     expect(closure(outputs, name).filter(f => f.startsWith('src/compose/'))).toEqual([]);
