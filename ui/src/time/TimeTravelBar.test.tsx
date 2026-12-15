@@ -16,7 +16,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { RawBar } from './rawBar.test.helper.js';
 import { TimeTravelBar } from './TimeTravelBar.js';
-import { timeTravelModel } from './model.js';
+import { timeTravelModel } from '../history/model.js';
 import type { BookmarkView, CommitView } from '../adapter/types.js';
 
 afterEach(cleanup);

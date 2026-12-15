@@ -685,7 +685,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 45 released · 8 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 45 released · 13 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -735,6 +735,8 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+**History Binding (F44–F48, unreleased)** · [Replay the same investigation](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/?history) in D3, visx, Highcharts or ECharts. [Build your own controls](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/history) with the time bar's navigation rules. [Read recent steps](https://github.com/footprintjs/vizfootprint/tree/main/src/session/historyPages) without copying the log.
+
 **Context Binding (F38–F43, unreleased)** · [Bring your own chart](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/binding). Describe completed renders and optionally point to measured marks. [Compare four renderers](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/) with the same data.
 
 **Candlesticks and reference lines (F36–F37, unreleased)** · [Try five days of prices](https://footprintjs.github.io/vizfootprint-demos/recipes/prices/). Change Friday’s close and compare the mean and median. Point to a single opening price or to a guide. The [candlestick](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/candlestick) and [reference](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/reference) entries load separately.
@@ -775,6 +777,11 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F41 | Merged | D3 | Tested keyed joins and interrupted transitions. Awaiting release. |
 | F42 | Merged | ECharts | Tested SVG scatter coordinates, hidden and ambiguous points. Awaiting release. |
 | F43 | Merged | External chart examples | Chromium verified 12 pointer targets and context updates across four renderers. Awaiting release. |
+| F44 | Merged | History Binding | Load the model, bookmarks and navigation independently. Awaiting release. |
+| F45 | Merged | Indexed history | Read ancestors in bounded pages and discard stale results. Awaiting release. |
+| F46 | Merged | Time bar | Shared visible steps, refusal and retry rules. Awaiting release. |
+| F47 | Merged | Native and external charts | A native bar and D3 replayed the same branches in Chromium. |
+| F48 | Merged | Four-renderer demo | Chromium verified forks, replay and the on-demand reader in the companion example. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 // Read the actual Markdown after packing. A small host supplies the values a caller would own.
 export function guideTypes({ scratch, write }) {
-  const blocks = file => {
+  const blocks = (file, pattern = /^```tsx\n([\s\S]*?)^```/gm) => {
     const text = readFileSync(join(scratch, 'node_modules', file), 'utf8');
-    return Array.from(text.matchAll(/^```tsx\n([\s\S]*?)^```/gm), match => match[1]);
+    return Array.from(text.matchAll(pattern), match => match[1]);
   };
   const desk = blocks('vizfootprint-studio/README.md').find(code => code.includes('export function BooksDesk('));
   assert(desk, 'Studio BooksDesk example missing');
@@ -22,6 +22,15 @@ export function guideTypes({ scratch, write }) {
     'const state = view.getState();',
   ];
   const files = [];
+  for (const [guide, file] of [
+    ['vizfootprint-ui/src/history', 'history.mts'],
+    ['vizfootprint/src/session/historyPages', 'history-pages.mts'],
+  ]) {
+    const [code] = blocks(guide + '/README.md', /^```ts\n([\s\S]*?)^```/gm);
+    assert(code, guide + ' example missing');
+    write(file, code);
+    files.push(file);
+  }
   for (const [name, input] of [
     ['sessionSheetData', 'session: Parameters<typeof sessionSheetData>[0]'],
     ['httpSheetData', "facets: Parameters<typeof httpSheetData>[0]['columns']"],

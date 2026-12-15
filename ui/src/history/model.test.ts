@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mapPollState, type RawPollState } from '../adapter/sessionView.js';
-import { stepWriter, timeTravelModel } from './model.js';
-import { timeTravelOf } from './useTimeTravel.js';
-import { railScope } from './rail.js';
+import { stepWriter, timeTravelModel, timeTravelOf } from './model.js';
+import { orderedBookmarks, currentBookmarkIndex } from './presentBookmark.js';
 
 const at = { by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' };
 // r → a → b (head); a → c (a sibling leaf)
@@ -56,7 +55,6 @@ describe('timeTravelModel — explore', () => {
     expect(marks(m, 'cursor')).toEqual(['c']);
     expect(marks(m, 'head')).toEqual([]);
     expect(m.explore.coverage).toEqual({ shown: 3, total: 4, pathCount: 2, offLane: true, cursorMissing: false });
-    expect(railScope(m.explore.coverage)).toBe('3 of 4 steps · this path of 2 · now is on another path');
     expect(timeTravelModel({ ...base, cursor: 'b', pathName: 'main' }).explore.coverage.pathName).toBe('main');
   });
 
@@ -86,10 +84,6 @@ describe('timeTravelModel — explore', () => {
     expect(m.cursor).toBe('gone');
     expect('cursorLabel' in m).toBe(false);
     expect(m.explore.coverage).toMatchObject({ offLane: false, cursorMissing: true });
-    expect(railScope(m.explore.coverage)).toBe('3 of 4 steps · this path of 2 · the cursor is not among the recorded steps');
-    // and on a single complete path the sentence still appears: the missing mark is the thing to explain
-    const one = timeTravelModel({ commits: S.commits.slice(0, 1), head: 'r', cursor: 'gone' });
-    expect(railScope(one.explore.coverage)).toBe('1 of 1 steps · this path · the cursor is not among the recorded steps');
   });
 
   it('an empty log, and a log with no head, draw nothing and count what exists', () => {
@@ -118,6 +112,19 @@ describe('timeTravelModel — explore', () => {
   it('is pure: equal input gives an equal model and the input is untouched', () => {
     const input = Object.freeze({ ...base, cursor: 'a' });
     expect(timeTravelModel(input)).toEqual(timeTravelModel(input));
+  });
+});
+
+describe('presentBookmark pure logic', () => {
+  it('orders bookmarks by ts and drops null commitIds', () => {
+    const ck = orderedBookmarks([...S.bookmarks, { label: 'floating', commitId: null, ts: 5, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' }]);
+    expect(ck.map((c) => c.label)).toEqual(['start', 'mid']);
+  });
+  it('finds the exact bookmark, else the nearest ancestor bookmark, else -1', () => {
+    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'b')).toBe(1); // exact = mid
+    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'r')).toBe(0); // exact = start
+    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'a')).toBe(0); // a's nearest ancestor bookmark = start(r)
+    expect(currentBookmarkIndex([], S.commits, 'b')).toBe(-1);
   });
 });
 

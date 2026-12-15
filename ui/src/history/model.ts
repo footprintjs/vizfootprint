@@ -9,11 +9,11 @@
  * replaces the component.
  *
  * The step rules and the bookmark rules are not restated here. They live in
- * `adapter/stepNav.ts` and `presentBookmark.ts`; this file composes them.
+ * `vizfootprint/session` and `presentBookmark.ts`; this file composes them.
  */
 import { visibleSteps } from './visibleSteps.js';
-import type { Actor, BookmarkView, CommitView } from '../adapter/types.js';
-import { pathToRoot, stepBackTarget, stepForwardTarget } from '../adapter/stepNav.js';
+import type { Actor, BookmarkView, CommitView, SessionViewState } from '../adapter/types.js';
+import { branchPathOf as pathToRoot, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import { bookmarkTarget, currentBookmarkIndex, orderedBookmarks } from './presentBookmark.js';
 
 /** What the model is derived from. All of it is on `SessionViewState`. */
@@ -253,4 +253,17 @@ export function timeTravelModel(input: TimeTravelInput): TimeTravelModel {
     present: presentModel(input, bookmarks),
     suggestedBookmarkName: `bookmark-${bookmarks.length + 1}`,
   };
+}
+
+/** The model of one session state. Pure; `useTimeTravel` is this plus the actions. */
+export function timeTravelOf(state: SessionViewState, { skip }: Pick<TimeTravelInput, 'skip'> = {}): TimeTravelModel {
+  return timeTravelModel({
+    commits: state.commits, skip,
+    cursor: state.cursor,
+    head: state.head,
+    bookmarks: state.bookmarks,
+    pathCount: state.branches.length,
+    // the name belongs to the path the story is ON; detached (null) has none to print
+    ...(state.paths.current !== null ? { pathName: state.paths.current } : {}),
+  });
 }

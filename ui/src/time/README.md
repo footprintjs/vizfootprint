@@ -2,11 +2,13 @@
 
 `<TimeTravelBar>` is the cockpit's strip over the commit log. It renders a `TimeTravelModel`. The step buttons and the rail keep their positions as the count grows, you move through the past and you return to now.
 
-## Three layers, one door
+[History Binding](../history/README.md) exports the same model and actions for custom controls.
+
+## How the time bar works
 
 | layer | file | job |
 |---|---|---|
-| data logic | `model.ts` · `timeTravelModel` | Everything the bar shows, derived once from commits, cursor, head and bookmarks: the steps, who wrote each one (`stepWriter`), the step in view (`explore.at`), how far behind now it is (`explore.behind`), the flags, and the bookmark tour (`present`). No React, no styling, no words. It composes the step rules (`adapter/stepNav.ts`) and the bookmark rules (`presentBookmark.ts`) and restates neither. |
+| data logic | [`model.ts`](../history/model.ts) · `timeTravelModel` | Everything the bar shows, derived once from commits, cursor, head and bookmarks: the steps, who wrote each one (`stepWriter`), the step in view (`explore.at`), how far behind now it is (`explore.behind`), the flags, and the bookmark tour (`present`). No React, no styling, no words. It composes the step rules (`vizfootprint/session`) and the bookmark rules ([`presentBookmark.ts`](../history/presentBookmark.ts)) and restates neither. |
 | words | `railWords.ts` | Every sentence the bar says, from the model: the slider's value text, a tick's and a flag's hover text, "n steps behind now", why Present is off. |
 | rules | `rail.ts`, `railKeys.ts` | `railPlace` and `railIndexAt` (a step's place on the rail and back), `railKeyTarget` (where a key goes). Pure functions, no React. |
 | door | `useTimeTravel.ts` · `TimeTravel`, `useTimeTravel`, `timeTravelOf` | `TimeTravel` is the interface: a model, `viewingPast` and five actions, each handing back what the session said. `useTimeTravel(view)` is the adapter that fills it from a session view. |
@@ -89,9 +91,9 @@ The greys and the accent are the `--vzf-rail-*` dials on `.vzf-rail`, each read 
 
 The bar does not run the slideshow. **Present** calls the host's `onPresent`; the host draws the show (the cockpit's `slideshow`, see `layout/README.md`) from `model.present` and sets `presenting`. **Stop presenting** calls `onStopPresenting`.
 
-Bookmarks are ordered along the presented lineage (root → tip, see `presentBookmark.ts`), never by arrival.
+Bookmarks are ordered along the presented lineage (root → tip, see [`presentBookmark.ts`](../history/presentBookmark.ts)), never by arrival.
 
-**Which commit a bookmark names is answered in exactly one place**, and `presentBookmark.ts` is it: `bookmarkTarget(record)` for a record you already hold, `bookmarkRefTarget(bookmarks, ref)` for the id a note's `@[bookmark]` link carries (a label is accepted second, for words written before bookmarks had ids). They are one rule called two ways. A consumer that finds the record itself and reads `.commitId` off it has written a second, different resolver: for a legacy `bookmark:` commit `commitId` is the ACT of naming and `at` is the moment NAMED. The rail's flags and the slideshow use the one rule.
+**Which commit a bookmark names is answered in exactly one place**, and [`presentBookmark.ts`](../history/presentBookmark.ts) is it: `bookmarkTarget(record)` for a record you already hold, `bookmarkRefTarget(bookmarks, ref)` for the id a note's `@[bookmark]` link carries (a label is accepted second, for words written before bookmarks had ids). They are one rule called two ways. A consumer that finds the record itself and reads `.commitId` off it has written a second, different resolver: for a legacy `bookmark:` commit `commitId` is the ACT of naming and `at` is the moment NAMED. The rail's flags and the slideshow use the one rule.
 
 The bar uses its own available width. Below 720 CSS pixels, Present, the path control and the path description move into the cockpit's Dashboard menu when available. Below 260 pixels the bookmark action joins them. Return to now and Stop presenting stay on the bar. The step count shortens below 410 pixels and moves under **Now** below 350 pixels. The slider still supplies it in words. A standalone bar without a menu keeps its controls and wraps them below the rail.
 

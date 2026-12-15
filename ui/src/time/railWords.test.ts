@@ -4,7 +4,7 @@
  * hover text, how far the step in view is behind now, and why Present is off.
  */
 import { describe, expect, it } from 'vitest';
-import { timeTravelModel, type ExploreModel } from './model.js';
+import { timeTravelModel, type ExploreModel } from '../history/model.js';
 import { RAIL_KEYS_HINT, flagTitle, presentOffWords, stepValueText, tickTitle, whereWords, writerWords } from './railWords.js';
 import type { CommitView } from '../adapter/types.js';
 

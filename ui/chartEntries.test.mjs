@@ -38,6 +38,12 @@ it('loads one chart at a time and builds one copy of each context owner', async 
     }
   }
   const bindings = ['binding', ...['highcharts', 'visx', 'echarts', 'd3'].map(key => 'binding-' + key)];
+  const history = closure(outputs, 'history');
+  expect(history).toContain('src/history/model.ts');
+  expect(history.filter(path => !path.startsWith('src/history/'))).toEqual([]);
+  for (const name of ['binding', 'context', 'bar', 'line']) {
+    expect(closure(outputs, name).filter(file => file.startsWith('src/history/'))).toEqual([]);
+  }
   for (const name of Object.keys(chartEntries.entryPoints)) {
     const files = closure(outputs, name);
     const own = name === 'binding' ? 'index' : name.slice(8);

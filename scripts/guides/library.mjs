@@ -30,6 +30,7 @@ const tasks = {
   'vizfootprint-ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
   'vizfootprint-ui/reference': ['Point to a reference line', 'ReferenceLine'],
   'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
+  'vizfootprint-ui/history': ['Navigate a dashboard timeline', 'timeTravelOf'],
   'vizfootprint-ui/binding': ['Describe an external chart', 'bindChartContext'],
   'vizfootprint-ui/binding/highcharts': ['Bind Highcharts redraws', 'highchartsAdapter'],
   'vizfootprint-ui/binding/visx': ['Bind visx refs', 'visxAdapter'],

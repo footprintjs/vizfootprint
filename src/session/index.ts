@@ -158,6 +158,8 @@ export type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, S
 export { grantPathEventOrigins } from './orderedHistory/pathOrigin/grant.js';
 export type { PathEventOriginGrant } from './orderedHistory/pathOrigin/grant.js';
 export { openOrderedHistory, restoreOrderedHistory, ORDERED_ACT_KINDS } from './orderedHistory/journal.js';
+export { openHistoryPages } from './historyPages/index.js';
+export type { HistoryIndex, HistoryPage, HistoryPageGrant, HistoryPages, HistoryPageSource, HistoryRow, HistoryStep } from './historyPages/index.js';
 export type { OrderedHistory, OrderedActKind, Checkpoint, OrderedHistoryOptions, OrderedHistoryOpenOptions, OrderedHistoryRestoreOptions } from './orderedHistory/journal.js';
 export type { EarlierReaderRecords, EarlierReaderRecordsStatement } from './orderedHistory/readerRecords.js';
 export { openHistoryReader, openValueOmissionReader } from './orderedHistory/reader.js';

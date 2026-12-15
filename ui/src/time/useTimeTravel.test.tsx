@@ -8,7 +8,7 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { mapPollState, type RawPollState, type SessionView } from '../adapter/sessionView.js';
 import type { SessionViewState } from '../adapter/types.js';
 import { TimeTravelBar } from './TimeTravelBar.js';
-import { timeTravelModel } from './model.js';
+import { timeTravelModel } from '../history/model.js';
 import { useTimeTravel, type TimeTravel } from './useTimeTravel.js';
 
 afterEach(cleanup);

@@ -3,7 +3,7 @@
  * how far it is from now. Every fact comes from the model (`model.ts`); these
  * functions only choose the words. No React.
  */
-import type { ExploreModel, RailBar, StepWriter } from './model.js';
+import type { ExploreModel, RailBar, StepWriter } from '../history/model.js';
 import { RAIL_PAGE } from './railKeys.js';
 
 /** Who wrote a step, said in words. A writer the record does not name is said to be unrecorded, never a person. */

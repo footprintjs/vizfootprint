@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import type { CommitView, BookmarkView } from '../adapter/types.js';
 import { currentBookmarkIndex } from './presentBookmark.js';

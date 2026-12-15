@@ -31,7 +31,7 @@
  * bookmark. That is why the ref lookup lives here rather than in the caller.
  */
 import type { BookmarkView, CommitView } from '../adapter/types.js';
-import { pathToRoot } from '../adapter/stepNav.js';
+import { branchPathOf as pathToRoot } from 'vizfootprint/session';
 
 /** The position a bookmark names — `at` when the wire carried it, else the bookmark commit itself (older wires). */
 export function bookmarkTarget(c: BookmarkView): string | null {

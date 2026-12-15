@@ -18,7 +18,7 @@
  */
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { timeTravelModel, type TimeTravelInput } from './model.js';
+import { timeTravelModel, type TimeTravelInput } from '../history/model.js';
 import { TimeRail } from './TimeRail.js';
 import type { BookmarkView, CommitView } from '../adapter/types.js';
 

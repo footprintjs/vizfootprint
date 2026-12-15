@@ -28,7 +28,8 @@ import { TimeMenu } from '../layout/timeMenu.js';
 import { useBarWidth } from './useBarWidth.js';
 import { timeBarLayout } from './timeBarLayout.js';
 import type { ReactNode } from 'react';
-import type { TimeTravelModel } from './model.js';
+import { requestStep } from '../history/actions.js';
+import type { TimeTravelModel } from '../history/model.js';
 import { railScope } from './rail.js';
 import { presentOffWords, whereWords } from './railWords.js';
 import { TimeRail } from './TimeRail.js';
@@ -76,10 +77,6 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
   const button = (id: TimeBarButton, label?: string) => {
     const slot = props.buttonProps?.[id];
     return { 'data-testid': slot?.['data-testid'], name: slot?.name, 'aria-label': slot?.['aria-label'] || label };
-  };
-  const step = (id: string | null, fallback: TimeTravelBarProps['onStepBack']) => {
-    if (explore.coverage.hidden !== undefined && id !== null) props.onSeek?.(id);
-    else fallback?.();
   };
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
   useLayoutEffect(() => {
@@ -165,10 +162,10 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     <div ref={bar} className="vzf-timebar" data-vzf="time-travel-bar" data-presenting={presenting ? 'true' : undefined}
       data-stack={stack || undefined} data-tight={tight || undefined}>
       <div className="vzf-timebar-seek" role="group" aria-label="Time travel">
-        <button type="button" className="vzf-control vzf-control-icon" data-step="back" {...button('back', 'Step back')} title="Step back" disabled={explore.back === null} onClick={() => step(explore.back, props.onStepBack)}>
+        <button type="button" className="vzf-control vzf-control-icon" data-step="back" {...button('back', 'Step back')} title="Step back" disabled={explore.back === null} onClick={() => requestStep(explore, 'back', props.onSeek, props.onStepBack)}>
           <Icon name="back" />
         </button>
-        <button type="button" className="vzf-control vzf-control-icon" data-step="forward" {...button('forward', 'Step forward')} title="Step forward" disabled={explore.forward === null} onClick={() => step(explore.forward, props.onStepForward)}>
+        <button type="button" className="vzf-control vzf-control-icon" data-step="forward" {...button('forward', 'Step forward')} title="Step forward" disabled={explore.forward === null} onClick={() => requestStep(explore, 'forward', props.onSeek, props.onStepForward)}>
           <Icon name="forward" />
         </button>
         {!tight && (count === 0 ? (

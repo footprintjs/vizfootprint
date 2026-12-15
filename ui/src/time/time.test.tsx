@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { mapPollState, type RawPollState } from '../adapter/sessionView.js';
-import { orderedBookmarks, currentBookmarkIndex } from './presentBookmark.js';
+import { timeTravelOf } from '../history/model.js';
+import { railScope } from './rail.js';
 import { BranchMap } from './BranchMap.js';
 
 afterEach(cleanup);
@@ -25,17 +26,13 @@ const RAW: RawPollState = {
 };
 const S = mapPollState(RAW);
 
-describe('presentBookmark pure logic', () => {
-  it('orders bookmarks by ts and drops null commitIds', () => {
-    const ck = orderedBookmarks([...S.bookmarks, { label: 'floating', commitId: null, ts: 5, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' }]);
-    expect(ck.map((c) => c.label)).toEqual(['start', 'mid']);
-  });
-  it('finds the exact bookmark, else the nearest ancestor bookmark, else -1', () => {
-    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'b')).toBe(1); // exact = mid
-    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'r')).toBe(0); // exact = start
-    expect(currentBookmarkIndex(S.bookmarks, S.commits, 'a')).toBe(0); // a's nearest ancestor bookmark = start(r)
-    expect(currentBookmarkIndex([], S.commits, 'b')).toBe(-1);
-  });
+it('explains when the cursor is elsewhere or missing from the recorded path', () => {
+  const other = timeTravelOf({ ...S, cursor: 'c' });
+  expect(railScope(other.explore.coverage)).toBe('3 of 4 steps · this path of 2 · now is on another path');
+  const missing = timeTravelOf({ ...S, cursor: 'gone' });
+  expect(railScope(missing.explore.coverage)).toBe('3 of 4 steps · this path of 2 · the cursor is not among the recorded steps');
+  const one = timeTravelOf({ ...S, commits: S.commits.slice(0, 1), branches: [], head: 'r', cursor: 'gone' });
+  expect(railScope(one.explore.coverage)).toBe('1 of 1 steps · this path · the cursor is not among the recorded steps');
 });
 
 describe('BranchMap', () => {

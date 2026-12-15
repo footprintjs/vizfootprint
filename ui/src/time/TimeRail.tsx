@@ -17,10 +17,9 @@
  */
 import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
-import type { ExploreModel } from './model.js';
+import type { ExploreModel } from '../history/model.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
-import { keyFromGap } from './visibleSteps.js';
-import { railKeyTarget } from './railKeys.js';
+import { keyFromGap, railKeyTarget } from './railKeys.js';
 import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
 
 export interface TimeRailProps {
