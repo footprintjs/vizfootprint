@@ -732,6 +732,16 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+**Try the map examples (F30–F35).** In the [demo package](https://github.com/footprintjs/vizfootprint-demos) with the matching map changes, open **Map examples** from the gallery. Choose Ohio, zoom to it, then apply **Filter to view**. Replay to see which step changed the comparison. The **Data size** example lets you compare routing decisions for different sizes without running a remote query.
+
+After the demo package’s sibling and SDK setup, run these commands in that package. Both checks use Playwright Chromium.
+
+```sh
+SITE_BASE=/vizfootprint-demos/ npm run site:build
+npm run maps:page
+npm run maps:check
+```
+
 [Interactive maps](ui/src/geo/README.md) · [Choose the execution engine](src/data/regions/README.md) · [Reproduce the map benchmark](bench/geo/README.md)
 
 [Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/ui/src/compose/README.md) · [Link records across charts](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/ui/src/compose/links/README.md) · [Try the example](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/examples/composition/README.md)
