@@ -197,7 +197,7 @@ detaches it. For visx, keep `const refs = attachVisx(screen.marks(id))`
 stable per chart. Bind `ref={refs.root}` on the SVG and use
 `innerRef={refs.bar({ key, label, measure })}` on each approved `Bar`
 or `innerRef={refs.point({ key, label, measure })}` on each drawn `Circle`.
-The [renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.0/examples/renderer-bridge/README.md)
+The [renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.1/examples/renderer-bridge/README.md)
 (source checkout only, `examples/renderer-bridge/`) runs the same two
 bar charts through all three renderers and tests line and scatter points
 in both external renderers in Chromium.
@@ -256,7 +256,7 @@ The host must independently validate browser inputs before trusting them.
 
 For descriptions first and values only on demand, use the synchronous
 `assistant.prepare(completeHistoryRetained)`. It exposes the same tools.
-All new turns retire old mark IDs. The [host example](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.0/skills/vizfootprint/examples/chat.mjs)
+All new turns retire old mark IDs. The [host example](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.1/skills/vizfootprint/examples/chat.mjs)
 demonstrates both paths.
 
 The optional investigation (`compare`, `trend` or `distribution`) changes

@@ -4,6 +4,9 @@ Open **Orders**, select East, then open **Returns** and select West.
 Switch back or choose **Split view**. Each chart keeps its own selection,
 even though both use the same chart ID.
 
+[Pin two charts](evidence/README.md#pin-a-comparison) with `PinnedComparison`
+to show just the relevant evidence side by side and save it to a Story.
+
 ## Load on first use
 
 This React example uses local counts and handles single-bar picks. The

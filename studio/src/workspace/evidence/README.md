@@ -100,3 +100,47 @@ The returned array, entries and citations are frozen copies. Persist
 that array in reading order alongside the archived evidence. The host
 authorizes both on read. A missing figure hides the combined sentence.
 Use the same array with `WorkspaceStory` to present one slide at a time.
+
+## Pin a comparison
+
+A person or an assistant can propose two chart addresses. Resolve each
+address through the viewer's authorized sheet registry before showing it.
+Keep the primary sheet active. The companion is a detached chart with no
+assistant action target. Pin both rows in the view revision when the
+chosen rows change. Use one citation per chart, even if the chart IDs
+coincide on two sheets.
+
+```tsx
+import {
+  PinnedComparison, appendFinding, type ComparisonPins,
+  type ResolveFigure, type WorkspaceSlide,
+} from 'vizfootprint-studio/workspace';
+
+export function Compare({ pins, resolve, story, save }: {
+  pins: ComparisonPins;
+  resolve: ResolveFigure;
+  story: readonly WorkspaceSlide[];
+  save: (draft: readonly WorkspaceSlide[]) => void;
+}) {
+  return <PinnedComparison citations={pins} resolve={resolve}
+    relation="Both charts cover the East region in May."
+    onSave={citations => save(appendFinding(story, {
+      id: crypto.randomUUID(), citations,
+      text: 'East orders and East returns cover the same month.',
+    }))} />;
+}
+```
+
+Supply a relation only when the host has checked the shared key and
+scope. Hover, tap or focus a caption phrase to emphasize both cited marks.
+Without a relation each caption targets only its own chart. Use Escape
+to dismiss. The two panels stack at narrow widths. Show the separate
+measures, units and periods even when the labels agree.
+
+Omit `onSave` for read-only access. Set `saving` during a pending write.
+The button rechecks both citations and values before handing the frozen
+pair to the host. Recheck ownership, access, row membership, source versions
+and the relation at the write boundary, then persist both snapshots with
+the single finding in one transaction. Invalidate old signals on revocation.
+Key the component by viewer and grant epoch. An assistant may suggest a
+pair through a current lease. Only a viewer can request the write.
