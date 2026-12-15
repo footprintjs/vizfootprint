@@ -13,3 +13,8 @@ Its packaged guide is `vizfootprint-studio/src/workspace/README.md`.
   and chart. Recheck access at read time. Leave gaps for unavailable figures.
   Keep measures, time periods and units visible. Never compare incompatible
   numbers or move the live dashboard to show a saved slide.
+- For a continuous article, call `appendFinding` with the confirmed text
+  and only its cited charts. Keep the returned draft with the host's
+  frozen evidence. Render `WorkspaceArticle` with the authorized resolver.
+  A unique phrase in the paragraph highlights its chart on hover or focus.
+  A repeated phrase keeps its control in the caption.

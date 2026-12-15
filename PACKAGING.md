@@ -358,7 +358,7 @@ carries `"vizfootprint": "file:.."` (`file:../..` for the bridge) in
 `devDependencies`, which is what makes `node_modules/vizfootprint` a symlink to
 the checkout root. Both also declare it as a `peerDependency`, at `^<version>` of
 the release they ship in (the four packages share one version; see
-[the release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/scripts/release/README.md)): the ui package's
+[the release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.0/scripts/release/README.md)): the ui package's
 ESM bundles externalize the library, so the APP resolves it, once — never a copy
 inside `ui/dist`.
 

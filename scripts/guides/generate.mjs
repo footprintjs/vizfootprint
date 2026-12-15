@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
-import { checkedFile, document, read, snippet } from './document.mjs';
+import { checkedFile, document, read, releaseLinks, snippet } from './document.mjs';
 import { foundationSummary } from './foundations.mjs';
 import { libraryIndex, releaseTag, sourceGuides } from './library.mjs';
 
@@ -25,10 +25,7 @@ const guides = ['PACKAGING.md', ...['', ...workspaces].flatMap(dir => {
 for (const file of guides) {
   const original = read(file);
   const text = file === 'README.md' ? foundationSummary(original) : original;
-  const tagged = text.replace(
-    /(https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/blob|raw\.githubusercontent\.com\/footprintjs\/vizfootprint)\/v)[\d.]+(?=\/)/g,
-    (_, prefix) => prefix + version,
-  );
+  const tagged = releaseLinks(text, version);
   if (tagged !== original) checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
