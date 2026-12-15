@@ -1,5 +1,9 @@
 # Changelog
 
+## 9.5.0-beta.1 — 2026-12-15
+
+- Preview two authorized charts together with `PinnedComparison` from `vizfootprint-studio/workspace`. A verified relation can highlight both cited marks. Save the ordered pair as one finding without changing either sheet. The host authorizes and stores both snapshots.
+
 ## 9.5.0-beta.0 — 2026-12-15
 
 - Save findings across dashboard sheets with `appendFinding` and read them in one `WorkspaceArticle` from `vizfootprint-studio/workspace`. Hover or focus a linked phrase to emphasize its saved chart without moving the live dashboard. The host still owns snapshots, access and persistence.

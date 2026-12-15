@@ -1,9 +1,10 @@
 import { phraseRanges } from './phrases.js';
-import { type ReactNode, lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { useEmphasis } from '../../report/emphasis.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';
 import { comparison } from './compare.js';
-import { verifyFigure, type ResolveFigure, type WorkspaceSlide } from './citation.js';
+import { useFigures } from './useFigures.js';
+import type { ResolveFigure, WorkspaceSlide } from './citation.js';
 
 export interface WorkspaceStoryProps {
   readonly slides: readonly WorkspaceSlide[];
@@ -25,23 +26,9 @@ export function WorkspaceStory({ slides, index, onIndexChange, resolve }: Worksp
   );
 }
 
-function useFigures(slide: WorkspaceSlide, resolve: ResolveFigure) {
-  const held = slide.citations.map(pin => verifyFigure(pin, resolve));
-  // An earlier figure can retire during a later lookup or before subscription.
-  const grants = new Set(held.map(figure => figure?.signal));
-  // Include refused slots too. Once a signal has aborted, a fresh lookup may
-  // omit it entirely. In both cases that position must stay unavailable.
-  const snapshot = () => held.map(figure => figure && !figure.signal?.aborted ? '1' : '0').join('');
-  const visible = useSyncExternalStore(notify => {
-    for (const signal of grants) signal?.addEventListener('abort', notify);
-    return () => { for (const signal of grants) signal?.removeEventListener('abort', notify); };
-  }, snapshot, snapshot);
-  return held.map((figure, i) => visible[i] === '1' ? figure : undefined);
-}
-
 export function Finding({ slide, resolve, inline = false }: { slide: WorkspaceSlide; resolve: ResolveFigure; inline?: boolean }) {
   // Read again on each emphasis change, even if the host has not rerendered.
-  const figures = useFigures(slide, resolve);
+  const figures = useFigures(slide.citations, resolve);
   const emphasis = useEmphasis();
   const { active: target, dismiss } = emphasis;
   // Never inherit a position from an earlier order or an older set of grants.

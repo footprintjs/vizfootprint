@@ -18,3 +18,8 @@ Its packaged guide is `vizfootprint-studio/src/workspace/README.md`.
   frozen evidence. Render `WorkspaceArticle` with the authorized resolver.
   A unique phrase in the paragraph highlights its chart on hover or focus.
   A repeated phrase keeps its control in the caption.
+- For a side-by-side preview, use `PinnedComparison` with two authorized
+  citations. Accept proposed chart IDs only from the current workspace
+  under a valid lease. The host supplies any verified relation. Show both
+  periods and keep the companion read-only. On a viewer's save request,
+  reauthorize the two snapshots together and append one finding.
