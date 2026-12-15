@@ -25,3 +25,18 @@ for (const name of ['Bar', 'Line', 'Map', 'Scatter', 'Table', 'Frame', 'Histogra
   assert.equal(typeof entry.default, 'function', name);
   assert.equal(entry.default, main['Viz' + name], name);
 }
+
+// Optional chart entries stay out of the main import and compose across package boundaries.
+const { VizCandlestick } = await import('vizfootprint-ui/candlestick');
+const { ReferenceLine } = await import('vizfootprint-ui/reference');
+assert.equal(main.VizCandlestick, undefined);
+assert.equal(main.ReferenceLine, undefined);
+const quotes = renderToStaticMarkup(createElement(VizCandlestick, {
+  viewId: 'prices', title: 'Prices', unit: 'USD', width: 480, height: 240,
+  data: [{ period: 'Wed', low: 91, high: 103, open: 95, close: 96 }],
+  guides: ({ width, height, y }) => createElement(ReferenceLine, {
+    viewId: 'target', label: 'Goal', axis: 'y', unit: 'USD', width, height, domain: y, value: 100,
+  }),
+}));
+assert.match(quotes, /data-period="Wed"/);
+assert.match(quotes, /data-vzf-reference="target"/);

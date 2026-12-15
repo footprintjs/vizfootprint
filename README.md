@@ -685,7 +685,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 45 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 45 released · 2 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -735,6 +735,8 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+**Candlesticks and reference lines (F36–F37, unreleased)** · [Try five days of prices](https://footprintjs.github.io/vizfootprint-demos/recipes/prices/). Change Friday’s close and compare the mean and median. Point to a single opening price or to a guide. The [candlestick](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/candlestick) and [reference](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/reference) entries load separately.
+
 **Try the nine examples (F27–F35).** In the [demo package](https://github.com/footprintjs/vizfootprint-demos), open **Map examples** from the gallery. Choose Ohio, zoom to it, then apply **Filter to view**. Replay to see which step changed the comparison. Try a different period, then preview a group of records without saving a new filter. The **Data size** example lets you compare routing decisions for different sizes without running a remote query.
 
 After the demo package’s sibling and SDK setup, run these commands in that package. Both checks use Playwright Chromium.
@@ -763,6 +765,8 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F33 | Released | Map navigation | 9.4.0. Pan, zoom, pinch, history and selection checks passed. An old pointer requires a new context. |
 | F34 | Released | Spatial filters | 9.4.0. Box, lasso, radius and viewport filters passed pointer and keyboard checks. Routes and lassos passed 12,960 comparisons. |
 | F35 | Released | Map execution adapters | 9.4.0. Memory, DuckDB-WASM and a SQLite host agreed on 1M records. Cancellation and incomplete replies covered. |
+| F36 | Merged | Candlesticks | Four measured prices, unchanged closes, gaps and selection tested. Awaiting release. |
+| F37 | Merged | Shared numeric references | Fixed, mean and median guides tested on chart and frame domains. Awaiting release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

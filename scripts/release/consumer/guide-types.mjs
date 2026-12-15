@@ -32,5 +32,14 @@ export function guideTypes({ scratch, write }) {
     write(file, [...host, 'declare const ' + input + ';', adapter, render].join('\n'));
     files.push(file);
   }
+  for (const guide of ['candlestick', 'reference']) {
+    const examples = blocks('vizfootprint-ui/src/' + guide + '/README.md');
+    assert(examples.length, guide + ' example missing');
+    examples.forEach((example, i) => {
+      const file = guide + i + '.tsx';
+      write(file, example);
+      files.push(file);
+    });
+  }
   return files;
 }

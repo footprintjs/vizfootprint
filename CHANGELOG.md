@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Inspect open, high, low and close separately with `VizCandlestick` from `vizfootprint-ui/candlestick`. Select a period or point to an individual price. Gaps keep their place on the axis.
+- Add a fixed, mean or median `ReferenceLine` on either numeric axis with `vizfootprint-ui/reference`. A guide has its own address and measurement, so a screen tool can point to it without changing the data selection.
+
 ## 9.4.0 — 2026-12-14
 
 - Navigate maps with the optional `vizfootprint-ui/geo` entry. Share a projection with overlays, replay camera changes and explicitly apply box, lasso, radius or viewport filters. Set independent geometry limits and provide a renderer for larger maps.

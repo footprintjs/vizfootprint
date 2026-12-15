@@ -27,6 +27,8 @@ const tasks = {
   'vizfootprint/source/file': ['Read a file in Node', 'fileSource'],
   'vizfootprint-ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
   'vizfootprint-ui/geo': ['Navigate and filter maps', 'GeoMap'],
+  'vizfootprint-ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
+  'vizfootprint-ui/reference': ['Point to a reference line', 'ReferenceLine'],
   'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
   'vizfootprint-ui/context': ['Read chart changes', 'createDashboardContext'],
   'vizfootprint-ui/facets': ['Mount a scatter grid', 'mountFacetGrid'],

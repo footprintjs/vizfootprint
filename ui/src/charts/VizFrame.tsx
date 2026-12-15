@@ -52,6 +52,7 @@
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
 import { useChartDescription } from '../chartContext/useChartDescription.js';
+import { referencePlot } from './frameReference.js';
 import type { ReactNode } from 'react';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
@@ -254,6 +255,8 @@ export interface VizFrameProps {
   readonly ariaLabel?: string;
   /** Where the frame's one warning collection is shown: `'list'` above the plot (the default) or a `'badge'` overlaid in its corner. */
   readonly warningPlacement?: WarningPlacement;
+  /** SVG guides in plot coordinates. Only shared spans are supplied. Use an independent screen address for each guide. */
+  readonly guides?: (plot: Pick<FrameLayerDraw, 'width' | 'height' | 'domain'>) => ReactNode;
   /** Drawn above every layer, over the plot box: the frame's notes. Absent = nothing above the layers, the markup a frame always had. */
   readonly overlay?: VizFrameOverlay;
 }
@@ -649,6 +652,12 @@ export function VizFrame(props: VizFrameProps): JSX.Element {
           </div>
         );
       })}</FrameYFormat.Provider>
+      {props.guides && (
+        <svg className="vzf-frame-references" width={plot.right - plot.left} height={plot.bottom - plot.top}
+          style={{ position: 'absolute', left: plot.left, top: plot.top, pointerEvents: 'none', overflow: 'visible' }}>
+          {props.guides(referencePlot(props, overlayDraw(props, layers, plot)))}
+        </svg>
+      )}
       {props.overlay === undefined ? null : (
         // Only data layers get vzf-frame-over, which makes their marks interactive.
         <div className="vzf-frame-layer vzf-frame-overlay" data-layer={props.overlay.layerId} style={{ position: 'absolute', left: plot.left, top: plot.top, width: plot.right - plot.left, height: plot.bottom - plot.top, pointerEvents: 'none' }}>
