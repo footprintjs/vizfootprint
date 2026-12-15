@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useEmphasis } from '../../report/emphasis.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';
 import { verifyFigure, type ResolveFigure, type WorkspaceCitation, type WorkspaceFigure } from './citation.js';
@@ -26,19 +26,31 @@ function identity(figure: WorkspaceFigure) {
 /** Read-only comparison of two detached charts. The host owns the underlying sessions. */
 export function PinnedComparison(props: PinnedComparisonProps): JSX.Element {
   const pair = useFigures(props.citations, props.resolve);
+  // Subscribe here, so pointer and keyboard changes also recheck both grants.
+  const emphasis = useEmphasis();
+  const key = JSON.stringify([pair.map(figure => figure && identity(figure)), props.relation]);
+  const [previous, remember] = useState(key);
+  const { dismiss } = emphasis;
+  useEffect(() => {
+    if (previous !== key) {
+      dismiss();
+      remember(key);
+    }
+  }, [previous, key, dismiss]);
   const [left, right] = pair;
   if (pair.length !== 2 || !left || !right || JSON.stringify(left.citation) === JSON.stringify(right.citation)) {
     return unavailable;
   }
-  const key = JSON.stringify([identity(left), identity(right), props.relation]);
-  return <Pair key={key} {...props} figures={[left, right]} />;
+  return <Pair key={key} {...props} figures={[left, right]}
+    emphasis={{ ...emphasis, active: previous === key ? emphasis.active : null }} />;
 }
 
-function Pair({ figures, resolve, relation, onSave, saving }: PinnedComparisonProps & {
+function Pair({ figures, resolve, relation, onSave, saving, emphasis }: PinnedComparisonProps & {
+  emphasis: ReturnType<typeof useEmphasis>;
   figures: readonly [WorkspaceFigure, WorkspaceFigure];
 }) {
   const [failed, fail] = useState(false);
-  const { active, activeButton, enter, leave, dismiss } = useEmphasis();
+  const { active, activeButton, enter, leave, dismiss } = emphasis;
   const pictures = figures.map((figure, i) => draw(figure, active === i || (!!relation && active !== null)));
   if (failed || !pictures[0] || !pictures[1]) return unavailable;
 

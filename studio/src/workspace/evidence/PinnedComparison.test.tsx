@@ -120,3 +120,17 @@ it('retires both pictures on synchronous or child failure', () => {
     expect(screen.queryByRole('figure')).toBeNull();
   } finally { errors.mockRestore(); }
 });
+
+it.each(['hover', 'focus'])('retires a lost source on %s even without an abort event or a host render', method => {
+  let allowed = true;
+  const read: ResolveFigure = c => allowed || c.sheetId==='Orders' ? resolve(c) : undefined;
+  render(<PinnedComparison citations={pins} resolve={read} relation="private pair" onSave={vi.fn()}/>);
+  expect(screen.getAllByRole('figure')).toHaveLength(2);
+  allowed = false;
+  if (method==='hover') fireEvent.pointerEnter(phrase());
+  else act(()=>phrase().focus());
+  expect(screen.queryByRole('figure')).toBeNull();
+  expect(screen.queryByText('private pair')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('status')).toBeTruthy();
+});
