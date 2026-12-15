@@ -1,6 +1,6 @@
 # Count distinct records by region
 
-Pass one source version, a host-issued selection reference, and the fields that identify a record and its region. Choose the data source before reading any records. The [interactive map](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.1/ui/src/geo/README.md) accepts the returned `data` directly.
+Pass one source version, a host-issued selection reference, and the fields that identify a record and its region. Choose the data source before reading any records. The [interactive map](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.2/ui/src/geo/README.md) accepts the returned `data` directly.
 
 ```ts
 import { countRegions, memoryRegionAdapter } from 'vizfootprint/data';
@@ -33,6 +33,6 @@ IDs and region names are nonblank text. Null means no location. Repeated IDs cou
 | wasm | For example, `sqlRegionAdapter(connection, query, 'visible_sites')` over DuckDB-WASM. |
 | server | A `RegionAdapter` returning the authorized count reply, or the same SQL adapter on a host with a supported connection. |
 
-The default memory cutoff uses row count. Both byte thresholds and the WASM row ceiling default to infinity. Set all four thresholds for your workload to bound browser memory. With no usable estimate, automatic routing requires a server. An explicit `engine` pins a single adapter. See the [benchmark](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.1/bench/geo/README.md) for reproducible measurements.
+The default memory cutoff uses row count. Both byte thresholds and the WASM row ceiling default to infinity. Set all four thresholds for your workload to bound browser memory. With no usable estimate, automatic routing requires a server. An explicit `engine` pins a single adapter. See the [benchmark](https://github.com/footprintjs/vizfootprint/blob/v9.5.0-beta.2/bench/geo/README.md) for reproducible measurements.
 
 The app binds each adapter to a permitted source, version and subset. A selection reference is a lookup key, never permission. Bind SQL to a host-chosen relation with binary text equality. Do not pass a table name from a model. Use a fresh signal for each request and abort when access or the selection changes. Adapters own their underlying I/O and must enforce permissions when returning the result. The library opens no network connections on its own.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 9.5.0-beta.2 — 2026-12-15
+
+- Keep a chart's original rendering and cited mark in articles and slides with `captureChart` and `restoreChart` from `vizfootprint-studio/workspace`. The host supplies a versioned renderer and authorized snapshot. A missing renderer or unresolved mark leaves a gap.
+
 ## 9.5.0-beta.1 — 2026-12-15
 
 - Preview two authorized charts together with `PinnedComparison` from `vizfootprint-studio/workspace`. A verified relation can highlight both cited marks. Save the ordered pair as one finding without changing either sheet. The host authorizes and stores both snapshots.

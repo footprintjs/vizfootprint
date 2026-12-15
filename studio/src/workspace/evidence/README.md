@@ -144,3 +144,43 @@ and the relation at the write boundary, then persist both snapshots with
 the single finding in one transaction. Invalidate old signals on revocation.
 Key the component by viewer and grant epoch. An assistant may suggest a
 pair through a current lease. Only a viewer can request the write.
+
+## Keep the original chart in an article or slide
+
+Use a versioned key for a local renderer. Capture the data needed to draw the
+same view, including its scale, gaps and units. Use a stable key for the mark.
+Store the result alongside the finding. The caller owns storage, size limits,
+authorization and integrity checks on both the snapshot and its citation.
+
+```tsx
+import { captureChart, restoreChart, type ChartRenderer } from 'vizfootprint-studio/workspace';
+
+const saved = captureChart({
+  citation, renderer: 'rain-dots@1', mark: 'May',
+  data: { May: 0, June: 13 },
+});
+const rain: ChartRenderer = (data, mark) => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+  const rows = Object.entries(data);
+  const value = rows.find(([name]) => name === mark)?.[1];
+  if (value === undefined || rows.some(([, n]) => !Number.isFinite(n) || n < 0 || n > 20)) return;
+  return {
+    label: 'Monthly rain', phrase: mark, value, measure: 'Rain', unit: 'mm',
+    period: 'Spring', filters: 'North',
+    draw: active => <svg viewBox="0 0 100 32" aria-label="Rain by month">
+      {rows.map(([name, n], i) =>
+        <circle key={name} cx={25 + 50 * i} cy={26 - n} r={name === active ? 5 : 2} />)}
+    </svg>,
+  };
+};
+const registry = new Map([['rain-dots@1', rain]]);
+const figure = restoreChart(saved, registry, accessSignal);
+```
+
+Use the figure in your authorized resolver for both `WorkspaceArticle` and
+`WorkspaceStory`. The adapter must validate its own data and return
+`undefined` if the mark is missing or ambiguous. Its draw function receives
+the mark only during emphasis. It should never change a live selection.
+The snapshot is plain JSON data. Exclude executable code, private fields and
+live handles. Register only local code and never load code from a saved key.
+A new source revision needs a new citation. Use the old data or leave a gap.

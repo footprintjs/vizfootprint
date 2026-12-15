@@ -23,3 +23,4 @@ Its packaged guide is `vizfootprint-studio/src/workspace/README.md`.
   under a valid lease. The host supplies any verified relation. Show both
   periods and keep the companion read-only. On a viewer's save request,
   reauthorize the two snapshots together and append one finding.
+- To keep a chart's original form, use `captureChart` with a versioned renderer key, stable mark and the authorized JSON data for the view. Save scales, filters and gaps. After checking access, use `restoreChart` with your local renderer map. Use the resulting figure for both readers. Keep old renderers available for their saved versions.
