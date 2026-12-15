@@ -3496,3 +3496,13 @@
   :where(.vzf) .vzf-selection-strip .vzf-control { padding-inline: 6px; font-size: 12px; }
   :where(.vzf) .vzf-strip-toggle .vzf-strip-label { display: none; }
 }
+
+/* Observation time belongs to the data, independently of the history rail. */
+:where(.vzf) .vzf-data-time { min-width: 0; overflow-wrap: anywhere; }
+:where(.vzf) .vzf-data-time input[type=range] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  min-height: 36px;
+}
+:where(.vzf) .vzf-data-time small { color: var(--vzf-ink-soft); }

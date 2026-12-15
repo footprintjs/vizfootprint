@@ -31,7 +31,49 @@ could be highlighted. It supplies neither measurement authority nor proof
 that a target is visible. Use the [screen tools](../../pointer/README.md)
 for verification. Only the normal select callback advances history.
 
-Call `links.clear()` when ending a guide cue. Detaching a participating
-mark, scrolling or resizing clears the cue too. Call `links.dispose()`
-when withdrawing the scope. A retired link set cannot attach a new mark.
-The UAE explorer and session replay test in the repository exercise both paths.
+Call `links.endPoint()` when a guide finishes. A viewer's current pointer
+or keyboard focus can then reappear. Call `links.clear()` to dismiss all
+cues. Detaching a participating mark, scrolling or resizing also clears
+the active cue. Dispose the link set with `links.dispose()` when the
+viewer, data revision or authorization changes. Retired link sets refuse
+future bindings.
+
+## Preview the records in a histogram bin
+
+Use the [prepared bin](../../contract/marks/README.md) as the source of
+both the count and its members. Bind the destination once per row. Here
+each detail bar represents one order.
+
+```tsx
+import type { BarDatum, HistogramBinDatum } from 'vizfootprint-ui';
+import { createRecordLinks } from 'vizfootprint-ui/compose';
+
+const links = createRecordLinks();
+const binRef = (bin: HistogramBinDatum) => links.bindGroup('sizes', bin.x0, {
+  target: 'orders', members: bin.rowIds, count: bin.count,
+});
+const orderRef = (row: BarDatum) =>
+  links.bind('orders', row.rowIds?.length === 1 ? row.rowIds[0] : undefined);
+```
+
+Pass `binRef` as `recordRef` to `VizHistogram` or `histogramRenderer`
+and `orderRef` to `VizBar` or `barRenderer`. Hovering or focusing the
+bin outlines all its orders. After verifying a pointer landing,
+`links.point('sizes', bin.x0)` uses that same group. A press still
+emits one interval through the normal selection port. Use
+`useViewInteractions(view, 'sizes', { hover })` from `vizfootprint-ui`
+to get the histogram's `onEmit`, `selection` and `hover` props.
+The detail chart can apply its own `useViewInteractions` result's
+`keep` predicate to follow the filter and replay.
+
+Only visible, nonempty, ungrouped bins offer a binding. The destination
+must have exactly one mounted mark for every counted row. Missing,
+duplicate or nested members disable the whole preview. Changing the
+membership retires the old outline even if the count stays the same.
+
+Across tables, supply keys resolved by a relation the host has approved.
+Preserve missing entries so partial groups fail closed. Keep the two
+tables separate when no mapping is authorized. For table-qualified
+hover, partial counts or saved phrases, use the existing
+[dashboard hover](../../linkedPhrases/README.md). These outlines add no
+row IDs to chart text and do not change that hover store.

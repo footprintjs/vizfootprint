@@ -617,6 +617,13 @@ deliberately leaves out, and the rule for when it becomes its own package.
 
 An act on one of four planes is declared as data on the def, judged by one validator behind three doors (build throws, dispatch refuses with a sentence, lint lists), and landed as a commit with a cause. The four planes share that shape: the **data** plane (`src/links`: what one view's selection does to another, and one chart following another's bindings), the **encoding** plane (`src/encoding`: which column may sit on which channel), the **prose** plane (`src/prose`: a view's words with an author, a level of claim and a basis), and the arrangement plane (the layout acts). Each folder has a small README with an example.
 
+A map, a histogram and a year slider can share [one set of interaction rules](skills/vizfootprint/references/actions.md).
+Hover or focus a bin to preview its records. Select it once to filter a table, highlight a second chart and leave a trend untouched.
+Replay restores the confirmed selection.
+
+In React, bind each view with `useViewInteractions` from `vizfootprint-ui`.
+The [installed example](examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
+
 ## Named paths over your analysis history
 
 Every recorded act lands as a commit in an append-only log, so your analysis
@@ -675,7 +682,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 36 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 36 released · 3 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -735,6 +742,9 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| F27 | Testing | Geographic replay | Verified locally. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
+| F28 | Testing | Shared data time | Verified locally. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
+| F29 | Testing | Group previews | Verified locally. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |
 | F22 | Released | Semantic marks | 9.3.0. Each observation has one target. Keyboard, zero, missing, clipping and duplicate cases passed. Narrow charts keep the category and series visible on separate lines. |
 | F23 | Released | Coverage of declared layers | 9.3.0. 60 checks per Node 22 and 24. Declared missing or conflicting charts retire the prior turn. Declare required views above loading boundaries. |
 | F24 | Released | Authorized context changes | 9.3.0. Rebuilt 4 → 6 for one and four marks. Old targets expired. Withdrawal and history loss passed. An empty layer kept its sibling readable in Chromium. |

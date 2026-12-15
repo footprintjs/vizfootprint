@@ -17,6 +17,27 @@ past this folder, to the doors the library owes it.
 
 ---
 
+## Connect a view to the session
+
+Call `useViewInteractions(view, address, { hover })` from `vizfootprint-ui` in
+each React chart or control. Pass the same session view and, optionally,
+the same dashboard hover owner. Use the dashboard's declared links to
+assign a response to each receiving view.
+
+- Pass `selection`, `onEmit` and `hover` to a chart that supports them.
+  For a custom control, call `select(field, value)` or `clear()` and check
+  the returned outcome. On refusal, display its `sentence`.
+- Use `keep` for filtered rows, `bright` for highlights and `domain` for a
+  linked range. A mirrored clause in `selection` lets a chart outline the
+  choice without reducing its rows. The optional `resolve` setting combines
+  multiple clauses with `intersect` (default) or `union`.
+- `own` is the current clause for this view. It may be absent after a clear.
+  [DataTime](../compose/period/README.md) reads this value on each render.
+  The [map replay](../compose/geography/README.md) shows how a seek restores it.
+- Share temporary previews within a known table. Use
+  [record links](../compose/links/README.md) for an approved mapping across
+  tables. Neither preview advances the session cursor.
+
 ## Law 1 — PROJECT what the library serves; never RE-DERIVE it from the log
 
 Every field of `SessionViewState` is one of exactly two things:

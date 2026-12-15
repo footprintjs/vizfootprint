@@ -1,5 +1,7 @@
 # Compose measured marks
 
+For coordinated views, start with [the shared period control](period/README.md), [record and group previews](links/README.md) or [reopening a geographic finding](geography/README.md).
+
 Import this entry when a dashboard needs a custom quantitative chart. It draws
 one horizontal scale and a separate band per visible observation in each
 layer. For overlaid series, shared axes and independent y scales, use the

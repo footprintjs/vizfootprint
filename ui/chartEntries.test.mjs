@@ -30,6 +30,8 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
   const compose = closure(outputs, 'compose');
   expect(compose).toContain('src/compose/Plot.tsx');
+  expect(compose).toContain('src/compose/period/DataTime.tsx');
+  expect(compose).toContain('src/compose/links/members.ts');
   expect(compose.filter(f => component.test(f) || /^src\/(pointer|editor|story|scheduler)\//.test(f))).toEqual([]);
   for (const name of ['vizfootprint-ui', 'context', 'bar']) {
     expect(closure(outputs, name).filter(f => f.startsWith('src/compose/'))).toEqual([]);

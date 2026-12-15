@@ -1,5 +1,32 @@
 # Show the action
 
+## One selection, several responses
+
+Bind each view with `useViewInteractions(view, address, { hover })` from
+`vizfootprint-ui`. Share one `createDashboardHover()` per authorized dashboard.
+Only views on the matching table receive the row preview. For a relation
+across tables the host must supply approved record keys.
+
+| Gesture | What changes | New history steps |
+| --- | --- | --- |
+| Hover, focus or point | Temporary emphasis | 0 |
+| Drag the `DataTime` control or use its arrows | Draft period | 0 |
+| Release the slider or press Enter on a new period | Send `period.select('year', next)` | 1 when accepted |
+| Select a mark or brush an interval | Send the chart emission through `onEmit` | 1 when accepted |
+| Seek to a recorded step | Rebuild linked views at the cursor | 0 |
+
+Declare each link once on the dashboard. Use `keep` to filter rows, `bright`
+to emphasize matches, `domain` to follow a range and `selection` to draw
+a mirrored choice. With `linkDefault: 'none'`, an unlinked trend keeps all
+years. Call `clear()` on the source and let each link apply its clear rule.
+
+Use `createDashboardContext({ includeHover: false })` for a committed-only
+chart description. After a change, wait for the accepted render and read
+fresh evidence before pointing again. A preview grants no permission to
+read or change records.
+
+## Agent actions
+
 | Request | Use | Check |
 | --- | --- | --- |
 | Show this bar | `chart_context`, then `point_at_mark` | Current snapshot and mark from the same read. Require `ok` and `display === 'shown'`. |

@@ -23,7 +23,7 @@ export function linkLocations(rows, hint) {
       const matches = rows.filter(row => row.category === label);
       if (matches.length !== 1 || (region !== undefined && region !== matches[0].region)) return;
       const source = region === undefined ? 'comparison' : 'emirate-map';
-      if (links.point(source, matches[0].region)) timer = setTimeout(links.clear, LINGER_MS);
+      if (links.point(source, matches[0].region)) timer = setTimeout(links.endPoint, LINGER_MS);
     },
   };
 }

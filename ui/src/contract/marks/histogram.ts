@@ -5,10 +5,8 @@
  * WHICH BIN A ROW IS COUNTED IN is the record library's (`vizfootprint/data` ·
  * `binLocator`): d3-array's `bin` rule, `[x0, x1)` and the last bin
  * `[x0, x1]`. The same owner counts `equalWidthBins` and `recountBins`, so a
- * bin's listed rows equal its count. What a PRESSED bin selects is not that
- * rule yet: the chart lands `[x0, x1]` and the session keeps both ends, so a
- * row on the bin's upper inside edge is selected though the next bin counts it
- * (the known limit, `../../../../src/data/bins.ts`).
+ * bin's listed rows equal its count. A press uses the same range via
+ * `pressedRange` and `binRange`, leaving out each interior upper edge.
  *
  * THE BINNING IS THE RECORD LIBRARY'S, every step (`vizfootprint/data` ·
  * `binCells`): the domain the cells decide, where a cell stands on it, the

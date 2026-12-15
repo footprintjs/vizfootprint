@@ -14,6 +14,8 @@ const charts = (prop: string): string[] => ['VizBar', 'VizBoxPlot', 'VizHeatmap'
 /** Row id → the registry members that row measures. */
 export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'select': [
+    // The year control commits a normal point through useViewInteractions.select.
+    'prop.DataTimeProps.onCommit',
     'store.emit', 'callback.emit', 'emission.point', 'act.select', 'viz.dispatch.verb.select', 'viz.dispatch.kind.point', 'session.dispatch', 'tool.viz.dispatch',
     ...charts('onEmit'), 'prop.VizMapProps.onEmit', 'prop.VizTableProps.onEmit', 'prop.ColumnFilterProps.onEmit', 'prop.SheetProps.onSelect', 'prop.SheetRowProps.onPick', 'prop.HorizontalBrushOptions.onTap', 'prop.HorizontalBrushOptions.onMarkTap',
     // a bar's press (plain or grouped, `ui/src/charts/barMarks.tsx`) and an overlaid histogram column's key press
@@ -106,6 +108,10 @@ export interface Aside {
 
 /** Members that are not a gesture and not an act, each group with its reason. */
 export const NOT_ACTS: readonly Aside[] = [
+  {
+    why: 'the slider reports a temporary period as the thumb moves, with no change to the session until confirmation',
+    members: ['prop.DataTimeProps.onPreview'],
+  },
   {
     why: 'a read: it answers and changes nothing',
     members: [
