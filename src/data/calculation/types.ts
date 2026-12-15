@@ -1,4 +1,4 @@
-import type { DatasetStats, EngineThresholds } from '../chooseEngine.js';
+import type { ExecutionOptions } from '../executeBySize.js';
 import type { ProfileSourceRef } from '../profile/types.js';
 import type { ResolvedEngine } from '../types.js';
 
@@ -32,10 +32,4 @@ export interface MeasureAdapter {
   calculate(query: MeasureQuery, signal?: AbortSignal): MeasureReading | Promise<MeasureReading>;
 }
 
-export interface MeasureOptions {
-  readonly adapters: Partial<Readonly<Record<ResolvedEngine, MeasureAdapter>>>;
-  readonly engine?: 'auto' | ResolvedEngine;
-  readonly stats?: DatasetStats;
-  readonly thresholds?: EngineThresholds;
-  readonly signal?: AbortSignal;
-}
+export interface MeasureOptions extends ExecutionOptions<MeasureAdapter> {}

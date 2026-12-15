@@ -682,7 +682,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 36 released · 3 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 36 released · 9 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -732,6 +732,8 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+[Interactive maps](ui/src/geo/README.md) · [Choose the execution engine](src/data/regions/README.md) · [Reproduce the map benchmark](bench/geo/README.md)
+
 [Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/ui/src/compose/README.md) · [Link records across charts](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/ui/src/compose/links/README.md) · [Try the example](https://github.com/footprintjs/vizfootprint/blob/v9.3.0/examples/composition/README.md)
 
 [Studio workspace guide](skills/vizfootprint/references/workspace.md) · Load `vizfootprint-studio/workspace` on demand for separate dashboards, a resizable split, linked evidence slides and assistant actions on the active sheet. Available in 9.0.0.
@@ -742,6 +744,12 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 
 | ID | Status | Finding | Evidence or next check |
 | --- | --- | --- | --- |
+| F30 | Testing | Region counts | Verified locally. Region joins now omit unmatched keys from the automatic colour scale and withhold duplicate measurements. Count and metric zero have separate labels. |
+| F31 | Testing | Multiple map picks | Verified locally. Sharjah and Dubai remain selected after reopening. Node 22 and 24 passed 48 UAE client and 43 host cases each. |
+| F32 | Testing | Shared map frame | Verified locally. CDC Albers fit matched 51 paths and every pixel. The viewport updated only the map in context. |
+| F33 | Testing | Map navigation | Verified locally. Pan, zoom, pinch, history and selection checks passed. An old pointer requires a new context. |
+| F34 | Testing | Spatial filters | Verified locally. Box, lasso, radius and viewport filters passed pointer and keyboard checks. Routes and lassos passed 12,960 comparisons. |
+| F35 | Testing | Map execution adapters | Verified locally. Memory, DuckDB-WASM and a SQLite host agreed on 1M records. Cancellation and incomplete replies covered. |
 | F27 | Testing | Geographic replay | Verified locally. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Testing | Shared data time | Verified locally. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Testing | Group previews | Verified locally. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

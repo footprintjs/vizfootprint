@@ -1,14 +1,20 @@
+export function selectionLabels(selection) {
+  if (selection == null) return [];
+  return Array.isArray(selection) ? selection : [selection];
+}
+
 // Do not give the model an unsigned percentage detached from its denominator.
 const percent = value => (Math.round(value * 100) / 100).toFixed(2);
 const requested = q => /%|percent|proportion|share|rate|relative|نسب|٪/iu.test(q);
 export function comparisons(context, question) {
   const differences = [], rates = [];
   const { bars, total, selection } = context;
+  const focus = new Set(selectionLabels(selection));
   const unit = context.unit.toLowerCase();
   for (const [i, a] of bars.entries()) {
     if (total) rates.push(a.bar + ' accounts for ' + percent(100 * a.count / total) + '% of all ' + total + ' ' + unit + '.');
     for (const b of bars.slice(i + 1)) {
-      if (context.mapped && ![a.bar,b.bar].includes(selection) && i !== 0 &&
+      if (context.mapped && !focus.has(a.bar) && !focus.has(b.bar) && i !== 0 &&
         ![a.bar,b.bar].some(name => question.toLowerCase().includes(name.toLowerCase()))) continue;
       const diff = b.count - a.count;
       const [high, low] = diff > 0 ? [b, a] : [a, b];

@@ -15,12 +15,13 @@ export function verify({ state, bars }) {
       !(field === 'all' || (tab === 'graduates' && fields.some(f => f.id === field))) ||
       !(tab === 'map' ? metric === 'institutions' : Object.hasOwn(categories[tab], metric))) invalid();
   const data = picture({ tab, field, metric, selected });
-  const focus = data.map && selected ? barLabel(selected) : selected;
-  if (focus !== null && !data.rows.some(row => row.category === focus)) invalid();
+  const labels = data.map ? data.names.map(barLabel) : selected === null ? [] : [selected];
+  if (labels.some(label => !data.rows.some(row => row.category === label))) invalid();
+  const focus = labels.length > 1 ? labels : labels[0] ?? null;
   if (!Array.isArray(bars) || data.rows.length !== bars.length) invalid();
   const rows = data.rows.map(({ category, count }, i) => {
     const item = bars[i];
-    if (item?.label !== category || item.measure !== count || item.selected !== (focus === category)) invalid();
+    if (item?.label !== category || item.measure !== count || item.selected !== labels.includes(category)) invalid();
     return { bar: category, count, ...(data.map ? { area: location(category) } : {}) };
   });
   const title = data.title + ' · ' + data.subject;
@@ -32,7 +33,8 @@ export function verify({ state, bars }) {
     else {
       context.mapped = data.values.located;
       context.unspecified = data.values.unknown;
-      context.selectedInstitutions = selected ? institutions[selected] : undefined;
+      if (labels.length > 1) context.selectedCount = data.count;
+      context.selectedInstitutions = selected ? data.names.flatMap(name => institutions[name]) : undefined;
     }
   } else {
     context.breakdownYear = data.year;

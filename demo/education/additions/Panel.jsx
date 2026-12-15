@@ -1,3 +1,4 @@
+import { barControls } from '../geo/outline.mjs';
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { VizBar } from 'vizfootprint-ui';
 import { extraChartPort } from './catalog.mjs';
@@ -34,7 +35,7 @@ export function comparisonEvidence(state) {
   return { data, items, rows, columns, describe, format };
 }
 
-export function Comparison({ state, selected, select, active, children, evidence = comparisonEvidence(state) }) {
+export function Comparison({ state, select, active, children, evidence = comparisonEvidence(state) }) {
   if (!evidence) return <p>Comparison unavailable for this view.</p>;
   const { data, items, rows, columns, format } = evidence;
   const { category, group, measure, title } = data;
@@ -45,8 +46,8 @@ export function Comparison({ state, selected, select, active, children, evidence
     {/* A saved plot has no actions. Keep its complete table available to readers. */}
     <div className="vzf" data-theme="light" inert={select ? undefined : ''}>
       <VizBar viewId="extra" data={items} ariaLabel={title} field={category.field} groupField={group?.field}
-        width={group ? 540 : 560} height={group ? 276 : 231} selected={selected} hover={hover}
-        onEmit={select && (event => select(state.tab === 'map' ? location(event.rawValue) ?? null : event.rawValue ?? null))}/>
+        width={group ? 540 : 560} height={group ? 276 : 231} hover={hover}
+        {...barControls('extra', category.field, state, select)}/>
     </div>
     {children}
     <table aria-label={title}>
@@ -68,7 +69,7 @@ function observe(refresh) {
   return () => wide?.removeEventListener('change', refresh);
 }
 
-export function AddedPanel({ state, select, selected, active, remove, children, onLayout }) {
+export function AddedPanel({ state, select, active, remove, children, onLayout }) {
   const [expanded, setExpanded] = useState(false);
   const desktop = useSyncExternalStore(observe, () => wide?.matches ?? false, () => false);
   const [original, toggle] = useState(false);
@@ -80,7 +81,7 @@ export function AddedPanel({ state, select, selected, active, remove, children, 
   useLayoutEffect(() => {
     onLayout?.(desktop ? (original ? 'original' : 'extra') : 'compact');
   }, [desktop, original, onLayout]);
-  const plot = <Comparison state={state} selected={selected} select={select} active={active}/>;
+  const plot = <Comparison state={state} select={select} active={active}/>;
   const tools = <div className="heading"><strong>Added chart</strong>
     <button className="link" onClick={() => toggle(!original)}>{original ? 'Comparison' : 'Original view'}</button>
     <button className="link" onClick={remove}>Remove</button></div>;

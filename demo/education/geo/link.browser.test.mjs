@@ -1,3 +1,4 @@
+import { inside } from './inside.browser.mjs';
 import { chromium } from 'playwright-core';
 import { expect, it } from 'vitest';
 import { educationPage } from '../build.mjs';
@@ -73,15 +74,7 @@ it('links map and bar cues without moving the selection or reviving a stale answ
     await linked('Dubai');
     await page.mouse.move(1, 1);
     await retired();
-    // A multipart region's bounding-box centre can be outside its polygons.
-    const hit = await region('Dubai').evaluate(shape => {
-      const bounds = shape.getBoundingClientRect();
-      for (let y = Math.ceil(bounds.top); y < bounds.bottom; y += 2) {
-        for (let x = Math.ceil(bounds.left); x < bounds.right; x += 2) {
-          if (document.elementFromPoint(x, y) === shape) return { x, y };
-        }
-      }
-    });
+    const hit = await inside(region('Dubai'));
     await page.mouse.move(hit.x, hit.y);
     await linked('Dubai');
     await page.mouse.move(1, 1);

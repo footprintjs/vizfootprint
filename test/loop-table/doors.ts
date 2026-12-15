@@ -109,6 +109,10 @@ export interface Aside {
 /** Members that are not a gesture and not an act, each group with its reason. */
 export const NOT_ACTS: readonly Aside[] = [
   {
+    why: 'moving the map sketch updates a draft. The selection stays unchanged until the person chooses Apply filter and the host accepts the request',
+    members: ['prop.SketchProps.onChange'],
+  },
+  {
     why: 'the slider reports a temporary period as the thumb moves, with no change to the session until confirmation',
     members: ['prop.DataTimeProps.onPreview'],
   },
@@ -158,6 +162,10 @@ export const NOT_ACTS: readonly Aside[] = [
 
 /** Acts the table does not measure yet: the reason, and the smallest change that would measure each. */
 export const NOT_MEASURED: readonly Aside[] = [
+  {
+    why: 'Apply filter sends a spatial request to the host. To measure it, give the fixture an authorized map layer and a row that follows the request through spatialKeySelection and view.emit',
+    members: ['prop.SpatialBrushProps.onApply'],
+  },
   {
     why: 'refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row',
     members: ['prop.SourcesProps.onRefresh', 'prop.TableRow.onRefresh'],

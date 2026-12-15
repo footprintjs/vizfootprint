@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { applyDashboardUpdate } from 'vizfootprint-ui/screen';
 import { expectedViews, screenVersion } from '../measurements.mjs';
-import { unspecified } from '../geo/picture.mjs';
+import { regions } from '../geo/selection.mjs';
+import { selectionLabels } from './comparisons.mjs';
 
 // Project only the visible, validated description. Re-read each measurement
 // independently from the source, including on a same-revision question.
@@ -10,8 +11,8 @@ function visible(chart, state, context) {
   const map = viewId === 'emirate-map' && context.mapped;
   const extra = viewId === 'extra' && context.comparison;
   const expected = map ? 'Higher education listings by emirate' : extra ? extra.title : context.title;
-  const selected = map ? (state.selected === unspecified ? null : state.selected) : context.selection;
-  const focus = { values: selected === null ? [] : [selected], exclude: false };
+  const values = map ? regions(state.selected) : selectionLabels(context.selection);
+  const focus = { values, exclude: false };
   if ((!map && !extra && viewId !== 'comparison') || kind !== (map ? 'map' : 'bar') ||
       title !== expected || omitted !== 0 || chart.unavailable || chart.partial ||
       marks !== (extra ? extra.bars.length : context.bars.length - (map ? 1 : 0)) ||

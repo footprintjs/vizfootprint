@@ -1,16 +1,16 @@
 import { institutions, mapSource } from './institutions.mjs';
-export const unspecified = 'Not specified';
-const short = { 'Ras Al Khaimah': 'RAK', 'Umm Al Quwain': 'UAQ', [unspecified]: 'Unlisted' };
-export const barLabel = name => short[name] ?? name;
-export const location = label => Object.keys(institutions).find(name => barLabel(name) === label);
+import { areas, barLabel, groupLabel, unspecified } from './selection.mjs';
+export { unspecified, barLabel, location } from './selection.mjs';
 
 export function mapPicture(selected) {
-  if (selected !== null && !Object.hasOwn(institutions, selected)) throw RangeError('Unknown emirate');
+  const names = areas(selected);
+  const count = names.reduce((sum, area) => sum + institutions[area].length, 0);
   const rows = Object.entries(institutions).map(([name, list]) => ({ region: name, category: barLabel(name), count: list.length }));
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const unknown = institutions[unspecified].length;
   return {
-    map: true, selected, field: 'all', metric: 'institutions', school: false, name: selected ?? 'All emirates',
+    map: true, selected, names, count, field: 'all', metric: 'institutions', school: false,
+    name: groupLabel(names) || 'All emirates',
     label: 'Institutions', fieldName: 'Emirate', subject: 'Higher education · Oct 2026',
     title: 'Institutions by emirate', source: mapSource, rows,
     scope: 'Ministry · Geospatial dashboard',

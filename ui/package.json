@@ -70,6 +70,11 @@
       "import": "./dist/pointer.js",
       "default": "./dist/pointer.js"
     },
+    "./geo": {
+      "types": "./types/geo/index.d.ts",
+      "import": "./dist/geo.js",
+      "default": "./dist/geo.js"
+    },
     "./compose": {
       "types": "./types/compose/index.d.ts",
       "import": "./dist/compose.js",

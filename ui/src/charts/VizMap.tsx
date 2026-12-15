@@ -30,13 +30,15 @@
  * point split in src/data/types.ts), releasing the filter. Regions are
  * keyboard-focusable; Enter/Space selects; aria labels carry name + value.
  */
-import { placedRegion } from './positions/geography.js';
-import { missingPosition } from './positions/missing.js';
+import { joinRegions } from './regions/join.js';
+import { regionAppearance } from './regions/appearance.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { PAD, plotOf, mapStamp, ringPicture, type MapSpace } from './mapSpace.js';
+import { regionalFit } from './regionalFit.js';
 import { observeRecord } from './recordRef.js';
 import type { RecordRef } from '../compose/links/types.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
@@ -44,7 +46,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
-import { EMPTY_FILL, rampStep, SEQ_RAMP_STEPS } from '../primitives/scales.js';
+import { SEQ_RAMP_STEPS } from '../primitives/scales.js';
 import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import { MAX_SCREEN_ROWS, type LocatePort, type MarkScreen } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
@@ -75,6 +77,9 @@ export interface RegionDatum {
 }
 
 export interface VizMapProps {
+  /** Optional projected camera and clip, shared with the layers in vizfootprint-ui/geo. */
+  readonly mapSpace?: MapSpace;
+  readonly overlay?: ReactNode;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
@@ -93,6 +98,8 @@ export interface VizMapProps {
   readonly coordinates?: 'lonlat' | 'planar';
   /** Value per region, consumer-computed (canonically: crossfiltered row count). */
   readonly data: readonly RegionDatum[];
+  /** Counts (default) use neutral fill for zero. A nonnegative metric shows zero on the first ramp step. */
+  readonly valueKind?: 'count' | 'metric';
   /** The unit word for tooltips/legend (default `'rows'`). */
   readonly valueLabel?: string;
   /** The selected region (controlled). Omit it and the outline derives from `selection`'s own point clause (RP-1). */
@@ -115,77 +122,6 @@ export interface VizMapProps {
   readonly recordRef?: (region: string) => RecordRef | undefined;
 }
 
-const PAD = { l: 12, r: 12, t: 12, b: 40 };
-// The quantized sequential ramp is the shared primitives-tier helper now
-// (`rampStep`/`SEQ_RAMP_STEPS` in ../primitives/scales.ts) — VizHeatmap rides
-// the exact same magnitude scale, so the two never drift.
-const RAMP_STEPS = SEQ_RAMP_STEPS;
-
-interface Projector {
-  (lonLat: readonly [number, number]): readonly [number, number];
-}
-
-/**
- * Fitted equirectangular: uniform scale of the collection's bbox into the
- * plot with cos(mid-latitude) x-compression, centered on both axes. With
- * `planar`, the bbox is fitted as-is: no compression, y already downward.
- */
-function fitProjection(geo: GeoFeatureCollection, plot: { x: number; y: number; w: number; h: number }, planar = false): Projector {
-  let minLon = Infinity;
-  let maxLon = -Infinity;
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  for (const f of geo.features) {
-    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-    for (const rings of polys) {
-      for (const ring of rings) {
-        for (const [lon, lat] of ring) {
-          if (lon < minLon) minLon = lon;
-          if (lon > maxLon) maxLon = lon;
-          if (lat < minLat) minLat = lat;
-          if (lat > maxLat) maxLat = lat;
-        }
-      }
-    }
-  }
-  if (!Number.isFinite(minLon)) {
-    // a collection with no coordinates — default the bbox to a unit box so the
-    // projector below stays well-defined (nothing will ever ask it to project,
-    // since no ring has points, but a real function beats a special case)
-    minLon = 0;
-    maxLon = 1;
-    minLat = 0;
-    maxLat = 1;
-  }
-  const kx = planar ? 1 : Math.cos(((minLat + maxLat) / 2) * (Math.PI / 180));
-  const spanX = (maxLon - minLon) * kx || 1;
-  const spanY = maxLat - minLat || 1;
-  const scale = Math.min(plot.w / spanX, plot.h / spanY);
-  const offX = plot.x + (plot.w - spanX * scale) / 2;
-  const offY = plot.y + (plot.h - spanY * scale) / 2;
-  if (planar) return ([x, y]) => [offX + (x - minLon) * scale, offY + (y - minLat) * scale];
-  return ([lon, lat]) => [offX + (lon - minLon) * kx * scale, offY + (maxLat - lat) * scale];
-}
-
-/** A feature's rings as drawn: every position projected and rounded to the hundredth the path is written with. The one owner, read by the path and the locate port alike. */
-function drawnRings(f: GeoFeature, project: Projector): (readonly (readonly [number, number])[])[] {
-  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-  return polys.flatMap((rings) => rings.map((ring) => ring.map((c) => project(c).map((n) => Math.round(n * 100) / 100) as unknown as readonly [number, number])));
-}
-
-/** One SVG path string per feature (rings joined; holes render via evenodd). */
-function featurePath(f: GeoFeature, project: Projector): string {
-  const parts: string[] = [];
-  for (const ring of drawnRings(f, project)) {
-    /* v8 ignore next -- a zero-point ring is representable but not constructible from real
-       GeoJSON (a ring is a closed line of ≥4 positions); guarded so a malformed feature
-       degrades to an empty subpath instead of "M Z" garbage */
-    if (ring.length === 0) continue;
-    parts.push(`M${ring.map((p) => p.join(',')).join(' L')} Z`);
-  }
-  return parts.join(' ');
-}
-
 export function VizMap(props: VizMapProps): JSX.Element {
   const {
     viewId = 'map',
@@ -193,7 +129,8 @@ export function VizMap(props: VizMapProps): JSX.Element {
     regionField,
     nameProperty = 'name',
     data,
-    valueLabel = 'rows',
+    valueKind = 'count',
+    valueLabel = valueKind === 'metric' ? 'units' : 'rows',
     selection,
     onEmit,
     width = 420,
@@ -203,15 +140,17 @@ export function VizMap(props: VizMapProps): JSX.Element {
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
 
-  const regions = shapes.features.flatMap((feature, index) => placedRegion(feature)
-    ? [{ feature, name: String(feature.properties?.[nameProperty] ?? `region ${index + 1}`) }]
-    : []);
-  const geo = { ...shapes, features: regions.map(region => region.feature) };
-  const measured = data.filter((d) => !missingPosition(d.region) && Number.isFinite(d.value));
-  const omitted = shapes.features.length - geo.features.length + data.length - measured.length;
-  const { noValue, groups, report } = useMarkWarnings([], { noValue: omitted });
-  const values = new Map(measured.map((d) => [d.region, d.value]));
-  const max = Math.max(0, ...measured.map((d) => d.value));
+  const { regions, max, measured, omitted, missingGeometry, unmatched, duplicates, ambiguous, note } =
+    joinRegions(shapes.features, nameProperty, data);
+  const plot = plotOf(width, height);
+  const space = props.mapSpace;
+  const project = space?.project ?? regionalFit({ ...shapes, features: regions.map(r => r.feature) }, plot, props.coordinates === 'planar');
+  const mapped = regions.map(region => ({ ...region, ...ringPicture(region.feature, project, space) }));
+  const visible = space ? mapped.filter(r => r.d) : mapped;
+  let stamp: string | undefined;
+  const revision = () => stamp ??= mapStamp(mapped, space);
+  const { noValue, undrawn, groups, report } = useMarkWarnings([], { noValue: note ? 0 : omitted, undrawn: note });
+  const measuredZero = valueKind === 'metric' && measured > 0 && max === 0;
   const title = props.ariaLabel ?? `${valueLabel} by ${regionField}`;
   // A neutral region still has a path. Only a positive legend has a numeric range.
   useChartDescription(() => ({
@@ -220,24 +159,23 @@ export function VizMap(props: VizMapProps): JSX.Element {
       region: { field: regionField },
       color: { label: valueLabel, scale: 'quantized', domain: max > 0 ? [0, max] : undefined },
     },
-    marks: regions.length, omitted, selection, outline: set,
-    actions: onEmit && regions.length ? ['select'] : [],
-    details: { coordinates: props.coordinates ?? 'lonlat', missingGeometry: shapes.features.length - regions.length },
+    marks: visible.length, omitted, selection, outline: set,
+    actions: onEmit && visible.length ? ['select'] : [],
+    details: { coordinates: props.coordinates ?? 'lonlat', valueKind, measured, missingGeometry, unmatched, duplicates, ambiguous,
+      mapRevision: revision(), projection: space?.projection, zoom: space?.zoom, clipped: mapped.length - visible.length },
   }));
-  const project = fitProjection(geo, { x: PAD.l, y: PAD.t, w: width - PAD.l - PAD.r, h: height - PAD.t - PAD.b }, props.coordinates === 'planar');
-
   // WHERE IS IT ON SCREEN (`./locate`): a region by its name, read only when the host asks. Its box is the box
   // round its drawn path (D3's `path.bounds`), answered only where a press in that box's middle lands on the
   // region itself (`onTop`): on a crescent, an archipelago or a region with a lake at its middle the press would
   // land on the sea or on a neighbour, so that region is not answered. A map draws no axis: a value has no place here.
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const screenMark = useMarkScreen(props.screen, svgRef, ['map', viewId, regionField, valueLabel], data.length,
-    shapes.features.length > MAX_SCREEN_ROWS ? 'context_too_large' : values.size !== measured.length ? 'ambiguous' : undefined);
+  const screenMark = useMarkScreen(props.screen, svgRef, ['map', viewId, regionField, valueLabel, valueKind, props.screen && revision()], data.length,
+    shapes.features.length > MAX_SCREEN_ROWS ? 'context_too_large' : ambiguous ? 'ambiguous' : undefined);
   const regionBox = (name: string): MarkAnswer => {
-    const named = regions.flatMap(region => (region.name === name ? [drawnRings(region.feature, project)] : []));
-    if (named.length === 0) return { missing: 'no-mark' };
-    // bounded by a loop, never a spread: a region may hold any number of points
-    const box = boundsOf(named.flat(2));
+    if (svgRef.current?.querySelector('[data-vzf-geography][transform]')) return { missing: 'not-answered' };
+    const region = mapped.find(r => r.name === name);
+    if (!region) return { missing: 'no-mark' };
+    const box = boundsOf(region.rings.flat());
     return box === undefined ? { missing: 'not-drawn' } : drawnBox(box);
   };
   usePlotLocator(props.locate, svgRef, () => ({
@@ -246,8 +184,8 @@ export function VizMap(props: VizMapProps): JSX.Element {
     mark: (mark) => (mark.by === 'category' ? regionBox(mark.category) : { missing: 'not-answered' }),
     // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
     onTop: (mark, at) => {
-      const on = topmostAt(geo.features, at, (f, p) => ringsHold(drawnRings(f, project), p));
-      return on >= 0 && regions[on]!.name === (mark as { readonly category: string }).category;
+      const on = topmostAt(visible, at, (f, p) => ringsHold(f.rings, p));
+      return on >= 0 && visible[on]!.name === (mark as { readonly category: string }).category;
     },
   }));
 
@@ -268,25 +206,26 @@ export function VizMap(props: VizMapProps): JSX.Element {
       className={`vzf-chart vzf-map${props.className ? ' ' + props.className : ''}`}
       viewBox={`0 0 ${width} ${height}`}
       role="group"
-      aria-label={title + noValueNote(noValue)}
+      aria-label={title + noValueNote(noValue) + (undrawn ? ' — ' + undrawn : '')}
     >
-      {regions.map(({ feature: f, name }) => {
-        const value = values.get(name);
-        const hasData = value !== undefined && value > 0 && max > 0;
+      <g data-vzf-geography="">
+      {visible.map(({ d, name, value, duplicate }) => {
+        const { filled, fill, label } = regionAppearance(valueKind, valueLabel, max, value, duplicate);
         const isSel = inSet(name, set);
-        const read = value !== undefined && value >= 0 ? screenMark?.({
+        const read = value !== undefined ? screenMark?.({
+          inView: node => !node.closest('[data-vzf-geography][transform]'),
           address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
         }) : undefined;
         return observeRecord({ read, preview: props.recordRef?.(name), value, draw: ref =>
           <path key={name} ref={ref}
-            className={`vzf-region${hasData ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
-            d={featurePath(f, project)}
+            className={`vzf-region${filled ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
+            d={d}
             fillRule="evenodd"
-            fill={hasData ? `var(--vzf-seq-${rampStep(value, max)})` : EMPTY_FILL}
+            fill={fill}
             role="button"
             tabIndex={0}
             aria-pressed={isSel && !set.exclude}
-            aria-label={`${hasData ? `${name} · ${value} ${valueLabel}` : `${name} · no ${valueLabel}`}${isSel && set.exclude ? ' — excluded' : ''}`}
+            aria-label={`${name} · ${label}${isSel && set.exclude ? ' — excluded' : ''}`}
             data-region={name}
             onClick={(e) => emit(name, e.shiftKey || e.metaKey || e.ctrlKey)}
             onKeyDown={(e) => {
@@ -296,19 +235,19 @@ export function VizMap(props: VizMapProps): JSX.Element {
             }}
           >
             <title>
-              {hasData
-                ? `${name} · ${value} ${valueLabel} · click to ${isSel ? 'clear' : 'select'}`
-                : `${name} · no ${valueLabel} under the current selection`}
+              {`${name} · ${label}`}{filled ? ` · click to ${isSel ? 'clear' : 'select'}` : ' under the current selection'}
             </title>
           </path>
         }, name);
       })}
+      {props.overlay}
+      </g>
       {/* legend: the five ramp steps, bottom-left; the field label sits
           bottom-RIGHT (end-anchored) so the two never collide at narrow
           cockpit cell widths. When max is 0 the 0→max labels would read
-          "0 to 0", so the honest absence line replaces them. */}
+          "0 to 0", so use a single value or an absence note. */}
       <g className="vzf-map-legend" aria-hidden="true">
-        {Array.from({ length: RAMP_STEPS }, (_, i) => (
+        {Array.from({ length: measuredZero ? 1 : SEQ_RAMP_STEPS }, (_, i) => (
           <rect
             key={i}
             className="vzf-map-swatch"
@@ -325,13 +264,14 @@ export function VizMap(props: VizMapProps): JSX.Element {
             <text className="vzf-map-minmax" x={legendX(0)} y={height - PAD.b + 32}>
               0
             </text>
-            <text className="vzf-map-minmax" x={legendX(RAMP_STEPS) + 4} y={height - PAD.b + 22}>
+            <text className="vzf-map-minmax" x={legendX(SEQ_RAMP_STEPS) + 4} y={height - PAD.b + 22}>
               {max} {valueLabel}
             </text>
           </>
         ) : (
           <text className="vzf-map-note" x={legendX(0)} y={height - PAD.b + 32}>
-            no {valueLabel} under the current selection
+            {measuredZero ? `0 ${valueLabel}` : ambiguous ? 'no unambiguous values' : valueKind === 'metric'
+              ? 'no measurements' : `no ${valueLabel} under the current selection`}
           </text>
         )}
       </g>

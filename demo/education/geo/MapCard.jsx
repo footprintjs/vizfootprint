@@ -2,10 +2,12 @@ import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { VizMap } from 'vizfootprint-ui';
 import { geo, attribution, source } from './boundaries.mjs';
 import { institutions, mapSource } from './institutions.mjs';
-import { unspecified as missing } from './picture.mjs';
+import { areaChoice, areas, groupLabel, regions, unspecified as missing } from './selection.mjs';
+import { outline } from './outline.mjs';
 import { records as directory } from './records.mjs';
 import './MapCard.css';
 
+const FullMap = React.lazy(() => import('./FullMap.jsx'));
 const counts = geo.features.map(({ properties: { name: region } }) => ({
   region, value: institutions[region].length,
 }));
@@ -21,7 +23,8 @@ export function Emirates({ selected, select, screen, recordRef }) {
   return <div className="vzf geo-plot" data-theme="light">
     <VizMap geo={geo} data={counts} viewId="emirate-map" regionField="Emirate" recordRef={recordRef} valueLabel="listings" screen={screen}
       ariaLabel="Higher education listings by emirate" width={360} height={316}
-      selected={selected === missing ? null : selected} onEmit={select && (({ rawValue }) => select(rawValue ?? null))}/>
+      {...outline('emirate-map', 'Emirate', regions(selected))}
+      onEmit={select && (event => select(areaChoice(event, { map: true, previous: selected })))}/>
   </div>;
 }
 
@@ -29,21 +32,23 @@ function Directory({ selected, select }) {
   const [query, search] = useState('');
   useLayoutEffect(() => search(''), [selected]);
   const term = query.trim().toLowerCase();
-  const rows = directory.filter(({ name, area, arabic }) => (!selected || selected === area) &&
+  const names = areas(selected);
+  const rows = directory.filter(({ name, area, arabic }) => (!names.length || names.includes(area)) &&
     [name, arabic].some(text => text?.toLowerCase().includes(term)));
   return <div className="geo-directory">
-    <select aria-label="Filter by emirate" value={selected ?? ''} onChange={e => select(e.target.value || null)}>
+    <select aria-label="Filter by emirate" value={names.length > 1 ? 'groups' : names[0] ?? ''} onChange={e => select(e.target.value || null)}>
+      {names.length > 1 && <option value="groups" disabled>{names.join(' + ')}</option>}
       <option value="">All listings ({directory.length})</option>
       {Object.entries(institutions).map(([area, list]) =>
         <option value={area} key={area}>{area} ({list.length})</option>)}
     </select>
     <input type="search" aria-label="Search institution names" placeholder="Search English or Arabic names"
       value={query} onChange={e => search(e.target.value)}/>
-    <p role="status">{rows.length} {rows.length === 1 ? 'listing' : 'listings'} · {selected ?? 'All groups'}</p>
+    <p role="status">{rows.length} {rows.length === 1 ? 'listing' : 'listings'} · {groupLabel(names) || 'All groups'}</p>
     <ul key={JSON.stringify([selected, term])} tabIndex={0} aria-label="Institutions">
       {rows.map(({ area, name, arabic, address, branches, region }) => <li key={name}>
         <details>
-          <summary>{name}{!selected && <small>{area}</small>}</summary>
+          <summary>{name}{names.length !== 1 && <small>{area}</small>}</summary>
           {arabic && <p lang="ar" dir="rtl">{arabic}</p>}
           {region && <p>Region · {region}</p>}
           <p>{address ?? 'No address shown in this snapshot.'}</p>
@@ -54,7 +59,7 @@ function Directory({ selected, select }) {
   </div>;
 }
 
-export function MapCard({ data: { selected }, select, screen, setScope, hint, recordRef }) {
+export function MapCard({ data: { selected, name, count }, select, screen, setScope, hint, recordRef }) {
   const dialog = useRef();
   const inline = useSyncExternalStore(observe, () => wide?.matches ?? false, () => false);
   const [expanded, expand] = useState(false);
@@ -68,26 +73,27 @@ export function MapCard({ data: { selected }, select, screen, setScope, hint, re
     setScope(expanded ? 'dialog' : inline ? 'inline' : 'bars');
     return () => setScope('bars');
   }, [expanded, inline, setScope]);
-  const summary = selected ? selected + ' · ' + institutions[selected].length :
+  const summary = selected ? name + ' · ' + count :
     mapped + ' by emirate · ' + institutions[missing].length + ' unspecified';
   const overview = <span className="geo-overview"><span className="geo-base">{summary}</span><span className="geo-hint" role="status" ref={hint}/></span>;
   const credit = <a href={source} target="_blank" rel="noreferrer">{attribution} ↗</a>;
   // Mount exactly one chart. A hidden copy would publish a duplicate to the dashboard context.
-  const map = <Emirates selected={selected} select={select} recordRef={expanded ? undefined : recordRef} screen={expanded ? undefined : screen}/>;
   return <section className="card breakdown geo-card">
     <div className="geo-head">
       {inline ? <h2>Emirate map</h2> : overview}
       <button type="button" aria-haspopup="dialog" onClick={() => expand(true)}>Open full map</button>
     </div>
-    {inline && !expanded && map}
+    {inline && !expanded && <Emirates selected={selected} select={select} recordRef={recordRef} screen={screen}/>}
     {inline && <div className="geo-meta">{overview}{credit}</div>}
     <dialog ref={dialog} className="geo-dialog" aria-label="Emirate map and institutions" onCancel={() => expand(false)}>
       {expanded && <>
         <div className="geo-head"><strong>Map and institutions</strong>
           <button type="button" onClick={() => expand(false)}>Close</button></div>
         <div className="geo-body">
-          <div className="geo-detail">{map}<p>{mapped} by emirate · {institutions[missing].length} with no emirate specified</p></div>
-          <Directory selected={selected} select={select}/>
+          <React.Suspense fallback={<p role="status">Loading map…</p>}>
+            <FullMap geo={geo} counts={counts} selected={selected} select={select} Directory={Directory}
+              caption={mapped + ' by emirate · ' + institutions[missing].length + ' with no emirate specified'}/>
+          </React.Suspense>
         </div>
         <div className="geo-meta">
           <a href={mapSource} target="_blank" rel="noreferrer">Ministry listings ↗</a>{credit}

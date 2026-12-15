@@ -53,8 +53,9 @@ export async function askChart({ port, state, question, last, shown, signal, liv
   } else {
     const same = last?.cursor === state.cursor;
     const result = answer(question, { ...read, charts: [comparison], marks }, state.tab === 'schools', same ? last.reference : null);
-    const point = result.mark && !/text only/i.test(question);
-    reply = { text: result.text, reference: result.mark?.label, targets: point ? [result.mark.label] : [],
+    const labels = result.pair?.map(mark => mark.label) ?? (result.mark ? [result.mark.label] : []);
+    const point = labels.length && !/text only/i.test(question);
+    reply = { text: result.text, reference: result.mark?.label, targets: point ? labels : [],
       calls: point ? ['chart_context', 'point_at_mark'] : ['chart_context'] };
   }
   if (!Array.isArray(reply.targets) || reply.targets.length > 2 || !reply.text?.trim()) throw Error('response');
