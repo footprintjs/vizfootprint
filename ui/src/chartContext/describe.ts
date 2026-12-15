@@ -47,6 +47,14 @@ function selectionValue(raw: unknown, kind: string) {
 
 /** Bound each chart independently. Do not walk source rows, execute a predicate or serialize user objects. */
 export function describe(input: ChartDescriptionInput, options: DashboardContextOptions, viewId = input.viewId): ChartDescription {
+  return projectDescription(input, options, viewId, 'native');
+}
+
+/** Use the mounted address directly. Spreading a host object could evaluate a details getter. */
+export function projectDescription(
+  input: Omit<ChartDescriptionInput, 'viewId'>, options: DashboardContextOptions, viewId: string,
+  source: 'native' | 'external',
+): ChartDescription {
   let partial = input.partial === true;
   const include = options.includeValues !== false;
   function limited<T>(list: readonly T[]): readonly T[] {
@@ -113,7 +121,9 @@ export function describe(input: ChartDescriptionInput, options: DashboardContext
     hoveredKeys.push(text(key));
   }
   const outline = include && input.outline ? capture(() => match(input.outline!)) : undefined;
-  const details = readDetails(input, include, text, () => { partial = true; });
+  // A host adapter can attach arbitrary data even to a familiar chart kind.
+  const details = !include && source === 'external' ? undefined :
+    readDetails(input, include, text, () => { partial = true; });
   return {
     // The registry omits an overlong address. Shortening it could identify another view.
     viewId, kind: input.kind, title: words(meta?.title ?? input.title),
