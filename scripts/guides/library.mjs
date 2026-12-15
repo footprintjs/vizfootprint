@@ -27,6 +27,8 @@ const tasks = {
   'vizfootprint/source/file': ['Read a file in Node', 'fileSource'],
   'vizfootprint-ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
   'vizfootprint-ui/geo': ['Navigate and filter maps', 'GeoMap'],
+  'vizfootprint-ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
+  'vizfootprint-ui/reference': ['Point to a reference line', 'ReferenceLine'],
   'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
   'vizfootprint-ui/context': ['Read chart changes', 'createDashboardContext'],
   'vizfootprint-ui/facets': ['Mount a scatter grid', 'mountFacetGrid'],
@@ -69,9 +71,21 @@ const shared = {
 
 const code = name => '`' + name + '`';
 const words = id => id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+const core = JSON.parse(read('package.json'));
+export const releaseTag = `v${core.version}`;
 function link(label, path) {
   read(path); // Verify checkout targets even on a clean build with no dist.
-  return '[' + label + '](' + relative('src', path) + ')';
+  // The index travels in core. Sibling workspaces install in their own archives.
+  const target = core.workspaces.some(dir => path.startsWith(dir + '/'))
+    ? `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/${path}`
+    : relative('src', path);
+  return '[' + label + '](' + target + ')';
+}
+
+export function sourceGuides(src) {
+  return readdirSync(new URL('../../' + src + '/', import.meta.url), { recursive: true })
+    .map(path => path.replaceAll('\\', '/'))
+    .filter(path => path.endsWith('README.md')).sort().map(path => join(src, path));
 }
 
 function related(src, guides) {
@@ -90,16 +104,13 @@ export function libraryIndex() {
   const rows = [
     '# Package guide', '',
     'Choose a task to open its guide. Use the public import in your app. Each entry file lists its exports. Linked symbols open examples.', '',
-    'Links use the source checkout. With installed archives, open each entry path inside the named package. The guide is usually the adjacent README. The core package includes the linked examples.', '',
+    'Core guides and examples open locally. Links to UI, Studio and Vega-Lite open the matching release on GitHub. Offline, look for the entry path inside the named package.', '',
   ];
   const found = [];
-  const core = JSON.parse(read('package.json'));
   for (const dir of ['', ...core.workspaces]) {
     const pkg = JSON.parse(read(join(dir, 'package.json')));
     const src = join(dir, 'src');
-    const guides = readdirSync(new URL('../../' + src + '/', import.meta.url), { recursive: true })
-      .map(path => path.replaceAll('\\', '/'))
-      .filter(path => path.endsWith('README.md')).sort().map(path => join(src, path));
+    const guides = sourceGuides(src);
     const more = new Set(guides);
     rows.push('## ' + link(pkg.name, join(dir, 'README.md')), '',
       '| Task and guide | Public import | Entry file | Start with |', '| --- | --- | --- | --- |');

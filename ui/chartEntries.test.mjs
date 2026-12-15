@@ -28,6 +28,15 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
+  for (const [name, source] of [['candlestick', 'VizCandlestick'], ['reference', 'ReferenceLine']]) {
+    const files = closure(outputs, name);
+    expect(files).toContain('src/' + name + '/' + source + '.tsx');
+    expect(files).toContain('src/chartContext/useChartDescription.ts');
+    expect(files.filter(f => component.test(f) || /^src\/(pointer|editor|story|scheduler)\//.test(f))).toEqual([]);
+    for (const entry of Object.keys(chartEntries.entryPoints).filter(entry => entry !== name)) {
+      expect(closure(outputs, entry).filter(f => f.startsWith('src/' + name + '/')), entry).toEqual([]);
+    }
+  }
   const geo = closure(outputs, 'geo');
   expect(geo).toContain('src/geo/GeoMap.tsx');
   expect(geo).toContain('src/charts/VizMap.tsx');

@@ -8,7 +8,7 @@ A **desk** is a whole provenance dashboard, installable.
 
 [vizfootprint](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/README.md) records what a person did to a dashboard and can say
 afterwards how it got to what it is showing. [vizfootprint-ui](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/ui/README.md)
-draws the pieces of one — a cockpit shell, eight charts, a time-travel bar, a
+draws the pieces of one — a cockpit shell, charts, a time-travel bar, a
 branch map, the honesty panels. Between those two there was, until now, a gap the
 size of a real application: somebody still had to write the eleven hundred lines
 that wire a session to a screen. The CDC demo wrote them, and every next
@@ -19,33 +19,51 @@ are about what a dashboard IS when everything on it is recorded.
 This package is those lines, once.
 
 ```
-npm run build          # dist/desk.js + dist/make.js + types/
+npm run build          # one bundle per entry in dist/, declarations in types/
 npm test               # vitest (jsdom, over a second definition)
 npm run test:coverage  # the same, at 100% on all four axes
 ```
 
+For a desk backed by the default polling endpoints, install the [StoryDeck peer](#the-doors)
+and supply a function that derives the shelf counts and yearly points from your
+rows at the current bindings and selections.
+
 ```tsx
-import { Desk } from 'vizfootprint-studio/desk';
-import { createSessionView, pollingSource } from 'vizfootprint-ui';
+import { Desk, type DeskProjection } from 'vizfootprint-studio/desk';
+import { createSessionView, pollingSource, VizBar, VizLine, type BarDatum, type LinePoint } from 'vizfootprint-ui';
 import 'vizfootprint-ui/styles.css';
 
-<Desk
-  view={() => createSessionView(pollingSource({ intervalMs: 1000 }), { as: 'user' })}
-  charts={(desk) => [
-    { id: 'shelves', weight: 2,
-      caption: `Books by ${desk.bound('shelves', 'category', 'shelf')}`,
-      render: ({ width, height }) => <VizBar viewId="shelves" data={myCounts} selection={desk.selFor('shelves')} width={width} height={height} … /> },
-    { id: 'years',
-      caption: `Pages per ${desk.bound('years', 'x', 'year')}`,
-      render: ({ width, height }) => <VizLine viewId="years" data={myTrend} width={width} height={height} … /> },
-  ]}
-/>
+type Derive = (desk: DeskProjection) => { counts: readonly BarDatum[], trend: readonly LinePoint[] };
+
+export function BooksDesk({ derive }: { derive: Derive }) {
+  return <Desk
+    view={() => createSessionView(pollingSource({ intervalMs: 1000 }), { as: 'user' })}
+    charts={(desk) => {
+      const { counts, trend } = derive(desk);
+      const shelf = desk.bound('shelves', 'category', 'shelf');
+      const year = desk.bound('years', 'x', 'year');
+      const pages = desk.bound('years', 'y', 'pages');
+      return [
+        { id: 'shelves', weight: 2, caption: `Books by ${shelf}`,
+          render: ({ width, height }) => (
+            <VizBar viewId="shelves" field={shelf} data={counts} width={width} height={height}
+              selection={desk.selFor('shelves')}
+              onEmit={desk.readOnly ? undefined : e => void desk.view.emit('shelves', e)} />
+          ) },
+        { id: 'years', caption: `${pages} per ${year}`,
+          render: ({ width, height }) => (
+            <VizLine viewId="years" dateField={year} valueField={pages} data={trend}
+              width={width} height={height} selection={desk.selFor('years')}
+              onEmit={desk.readOnly ? undefined : e => void desk.view.emit('years', e)} />
+          ) },
+      ];
+    }}
+  />;
+}
 ```
 
-That is a working desk. It has time travel, named paths with a fork toast, an
-editor drawer, notes with mentions, saved pictures, present mode as a slideshow,
-a commit log, a branch map and the layout presets — and not one of
-those was configured, because none of them is about the books.
+The desk provides time travel, named paths, an editor, notes, saved selections,
+a slideshow of bookmarks, a commit log, a branch map and layout presets.
 
 ---
 
@@ -73,13 +91,14 @@ charts. The desk hands you everything the session knows; you hand back the cells
 having done your own arithmetic over your own rows with the session's answers as
 the inputs.
 
+Inside a `charts` callback, use the host's `countBy` to count the rows that
+reach the shelves chart. Import `useMemo` from React and `keepPredicate` from
+`vizfootprint-ui`.
+
 ```tsx
-charts={(desk) => {
-  const sel = desk.selFor('shelves');           // through the link graph — never state.selections
-  const field = desk.bound('shelves', 'category', 'shelf');  // the session's binding, not a constant
-  const bars = useMemo(() => countBy(rows, field, keepPredicate(sel)), [rows, field, sel]);
-  return [{ id: 'shelves', caption: `Books by ${field}`, render: … }];
-}}
+const sel = desk.selFor('shelves');
+const field = desk.bound('shelves', 'category', 'shelf');
+const counts = useMemo(() => countBy(rows, field, keepPredicate(sel)), [rows, field, sel]);
 ```
 
 Two things follow that are easy to miss:
@@ -115,7 +134,7 @@ The `desk`, `make` and `story` entries load StoryDeck. Install its alias with `n
 
 | the desk brings | you bring |
 |---|---|
-| the time strip, the bookmark namer, Present and the slideshow | — |
+| the time bar, the bookmark namer, Present and the slideshow | — |
 | the summary line, its drafts and their accept/decline | — |
 | the "In force" row (the selection chips, Save as…, Clear all), the saved pictures report, the ✕ on a live cell | — |
 | the charts band, the layout presets, drag-to-reorder, the ✎ on every cell | `charts` — the cells themselves |
@@ -130,14 +149,16 @@ The `desk`, `make` and `story` entries load StoryDeck. Install its alias with `n
 | the Data workbook, and the Sheet's columns off the session | `data.sheet` — where your rows come from |
 | the Story tab: the post (its bookmarks and its notes), the stage, the pinned figure | `story.figure` — which cells the figure shows |
 | the notice line | `notice` — anything your own doors said went wrong |
-| the ☰ menu: edit, save, paths, present, text | `menu(desk, own)` — your items, and the order |
+| Dashboard menu IDs in order — `edit`, `paths`, `text`, optionally `reset` | `menu(desk, own)` — your items and their order. Supplying `onReset` adds Start fresh. |
 | the report chips | `reports(desk, own)` — your panels, and the order |
 | — | `front` — the landing page, if you have one |
 
-`menu`, `reports` and `notes` are **combinators** rather than lists appended at one end.
-The order of a chip strip is a design decision and belongs to whoever drew the
-dashboard; and a host that drops one of the desk's panels should have to do it
-out loud rather than by leaving a flag off.
+Use **Save as…** in the **In force** row when a selection is active.
+The time bar supplies **Present** and moves it into the Dashboard menu when
+space runs short. Neither control is an item in the `own` array passed to `menu`.
+
+`menu`, `reports` and `notes` each receive the desk and its own items.
+Return the items to display in the order you want.
 
 Every optional slot removes its own furniture when it is absent. A desk given no
 `story` has no Story chip — an empty panel is furniture, not information.
@@ -157,12 +178,12 @@ mounted until the reader goes in.
 
 ## What is tokenised, and what is not
 
-`tokens.ts` holds seventeen names — colours, four type sizes, a line height, a
+`tokens.ts` names the colours, four type sizes, a line height, a
 mono stack, two gaps, a padding, a radius — written onto the desk's root as CSS
 custom properties, and overridable one at a time:
 
 ```tsx
-<Desk … tokens={{ stale: '#8a5a00', danger: '#b3261e', mono: '"IBM Plex Mono", monospace' }} />
+<Desk view={view} charts={charts} tokens={{ stale: '#8a5a00', danger: '#b3261e', mono: '"IBM Plex Mono", monospace' }} />
 ```
 
 They govern **only what the desk itself draws**: a view's words and their stale
@@ -249,10 +270,9 @@ glob is anchored now, and each workspace's coverage is its own gate, the way
 `ui/` and the vega-lite bridge already have their own configs. A workspace whose
 gate is weaker than the library's is where the next silent defect lives.
 
-One `/* v8 ignore */` in the whole tree, at the site and with its reason: the
-slideshow's empty title, which cannot be reached because `bookmarkIndex` is an
-index *into* the bookmark list, clamped at zero, and the slideshow is only built
-when there is at least one.
+The coverage exceptions explain their reasoning at each site. For example,
+the slideshow's empty title cannot be reached because `bookmarkIndex` is
+clamped at zero and the slideshow requires at least one bookmark.
 
 ## The worked example
 
@@ -312,6 +332,8 @@ the demo instead — chips grouped by which reader vouched for them:
 
 ```tsx
 import { DemoGallery } from 'vizfootprint-studio/cards';
+import { buildDashboard, defFeatures } from 'vizfootprint/def';
+import { logFeatures } from 'vizfootprint/branches';
 
 <DemoGallery
   heading="What the demos cover"

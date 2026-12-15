@@ -8,17 +8,29 @@ const here = path => new URL('../../' + path, import.meta.url);
 const read = path => readFileSync(here(path), 'utf8');
 const index = here('./src/library.md');
 const guide = read('./src/library.md');
+const { workspaces, version } = JSON.parse(read('./package.json'));
+const releaseTag = `v${version}`;
+const source = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/`;
+const roots = ['', ...workspaces.map(dir => dir + '/')];
+
+const checkout = path => path.startsWith(source) ? here(path.slice(source.length)) : new URL(path, index);
+
 const rows = guide.split('\n').filter(line => line.startsWith('| [')).map(line => {
   const [, name, link, sample] = line.split(' | ');
-  const entry = fileURLToPath(new URL(link.match(/\(([^)]+)\)/)[1], index));
+  const entry = fileURLToPath(checkout(link.match(/\(([^)]+)\)/)[1]));
   return { name: name.slice(1, -1), entry, symbol: sample.split('`')[1] };
 });
-const roots = ['', ...JSON.parse(read('./package.json')).workspaces.map(dir => dir + '/')];
 
 it('reaches every source guide from the packaged example index and resolves all checkout links', () => {
   expect(read('./examples/README.md')).toContain('](../src/library.md)');
-  const links = new Set([...guide.matchAll(/\]\(([^)]+)\)/g)].map(([, path]) => new URL(path, index).href));
-  for (const link of links) expect(statSync(new URL(link)).isFile(), link).toBe(true);
+  const links = new Set();
+  for (const [, path] of guide.matchAll(/\]\(([^)]+)\)/g)) {
+    const target = checkout(path);
+    const sibling = workspaces.some(dir => target.href.startsWith(here(dir + '/').href));
+    expect(path.startsWith(source), path).toBe(sibling);
+    expect(statSync(target).isFile(), path).toBe(true);
+    links.add(target.href);
+  }
   for (const root of roots) {
     const dir = here('./' + root + 'src/');
     for (const path of readdirSync(dir, { recursive: true })) {

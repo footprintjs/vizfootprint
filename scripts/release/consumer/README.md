@@ -39,6 +39,7 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 
 - It imports the public ES modules in Node and resolves every public asset, including the browser UMD entry.
   It checks named imports in all four package guides and runs the root README as one script with 25 assertions.
+  Installed README links, including nested guides, must resolve locally or point to the matching source tag.
 - The seven standalone examples, including a size-aware measurement, their index and the complete dashboard skill must match the checkout.
   The skill's dashboard adapter imports with its sibling module. The AgentFootprint example makes
   two tool calls through a real session with a scripted model and preserves the prior conversation.
@@ -46,8 +47,8 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
   `session.why` and `viz.why`. The same value without the recorded link must have no writer.
 - React renders a chart and a report picker on the server. The bridge accepts a supported chart and rejects
   an unsupported layer. Browser interaction and live model responses need their own tests.
-- TypeScript checks the public consumer and UI quick start in strict NodeNext mode. The Studio Story adapter
-  uses bundler resolution. Optional Mosaic declarations are outside this gate.
+- TypeScript checks the public consumer, UI quick start, lazy chart, measured marks and both Sheet adapters
+  with the documented grid in strict NodeNext mode. The Studio BooksDesk and Story examples use bundler resolution. Optional Mosaic declarations are outside this gate.
 
 ## FootPrintJS 15 and the chart core
 

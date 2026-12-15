@@ -627,7 +627,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 59 | 21 | 38 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 135 | 103 | 29 | 3 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 137 | 103 | 29 | 5 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
@@ -647,6 +647,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are an act this table does not measure yet
 
+- A candlestick asks its host to select or clear a period. The host decides whether to commit it. To measure a session change, bind the fixture to a period field and dispatch the accepted request: `prop.VizCandlestickProps.onSelect`, `prop.CandleGlyphProps.onSelect`
 - Apply filter sends a spatial request to the host. To measure it, give the fixture an authorized map layer and a row that follows the request through spatialKeySelection and view.emit: `prop.SpatialBrushProps.onApply`
 - refreshing the data is a door of the dashboard, not of a session or a tool, and the fixture holds fixed rows in memory, which a refresh reads back unchanged. To measure: a world whose table has a source that changes, and one row: `prop.SourcesProps.onRefresh`, `prop.TableRow.onRefresh`
 - what a linked chart does when its source clears, and taking a link edit back, are settings of the row link-edit, which is measured once, setting a response. To measure: one row for each value: `viz.dispatch.onClear.leave`, `viz.dispatch.onClear.showAll`, `viz.dispatch.onClear.excludeAll`, `viz.dispatch.response.null`

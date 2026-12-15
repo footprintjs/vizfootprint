@@ -75,6 +75,16 @@
       "import": "./dist/geo.js",
       "default": "./dist/geo.js"
     },
+    "./candlestick": {
+      "types": "./types/candlestick/index.d.ts",
+      "import": "./dist/candlestick.js",
+      "default": "./dist/candlestick.js"
+    },
+    "./reference": {
+      "types": "./types/reference/index.d.ts",
+      "import": "./dist/reference.js",
+      "default": "./dist/reference.js"
+    },
     "./compose": {
       "types": "./types/compose/index.d.ts",
       "import": "./dist/compose.js",

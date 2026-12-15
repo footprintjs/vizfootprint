@@ -1354,9 +1354,8 @@ clause — `kind: 'match'`, `field` the far column, `value: { values }`, a
 relation (`path`), the def's own `label` for it when it declares one, the
 source rows it was folded from (`rows`), and `from`, the SOURCE's own clause
 as this fold saw it — the row's `kind`, `field`, `value` and `fields`, which
-the wire already carried (1.9, amended in this same unreleased train; no
-consumer ever spoke a 1.9 without it, and a 1.8 renderer still draws
-byte-identically). A whole-dashboard fold names no consumer and carries none;
+the wire already carried. Protocol 1.9 includes `via.from`. A 1.8 renderer
+still draws the same marks. A whole-dashboard fold names no consumer and carries none;
 a view's own clause never travels to itself; a `leave`-kept cleared clause
 keeps the travelled reading it had. `narrowed` and `via` never ride one row —
 a travelled clause was judged.
@@ -1624,8 +1623,8 @@ structural no-commit check over `bind.ts`).
    `RenderState.frame`, the layers' shared scales already folded; 1.6 added
    the logarithmic axis on that frame; 1.7 added `SelectionClauseView.narrowed`
    (Law 6); 1.8 added `RenderLayer.selection` (Law 7); 1.9 added
-   `SelectionClauseView.via` (Law 8), amended in the same unreleased train
-   with `via.from` (the source's clause, so a travelled walk is still the
+   `SelectionClauseView.via` (Law 8), including
+   `via.from` (the source's clause, so a travelled walk is still the
    walk); 1.10 added `HostHandshake.resources` (Law 9); 1.11 added the second
    INBOUND call, `MountedRenderer.bringIntoView`, with `canBringIntoView` and
    its two typed gaps (Law 10); 1.12 added one shape a shared channel of
@@ -1670,7 +1669,7 @@ change to either function that the other does not make fails there.
 
 ### Protocol 1.12: observed date-order disagreement
 
-The same unreleased minor adds optional positive
+Protocol 1.12 added optional positive
 `dateOrder: { compared, conflicted }` to a folded temporal domain in
 `RenderState.frame`. It counts original parseable string occurrences in that
 channel's inspected basis, not pairs, unique rows or unreadable dates. An
@@ -1682,7 +1681,7 @@ line words name their layer. No extra query, recording event, interval coercion,
 timer or retry is introduced. The visible and accessible words come from one
 composer; a separate band keeps the existing notes readable.
 
-`chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](../../../src/agent/chartKinds/README.md).
+`chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/src/agent/chartKinds/README.md).
 
 `chartKindBrush.test.mjs` drags the stock scatter, point and line against typed dashboard columns and compares the session outcome with the agent’s brush listing. For example, a date line sends date-string endpoints that the session accepts.
 
