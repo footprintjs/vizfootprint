@@ -625,7 +625,7 @@ Hover or focus a bin to preview its records. Select it once to filter a table, h
 Replay restores the confirmed selection.
 
 In React, bind each view with `useViewInteractions` from `vizfootprint-ui`.
-The [installed example](examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
+The [shared interaction example](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
 
 ## Named paths over your analysis history
 
