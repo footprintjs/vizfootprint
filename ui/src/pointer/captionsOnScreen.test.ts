@@ -42,6 +42,17 @@ it('shows the prepared act once, before reveal, and clears it at land; a plain r
   expect(document.querySelector('[role=status]')).toBeNull();
 });
 
+it('a highlight with no gesture stays with the step’s words, for a reader who prefers less motion; with no caption it names its place', async () => {
+  const note = () => document.querySelector('.vzf-pointer-note')!.textContent;
+  for (const [captions, said] of [[undefined, 'score = 2'], [false, 'the x value 2 of "score" was highlighted at its place on screen, with no gesture.']] as const) {
+    const pointer = createPointer({ stage: domStage(), frames: null, where: () => found });
+    expect((await onScreen(inner(), { pointer, views, captions }).call('viz.dispatch', pick)).ok).toBe(true);
+    expect(note()).toBe(said);
+    pointer.dispose();
+    document.body.replaceChildren();
+  }
+});
+
 it('lets the host render the same step, or turn it off without sampling its count', async () => {
   vi.useFakeTimers();
   const stage = domStage({container:document.body});

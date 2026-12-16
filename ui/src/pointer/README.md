@@ -996,7 +996,7 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 
 ### Step captions
 
-While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room, and never covers the arrow, its label, a highlighted place or its note. If no side fits, the visual caption is hidden.
+While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room, and never covers the arrow, its label, a highlighted place or its note. If no side fits, the visual caption is hidden. For a reader who prefers less motion the place is highlighted instead, and the same words stay beside it.
 
 One polite status region announces each step once, even as the arrow moves. It is mounted, empty, at the first step and kept until the stage is removed; only its text changes. While the stage shows a caption, the pointer does not also call its `announce`, so a screen reader hears one message per step.
 
