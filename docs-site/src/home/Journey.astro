@@ -28,7 +28,7 @@ const stops = BEATS.map(({ name, from }, i) => ({ name, i, left: (from / T.end) 
           </>
         ) : (
           <>
-            <h2>{h.split(' ').map((word, n) => <><span class="w"><span style={`--i:${n}`}>{word}</span></span>{' '}</>)}</h2>
+            {h && <h2>{h.split(' ').map((word, n) => <><span class="w"><span style={`--i:${n}`}>{word}</span></span>{' '}</>)}</h2>}
             <p>{s}</p>
           </>
         )}

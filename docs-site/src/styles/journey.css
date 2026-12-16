@@ -104,11 +104,11 @@
   text-align: center;
 }
 .js .journey-words li.room,
-.js .journey-words li.blog {
+.js .journey-words li:is(.blog, .share) {
   top: 24%;
   max-width: 25vw;
 }
-.js .journey-words li:is(.room, .blog) h2 {
+.js .journey-words li:is(.room, .blog, .share) h2 {
   font-size: clamp(36px, 5.4vw, 88px);
 }
 .js .journey-words li.open p,
@@ -267,7 +267,7 @@
 }
 @media (max-aspect-ratio: 5/4) {
   .js .journey-words li.room,
-  .js .journey-words li.blog {
+  .js .journey-words li:is(.blog, .share) {
     top: clamp(26px, 6.5vh, 70px);
     max-width: none;
   }
@@ -313,4 +313,9 @@
 }
 .js .journey.is-words .journey-words {
   position: static;
+}
+
+/* While the article is read its own words are on screen. These are for a screen reader. */
+.js .journey-words li.read p {
+  opacity: 0 !important;
 }

@@ -2,13 +2,13 @@
  * The one board of the film. It lies down as a dashboard, hangs as slides and unrolls as an article.
  * It is never swapped for a picture of itself: the ten bars are the same ten all the way.
  */
+import { Article, STEPS, type Reading } from './article.ts';
 import { CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { AIRLINES, AIRPORTS, at, overall, percent } from '../flights.ts';
 import { INK, SoftBox, YELLOW, clamp, ease, lerp, paint, pop, print, ring, show, type Print } from './kit.ts';
 
 export const WIDE = 16;
 export const TALL = 10;
-export const PAGE = 8.6;
 const COLOURS = ['#0b8f84', '#d65a1f'];
 const NUMBERS = ['#07776e', '#b3440f'];
 const LYING = 14.6;
@@ -29,10 +29,7 @@ export interface Look {
   /** The small charts at the back. */
   readonly extras: number;
   readonly titles: readonly number[];
-  readonly page: number;
-  readonly line: (i: number) => number;
-  readonly mark: number;
-  readonly thread: number;
+  readonly reading: Reading;
   readonly ripple: number;
   readonly clock: number;
   /** The colour of the numbers while they stand against the sky. */
@@ -58,7 +55,7 @@ export const height = (rate: number) => rate * LYING;
 
 export class Board extends Group {
   private readonly slab = new SoftBox(paint('#fffdf8', { roughness: 0.9, emissive: '#fff6e6', emissiveIntensity: 0.14 }), 0.3).size(WIDE, TALL, 0.5);
-  private readonly sheet = new SoftBox(paint('#fffdf8', { roughness: 0.9, emissive: '#fff6e6', emissiveIntensity: 0.14 }), 0.3);
+  readonly article = new Article();
   private readonly bars: SoftBox[][];
   private readonly values: Print[][];
   private readonly totals: Print[];
@@ -67,17 +64,13 @@ export class Board extends Group {
   private readonly ticks: Group[];
   private readonly coins: Group[];
   private readonly titles: Print[];
-  private readonly lines: Group[];
-  private readonly words: Print[][];
-  private readonly mark: Mesh;
-  private readonly thread: Mesh<TubeGeometry>;
   private readonly wave: Mesh<RingGeometry, MeshBasicMaterial>;
   private readonly extras = new Group();
 
   constructor() {
     super();
     this.slab.position.z = -0.25;
-    this.add(this.slab, this.sheet);
+    this.add(this.slab, this.article);
     this.bars = AIRLINES.map((_, a) => AIRPORTS.map(() => this.put(new SoftBox(paint(COLOURS[a]!, { roughness: 0.55 }), 0.09))));
     this.values = AIRLINES.map((airline, a) => AIRPORTS.map((airport) => this.put(print(percent(at(airline, airport).rate), 0.4, { color: '#ffffff' }))));
     this.totals = AIRLINES.map((airline, a) => this.put(print(percent(overall(airline).rate), 0.95, { color: '#ffffff', weight: 800 })));
@@ -97,27 +90,6 @@ export class Board extends Group {
     this.ticks = AIRPORTS.map(() => disc(0.34, '✓', 0.42));
     this.coins = [1, 2, 3].map((n) => disc(0.42, String(n), 0.52));
     this.titles = ['1. In total, America West looks better', '2. Now the same flights, airport by airport', '3. Alaska is late less often at all five', 'The total said one thing, every airport another'].map((text) => this.put(print(text, 0.66, { weight: 780 })));
-    this.lines = [0, 1, 2].map(() => this.put(new Group()));
-    const ink = (words: string, line: number, x = 0) => {
-      const word = print(words, 0.56, { weight: 500, left: true, color: '#35343c' });
-      word.position.set(x, 0, 0.02);
-      this.lines[line]!.add(word);
-      return word;
-    };
-    const first = ink('In total, America West is late less often.', 0);
-    const but = ink('But ', 1);
-    const word = ink('at every airport', 1, but.wide - 0.02);
-    const rest = ink(' it is Alaska.', 1, but.wide + word.wide - 0.06);
-    const last = ink('The total said the opposite.', 2);
-    this.words = [[first], [but, word, rest], [last]];
-    this.mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: YELLOW, toneMapped: false }));
-    this.mark.userData = { x: but.wide, wide: word.wide };
-    this.lines[1]!.add(this.mark);
-
-    // From the word to the bars it is about.
-    const from = new Vector3(-6 + but.wide + word.wide / 2, -TALL / 2 - 4, 0.1);
-    const path = new CatmullRomCurve3([from, new Vector3(2.4, -TALL / 2 - 3.1, 1.5), new Vector3(6.9, -TALL / 2 - 0.5, 1.7), new Vector3(7.3, -0.9, 1.3), new Vector3(5.4, 0.33, 0.7)]);
-    this.thread = this.put(new Mesh(new TubeGeometry(path, 90, 0.085, 8), paint(YELLOW, { emissive: YELLOW, emissiveIntensity: 0.5 })));
     this.wave = this.put(new Mesh(new RingGeometry(0.86, 1, 64), new MeshBasicMaterial({ color: YELLOW, transparent: true, side: DoubleSide, toneMapped: false })));
     this.dress();
   }
@@ -207,17 +179,17 @@ export class Board extends Group {
     });
     this.coins.forEach((coin, i) => {
       const much = look.coin(i);
-      const page = ease.inOut(clamp(look.page * 1.2));
+      const page = ease.inOut(clamp(look.reading.words * 1.4));
       const now = look.active === i ? 1.22 : 0.86;
       coin.visible = much > 0.01;
       const flat = [(i - 1) * 4.6, -4.1] as const;
       const slide = [(i - 1) * 1.15, -4.48] as const;
       coin.position.set(
-        lerp(lerp(flat[0], slide[0], hang), -6.75, page),
-        lerp(lerp(flat[1], slide[1], hang), -TALL / 2 - 2.55 - i * 1.45, page),
+        lerp(lerp(flat[0], slide[0], hang), STEPS[i]![0], page),
+        lerp(lerp(flat[1], slide[1], hang), STEPS[i]![1], page),
         lerp(0.1, 0.12, hang) + Math.sin(Math.PI * page) * 1.5,
       );
-      coin.scale.setScalar(Math.max(0.001, much * lerp(lerp(1, now * 0.82, hang), 0.95, page)));
+      coin.scale.setScalar(Math.max(0.001, much * lerp(lerp(1, now * 0.82, hang), 0.9, page)));
     });
     this.titles.forEach((title, i) => {
       title.position.set(0, 4.05, 0.04);
@@ -227,22 +199,9 @@ export class Board extends Group {
     this.extras.scale.set(1, 1, Math.max(0.001, look.extras));
     this.extras.position.z = (look.extras - 1) * 0.3;
 
-    const page = look.page;
-    this.sheet.visible = page > 0.01;
-    const long = Math.max(0.6, PAGE * page);
-    this.sheet.size(WIDE, long, 0.5).position.set(0, -TALL / 2 - long / 2 + 0.3, -0.26);
-    this.lines.forEach((line, i) => {
-      const much = look.line(i);
-      line.visible = much > 0.01;
-      line.position.set(-5.95 + (1 - much) * 0.8, -TALL / 2 - 2.55 - i * 1.45, 0.05);
-      for (const word of this.words[i]!) show(word, much);
-    });
-    const { x, wide } = this.mark.userData as { x: number; wide: number };
-    const under = lerp(0.1, 1, look.mark);
-    this.mark.scale.set(wide, 0.72 * under, 1);
-    this.mark.position.set(x + wide / 2, -0.36 + 0.36 * under, 0.005);
-    this.thread.visible = look.thread > 0.01;
-    this.thread.geometry.setDrawRange(0, Math.floor(90 * clamp(look.thread)) * 8 * 6);
+    this.article.draw(look.reading);
+    // on the page the board is a figure like the others, without edges of its own
+    this.slab.position.z = -0.25 - 0.3 * clamp(look.reading.open * 4);
     this.wave.visible = look.ripple > 0 && look.ripple < 1;
     this.wave.position.set(3, -2.6, 0.06);
     this.wave.scale.setScalar(0.4 + look.ripple * 9);

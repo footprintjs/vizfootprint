@@ -7,6 +7,7 @@
  */
 import { AmbientLight, BufferGeometry, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, SphereGeometry, Vector2, Vector3, WebGLRenderer, ConeGeometry, CanvasTexture, Color, Euler, TubeGeometry, CatmullRomCurve3 } from 'three';
 import { Board, TALL, bar, coinAt, height } from './board.ts';
+import { FOOT, HEAD, MIDDLE } from './article.ts';
 import { Cards, Confetti, Crowd } from './crowd.ts';
 import { Figure, type Reach } from './figure.ts';
 import { INK, SoftBox, clamp, during, ease, lerp, mixColour, paint, pop, ring, soft, win } from './kit.ts';
@@ -23,9 +24,10 @@ const HALL = 70;
 const STAGE = -3;
 const SQUARE = 200; // how far back the square is
 const SMALL = 0.2;
-const HUNG = 0.62;
+const HUNG = 0.5;
+const HIGH = 0.4 - FOOT * HUNG; // the board, on a page that reaches the ground
 const GROWN = 1.42; // on the stage the two are larger, to be seen from the back row
-const TOP = 9.4 + (TALL / 2) * HUNG; // the top edge of the article
+const TOP = HIGH + HEAD * HUNG; // the top edge of the article
 
 const person: readonly Move[] = [
   { do: 'walk', from: 0.1, to: T.meet, at: [-0.62, 0, 0] },
@@ -100,16 +102,24 @@ const EYE: readonly (readonly [number, V, V])[] = [
   [36.9, [HALL, 1, 19.5], [HALL, 1.8, -3]],
 ];
 const EYE2: readonly (readonly [number, V, V])[] = [
-  [36.9, [0, 9, SQUARE + 24], [0, 9, SQUARE]],
-  [38.4, [-2.5, 6.6, SQUARE + 25], [0, 6.4, SQUARE]],
-  [40.8, [2, 5.8, SQUARE + 22.5], [0, 6.4, SQUARE]],
-  [42.2, [1.4, 6, SQUARE + 18.5], [0, 6.2, SQUARE]],
-  [43.4, [-1.5, 7, SQUARE + 23], [0, 6.6, SQUARE]],
-  [45.2, [0, 8.4, SQUARE + 26], [0, 7.6, SQUARE]],
-  [T.end, [0, 13.2, SQUARE + 13.5], [0, 14.2, SQUARE]],
+  [T.cut, [0, HIGH, SQUARE + 22], [0, HIGH, SQUARE]],
+  [38.3, [-2, HIGH - 0.6, SQUARE + 22], [0, HIGH - 0.4, SQUARE]],
+  [40.2, [1.6, HIGH - 1.6, SQUARE + 28], [0, HIGH - 0.2, SQUARE]],
+  // down the page, a figure at a time
+  [42, [-0.8, HIGH + 0.4, SQUARE + 17], [0, HIGH + 0.7, SQUARE]],
+  [43.2, [-0.4, HIGH + 0.2, SQUARE + 17], [0, HIGH + 0.3, SQUARE]],
+  [44.6, [1, HIGH - 5.1, SQUARE + 15.6], [0, HIGH - 5.1, SQUARE]],
+  [45.8, [0.8, HIGH - 5.5, SQUARE + 15.6], [0, HIGH - 5.5, SQUARE]],
+  [47.2, [-1, HIGH - 9.6, SQUARE + 15.6], [0, HIGH - 9.7, SQUARE]],
+  [48.2, [-0.8, HIGH - 10, SQUARE + 15.8], [0, HIGH - 10.1, SQUARE]],
+  [49.8, [0.6, 4.4, SQUARE + 17.5], [0, 3.7, SQUARE]],
+  [51.6, [0, 9.4, SQUARE + 46], [0, 12.9, SQUARE]],
+  [53, [0, 13, SQUARE + 45], [0, 14.4, SQUARE]],
+  [55.2, [0, TOP + 0.3, SQUARE + 15], [0, TOP + 1.6, SQUARE]],
+  [T.end, [0, TOP + 0.7, SQUARE + 13.5], [0, TOP + 1.7, SQUARE]],
 ];
 
-const FOOT = 'M22 15.5C30 15 36 18 35.5 25 35 30 29 31 28 36 27.5 40 33 43 32.5 50 32 56 27 59 22 58.5 17 58 14 54 13 48 12 41 9 33 9 27 9 20 15 16 22 15.5Z';
+const SOLE = 'M22 15.5C30 15 36 18 35.5 25 35 30 29 31 28 36 27.5 40 33 43 32.5 50 32 56 27 59 22 58.5 17 58 14 54 13 48 12 41 9 33 9 27 9 20 15 16 22 15.5Z';
 const TOES = [[8.5, 17, 2.6], [13.5, 13, 3], [19.5, 10.5, 3.2], [26.5, 9, 3.5], [35, 9, 4.6]] as const;
 
 function footprints() {
@@ -119,7 +129,7 @@ function footprints() {
   const pen = canvas.getContext('2d')!;
   pen.scale(2, 2);
   pen.fillStyle = '#fff';
-  pen.fill(new Path2D(FOOT));
+  pen.fill(new Path2D(SOLE));
   for (const [x, y, r] of TOES) {
     pen.beginPath();
     pen.arc(x, y, r, 0, 7);
@@ -237,7 +247,7 @@ export class Film {
         cloud.add(ball);
       }
       cloud.scale.set(1.2, 0.72, 0.8);
-      cloud.position.set(i < 4 ? [-19, -11.5, 12.5, 24][i]! : (i - 6) * 13, i < 4 ? 1.4 + (i % 2) * 1.9 : 9.5 + (i % 3) * 3.2, i < 4 ? -15 : SQUARE - 17);
+      cloud.position.set(i < 4 ? [-19, -11.5, 12.5, 24][i]! : (i - 6) * 13, i < 4 ? 1.4 + (i % 2) * 1.9 : 9 + i * 2.1, i < 4 ? -15 : SQUARE - 17);
       this.clouds.add(cloud);
     }
 
@@ -292,7 +302,8 @@ export class Film {
       eye.copy(to).add(gap);
     }
     const shake = ring(T.land, t, 40, 7) * 0.12 + ring(T.wall, t, 46, 6) * 0.22 + ring(T.split + 0.1, t, 40, 6) * 0.06;
-    const away = lerp(0.72, 1, soft(4.4, 6.4, t));
+    // up close, and while the page is read, a narrow screen needs its own distance
+    const away = lerp(0.72, 1, soft(4.4, 6.4, t)) + during(T.press, T.share, t, 1.2) * 0.14;
     eye.sub(to).multiplyScalar(Math.pow(this.near, away)).add(to);
     eye.x += Math.sin(clock * 0.5) * 0.12;
     eye.y += Math.sin(clock * 0.37) * 0.08 + shake;
@@ -300,7 +311,7 @@ export class Film {
     this.camera.lookAt(to);
     // Beside the slides and the article there is a column for the words; on a narrow screen they go on top.
     const { x: w, y: h } = this.screen;
-    const beside = this.aspect > 1.25 ? (0.07 * soft(T.fold, T.grab, t) + 0.05 * soft(T.throw, T.wall, t)) * (1 - soft(T.rest - 0.2, T.rest + 1.6, t)) : 0;
+    const beside = this.aspect > 1.25 ? (0.07 * soft(T.fold, T.grab, t) + 0.05 * soft(T.throw, T.wall, t)) * (1 - soft(40.8, T.press, t)) : 0;
     this.camera.setViewOffset(w, h, -w * beside, this.aspect < 1 ? -h * 0.05 : 0, w, h);
     this.camera.updateMatrixWorld();
     return to;
@@ -338,7 +349,7 @@ export class Film {
     }
     if (t >= T.cut) {
       const down = ring(T.hang, t, 9, 3.5);
-      at.set(0, 9.4 + down * 0.35, SQUARE);
+      at.set(-MIDDLE * HUNG * soft(T.unroll, T.unroll + 0.5, t), HIGH + down * 0.35, SQUARE);
       turn.set(0, down * 0.04, 0);
       scale = HUNG;
       hang = 1;
@@ -346,7 +357,7 @@ export class Film {
     return { at, turn, scale, hang };
   }
 
-  private carry(t: number) {
+  private carry(t: number, clock: number) {
     const { board, camera } = this;
     const { at, turn, scale, hang } = this.path(t);
     board.position.copy(at);
@@ -374,10 +385,13 @@ export class Film {
       active: t < T.slide2 ? 0 : t < T.slide3 ? 1 : t < T.cut ? 2 : -1,
       extras: pop(T.bars + 0.4, t, 0.7) * (1 - soft(T.fold - 0.1, T.fold + 0.5, t)),
       titles: [during(T.wall, T.slide2 + 0.1, t, 0.2), during(T.slide2 + 0.1, T.slide3 + 0.05, t, 0.2), t < T.cut ? soft(T.slide3 + 0.05, T.slide3 + 0.3, t) : 0, t < T.cut ? 0 : 1],
-      page: ease.bounce(win(T.unroll, T.unroll + 1.1, t)),
-      line: (i) => soft(T.unroll + 0.9 + i * 0.4, T.unroll + 1.4 + i * 0.4, t),
-      mark: lerp(0, 0.1, soft(T.unroll + 1.9, T.unroll + 2.2, t)) + soft(T.press, T.press + 0.25, t) * 0.9,
-      thread: ease.inOut(win(T.press + 0.1, T.press + 0.85, t)),
+      reading: {
+        open: win(T.unroll, T.unroll + 1.5, t),
+        words: Math.max(0, t - T.unroll - 0.9),
+        figures: [t - T.fly, t - T.rates, t - T.flights],
+        presses: [win(T.press, T.press + 1, t), win(T.press2, T.press2 + 1, t), win(T.press3, T.press3 + 1, t)],
+        clock,
+      },
       ripple: win(T.tap + 0.2, T.tap + 1.1, t),
       clock: t,
       ink: t < T.aha ? '#ffffff' : INK,
@@ -472,10 +486,17 @@ export class Film {
       arrow.position.copy(this.on(...(at3(stops, t).toArray() as [number, number, number])));
       arrow.scale.setScalar(Math.max(0.001, 0.95 * pop(T.stage + 0.5, t, 0.4) * (1 - soft(T.pull - 0.3, T.pull, t))));
     } else {
-      const go = ease.inOut(win(T.press - 1.2, T.press - 0.2, t));
-      const to = this.on(-1.35, -TALL / 2 - 4.15, 0.4);
-      arrow.position.set(lerp(6.5, to.x, go), lerp(0.4, to.y, go) - tap(T.press) * 0.12, lerp(SQUARE + 6, to.z + 0.35 - tap(T.press) * 0.3, go));
-      arrow.scale.setScalar(Math.max(0.001, 0.62 * pop(T.press - 1.2, t, 0.4) * (1 - soft(T.share + 0.6, T.share + 1, t))));
+      const [first, second, third] = [0, 1, 2].map((i) => this.board.article.link(i)) as [V, V, V];
+      const stops: [number, V][] = [
+        [T.press - 1.2, [3, -9, 3]], [T.press - 0.15, first], [T.press + 0.6, first],
+        [T.fly + 0.3, [-9.6, -5.4, 0.9]], [T.press2 - 0.15, second], [T.press2 + 0.6, second],
+        [T.rates + 0.3, [-9.4, -15, 0.9]], [T.press3 - 0.15, third], [T.press3 + 0.6, third], [T.flights + 1, [-9, -28.6, 0.9]],
+      ];
+      const press = Math.max(tap(T.press), tap(T.press2), tap(T.press3));
+      arrow.position.copy(this.on(...(at3(stops, t).toArray() as [number, number, number])));
+      arrow.position.z -= press * 0.2;
+      arrow.position.y -= press * 0.06;
+      arrow.scale.setScalar(Math.max(0.001, 0.5 * pop(T.press - 1.2, t, 0.4) * (1 - soft(T.share - 0.5, T.share, t))));
     }
   }
 
@@ -504,7 +525,7 @@ export class Film {
         const hop = going ? Math.abs(Math.sin(t * 11 + r * 6)) * 0.22 : joy * Math.abs(Math.sin(clock * (4 + r * 2) + r * 9)) * 0.2 + Math.sin(clock * 1.8 + r * 8) * 0.01;
         return { at: new Vector3(x, 0, z), up: hop, arms: joy * (r > 0.45 ? 1 : 0.2), turn: going ? (-way * Math.PI) / 2 : face, size: 0.95 + r * 0.2 };
       });
-      const source = this.on(0, 0, 0.6);
+      const source = this.on(MIDDLE, -17, 0.6);
       cards.draw((i) => {
         const { x, z, r, face } = home(i);
         const u = win(T.share + r * 0.9, T.share + 1.2 + r * 0.9, t);
@@ -560,7 +581,7 @@ export class Film {
       ribbon.visible = flown > 0 && tail < 200;
       ribbon.geometry.setDrawRange(tail * 36, Math.max(0, Math.floor(200 * flown) - 5 - tail) * 36);
     });
-    this.carry(t);
+    this.carry(t, clock);
     this.point(t);
     this.figures(t, clock);
     this.people(t, clock);
@@ -568,7 +589,7 @@ export class Film {
     this.confetti.draw([
       { at: new Vector3(DX, DECK + 1.5, 1.5), age: t - T.aha, wide: 15, high: 15 },
       { at: new Vector3(HALL, STAGE + 2, -1), age: t - T.slide3 - 0.9, wide: 26, high: 24 },
-      { at: this.square.visible ? this.on(0, 0, 1) : new Vector3(), age: t - T.share, wide: 14, high: 13 },
+      { at: this.square.visible ? this.on(MIDDLE, -2, 1) : new Vector3(), age: t - T.share - 0.2, wide: 24, high: 14 },
     ]);
 
     // Light. In the hall the house lights go down and the stage is lit.
