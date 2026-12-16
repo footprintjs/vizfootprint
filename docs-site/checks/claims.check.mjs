@@ -192,3 +192,13 @@ test('How it works names four layers, bottom to top, each a picture of the floor
     assert.ok(alt.length > 40, `${id} has words for a reader who cannot see it`);
   }
 });
+
+test('every page outside the docs has a description a search engine shows whole', () => {
+  const pages = join(site, 'src/pages');
+  const said = readdirSync(pages, { recursive: true }).filter((name) => String(name).endsWith('.astro')).flatMap((name) => {
+    const text = readFileSync(join(pages, String(name)), 'utf8');
+    return [...text.matchAll(/description(?:=| = )["']([^"'{}]+)["']/g)].map(([, words]) => [String(name), words]);
+  });
+  assert.ok(said.length >= 5, 'the pages were found');
+  for (const [name, words] of said) assert.ok(words.length <= 160, `${name}: ${words.length} characters`);
+});
