@@ -143,7 +143,21 @@ button {
   border-radius: 50%;
   color: var(--fg-muted);
 }
+@media (max-width: 980px) {
+  .site-head .wide {
+    display: none;
+  }
+}
 @media (max-width: 620px) {
+  .site-head {
+    gap: 10px;
+  }
+  .site-head nav {
+    gap: 11px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .site-head .brand span,
   .site-head .wide {
     display: none;
   }

@@ -50,7 +50,8 @@ test('a name in code on a page is still the library’s name for it', () => {
 });
 
 test('every link from a docs page leads somewhere', () => {
-  const pages = new Set(docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1')));
+  const own = readdirSync(join(site, 'src/pages'), { withFileTypes: true }).map(({ name }) => name.replace(/\.astro$/, ''));
+  const pages = new Set([...docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1')), ...own]);
   const lost = [];
   for (const path of docs) {
     for (const [, to] of read(path).matchAll(/\]\(([^)\s]+)\)/g)) {
@@ -94,5 +95,20 @@ test('every feature has a page, and a demo to press', async () => {
   const all = FEATURES.flatMap(({ items }) => items);
   assert.equal(all.length, 12);
   assert.deepEqual([...all, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
-  for (const { demo } of all) assert.match(demo.at, /^(#try|https:\/\/footprintjs\.github\.io\/vizfootprint-demos\/)/);
+  const { GROUPS, PIECES } = await import('../src/gallery/list.ts');
+  const here = ['#try', ...GROUPS.map(({ id }) => `/components/#${id}`), ...PIECES.map(({ id }) => `/components/${id}/`)];
+  for (const { demo } of all) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
+});
+
+test('every component on the list has its example, and every example is on the list', async () => {
+  const { PIECES } = await import('../src/gallery/list.ts');
+  const files = readdirSync(join(site, 'src/gallery/examples')).map((name) => name.replace(/\.tsx$/, ''));
+  assert.deepEqual(PIECES.map(({ id }) => id).sort(), files.sort());
+});
+
+test('the numbers in the film are the orders the components count', async () => {
+  const { countBy } = await import('../src/gallery/cafe.ts');
+  const film = [...read(join(site, 'src/pages/how-it-works.astro')).matchAll(/drink: '(\w+)'.*?n: (\d+)/g)].map(([, drink, n]) => [drink, Number(n)]);
+  assert.equal(film.length, 4);
+  assert.deepEqual(film, countBy('drink').map(Object.values).map(([drink, n]) => [drink, n]));
 });

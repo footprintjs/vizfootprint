@@ -1,0 +1,38 @@
+---
+import '../../styles/sections.css';
+import '../../styles/gallery.css';
+import { Code } from 'astro:components';
+import Page from '../../home/Page.astro';
+import Footer from '../../home/Footer.astro';
+import Exhibit from '../../gallery/Exhibit.tsx';
+import { GROUPS, PIECES } from '../../gallery/list.ts';
+
+export function getStaticPaths() {
+  return PIECES.map((piece, i) => ({
+    params: { id: piece.id },
+    props: { piece, group: GROUPS.find(({ pieces }) => pieces.includes(piece))!, before: PIECES[i - 1], after: PIECES[i + 1] },
+  }));
+}
+const { piece, group, before, after } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const files = import.meta.glob<string>('../../gallery/examples/*.tsx', { query: '?raw', import: 'default', eager: true });
+const code = files[`../../gallery/examples/${piece.id}.tsx`]!.trim();
+---
+
+<Page title={`${piece.name}: a live example`} description={`${piece.says} Live, with its code and the context an agent reads from it.`} skip={{ to: '#main', says: 'Skip to the example' }}>
+  <article class="one-piece">
+    <p class="kicker"><a href={`${base}/components/#${group.id}`}>{group.title}</a></p>
+    <h1>{piece.name}</h1>
+    <p class="band-lede">{piece.says}</p>
+    <p class="piece-watch"><b>Watch:</b> {piece.watch}</p>
+    <Exhibit id={piece.id} agent={piece.agent} client:load />
+    <h2>The code</h2>
+    <p class="band-lede">This file is the one running above. <code>view</code> is the <a href={`${base}/start/`}>session on the screen</a>, and <code>cafe.ts</code> holds the made-up orders and <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/cafe.ts">the counting</a>.</p>
+    <Code code={code} lang="tsx" themes={{ light: 'github-light', dark: 'github-dark' }} />
+    <nav class="piece-next" aria-label="More components">
+      {before && <a href={`${base}/components/${before.id}/`}>← {before.name}</a>}
+      {after && <a href={`${base}/components/${after.id}/`}>{after.name} →</a>}
+    </nav>
+  </article>
+  <Footer />
+</Page>

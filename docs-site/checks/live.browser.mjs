@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
+import { PIECES } from '../src/gallery/list.ts';
 import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
@@ -224,12 +225,43 @@ test('the chart on the accessibility page is picked and read with the keyboard a
 
 test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
   const { page } = await open(t, PHONE);
-  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/']) {
+  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'components/', 'components/bar/', 'components/cockpit/']) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
   await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
   await page.getByRole('link', { name: /^Try Show/ }).click();
-  await page.locator('.desk').waitFor();
-  assert.match(page.url(), /\/vizfootprint\/#try$/);
+  await page.getByRole('button', { name: 'Agent, show me Mocha' }).waitFor();
+  assert.match(page.url(), /\/vizfootprint\/components\/arrow\/$/);
 });
+
+test('every component draws, fits a phone, and what the agent reads follows a pick by the agent', async (t) => {
+  const { page } = await open(t);
+  for (const { id, agent } of PIECES) {
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/${id}/`);
+    await page.waitForFunction(() => document.querySelector('.exhibit-stage') && !document.querySelector('.exhibit-wait'));
+    assert.equal(await page.getByText('could not be drawn').count(), 0, id);
+    await page.setViewportSize(PHONE.viewport);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
+    await page.setViewportSize(DESKTOP.viewport);
+    if (!agent) continue;
+    await page.getByRole('button', { name: 'Let an agent pick Mocha' }).click();
+    const strip = page.getByRole('region', { name: 'What the agent reads' });
+    await strip.getByText('s1, by the agent').waitFor();
+    await strip.getByText('drink = Mocha').first().waitFor();
+    await strip.getByText('look at Mocha alone').waitFor();
+  }
+});
+
+for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a screen with less motion', { ...DESKTOP, reducedMotion: 'reduce' }]]) {
+  test(`the film of how it works shows one beat at a time, and ends on the chart, on ${name}`, async (t) => {
+    const { page } = await open(t, look);
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/`);
+    const beats = page.locator('.sheets-rail [data-to]');
+    for (let i = 0; i < (await beats.count()); i++) {
+      await beats.nth(i).click();
+      await page.locator(`[data-beat="${i}"].on`).waitFor();
+      assert.equal(await page.locator('[data-beat].on').count(), 1);
+    }
+  });
+}
