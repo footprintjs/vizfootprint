@@ -2,7 +2,7 @@ import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { boundField } from '../charts/binding.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';
 import type { MarkDraw } from './markDraw.js';
-import { cellOf, edge } from './rowValues.js';
+import { cellOf, edge, num } from './rowValues.js';
 import { slotName } from '../primitives/slotValues.js';
 
 export interface BoxPlotRendererOptions extends WarningPlacementOption {
@@ -34,7 +34,8 @@ export function boxPlotMark(d: MarkDraw, options: BoxPlotRendererOptions): JSX.E
     whiskerLo: edge(cellOf(r, 'whiskerLo')),
     whiskerHi: edge(cellOf(r, 'whiskerHi')),
     outliers: outliersOf(r['outliers']),
-    count: typeof r['count'] === 'number' ? r['count'] : 0,
+    // a summary that says no count has none: the box is drawn, and no row count is said of it
+    count: num(cellOf(r, 'count')),
   }));
   return (
     <VizBoxPlot

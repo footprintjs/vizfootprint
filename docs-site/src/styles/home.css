@@ -127,6 +127,7 @@ button {
   font-size: 14.5px;
 }
 .site-head nav a {
+  padding-block: 9px;
   color: var(--fg-muted);
   text-decoration: none;
 }

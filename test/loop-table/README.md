@@ -145,63 +145,63 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 **`select`** Click one mark (a bar)
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: 1; since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-many`** Shift-click a second mark
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 4, products 4, grid 4
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`exclude`** Flip a selection to "all but these"
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved; linked charts named: sizes, products, grid; row counts read: sizes 3, products 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`brush`** Drag across a scatter plot (a range on x)
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: filter by user
 - reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 3, grid 3
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; chart sizes, selection chips say what was done
 
 **`select-cell`** Click a heat-map cell
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, regions, products; row counts read: sizes 2, regions 2, products 2
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips says what was done
 
 **`select-neighbourhood`** Pick a node and its neighbours in a node-link chart
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: select by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: select by user
 - reaches the agent: yes. acts page: select by user; recent acts: select by user; selection changes: unavailable (unsupported-value); since: activeSelections, filters, time, paths moved
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: **no**, gap new. no part the gesture changed says: cold (changed: selection chips, commit log, time bar, branch map)
 
 **`clear`** Clear one chart's selection
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: clear by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: clear by user
 - reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: 1; since: views, activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: sizes, products, grid
 - the agent can do it: yes. 1 call (viz.dispatch select) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
 **`clear-all`** Clear every selection
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: clear by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: clear by user
 - reaches the agent: yes. acts page: clear by user; recent acts: clear by user; selection changes: unavailable before the gesture (unsupported-value); since: views, activeSelections, filters, clearedSelections, selectedRowCount, analyses, time, paths moved; linked charts named: products, grid
-- the agent can do it: yes. 1 call (viz.clear_all) ends in the person's state; every entry it added names agent; it also leaves agentCall (the tool call that made the act, which only an act made through a tool call has): commits is {"id":"s3","parent":"s2","viewId":"selections:clear","actorMeta":{"actor":"system","label":"clear all"},"kind":"point","field":"*","value":null,"clientViewIds":["selections:clear"],"predicateSQL":"null","cause":{"requestedBy":"who","computedBy":"who","intent":"clear all"},"ts":2,"clears":[{"viewId":"regions","kind":"point","field":"region"},{"viewId":"sizes","kind":"interval","field":"units"}]} for the person and {"id":"s3","parent":"s2","agentCall":{"toolCallId":"clear-all"},"viewId":"selections:clear","actorMeta":{"actor":"system","label":"clear all"},"kind":"point","field":"*","value":null,"clientViewIds":["selections:clear"],"predicateSQL":"null","cause":{"requestedBy":"who","computedBy":"who","intent":"clear all"},"ts":2,"clears":[{"viewId":"regions","kind":"point","field":"region"},{"viewId":"sizes","kind":"interval","field":"units"}]} for the agent
+- the agent can do it: yes. 1 call (viz.clear_all) ends in the person's state; every entry it added names agent; it also leaves agentCall (the tool call that made the act, which only an act made through a tool call has): commits is {"id":"s3","parent":"s2","viewId":"selections:clear","actorMeta":{"actor":"system","label":"clear all"},"kind":"point","field":"*","value":null,"clientViewIds":["selections:clear"],"predicateSQL":"null","cause":{"requestedBy":"who","computedBy":"who"},"ts":2,"clears":[{"viewId":"regions","kind":"point","field":"region"},{"viewId":"sizes","kind":"interval","field":"units"}]} for the person and {"id":"s3","parent":"s2","agentCall":{"toolCallId":"clear-all"},"viewId":"selections:clear","actorMeta":{"actor":"system","label":"clear all"},"kind":"point","field":"*","value":null,"clientViewIds":["selections:clear"],"predicateSQL":"null","cause":{"requestedBy":"who","computedBy":"who"},"ts":2,"clears":[{"viewId":"regions","kind":"point","field":"region"},{"viewId":"sizes","kind":"interval","field":"units"}]} for the agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map; selection chips, commit log say what was done
 
 **`vertical-drag`** Drag down a scatter plot set to brush y
 
-- recorded: yes. 1 commit by user, with the reason; opt-in journal: filter by user
+- recorded: yes. 1 commit by user, no reason; opt-in journal: filter by user
 - reaches the agent: yes. acts page: filter by user; recent acts: filter by user; selection changes: unavailable (unsupported-value); since: views, activeSelections, filters, selectedRowCount, analyses, time, paths moved; linked charts named: regions, products, grid; row counts read: regions 1, grid 1
 - the agent can do it: yes. 1 call (viz.dispatch filter) ends in the person's state; every entry it added names agent
 - shows on screen: yes. the same 8 parts change: chart sizes, chart regions, chart products, chart grid, selection chips, commit log, time bar, branch map
@@ -399,7 +399,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 - recorded: yes. 1 commit by user, with the reason; opt-in journal: describe by user
 - reaches the agent: yes. acts page: describe by user; recent acts: describe by user; selection changes: unavailable before the gesture (unsupported-value); since: notes, time, paths moved
-- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","label":"region — the South"}]} for the agent (the same at commits.value)
+- the agent can do it: yes. 1 call (viz.dispatch describe) ends in the person's state; every entry it added names agent; it also leaves basis (what an agent's words rest on, which the library demands of an agent only): notes.prose.record is {"text":"3 orders came from the South.","author":"who","refs":[{"span":[0,8],"commit":"s1","label":"region = South — the South"}]} for the person and {"text":"3 orders came from the South.","author":"who","basis":{},"refs":[{"span":[0,8],"commit":"s1","label":"region = South — the South"}]} for the agent (the same at commits.value)
 - shows on screen: yes. the same 4 parts change: commit log, time bar, branch map, note n1; note n1 says what was done
 
 **`check-number`** Ask the record to check a number a linked phrase states
@@ -627,7 +627,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 59 | 21 | 38 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 138 | 103 | 29 | 6 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 139 | 104 | 29 | 6 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |

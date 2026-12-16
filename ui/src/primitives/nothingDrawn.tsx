@@ -18,6 +18,7 @@
  */
 import type { UndrawnRows } from '../contract/marks/types.js';
 import { undrawnWords, type AxisTakes } from '../contract/marks/words.js';
+import { numberText } from './amount.js';
 import { TICK_CHAR_PX, type ScaleKind } from './scales.js';
 
 /**
@@ -72,7 +73,7 @@ export function nothingDrawn(ask: EmptyAsk): Empty | undefined {
   const host = counted === 0 ? undefined : ask.undrawn!.filtered === counted ? 'every row is filtered out' : undrawnWords(ask.undrawn!, ask.takes === undefined ? {} : { takes: ask.takes });
   // the reasons: the host's count, the chart's own counts, or "no rows" when there is none
   const named = [host, ...own, ask.unsaid].filter((why): why is string => why !== undefined);
-  if (named.length === 0) named.push(ask.given === 0 ? 'no rows' : `${String(ask.given)} ${ask.given === 1 ? 'row draws' : 'rows draw'} nothing`);
+  if (named.length === 0) named.push(ask.given === 0 ? 'no rows' : `${numberText(ask.given)} ${ask.given === 1 ? 'row draws' : 'rows draw'} nothing`);
   const text = `nothing is drawn: ${named.join('; ')}`;
   return { name: `${LEAD}${text}`, text };
 }

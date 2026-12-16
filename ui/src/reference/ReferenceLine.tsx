@@ -1,4 +1,5 @@
 import { useCustomChart } from '../chartContext/useCustomChart.js';
+import { numberText } from '../primitives/amount.js';
 import { captionFor } from './caption.js';
 import { reference, type ReferenceLineProps } from './model.js';
 
@@ -18,7 +19,7 @@ export function ReferenceLine(props: ReferenceLineProps) {
   const x = horizontal ? width - 7 : at;
   const y = horizontal ? at : 7;
   const { title, text, ...placement } = captionFor(props, at, data.value);
-  const words = title + (data.missing ? ` · ${data.missing} missing` : '');
+  const words = title + (data.missing ? ` · ${numberText(data.missing)} missing` : '');
   const halo = 'var(--vzf-surface, white)';
   return <g ref={refs?.root} data-vzf-reference={viewId} role="img" aria-roledescription="reference line" aria-label={words}
     pointerEvents="none" color="var(--vzf-ink, currentColor)">
@@ -29,7 +30,7 @@ export function ReferenceLine(props: ReferenceLineProps) {
     <text data-vzf-reference-label="" {...placement} dominantBaseline="middle" lengthAdjust="spacingAndGlyphs"
       fontSize={12} fontWeight={600} fill="currentColor" stroke={halo} strokeWidth={3}
       strokeLinejoin="round" paintOrder="stroke">{text}</text>
-    <path data-vzf-reference-anchor="" ref={refs?.mark({ key: viewId, label, measure: data.value })}
+    <path data-vzf-reference-anchor="" ref={refs?.mark({ key: viewId, label, measure: data.value, plain: true })}
       transform={`translate(${x} ${y})`} d="M0 -5 5 0 0 5 -5 0Z" pointerEvents="all"
       fill="currentColor" stroke={halo} strokeWidth={1.5} />
   </g>;

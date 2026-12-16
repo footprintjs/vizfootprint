@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useCustomChart } from '../chartContext/useCustomChart.js';
 import type { MarkScreen } from '../contract/locate.js';
 import { selectionForView } from '../contract/selection.js';
+import { numberText } from '../primitives/amount.js';
 import { Axis } from '../primitives/Axis.js';
 import { clipToWidth, linearScale, roundTicksThatFit, squeezedLength } from '../primitives/scales.js';
 import { CandleGlyph } from './CandleGlyph.js';
@@ -70,7 +71,7 @@ export function VizCandlestick(props: VizCandlestickProps) {
     const text = clipToWidth(period, step - 4, 7);
     return { position: x(i + 1), label: text.text, title: text.clipped ? period : undefined };
   });
-  const caption = (omitted ? omitted + ' omitted · ' : '') + unit;
+  const caption = (omitted ? numberText(omitted) + ' omitted · ' : '') + unit;
   const room = guides ? 86 : width - 8;
   const header = clipToWidth(caption, room, 5).text;
   const name = title + ' · ' + caption;

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { SessionViewState } from 'vizfootprint-ui';
 import { toStory } from 'vizfootprint-ui/story';
 import { Mini } from './Mini.tsx';
-import { QUESTION } from './names.ts';
+import { QUESTION, plain } from './names.ts';
 import { glideTo } from './glideTo.ts';
 import { pictureAt, type Step } from './thread.ts';
 
@@ -26,7 +26,7 @@ export function Story({ state, steps, onSeek }: StoryProps) {
           return (
             <li key={key}>
               {step && <Mini chart={step.change.on} picture={pictureAt(steps, step.id)} />}
-              <h4>{label}</h4>
+              <h4>{plain(label)}</h4>
               {notes?.map(({ id, words }) => <p key={id}>{words.caption}</p>)}
               <button type="button" className="desk-open" onClick={() => onSeek(at)}>
                 Open this step

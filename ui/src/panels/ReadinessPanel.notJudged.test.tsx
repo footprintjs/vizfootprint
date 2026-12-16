@@ -74,4 +74,16 @@ describe('the readiness panel at a position whose minimum could not be checked',
       cleanup();
     }
   });
+
+  it('the minimum is written as a count, and is left out when the wire sent none', () => {
+    const said = (minPoints?: number): string | null | undefined => {
+      const row = { id: 'reg', kind: 'transform', produces: 'evidence', ready: false, guardNotJudged: 'count-refused', ...(minPoints === undefined ? {} : { minPoints }) };
+      const { container } = render(<ReadinessPanel analyses={mapPollState({ records: [], cursor: null, head: null, analyses: [row] } as never).readiness} onAnalyze={() => {}} />);
+      const words = container.querySelector('.vzf-blocked')?.textContent;
+      cleanup();
+      return words;
+    };
+    expect(said(1200)).toBe('not judged here: the rows could not be counted, so its minimum of 1,200 rows cannot be checked');
+    expect(said()).toBe('not judged here: the rows could not be counted, so its minimum cannot be checked');
+  });
 });

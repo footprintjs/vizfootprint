@@ -43,6 +43,9 @@ it('hands off a whole map on overflow, preserves the selection and never uses a 
 
   page.rerender(<GeoMap {...scene} budget={{ maxVertices: -1 }} renderLarge={host}/>);
   expect(page.getByRole('status').textContent).toMatch(/Invalid/);
+  const crowd: GeoFeatureCollection = { type: 'FeatureCollection', features: Array.from({ length: 1201 }, () => geo.features[0]!) };
+  page.rerender(<GeoMap {...scene} geo={crowd} budget={{ maxFeatures: 1200 }}/>);
+  expect(page.getByRole('status').textContent).toBe('Map exceeds the SVG limit of 1,200 features. A large map renderer is required.');
   page.rerender(<GeoMap {...scene} budget={{ maxVertices: 8 }} renderLarge={host}/>);
   expect(page.container.querySelectorAll('[data-region]')).toHaveLength(2);
   expect(page.container.querySelector('[data-region="B"]')?.getAttribute('aria-pressed')).toBe('true');

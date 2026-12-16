@@ -1,9 +1,10 @@
-import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import { useCallback, useContext, useRef } from 'react';
 import { layerAddress } from 'vizfootprint/def';
 import { describe } from '../../chartContext/describe.js';
 import { Registry } from '../../chartContext/useChartDescription.js';
 import type { ChartDescriptionInput } from '../../chartContext/types.js';
 import type { LayerMount } from './types.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 /** Copy only the port's own data. An adapter's accessibility prose is never a fallback. */
 function inputFor(layer: LayerMount, viewId: string, includeValues: boolean): ChartDescriptionInput | undefined {
@@ -33,7 +34,7 @@ function inputFor(layer: LayerMount, viewId: string, includeValues: boolean): Ch
 export function useLayerSummary(viewId: string, layerId: string) {
   const store = useContext(Registry);
   const slot = useRef({});
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const key = slot.current;
     return () => store?.detach(key);
   }, [store]);

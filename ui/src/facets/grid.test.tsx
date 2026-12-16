@@ -114,6 +114,19 @@ async function example(
   };
 }
 
+it('counts the rows of a panel as people write them, in its caption and in its name', async () => {
+  const many = Array.from({ length: 1200 }, (_, i) => ({ id: `a${i}`, cohort: 'A', dose: i, response: i }));
+  const f = await example(true, undefined, false, [...many, rows[0]!]);
+  try {
+    await f.update();
+    const figures = [...f.el.querySelectorAll('figure')];
+    expect(figures.map((el) => el.querySelector('figcaption')?.textContent)).toEqual(['A · 1,200 rows', 'B · 1 row']);
+    expect(figures.map((el) => el.getAttribute('aria-label'))).toEqual(['A · 1,200 rows', 'B · 1 row']);
+  } finally {
+    await f.close();
+  }
+});
+
 it.each([false, true])('draws the two panels and records one brush through the view (typed=%s)', async (typed) => {
   const f = await example(typed);
   try {

@@ -11,14 +11,9 @@
  * | another noun                 | used in every sentence                                        |
  */
 import { describe, expect, it } from 'vitest';
-import { POINTS, counted, drawingWords, finishedWords, startedWords, stoppedWords } from './words.js';
+import { POINTS, drawingWords, finishedWords, startedWords, stoppedWords } from './words.js';
 
 describe('the words of a draw', () => {
-  it('counts with thousands separated', () => {
-    expect(counted(1234567)).toBe('1,234,567');
-    expect(counted(999)).toBe('999');
-  });
-
   it('says how far a draw has come', () => {
     expect(drawingWords(40_000, 120_000)).toBe('drawing: 40,000 of 120,000 points');
     expect(drawingWords(0, 1)).toBe('drawing: 0 of 1 point');

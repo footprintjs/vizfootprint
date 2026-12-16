@@ -246,8 +246,8 @@ describe('rule 3 — a component chooses no colour, and no number in an inline s
 /** Every file a source file names, resolved, value or type. */
 const targetsOf = (file: Source, files: readonly Source[]): string[] => importsOf(file).map((i) => resolve(file, i.from, files)?.name ?? i.from);
 
-/** The locate port's chart side reads the port's types, the scales and React — nothing a pointer, a tour or an agent would bring. */
-const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/(?:locate|screenBar)\.ts$|primitives\/scales\.ts$|react$)/;
+/** The locate port's chart side reads the port's types, the scales, React and the package's one layout effect — nothing a pointer, a tour or an agent would bring. */
+const LOCATE_MAY_READ = /^(charts\/locate\/|contract\/(?:locate|screenBar)\.ts$|primitives\/(?:scales|useIsomorphicLayoutEffect)\.ts$|react$)/;
 
 /**
  * And from the definition door, exactly three names, each the library's one owner of a rule a sentence or a
@@ -344,7 +344,8 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
 /**
  * The pointer shows an act; it holds no session and draws no chart. It reads its own files, the locate port, the
  * on-screen check, the one rule that names a band's slots (`primitives/slotValues.ts` · `slotName`, so a pick on a
- * band is asked by the band's own spelling), the one rule that says which window an axis draws
+ * band is asked by the band's own spelling), the one rule that writes an amount (`primitives/amount.ts` ·
+ * `amountText`, so the arrow's caption says an amount as the chart under it does), the one rule that says which window an axis draws
  * (`charts/window/windowSpan.ts` · `windowRefusal`, so no drag is offered for a window the chart refuses; the file
  * holds that rule alone and reads the session as types only, and the one reader of a date cell), the three named rules of the definition door the locate port may take
  * (`quote`, `momentOf`, `rowIdText`) and the arrangement's one address (`DASHBOARD_LAYOUT`), and two library doors as TYPES only: the session's act vocabulary and the agent's tool port
@@ -353,7 +354,7 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
  * read by the same rule, in the same words, as the port reads it. A host that wires `onScreen` has already loaded
  * that door: it hands `onScreen` the port.
  */
-const POINTER_MAY_READ = /^(pointer\/|contract\/(?:locate|screenBar)\.ts$|onScreen\/|primitives\/slotValues\.ts$|charts\/window\/windowSpan\.ts$)/;
+const POINTER_MAY_READ = /^(pointer\/|contract\/(?:locate|screenBar)\.ts$|onScreen\/|primitives\/(?:slotValues|amount)\.ts$|charts\/window\/windowSpan\.ts$)/;
 const SESSION = 'vizfootprint/session';
 const AGENT = 'vizfootprint/agent';
 const TYPES_ONLY: readonly string[] = [SESSION, AGENT];
@@ -406,7 +407,7 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(edges.sort()).toEqual(contract.map(file => `screen/index.ts → pointer/${file}.ts`).sort());
   });
 
-  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the axis\'s window rule, three named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
+  it('the pointer reaches only its own files, the locate port, the on-screen check, the band\'s slot-name rule, the amount rule, the axis\'s window rule, three named rules and the arrangement\'s address from the definition door, and the session\'s and the agent port\'s types', () => {
     const pointer = FILES.filter((f) => f.name.startsWith('pointer/'));
     expect(pointer.length).toBeGreaterThan(1);
     expect(pointer.flatMap((f) => pointerOverreach(f, FILES))).toEqual([]);

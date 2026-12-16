@@ -1,4 +1,4 @@
-import { MAX_SCREEN_ROWS, text, type Datum, type ScreenMark } from '../contract/locate.js';
+import { copyBar, MAX_SCREEN_ROWS, text, type Datum, type ScreenMark } from '../contract/locate.js';
 import { counted, visibleFrame } from './svgFrame.js';
 import type { BoundDescription, ChartContextAdapter } from './types.js';
 
@@ -17,7 +17,8 @@ export interface EChartsScatter {
 
 export interface EChartsPicture {
   readonly description: BoundDescription & { readonly kind: 'scatter' };
-  /** The authorized, drawn points of this render. x and measure are the plotted pair. */
+  /** The authorized, drawn points of this render. x and measure are the plotted pair.
+   * The measure is read out with its plain digits unless the point says plain: false. */
   readonly points: readonly (Datum & { readonly x: string | number })[];
 }
 
@@ -51,14 +52,14 @@ function picture(chart: EChartsScatter, snapshot: () => EChartsPicture) {
     }
     if (dots.length !== points.length) return;
     const marks: ScreenMark[] = [];
-    for (const { x, measure, key, label, outline = 'none' } of points) {
+    for (const { x, measure, key, label, outline = 'none', plain = true, mean } of points) {
       if (!(text(x) || Number.isFinite(x)) || !Number.isFinite(measure)) return;
       const pixel = chart.convertToPixel(series, [x, measure]);
       if (pixel.length !== 2 || !pixel.every(Number.isFinite) || !chart.containPixel(series, pixel)) return;
       const matches = dots.filter(dot => equal(dot.x, pixel[0]!) && equal(dot.y, pixel[1]!));
       if (matches.length !== 1) return;
       const { element } = matches[0]!;
-      marks.push({ key, label, measure, outline, element });
+      marks.push({ ...copyBar({ label, measure, outline, plain, mean }), key, element });
     }
     const frame = visibleFrame({ element: svg, marks, omitted });
     if (frame) return { description: counted(description, marks.length, omitted), frame };

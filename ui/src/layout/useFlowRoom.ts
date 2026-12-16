@@ -1,5 +1,6 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import type { FlowRoom } from './flowRows.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /**
  * The flow band's measured room (`FlowRoom`): its width, the gap between its cells, and a cell's chrome
@@ -9,7 +10,7 @@ import type { FlowRoom } from './flowRows.js';
  */
 export function useFlowRoom(band: RefObject<HTMLElement | null>, active: boolean): FlowRoom | undefined {
   const [room, setRoom] = useState<FlowRoom | undefined>(undefined);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!active || typeof ResizeObserver === 'undefined') return;
     const el = band.current;
     /* v8 ignore next -- the ref rides the band this same render returns; React attaches it before layout effects run */

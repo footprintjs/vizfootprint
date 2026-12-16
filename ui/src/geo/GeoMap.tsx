@@ -10,6 +10,8 @@ import { useGestures } from './navigation/useGestures.js';
 import { Controls } from './navigation/Controls.js';
 import { boundaryRoute, type BoundaryBudget, type BoundaryOverflow } from './budget/index.js';
 import { SpatialBrush, type SpatialBrushProps } from './draw/index.js';
+import { numberText } from '../primitives/amount.js';
+import type { ChartDrag } from '../primitives/brush.js';
 
 export interface MapScene extends Omit<VizMapProps, 'mapSpace' | 'overlay' | 'selection' | 'selected' | 'onEmit'> {
   readonly view: SessionView;
@@ -39,7 +41,7 @@ export function GeoMap({ budget, renderLarge, ...scene }: GeoMapProps) {
   if (route.kind === 'refuse')
     return (
       <p role="status">
-        Map exceeds the SVG limit of {route.overflow.max} {route.overflow.limit}. A large map renderer is required.
+        Map exceeds the SVG limit of {numberText(route.overflow.max)} {route.overflow.limit}. A large map renderer is required.
       </p>
     );
   if (route.kind === 'host') return <>{renderLarge!(scene, route.overflow)}</>;
@@ -129,8 +131,10 @@ function GestureSurface({
   children: ReactNode;
 }) {
   const gestures = useGestures(camera, width, height, revision, commit);
+  // a map at its full view has nowhere to move, so one finger stays the page's (`ChartDrag`)
+  const drag: ChartDrag = camera.zoom > 1 ? 'xy' : 'pinch';
   return (
-    <div {...gestures} style={{ touchAction: 'none', overflow: 'hidden' }}>
+    <div {...gestures} data-vzf-drag={drag} style={{ overflow: 'hidden' }}>
       {children}
     </div>
   );

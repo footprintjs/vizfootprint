@@ -130,6 +130,15 @@ describe('refs & HEAD — beside the log, never in it', () => {
     expect(slugForCommit(rec('x', null, { field: '***', value: { deep: true }, cause: intent('!!!') }))).toBe('path');
   });
 
+  it('a clear and a selection that leaves its values out say so: the field alone would read as a selection of it', () => {
+    expect(slugForCommit(rec('x', null, { value: null }))).toBe('clear-category');
+    expect(slugForCommit(rec('x', null, { field: 'price', value: null, kind: 'interval' }))).toBe('clear-price');
+    expect(slugForCommit(rec('x', null, { viewId: 'selections:clear', field: '*', value: null }))).toBe('clear-all');
+    expect(slugForCommit(rec('x', null, { kind: 'match', value: { values: ['Formal'], exclude: true } }))).toBe('exclude-category');
+    expect(slugForCommit(rec('x', null, { kind: 'match', value: { values: ['Formal'] } }))).toBe('category');
+    expect(slugForCommit(rec('x', null, { value: undefined }))).toBe('category'); // a record with no value at all is not a clear
+  });
+
   it('extending ANOTHER ref\'s tip while detached advances that ref and re-attaches HEAD', () => {
     const refs = new BranchRefs();
     refs.noteCommit(rec('c1', null));

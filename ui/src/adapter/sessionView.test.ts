@@ -117,7 +117,7 @@ describe('mapPollState — normalization + derivations', () => {
     expect(c4.kind).toBe('cell');
     expect(c4.fields).toEqual(['price', 'category']);
     expect(c4.value).toEqual([[100, 150], 'Formal']);
-    expect(c4.label).toBe('price × category'); // the joint label is the chip label
+    expect(c4.label).toBe('price 100 – 150 and category = Formal'); // the chip says what was chosen
     const sel = withCell.selections[0]!;
     expect(sel.kind).toBe('cell');
     expect(sel.fields).toEqual(['price', 'category']);
@@ -210,12 +210,11 @@ describe('createSessionView — poll source with injected fetch', () => {
     await view.emit('heatmap', { rawValue: null, encoding: { kind: 'cell', fields: ['price', 'category'] } }, 'clear the cell');
     const posts = calls.filter((c) => c.body);
     expect(posts).toHaveLength(2); // one gesture = ONE dispatch, and the clear is one more
-    expect(posts[0]!.body).toMatchObject({
+    expect(posts[0]!.body).toEqual({
       verb: 'select',
       viewId: 'heatmap',
       fields: ['price', 'category'],
       values: [[100, 150], 'Formal'],
-      intent: 'cell price × category',
     });
     expect(posts[1]!.body).toMatchObject({ verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null, intent: 'clear the cell' });
     view.dispose();
@@ -426,8 +425,8 @@ describe('createSessionView — in-process session source', () => {
       viewId: 'heatmap',
       fields: ['price', 'category'],
       values: [[100, 150], 'Formal'],
-      cause: { requestedBy: 'user', intent: 'cell price × category' },
     });
+    expect((session.dispatched[0] as { cause?: unknown }).cause).toEqual({ requestedBy: 'user', computedBy: 'user' }); // no reason was given, so none is written
     view.dispose();
   });
 
@@ -443,6 +442,9 @@ describe('createSessionView — in-process session source', () => {
       field: 'rating',
       cause: { requestedBy: 'user' },
     });
+    // the step names the binding itself, so with no reason the door says which one; a reason given takes its place
+    await view.reencode('scatter', 'x', 'price', 'price tells them apart');
+    expect(session.dispatched.map((act) => (act as { cause: { intent?: string } }).cause.intent)).toEqual(['reencode scatter.x → rating', 'price tells them apart']);
     view.dispose();
   });
 
@@ -765,6 +767,21 @@ describe('createSessionView — REAL InteractionSession (UI-0 reencode end-to-en
     view.dispose();
   });
 
+  it('a press with no reason given records none: the step says itself, and a path it starts is named by its value', async () => {
+    const view = await liveView();
+    await view.refresh();
+    const press = (category: string) => view.emit('scatter', { rawValue: category, encoding: { kind: 'point', field: 'category' } });
+    await press('Formal');
+    const first = view.getState().commits[0]!;
+    expect(first).toMatchObject({ actor: 'user', label: 'category = Formal' });
+    expect(first.intent).toBeUndefined();
+    await press('Party');
+    await view.seek(first.id);
+    await press('Casual');
+    expect(view.getState().paths.list.map((p) => p.name)).toEqual(['main', 'category-casual']);
+    view.dispose();
+  });
+
   it('BR-2 full loop: fork-on-act names a path; rename/switch/compare/bringOver/undo all land end to end', async () => {
     const view = await liveView();
     await view.refresh();
@@ -845,9 +862,9 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.emit('bar', { rawValue: { values: ['Formal', 'Party'] }, encoding: { kind: 'match', field: 'category' } });
     await view.emit('bar', { rawValue: { values: ['Formal'], exclude: true }, encoding: { kind: 'match', field: 'category' } }, 'all but Formal');
     await view.emit('bar', { rawValue: null, encoding: { kind: 'match', field: 'category' } });
-    expect(posts[0]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal', 'Party'], intent: 'match category' });
+    expect(posts[0]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal', 'Party'] });
     expect(posts[1]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true, intent: 'all but Formal' });
-    expect(posts[2]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: null, intent: 'match category' });
+    expect(posts[2]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: null });
     view.dispose();
   });
   it('clear(viewId) is kind-faithful: a point clears with NO value on the wire, an interval with range null, a cell with values null, a match with values null; an unknown view is a no-op', async () => {
@@ -860,10 +877,10 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.clear('map');
     await view.clear('nowhere');
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'bar', field: 'category', value: null, intent: 'clear bar' },
+      { verb: 'select', viewId: 'bar', field: 'category', value: null }, // a reason only when one was given
       { verb: 'filter', viewId: 'scatter', field: 'price', range: null, intent: 'let go of the brush' },
-      { verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null, intent: 'clear heatmap' },
-      { verb: 'select', viewId: 'map', field: 'region', values: null, intent: 'clear map' },
+      { verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null },
+      { verb: 'select', viewId: 'map', field: 'region', values: null },
     ]);
     // the cleared point says `null` ON THE WIRE — one spelling for every kind, and the only one a
     // JSON body carries at all (an `undefined` would be dropped and arrive as a missing key)
@@ -886,9 +903,9 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     // a walk clears by naming its FIRST endpoint with a null seed (the library's own `clearAction`)
     await view.clear('net~edges');
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu', intent: 'neighbourhood source' },
+      { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu' },
       { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'let the neighbourhood go' },
-      { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'clear net~edges' },
+      { verb: 'select', viewId: 'net~edges', field: 'source', seed: null },
     ]);
     view.dispose();
   });
@@ -912,7 +929,9 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     const view = createSessionView(pollingSource({ fetchImpl: impl }));
     await view.refresh();
     await view.clearAll();
-    expect(posts).toEqual([{ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared'], intent: 'clear all' }]);
+    expect(posts).toEqual([{ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared'] }]);
+    await view.clearAll('start over');
+    expect(posts[1]).toEqual({ ...posts[0], intent: 'start over' });
     view.dispose();
   });
   it('setPolarity flips a point (as a one-value set) or a match; an interval, a cell, a CLEARED clause and an unknown view are no-ops', async () => {
@@ -928,10 +947,10 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.setPolarity('cleared', true);
     await view.setPolarity('nowhere', true);
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true, intent: 'exclude category' },
-      { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'], intent: 'keep region' },
+      { verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true },
+      { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'] },
       { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'], intent: 'keep the north and south' },
-      { verb: 'select', viewId: 'line', field: 'date', values: ['2026-05-01'], exclude: true, intent: 'exclude date' },
+      { verb: 'select', viewId: 'line', field: 'date', values: ['2026-05-01'], exclude: true },
     ]);
     view.dispose();
   });

@@ -10,7 +10,7 @@ import { createWorkspaceAssistant } from 'vizfootprint-studio/workspace';
 
 const workspace = createWorkspaceAssistant();
 workspace.activate('regions');
-const context = createDashboardContext();
+const context = createDashboardContext({ includeHover: false }); // a hover must not end a turn
 const regions = workspace.bind('regions', context, {
   charts: [{ viewId: 'reports', title: 'Cases by region', field: 'region', unit: 'cases' }],
   revision: () => currentPictureId(), // null during reload

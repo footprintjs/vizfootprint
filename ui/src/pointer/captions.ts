@@ -1,4 +1,5 @@
 import { quote } from 'vizfootprint/def';
+import { numberText } from '../primitives/amount.js';
 import type { RecordedAct } from './recordedAct.js';
 import { fieldName, rowWords, type FieldWording } from './fieldWording.js';
 import { recordWords } from './recordWords.js';
@@ -40,7 +41,7 @@ export function stepWords(act: RecordedAct, wording?: FieldWording): string {
   if (act.verb === 'select' && 'field' in act && 'values' in act) {
     if (act.values === null) return 'Clearing the selection on ' + quote(fieldName(act.field, wording));
     const subject = rowWords(act.field, act.values, wording) ??
-      act.values.length + ' values of ' + quote(fieldName(act.field, wording));
+      numberText(act.values.length) + ' values of ' + quote(fieldName(act.field, wording));
     return (act.exclude ? 'Leaving out ' : 'Selecting ') + subject;
   }
   const words = {

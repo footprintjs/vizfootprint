@@ -501,8 +501,6 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     tap: () => onEmit?.(cleared()),
     // Delete on a thumb clears the range in force with the act a tap lands (`../primitives/brushKeys.tsx`)
     clear: cleared,
-    // a cancelled pointer releases a horizontal drag (the brush's old rule) and drops any other
-    cancelReleases: mode === 'x',
     onEmit,
   });
 
@@ -616,7 +614,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         key={d.id}
         ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
           address: [d.id], label: [text, group, `${xLabel} ${d.x}`, `${yLabel} ${d.y}`].filter(Boolean).join(' · '),
-          measure: d.y, outline: 'none',
+          measure: d.y, outline: 'none', plain: true,
         }) : undefined}
         className={`vzf-dot${dimClass(look.selection === 0)}${hoverClass(hovered)}`}
         {...hoverAttrs(hovered)}

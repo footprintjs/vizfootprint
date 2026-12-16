@@ -22,6 +22,7 @@
 import { useEffect, useId, useState, type JSX } from 'react';
 import { EXPORT_ROW_CEILING, exportWindows, type ExportAsk, type ExportFormat, type ExportRefusal, type ExportWindow } from 'vizfootprint/session';
 // the clipboard is a door two components share, so it is neither one's to own (`./clipboard.ts`)
+import { numberText } from '../primitives/amount.js';
 import { clipboardRefusal, writeClipboard } from './clipboard.js';
 import { threwSentence } from './sessionSheetData.js';
 import type { SheetData, SheetWindowRequest, SortSpec } from './types.js';
@@ -68,23 +69,18 @@ export const EXPORT_ROWS_READING = 'reading how many rows there are…';
 export const EXPORT_ROWS_HINT = 'A copy is a read: nothing lands on the log. What leaves carries its address instead — the receipt names the table, the version and the cursor these rows were read at.';
 
 /**
- * Grouped digits, pinned to one locale.
+ * A count and its noun — one owner, so no sentence in this file ever says "1 rows".
  *
- * WHY grouping here and never in a cell: this is a SENTENCE, read by a person,
- * where "1,285,614" is legible and "1285614" is not. A cell is data, read by
- * another program as often as by a person, and `cellString` formats none of it.
- * Pinned to en-US so the sentence a test asserts is the sentence every browser
- * shows.
+ * WHY grouped here (`numberText`) and never in a cell: this is a SENTENCE, read by a person, where
+ * "1,285,614" is legible and "1285614" is not. A cell is data, read by another program as often as by a
+ * person, and `cellString` formats none of it.
  */
-const grouped = (value: number): string => new Intl.NumberFormat('en-US').format(value);
-
-/** A count and its noun — one owner, so no sentence in this file ever says "1 rows". */
-const rowsPhrase = (count: number): string => `${grouped(count)} ${count === 1 ? 'row' : 'rows'}`;
+const rowsPhrase = (count: number): string => `${numberText(count)} ${count === 1 ? 'row' : 'rows'}`;
 
 /** What a person is about to take, before they take it — the count, the ceiling if it bites, and where it was read. */
 export function exportRowsOffer(count: number, ceiling: number, format: ExportFormat, version: string | null): string {
   // omit, never deny: a truncated export SAYS which rows it is, in the offer and again on the receipt
-  const rows = count > ceiling ? `the first ${grouped(ceiling)} of ${rowsPhrase(count)}` : rowsPhrase(count);
+  const rows = count > ceiling ? `the first ${numberText(ceiling)} of ${rowsPhrase(count)}` : rowsPhrase(count);
   const at = version !== null ? `as they read at version ${version}` : 'as they read at this cursor';
   return `Download ${rows} as ${format.toUpperCase()}, ${at} — with the receipt that names the cursor`;
 }

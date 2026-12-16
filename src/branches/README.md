@@ -82,5 +82,5 @@ The last two lines are the law twice over. A `correlationId` is a caller's own j
 | `walk.ts` | the parent-pointer walks: `chainToRoot`, `indexById`, and the loop-safe `commonAncestor` |
 | `fold.ts` | the synthetic-viewId namespaces (the one owner), `keyOf` / `keysOf`, `familyOf`, and the state fold + `foldDiff` |
 | `plans.ts` | `planBringOver` / `planUndo` — `{recipe, conflicts}`, never an execution |
-| `slug.ts` | `slugForCommit` / `slugify` / `uniqueSlug` — the cause-slug a lane names itself with |
+| `slug.ts` | `slugForCommit` / `slugify` / `uniqueSlug` — the slug a lane names itself with: the reason given, else what the act did |
 | `features.ts` | `logFeatures` — what a trace SHOWS somebody doing, and the three verbs it is honestly blind to |

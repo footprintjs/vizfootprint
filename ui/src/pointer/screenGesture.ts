@@ -85,7 +85,7 @@ export function createScreenGesture(
         };
         if (glide || waitForAnswer) saved.inFlight = fresh;
         points[index]!.display = 'unconfirmed';
-        const cueResult = cue.show(() => frame, bar.label, bar.measure, bar.unit, fresh, glide, stop);
+        const cueResult = cue.show(() => frame, bar, fresh, glide, stop);
         const display = typeof cueResult === 'string' ? cueResult : await cueResult;
         if (screen.snapshot() !== saved || !fresh()) return stale();
         if (display !== 'shown') return refuse(display);

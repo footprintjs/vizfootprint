@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ENTRIES } from '../src/docs/entries.ts';
 import { snippet } from './support/page.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,6 +19,8 @@ const json = (path) => JSON.parse(read(join(repo, path)));
 
 const PACKAGES = [json('package.json'), json('ui/package.json'), json('studio/package.json'), json('bridges/vega-lite/package.json')];
 const doors = new Set(PACKAGES.flatMap(({ name, exports }) => [name, ...Object.keys(exports).map((at) => name + at.slice(1))]));
+/** The packages a page can import by their own name. The studio is opened by its parts only. */
+const INSTALLED = PACKAGES.filter(({ exports }) => '.' in exports).map(({ name }) => ({ from: name }));
 /** Spelled like a package, and something else: the demos' repository, and where the page keeps your view. */
 const NOT_A_PACKAGE = ['vizfootprint-demos', 'vizfootprint-view'];
 
@@ -29,6 +32,21 @@ test('every import a page names is one the packages have', () => {
   for (const name of NOT_A_PACKAGE) named.delete(name);
   assert.ok(named.size > 15);
   assert.deepEqual([...named].filter((name) => !doors.has(name)), []);
+});
+
+test('every import the packages page lists opens', async () => {
+  for (const { from } of [...INSTALLED, ...ENTRIES]) assert.ok(Object.keys(await import(from)).length > 0, from);
+});
+
+test('a name in code on a page is still the library’s name for it', () => {
+  const words = new Set(
+    ['dist', 'ui/types']
+      .flatMap((folder) => readdirSync(join(repo, folder), { recursive: true }).filter((name) => name.endsWith('.d.ts')).map((name) => read(join(repo, folder, name))))
+      .flatMap((types) => types.match(/\w+/g) ?? []),
+  );
+  const named = docs.flatMap((path) => [...read(path).matchAll(/`([^`\n]+)`/g)].flatMap(([, code]) => code.match(/[A-Za-z]+[a-z][A-Z]\w*/g) ?? []));
+  assert.ok(named.length >= 10);
+  assert.deepEqual([...new Set(named)].filter((name) => !words.has(name)), []);
 });
 
 test('every link from a docs page leads somewhere', () => {

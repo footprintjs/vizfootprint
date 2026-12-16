@@ -13,7 +13,7 @@ Every change is kept, so you can always go back. Nothing is overwritten.
 
 <Snippet file={paths} />
 
-After `seek`, the next change starts a second path. The first one is still there, and the new one takes its name from the reason you gave. `session.switchPath('main')` takes you back to it.
+After `seek`, the next change starts a second path. The first one is still there, and the new one takes its name from the reason you gave, or else from what the step did. `session.switchPath('main')` takes you back to it.
 
 ## Give people the controls
 
@@ -28,7 +28,7 @@ To draw your own controls, use [`vizfootprint-ui/history`](https://github.com/fo
 
 ## Turn the steps into a story
 
-A bookmark marks a step worth telling. `toStory` gives you a section for each one, with the steps that led to it and the notes that cite them:
+A bookmark marks a step worth telling. `toStory` gives you a section for each bookmark, with the steps that led to it and the notes that cite them. A note about a step with no bookmark gets a section of its own.
 
 <Snippet file={tell} />
 

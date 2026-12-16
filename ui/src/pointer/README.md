@@ -204,6 +204,13 @@ in both external renderers in Chromium.
 These bridges supply mark measurements only. They do not create dashboard
 descriptions for external renderers or inspect arbitrary SVG or canvas.
 
+The words beside the arrow and the table beside a chart write a measure as an
+amount, `3,775`. Add `plain: true` to a mark whose measure is a place on an
+axis, such as a year, and it is read out with its plain digits. Highcharts
+scatter points carry it already. Add `mean: true` to a mark whose measure is a
+mean you worked out, and it is read out rounded, `3,775.33`, as a line's dot is.
+The number an assistant receives never changes: it keeps every digit.
+
 ### Prepare an assistant turn
 
 For compact guidance, deterministic point plans and a single optional
@@ -220,7 +227,7 @@ Mount the authorized charts inside `DashboardContextProvider` with this
 import { createDashboardContext } from 'vizfootprint-ui';
 import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
 
-const dashboard = createDashboardContext({ includeValues: false });
+const dashboard = createDashboardContext({ includeValues: false, includeHover: false });
 const assistant = createVizDashboardAssistant(dashboard, {
   charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
   revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
@@ -237,6 +244,8 @@ Send `packet` and `measurements` with the question, keeping them out of
 the fixed system text. Route the advertised tools to `turn.call(name, args)`.
 Check `turn.current()` before sending, after waits and before displaying
 the answer. If false, discard the answer and prepare against the new view.
+A shared hover is part of the view, so with `includeHover` left on, a person
+who moves the mouse over a chart while the model answers makes the turn stale.
 Call `turn.acknowledge()` only after delivery. Pass true on the next question
 only if the model receives **both** complete chains. After compaction or
 uncertain delivery use `prepareWithMeasurements()` for fresh full reads.
@@ -415,7 +424,7 @@ during the drag then prevents the press and the selection.
 
 | part | what |
 |---|---|
-| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector, name? }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them), or a part of a chart a look at a column points at, with an optional `name` the pointer's sentences call it by (`the axis title of "price"`; absent: `the control "<selector>"`) |
+| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector, name?, enabled? }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them), or a part of a chart a look at a column points at. Its optional `name` is what the pointer's sentences call it (`the axis title of "price"`; absent: `the control "<selector>"`). Every control `placementOf` places is named for a person: `the step back button`, `the bookmark button`, `step "s3"`, `the clear button for the selection on "flown"`, `the title of the x axis`. Its optional `enabled: true` asks for a control that is on; a field control sets it. Where the page holds the control several times, the arrow asks each copy that is drawn, one in view first |
 | `gesture` | `press` (the middle of the place), `drag` (along a range: left to right on `x`, from the floor up on `y`; corner to corner across a box), or `point` (no gesture: the arrow goes there and the place is highlighted) |
 | `words` | optional words beside the arrow, also handed to `announce` |
 
@@ -478,7 +487,7 @@ none either.
 |---|---|---|---|
 | `pressed` | the arrow performed the press or the drag at the place, found, seen and unmoved | `The arrow performed the act on <target> at its place on screen.` | yes, at the press |
 | `shown` | highlighted with no gesture: no glide (reduced motion, `instant`, no frame source), or the gesture is `point` | `<target> was highlighted at its place on screen, with no gesture.` | yes, at the highlight |
-| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), no element matches, or there is no page | the port's sentence, or `<target> has no place on screen: no element matches it.` (… `there is no page to show it on.`) | yes |
+| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), no element matches, or there is no page | the port's sentence, or `<target> has no place on screen: it is not on the page.` (for a control with no `name`, `no element matches it`; … `there is no page to show it on.`); or the target asks for a control that is on (`enabled: true`) and it is off: `<target> cannot be pressed: it is switched off.` | yes |
 | `not-seen` | brought into view, a press there would still not reach it | `<target> cannot be seen on screen, even brought into view: <why>.` | yes |
 | `moved` | there when the arrow set off, not at the press (moved, gone or covered) | `<target> moved, went or was covered before the press, so nothing was pressed.` | yes |
 | `stopped` | ended by the signal, `clear()` or `dispose()` | `Stopped before the act on <target> landed: nothing landed.` | never |
@@ -565,13 +574,13 @@ host shows any recorded step, whoever made it.
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
 | a clear of several selections in one act (`select` with `clear`) | `clear: 'all'`: a `press` on the chips' clear-all button (`[data-vzf="selection-clear-all"]`); a list of one view: that chip's remove button; a list of several: the same clear-all button, which lands one clear naming each view the chips show — the act an agent's `clear_all` shows |
 | `{ step: 'back' }` / `{ step: 'forward' }` | a `press` on the time-travel bar's step button |
-| `reencode` with one binding | press the named channel’s field control and show the new field |
+| `reencode` with one binding | press the title of that channel’s axis, with the words `Change the x axis to "airport".` |
 | `navigate` with one sort key | press the sortable column header and show the direction |
 | inclusive `select` of multiple row keys | reveal and visit up to five rows, or light a larger group together. See [field changes, sorts and row picks](actPlaces/README.md) |
 | `bookmark` | a `press` on the bookmark button |
 | `{ seek: <commit id> }` | a `press` on that commit's chip (`[data-commit="<id>"]`) |
 | `{ look: { viewId, field, value } }` | a `point` (no press) where a `select` of that value would be pressed, with the words `pointing at <value> on <field>`; its misses are the select's |
-| `{ looksAt: { viewId, field } }`, a look at a whole column | a `point` at the first place the view names the column, in the order a person reads them: the x axis title, the y axis title, the legend (`colorField`), a table header (`headers`), a map's field label (`categoryField`). Each is a hook the built-in charts draw inside the view's `element`: `[data-vzf="<place>"][data-field="<field>"]`, the place one of `axis-title`, `legend`, `column-header`, `field-title`. Words: `pointing at the column "<field>"`. A column the view names nowhere is `field-not-shown`, and its sentence lists the columns the view does name. A column whose name holds NUL is `no-place-known` (CSS reads NUL as U+FFFD, so no selector names it). `colorField` names a legend the chart DRAWS: a scatter of one colour group draws none, so a host leaves `colorField` out there; given anyway, the play ends `no-place` ("no element matches it"), never a pointer at nothing |
+| `{ looksAt: { viewId, field } }`, a look at a whole column | a `point` at the first place the view names the column, in the order a person reads them: the x axis title, the y axis title, the legend (`colorField`), a table header (`headers`), a map's field label (`categoryField`). Each is a hook the built-in charts draw inside the view's `element`: `[data-vzf="<place>"][data-field="<field>"]`, the place one of `axis-title`, `legend`, `column-header`, `field-title`. Words: `pointing at the column "<field>"`. A column the view names nowhere is `field-not-shown`, and its sentence lists the columns the view does name. A column whose name holds NUL is `no-place-known` (CSS reads NUL as U+FFFD, so no selector names it). `colorField` names a legend the chart DRAWS: a scatter of one colour group draws none, so a host leaves `colorField` out there; given anyway, the play ends `no-place` ("it is not on the page"), never a pointer at nothing |
 | `{ looksAt: { viewId } }`, a look at the whole view | a `point` at the view's own `element`, with the words `pointing at the view "<viewId>"` |
 | `navigate` on `layout:dashboard`, `preset` | a `press` on the arrangement switch's option (`[data-preset-option="<preset>"]`) |
 | `navigate` on `layout:dashboard`, `focus` | a `press` on that view's thumbnail (`[data-chart="<viewId>"] [data-vzf="focus-thumb"]`) |
@@ -996,7 +1005,7 @@ Speeds: `slow`, `normal`, `fast`, `instant` (`TIMES`).
 
 ### Step captions
 
-While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room, and never covers the arrow, its label, a highlighted place or its note. If no side fits, the visual caption is hidden.
+While `onScreen` shows an act, the default stage puts its words beside the arrow. It uses the measured press target to find room, and never covers the arrow, its label, a highlighted place or its note. If no side fits, the visual caption is hidden. For a reader who prefers less motion the place is highlighted instead, and the same words stay beside it.
 
 One polite status region announces each step once, even as the arrow moves. It is mounted, empty, at the first step and kept until the stage is removed; only its text changes. While the stage shows a caption, the pointer does not also call its `announce`, so a screen reader hears one message per step.
 

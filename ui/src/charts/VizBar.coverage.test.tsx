@@ -111,6 +111,33 @@ describe('VizBar', () => {
     expect(container.querySelector('line.vzf-axis')?.getAttribute('y1')).toBe(String(340 - 48));
   });
 
+  it('slants every label once one does not fit: no row is half flat, half slanted', () => {
+    const mixed = ['Phoenix', 'Los Angeles', 'San Diego'].map((category) => ({ category, count: 4 }));
+    const slants = (width: number): boolean[] => {
+      const { container, unmount } = render(<VizBar data={mixed} field="airport" width={width} height={300} />);
+      const ticks = [...container.querySelectorAll('text.vzf-tick')].map((tick) => tick.getAttribute('transform') !== null);
+      unmount();
+      return ticks;
+    };
+    // 'Los Angeles' needs 66px and 'Phoenix' 42: at 60px a band only the first is too wide
+    expect(slants(240)).toEqual([true, true, true]);
+    expect(slants(360)).toEqual([false, false, false]);
+  });
+
+  it.each([
+    ['over wide bands', 480, 340, ['North region retail', 'North region wholesale', 'North region direct to consumer sales'], ['North region retail', 'North region wholesale', 'North region direct t…']],
+    ['on a short chart, whose slant would hold two letters', 200, 104, ['East', 'West', 'Northern region'], ['East', 'West', 'Northe…']],
+  ])('no name is cut because its neighbour is long: %s', (_, width, height, names, drawn) => {
+    const { container } = render(<VizBar data={names.map((category, i) => ({ category, count: i + 1 }))} field="region" width={width} height={height} />);
+    const ticks = [...container.querySelectorAll('text.vzf-tick')];
+    expect(ticks.map((tick) => tick.getAttribute('transform'))).toEqual([null, null, null]);
+    expect(ticks.map((tick) => tick.lastChild?.textContent)).toEqual(drawn);
+    // the whole name stays under the pointer exactly where it was cut
+    expect(ticks.map((tick) => tick.querySelector('title')?.textContent)).toEqual(names.map((name, i) => (drawn[i] === name ? undefined : name)));
+    // a level row costs the plot nothing
+    expect(container.querySelector('line.vzf-axis')?.getAttribute('y1')).toBe(String(height - 48));
+  });
+
   it('a short chart gives the slant only the room it has — no bar ever gets a negative height', () => {
     const long = Array.from({ length: 10 }, (_, i) => ({ category: `Carbapenemase-producing Enterobacterales ${String(i)}`, count: 10 + i }));
     const { container } = render(<VizBar data={long} field="disease" width={200} height={100} />);
@@ -200,6 +227,38 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
     fireEvent.pointerCancel(svg); // a cancelled touch is abandoned too
     fireEvent.pointerUp(svg);
     expect(onEmit).not.toHaveBeenCalled();
+  });
+
+  it('only the first button draws a run, and the page takes no part of it: another button, or Ctrl (a Mac’s menu), selects nothing', () => {
+    const onEmit = vi.fn();
+    const { container, rerender } = render(<VizBar viewId="bar" data={data} field="category" onEmit={onEmit} width={360} />);
+    const svg = container.querySelector('svg')!;
+    // jsdom has no PointerEvent: a MouseEvent wearing the type, with a pointer's id
+    const send = (el: Element, type: string, init: MouseEventInit) => {
+      const ev = new window.MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+      Object.defineProperty(ev, 'pointerId', { value: 1 });
+      fireEvent(el, ev);
+    };
+    const pageSelects = (): boolean => svg.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+    const drag = (init: MouseEventInit, during: () => void = () => undefined): void => {
+      send(screen.getByRole('button', { name: /select Casual/ }), 'pointerdown', { clientX: 89, ...init });
+      send(svg, 'pointermove', { clientX: 192, ...init });
+      during();
+      send(svg, 'pointerup', { clientX: 192, ...init });
+    };
+    for (const [other, init] of [['the right button', { button: 2 }], ['the wheel', { button: 1 }], ['Ctrl', { button: 0, ctrlKey: true }]] as const) {
+      drag(init, () => expect(pageSelects(), other).toBe(true));
+      expect(onEmit, other).not.toHaveBeenCalled();
+    }
+    // the chart's own drag: the page starts no selection until the release, and the run lands
+    drag({ button: 0 }, () => expect(pageSelects()).toBe(false));
+    expect(pageSelects()).toBe(true);
+    expect(onEmit.mock.calls).toEqual([[{ rawValue: { values: ['Casual', 'Formal'] }, encoding: { kind: 'match', field: 'category' } }]]);
+    // a chart nobody can act on reads no drag, so the page keeps its own
+    rerender(<VizBar viewId="bar" data={data} field="category" width={360} />);
+    const bar = container.querySelector('.vzf-mark, rect')!;
+    send(bar, 'pointerdown', { button: 0, clientX: 89 });
+    expect(pageSelects()).toBe(true);
   });
 
   it('a run whose bars vanished under it (the data changed mid-drag) selects nothing rather than guessing', () => {

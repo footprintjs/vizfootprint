@@ -28,6 +28,7 @@
  * colour group draws none, and the page then answers no place.
  */
 import { quote } from 'vizfootprint/def';
+import { numberText } from '../primitives/amount.js';
 import type { Placement } from './types.js';
 import type { LooksAtAct, PlacementAnswer, ViewLookup, ViewOnScreen } from './placementOf.js';
 import { columnLookWords, viewLookWords } from './words.js';
@@ -96,6 +97,6 @@ function nameNowhere(viewId: string, field: string, named: readonly string[]): s
   const start = `view ${quote(viewId)} names ${quote(field)} on no axis, legend or header now`;
   if (distinct.length === 0) return `${start}, and names no column there, so a look at the column has no place on it`;
   const listed = distinct.slice(0, LISTED).map((f) => quote(f)).join(', ');
-  const more = distinct.length > LISTED ? ` and ${String(distinct.length - LISTED)} more` : '';
+  const more = distinct.length > LISTED ? ` and ${numberText(distinct.length - LISTED)} more` : '';
   return `${start} (it names ${listed}${more}), so a look at the column has no place on it`;
 }

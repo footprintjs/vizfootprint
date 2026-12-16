@@ -1,4 +1,4 @@
-/** The doors these pages name, and what is behind each. A check proves that every one opens. */
+/** The packages, and the imports these pages name, with what each is for. A check opens every import. */
 export interface Entry {
   readonly from: string;
   readonly what: string;
@@ -8,7 +8,7 @@ export const PACKAGES: readonly Entry[] = [
   { from: 'vizfootprint', what: 'The session, the steps, the links and the agent’s tools. No React.' },
   { from: 'vizfootprint-ui', what: 'React charts, the time bar, notes and the arrow.' },
   { from: 'vizfootprint-studio', what: 'A ready-made dashboard app built from the two above.' },
-  { from: 'vizfootprint-vega-lite', what: 'Draws a Vega-Lite spec inside a dashboard.' },
+  { from: 'vizfootprint-vega-lite', what: 'Draws a single-view Vega-Lite spec inside a dashboard.' },
 ];
 
 export const ENTRIES: readonly Entry[] = [

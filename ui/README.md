@@ -24,6 +24,21 @@ the implementation and its guides, and the `LICENSE`. Tests and their helpers st
 It carries the core's version and names the core of its own release as a peer (`"vizfootprint": "^<version>"`), so it
 loads that core even where an app's root holds an older one ([release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/scripts/release/README.md)).
 Import components from `vizfootprint-ui` and styles from `vizfootprint-ui/styles.css`.
+
+**Put every chart and panel inside one root.** A root is `<VizTheme>`, or any element of yours with
+`className="vzf"`; `<VizCockpit>` is one already. The stylesheet colours and lays out what is inside a root and
+touches nothing else on your page. So a chart outside every root is drawn in the browser's own black, with no
+layout and no error ([why](src/theme/README.md)).
+
+```tsx
+import { VizBar, VizTheme } from 'vizfootprint-ui';
+import 'vizfootprint-ui/styles.css';
+
+<VizTheme>
+  <VizBar field="region" data={[{ category: 'East', count: 3 }, { category: 'West', count: 5 }]} />
+</VizTheme>
+```
+
 For server-side tools and captions, [the screen entry](src/screen/README.md) supports
 both ESM and CommonJS with no runtime imports.
 
@@ -182,7 +197,7 @@ the page.
 
 Clicking ⚑ opens the bookmark namer (`<BookmarkModal>`): one autofocused
 field, Enter/Save commits through the adapter's `bookmark` action, and the
-prompt shows which commit the flag will mark.
+prompt shows which step the flag will mark.
 
 ## Named paths — branching you can read
 
@@ -559,6 +574,14 @@ squeezedLength('12345.0010', 44);                                   // 44: draw 
 squeezedLength('-3.710M', 44);                                      // undefined: it fits as written
 ```
 
+### An amount is grouped, a tick is not
+
+A count or a measured value is an amount, and a chart writes it for a person to read: `3,775`, the same on every machine. A unit that is a sign stands against its number (`13.3%`, `21°C`). A unit that is a word follows a space (`3,775 flights`). This holds for the value over a bar, for the name and tooltip of a bar, a bin, a cell, a region, a candle and a line's dot, and for the counts in a chart's notes. The digits are the number's own. Only the mean a line's dot stands for is rounded: to two decimals, or to three digits when it is below one, so a small mean never reads `0`. An agent, a record and a press carry the number itself.
+
+A tick, the edge of a bin, a reference line, a scatter's x and y and a box plot's quartiles are places on an axis, so they keep plain digits or the axis's own format. A column of years is drawn on a number axis, and a year reads `2019`, never `2,019`. From ten thousand up a tick is written against one unit (`20k`), so it needs no comma either.
+
+A mark shared with an assistant, or with the table beside a chart, is read out the way its chart writes it. `plain: true` on the mark says that its measure is such a place. The scatter, the table, a reference line and the ends of an error bar say it themselves. `mean: true` says that the measure is a mean the chart worked out, so it is read out rounded, as the tooltip writes it. A line's dots say it themselves. The mark keeps every digit, and that is the number an assistant receives. For a mark of your own, see [marks from your own renderer](src/pointer/README.md#choose-one-binding-per-view).
+
 ### One axis part
 
 Every chart's axis is meant to be drawn by one part, `<Axis>`. Until now each chart drew its own axis line, ticks and labels, so a rule about labels reached only the charts someone remembered to change. The known chart libraries give an axis one part too: `d3-axis` (`axisBottom`, `axisLeft`, `axisRight`), visx's `<Axis orientation scale>`, and Observable Plot, where an axis is itself a mark.
@@ -578,7 +601,7 @@ A tick can also say how its label sits:
 | on the tick | what it does |
 |---|---|
 | `textAnchor: 'start'` or `'end'` | a bottom label drawn from, or up to, its tick: how the first and last date of an axis are turned inward |
-| `slanted: true` | a bottom label drawn on the slant, ending at its tick, because it does not fit level |
+| `slanted: true` | a bottom label drawn on the slant, ending at its tick. A chart writes the names under its axis level or slanted as a whole, never a mix: it slants the row once a name is wider than its band and the slant shows more letters of the whole row, and leaves the row level where a slant would cut a name its band holds |
 | `title` | the whole text, shown on hover, when `label` is a shortened form |
 
 `labelBounds` is the drawing's left and right edges. Given them, a centred bottom label is moved inside the drawing, and a side label wider than the room between the axis and the edge is squeezed into it. Three labels are not kept inside: a bottom label wider than the whole drawing, a tick whose `textAnchor` is `'start'` or `'end'`, and a slanted tick. The chart that asked for those placed them. Without `labelBounds` every label is drawn as written.
@@ -643,6 +666,35 @@ the keyboard because a bucket and a box never had one of their own. A bar
 already **is** the accessible button, so its target is `aria-hidden` and adds
 no second button per category: one mark, one button, and the target is a
 pointer affordance only.
+
+### A finger that scrolls the page is the page's
+
+A chart that held every finger would stop a phone's page under the thumb. So a chart takes only the drags it
+reads, and the page keeps every other one:
+
+| what the chart reads | what a finger does |
+|---|---|
+| a range along x (a histogram, a line, a scatter, a run of bars) | across: draws the range. Up and down: scrolls the page |
+| a range along y | up and down: draws the range. Across: pans the page |
+| a box (a scatter with `brushAxis="xy"`) | draws the box; the page scrolls from beside the chart |
+| two fingers and no drag (a chart that only zooms, a map at its full view) | one finger scrolls the page, two zoom the chart |
+| a move either way (a map that is zoomed in) | moves the map; the page scrolls from beside it |
+| nothing | scrolls the page |
+
+When the browser takes a finger for scrolling it cancels the pointer, and **a cancelled pointer is not a
+release**: it selects nothing, clears nothing, and the range that stood before it is drawn again. The chart
+writes its rule on its `<svg>` (a map, on the element around it) as `data-vzf-drag` (`ChartDrag`) and the
+stylesheet turns it into `touch-action`.
+A chart you build with `useHorizontalBrush` gets both with the handlers it spreads. An `<svg class="vzf-chart">`
+that reads a drag of its own says which one: `data-vzf-drag="x"`, or a `touch-action` of its own. Without it the
+page takes a finger's drag on it.
+
+**A mouse drag a chart reads is the chart's alone.** Left to the browser, it would also select the labels it
+passes, and the next press on them would start a drag of the browser's own, which cancels the pointer: the
+second range was lost. So while a chart reads a drag, the browser starts no selection and no drag (d3-drag's
+rule). Between gestures the page's text is selected and copied as always. Only the first button draws or
+clears. With Ctrl, which opens the menu on a Mac, it draws and moves nothing (d3-brush's filter); where no menu
+opens, a click with Ctrl is still a click.
 
 ### …and when the targets would overlap, they cannot all be honoured
 
@@ -794,6 +846,9 @@ commit naming each (one step back has them all back; one live selection is
 the ordinary clear of it);
 `view.setPolarity(viewId, exclude)` flips a point (as a one-value set) or a
 match between keep and exclude. An interval or a cell has no polarity.
+Each takes a reason last, as `emit` does: `view.clear('bar', 'start over')`.
+It is recorded as `cause.intent`. Give none and none is recorded; the step
+still says what it did (`category = Formal`, `category (cleared)`).
 
 **Chips:** `<SelectionChips selections={state.selections} labels={…}
 onClear={(id) => view.clear(id)} onClearAll={() => view.clearAll()}
@@ -1189,7 +1244,7 @@ What each primitive is, and what contract behavior it guarantees:
 | `<ChartFrame>` | Measures its cell and hands `{width, height}` to your render prop. | The SVG viewBox matches the on-screen box 1:1 (crisp at any size; survives the cockpit's layout morphs). |
 | `linearScale` / `extent` / `ticks` | A pure linear scale with an inverse, plus extent/tick helpers. | Emissions resolve through YOUR scale to DATA space — never pixels. |
 | `epochOf` / `dayOf` | ISO-8601 date handling: position by epoch, label by day. | An unparseable date is skipped, never guessed; ISO strings keep lexicographic == chronological. |
-| `useHorizontalBrush` + `<BrushOverlay>` | The drag→interval gesture machinery (pointer capture, scale correction, clamping). | The completion discipline: a sub-4px release clears (or runs your tap); your `snap` returns real data bounds or `null` — an interval is **never fabricated**. |
+| `useHorizontalBrush` + `<BrushOverlay>` | The drag→interval gesture machinery (pointer capture, scale correction, clamping). | The completion discipline: a sub-4px release clears (or runs your tap); your `snap` returns real data bounds or `null` — an interval is **never fabricated**. A drag the browser takes away (a finger that scrolls the page) lands nothing and clears nothing. |
 | `pointEmission` / `togglePointEmission` | The click→point language. | Click-again-clears emits the engine's real "cleared" state (`rawValue: undefined`), releasing the filter — not a fake empty filter. |
 | `keyActivates` | Enter/Space activation for clickable marks. | Every mouse gesture stays keyboard-reachable. |
 | `useRovingFocus` / `rovingTarget` | A list of items that is one tab stop: arrows, Home, End, Page Up and Page Down move inside it (the WAI-ARIA roving `tabindex`). | Tab passes the list in one press, and the item that last held focus keeps the stop, by key, so a re-sort or a narrowed list never loses the person's place. |
@@ -1418,7 +1473,7 @@ The package is being split into four layers: **theme** (design tokens), **compon
 | `contract/` | the versioned renderer protocol (see above): `RENDERER_PROTOCOL_VERSION` (2.0 adds arrangement requests; 1.12 added the shape a shared channel of `RenderState.frame` takes when its definition declared a curve, a zero line or bounds and the fold could read no cell — 1.1 added the `cell` kind; 1.2 added layers: `RenderState.layers`, `canLayer`, per-layer callback bundles, the `layers-unsupported` gap, and the address helpers re-exported from `vizfootprint/def`; 1.3 added the `neighbourhood` kind; 1.4 added WHICH walk on a neighbourhood emission; 1.5 added `RenderState.frame`, the layers' shared scales folded by the host; 1.6 the logarithmic axis on it; 1.7 `SelectionClauseView.narrowed`; 1.8 `RenderLayer.selection`; 1.9 `SelectionClauseView.via`; 1.10 `HostHandshake.resources`; 1.11 the SECOND INBOUND CALL — `bringIntoView(keys)` with `canBringIntoView` and its two typed gaps, the framing that records nothing), `bindRenderer` + typed gaps, `selectionForView`/`keepPredicate`/`brightPredicate`/`selfSelectedValue`/`selfSelectedInterval`/`selfSelectedSet`/`selfSelectedCell`, the ten reference renderers (`networkRenderer` the first to declare `canLayer`, `layeredRenderer` the generic frame over the 2D marks), `runConformance` (the cell and layers arms), `checkLayerAdapter` (the layer port's conformance check), and the capability-honesty law in `src/contract/README.md` |
 | `primitives/` | the chart-building tier (see above): `<ChartFrame>`, scales + date handling, `<AxisLabel>`/`useReencodePicker`/`defaultCompat`, `useHorizontalBrush`/`<BrushOverlay>`, `pointEmission`/`togglePointEmission`/`keyActivates`, `useKeepPredicate`/`selectedValue`/`dimClass` — compose a chart from these and it is born contract-conformant |
 | `layout/` | `<VizCockpit>` (the flagship — and only — single-screen shell) + `<VizModal>` (the one modal system) + `<VizPanel>`/`<VizCard>` |
-| `charts/` | `<VizScatter>`, `<VizBar>` (category ticks slant and clip to their band when they would collide; values that would collide are omitted — the full label rides a `<title>`), `<VizLine>` (a run of dates, a run of numbers or a band — the drag emits the clause its own axis can answer), `<VizMap>` (SVG choropleth, region click; `coordinates="planar"` for shapes already projected to a screen plane, e.g. us-atlas), `<VizTable>` (sortable rows, click-to-select), `<VizHistogram>` (host-computed buckets, edge-snapped brush), `<VizHeatmap>` (host-computed 2-D cells, one-click compound cell selection — D30), `<VizBoxPlot>` (host-summarized quartiles/whiskers/outliers, click-to-select a category), `<VizNetwork>` (a node-link: TWO tables on one frame — nodes over the layout act's positions, links over `bringOver`'s endpoints — sharing ONE pair of scales computed over the union of both; hover brightens a neighbourhood and records nothing) — controlled; emit the R3 `{rawValue, encoding}` shape (charts never build clauses); dimming/outlines ride the contract's clause-addressable `selection`; axis labels open `<EncodingPicker>` (on VizModal; disabled-with-reason) firing `onReencode(viewId, channel, field)` — or ask the HOST via `onReencodeRequest(channel)` in contract mode |
+| `charts/` | `<VizScatter>`, `<VizBar>` (names under the axis are level or slanted as a whole, whichever keeps more of them, and a name that still does not fit is cut; values that would collide are all omitted — the full name rides a `<title>`), `<VizLine>` (a run of dates, a run of numbers or a band — the drag emits the clause its own axis can answer), `<VizMap>` (SVG choropleth, region click; `coordinates="planar"` for shapes already projected to a screen plane, e.g. us-atlas), `<VizTable>` (sortable rows, click-to-select), `<VizHistogram>` (host-computed buckets, edge-snapped brush), `<VizHeatmap>` (host-computed 2-D cells, one-click compound cell selection — D30), `<VizBoxPlot>` (host-summarized quartiles/whiskers/outliers, click-to-select a category), `<VizNetwork>` (a node-link: TWO tables on one frame — nodes over the layout act's positions, links over `bringOver`'s endpoints — sharing ONE pair of scales computed over the union of both; hover brightens a neighbourhood and records nothing) — controlled; emit the R3 `{rawValue, encoding}` shape (charts never build clauses); dimming/outlines ride the contract's clause-addressable `selection`; axis labels open `<EncodingPicker>` (on VizModal; disabled-with-reason) firing `onReencode(viewId, channel, field)` — or ask the HOST via `onReencodeRequest(channel)` in contract mode |
 | `time/` | three layers: `timeTravelModel` (data logic, no React), `useTimeTravel(view)` (the door: a model, `viewingPast` and five actions that hand back what the session said) and `<TimeTravelBar>` (renders the model, derives nothing): fork-safe step back/forward, its rail (`TimeRail.tsx`: one WAI-ARIA slider: a tick per step drawn by who wrote it, bookmark flags, press or drag to seek), "n steps behind now" + Return to now, and Present / Stop presenting for a host's slideshow (`presenting`, `onPresent`, `onStopPresenting`) + `<BookmarkModal>` + `<BranchMap>` |
 | `panels/` | `<CommitLog>` (cause badges, click-to-seek, off-branch dimming), `<FdrLedger>` (two truths + the verbatim honesty line), `<GapsPanel>`, `<ReadinessPanel>` — cockpit hosts these inside report modals, unchanged |
 | `linkedPhrases/` | the dashboard's ONE hover (`createDashboardHover`: the rows every view is drawn under, on a named table) and the words linked to the charts through it. `attentionOf(hover)` turns that hover into the reader an agent port asks for where the person's pointer is now, wired in one line: `vizAsTools(session, { attention: attentionOf(hover) })`. That is the person's pointer read by the agent; `vizfootprint-ui/pointer` and its `OnScreenOptions.hover` go the other way, the agent pointing and the host lighting what it points at. The store holds one transient hover per actor (`set(next, actor?)`, `of(actor)`), so rows lit for the agent's look never overwrite or wipe the person's hover, and `attentionOf` answers the person's own. See [`src/linkedPhrases/README.md`](src/linkedPhrases/README.md) |
@@ -1477,7 +1532,7 @@ if (!done.ok) setNote(done.sentence);   // the SESSION's sentence, not one writt
 // the same two lines at every other door
 const cleared = await view.clear('scatter');
 const stepped = await view.stepBack();          // what `seek` said, one call out
-const encoded = await view.reencode('scatter', 'x', 'price');
+const encoded = await view.reencode('scatter', 'x', 'price');        // a reason may follow, as in `reencodeSet`
 ```
 
 The answer is ignorable — `void view.emit(…)` compiles exactly as it always
@@ -1488,9 +1543,9 @@ true` arm carries the half that did not land.
 `ok: true` means *the session refused nothing*, which is also the answer when a
 door had nothing to ask of it: `clear` on a view holding no clause, `stepBack`
 at the start of the log, `clearAll` with nothing selected. Those no-ops are each
-door's own documented contract, not a claim that a commit exists. A batch
-(`clearAll`, `setLayout`) still lands every part of itself and answers with the
-FIRST refusal.
+door's own documented contract, not a claim that a commit exists. `clearAll` is
+one act: every selection goes, or none does. A batch (`setLayout`) still lands
+every part of itself and answers with the FIRST refusal.
 
 **The doors that answer nothing, and why.** `refresh` is a read, not an act.
 `bookmark` and the eight path / trail actions (`switchPath`, `renamePath`,

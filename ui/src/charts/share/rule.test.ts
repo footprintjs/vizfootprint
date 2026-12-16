@@ -75,14 +75,14 @@ describe('shareOf — one mark of a chart whose highlight is live', () => {
       expect(shareOf(3.00001, 3)).toEqual({ state: 'unknown', total: 3 });
       expect(shareOf(4.000001, 4)).toEqual({ state: 'unknown', total: 4 });
     });
-    it('countText: a whole number as written at any size, anything else to 12 significant digits', () => {
-      expect([0, 1, 100000, 1234567890123456].map(countText)).toEqual(['0', '1', '100000', '1234567890123456']);
+    it('countText: a whole number keeps every digit at any size, anything else has 12 significant digits, and the thousands are grouped', () => {
+      expect([0, 1, 100000, 1234567890123456].map(countText)).toEqual(['0', '1', '100,000', '1,234,567,890,123,456']);
       expect(countText(0.1 + 0.2)).toBe('0.3');
       expect(countText(1.5)).toBe('1.5');
-      expect(countText(1234567.5)).toBe('1234567.5');
+      expect(countText(1234567.5)).toBe('1,234,567.5');
       expect(countText(1e-9)).toBe('1e-9');
       // the 12 digits are the rule's stated limit: a thirteenth is rounded away
-      expect(countText(1234567890123.45)).toBe('1234567890120');
+      expect(countText(1234567890123.45)).toBe('1,234,567,890,120');
       expect(countText(Number.NaN)).toBe('NaN');
     });
   });

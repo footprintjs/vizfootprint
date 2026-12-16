@@ -63,7 +63,5 @@ export const count = (n: number) => n.toLocaleString('en-US');
 export const weight = (airline: Airline, airport: Airport) =>
   at(airline, airport).flights / overall(airline).flights;
 
-export const SOURCE = {
-  short: 'One month of flights at five airports. Counts from Barnett, 1994.',
-  full: 'Counts the two airlines reported to the US Department of Transportation for one month, as printed in A. Barnett, “How numbers can trick you”, Technology Review 97(7), 1994.',
-} as const;
+export const SOURCE =
+  'Counts the two airlines reported to the US Department of Transportation for one month, as printed in A. Barnett, “How numbers can trick you”, Technology Review 97(7), 1994.';

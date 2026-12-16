@@ -46,6 +46,11 @@ export function stepWriter(actor: unknown): StepWriter {
 /** One commit on the rail. */
 export interface RailBar {
   readonly id: string;
+  /**
+   * Where going to this step lands when that is not the step itself: the last note, caption or bookmark written at it
+   * that the rail leaves out. They stay with the step, also when the next act starts a new path. Absent: `id`.
+   */
+  readonly target?: string;
   readonly label: string;
   readonly actor: Actor;
   /** Who wrote this step ({@link stepWriter} of `actor`). */
@@ -91,8 +96,13 @@ export interface RailCoverage {
 export interface ExploreModel {
   /** The lineage the CURSOR stands on, root first. The head's lineage when the cursor is on it or there is no cursor. */
   readonly bars: readonly RailBar[];
-  /** Number of visible steps before a hidden cursor. No visible bar owns its position. */
+  /** Number of visible steps before a hidden cursor no bar owns: a step that changed something, or words before the first bar. */
   readonly cursorGap?: number;
+  /**
+   * The cursor is on a bar and before words written at that step (a link or a bookmark can name the step itself): the
+   * charts show the step, and an act here would leave the words on the old path. Going to the bar's `target` lands after them.
+   */
+  readonly wordsAhead?: true;
   /**
    * The ONE bar the keyboard enters the rail on: the cursor's when it is on the
    * rail, else the head's, else the last bar; null for an empty rail. A rail is
@@ -103,8 +113,9 @@ export interface ExploreModel {
   readonly at: number | null;
   /**
    * How many steps the cursor stands behind now (the head) on this rail: 0 at
-   * now. Null when it cannot be counted here: the cursor or the head is on no
-   * bar of this rail (another lane, a cursor not in the log, no head).
+   * now, also when the rail leaves that step out. Null when it cannot be counted
+   * here: the cursor or the head is on no bar of this rail (another lane, a
+   * cursor not in the log, no head), or only words are between them (`wordsAhead`).
    */
   readonly behind: number | null;
   /** Where a step back lands, or null when there is nowhere to go. */
@@ -151,7 +162,7 @@ export interface PresentModel {
 
 export interface TimeTravelModel {
   readonly cursor: string | null;
-  /** The cursor's commit label; absent when there is no cursor or the commit is not in the log the model was given. */
+  /** The label of the step in view; absent when there is no cursor or the commit is not in the log the model was given. */
   readonly cursorLabel?: string;
   readonly explore: ExploreModel;
   readonly present: PresentModel;
@@ -173,43 +184,47 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
   const cursorMissing = cursor !== null && cursor !== '' && !commits.some((c) => c.id === cursor);
   const onHeadLineage = cursor === null || cursor === '' || cursorMissing || headLineage.some((c) => c.id === cursor);
   const path = onHeadLineage ? headLineage : pathToRoot(commits, cursor);
-  const projected = input.skip && visibleSteps(path, cursor, input.skip);
-  const lineage = projected?.visible ?? path;
-  const gap = projected?.gap;
-  const cursorAt = lineage.findIndex((c) => c.id === cursor);
+  const rail = visibleSteps(path, cursor, input.skip);
+  const { steps, gap } = rail;
+  // the bar a step is told on, or -1 when it is on none
+  const placeOf = (id: string | null): number => (id === null ? -1 : rail.barOf.get(id) ?? -1);
+  const cursorAt = placeOf(cursor);
   // a flag stands on the moment its bookmark NAMES (`bookmarkTarget`), the one resolver every bookmark anchor uses
-  const flags = new Map<string, string[]>();
+  const flags = new Map<number, string[]>();
   for (const b of bookmarks) {
-    const at = bookmarkTarget(b);
-    if (at === null || at === '') continue;
-    flags.set(at, [...(flags.get(at) ?? []), b.label]);
+    const at = placeOf(bookmarkTarget(b));
+    if (at >= 0) flags.set(at, [...(flags.get(at) ?? []), b.label]);
   }
-  const headAt = lineage.findIndex((c) => c.id === head);
+  const headAt = placeOf(head);
+  const onlyWordsBehind = rail.wordsAhead && cursorAt === headAt;
   return {
     ...(gap !== undefined && { cursorGap: gap }),
-    bars: lineage.map((c, i) => ({
+    ...(rail.wordsAhead && { wordsAhead: true as const }),
+    bars: steps.map(({ step: c, target }, i) => ({
       id: c.id,
+      ...(target !== c.id && { target }),
       label: c.label,
       actor: c.actor,
       writer: stepWriter(c.actor),
       ...(c.intent !== undefined && c.intent !== '' ? { intent: c.intent } : {}),
-      cursor: c.id === cursor,
-      head: c.id === head,
+      cursor: i === cursorAt,
+      head: i === headAt,
       // -1 = the cursor is on no bar of this lineage, so nothing here is ahead of it
       ahead: gap !== undefined ? i >= gap : cursorAt >= 0 && i > cursorAt,
-      bookmarked: flags.has(c.id),
-      bookmarkNames: flags.get(c.id) ?? [],
+      bookmarked: flags.has(i),
+      bookmarkNames: flags.get(i) ?? [],
       position: i + 1,
-      of: lineage.length,
+      of: steps.length,
     })),
-    stop: cursorAt >= 0 ? lineage[cursorAt]!.id : (lineage.find((c) => c.id === head) ?? lineage.at(-1))?.id ?? null,
+    stop: steps.at(cursorAt >= 0 ? cursorAt : headAt)?.step.id ?? null, // with neither on a bar, the last one
     at: cursorAt >= 0 ? cursorAt + 1 : null,
-    behind: cursorAt >= 0 && headAt >= cursorAt ? headAt - cursorAt : null,
-    back: projected ? projected.back : stepBackTarget(commits, cursor),
-    forward: projected ? projected.forward : stepForwardTarget(commits, cursor, head),
+    // a hidden step that is now itself has nothing behind it: no bar is needed to count that
+    behind: cursorAt >= 0 && headAt >= cursorAt && !onlyWordsBehind ? headAt - cursorAt : gap !== undefined && cursor === head ? 0 : null,
+    back: input.skip ? rail.back : stepBackTarget(commits, cursor),
+    forward: input.skip ? rail.forward : stepForwardTarget(commits, cursor, head),
     coverage: {
-      shown: lineage.length,
-      ...(projected && { hidden: projected.hidden }),
+      shown: steps.length,
+      ...(input.skip && { hidden: rail.hidden }),
       total: commits.length,
       pathCount: input.pathCount ?? 0,
       ...(onHeadLineage && input.pathName !== undefined ? { pathName: input.pathName } : {}),
@@ -245,11 +260,12 @@ function presentModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
 /** Derive everything the time-travel bar shows. Pure: the same input gives an equal model. */
 export function timeTravelModel(input: TimeTravelInput): TimeTravelModel {
   const bookmarks = input.bookmarks ?? [];
-  const cursorLabel = input.commits.find((c) => c.id === input.cursor)?.label;
+  const explore = exploreModel(input, bookmarks);
+  const cursorLabel = (explore.at === null ? input.commits.find((c) => c.id === input.cursor) : explore.bars[explore.at - 1])?.label;
   return {
     cursor: input.cursor,
     ...(cursorLabel !== undefined ? { cursorLabel } : {}),
-    explore: exploreModel(input, bookmarks),
+    explore,
     present: presentModel(input, bookmarks),
     suggestedBookmarkName: `bookmark-${bookmarks.length + 1}`,
   };

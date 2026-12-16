@@ -1,6 +1,8 @@
 /** Every snippet on the site is a file that runs. The pages show the part between `show` and `end`. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { inspect } from 'node:util';
 import { snippet } from './support/page.mjs';
 
 const { createElement } = await import('react');
@@ -113,4 +115,22 @@ test('a chart’s places are looked up by its name', async () => {
   const { views } = await snippet('places.ts');
   assert.deepEqual(views('flown').shows, { x: 'airport' });
   assert.equal(views('nope'), undefined);
+});
+
+test('an answer printed beside a sample is the answer it gives', async () => {
+  const { answer } = await snippet('refused.ts');
+  const { names } = await snippet('paths.ts');
+  const { lines } = await snippet('retrace.ts');
+  const tight = (text) => text.replace(/\s+/g, '');
+  const printed = [
+    ['refused.ts', `answer.ok ${inspect(answer.ok)}`],
+    ['refused.ts', `answer.gap.detail ${inspect(answer.gap.detail)}`],
+    ['refused.ts', `answer.gap.nearest ${inspect(answer.gap.nearest)}`],
+    ['paths.ts', inspect(names)],
+    ['retrace.ts', lines[0]],
+  ];
+  for (const [file, text] of printed) {
+    const source = readFileSync(new URL(`../src/snippets/${file}`, import.meta.url), 'utf8');
+    assert.ok(source.split('\n').some((line) => tight(line) === tight(`// ${text}`)), `${file} does not print: ${text}`);
+  }
 });

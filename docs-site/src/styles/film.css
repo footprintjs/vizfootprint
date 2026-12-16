@@ -418,6 +418,7 @@
 }
 .film-skip {
   flex: none;
+  padding-block: 8px;
   color: var(--fg-muted);
   font-family: var(--mono);
   font-size: 12px;
@@ -521,8 +522,8 @@
   font-size: 11.5px;
 }
 .is-portrait .film-stop.is-letter {
-  width: 20px;
-  margin-left: -10px;
+  width: 24px;
+  margin-left: -12px;
 }
 .is-portrait .film-stop.is-letter > span {
   width: 18px;
@@ -532,7 +533,8 @@
 }
 .is-portrait .film-views > span,
 .is-portrait .film-play [data-play-label],
-.is-portrait .film-skip-more {
+/* “Try it” in the header goes there too, and the stops need the width to be 24px apart */
+.is-portrait .film-skip {
   display: none;
 }
 .is-portrait .film-rail {

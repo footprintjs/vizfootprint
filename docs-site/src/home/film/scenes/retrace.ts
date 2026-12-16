@@ -38,7 +38,8 @@ export function retrace(pen: Pen, t: number) {
       };
   pen.faded(1 - out, () => {
     if (apart > 0) {
-      pen.faded(apart, () => chartCard(pen, { ...left, x: left.x - (1 - apart) * 60 }, size, { split: 1, title: 'By airport', focus: (airline) => (airline === 'Alaska' ? 1 : 0.4), values: P ? 0 : 1 }, th.agent));
+      /* it comes out from behind the other card, never from under the caption */
+      pen.faded(apart, () => chartCard(pen, { ...left, x: left.x + (1 - apart) * 60 }, size, { split: 1, title: 'By airport', focus: (airline) => (airline === 'Alaska' ? 1 : 0.4), values: P ? 0 : 1 }, th.agent));
     }
     const r = lerpRect(lerpRect(mainPlot(pen), middle, fold), right, apart);
     chartCard(pen, r, size, { ...now, title: drop > 0.4 ? 'Without Phoenix' : 'Share of flights delayed' }, drop > 0.4 ? th.yellowDeep : th.line);

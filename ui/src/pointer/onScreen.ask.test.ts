@@ -662,7 +662,7 @@ describe('an act with no place, and a call with nothing to approve', () => {
     const port = onScreen(handPort(r.log, shows, { nothing: true }), { pointer: r.pointer, views, ask: async () => YES });
     const result = await port.call('viz.show');
     expect(r.log.filter((line) => line.startsWith('land'))).toEqual(['land show approved', 'land show']);
-    expect(result).toMatchObject({ ok: true, shown: { status: 'shown', says: `${said.shownInPlay({ on: 'element', selector: '[data-step="back"]' })} ${said.yesRecordedNowhere()}` } });
+    expect(result).toMatchObject({ ok: true, shown: { status: 'shown', says: `${said.shownInPlay({ on: 'element', selector: '[data-step="back"]', name: 'the step back button' })} ${said.yesRecordedNowhere()}` } });
   });
 });
 

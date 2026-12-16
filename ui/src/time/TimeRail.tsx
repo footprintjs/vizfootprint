@@ -18,8 +18,9 @@
 import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from '../history/model.js';
+import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
-import { keyFromGap, railKeyTarget } from './railKeys.js';
+import { goesForward, keyFromGap, railKeyTarget } from './railKeys.js';
 import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
 
 export interface TimeRailProps {
@@ -56,14 +57,16 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
 
   const current = explore.at === null ? null : explore.at - 1;
   const ask = (index: number): void => {
-    onSeek?.(bars[index]!.id);
+    const { id, target = id } = bars[index]!;
+    onSeek?.(target);
   };
   const seekAt = (clientX: number): void => {
     const box = track.current!.getBoundingClientRect();
     if (box.width <= 0) return; // not laid out: no point on the rail can be named
     const index = railIndexAt((clientX - box.left) / box.width, count)!;
-    // the step this drag last asked for, else the step in view: asking for it again would change nothing
-    if (index === (dragged.current ?? current)) return;
+    // the step this drag last asked for, else the one in view: asking for it again would change nothing, unless
+    // words written at it are still ahead
+    if (index === (dragged.current ?? (explore.wordsAhead ? null : current))) return;
     dragged.current = index;
     ask(index);
   };
@@ -77,10 +80,12 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
     if (to === null) return;
     event.preventDefault();
     event.stopPropagation(); // a host's own arrow-key handler does not also act on a key the rail took
-    if (to !== current) ask(to);
+    // held at an end of the rail: a key that goes forward still has the words written at the last step to go to
+    if (to !== current || (explore.wordsAhead && goesForward(event.key))) ask(to);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
-    if (event.button !== 0) return;
+    if (!startsDrag(event)) return;
+    takeDrag(event);
     dragging.current = true;
     dragged.current = null; // a new press asks again, even for the step the last one asked for
     event.currentTarget.setPointerCapture?.(event.pointerId);

@@ -9,6 +9,7 @@ npm ci
 npm run dev           # http://localhost:4321/vizfootprint/
 npm run check         # runs every code sample and compares the pages with the library
 npm run build         # writes dist/
+npm run check:live    # after a build: uses the live section in a real browser
 npm run typecheck     # after a dev or build run, which write Astro's types
 ```
 
@@ -19,7 +20,7 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 | `src/home/demo/` | The live section: two linked charts, a scripted agent and the story. The charts, the steps and the arrow are the library's own. |
 | `src/content/docs/` | The guides. |
 | `src/snippets/` | The code the pages show. Each file runs in a check. `shown.ts` cuts out the part a page prints. |
-| `checks/` | The checks `npm run check` runs. |
+| `checks/` | `*.check.mjs` runs with `npm run check`, and `live.browser.mjs` with `npm run check:live`. |
 
 ## Rules
 

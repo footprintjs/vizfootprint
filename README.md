@@ -18,7 +18,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
-  <a href="https://github.com/footprintjs/vizfootprint/blob/main/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v9.5.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
   <a href="#status-and-install"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
@@ -321,6 +321,7 @@ const writeNote = (id, commit) => session.dispatch({
 
 // A bookmark names a moment. A story tells the acts that led to each bookmark, and who made them.
 // A note is told beside the moment its refs cite: it cites the drag, so it is a beat of its own there.
+// The story tells the note itself, so writing it is not one of the steps.
 session.bookmark('Big orders in the South');
 await screen.refresh();
 const story = toStory(screen.getState());
@@ -329,7 +330,7 @@ const [noted, named] = story.bookmarks;
 noted.notes[0].words.caption; // → 'Both big orders in the South are coffee.'
 noted.notes[0].byline; // → 'by Sam'
 noted.steps.length; // → 1
-named.steps.length; // → 5
+named.steps.length; // → 4
 named.steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
 screen.dispose();
 ```
@@ -375,7 +376,7 @@ The library is in Beta. Its four packages are `vizfootprint` (the library), `viz
 
 [Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
 
-The [website's source](https://github.com/footprintjs/vizfootprint/blob/main/docs-site/README.md) has checks of its own. They run every code sample on its pages and compare the import names, tools, links and numbers there with this checkout.
+The website's source, `docs-site/` in the repository, has checks of its own. They run every code sample on its pages and compare the import names, tools, links and numbers there with this checkout.
 
 ### Release notes and upgrades
 
@@ -499,6 +500,11 @@ for saved notes and chart changes.
 import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { fileSource } from 'vizfootprint/source/file';   // the node carrier, off the browser barrel
 ```
+
+Charts come from `vizfootprint-ui`. Import its stylesheet once and put the charts inside one root,
+`<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
+layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/README.md) shows
+the smallest example.
 
 A relative path into `src/` is not a door and stops resolving the moment it
 crosses out of this package. Which symbol belongs on a barrel, which earns a

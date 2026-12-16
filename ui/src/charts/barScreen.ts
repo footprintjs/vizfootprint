@@ -1,11 +1,12 @@
 /** The optional bar reader shares the committed plot's bands, selection and scales. */
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { MAX_BARS, MAX_SCREEN_ROWS, noPlace, type BarFrame, type BarScreen, type ScreenBar } from '../contract/locate.js';
 import type { SelfSelectedSet } from '../contract/selection.js';
 import { slotValues, type SlotRow } from '../primitives/slotValues.js';
 import { inSet } from '../primitives/useSelection.js';
 import type { BarDatum } from './barProps.js';
 import { locateInPlot, type PlotGeometry } from './locate/index.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 interface BarPlot {
   readonly viewId: string;
@@ -55,11 +56,11 @@ function capture(plot: BarPlot, bound: number) {
 export function useBarScreen(screen: BarScreen | undefined, svg: { readonly current: SVGSVGElement | null }, plot: BarPlot): void {
   const rendered = screen === undefined ? undefined : capture(plot, screen.pages ? MAX_SCREEN_ROWS : MAX_BARS);
   const committed = useRef<typeof rendered>(undefined);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     committed.current = rendered;
     screen?.changed?.();
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (screen === undefined) return;
     let active = true;
     const detach = screen.attach(() => {

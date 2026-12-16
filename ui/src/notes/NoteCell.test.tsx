@@ -66,7 +66,7 @@ describe('linkables and the mention world', () => {
     const world = mentionWorldOf(state);
     expect(world.saved.get('coastal')).toBe('p1'); // name → the PICTURE's id, which is what a ref carries and what a rename never moves
     expect(world.bookmarks.get('Start')).toBe('b1'); // name → the bookmark's id
-    expect(world.commits.get('s1')).toBe('category — pick formal');
+    expect(world.commits.get('s1')).toBe('category = Formal — pick formal');
     expect(linkablesOf(mapPollState({ ...RAW, records: [RAW.records[0]!], bookmarks: [], activeSelections: [], saved: [] })).map((l) => l.kind)).toEqual(['commit']);
   });
 });

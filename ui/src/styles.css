@@ -1002,7 +1002,21 @@
   width: 100%;
   height: auto;
   display: block;
+  touch-action: manipulation;
+}
+/* WHOSE A FINGER IS. A chart takes the drags it reads (`data-vzf-drag`, `ChartDrag` in
+   primitives/brush.tsx) and the page keeps the rest, so a page of charts scrolls under a thumb. */
+:where(.vzf) [data-vzf-drag='x'] {
+  touch-action: pan-y;
+}
+:where(.vzf) [data-vzf-drag='y'] {
+  touch-action: pan-x;
+}
+:where(.vzf) [data-vzf-drag='xy'] {
   touch-action: none;
+}
+:where(.vzf) [data-vzf-drag='pinch'] {
+  touch-action: pan-x pan-y;
 }
 :where(.vzf) .vzf-chart-caption {
   font-size: 0.8em;
@@ -3424,7 +3438,8 @@
 :where(.vzf-pointer) .vzf-pointer-highlight { border: 2.5px solid var(--vzf-brand); border-radius: 4px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--vzf-brand) 25%, transparent); }
 :where(.vzf-pointer) .vzf-pointer-arrow { width: 22px; height: 26px; will-change: transform; }
 :where(.vzf-pointer) .vzf-pointer-arrow svg { display: block; width: 22px; height: 26px; fill: var(--vzf-ink); stroke: var(--vzf-surface); stroke-width: 1.5px; stroke-linejoin: round; }
-:where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { font: 12px/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); white-space: nowrap; }
+/* the words take one line while the window has the room, and wrap inside it when it does not (`pointer/wordsPlace.ts` places them) */
+:where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { box-sizing: border-box; max-width: calc(100vw - 16px); font: 12px/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); overflow-wrap: anywhere; }
 /* words with no place to stand beside: the top corner of the window */
 :where(.vzf-pointer) .vzf-pointer-note[data-alone] { transform: translate(8px, 8px); }
 :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: vzf-pointer-press 260ms ease-out; }

@@ -49,7 +49,7 @@ Use the commit ID for a direct seek. Positions change across branches.
 | Draw one rail or a bookmark tour | `timeTravelOf(state)` returns `explore` and `present`. For raw inputs use `timeTravelModel(input)`. |
 | Navigate | `historyActions(view)` provides `onSeek(id)`, `onStepBack()`, `onStepForward()` and `onReturnToNow()`. |
 | Save a place | `onNameBookmark(label)` uses the view's bookmark method. Legacy views may return no outcome. |
-| Omit steps from the rail | Recompute `timeTravelOf(state, { skip }).explore` on every update. Pass that result as the second argument to `historyActions` so the buttons seek visible neighbors. |
+| Omit steps from the rail | Recompute `timeTravelOf(state, { skip }).explore` on every update. Pass that result as the second argument to `historyActions` so the buttons seek visible neighbors. For a direct seek use `bar.target ?? bar.id`: `target` is there when the rail leaves off a note, caption or bookmark written at the step, and going there lands after it. |
 
 Filtering the rail is a display choice. Enforce access in the host before
 giving the view any records. Hovering or pointing alone adds no step.
@@ -59,7 +59,7 @@ redraws after a seek. Send a selection through the session to record it.
 ## Large histories
 
 The full rail uses the commits in the view. For a drawer of recent ancestors,
-use [openHistoryPages](https://github.com/footprintjs/vizfootprint/tree/main/src/session/historyPages)
+use [openHistoryPages](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/src/session/historyPages/README.md)
 from `vizfootprint/session`. It can use the session's index or your own async
 lookup. Loading this small UI entry does not change how the application stores
 history or how the full view is refreshed.

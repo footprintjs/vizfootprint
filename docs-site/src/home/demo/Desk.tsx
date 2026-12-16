@@ -1,8 +1,9 @@
 /**
  * The live section: two charts from the library, the steps between them, and a guide that uses
- * the same tools an agent would. Whatever the visitor presses lands in the same list.
+ * the same tools an agent would. Whatever the visitor presses lands in the same list, also while
+ * the guide is working: then the guide stops.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   BranchPill,
   PathsModal,
@@ -19,9 +20,9 @@ import {
 import { ROWS, flightBars, shareBars, type SplitBy } from './bars.ts';
 import { openDesk, type Asked } from './desk.ts';
 import { glideTo } from './glideTo.ts';
-import { QUESTIONS, ask, type QuestionId } from './guide.ts';
+import { QUESTIONS, ask, type Question } from './guide.ts';
 import { Hook } from './Hook.tsx';
-import { FLOWN, QUESTION, SHARE, TITLES, inkOf } from './names.ts';
+import { FLOWN, QUESTION, SHARE, TITLES, inkOf, plain } from './names.ts';
 import { Story } from './Story.tsx';
 import { isWriting, stepsOf, type Step } from './thread.ts';
 
@@ -48,9 +49,8 @@ function useRoom(): readonly [RefObject<HTMLDivElement>, { width: number; height
 }
 
 export default function LiveDesk() {
-  const [said, setSaid] = useState('');
   const [asked, setAsked] = useState<Asked>();
-  const desk = useMemo(() => openDesk({ announce: setSaid, onAsk: setAsked }), []);
+  const desk = useMemo(() => openDesk({ onAsk: setAsked }), []);
   const { view, hover, locators, screen } = desk;
   useEffect(() => {
     void view.refresh();
@@ -72,12 +72,17 @@ export default function LiveDesk() {
     state,
     explore.bars.map(({ id }) => id),
   );
-  // A note is a step of the record too, left off the rail: standing on it is standing on the step it belongs to.
-  const here = (explore.at ?? explore.cursorGap ?? 0) - 1;
+  const here = (explore.at ?? 0) - 1;
   const current = steps[here];
   const currentId = current?.id;
+  /** A step is gone to with what was written at it, so the next change keeps its sentence. */
+  const goTo = (id: string) => view.seek(explore.bars.find((bar) => bar.id === id)?.target ?? id);
 
-  const [done, setDone] = useState<readonly QuestionId[]>([]);
+  // What has been answered is what this path keeps: another path may not hold it.
+  const kept = explore.bars.flatMap(({ bookmarkNames }) => bookmarkNames.map(plain));
+  const next = QUESTIONS.find(({ keeps }) => !kept.includes(keeps));
+  const tellable = kept.length > 0;
+
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
   const [askFirst, setAskFirst] = useState(false);
@@ -87,23 +92,28 @@ export default function LiveDesk() {
 
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
-  const run = useCallback(
-    async (id: QuestionId) => {
-      clearTimeout(resting.current);
-      setBusy(true);
-      setMissed(false);
-      try {
-        if (view.getState().viewingPast) await view.returnToNow();
-        const answered = await ask(desk, id);
-        setMissed(!answered);
-        if (answered) setDone((before) => [...before.filter((other) => other !== id), id]);
-      } finally {
-        setBusy(false);
-        resting.current = setTimeout(() => desk.rest(), ARROW_STAYS);
-      }
-    },
-    [desk, view],
-  );
+  const run = async ({ id }: Question) => {
+    clearTimeout(resting.current);
+    setBusy(true);
+    setMissed(false);
+    try {
+      if (view.getState().viewingPast) await view.returnToNow();
+      setMissed(!(await ask(desk, id)));
+    } finally {
+      setBusy(false);
+      resting.current = setTimeout(desk.rest, ARROW_STAYS);
+    }
+  };
+
+  // One button leads all the way, so the keyboard never loses its place: the next question, then the story.
+  const lead = useRef<HTMLButtonElement>(null);
+  const wasAsked = useRef(false);
+  useEffect(() => {
+    if (wasAsked.current && !asked) lead.current?.focus();
+    wasAsked.current = asked !== undefined;
+  }, [asked]);
+  const tell = { onClick: () => setTold(!told), 'aria-expanded': told, children: told ? 'Hide the story' : 'Tell it as a story' };
+  const leads = busy ? { 'aria-disabled': true, children: 'Watch the charts…' } : next ? { onClick: () => void run(next), children: next.ask } : tell;
 
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -115,6 +125,8 @@ export default function LiveDesk() {
     const top = Math.min(card.offsetTop - 12, Math.max(over, Math.min(el.scrollTop, card.offsetTop - 12)));
     el.scrollTo({ top, behavior: 'smooth' });
   }, [currentId, current?.note?.text, steps.length, busy]);
+
+  const splitInto = (field: SplitBy) => void view.reencode(SHARE, 'x', field, field === 'airport' ? 'split by airport' : 'back to the total');
 
   const cardBox = () => list.current?.querySelector('[aria-current="step"]')?.getBoundingClientRect();
   const barBox = () => {
@@ -129,28 +141,27 @@ export default function LiveDesk() {
     return root.current?.querySelector(`[data-chart="${change.on}"] .desk-title`)?.getBoundingClientRect();
   };
 
-  const next = QUESTIONS.find(({ id }) => !done.includes(id));
   const chartProps = { colorOf: inkOf, columns: state.columns?.flights ?? [] };
   const [shareBox, shareRoom] = useRoom();
   const [flownBox, flownRoom] = useRoom();
 
   const card = (step: Step, n: number) => (
     <li key={step.id} className="desk-step" data-by={step.by} data-later={n - 1 > here} aria-current={step.id === currentId ? 'step' : undefined}>
-      <button type="button" className="desk-go" disabled={busy} onClick={() => void view.seek(step.id)} title="Go to this step">
+      <button type="button" className="desk-go" onClick={() => void goTo(step.id)} title="Go to this step">
         <span className="desk-n">{n}</span>
         <b>{WHO[step.by]}</b>
         <span>{step.did}</span>
       </button>
       {step.note && (
         <p className="vzf-words">
-          <ProseText text={step.note.text} refs={step.note.refs} linking={linking} onSeek={(id) => view.seek(id)} />
+          <ProseText text={step.note.text} refs={step.note.refs} linking={linking} onSeek={goTo} />
         </p>
       )}
     </li>
   );
 
   return (
-    <div className="desk" ref={root} aria-busy={busy}>
+    <div className="desk" ref={root} data-busy={busy}>
       <Hook
         within={root}
         stamp={[currentId, split, state.cursor, shareRoom.width, shareRoom.height, flownRoom.width].join()}
@@ -168,10 +179,9 @@ export default function LiveDesk() {
                 key={field}
                 type="button"
                 // The chart's control for its x field: the arrow presses the choice that is not in force.
-                {...(split !== field && { role: 'button', 'data-axis-channel': 'x' })}
+                {...(split !== field && { 'data-axis-channel': 'x' })}
                 aria-pressed={split === field}
-                aria-disabled={busy || undefined}
-                onClick={() => !busy && split !== field && void view.reencode(SHARE, 'x', field)}
+                onClick={() => split !== field && splitInto(field)}
               >
                 By {field}
               </button>
@@ -184,13 +194,13 @@ export default function LiveDesk() {
             {...shareRoom}
             viewId={SHARE}
             field="airline"
-            encoding={{ x: split, category: split }}
+            encoding={{ x: split }}
             {...(split === 'airport' && { groupField: 'airline' })}
             data={shareBars(split, share.keep)}
             measure={{ field: 'share', label: 'Delayed', unit: '%' }}
             selection={share.selection}
-            onEmit={busy ? undefined : share.onEmit}
-            onReencode={(viewId, _channel, field) => void view.reencode(viewId, 'x', field)}
+            onEmit={share.onEmit}
+            onReencode={(_viewId, _channel, field) => splitInto(field as SplitBy)}
             hover={share.hover}
             locate={locators.get(SHARE)}
             markScreen={screen.marks(SHARE)}
@@ -201,13 +211,13 @@ export default function LiveDesk() {
 
       <div className="desk-talk vzf" data-theme="light">
         <p className="desk-question">{QUESTION}</p>
-        <ol className="desk-steps" ref={list}>
+        <ol className="desk-steps" ref={list} aria-live="polite" aria-relevant="additions text">
           {steps.map((step, i) => card(step, i + 1))}
           {steps.length === 0 && <li className="desk-empty">No steps yet. Ask the guide, or press any bar. Each step shows up here and hooks onto its chart.</li>}
         </ol>
         <div className="desk-ask">
           {missed && <p className="desk-or">The guide stopped there. Nothing more was changed.</p>}
-          {asked ? (
+          {asked && (
             <div className="desk-yes" role="alertdialog" aria-label="The guide is asking first">
               <p>The arrow is waiting on the chart. Go ahead?</p>
               <button type="button" className="desk-chip is-next" onClick={() => asked.answer(true)} autoFocus>
@@ -217,23 +227,26 @@ export default function LiveDesk() {
                 No
               </button>
             </div>
-          ) : (
-            <>
-              {next && (
-                <button type="button" className="desk-chip is-next" disabled={busy} onClick={() => void run(next.id)}>
-                  {busy ? 'Watch the charts…' : next.ask}
-                </button>
-              )}
-              {next?.or && !busy && split === 'airline' && <p className="desk-or">{next.or}</p>}
-              {done.length > 0 && (
-                <button type="button" className={`desk-chip${next ? '' : ' is-next'}`} disabled={busy} aria-expanded={told} onClick={() => setTold(!told)}>
-                  {told ? 'Hide the story' : 'Tell it as a story'}
-                </button>
-              )}
-            </>
           )}
+          <div className="desk-next" hidden={asked !== undefined}>
+            <button type="button" className="desk-chip is-next" ref={lead} {...leads} />
+            {busy && (
+              <button
+                type="button"
+                className="desk-chip"
+                onClick={() => {
+                  desk.stop();
+                  lead.current?.focus();
+                }}
+              >
+                Stop
+              </button>
+            )}
+          </div>
+          {!busy && next?.or && split === 'airline' && <p className="desk-or">{next.or}</p>}
+          {!busy && next && tellable && <button type="button" className="desk-chip" {...tell} />}
           <label className="desk-first">
-            <input type="checkbox" checked={askFirst} disabled={busy} onChange={(event) => setAskFirst(event.target.checked)} /> Ask me before you change a chart
+            <input type="checkbox" checked={askFirst} onChange={(event) => setAskFirst(event.target.checked)} /> Ask me before you change a chart
           </label>
         </div>
       </div>
@@ -252,7 +265,7 @@ export default function LiveDesk() {
             data={flightBars(flown.keep)}
             measure={{ field: 'flights', label: 'Flights' }}
             selection={flown.selection}
-            onEmit={busy ? undefined : flown.onEmit}
+            onEmit={flown.onEmit}
             hover={flown.hover}
             locate={locators.get(FLOWN)}
             markScreen={screen.marks(FLOWN)}
@@ -267,7 +280,6 @@ export default function LiveDesk() {
           labels={TITLES}
           onClear={(viewId) => void view.clear(viewId)}
           onSetPolarity={(viewId, exclude) => void view.setPolarity(viewId, exclude)}
-          readOnly={busy}
         />
         <TimeTravelBar {...time} showBookmark={false} {...(state.paths.list.length > 1 && { pathPill: <BranchPill paths={state.paths} onClick={() => setPaths(true)} /> })} />
         <PathsModal
@@ -287,14 +299,11 @@ export default function LiveDesk() {
           state={state}
           steps={steps}
           onSeek={(id) => {
-            void view.seek(id);
+            void goTo(id);
             glideTo(root.current);
           }}
         />
       )}
-      <p className="desk-said" aria-live="polite">
-        {said}
-      </p>
     </div>
   );
 }

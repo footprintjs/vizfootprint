@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, type PointerEvent, type MouseEvent } from 'react';
+import { useRef, type PointerEvent, type MouseEvent } from 'react';
 import { plotOf, type XY } from '../../charts/mapSpace.js';
 import type { MapCamera } from '../frame/camera.js';
 import { startGesture } from './gesture.js';
+import { startsDrag, takeDrag } from '../../primitives/takeDrag.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 type Input = PointerEvent<HTMLDivElement>;
 
@@ -21,7 +23,7 @@ export function useGestures(
     layer.current?.removeAttribute('transform');
     active.current = undefined;
   };
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     window.addEventListener('blur', cancel);
     return () => {
       window.removeEventListener('blur', cancel);
@@ -36,11 +38,13 @@ export function useGestures(
   }
   return {
     onPointerDown(e: Input) {
-      if (e.button !== 0) return;
+      // the click of the last move has come or never will: this press's own is the map's again, with Ctrl too
+      if (!active.current) suppress.current = false;
+      if (!startsDrag(e)) return;
       const { point, k } = position(e);
       if (!k || point[0] < 0 || point[0] > k * plot.w || point[1] < 0 || point[1] > k * plot.h) return;
+      takeDrag(e);
       if (!active.current) {
-        suppress.current = false;
         layer.current = e.currentTarget.querySelector('[data-vzf-geography]');
         active.current = startGesture(plot.w * k, plot.h * k, camera);
       }

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect.js';
 import { Workspace } from './panes/index.js';
 
 export interface OpenSheet {
@@ -60,7 +61,7 @@ function Sheet<T>({ id, namespace, openSheet, renderDashboard, visible, active }
     };
     // openSheet is a constructor, never a render dependency. The namespace is the React key.
   }, [attempt]);
-  useLayoutEffect(() => { resource?.visibility?.(visible, active); }, [resource, visible, active]);
+  useIsomorphicLayoutEffect(() => { resource?.visibility?.(visible, active); }, [resource, visible, active]);
   if (resource === null) return <div role="alert">Could not open this sheet.{' '}
     <button type="button" onClick={() => { setResource(undefined); retry(n => n + 1); }}>Retry</button>
   </div>;

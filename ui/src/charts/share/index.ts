@@ -35,10 +35,11 @@ export interface HighlightedParts {
 /**
  * Everything a chart needs to show its highlighted parts, from what it holds:
  * each slot's input, total and label room (`undefined` = a slot with no mark),
- * and the chart's word for a mark (`['bar', 'bars']`).
+ * the chart's word for a mark (`['bar', 'bars']`) and the unit its marks are
+ * measured in, when it has one.
  */
-export function highlightedParts(slots: readonly (MarkSlot | undefined)[], noun: readonly [one: string, many: string]): HighlightedParts {
+export function highlightedParts(slots: readonly (MarkSlot | undefined)[], noun: readonly [one: string, many: string], unit?: string): HighlightedParts {
   const shares = sharesOf(slots);
-  const labels = shareLabels(shares.shares, slots.map((slot) => slot?.slot ?? 0));
+  const labels = shareLabels(shares.shares, slots.map((slot) => slot?.slot ?? 0), unit);
   return { parts: shares.shares.map((share, i) => ({ share, label: labels[i] })), inName: unknownInName(shares, noun) };
 }

@@ -154,6 +154,9 @@ export function createPointer(options: PointerOptions = {}): Pointer {
     if (live()) announce(text);
   };
 
+  /** What a highlight says beside its place: the words it was given, the step's while its caption is up, or where it is. */
+  const shownWords = ({ words, target }: Placement): string => words ?? captionWords ?? said.shownInPlay(target);
+
   /** Move the arrow to `to` over `ms`; for a drag, the band grows with it. The move stops when the act ends; the caller asks liveness once it settles. */
   async function move(source: FrameSource, to: ScreenPoint, ms: number, live: () => boolean, band?: (at: ScreenPoint) => ScreenBox): Promise<void> {
     const from = here ?? windowMiddle() ?? to;
@@ -252,7 +255,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
             const moved = movedOn();
             if (moved !== undefined) return moved;
             // no glide: a short highlight on the place, and the act lands
-            show(first.box, placement.words ?? said.shownInPlay(target), told);
+            show(first.box, shownWords(placement), told);
             return await complete('shown', said.shownInPlay(target));
           }
           if (placement.words !== undefined) {
@@ -278,7 +281,7 @@ export function createPointer(options: PointerOptions = {}): Pointer {
           const moved = movedOn();
           if (moved !== undefined) return moved;
           if (placement.gesture === 'point') {
-            show(first.box, placement.words ?? said.shownInPlay(target), told);
+            show(first.box, shownWords(placement), told);
             return await complete('shown', said.shownInPlay(target));
           }
           stage().press(first.to);

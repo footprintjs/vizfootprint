@@ -593,9 +593,9 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     const flagsBefore = await page.locator('[data-vzf="timeline"] [data-bookmark-flag]').count();
     await page.locator('[data-vzf="bookmark-open"]').click();
     await page.waitForSelector('[data-vzf-modal="bookmark"] [role="dialog"]');
-    // the field is autofocused and the prompt names the commit it will mark
+    // the field is autofocused and the prompt names the step it will mark, and what that step did
     expect(await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').evaluate((el) => el === document.activeElement)).toBe(true);
-    expect((await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-target').textContent()) ?? '').toContain('marks commit #');
+    expect(await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-target').textContent()).toMatch(/^marks step \d+ — y = rating$/);
     await page.waitForTimeout(250); // let the 160ms entrance animation land before shooting
     await maybeScreenshot(page, { path: path.join(SHOTS, 'gallery-bookmark-modal.png'), fullPage: false });
     await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').fill('after reencode');

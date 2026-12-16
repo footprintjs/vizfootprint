@@ -47,7 +47,7 @@ describe('toStory', () => {
     expect(post.deckSlides.map((s) => s.label)).toEqual(['bookmark-1-start', 'bookmark-2-formal-b-wear-b']);
     expect(post.bookmarks.map((b) => [b.at, b.commitId, b.steps.map((s) => s.sentence)])).toEqual([
       ['1', '2', ['pick casual']],
-      ['4', '5', ['summarise', 'category']], // the bookmark commit at 2 is not a step; the intent-less select gets the ledger's label (its field)
+      ['4', '5', ['summarise', 'category = Formal']], // the bookmark commit at 2 is not a step; the intent-less select says what it chose
     ]);
     expect(post.bookmarks[0]!.words).toEqual({ title: 'Catalogue desk', caption: 'Every category.' }); // the describe at 3 is after bookmark 1
     expect(post.bookmarks[1]!.words).toEqual({ title: 'Catalogue desk', caption: 'Casual wear, "the basics".' });
@@ -68,7 +68,7 @@ describe('toStory', () => {
         'Since the previous bookmark:',
         '',
         '- summarise',
-        '- category',
+        '- category = Formal',
         '',
       ].join('\n'),
     );

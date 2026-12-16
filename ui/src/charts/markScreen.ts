@@ -1,6 +1,7 @@
 /** Private bindings for the actual dots, cells, regions and hit columns in a committed chart. */
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { MAX_SCREEN_ROWS, type MarkFrame, type MarkScreen, type ScreenMark } from '../contract/locate.js';
+import { useMemo, useRef } from 'react';
+import { copyBar, MAX_SCREEN_ROWS, type MarkFrame, type MarkScreen, type ScreenMark } from '../contract/locate.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 interface DrawnMark {
   readonly address: readonly (number | string | undefined)[];
@@ -8,6 +9,8 @@ interface DrawnMark {
   readonly label: string;
   readonly measure: number;
   readonly outline: ScreenMark['outline'];
+  readonly plain?: ScreenMark['plain'];
+  readonly mean?: ScreenMark['mean'];
   /** Several rows can supply a single mean. */
   readonly rows?: number;
   /** A scrollable chart can clip a mark between reads without a render. */
@@ -44,7 +47,7 @@ export function useMarkScreen(
   const refs = useMemo(() => screen && markRefs(), [screen]);
   const blocked = total > MAX_SCREEN_ROWS ? 'context_too_large' : refusal;
   const committed = useRef<() => MarkFrame | undefined>(undefined);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!refs) return;
     committed.current = () => {
       const element = root.current;
@@ -58,12 +61,10 @@ export function useMarkScreen(
       // background cells than it received values.
       for (const [node, fact] of refs.entries) {
         if (!element.contains(node) || fact.inView?.(node) === false) continue;
-        const { address, label, measure, outline } = fact;
-        const key = JSON.stringify([scope, layer, address]);
+        const key = JSON.stringify([scope, layer, fact.address]);
         if (used.has(key)) return { element, marks: 'ambiguous', omitted: 0 };
         used.add(key);
-        marks.push({ key, element: node, label, measure, outline,
-          ...(fact.numericBin && { numericBin: fact.numericBin }) });
+        marks.push({ ...copyBar(fact), key, element: node, ...(fact.numericBin && { numericBin: fact.numericBin }) });
         omitted -= fact.rows ?? 1;
       }
       marks.sort((a, b) => a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
@@ -71,7 +72,7 @@ export function useMarkScreen(
     };
     screen!.changed?.();
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!screen) return;
     let active = true;
     const detach = screen.attach(() => active ? committed.current!() : undefined);

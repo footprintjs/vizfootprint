@@ -303,8 +303,10 @@ describe('law 4: a layer contributes only the channels it binds', () => {
     it('bound on category beside a line: drawn byte for byte as on main', () => {
       const { el, mounted } = frameOf({ layers: { b: { kind: 'bar' }, l: { kind: 'line' } } }, [bars({ category: 'k', y: 'count' }), LINE_ON_BANDS], { x: band(['A', 'B']), category: band(['A', 'B']), y: shared([0, 5]) });
       cleanups.push(() => mounted.unmount());
-      // captured on main (cb8fdd5) with this exact input; the keyboard brush drawn since is removed, and the line's
+      // captured on main (cb8fdd5) with this exact input; the keyboard brush drawn since and the drags a chart says
+      // it reads (`data-vzf-drag`) are removed, and the line's
       // root, which now holds its controls, is a group (with `role="img"` put back it is main's '60f67422d3f1b113:3768')
+      for (const chart of el.querySelectorAll('[data-vzf-drag]')) chart.removeAttribute('data-vzf-drag');
       expect(sha(withoutBrushEdges(el))).toBe('d1500a32f1f8ef11:3770');
     });
 

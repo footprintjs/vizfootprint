@@ -16,6 +16,7 @@
  * as hovered, and keeps its mark `some`: never "all" unless every row is wholly
  * hovered.
  */
+import { numberText } from '../../primitives/amount.js';
 import { distinctIds, rowIdOf } from './rowIds.js';
 
 /** What a datum carries so a chart can ask whether it is hovered: its rows, by the host's row id. */
@@ -167,10 +168,10 @@ export function hoverAttrs(h: MarkHover): { readonly 'data-hovered'?: 'all' | 's
  */
 export function hoverWords(h: MarkHover): string | undefined {
   if (h.hovered === 0) return undefined;
-  const inPart = h.partly === undefined ? '' : `, ${String(h.partly)} of them only in part`;
+  const inPart = h.partly === undefined ? '' : `, ${numberText(h.partly)} of them only in part`;
   if (h.rows === 1) return h.partly === undefined ? 'hovered' : 'hovered only in part';
-  if (allHovered(h)) return `all ${String(h.rows)} rows hovered`;
-  return `${h.listed ? '' : 'at least '}${String(h.hovered)} of ${String(h.rows)} rows hovered${inPart}`;
+  if (allHovered(h)) return `all ${numberText(h.rows)} rows hovered`;
+  return `${h.listed ? '' : 'at least '}${numberText(h.hovered)} of ${numberText(h.rows)} rows hovered${inPart}`;
 }
 
 /**

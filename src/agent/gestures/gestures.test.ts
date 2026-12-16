@@ -176,7 +176,7 @@ describe('clear_all', () => {
     const s = fresh();
     await twoSelections(s);
     const prepared = ready(await portOf(s).prepare('viz.clear_all', {}));
-    expect(prepared.shows).toEqual([{ kind: 'act', act: { verb: 'select', viewId: CLEAR_ALL_VIEW_ID, clear: ['bar', 'scatter'], cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'clear all' } } }]);
+    expect(prepared.shows).toEqual([{ kind: 'act', act: { verb: 'select', viewId: CLEAR_ALL_VIEW_ID, clear: ['bar', 'scatter'], cause: { requestedBy: 'agent', computedBy: 'agent' } } }]);
     expect((await prepared.land()).ok).toBe(true);
     const one = fresh();
     await vizAsTools(one).call('viz.dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'Work' });
@@ -192,7 +192,8 @@ describe('clear_all', () => {
     });
     const records = s.log.records.slice(3);
     expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ viewId: CLEAR_ALL_VIEW_ID, value: null, cause: { requestedBy: 'agent', intent: 'clear all' }, clears: [{ viewId: 'bar' }, { viewId: 'scatter' }, { viewId: 'cluster' }] });
+    expect(records[0]).toMatchObject({ viewId: CLEAR_ALL_VIEW_ID, value: null, cause: { requestedBy: 'agent' }, clears: [{ viewId: 'bar' }, { viewId: 'scatter' }, { viewId: 'cluster' }] });
+    expect(records[0]!.cause).not.toHaveProperty('intent'); // the call gave no reason, and none is made up
     expect('correlationId' in records[0]!).toBe(false);
     expect((await s.overview()).activeSelections).toEqual([]);
   });
@@ -245,7 +246,7 @@ describe('clear_all', () => {
       await vizAsTools(s).call('viz.dispatch', CELL);
     }
     await portOf(a).call('viz.clear_all', {}, { toolCallId: 'call-1', runId: 'run-1' });
-    const cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'clear all' } as const;
+    const cause = { requestedBy: 'agent', computedBy: 'agent' } as const;
     await b.dispatch(clearAllAction(cause), { as: 'agent', agentCall: { toolCallId: 'call-1', runId: 'run-1' } });
     expect(stateOf(a)).toBe(stateOf(b));
     // one selection in force: the ordinary clear, as `clearAllActions` gives it
@@ -519,11 +520,11 @@ describe('F4, F9: arguments of the wrong shape are refusals; one owner for each 
     expect(() => vizAsTools(fresh(), { gestures: ['step', 'rows', 'step'] })).toThrow(new TypeError('gestures names "step" twice — name each gesture tool once'));
   });
 
-  it('an intent that is not a text is no intent, as `viz.dispatch` reads it: the default words are stored', async () => {
+  it('an intent that is not a text is no intent, as `viz.dispatch` reads it: a clear stores none, an open stores its own words', async () => {
     const s = fresh();
     await twoSelections(s);
     await portOf(s).call('viz.clear_all', { intent: 5 });
-    expect(s.log.records.slice(2).map((r) => r.cause.intent)).toEqual(['clear all']);
+    expect(s.log.records.slice(2).map((r) => 'intent' in r.cause)).toEqual([false]);
     await portOf(s).call('viz.open', { viewId: 'bar', intent: { say: 'x' } });
     expect(s.log.records.slice(3).map((r) => r.cause.intent)).toEqual(['layout = focus', 'layout = focus on bar']);
     await vizAsTools(s).call('viz.dispatch', { ...FORMAL, intent: 5 });

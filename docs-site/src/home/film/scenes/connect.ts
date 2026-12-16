@@ -25,7 +25,7 @@ const CARDS = [
   { title: 'Share delayed', by: 'VizFootprint', says: 'bars: airline, % delayed' },
   { title: 'Flights', by: 'D3', says: 'bars: airport, flights' },
   { title: 'Flights and delays', by: 'ECharts', says: 'dots: flights, % delayed' },
-  { title: 'The five airports', by: 'Vega-Lite', says: 'map: airport' },
+  { title: 'The five airports', by: 'visx', says: 'map: airport' },
 ] as const;
 
 export function cardRect(pen: Pen, i: number): Rect {

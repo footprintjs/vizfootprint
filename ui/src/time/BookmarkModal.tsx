@@ -2,12 +2,14 @@
  * `<BookmarkModal>` — the small frosted-glass prompt the ⚑ button opens: one
  * autofocused name field, Enter (or the Save button) commits the bookmark
  * through the caller's `onSave` (which routes to the existing adapter action),
- * Esc / Cancel / backdrop click cancel, and it shows WHICH commit the flag will
- * mark. An empty name falls back to `defaultName` (the bar passes `bookmark-N`).
+ * Esc / Cancel / backdrop click cancel, and it shows WHAT the flag will mark: the
+ * step, or the commit where there is no step to name. An empty name falls back to
+ * `defaultName` (the bar passes `bookmark-N`).
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DescribeOutcome } from '../adapter/sessionView.js';
 import { VizModal } from '../layout/VizModal.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 export type BookmarkAnswer = void | string | DescribeOutcome;
 const unconfirmed = 'The bookmark could not be confirmed. Check your bookmarks before trying again.';
@@ -16,7 +18,9 @@ export interface BookmarkModalProps {
   readonly open: boolean;
   /** The commit the bookmark will mark (the current cursor). */
   readonly commitId: string | null;
-  /** Optional short label of that commit, shown beside its id. */
+  /** The number of the step it shows on, named in place of the commit: the cursor may be on words written at that step. */
+  readonly step?: number;
+  /** Optional short label of what is marked, shown beside it. */
   readonly commitLabel?: string;
   /** Used when the field is left empty (e.g. `bookmark-3`). */
   readonly defaultName?: string;
@@ -35,7 +39,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
   const current = useRef<object | null>(null);
 
   // A late reply for a closed dialog cannot close or annotate the next one.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setName('');
     setMessage('');
     setWaiting(false);
@@ -103,7 +107,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
         <div className="vzf-bookmark-target">
           {props.commitId !== null ? (
             <>
-              marks commit <span className="vzf-mono">#{props.commitId}</span>
+              {props.step === undefined ? <>marks commit <span className="vzf-mono">#{props.commitId}</span></> : `marks step ${String(props.step)}`}
               {props.commitLabel !== undefined && <span className="vzf-muted"> — {props.commitLabel}</span>}
             </>
           ) : (

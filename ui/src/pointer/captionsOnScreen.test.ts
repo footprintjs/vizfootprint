@@ -4,6 +4,7 @@ import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
 import { locatePort } from '../contract/locate.js';
 import { createPointer, domStage, onScreen } from './index.js';
 import type { Spot } from './index.js';
+import { handFrames, runFrames } from './fakes.coverage.helpers.js';
 
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
 
@@ -40,6 +41,32 @@ it('shows the prepared act once, before reveal, and clears it at land; a plain r
   expect(document.querySelector('.vzf-step-caption')).toBeNull();
   stage.remove();
   expect(document.querySelector('[role=status]')).toBeNull();
+});
+
+it('a highlight with no gesture stays with the step’s words, for a reader who prefers less motion; with no caption it names its place', async () => {
+  const note = () => document.querySelector('.vzf-pointer-note')!.textContent;
+  for (const [captions, said] of [[undefined, 'score = 2'], [false, 'the x value 2 of "score" was highlighted at its place on screen, with no gesture.']] as const) {
+    const pointer = createPointer({ stage: domStage(), frames: null, where: () => found });
+    expect((await onScreen(inner(), { pointer, views, captions }).call('viz.dispatch', pick)).ok).toBe(true);
+    expect(note()).toBe(said);
+    pointer.dispose();
+    document.body.replaceChildren();
+  }
+});
+
+it('an arrow that points and does not press leaves the step’s words on the place too; its own words come first', async () => {
+  const note = () => document.querySelector('.vzf-pointer-note')!.textContent;
+  for (const [caption, words, said] of [['score = 2', undefined, 'score = 2'], ['score = 2', 'pointing at "score"', 'pointing at "score"'], [undefined, undefined, 'the chart was highlighted at its place on screen, with no gesture.']] as const) {
+    const frames = handFrames();
+    const pointer = createPointer({ stage: domStage(), frames, reducedMotion: () => false, where: () => found });
+    if (caption !== undefined) pointer.caption!({ phase: 'showing', words: caption });
+    const playing = pointer.play({ target: { on: 'element', selector: '#plot', name: 'the chart' }, gesture: 'point', ...(words !== undefined && { words }) }, () => undefined);
+    await runFrames(frames);
+    expect((await playing).status).toBe('shown');
+    expect(note()).toBe(said);
+    pointer.dispose();
+    document.body.replaceChildren();
+  }
 });
 
 it('lets the host render the same step, or turn it off without sampling its count', async () => {

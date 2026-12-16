@@ -33,6 +33,7 @@ import type { MomentRows } from './momentRows.js';
 import { hoverAttrs, hoverPort, markHover, rowsOn, type HoverState, type MarkHover, type TableHover } from '../charts/hover/index.js';
 import { dataReasonOf } from '../adapter/notJudged.js';
 import { REASON_WORDS } from '../panels/reasonWords.js';
+import { numberText } from '../primitives/amount.js';
 
 /** What one phrase does under the pointer. */
 export type PhraseRows =
@@ -123,8 +124,8 @@ function viewWords(v: RowsAnswered['views'][number], table: string): string | un
 /** The drawn rows of one view that stand for more rows than the selection holds, in words: `partly` of the `drawn`. */
 export function partlyWords(partly: number, drawn: number): string {
   if (drawn === 1) return 'its one row is only partly in it';
-  if (partly === drawn) return `all ${String(drawn)} rows are only partly in it`;
-  return `${String(partly)} of ${String(drawn)} rows ${partly === 1 ? 'is' : 'are'} only partly in it`;
+  if (partly === drawn) return `all ${numberText(drawn)} rows are only partly in it`;
+  return `${numberText(partly)} of ${numberText(drawn)} rows ${partly === 1 ? 'is' : 'are'} only partly in it`;
 }
 
 /** Names in a sentence: `"a"`, `"a" and "b"`, `"a", "b" and "c"`. */
@@ -135,8 +136,8 @@ function listed(names: readonly string[]): string {
 /** The rows of a selection one view's window removes, in words: `held` on its table, `drawn` kept. */
 export function filteredWords(held: number, drawn: number): string {
   if (held === 1) return 'its one row is filtered out';
-  if (drawn === 0) return `all ${String(held)} rows are filtered out`;
-  return `${String(held - drawn)} of ${String(held)} rows are filtered out`;
+  if (drawn === 0) return `all ${numberText(held)} rows are filtered out`;
+  return `${numberText(held - drawn)} of ${numberText(held)} rows are filtered out`;
 }
 
 /** How many of a phrase's rows the dashboard's hover reaches, in words — or `undefined` when none are. "all" by the hover owner's rule. */
@@ -144,6 +145,6 @@ export function pointedWords(h: MarkHover): string | undefined {
   const look = hoverAttrs(h)['data-hovered'];
   if (look === undefined) return undefined;
   if (h.rows === 1) return h.partly === undefined ? 'its one row is pointed at' : 'its one row is pointed at only in part';
-  if (look === 'all') return `all ${String(h.rows)} rows of this phrase are pointed at`;
-  return `${String(h.hovered)} of ${String(h.rows)} rows of this phrase are pointed at${h.partly === undefined ? '' : `, ${String(h.partly)} of them only in part`}`;
+  if (look === 'all') return `all ${numberText(h.rows)} rows of this phrase are pointed at`;
+  return `${numberText(h.hovered)} of ${numberText(h.rows)} rows of this phrase are pointed at${h.partly === undefined ? '' : `, ${numberText(h.partly)} of them only in part`}`;
 }

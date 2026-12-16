@@ -33,7 +33,7 @@
  * (`data-vzf-disclosure`, a chart's warning badge): it shows or hides words
  * the page already holds and records nothing.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ScrollyView, assemblePost } from 'storydeck';
@@ -41,6 +41,7 @@ import type { Section } from 'storydeck';
 import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint-ui';
 import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
+import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect.js';
 import { StoryCite } from './cite.js';
 import { StoryWords } from './StoryWords.js';
 import { StoryNotes, notesCite } from './StoryNotes.js';
@@ -183,7 +184,7 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
   // where each drawn section's words and notes go: found once the lens has put the sections on the page
   const [wordHosts, setWordHosts] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   const [noteHosts, setNoteHosts] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const hosts = (kind: string): Map<string, HTMLElement> => new Map([...root.current!.querySelectorAll<HTMLElement>(`[data-vzf="${kind}"]`)].map((el) => [el.dataset['section']!, el])); // both arms render the root
     const same = (found: ReadonlyMap<string, HTMLElement>) => (was: ReadonlyMap<string, HTMLElement>) => (was.size === found.size && [...found].every(([key, el]) => was.get(key) === el) ? was : found);
     setWordHosts(same(hosts('story-words')));

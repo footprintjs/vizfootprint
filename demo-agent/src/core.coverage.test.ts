@@ -90,11 +90,11 @@ describe('dispatchUser — per-verb rejection arms (core.ts:145-167)', () => {
     expect(res).toEqual({ ok: false, error: 'select needs viewId and field' });
   });
 
-  it('select without an explicit intent derives one from verb+field ("select category")', async () => {
+  it('a press with no reason records none: who asked is kept, and no reason is made up for them', async () => {
     const analyst = createAnalyst({ csv: CSV, mock: true });
     const res: any = await analyst.dispatchUser({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' });
     expect(res.ok).toBe(true);
-    expect(res.commit.cause.intent).toBe('select category');
+    expect(res.commit.cause).toEqual({ requestedBy: 'user', computedBy: 'user' });
   });
 
   it('analyze without analysisId is rejected with a named error', async () => {
@@ -103,13 +103,13 @@ describe('dispatchUser — per-verb rejection arms (core.ts:145-167)', () => {
     expect(res).toEqual({ ok: false, error: 'analyze needs analysisId' });
   });
 
-  it('analyze without an explicit intent derives one from verb+analysisId when field is absent ("analyze correlation")', async () => {
+  it('an analysis the person starts with no reason records none either', async () => {
     const analyst = createAnalyst({ csv: CSV, mock: true });
     const res: any = await analyst.dispatchUser({ verb: 'analyze', analysisId: 'correlation' });
     expect(res.ok).toBe(true);
     // 'analyze' results nest the landed commit under `analysis.commit` (unlike
     // filter/select/reencode, which put it at the top level).
-    expect(res.analysis.commit.cause.intent).toBe('analyze correlation');
+    expect(res.analysis.commit.cause).toEqual({ requestedBy: 'user', computedBy: 'system' }); // the person asked, the system computed it
   });
 
   it('reencode missing viewId/channel/field (all absent) is rejected with the reencode-specific error', async () => {

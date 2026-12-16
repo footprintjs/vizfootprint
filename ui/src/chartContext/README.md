@@ -13,6 +13,8 @@ to exclude a preview.
 
 By default the description includes hover counts. To keep transient hover
 out of a conversation, set `createDashboardContext({ includeHover: false })`.
+Set it for an [assistant](../pointer/README.md#prepare-an-assistant-turn): with hover
+shared, a person who moves the mouse over a chart makes the turn stale.
 This omits both counts and all hover keys, even when `hoverKeys` is enabled.
 Leave the host revision unchanged for hover-only gestures. Keep advancing it
 for selection, source, history and permission changes. A fresh measurement

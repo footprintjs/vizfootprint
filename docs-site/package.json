@@ -8,6 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "node --test checks/*.check.mjs",
+    "check:live": "node --test checks/live.browser.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

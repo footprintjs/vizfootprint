@@ -19,6 +19,6 @@ export { useMarkDraw, useDrawEnd } from './useMarkDraw.js';
 export type { MarkDraw, MarkDrawOptions, MarkDrawSetting, DrawEnd, DrawStatus } from './useMarkDraw.js';
 export { sharedScheduler, schedulerAsked } from './drawScheduler.js';
 export type { DrawScheduler, DrawJobEnd } from './drawScheduler.js';
-export { drawingWords, stoppedWords, startedWords, finishedWords, counted, POINTS } from './words.js';
+export { drawingWords, stoppedWords, startedWords, finishedWords, POINTS } from './words.js';
 export type { MarkNoun, DrawStop } from './words.js';
 export { DrawingNote, drawingName, DRAWING_NOTE_CLASS } from './DrawingNote.js';

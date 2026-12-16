@@ -18,8 +18,8 @@ function sketch(tool: string, props: Partial<SpatialBrushProps> = {}) {
   // Half-size CSS pixels, scrolled away from the origin.
   const box = { left: 20, top: 30, width: 100, height: 50 };
   surface.getBoundingClientRect = () => box as DOMRect;
-  const point = (kind: string, x = 0, y = 0, id = 1, button = 0) => {
-    const e = new MouseEvent(kind, { clientX: 20 + x, clientY: 30 + y, bubbles: true, button, cancelable: true });
+  const point = (kind: string, x = 0, y = 0, id = 1, button = 0, ctrlKey = false) => {
+    const e = new MouseEvent(kind, { clientX: 20 + x, clientY: 30 + y, bubbles: true, button, ctrlKey, cancelable: true });
     Object.defineProperty(e, 'pointerId', { value: id });
     return fireEvent(surface, e);
   };
@@ -29,6 +29,7 @@ function sketch(tool: string, props: Partial<SpatialBrushProps> = {}) {
 it('converts responsive SVG positions once, clamps to the plot, and commits only after confirmation', () => {
   const { point, capture, view, onApply, confirm } = sketch('Box');
   point('pointerdown', 99, 2, 1, 2);
+  point('pointerdown', 99, 2, 1, 0, true); // Ctrl opens the menu on a Mac
   expect(capture).not.toHaveBeenCalled();
   point('pointerdown', 20, 15);
   point('pointerdown', 20, 32, 2);

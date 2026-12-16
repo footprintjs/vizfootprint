@@ -9,12 +9,6 @@ import ts from 'typescript';
 
 const REACT = /^react(-dom)?(\/|$)/;
 
-// React 18 says this once for every layout effect it skips on a server. These checks only read what was drawn.
-const { error } = console;
-console.error = (first, ...rest) => {
-  if (!String(first).includes('useLayoutEffect does nothing on the server')) error(first, ...rest);
-};
-
 registerHooks({
   resolve(name, context, next) {
     if (name.endsWith('.css')) return { url: 'data:text/javascript,//.css', shortCircuit: true };

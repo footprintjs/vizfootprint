@@ -1,6 +1,7 @@
 import { placedRegion } from '../positions/geography.js';
 import { missingPosition } from '../positions/missing.js';
 import type { GeoFeature, RegionDatum } from '../VizMap.js';
+import { numberText } from '../../primitives/amount.js';
 
 interface Region {
   readonly feature: GeoFeature;
@@ -65,7 +66,7 @@ export function joinRegions(features: readonly GeoFeature[], nameProperty: strin
   const missingGeometry = features.length - regions.length;
   const omitted = missingGeometry + data.length - measured;
   const ambiguous = repeated.size > 0 || duplicates > 0;
-  const note = ambiguous ? `${omitted} omitted · duplicate region keys`
-    : unmatched ? `${omitted} omitted · ${unmatched} unmatched` : '';
+  const note = ambiguous ? `${numberText(omitted)} omitted · duplicate region keys`
+    : unmatched ? `${numberText(omitted)} omitted · ${numberText(unmatched)} unmatched` : '';
   return { regions, measured, max, missingGeometry, omitted, unmatched, duplicates, ambiguous, note };
 }

@@ -41,9 +41,7 @@
       "actions": [
         "select",
         "brush"
-      ],
-      "hovered": 0,
-      "partlyHovered": 0
+      ]
     },
     {
       "viewId": "regions",
@@ -82,9 +80,7 @@
       "actions": [
         "select",
         "brush"
-      ],
-      "hovered": 0,
-      "partlyHovered": 0
+      ]
     }
   ],
   "omittedCharts": 0,

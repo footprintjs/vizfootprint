@@ -16,8 +16,8 @@ export function intervalFrame(element: SVGGElement, intervals: readonly PaintedI
   for (const { x, low, high, lower, upper } of intervals) {
     const key = JSON.stringify(x);
     marks.push(
-      { key: key + '/low', label: x + ' · lower bound', measure: low, element: lower, outline: 'none' },
-      { key: key + '/high', label: x + ' · upper bound', measure: high, element: upper, outline: 'none' },
+      { key: key + '/low', label: x + ' · lower bound', measure: low, element: lower, outline: 'none', plain: true },
+      { key: key + '/high', label: x + ' · upper bound', measure: high, element: upper, outline: 'none', plain: true },
     );
   }
   return { element, marks, omitted };

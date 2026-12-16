@@ -8,7 +8,7 @@ import { quote } from 'vizfootprint/def';
 import type { ConditionOperator } from 'vizfootprint/session';
 import type { PlayStatus, PointerTarget } from './types.js';
 
-/** The target in words: `the x range 1 to 2 of "price"`, `the control "[data-step=\"back\"]"`, or the name a control is given (`the condition panel for "score"`, `the axis title of "price"`). */
+/** The target in words: `the x range 1 to 2 of "price"`, the name a control is given (`the step back button`, `the axis title of "price"`), or, for a control a host names nothing, its selector (`the control "#save"`). */
 export function targetWords(target: PointerTarget): string {
   if (target.on === 'chart') return questionWords(target.question);
   return target.name ?? `the control ${quote(target.selector)}`;
@@ -73,8 +73,10 @@ export function viewLookWords(viewId: string): string {
 export const said = {
   pressed: (target: PointerTarget): string => `The arrow performed the act on ${targetWords(target)} at its place on screen.`,
   shownInPlay: (target: PointerTarget): string => `${targetWords(target)} was highlighted at its place on screen, with no gesture.`,
-  noElement: (target: PointerTarget & { readonly on: 'element' }): string => `${targetWords(target)} has no place on screen: no element matches it.`,
+  // a named control is said to a person; a bare selector is the host's own to look up
+  noElement: (target: PointerTarget & { readonly on: 'element' }): string => `${targetWords(target)} has no place on screen: ${target.name === undefined ? 'no element matches it' : 'it is not on the page'}.`,
   noChart: (target: PointerTarget & { readonly on: 'chart' }): string => `${targetWords(target)} has no place on screen: no element matches the chart's selector ${quote(target.element)}.`,
+  off: (target: PointerTarget): string => `${targetWords(target)} cannot be pressed: it is switched off.`,
   noRoom: (target: PointerTarget): string => `${targetWords(target)} has no place on screen: its element takes no room on the page.`,
   noPage: (target: PointerTarget): string => `${targetWords(target)} has no place on screen: there is no page to show it on.`,
   unseen: (target: PointerTarget, why: Unseen): string => `${targetWords(target)} cannot be seen on screen, even brought into view: ${UNSEEN[why]}.`,

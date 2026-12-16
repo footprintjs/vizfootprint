@@ -19,7 +19,7 @@ name, a name given twice, or a value that is not a list, throws a `TypeError`.
 | Tool | Arguments | What lands | What it shows (`shows`) |
 |---|---|---|---|
 | `step` | `{ to: 'back' \| 'forward' \| <commit id> }` | the cursor moves (`session.seek`), with the agent call | one step item: the time-travel bar's button, or the commit's chip |
-| `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it | the one act, naming the views it clears (`clear: ['bar', 'scatter']`), never `'all'` |
+| `clear_all` | `{ intent? }` | ONE act, one commit, that clears every live selection (`clearAllAction`); one live selection is the ordinary clear of it. The commit carries a reason only when the call gives `intent` | the one act, naming the views it clears (`clear: ['bar', 'scatter']`), never `'all'` |
 | `rows` | `{ viewId \| table, sort?: { field, order }, limit? (1–50, default 10), offset? }` | nothing: a read | nothing |
 | `open` | `{ viewId, intent? }` | the layout notes on `layout:dashboard` that bring the view to the front (`preset = focus`, then `focus = <viewId>`), only those not already true; more than one is one group | each note, as an act |
 | `hover` | `{ viewId, field, value }` (`value` a text, a finite number or true/false) for one mark, `{ viewId, field }` for a whole column, `{ viewId }` for the whole view, or `{ viewId: null }` | nothing: a read that never reaches the record | a mark: one look item; on the table's key field it names the row by the one reading of a row id (`rowIdText`: `-7` is the row `'-7'`), and a value that names no row (a number past 2^53 - 1 from zero) names none; a column or a view: no `shows`, but `looksAt` (`{ viewId, field? }`) |

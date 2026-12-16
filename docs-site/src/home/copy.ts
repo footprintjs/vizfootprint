@@ -50,7 +50,7 @@ export const CAPTIONS: Readonly<Record<ChapterId, Caption>> = {
     h: 'Connect the charts.',
     s: {
       product: 'Each chart tells the agent what it shows: the axes, the units, the filters, what is on screen now. No screenshots.',
-      technical: 'Each mounted chart publishes a small typed description of its fields, scales, units and selection. Bind D3, visx, ECharts, Highcharts or Vega-Lite the same way.',
+      technical: 'Each mounted chart publishes a small typed description of its fields, scales, units and selection. Charts drawn with D3, visx, ECharts or Highcharts do it through an adapter.',
       business: 'The agent sees the charts your team sees, with the same filters. You keep the charts you already have.',
     },
   },
@@ -138,14 +138,14 @@ export const LAYERS: readonly Layer[] = [
       technical: 'Rows in memory, or an optional DuckDB engine. One set of filters reaches every table.',
       business: 'Works on the tables you already have.',
     },
-    alone: 'Alone: run an analysis with no dashboard.',
+    alone: 'Alone: filter, group and measure rows, with no dashboard.',
     from: 'vizfootprint/data',
   },
   {
     name: 'Charts',
     does: {
       product: 'Charts that can say what they show. Use these, or keep your own.',
-      technical: 'Built-in React charts, and bindings for D3, visx, ECharts, Highcharts and Vega-Lite.',
+      technical: 'Built-in React charts, and adapters for D3, visx, ECharts and Highcharts.',
       business: 'Keep the charts your team knows.',
     },
     alone: 'Alone: data in, events out, with no session.',
@@ -169,7 +169,7 @@ export const LAYERS: readonly Layer[] = [
       business: 'An assistant that works on the screen you are looking at.',
     },
     alone: 'Alone: the same tools in a script, with no screen.',
-    from: 'vizfootprint-ui/pointer',
+    from: 'vizfootprint/agent',
   },
   {
     name: 'Story',
@@ -225,7 +225,7 @@ export const QUESTIONS: readonly { readonly q: string; readonly a: string }[] = 
   },
   {
     q: 'Do I have to replace my charts?',
-    a: 'No. You can bind charts drawn with D3, visx, ECharts, Highcharts or Vega-Lite. The binding tells the agent what the chart shows and where each mark is.',
+    a: 'No. Charts drawn with D3, visx, ECharts or Highcharts connect through an adapter, and any other chart can describe itself. The agent reads what the chart shows, and the arrow can go to marks drawn as SVG.',
   },
   {
     q: 'Is this the model’s real chain of thought?',

@@ -33,3 +33,13 @@ Shadow DOM: the document's hit test answers the shadow host for a point inside
 its shadow tree. So the test goes on down through every open shadow root
 (`ShadowRoot.elementFromPoint`) to the deepest element at the point, and an
 element inside a shadow tree counts as inside its host.
+
+## Does this scroll move it?
+
+A listener on the window hears every scroll on the page, and most of them
+leave a chart where it is: a chat or a list of steps beside it scrolls in its
+own box. `scrollMoves(event, element)` answers whether what scrolled holds the
+element, across shadow trees too. The pointer's highlight and the outlines of
+[record links](../compose/links/README.md) ask it, so they are lifted only when
+the thing they are drawn over has moved. It is the library's own and is not
+exported.

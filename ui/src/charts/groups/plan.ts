@@ -1,5 +1,6 @@
 import type { BarDatum } from '../barProps.js';
 import { completeBar, completeBin } from '../positions/aggregates.js';
+import { totalText } from '../share/index.js';
 import { edgeLabel, toGeoms, type BinGeom, type HistogramBinDatum } from '../histogramBins.js';
 import type { ScaleKind } from '../../primitives/scales.js';
 import { firstOfEach, groupOf, groupRefusal, groupWords, readGroups, repeatNote, unplacedNotes, type GroupRead } from './groups.js';
@@ -34,7 +35,7 @@ function planOf<T extends { readonly group?: unknown }>(read: GroupRead, marks: 
 export function groupedBars(field: string, input: readonly BarDatum[], given: readonly string[] | undefined): GroupPlan<BarDatum> {
   const data = input.filter(completeBar);
   const read = readGroups(field, data.map((d) => d.group), given);
-  return planOf(read, data, (d, group) => `${d.category}\u0000${group}`, (d, group) => `${d.category} · ${group}: ${String(d.count)}`, ['bar', 'bars'], 'category and group', 'bar chart');
+  return planOf(read, data, (d, group) => `${d.category}\u0000${group}`, (d, group) => `${d.category} · ${group}: ${totalText(d.count)}`, ['bar', 'bars'], 'category and group', 'bar chart');
 }
 
 /**
@@ -56,7 +57,7 @@ export function overlaidBins(field: string, input: readonly HistogramBinDatum[],
 }
 
 function binPlan(read: GroupRead, geoms: readonly BinGeom[]): GroupPlan<BinGeom> {
-  const plan = planOf(read, geoms, (g, group) => `${group}\u0000${String(g.p0)}\u0000${String(g.p1)}`, (g, group) => `${group} ${edgeLabel(g.x0)}–${edgeLabel(g.x1)}: ${String(g.count)}`, ['bin', 'bins'], 'group and bin', 'histogram');
+  const plan = planOf(read, geoms, (g, group) => `${group}\u0000${String(g.p0)}\u0000${String(g.p1)}`, (g, group) => `${group} ${edgeLabel(g.x0)}–${edgeLabel(g.x1)}: ${totalText(g.count)}`, ['bin', 'bins'], 'group and bin', 'histogram');
   const overlap = plan.refused ?? binOverlap(read, plan.marks);
   return overlap === undefined ? plan : { ...plan, refused: overlap };
 }

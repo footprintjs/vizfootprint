@@ -1,8 +1,9 @@
+import { unitSign } from '../../primitives/amount.js';
 import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
 import type { useMarkScreen } from '../markScreen.js';
 import type { BarDatum, VizBarProps } from '../barProps.js';
 import { hoverWords, type HoverPort, type HoverVoice } from '../hover/index.js';
-import { ShareMark, countWords, type MarkPart } from '../share/index.js';
+import { ShareMark, countWords, totalText, type MarkPart } from '../share/index.js';
 import type { BandSlot } from './bandSlots.js';
 
 interface GroupedBandProps {
@@ -22,6 +23,8 @@ interface GroupedBandProps {
   readonly pressed: boolean;
   readonly excluded: boolean;
   readonly showValues: boolean;
+  /** The unit the bars are measured in (`VizBar` · `measure`); absent for a count. */
+  readonly unit?: string;
   readonly hover?: HoverPort;
   /** The chart's hover voice: each bar says its own rows on pointer and focus. */
   readonly voice: HoverVoice;
@@ -54,7 +57,7 @@ export function GroupedBand(props: GroupedBandProps): JSX.Element {
         const colour = props.inkOf(slot.group);
         const hovered = barHover(props.hover, d);
         const said = hoverWords(hovered);
-        const count = countWords(share, d.count);
+        const count = countWords(share, d.count, props.unit);
         return (
           <g key={slot.group} {...props.voice.both(hovered, `${category} · ${slot.group}`)}>
             <ShareMark share={share} x={slot.x} y={barY} width={slot.width} height={h} rx={3} colour={colour} />
@@ -77,7 +80,7 @@ export function GroupedBand(props: GroupedBandProps): JSX.Element {
             />
             {props.showValues ? (
               <text className="vzf-barval" x={slot.x + slot.width / 2} y={barY - 5} textAnchor="middle">
-                {label ?? d.count}
+                {label ?? `${totalText(d.count)}${unitSign(props.unit)}`}
               </text>
             ) : null}
           </g>

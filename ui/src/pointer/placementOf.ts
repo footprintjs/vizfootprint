@@ -19,6 +19,7 @@ import type { DispatchAction, ViewWindow, WindowAsk } from 'vizfootprint/session
 import { DASHBOARD_LAYOUT, quote, rowIdText } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { windowRefusal, type WindowAxisKind } from '../charts/window/windowSpan.js';
+import { numberText } from '../primitives/amount.js';
 import { slotName } from '../primitives/slotValues.js';
 import { madeOnPanel, type ConditionPanelLookup } from './conditionPlace.js';
 import type { Placement } from './types.js';
@@ -105,11 +106,12 @@ export function cssString(value: string): string {
 
 const placed = (placement: Placement): PlacementAnswer => ({ placed: true, placement });
 const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
-const press = (selector: string): PlacementAnswer => placed({ target: { on: 'element', selector }, gesture: 'press' });
+/** A control the library draws, pressed: found by its hook, and named for a person, because the pointer's sentences say the name. */
+const press = (selector: string, name: string): PlacementAnswer => placed({ target: { on: 'element', selector, name }, gesture: 'press' });
 const onChart = (view: ViewOnScreen, question: LocateQuestion, gesture: Placement['gesture']): PlacementAnswer => placed({ target: { on: 'chart', locate: view.locate, question, element: view.element }, gesture });
 
 /** A clear is made with the remove button on the view's selection chip. */
-const clearOf = (viewId: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view=${cssString(viewId)}] [data-vzf="selection-clear"]`);
+const clearOf = (viewId: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view=${cssString(viewId)}] [data-vzf="selection-clear"]`, `the clear button for the selection on ${quote(viewId)}`);
 
 /**
  * A clear of several selections is made with the chips' clear-all button, which
@@ -118,7 +120,7 @@ const clearOf = (viewId: string): PlacementAnswer => press(`[data-vzf="selection
  * clear the session lands for it.
  */
 const clearAllOf = (clear: 'all' | readonly string[]): PlacementAnswer =>
-  clear !== 'all' && clear.length === 1 ? clearOf(clear[0]!) : press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]');
+  clear !== 'all' && clear.length === 1 ? clearOf(clear[0]!) : press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]', 'the clear all button');
 
 /** The channel that shows this field now, if one does. */
 const channelOf = (view: ViewOnScreen, field: string): LocateChannel | undefined => (['x', 'y'] as const).find((channel) => view.shows[channel] === field);
@@ -221,7 +223,7 @@ function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
         return placed({ target, gesture: 'press', rowIds });
       }
     }
-    if (act.exclude === true || act.values.length !== 1) return none('many-values', `the pick names ${act.exclude === true ? 'all values but some' : `${act.values.length} values`}, so it has no one place to press`);
+    if (act.exclude === true || act.values.length !== 1) return none('many-values', `the pick names ${act.exclude === true ? 'all values but some' : `${numberText(act.values.length)} values`}, so it has no one place to press`);
     return pick(act.viewId, act.field, act.values[0], views);
   }
   return act.value === null ? clearOf(act.viewId) : pick(act.viewId, act.field, act.value, views);
@@ -291,7 +293,7 @@ function windowOf(viewId: string, ask: WindowAsk, views: ViewLookup): PlacementA
     if (shown.length === 0) return none('no-place-known', `view ${quote(viewId)} shows no window now, so it draws no reset control to press`);
     const kept = shown.find((channel) => !resets.includes(channel));
     if (kept !== undefined) return none('no-place-known', `the reset control of view ${quote(viewId)} shows the whole range on every channel, and this act leaves the ${kept} window in place`);
-    return press(`${view.element} [data-vzf="window-reset"]`);
+    return press(`${view.element} [data-vzf="window-reset"]`, `the reset button of view ${quote(viewId)}`);
   }
   const undone = resets.find((channel) => shown.includes(channel));
   if (undone !== undefined) return none('no-place-known', `the act sets a window on ${first.channel} and resets the one on ${undone}, and no one gesture does both`);
@@ -303,8 +305,8 @@ function windowOf(viewId: string, ask: WindowAsk, views: ViewLookup): PlacementA
 /** The cockpit's arrangement (`layout:dashboard`): a preset is made with its option, the focused view with its thumbnail. */
 function layoutNote(field: string | undefined, value: unknown): PlacementAnswer {
   // a note's value is read as the record holds it: only a text names an option or a view
-  if (field === 'preset' && typeof value === 'string') return press(`[data-preset-option=${cssString(value)}]`);
-  if (field === 'focus' && typeof value === 'string') return press(`[data-chart=${cssString(value)}] [data-vzf="focus-thumb"]`);
+  if (field === 'preset' && typeof value === 'string') return press(`[data-preset-option=${cssString(value)}]`, `the ${quote(value)} layout button`);
+  if (field === 'focus' && typeof value === 'string') return press(`[data-chart=${cssString(value)}] [data-vzf="focus-thumb"]`, `the thumbnail of view ${quote(value)}`);
   return noPlaceKnown(`${withArticle(field ?? 'layout')} note of the arrangement`);
 }
 
@@ -344,8 +346,8 @@ export function placementOf(act: RecordedAct, views: ViewLookup, panels?: Condit
 
 /** Where a recorded act is shown on its view, or why it cannot be. */
 function placementOnView(act: RecordedAct, views: ViewLookup): PlacementAnswer {
-  if ('step' in act) return press(`[data-step="${act.step}"]`);
-  if ('seek' in act) return press(`[data-commit=${cssString(act.seek)}]`);
+  if ('step' in act) return press(`[data-step="${act.step}"]`, `the step ${act.step} button`);
+  if ('seek' in act) return press(`[data-commit=${cssString(act.seek)}]`, `step ${quote(act.seek)}`);
   if ('look' in act) return lookAt(act.look, views);
   if ('looksAt' in act) return looksAtPlace(act.looksAt, views, cssString);
   switch (act.verb) {
@@ -363,7 +365,7 @@ function placementOnView(act: RecordedAct, views: ViewLookup): PlacementAnswer {
     case 'select':
       return select(act, views);
     case 'bookmark':
-      return press('[data-vzf="bookmark-open"]');
+      return press('[data-vzf="bookmark-open"]', 'the bookmark button');
     case 'reencode': {
       const view = views(act.viewId);
       if (view === undefined) return unknownView(act.viewId);

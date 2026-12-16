@@ -19,6 +19,7 @@ import {
 import { completeFacetWindow, INCOMPLETE_WINDOW, INCOMPLETE_MEMBERSHIP, planGrid, type FacetCell } from './plan.js';
 import { facetContext, type PanelCapture } from './context.js';
 import { facetScreen } from './screen.js';
+import { amountText } from '../primitives/amount.js';
 
 /** One host-authorized read scope. Replace its identity when the session, position, version or permission changes. */
 export interface FacetSource {
@@ -137,7 +138,7 @@ export function mountFacetGrid(el: Element, options: FacetGridOptions): MountedF
     const panels: PanelCapture[] = [];
     plan.forEach((group, i) => {
       const { figure, caption, chart, panel } = cells.get(group.id) ?? mountCell(group.id);
-      const title = `${group.label} · ${group.rows.length} ${group.rows.length === 1 ? 'row' : 'rows'}`;
+      const title = `${group.label} · ${amountText(group.rows.length, group.rows.length === 1 ? 'row' : 'rows')}`;
       caption.textContent = title;
       caption.dir = 'auto';
       figure.setAttribute('aria-label', title);

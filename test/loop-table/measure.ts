@@ -78,7 +78,7 @@ export interface Performance {
    * person's end state, or the nearest one when none does. `reason` is the reason the person's
    * gesture recorded, so that the agent can give the same one. Stop at the first refused call.
    */
-  readonly agent?: (world: World, reason: string) => Promise<unknown>;
+  readonly agent?: (world: World, reason: string | undefined) => Promise<unknown>;
   /** With no `agent`: what no existing tool can do, so that no sequence of them reaches the act. */
   readonly missing?: string;
 }

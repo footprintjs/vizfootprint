@@ -51,7 +51,7 @@
  */
 import { quote } from 'vizfootprint/def';
 import type { ScreenBar } from './screenBar.js';
-export { invalidRows, text, type ScreenBar } from './screenBar.js';
+export { copyBar, invalidRows, text, type ScreenBar } from './screenBar.js';
 
 /** The two position channels on screen: `x` runs across, `y` runs down the page. */
 export type LocateChannel = 'x' | 'y';

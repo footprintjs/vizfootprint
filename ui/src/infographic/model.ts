@@ -2,6 +2,7 @@ import { holdsLayerMarker } from 'vizfootprint/def';
 import { validKey } from '../compose/links/members.js';
 import type { RecordKey, RecordRef } from '../compose/links/types.js';
 import type { MarkScreen } from '../contract/locate.js';
+import { amountText, numberText } from '../primitives/amount.js';
 
 /** A single observed figure. Decoration and comparisons have no record keys of their own. */
 interface ObservationProps {
@@ -48,7 +49,7 @@ function compare(value: number, { unit, comparison }: HeadlineProps) {
   if (comparison.unit !== unit) return 'Comparison unavailable. Units differ.';
   if (!label.trim() || other === null || !Number.isFinite(other)) return 'Comparison unavailable.';
   const direction = value > other ? 'Above' : value < other ? 'Below' : 'Equal to';
-  return direction + ' ' + label + ' (' + other + ' ' + unit + ').';
+  return direction + ' ' + label + ' (' + amountText(other, unit) + ').';
 }
 
 export type Figure = { kind: 'array'; props: IconArrayProps } | { kind: 'headline'; props: HeadlineProps };
@@ -58,14 +59,14 @@ export function reading({ props, kind }: Figure): Reading | string {
   if (!id.trim() || id.length > 160 || holdsLayerMarker(id) || !label.trim() || !field.trim() || !unit.trim())
     throw new Error('Supply a valid view ID, label, field and unit.');
   if (!validKey(recordKey) || value === null || !Number.isFinite(value)) return 'Value unavailable.';
-  if (kind === 'headline') return { value, amount: value + ' ' + unit, comparison: compare(value, props) };
+  if (kind === 'headline') return { value, amount: amountText(value, unit), comparison: compare(value, props) };
 
   const { total, icons = 10, icon = 'tile' } = props;
   if (total === null || !Number.isFinite(total) || total <= 0) return 'A positive total is required.';
   if (value < 0 || value > total) return 'The value is outside the total.';
   if (!Number.isInteger(icons) || icons < 1 || icons > 100 || (icon !== 'tile' && icon !== 'person'))
     return 'Use 1 to 100 tiles or person icons.';
-  return { value, amount: value + ' of ' + total + ' ' + unit, array: { total, icons, icon } };
+  return { value, amount: numberText(value) + ' of ' + amountText(total, unit), array: { total, icons, icon } };
 }
 
 /** Each division is a share of the whole. Multiply before division where safe

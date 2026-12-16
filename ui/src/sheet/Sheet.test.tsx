@@ -1033,6 +1033,21 @@ describe('<Sheet> — find', () => {
     expect(searched[1]!.from).toBe(8);
   });
 
+  it('a copy of a found cell numbers its row as the find did: row 1,204', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } });
+    const { data } = fakeData({ count: 2000 });
+    const { container } = render(<Sheet data={data} height={HEIGHT} version="v1" cursor="c1" />);
+    await waitFor(() => expect(rowsIn(container).length).toBeGreaterThan(0));
+    const grid = container.querySelector('[role="grid"]')!;
+    fireEvent.keyDown(grid, { key: 'f', ctrlKey: true });
+    fireEvent.change(findInput(container), { target: { value: 'area-1203' } });
+    fireEvent.keyDown(findInput(container), { key: 'Enter' });
+    await waitFor(() => expect(said(container)).toContain('match 1 of 1 · row 1,204'));
+    await waitFor(() => expect(focusedRow(container)).toBe('1203'));
+    fireEvent.keyDown(grid, { key: 'c', ctrlKey: true });
+    await waitFor(() => expect(said(container)).toContain('copied jurisdiction of row 1,204'));
+  });
+
   it('the find rides in the SAME order and eyes the window was read with — or a position would not be its offset', async () => {
     const { data, searched } = fakeData({ count: 40 });
     const sort: readonly SortSpec[] = [{ field: 'cases', dir: 'desc' }];
