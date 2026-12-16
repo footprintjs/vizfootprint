@@ -193,6 +193,18 @@ test('How it works names four layers, bottom to top, each a picture of the floor
   }
 });
 
+test('every page outside the docs has a description a search engine shows whole', async () => {
+  const pages = join(site, 'src/pages');
+  const said = readdirSync(pages, { recursive: true }).filter((name) => String(name).endsWith('.astro')).flatMap((name) => {
+    const text = readFileSync(join(pages, String(name)), 'utf8');
+    return [...text.matchAll(/description(?:=| = )(?:"([^"{}]+)"|'([^'{}]+)')/g)].map(([, double, single]) => [String(name), double ?? single]);
+  });
+  assert.ok(said.length >= 5, 'the pages were found');
+  const { PIECES, describe } = await import('../src/gallery/list.ts');
+  for (const piece of PIECES) said.push([`components/${piece.id}`, describe(piece)]);
+  for (const [name, words] of said) assert.ok(words.length <= 160, `${name}: ${words.length} characters`);
+});
+
 test('the menu reads from the idea to the reference: how it works, features, components, demos, docs', () => {
   const menu = [...read(join(site, 'src/home/Header.astro')).matchAll(/<a (?:class="wide" )?href=[^>]+>([^<]+)<\/a>/g)].map(([, name]) => name);
   assert.deepEqual(menu, ['Try it', 'How it works', 'Features', 'Components', 'Demos', 'Docs', 'GitHub']);
