@@ -50,7 +50,7 @@ const linkedNote = (claim: boolean) => async (world: World): Promise<void> => {
   await world.store.describe('note:n1', 'caption', { text: TEXT, author: { kind: 'human', by: 'the analyst' }, refs: [{ ...LINK, ...(claim ? { claim: CLAIM } : {}) }] });
 };
 /** The agent's describe of the same note, its refs as given. */
-const agentNote = (world: World, why: string, refs: readonly Record<string, unknown>[]) => dispatch(world, { verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text: TEXT, author: { kind: 'agent' }, basis: {}, refs }, intent: why });
+const agentNote = (world: World, why: string | undefined, refs: readonly Record<string, unknown>[]) => dispatch(world, { verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text: TEXT, author: { kind: 'agent' }, basis: {}, refs }, intent: why });
 
 export const LINK_ACTS: Readonly<Record<string, Performance>> = {
   'link-words': {

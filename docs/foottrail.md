@@ -88,10 +88,11 @@ Two things live in this one folder, and they are not the same kind of code.
   LCA over raw parent pointers; `chainToRoot` (`:21`) stops at a missing id
   instead of spinning, because this layer accepts hand-carried or legacy
   arrays, not just its own trusted log.
-- `slugForCommit` (`src/branches/slug.ts:32`) — the one naming rule both
+- `slugForCommit` (`src/branches/slug.ts:41`) — the one naming rule both
   `BranchRefs` and `deriveBranches` share: prefer the commit's own
-  `cause.intent`, else `field-value`, else `field`, else `'path'`. Same
-  input, same slug, everywhere.
+  `cause.intent`, else what the act did (`clear-field`, `exclude-field`,
+  `field-value`, or the field alone), else `'path'`. Same input, same slug,
+  everywhere.
 
 **Domain-specific — a worked example, not something a second consumer would
 import as-is:**

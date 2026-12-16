@@ -481,7 +481,7 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
               selection={selFor('scatter')}
               columns={columns}
               encoding={enc}
-              onEmit={(e) => void view.emit('scatter', e, `brush ${xField}`)}
+              onEmit={(e) => void view.emit('scatter', e)}
               onReencode={(v, c, f) => void view.reencode(v, c, f)}
               {...windowFor('scatter')}
             />
@@ -506,7 +506,7 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
               colorOf={(c) => categoryColor(c ?? '')}
               columns={columns}
               encoding={encLine}
-              onEmit={(e) => void view.emit('line', e, `brush ${lineX}`)}
+              onEmit={(e) => void view.emit('line', e)}
               onReencode={(v, c, f) => void view.reencode(v, c, f)}
               {...windowFor('line')}
             />
@@ -526,7 +526,7 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
               colorOf={categoryColor}
               selection={selFor('bar')}
               columns={columns}
-              onEmit={(e) => void view.emit('bar', e, 'select category')}
+              onEmit={(e) => void view.emit('bar', e)}
               onReencode={(v, c, f) => void view.reencode(v, c, f)}
             />
           ),
@@ -545,7 +545,7 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
               width={width}
               height={height}
               selection={selFor('map')}
-              onEmit={(e) => void view.emit('map', e, 'select region')}
+              onEmit={(e) => void view.emit('map', e)}
             />
           ),
         },
@@ -561,7 +561,7 @@ function Dashboard(props: { view: SessionView; rows: readonly DemoRow[] }): JSX.
               selection={selFor('table')}
               width={width}
               height={height}
-              onEmit={(e) => void view.emit('table', e, 'select row')}
+              onEmit={(e) => void view.emit('table', e)}
             />
           ),
         },

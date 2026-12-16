@@ -5,14 +5,15 @@
  * names both slug from the SAME source, in the same priority order, so live
  * sessions and `deriveBranches` produce consistent vocabulary:
  *   1. the commit's `cause.intent` (the human-facing "why"),
- *   2. else `field-value` when the value is a scalar,
- *   3. else the field alone,
- *   4. else the literal `'path'`.
+ *   2. else what the act did: `clear-field` (`clear-all` for a clear of several
+ *      selections), `exclude-field` for a selection that leaves its values out,
+ *      `field-value` when the value is a scalar, and the field alone for the rest,
+ *   3. else the literal `'path'`.
  * Slugs are pure lowercase kebab (deterministic; inert data, R12 — never
  * parsed back). Uniqueness is a counter suffix: `name`, `name-2`, `name-3`…
  */
 
-import type { CommitRecord } from '../log/index.js';
+import { CLEAR_ALL_FIELD, type CommitRecord } from '../log/index.js';
 
 /** Lowercase kebab: first 4 words, capped at 32 chars, never a trailing dash. */
 export function slugify(text: string): string {
@@ -28,14 +29,20 @@ export function slugify(text: string): string {
     .replace(/-+$/, '');
 }
 
+/** What an act with no stated reason did. A clear and a "leave out" say so: the field alone reads as a selection of it. */
+function actWords({ field, value }: CommitRecord): string {
+  if (value === null) return `clear ${field === CLEAR_ALL_FIELD ? 'all' : field}`;
+  if (typeof value === 'object' && (value as { readonly exclude?: unknown }).exclude === true) return `exclude ${field}`;
+  const scalar = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+  return scalar ? `${field} ${String(value)}` : field;
+}
+
 /** The deterministic base name for a ref born at `record` (see file header). */
 export function slugForCommit(record: CommitRecord): string {
   const fromIntent = record.cause.intent === undefined ? '' : slugify(record.cause.intent);
   if (fromIntent !== '') return fromIntent;
-  const v = record.value;
-  const scalar = typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
-  const fromData = slugify(scalar ? `${record.field}-${String(v)}` : record.field);
-  return fromData === '' ? 'path' : fromData;
+  const fromAct = slugify(actWords(record));
+  return fromAct === '' ? 'path' : fromAct;
 }
 
 /** `base` if free, else the first free `base-2`, `base-3`, … (deterministic). */

@@ -431,7 +431,7 @@ describe('dashboard interactions — chart emit + reencode', () => {
   it('a bar click dispatches a point select on the clicked category', async () => {
     await click(screen.getByRole('button', { name: 'select Formal (2)' }));
     const post = api.callsTo('/api/dispatch').at(-1);
-    expect(post?.body).toMatchObject({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', intent: 'select category' });
+    expect(post?.body).toEqual({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' }); // the step says the act; no reason is made up for it
   });
 
   it('a horizontal scatter brush dispatches an interval filter on the CURRENT xField', async () => {
@@ -443,7 +443,7 @@ describe('dashboard interactions — chart emit + reencode', () => {
       await flush();
     });
     const post = api.callsTo('/api/dispatch').at(-1);
-    expect(post?.body).toMatchObject({ verb: 'filter', viewId: 'scatter', field: 'rating', intent: 'brush rating' });
+    expect(post?.body).toEqual({ verb: 'filter', viewId: 'scatter', field: 'rating', range: expect.any(Array) });
   });
 
   it('picking a column in the scatter x-axis picker dispatches a reencode', async () => {
@@ -491,14 +491,14 @@ describe('dashboard interactions — chart emit + reencode', () => {
     const region = document.querySelector('svg.vzf-map [data-region="Northlands"]');
     await click(region);
     const post = api.callsTo('/api/dispatch').at(-1);
-    expect(post?.body).toMatchObject({ verb: 'select', viewId: 'map', field: 'region', value: 'Northlands', intent: 'select region' });
+    expect(post?.body).toEqual({ verb: 'select', viewId: 'map', field: 'region', value: 'Northlands' });
   });
 
   it('clicking a table row dispatches a point select on id', async () => {
     const row = screen.getByRole('row', { name: 'row r1' });
     await click(row);
     const post = api.callsTo('/api/dispatch').at(-1);
-    expect(post?.body).toMatchObject({ verb: 'select', viewId: 'table', field: 'id', value: 'r1', intent: 'select row' });
+    expect(post?.body).toEqual({ verb: 'select', viewId: 'table', field: 'id', value: 'r1' });
   });
 });
 

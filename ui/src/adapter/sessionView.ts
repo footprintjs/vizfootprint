@@ -10,7 +10,7 @@
  * framework, can bind) and a small set of ACTION methods that route to whichever
  * source is behind it, then refresh. Components never touch the source directly.
  *
- * UI-0 CONTRACT (landed, fe6e5b5): `reencode(viewId, channel, field)` rides
+ * UI-0 CONTRACT (landed, fe6e5b5): `reencode(viewId, channel, field, intent?)` rides
  * `dispatch({ verb: 'reencode', … })` — the 8th verb; there is deliberately NO
  * `session.reencode()` method. `Overview.encodings[viewId]` (a channel→field
  * convenience projection) and `views[].encodings` feeds the
@@ -385,6 +385,23 @@ interface RawCommit {
   conflicts?: readonly string[];
 }
 
+/** The most characters of one column name or one value a label shows; the commit log's chip prints it whole. */
+const LABEL_TEXT = 60;
+/** `text` on one line, read by character, so a cut never leaves half of one. It stops at the cut: a cell can hold a book. */
+function shortened(text: string): string {
+  const line: string[] = [];
+  for (const character of text) {
+    const next = /\s/.test(character) ? ' ' : character;
+    if (next === ' ' && line.at(-1) === ' ') continue;
+    if (line.length === LABEL_TEXT) {
+      line[LABEL_TEXT - 1] = '…';
+      break;
+    }
+    line.push(next);
+  }
+  return line.join('');
+}
+
 /** A short, safe label for a chip/dot — never a raw value dump. */
 function commitLabel(c: RawCommit): string {
   const { field, viewId, clears } = c;
@@ -411,7 +428,7 @@ function commitLabel(c: RawCommit): string {
   if (viewId.startsWith('annotation:')) return `note on ${field}`;
   if (field === '__bookmark__') return 'bookmark'; // a legacy `bookmark:` commit from an older log
   if (field === '__chart__') return 'chart'; // RP-3: an agent-authored chart's spec-registration commit
-  return commitWords(c); // a selection, or one channel's binding: what was chosen, in the one owner's words ("category = Formal")
+  return commitWords(c, shortened); // a selection, or one channel's binding: what was chosen, in the one owner's words ("category = Formal")
 }
 
 interface StatePieces {
@@ -1473,13 +1490,20 @@ export type DescribeOutcome = { readonly ok: true } | { readonly ok: false; read
 const NOTHING_REFUSED: DescribeOutcome = { ok: true };
 
 /**
- * A clear act as the wire's dispatch door reads it: the act's own fields in its order, and its words as `intent`
- * (the door builds the cause).
+ * A clear act as the wire's dispatch door reads it: the act's own fields in its order, and the reason given for it as
+ * `intent` (the door builds the cause).
  */
-function clearBody(act: DispatchAction, label: string): Record<string, unknown> {
+function clearBody(act: DispatchAction, reason: { readonly intent?: string }): Record<string, unknown> {
   const { cause: _cause, ...rest } = act;
-  return { ...rest, intent: label };
+  return { ...rest, ...reason };
 }
+
+/**
+ * The reason that goes with an act on a selection: the caller's, or none. Such an act says itself, since its step is
+ * labelled, and a path it starts is named, by the field and the value. The doors that write words of their own do it
+ * where the value does not say the act: which chart was rebound, which edge, which layout, which analysis.
+ */
+const reasonOf = (intent: string | undefined): { readonly intent?: string } => (intent === undefined ? {} : { intent });
 
 /**
  * What applying a saved picture did. `ok: true` may STILL carry refusals — an
@@ -1523,8 +1547,11 @@ export interface SessionView {
   subscribe(listener: () => void): () => void;
   /** Re-read the source. A READ, not an act — there is no gesture here for the session to refuse. */
   refresh(): Promise<void>;
-  /** Turn a chart's R3 emission into a filter/select commit (charts never build clauses). */
   /**
+   * Turn a chart's R3 emission into a filter/select commit (charts never build clauses). `intent` is the reason the
+   * person gave, recorded as `cause.intent`; with none, none is recorded. The same holds for `clear`, `clearAll` and
+   * `setPolarity`.
+   *
    * A LAYOUT NOTE CANNOT REACH THIS DOOR, and now it cannot be written either:
    * `DataViewId` resolves a `layout:${scope}` identity to `never`, so
    * `view.emit('layout:dashboard', …)` is a COMPILE error and not only a typed
@@ -1558,7 +1585,7 @@ export interface SessionView {
    */
   setPolarity(viewId: string, exclude: boolean, intent?: string): Promise<DescribeOutcome>;
   /** UI-0: rebind a view's visual channel to a field. */
-  reencode(viewId: string, channel: string, field: string): Promise<DescribeOutcome>;
+  reencode(viewId: string, channel: string, field: string, intent?: string): Promise<DescribeOutcome>;
   /** Encoding plane: rebind SEVERAL channels in one act — a swap is `{ x: <the y field>, y: <the x field> }` and lands as ONE commit. */
   reencodeSet(viewId: string, bindings: Readonly<Record<string, string>>, intent?: string): Promise<DescribeOutcome>;
   /** The prose plane: set one of a view's words as a record (the person as author unless the record says otherwise); null = back to the def's own words. */
@@ -1801,7 +1828,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     notify();
   };
 
-  /** Who asked, and why when someone said why. A reason nobody gave is left out, never written for them. */
+  /** Who asked, and the words that go with the act. None leaves `intent` out: an empty reason is not one. */
   const cause = (intent?: string): { requestedBy: Actor; computedBy: Actor; intent?: string } =>
     ({ requestedBy: as, computedBy: as, ...(intent !== undefined && { intent }) });
 
@@ -1917,10 +1944,10 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
    * nothing was refused — see NOTHING_REFUSED.
    */
   /** The clear of what the screen shows: one selection is the ordinary clear of it; several are ONE act naming each. */
-  async function landClear(selections: readonly SelectionView[], label: string): Promise<DescribeOutcome> {
+  async function landClear(selections: readonly SelectionView[], intent?: string): Promise<DescribeOutcome> {
     if (selections.length === 0) return NOTHING_REFUSED;
-    const act = selections.length === 1 ? clearAllActions(selections, cause(label))[0]! : clearAllAction(cause(label), selections.map((s) => s.viewId));
-    return dispatch(act, clearBody(act, label));
+    const act = selections.length === 1 ? clearAllActions(selections, cause(intent))[0]! : clearAllAction(cause(intent), selections.map((s) => s.viewId));
+    return dispatch(act, clearBody(act, reasonOf(intent)));
   }
 
   const view: SessionView = {
@@ -1932,9 +1959,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     refresh,
 
     async emit(viewId, emission, intent) {
-      // A press says itself: the session labels its step by the field and the value, and names a path it starts by
-      // them. So the act carries a reason only when the caller gave one.
-      const reason = intent === undefined ? {} : { intent };
+      const reason = reasonOf(intent);
       if (emission.encoding.kind === 'cell') {
         // D30: the compound cell rides the SELECT verb's cell form — one
         // gesture, ONE commit (fields + values; values null clears the cell).
@@ -1992,13 +2017,13 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     },
 
     clear(viewId, intent) {
-      return landClear(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent ?? `clear ${viewId}`);
+      return landClear(state.selections.filter((s) => s.viewId === viewId).slice(0, 1), intent);
     },
 
     async clearAll(intent) {
       // ONE act, one commit: the session clears every selection the screen shows at once, or nothing ("cleared 3
       // selections: …"); one selection is the ordinary clear of it, stored as a single clear is.
-      return landClear(state.selections, intent ?? 'clear all');
+      return landClear(state.selections, intent);
     },
 
     async link(edge, intent) {
@@ -2024,18 +2049,17 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
       // the documented no-op: nothing was asked of the session, so nothing was refused
       if (own === undefined || own.value === null || (own.kind !== 'point' && own.kind !== 'match')) return NOTHING_REFUSED;
       const values: readonly unknown[] = own.kind === 'point' ? [own.value] : (own.value as { readonly values: readonly unknown[] }).values;
-      const label = intent ?? `${exclude ? 'exclude' : 'keep'} ${own.field}`;
       const polarity = exclude ? { exclude: true } : {};
       return dispatch(
-        { verb: 'select', viewId, field: own.field, values, ...polarity, cause: cause(label) },
-        { verb: 'select', viewId, field: own.field, values, ...polarity, intent: label },
+        { verb: 'select', viewId, field: own.field, values, ...polarity, cause: cause(intent) },
+        { verb: 'select', viewId, field: own.field, values, ...polarity, ...reasonOf(intent) },
       );
     },
 
-    async reencode(viewId, channel, field) {
+    async reencode(viewId, channel, field, intentWord) {
       // UI-0 (fe6e5b5): reencode is the 8th dispatch verb — it rides the SAME
       // dispatch path as every other act (there is no session.reencode method).
-      const intent = `reencode ${viewId}.${channel} → ${field}`;
+      const intent = intentWord ?? `reencode ${viewId}.${channel} → ${field}`;
       return dispatch(
         { verb: 'reencode', viewId, channel, field, cause: cause(intent) },
         { verb: 'reencode', viewId, channel, field, intent },

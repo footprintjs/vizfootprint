@@ -28,7 +28,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   // ── picking marks ──
   'select': {
     person: async (_w, s) => void (await onChart(s, 'regions', (el) => fireEvent.click(bar(el, 'South')))),
-    givesReason: true,
+    givesReason: false,
     tells: ['"regions"', '"South"'],
     shows: { 'selection chips': ['"regions"', '"South"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'regions', field: 'region', value: 'South', intent: why }),
@@ -36,7 +36,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   'select-many': {
     setup: pickSouth,
     person: async (_w, s) => void (await onChart(s, 'regions', (el) => fireEvent.click(bar(el, 'East'), { shiftKey: true }))),
-    givesReason: true,
+    givesReason: false,
     tells: ['"regions"', '"South"', '"East"'],
     // the chip names its chart only beside the selection it already had: the chip as a whole, label and new selection read as one text, is what the gesture put there
     drawn: { '"regions"': 'Orders by regionregion in {South, East}' },
@@ -46,7 +46,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   'exclude': {
     setup: pickSouth,
     person: async (w) => void (await w.store.setPolarity('regions', true)),
-    givesReason: true,
+    givesReason: false,
     tells: ['"regions"', '"South"', '"exclude":true'],
     // the chip as a whole, label and flipped selection read as one text, is what the gesture put there
     drawn: { '"exclude":true': 'not in', '"regions"': 'Orders by regionregion not in {South}' },
@@ -62,14 +62,14 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
       });
       dragged = need(drag.emissions[0], 'interval emission').rawValue;
     },
-    givesReason: true,
+    givesReason: false,
     tells: ['"sizes"', '"units"'],
     shows: { 'chart sizes': [], 'selection chips': ['"sizes"', '"units"'] },
     agent: (w, why) => dispatch(w, { verb: 'filter', viewId: 'sizes', field: 'units', range: dragged, intent: why }),
   },
   'select-cell': {
     person: async (_w, s) => void (await onChart(s, 'grid', (el) => fireEvent.click(need(el.querySelector('rect.vzf-heatcell[data-cell="6|South"]'), 'cell')))),
-    givesReason: true,
+    givesReason: false,
     tells: ['"grid"', '"South"', '[6,8]'],
     shows: { 'selection chips': ['"grid"', '"South"', '[6,8]'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'grid', fields: ['price', 'region'], values: [[6, 8], 'South'], intent: why }),
@@ -77,7 +77,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   'select-neighbourhood': {
     open: openNetwork,
     person: async (w) => void (await w.store.emit('net~edges' as never, { rawValue: 'flu', encoding: { kind: 'neighbourhood', field: 'source' } })),
-    givesReason: true,
+    givesReason: false,
     tells: ['"net~edges"', '"flu"', '"cold"'],
     shows: { 'selection chips': ['"net~edges"', '"flu"'] },
     agent: (w, why) => dispatch(w, { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu', intent: why }),
@@ -85,7 +85,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   'clear': {
     setup: pickSouth,
     person: async (w) => void (await w.store.clear('regions' as never)),
-    givesReason: true,
+    givesReason: false,
     tells: ['"regions"'],
     drawn: { '"regions"': 'region (cleared)' },
     shows: { 'selection chips': [], 'commit log': ['"regions"'] },
@@ -94,7 +94,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
   'clear-all': {
     setup: twoSteps,
     person: async (w) => void (await w.store.clearAll()),
-    givesReason: true,
+    givesReason: false,
     tells: ['"regions"', '"sizes"'],
     drawn: { '"regions"': 'cleared 2 selections: region, units', '"sizes"': 'cleared 2 selections: region, units' },
     shows: { 'selection chips': [], 'commit log': ['"regions"', '"sizes"'] },
@@ -113,7 +113,7 @@ export const CHART_ACTS: Readonly<Record<string, Performance>> = {
       });
       dragged = need(drag.emissions[0], 'vertical interval emission').rawValue;
     },
-    givesReason: true,
+    givesReason: false,
     tells: ['"price"'],
     records: ['"price"'],
     holds: ['"kind":"interval","field":"price"'],

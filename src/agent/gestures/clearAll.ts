@@ -20,13 +20,12 @@ import { askedActs, readyCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { positionMoved, positionOf } from './position.js';
 
-/** The words a clear rides when the call gives none: the screen's own for the same gesture. */
-export const CLEAR_ALL_WORDS = 'clear all';
-
 export async function prepareClearAll(session: InteractionSession, source: Actor, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): Promise<VizPrepared> {
   const overview = await session.overview();
   const live = overview.activeSelections;
-  const cause: Cause = { requestedBy: source, computedBy: source, intent: statedIntent(args) ?? CLEAR_ALL_WORDS };
+  // the call's reason, or none: the act says itself, and the screen's own clear writes none either
+  const intent = statedIntent(args);
+  const cause: Cause = { requestedBy: source, computedBy: source, ...(intent !== undefined ? { intent } : {}) };
   const plan: Plan = { session, source, live, cause, at: overview.asOf, agentCall, correlationId };
   // what is shown is what lands, but for the position, which only the land names
   const shown = actsOf(live, cause);

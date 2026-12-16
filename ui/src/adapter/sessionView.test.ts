@@ -442,6 +442,9 @@ describe('createSessionView — in-process session source', () => {
       field: 'rating',
       cause: { requestedBy: 'user' },
     });
+    // the step names the binding itself, so with no reason the door says which one; a reason given takes its place
+    await view.reencode('scatter', 'x', 'price', 'price tells them apart');
+    expect(session.dispatched.map((act) => (act as { cause: { intent?: string } }).cause.intent)).toEqual(['reencode scatter.x → rating', 'price tells them apart']);
     view.dispose();
   });
 
@@ -874,10 +877,10 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.clear('map');
     await view.clear('nowhere');
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'bar', field: 'category', value: null, intent: 'clear bar' },
+      { verb: 'select', viewId: 'bar', field: 'category', value: null }, // a reason only when one was given
       { verb: 'filter', viewId: 'scatter', field: 'price', range: null, intent: 'let go of the brush' },
-      { verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null, intent: 'clear heatmap' },
-      { verb: 'select', viewId: 'map', field: 'region', values: null, intent: 'clear map' },
+      { verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null },
+      { verb: 'select', viewId: 'map', field: 'region', values: null },
     ]);
     // the cleared point says `null` ON THE WIRE — one spelling for every kind, and the only one a
     // JSON body carries at all (an `undefined` would be dropped and arrive as a missing key)
@@ -902,7 +905,7 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     expect(posts).toEqual([
       { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu' },
       { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'let the neighbourhood go' },
-      { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'clear net~edges' },
+      { verb: 'select', viewId: 'net~edges', field: 'source', seed: null },
     ]);
     view.dispose();
   });
@@ -926,7 +929,9 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     const view = createSessionView(pollingSource({ fetchImpl: impl }));
     await view.refresh();
     await view.clearAll();
-    expect(posts).toEqual([{ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared'], intent: 'clear all' }]);
+    expect(posts).toEqual([{ verb: 'select', viewId: 'selections:clear', clear: ['bar', 'scatter', 'heatmap', 'map', 'line', 'cleared'] }]);
+    await view.clearAll('start over');
+    expect(posts[1]).toEqual({ ...posts[0], intent: 'start over' });
     view.dispose();
   });
   it('setPolarity flips a point (as a one-value set) or a match; an interval, a cell, a CLEARED clause and an unknown view are no-ops', async () => {
@@ -942,10 +947,10 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.setPolarity('cleared', true);
     await view.setPolarity('nowhere', true);
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true, intent: 'exclude category' },
-      { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'], intent: 'keep region' },
+      { verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true },
+      { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'] },
       { verb: 'select', viewId: 'map', field: 'region', values: ['North', 'South'], intent: 'keep the north and south' },
-      { verb: 'select', viewId: 'line', field: 'date', values: ['2026-05-01'], exclude: true, intent: 'exclude date' },
+      { verb: 'select', viewId: 'line', field: 'date', values: ['2026-05-01'], exclude: true },
     ]);
     view.dispose();
   });

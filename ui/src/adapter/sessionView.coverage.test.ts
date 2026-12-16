@@ -69,6 +69,17 @@ describe('mapPollState — edge branches the happy-path fixture never exercises'
     expect(s.commits.find((c) => c.id === 'anon')!.label).toBe('category = Formal');
   });
 
+  it('a label stays short whatever a cell holds, and a cut never leaves half a character', () => {
+    const labelOf = (value: string) =>
+      mapPollState({ ...EDGE_RAW, records: [{ id: 's1', parent: null, viewId: 'table', kind: 'point', field: 'note', value, cause: { requestedBy: 'user' } }] }).commits[0]!.label;
+    expect(labelOf('x'.repeat(60))).toBe(`note = ${'x'.repeat(60)}`);
+    expect(labelOf('x'.repeat(5000))).toBe(`note = ${'x'.repeat(59)}…`);
+    expect(labelOf('😀'.repeat(60))).toBe(`note = ${'😀'.repeat(60)}`); // 120 units, 60 characters: whole
+    expect(labelOf('😀'.repeat(61))).toBe(`note = ${'😀'.repeat(59)}…`);
+    expect(labelOf('two\r\n\r\n\tlines  of it')).toBe('note = two lines of it'); // a label is one line
+    expect(labelOf(`a${' '.repeat(118)}😀 b`)).toBe('note = a 😀 b'); // long as written, short as read
+  });
+
   it('a commit with no `cause` at all falls back to actor "system"', () => {
     expect(s.commits.find((c) => c.id === 'anon')!.actor).toBe('system');
   });

@@ -114,8 +114,8 @@ export function DataPanel(props: {
   // the drawer's height, less the chrome above the grid — the tab's own header,
   // the workbook's tabs, and the two act strips that now sit over both
   const height = Math.max(280, Math.min(520, Math.round(window.innerHeight * 0.82) - 340));
-  // a row click is a POINT on the declared key column, with the field it landed on in its own words
-  const pick = (field: string, value: unknown): void => void view.emit('sheet', { rawValue: value, encoding: { kind: 'point', field } }, `pick ${field}`);
+  // a row click is a POINT on the declared key column; its step says the field and the value, so no reason is written for it
+  const pick = (field: string, value: unknown): void => void view.emit('sheet', { rawValue: value, encoding: { kind: 'point', field } });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: T.gap, minHeight: 0 }} data-vzf="desk-data">

@@ -53,10 +53,10 @@ function server(answer: Record<string, unknown>) {
  */
 const DOORS: readonly { name: string; run: (v: SessionView) => Promise<DescribeOutcome>; url: string; body: Record<string, unknown> }[] = [
   { name: 'emit', url: '/api/dispatch', run: (v) => v.emit('scatter', { rawValue: 'A', encoding: { kind: 'point', field: 'category' } }), body: { verb: 'select', viewId: 'scatter', field: 'category', value: 'A' } },
-  { name: 'clear', url: '/api/dispatch', run: (v) => v.clear('scatter'), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null, intent: 'clear scatter' } },
-  { name: 'clearAll', url: '/api/dispatch', run: (v) => v.clearAll(), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null, intent: 'clear all' } },
+  { name: 'clear', url: '/api/dispatch', run: (v) => v.clear('scatter'), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null } },
+  { name: 'clearAll', url: '/api/dispatch', run: (v) => v.clearAll(), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null } },
   { name: 'link', url: '/api/dispatch', run: (v) => v.link({ source: 'map', kind: 'point', target: 'bar', response: 'highlight' }), body: { verb: 'link', source: 'map', kind: 'point', target: 'bar', response: 'highlight', intent: 'map point → bar: highlight' } },
-  { name: 'setPolarity', url: '/api/dispatch', run: (v) => v.setPolarity('scatter', true), body: { verb: 'select', viewId: 'scatter', field: 'category', values: ['A'], exclude: true, intent: 'exclude category' } },
+  { name: 'setPolarity', url: '/api/dispatch', run: (v) => v.setPolarity('scatter', true), body: { verb: 'select', viewId: 'scatter', field: 'category', values: ['A'], exclude: true } },
   { name: 'reencode', url: '/api/dispatch', run: (v) => v.reencode('scatter', 'x', 'price'), body: { verb: 'reencode', viewId: 'scatter', channel: 'x', field: 'price', intent: 'reencode scatter.x → price' } },
   { name: 'reencodeSet', url: '/api/dispatch', run: (v) => v.reencodeSet('scatter', { x: 'price', y: 'cases' }), body: { verb: 'reencode', viewId: 'scatter', bindings: { x: 'price', y: 'cases' }, intent: 'reencode scatter x → price, y → cases' } },
   { name: 'propose', url: '/api/dispatch', run: (v) => v.propose('scatter', 'title', { text: 'a better title' }), body: { verb: 'describe', viewId: 'scatter', slot: 'title', record: { text: 'a better title' }, proposal: true, intent: 'propose scatter.title' } },
