@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
@@ -41,7 +41,10 @@ describe('WorkspaceStory', () => {
     const second = screen.getByRole('button', { name: 'east finding' });
     fireEvent.click(first);
     expect(document.activeElement).toBe(first);
-    expect(states()).toEqual(['on', 'off']);
+    // The lazy slide can receive focus before React subscribes to the emphasis store.
+    // Wait for that first paint without sending a second click.
+    await waitFor(() => expect(states()).toEqual(['on', 'off']));
+    expect(document.activeElement).toBe(first);
     fireEvent.pointerEnter(second);
     expect(states()).toEqual(['off', 'on']);
     fireEvent.pointerLeave(second);
