@@ -7,6 +7,7 @@ export default function Example({ view }: ExampleProps) {
   return (
     <>
       <SelectionChips
+        strip={{}}
         selections={selections}
         labels={{ drinks: 'Orders by drink' }}
         onClear={(viewId) => void view.clear(viewId)}

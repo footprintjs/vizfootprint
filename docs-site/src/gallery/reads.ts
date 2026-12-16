@@ -6,6 +6,8 @@ export interface Line {
   readonly name: string;
   readonly says: string;
 }
+/** The lines that change while a part is used. They never push the page: each keeps the room it has. */
+export const CHANGING: readonly string[] = ['picked', 'filters', 'step', 'why'];
 export interface Told {
   readonly key: string;
   readonly title: string;
@@ -28,17 +30,15 @@ function chartLines(chart: Chart): Line[] {
   }
   if (chart.marks !== undefined) lines.push({ key: 'marks', name: 'drawn', says: plural(chart.marks, 'mark') + (chart.omitted ? `, ${chart.omitted} left out` : '') });
   const picked = chart.outline?.values ?? [];
-  if (picked.length) lines.push({ key: 'picked', name: 'picked', says: (chart.outline!.exclude ? 'all but ' : '') + picked.map(worth).join(', ') });
+  lines.push({ key: 'picked', name: 'picked', says: picked.length ? (chart.outline!.exclude ? 'all but ' : '') + picked.map(worth).join(', ') : 'none' });
   return lines;
 }
 
-/** Each chart on the screen, then what is picked and the last step. */
+/** Each chart on the screen, then what is picked and the last step. A line with nothing in it says so, and keeps its place. */
 export function told(context: DashboardContext, state: SessionViewState): readonly Told[] {
   const charts = context.read().charts.map((chart) => ({ key: chart.viewId, title: chart.title ?? chart.viewId, lines: chartLines(chart) }));
   const picks = state.selections.filter(({ value }) => value !== null);
   const step = state.commits.find(({ id }) => id === state.cursor);
-  if (!step) return charts;
-  const { actor, intent, label } = step;
   return [
     ...charts,
     {
@@ -46,8 +46,8 @@ export function told(context: DashboardContext, state: SessionViewState): readon
       title: 'The session',
       lines: [
         { key: 'filters', name: 'filters', says: picks.map(({ field, value }) => `${field} = ${worth(value)}`).join(', ') || 'none' },
-        { key: 'step', name: 'step', says: `${step.id}, by ${actor === 'agent' ? 'the agent' : 'a person'}${step.family && step.family !== 'interaction' ? '' : `: ${label}`}` },
-        ...(actor === 'agent' && intent ? [{ key: 'why', name: 'reason', says: intent }] : []),
+        { key: 'step', name: 'step', says: !step ? 'none yet' : `${step.id}, by ${step.actor === 'agent' ? 'the agent' : 'a person'}` },
+        { key: 'why', name: 'reason', says: (step?.actor === 'agent' && step.intent) || 'none given' },
       ],
     },
   ];

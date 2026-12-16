@@ -1,45 +1,143 @@
-/** What the library does, a verb at a time: the line that says it, the page that explains it, the demo that shows it. */
-const DEMO = 'https://footprintjs.github.io/vizfootprint-demos/';
+/** What the library does, by the names people look for. Each feature is shown by the working part itself. */
+import { DEMO } from './demos.ts';
 
 export interface Feature {
-  readonly verb: string;
-  /** What people already call it. */
-  readonly known: string;
+  readonly id: string;
+  readonly name: string;
+  /** A few words for its card. */
+  readonly card: string;
+  /** The line under the name. */
   readonly says: string;
+  /** What is in it, a name and a few words at a time. */
+  readonly inside: readonly (readonly [name: string, says: string])[];
+  /** What to see: a live component of the gallery, or a picture of a demo too large for this page. */
+  readonly shows: { readonly piece: string; readonly agent?: boolean; readonly reads?: boolean } | { readonly picture: string; readonly w: number; readonly h: number; readonly alt: string };
+  /** What to press in it. */
+  readonly press: string;
   /** The docs page, by its name. */
   readonly page: string;
-  /** Where to try it: a live component on this site, a place on the home page, or a demo's address. */
   readonly demo: { readonly name: string; readonly at: string };
 }
 
-export const FEATURES: readonly { readonly title: string; readonly items: readonly Feature[] }[] = [
+/** In the order of the road: first what a person has alone, then what an agent adds. */
+export const FEATURES: readonly Feature[] = [
   {
-    title: 'For the person',
-    items: [
-      { verb: 'Draw', known: 'Charts and maps', says: 'Bars, lines, scatters, maps and more in React. Or keep your D3, visx, ECharts or Highcharts.', page: 'your-charts', demo: { name: 'See every chart', at: '/components/#charts' } },
-      { verb: 'Link', known: 'Cross-filtering', says: 'Pick a bar and the other charts follow. You say how each pair responds.', page: 'ideas', demo: { name: 'Pick in one, watch three', at: '/components/linked/' } },
-      { verb: 'Read', known: 'Accessibility', says: 'Keyboard, screen reader, a table of the numbers, and less motion when asked.', page: 'accessibility', demo: { name: 'Open the data table', at: '/components/reader/' } },
-      { verb: 'Grow', known: 'Large tables', says: 'Start with rows in memory. Move to DuckDB when they no longer fit.', page: 'packages', demo: { name: 'Plan a large query', at: `${DEMO}nndss/?example=engine` } },
+    id: 'history', name: 'History', card: 'Who did what, and why', says: 'Every change on a chart is a step. Nothing is overwritten.',
+    inside: [
+      ['Accountable', 'A person or the agent: each step says who, and the reason they gave.'],
+      ['Audit trail', 'What changed, on which chart, and who said yes. Keep it as text.'],
+      ['Undo and branches', 'Go back, try another way, and compare the two.'],
+      ['Ask why', 'For any chart or result, list the steps and inputs behind it.'],
     ],
+    shows: { piece: 'record', agent: true }, press: 'Press a bar, let the agent pick, then step back.',
+    page: 'accountability', demo: { name: 'Walk two ways', at: '/components/branches/' },
   },
   {
-    title: 'For the agent',
-    items: [
-      { verb: 'Describe', known: 'Screen context', says: 'Each chart tells the agent what it shows: axes, units, filters, marks. No screenshots.', page: 'inside', demo: { name: 'See what the agent reads', at: '/components/bar/' } },
-      { verb: 'Act', known: 'Tool calling', says: 'The moves you make on a chart are tools the agent can call. A wrong name is refused, not guessed.', page: 'agent', demo: { name: 'Let an agent press a map', at: '/components/map/' } },
-      { verb: 'Show', known: 'On-screen actions', says: 'An arrow goes to the mark before the step lands, so you can follow.', page: 'on-screen', demo: { name: 'Send the arrow', at: '/components/arrow/' } },
-      { verb: 'Plug in', known: 'LangChain, Strands, Mistral, MCP', says: 'The same tools in the agent framework you already use.', page: 'frameworks', demo: { name: 'One map, five frameworks', at: `${DEMO}nndss/` } },
+    id: 'your-charts', name: 'Your chart library', card: 'D3, visx, ECharts, Highcharts', says: 'Keep the charts you have. They get history, context and the agent too.',
+    inside: [
+      ['Adapters', 'D3, visx, ECharts and Highcharts.'],
+      ['Vega-Lite', 'Your spec, drawn as one chart of the dashboard.'],
+      ['Your own SVG', 'Say what you drew, and the rest works.'],
     ],
+    shows: { picture: 'point', w: 1200, h: 765, alt: 'One bar chart with a button for each of four chart libraries, and an arrow on a bar.' }, press: 'In the demo, change the library. The dashboard stays the same.',
+    page: 'your-charts', demo: { name: 'One dashboard, four libraries', at: `${DEMO}recipes/binding/` },
   },
   {
-    title: 'For the answer',
-    items: [
-      { verb: 'Ask', known: 'Human in the loop', says: 'The agent can wait on the chart until a person says yes.', page: 'on-screen', demo: { name: 'Tick “Ask me before you change a chart”', at: '#try' } },
-      { verb: 'Retrace', known: 'Undo, branches, replay', says: 'Go back to any step, try another way and compare the two.', page: 'history', demo: { name: 'Walk two ways', at: '/components/branches/' } },
-      { verb: 'Account', known: 'Audit trail', says: 'Each step keeps what changed, who asked, the reason they gave and who said yes.', page: 'accountability', demo: { name: 'Replay a finding', at: `${DEMO}nndss/?example=replay` } },
-      { verb: 'Tell', known: 'Data stories', says: 'Keep the steps that matter. Each sentence opens the chart it came from.', page: 'history', demo: { name: 'Press a word, see the proof', at: '/components/article/' } },
+    id: 'charts-and-maps', name: 'Charts and maps', card: 'Ready-made, or in blocks', says: 'Or use ours. Ready-made charts, and the blocks to build the one nobody ships.',
+    inside: [
+      ['Charts', 'Bars, lines, scatters, box plots, heatmaps, networks, candlesticks and more.'],
+      ['Maps', 'Areas, roads, places and names, each a layer. Or a globe.'],
+      ['Building blocks', 'Axes, marks, scales and a drag to pick.'],
     ],
+    shows: { piece: 'maplayers', agent: true }, press: 'Turn a layer off, zoom in, then press a part of town.',
+    page: 'your-charts', demo: { name: 'See every component', at: '/components/#charts' },
   },
+  {
+    id: 'linked-charts', name: 'Linked charts', card: 'Pick one, the rest answer', says: 'Pick in one, and the others answer. No wiring.',
+    inside: [
+      ['Filter', 'Drop the rows outside the pick.'],
+      ['Highlight', 'Keep them all, and dim the rest.'],
+      ['Move or outline', 'Go to the picked part, or mark the same value.'],
+      ['Draw a filter', 'A box, a lasso or a circle on a map.'],
+    ],
+    shows: { piece: 'linked', agent: true }, press: 'Pick a drink, then a shop.',
+    page: 'ideas', demo: { name: 'Draw around a few states', at: `${DEMO}nndss/?example=filter` },
+  },
+  {
+    id: 'context-binding', name: 'Context Binding', card: 'Your screen, in words', says: 'The agent knows what is on your screen. In words and numbers, not a screenshot.',
+    inside: [
+      ['What is drawn', 'The chart, its axes, units, range and marks.'],
+      ['What you picked', 'Your filters and your last step, as you make them.'],
+      ['Only what moved', 'After the first look it gets the changes, not the whole page again.'],
+      ['Your limits', 'Your app decides what is sent. Values can stay out.'],
+    ],
+    shows: { piece: 'bar', agent: true, reads: true }, press: 'Press a bar, and watch the dark strip.',
+    page: 'inside', demo: { name: 'See it in four chart libraries', at: `${DEMO}recipes/binding/` },
+  },
+  {
+    id: 'agent-on-screen', name: 'Agent on screen', card: 'It points, you agree', says: 'It points before it presses, so you can follow. And it can wait for your yes.',
+    inside: [
+      ['Tools', 'Pick, filter, go back, compare, explain: nine tools, the same moves you have.'],
+      ['An arrow', 'It goes to the mark first. Then the step lands.'],
+      ['Your yes or no', 'With approval on, nothing changes until you agree.'],
+      ['Your framework', 'LangChain, LangGraph, Strands, Mistral, AgentFootprint or MCP.'],
+    ],
+    shows: { piece: 'arrow' }, press: 'Press “Agent, show me Mocha”.',
+    page: 'on-screen', demo: { name: 'One map, five frameworks', at: `${DEMO}nndss/` },
+  },
+  {
+    id: 'accessible', name: 'Accessible by default', card: 'By eye, key or ear', says: 'What an agent can read, a screen reader can read too.',
+    inside: [
+      ['Keyboard', 'Reach and press any mark without a mouse.'],
+      ['Screen reader', 'Marks have names, and changes are spoken.'],
+      ['Data table', 'The numbers of the drawing, one press away.'],
+      ['Less motion', 'When the device asks for it.'],
+    ],
+    shows: { piece: 'reader' }, press: 'Open the data table, then pick a bar with Tab and Enter.',
+    page: 'accessibility', demo: { name: 'A bike station, for everyone', at: `${DEMO}recipes/accessible/` },
+  },
+  {
+    id: 'story-building', name: 'Story building', card: 'Words tied to charts', says: 'Keep the steps that matter, and they become something to share.',
+    inside: [
+      ['Slides', 'One step to a slide, with the live chart on it.'],
+      ['Article', 'A page to scroll. Each linked phrase opens the chart behind it.'],
+      ['Notes', 'By a person or the agent, each citing the step it rests on.'],
+      ['One file', 'Story, charts and data in a single page you can send.'],
+    ],
+    shows: { piece: 'article' }, press: 'Press an underlined word. The chart goes to its proof.',
+    page: 'history', demo: { name: 'See the slides', at: '/components/slides/' },
+  },
+  {
+    id: 'large-data', name: 'Large data', card: 'Same charts, more rows', says: 'Start with rows in memory. Move when they no longer fit. The charts stay the same.',
+    inside: [
+      ['In the browser', 'In memory, or in DuckDB.'],
+      ['On your server', 'Counting happens there, and only the answer comes back.'],
+      ['The plan first', 'See where a large query will run before it does.'],
+      ['Columns without code', 'Formulas, groups and trends are declared. Nobody runs generated code.'],
+    ],
+    shows: { picture: 'engine', w: 1200, h: 765, alt: 'Choices of table size, and the plan for each.' }, press: 'In the demo, press 5M rows and read the plan.',
+    page: 'packages', demo: { name: 'Plan a large query', at: `${DEMO}nndss/?example=engine` },
+  },
+  {
+    id: 'honest-gaps', name: 'Honest gaps', card: 'Missing is not zero', says: 'A chart never looks more certain than your data.',
+    inside: [
+      ['Missing is not zero', 'A measured zero and a missing number are drawn, and named, apart.'],
+      ['No guessing', 'A wrong name or a chart that has changed is refused, with the reason.'],
+      ['Axes that fit', 'A column that cannot sit on an axis is stopped before it is drawn.'],
+    ],
+    shows: { piece: 'gaps' }, press: 'South sold nothing. East, in grey, has not reported. Tick the box when it does.',
+    page: 'limits', demo: { name: 'See the gaps on a real map', at: `${DEMO}nndss/?example=counts` },
+  },
+];
+
+/** Smaller things that are easy to miss. */
+export const ALSO_IN: readonly (readonly [name: string, says: string])[] = [
+  ['No agent needed', 'Everything here works by hand, with no model and no key.'],
+  ['A dashboard is data', 'One plain object you can keep, compare and test.'],
+  ['New charts, checked', 'An agent can propose a chart. Your app checks it before it is drawn.'],
+  ['Saved findings', 'Reopen a finding and the dashboard is back at that moment.'],
+  ['Runs where you do', 'In the browser or on a Node server. React is only for the charts.'],
+  ['Take what you need', 'Each layer has its own import.'],
 ];
 
 /** What happens between your rows and an agent that acts on them. */

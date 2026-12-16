@@ -1,54 +1,41 @@
 ---
-/** Twelve posters. Each verb acts out what it says, beside a demo of it and the page that explains it. */
-import { FEATURES } from './features';
+/** The features by name. Beside each one is the part that does it, working. */
+import { ALSO_IN, FEATURES } from './features';
+import Exhibit from '../gallery/Exhibit.tsx';
+import Motif from './Motif.astro';
+import Road from './Road.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const to = (at: string) => (at.startsWith('/') || at.startsWith('#') ? `${base}/${at.replace(/^\//, '')}` : at);
-const letters = (word: string) => [...word];
-const all = FEATURES.flatMap(({ title, items }) => items.map((item) => ({ ...item, group: title })));
-const FRAMEWORKS = ['LangChain', 'Strands', 'Mistral', 'MCP'];
+const to = (at: string) => (at.startsWith('/') ? `${base}${at}` : at);
+const ROOMS = ['', 'room black', 'room sun', '', 'room violet'];
 ---
 
-<section class="posters-head room night">
-  <h1>Twelve verbs. Each one does what it says.</h1>
-  <p class="band-lede">Every poster has a button that lets you try it for real. No key, no account.</p>
-  <ul>{all.map(({ verb }) => <li><a href={`#${verb.toLowerCase().replace(' ', '-')}`}>{verb}</a></li>)}</ul>
-</section>
-<div class="posters">
-  {all.map(({ verb, known, says, page, demo, group }, i) => {
-    const id = verb.toLowerCase().replace(' ', '-');
-    return (
-      <section class="poster" id={id} data-act={id} aria-label={verb}>
-        <div class="act" aria-hidden="true">
-          <div class="word">
-            {id === 'draw' && <svg viewBox="0 0 620 230"><text x="50%" y="180" text-anchor="middle">Draw</text></svg>}
-            {id === 'grow' && <>{letters('Gr').map((l) => <b>{l}</b>)}<span class="os">{Array.from({ length: 6 }, (_, n) => <b style={`--n:${n}`}>o</b>)}</span><b>w</b></>}
-            {id === 'plug-in' && <><span class="plug"><b>Plug</b><i /></span><span class="socket"><i /><b>in</b></span></>}
-            {id === 'retrace' && <><span class="first">{letters('Retrace').map((l, n) => <b style={`--n:${n}`}>{l}</b>)}</span><span class="second">{letters('Retry').map((l, n) => <b style={`--n:${n}`}>{l}</b>)}</span></>}
-            {id === 'tell' && <><b>Tell</b> <span>{['them', 'why,', 'with', 'proof.'].map((w, n) => <b style={`--n:${n}`}>{w}</b>)}</span></>}
-            {!['draw', 'grow', 'plug-in', 'retrace', 'tell'].includes(id) && letters(verb).map((l, n) => <b style={`--n:${n}`}>{l}</b>)}
-            {id === 'describe' && <><em class="tag t1">8 letters</em><em class="tag t2">1 word</em><em class="tag t3">a verb</em><em class="tag t4">2 letters e</em></>}
-            {id === 'account' && <span class="ledger">{letters('Account').map((_, n) => <em style={`--n:${n}`}>s{n + 1} {n % 2 ? 'agent' : 'you'}</em>)}</span>}
-            {id === 'act' && <code>press("c")</code>}
-            {id === 'show' && <svg class="arrow" viewBox="0 0 24 24"><path d="M4 2l15 10.5-6.8 1.2L8.5 20z" /></svg>}
-            {id === 'ask' && <span class="answers"><em>No</em><em class="yes">Yes</em></span>}
-            {id === 'plug-in' && <span class="reel">{[...FRAMEWORKS, FRAMEWORKS[0]].map((name) => <em>{name}</em>)}</span>}
-          </div>
-        </div>
-        <div class="poster-words">
-          <p class="known">{String(i + 1).padStart(2, '0')} · {known} <span>{group}</span></p>
-          <h2>{verb}</h2>
-          <p>{says}</p>
-          <p class="ways">
-            <a class="try" href={to(demo.at)} aria-label={`Try ${verb}: ${demo.name}`}>{demo.name}</a>
-            <a class="how" href={`${base}/${page}/`} aria-label={`Read about ${verb}`}>Read how</a>
-          </p>
-        </div>
-      </section>
-    );
-  })}
-</div>
+<Road />
+{FEATURES.map(({ id, name, says, inside, shows, press, page, demo }, i) => (
+  <section class:list={['band feature', ROOMS[i % ROOMS.length], { flip: i % 2 }]} id={id} aria-labelledby={`${id}-name`}>
+    <div class="feature-words">
+      <div class="feature-mark plays"><Motif of={id} /></div>
+      <h2 id={`${id}-name`}>{name}</h2>
+      <p class="band-lede">{says}</p>
+      <dl>{inside.map(([term, words]) => <div><dt>{term}</dt><dd>{words}</dd></div>)}</dl>
+    </div>
+    <div class="feature-live">
+      <p class="feature-press"><b>Try it:</b> {press}</p>
+      {'piece' in shows
+        ? <Exhibit id={shows.piece} agent={shows.agent} reads={shows.reads ?? false} client:visible={{ rootMargin: '300px' }} />
+        : <a href={to(demo.at)} aria-hidden="true" tabindex="-1"><img src={`${base}/demos/${shows.picture}.webp`} width={shows.w} height={shows.h} alt={shows.alt} loading="lazy" /></a>}
+      <p class="feature-ways">
+        <a class="button" href={to(demo.at)}>{demo.name}</a>
+        <a href={`${base}/${page}/`} aria-label={`Read about ${name}`}>Read how</a>
+      </p>
+    </div>
+  </section>
+))}
 <script>
-  // A poster plays while it is on the screen.
-  const watch = new IntersectionObserver((posters) => posters.forEach(({ target, isIntersecting }) => target.classList.toggle('on', isIntersecting)), { threshold: 0.35 });
-  document.querySelectorAll('.poster').forEach((poster) => watch.observe(poster));
+  // A picture moves while it is on the screen.
+  const watch = new IntersectionObserver((seen) => seen.forEach(({ target, isIntersecting }) => target.classList.toggle('on', isIntersecting)), { threshold: 0.2 });
+  document.querySelectorAll('.plays').forEach((picture) => watch.observe(picture));
 </script>
+<section class="band room night feature-also" aria-labelledby="also-in">
+  <h2 id="also-in">Also in the box.</h2>
+  <dl>{ALSO_IN.map(([term, words]) => <div><dt>{term}</dt><dd>{words}</dd></div>)}</dl>
+</section>

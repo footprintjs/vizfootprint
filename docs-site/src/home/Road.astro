@@ -1,0 +1,51 @@
+---
+/** The features as a road to walk. Scrolling walks it; with less motion, without 3D or without scripts it is the same cards in a grid. */
+import '../styles/road.css';
+import Motif from './Motif.astro';
+import { FEATURES } from './features.ts';
+import { GAP, LAST, STOPS, high } from './road/script.ts';
+const isFeature = (id: string) => FEATURES.some((feature) => feature.id === id);
+// the same hills, small
+const map = `M${Array.from({ length: 121 }, (_, i) => `${(i / 1.2).toFixed(2)} ${(9 - high((i / 120) * LAST * GAP) * 5).toFixed(2)}`).join('L')}`;
+const left = (i: number) => `left:${((i / LAST) * 100).toFixed(2)}%;top:${(9 - high(i * GAP) * 5).toFixed(1)}px`;
+---
+
+<section class="road" style={`--stops:${LAST}`} aria-label="Ten features">
+  <div class="road-stage">
+    <canvas aria-hidden="true"></canvas>
+    <ol class="road-cards">
+      {STOPS.map(({ id, name, line, card, ink }) => (
+        <li data-card class:list={[id, { on: id === 'start' }]} style={`--card:${card};--on-card:${ink};--hot:${ink === '#ffffff' ? '#ffc700' : '#5a35c8'};--on-hot:${ink === '#ffffff' ? '#18181b' : '#ffffff'}`}>
+          {id === 'start' ? (
+            <>
+              <h1>Walk through the features.</h1>
+              <p>Ten stops.<span> Scroll to walk, scroll back to return.</span></p>
+            </>
+          ) : id === 'end' ? (
+            <div>
+              <h2>Every step left a footprint.</h2>
+              <p>That is the idea behind the footprintjs family: what happened is kept, so anyone can walk it back.</p>
+              <a class="button main" href={`#${FEATURES[0]!.id}`}>Now try each one <span aria-hidden="true">↓</span></a>
+            </div>
+          ) : isFeature(id) ? (
+            <a class="plays" href={`#${id}`}><Motif of={id} /><b>{name}</b><span>{line}</span><i>Try it <span aria-hidden="true">↓</span></i></a>
+          ) : (
+            <div><b>{name}</b><span>{line}</span></div>
+          )}
+        </li>
+      ))}
+    </ol>
+    <nav class="road-map" aria-label="Stops on the road"><div>
+      <svg viewBox="0 0 100 18" preserveAspectRatio="none" aria-hidden="true"><path d={map} /></svg>
+      <span class="road-here" data-here aria-hidden="true"><i></i></span>
+      {STOPS.map(({ id, name, card }, i) => <a data-stop href={isFeature(id) ? `#${id}` : '#main'} style={`${left(i)};--dot:${card}`}><span>{name}</span></a>)}
+    </div></nav>
+    <a class="road-skip" href={`#${FEATURES[0]!.id}`}>Skip the walk <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<script>
+  import { play } from './road/play.ts';
+  const root = document.querySelector<HTMLElement>('.road');
+  if (root) void play(root);
+</script>

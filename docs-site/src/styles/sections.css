@@ -519,10 +519,17 @@
   background: #140d33;
   color: #c9c3e2;
   font-size: 15px;
+  text-align: center;
 }
 .site-foot p {
   max-width: 78ch;
   margin: 0 auto 8px;
+}
+.site-foot .by {
+  color: #ffffff;
+  font-size: clamp(20px, 1.8vw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 .site-foot .small {
   color: #a49dc4;

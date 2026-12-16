@@ -33,6 +33,7 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'chips', name: 'Selection chips', says: 'What is picked, in words. Turn a pick into “everything but”, or take it away.', watch: 'Pick a bar, then press the chip. The filter line follows.', agent: true },
       { id: 'filter', name: 'Column filter', says: 'A condition on any column. The choices fit the type of the column.', watch: 'Set wait to more than 10. The chart and the filter line change together.' },
       { id: 'timebar', name: 'Time bar', says: 'Back, forward and play through the steps. Nothing is lost by going back.', watch: 'Pick two bars, then step back. The step line goes back too.', agent: true },
+      { id: 'record', name: 'The record', says: 'Every step in a table: who did it, what changed, and the reason they gave.', watch: 'Step back. The table keeps every row, and marks where you stand.', agent: true },
       { id: 'branches', name: 'Branch map', says: 'Go back and choose something else, and both ways are kept.', watch: 'Press a dot. The session is at that step again.' },
       { id: 'arrow', name: 'The agent’s arrow', says: 'It goes to the mark first, then presses it. You see what is about to happen.', watch: 'The step says who did it, and the reason.' },
       { id: 'reader', name: 'Data table', says: 'The numbers of the finished drawing, for a screen reader or for anyone.', watch: 'The table and the agent read the same drawing.', agent: true },
@@ -73,6 +74,7 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
     says: 'Start with coloured areas. Add roads, places and names on top. Or leave the flat page and turn the globe.',
     pieces: [
       { id: 'map', name: 'Coloured areas', says: 'Your own shapes, coloured by a value. This town is made up.', watch: 'Places are named, so an agent can ask for one.', agent: true },
+      { id: 'gaps', name: 'Zero and missing', says: 'Say the values are measurements, and a zero and a missing number are drawn apart.', watch: 'Tick the box. The count of left-out areas follows.' },
       { id: 'maplayers', name: 'A map with layers', says: 'Areas, roads, shops and names, each a layer you can turn off. Zoom in, and all of them stay in place.', watch: 'Let the agent filter. The areas and the shops both answer.', agent: true },
       { id: 'globe', name: 'Globe', says: 'The world by hours of daylight. Drag to turn it, change the month, press a country.', watch: 'Countries on the far side are counted as left out.', wide: true },
     ],

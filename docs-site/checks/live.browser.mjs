@@ -232,9 +232,33 @@ test('every page fits a phone, and the features page leads to the demo on this s
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
   await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
-  await page.getByRole('link', { name: /^Try Show/ }).click();
+  for (const name of ['History', 'Context Binding', 'Story building']) await page.getByRole('heading', { name, exact: true }).waitFor();
+  const record = page.getByRole('group', { name: 'Every step, newest first' });
+  await page.locator('#history').scrollIntoViewIfNeeded();
+  await record.getByText('mocha waits longest').waitFor();
+  await page.getByRole('link', { name: 'Walk two ways' }).click();
+  await page.waitForURL(/components\/branches/);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/arrow/`);
   await page.getByRole('button', { name: 'Agent, show me Mocha' }).waitFor();
   assert.match(page.url(), /\/vizfootprint\/components\/arrow\/$/);
+});
+
+test('the features page is a road: it walks on, back, and to a stop, and is a plain list with less motion', async (t) => {
+  const { page } = await open(t);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
+  await page.locator('.road.is-live').waitFor();
+  const card = (name) => page.locator('.road-cards li.on').getByText(name, { exact: true }).waitFor();
+  const map = page.getByRole('navigation', { name: 'Stops on the road' });
+  await map.getByRole('link', { name: 'An agent joins' }).click();
+  await card('An agent joins');
+  await map.getByRole('link', { name: 'History' }).click();
+  await card('History');
+  await page.locator('.road-cards li.on a').click();
+  await page.waitForURL(/#history$/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  assert.equal(await page.locator('.road-cards li:visible').count(), 11); // the headline and ten cards
+  assert.equal(await page.locator('.road canvas:visible').count(), 0);
 });
 
 test('every component draws, fits a phone, and what the agent reads follows a pick by the agent', async (t) => {
@@ -247,11 +271,14 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
     await page.setViewportSize(DESKTOP.viewport);
     if (!agent) continue;
+    const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await tall();
     await page.getByRole('button', { name: 'Let an agent pick Mocha' }).click();
     const strip = page.getByRole('region', { name: 'What the agent reads' });
-    await strip.getByText('s1, by the agent').waitFor();
+    await strip.getByText(/^s\d+, by the agent$/).first().waitFor();
     await strip.getByText('drink = Mocha').first().waitFor();
     await strip.getByText('look at Mocha alone').waitFor();
+    assert.equal(await tall(), before, `${id} moves the page when it is used`);
   }
 });
 

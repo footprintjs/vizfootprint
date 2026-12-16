@@ -89,15 +89,15 @@ test('the flights say what the page says they do', async () => {
   assert.equal(percent(weight('Alaska', 'Phoenix'), 0), '6%');
 });
 
-test('every feature has a page, and a demo to press', async () => {
+test('every feature has a page, something to see, and a demo to press', async () => {
   const { FEATURES, TRUST } = await import('../src/home/features.ts');
   const pages = docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1'));
-  const all = FEATURES.flatMap(({ items }) => items);
-  assert.equal(all.length, 12);
-  assert.deepEqual([...all, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
+  assert.equal(FEATURES.length, 10); // the page says ten
+  assert.deepEqual([...FEATURES, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
   const { GROUPS, PIECES } = await import('../src/gallery/list.ts');
   const here = ['#try', ...GROUPS.map(({ id }) => `/components/#${id}`), ...PIECES.map(({ id }) => `/components/${id}/`)];
-  for (const { demo } of all) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
+  for (const { shows } of FEATURES) assert.ok('piece' in shows ? PIECES.some(({ id }) => id === shows.piece) : existsSync(new URL(`../public/demos/${shows.picture}.webp`, import.meta.url)));
+  for (const { demo } of FEATURES) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
 });
 
 test('every demo is named once, says what to press, and has its picture', async () => {
@@ -132,4 +132,21 @@ test('the numbers in the film are the orders the components count', async () => 
   const film = [...read(join(site, 'src/pages/how-it-works.astro')).matchAll(/drink: '(\w+)'.*?n: (\d+)/g)].map(([, drink, n]) => [drink, Number(n)]);
   assert.equal(film.length, 4);
   assert.deepEqual(film, countBy('drink').map(Object.values).map(([drink, n]) => [drink, n]));
+});
+
+test('the road goes past every feature once, and nobody jumps on the way', async () => {
+  const { FEATURES } = await import('../src/home/features.ts');
+  const { GAP, LAST, MEET, STOPS, cardAt, coming, high, shaking, spotAt } = await import('../src/home/road/script.ts');
+  assert.deepEqual(STOPS.map(({ id }) => id).filter((id) => !['start', 'meet', 'end'].includes(id)), FEATURES.map(({ id }) => id));
+  assert.equal(STOPS[MEET].id, 'meet');
+  assert.equal(STOPS[MEET + 1].id, 'context-binding'); // the agent is there before it is needed
+  for (let i = 0; i <= LAST; i++) {
+    assert.deepEqual([spotAt(i).x, spotAt(i).going, high(i * GAP), cardAt(i)], [i * GAP, 0, 0, i]);
+  }
+  for (let p = 0; p < LAST; p += 0.005) {
+    const step = spotAt(p + 0.005).x - spotAt(p).x;
+    assert.ok(step >= 0 && step < 0.25, `a jump at ${p}`);
+    assert.ok(Math.abs(high(spotAt(p + 0.005).x) - high(spotAt(p).x)) < 0.12, `a cliff at ${p}`);
+  }
+  assert.deepEqual([shaking(MEET), coming(MEET), shaking(MEET + 0.3), shaking(MEET - 0.4)], [1, 0, 0, 0]);
 });
