@@ -6,7 +6,7 @@ import { rng } from '../film/math.ts';
 import { ball, box, clay, foot, put, solid, tipShape, words } from '../road/models.ts';
 import type { Picture } from '../scrolled.ts';
 import { world } from './land.ts';
-import { AT, DRINKS, LATER, LINES, MOCHA, MORE, PICKS, PIPES, SHOPS, SKY, TEA, TURNS, X, agentAt, dawnAt, holding, lookAt, personAt, type Line, type Pipe } from './script.ts';
+import { AT, DAY, DRINKS, LATER, LINES, MOCHA, MORE, PICKS, PIPES, SHOPS, SKY, TEA, TURNS, X, agentAt, dawnAt, holding, isDay, lookAt, personAt, type Line, type Pipe } from './script.ts';
 
 const RIGHT = Math.PI / 2;
 const FOV = 26;
@@ -16,6 +16,8 @@ const VIOLET = '#8a70f5';
 type Act = (p: number, clock: number) => void;
 /** From when to when, within the beat before a stop. */
 const just = (stop: number, from: number, to: number, p: number) => win(stop - 1 + from, stop - 1 + to, p);
+
+const FOG = { day: new Color(DAY), night: new Color(SKY) } as const;
 
 export class Floor implements Picture {
   private readonly renderer: WebGLRenderer;
@@ -394,7 +396,9 @@ export class Floor implements Picture {
     this.camera.position.set(to.x + Math.sin(clock * 0.35) * far * 0.012 - far * 0.03, to.y + far * 0.13, far);
     this.camera.lookAt(to);
     this.camera.updateMatrixWorld();
-    this.land.draw(x, clock, dawnAt(p));
+    const day = isDay();
+    this.fog.color.copy(day ? FOG.day : FOG.night); // the far land fades into whichever sky the page wears
+    this.land.draw(x, clock, dawnAt(p), day);
     this.sunrise(p, clock, far);
     [this.fog.near, this.fog.far] = [far + 8, far + 90];
     this.sun.position.set(x - 7, 17, 15);

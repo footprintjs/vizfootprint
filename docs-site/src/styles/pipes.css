@@ -14,6 +14,13 @@
   letter-spacing: -0.05em;
   line-height: 1;
 }
+/* By day: the same board on a light dotted sheet. */
+[data-theme='light'] .play {
+  background: radial-gradient(circle, rgb(43 31 122 / 12%) 1.4px, transparent 1.6px) 0 0 / 26px 26px, linear-gradient(#eef4ff, #e4e0ff);
+  color: #151226;
+}
+[data-theme='light'] .play > p { color: #4a4566; }
+[data-theme='light'] .pl-module { box-shadow: 0 0 0 1px rgb(43 31 122 / 14%), 0 30px 54px -28px rgb(43 31 122 / 45%); }
 .play > p {
   max-width: 60ch;
   margin: 16px 0 clamp(28px, 5vh, 54px);

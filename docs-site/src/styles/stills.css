@@ -4,6 +4,17 @@
   background: #1d1446;
   color: #ffffff;
 }
+/* By day: the page's light paper, and the pictures of the floor by day. Only the shown picture is fetched. */
+[data-theme='light'] .stills {
+  background: #eef4ff;
+  color: #151226;
+}
+[data-theme='light'] .stills :is(.stills-lede, li p) { color: #4a4566; }
+[data-theme='light'] .stills li .stills-h { color: #151226; }
+[data-theme='light'] .stills small { color: #6747cb; }
+.stills [data-sky='day'],
+[data-theme='light'] .stills [data-sky='night'] { display: none; }
+[data-theme='light'] .stills [data-sky='day'] { display: block; }
 .stills > h2 {
   max-width: 24ch;
   margin: 0;
@@ -34,8 +45,9 @@
   border: 0;
 }
 .stills li:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
-.stills li:nth-child(even) img { order: 2; }
+.stills li:nth-child(even) .stills-picture { order: 2; }
 .stills img {
+  display: block;
   width: 100%;
   height: auto;
   /* No frame: the edges fade into the page, so the board seems to stand in the same night. */
@@ -74,7 +86,7 @@
 }
 @media (max-width: 760px) {
   .stills li, .stills li:nth-child(even) { grid-template-columns: 1fr; }
-  .stills li:nth-child(even) img { order: 0; }
+  .stills li:nth-child(even) .stills-picture { order: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .stills-js .stills li > * {

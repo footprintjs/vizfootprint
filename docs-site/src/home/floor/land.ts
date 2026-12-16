@@ -1,4 +1,4 @@
-/** The same clay world as the road of the features page, on flat ground and at night: low hills and stars, so that nothing stands behind the boards. */
+/** The same clay world as the road of the features page, on flat ground, at night or by day as the page is: low hills, and stars at night, so that nothing stands behind the boards. */
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, SphereGeometry } from 'three';
 import { paint, win, ease, lerp } from '../journey/kit.ts';
 import { rng } from '../film/math.ts';
@@ -61,7 +61,8 @@ export function world() {
 
   const sky = stars(random);
   all.add(sky.all);
-  return { all, draw(x: number, clock: number, dawn: number) { sky.draw(x, clock, 1 - dawn * 0.55); } };
+  // by day there are no stars
+  return { all, draw(x: number, clock: number, dawn: number, day: boolean) { sky.all.visible = !day; if (!day) sky.draw(x, clock, 1 - dawn * 0.55); } };
 }
 
 /** A sky full of stars, where the camera looks: many small ones, fewer bright ones, and a few that twinkle. */

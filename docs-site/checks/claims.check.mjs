@@ -173,7 +173,7 @@ test('on the floor, a pipe is used only once it is plugged in, and its carrier i
   for (const [name, same] of [['picked', 'picked']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
 });
 
-test('How it works names four layers, bottom to top, each a picture of the floor at its stated size', async () => {
+test('How it works names four layers, bottom to top, each a picture of the floor, by night and by day, at its stated size', async () => {
   const { STILLS } = await import('../src/home/stills.ts');
   assert.deepEqual(STILLS.map(({ id }) => id), ['data', 'visual', 'context', 'tools']);
   const size = (bytes) => {
@@ -184,9 +184,11 @@ test('How it works names four layers, bottom to top, each a picture of the floor
     throw new Error(`not a webp: ${kind}`);
   };
   for (const { id, picture: { w, h, alt } } of STILLS) {
-    const file = join(site, `public/how-it-works/${id}.webp`);
-    assert.ok(existsSync(file), id);
-    assert.deepEqual(size(readFileSync(file)), [w, h], id);
+    for (const name of [id, `${id}-day`]) {
+      const file = join(site, `public/how-it-works/${name}.webp`);
+      assert.ok(existsSync(file), name);
+      assert.deepEqual(size(readFileSync(file)), [w, h], name);
+    }
     assert.ok(alt.length > 40, `${id} has words for a reader who cannot see it`);
   }
 });
