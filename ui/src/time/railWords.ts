@@ -22,10 +22,26 @@ export function writerWords(writer: StepWriter): string {
 
 const bookmarkWords = (bar: RailBar): string => (bar.bookmarkNames.length === 0 ? '' : `, bookmarked ${bar.bookmarkNames.map((n) => `“${n}”`).join(', ')}`);
 
+/** The visible step a hidden one is said by: the last one before it, or the first one when none is. */
+const besideGap = (gap: number): { readonly side: 'After' | 'Before'; readonly step: string } =>
+  gap > 0 ? { side: 'After', step: String(gap) } : { side: 'Before', step: '1' };
+
+/** The step in view, in the two words the bar has room for; “of 7” follows them. */
+export function stepPlaceWords(explore: ExploreModel): string {
+  if (explore.at !== null) return `Step ${String(explore.at)}`;
+  if (explore.cursorGap === undefined) return 'No step';
+  const { side, step } = besideGap(explore.cursorGap);
+  return `${side} ${step}`;
+}
+
 /** The slider's `aria-valuetext`: where the step in view stands and what it was. */
 export function stepValueText(explore: ExploreModel): string {
   const bar = explore.at === null ? undefined : explore.bars[explore.at - 1];
-  if (explore.cursorGap !== undefined) return 'The current step is hidden on this rail';
+  if (explore.cursorGap !== undefined) {
+    const count = explore.bars.length;
+    const { side, step } = besideGap(explore.cursorGap);
+    return `${count === 0 ? '' : `${side} step ${step} of ${String(count)}. `}The current step is hidden on this rail`;
+  }
   if (bar === undefined) return explore.coverage.cursorMissing ? 'No step in view: the cursor is not among the recorded steps' : 'No step in view';
   return `Step ${String(bar.position)} of ${String(bar.of)}, ${writerWords(bar.writer)}: ${bar.label}${bookmarkWords(bar)}${bar.head ? ', now' : ''}`;
 }

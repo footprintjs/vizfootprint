@@ -30,6 +30,18 @@ it('keeps both arrows, drag targets, names and navigation controls on the same v
   expect(keyFromGap(25, 12, 'PageDown')).toBe(2);
 });
 
+it('standing on a hidden step, the bar says where that is, and that it is now when it is', () => {
+  const at = (cursor: string, hidden: string) => timeTravelOf({ ...state, cursor }, { skip: (c) => c.id === hidden });
+  const { container, rerender } = render(<TimeTravelBar model={at('inner', 'inner')} viewingPast />);
+  const words = (hook: string): string => container.querySelector(hook)!.textContent!;
+  expect(words('.vzf-timebar-step')).toBe('After 1');
+  expect(container.querySelector('[data-vzf="step-count"]')!.getAttribute('title')).toBe('After step 1 of 2. The current step is hidden on this rail');
+  // the newest step is the hidden one: the reader stands at now, and nothing is behind it
+  rerender(<TimeTravelBar model={at('last', 'last')} />);
+  expect(words('.vzf-timebar-step')).toBe('After 2');
+  expect(words('.vzf-timebar-position')).toBe('Now');
+});
+
 it('routes hook actions through the projected targets and native bookmark acknowledgement', async () => {
   const seek = vi.fn(async () => ({ ok: true }));
   const view = {

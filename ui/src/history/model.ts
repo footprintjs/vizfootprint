@@ -103,8 +103,9 @@ export interface ExploreModel {
   readonly at: number | null;
   /**
    * How many steps the cursor stands behind now (the head) on this rail: 0 at
-   * now. Null when it cannot be counted here: the cursor or the head is on no
-   * bar of this rail (another lane, a cursor not in the log, no head).
+   * now, also when the rail leaves that step out. Null when it cannot be counted
+   * here: the cursor or the head is on no bar of this rail (another lane, a
+   * cursor not in the log, no head).
    */
   readonly behind: number | null;
   /** Where a step back lands, or null when there is nowhere to go. */
@@ -204,7 +205,8 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
     })),
     stop: cursorAt >= 0 ? lineage[cursorAt]!.id : (lineage.find((c) => c.id === head) ?? lineage.at(-1))?.id ?? null,
     at: cursorAt >= 0 ? cursorAt + 1 : null,
-    behind: cursorAt >= 0 && headAt >= cursorAt ? headAt - cursorAt : null,
+    // a hidden step that is now itself has nothing behind it: no bar is needed to count that
+    behind: cursorAt >= 0 && headAt >= cursorAt ? headAt - cursorAt : gap !== undefined && cursor === head ? 0 : null,
     back: projected ? projected.back : stepBackTarget(commits, cursor),
     forward: projected ? projected.forward : stepForwardTarget(commits, cursor, head),
     coverage: {

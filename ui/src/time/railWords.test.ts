@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { timeTravelModel, type ExploreModel } from '../history/model.js';
-import { RAIL_KEYS_HINT, flagTitle, presentOffWords, stepValueText, tickTitle, whereWords, writerWords } from './railWords.js';
+import { RAIL_KEYS_HINT, flagTitle, presentOffWords, stepPlaceWords, stepValueText, tickTitle, whereWords, writerWords } from './railWords.js';
 import type { CommitView } from '../adapter/types.js';
 
 const commit = (id: string, parent: string | null, actor: string, intent?: string): CommitView =>
@@ -30,6 +30,35 @@ describe('stepValueText — the slider’s value, in words', () => {
   it('no step in view, and why when the record says why', () => {
     expect(stepValueText(at(null))).toBe('No step in view');
     expect(stepValueText(at('gone'))).toBe('No step in view: the cursor is not among the recorded steps');
+  });
+});
+
+describe('a step this rail leaves out', () => {
+  /** The rail leaves these commits out, the way a host leaves out its own bookkeeping. */
+  const without = (cursor: string, ...ids: string[]): ExploreModel => at(cursor, { skip: (c) => ids.includes(c.id) });
+
+  it('is said by the last step it comes after, on the bar and in the slider’s value', () => {
+    const after = without('c3', 'c3');
+    expect(stepPlaceWords(after)).toBe('After 2');
+    expect(stepValueText(after)).toBe('After step 2 of 3. The current step is hidden on this rail');
+  });
+
+  it('or by the first step, when none comes before it', () => {
+    const before = without('c1', 'c1');
+    expect(stepPlaceWords(before)).toBe('Before 1');
+    expect(stepValueText(before)).toBe('Before step 1 of 3. The current step is hidden on this rail');
+  });
+
+  it('says only that it is hidden when every step is', () => {
+    expect(stepValueText(without('c1', 'c1', 'c2', 'c3', 'c4'))).toBe('The current step is hidden on this rail');
+  });
+});
+
+describe('stepPlaceWords — the step in view, in two words, read on into “of 4”', () => {
+  it('the step, or that there is none', () => {
+    expect(stepPlaceWords(at('c2'))).toBe('Step 2');
+    expect(stepPlaceWords(at(null))).toBe('No step');
+    expect(stepPlaceWords(at('gone'))).toBe('No step');
   });
 });
 

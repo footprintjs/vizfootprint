@@ -128,8 +128,10 @@ argument of `timeTravelOf`. Supply a stable, pure predicate over already
 authorized commits. Do not remove records from the input log. The rail traces
 the actual branch, then filters its bars. Arrows, page keys, Home, End, drag,
 back and forward target the same visible commit IDs. With a custom store, wire
-`onSeek` to the real commit reader. If the current commit is hidden the rail
-says so and leaves the playhead off. The next arrow requests the nearest
+`onSeek` to the real commit reader. If the current commit is hidden the bar
+says which visible step it comes after (“After 7 of 7”), the rail says it is
+hidden and leaves the playhead off, and the bar still reads “Now” when that
+commit is the newest one. The next arrow requests the nearest
 visible step in that direction. A wholly hidden path has no slider. Named
 bookmark tours and Return to now retain their explicit original targets.
 Hiding a rail step does not control access to it.
