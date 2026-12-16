@@ -85,6 +85,7 @@ export function Machine() {
   const [answers, setAnswers] = useState<readonly Answer[]>([]);
   const [moved, setMoved] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [unread, setUnread] = useState(false);
   const turn = useRef<Turn | null>(null);
   const known = useRef<Known | undefined>(undefined);
   const count = useRef(0);
@@ -142,11 +143,12 @@ export function Machine() {
     const range = bar?.channels.y?.domain?.map((at) => Number(at).toFixed(1).replace('.0', '')).join(' to ');
     return [
       ['data', context.dataVersion === undefined ? 'none' : `version ${context.dataVersion}`],
-      ['picked', pick[0][1]],
-      ['last step', step ? `${step.id}, by ${step.actor === 'agent' ? 'the agent' : 'a person'}` : 'none yet'],
-      ['reason', step?.intent || 'none given'],
+      // the host hands over the version and the step; who took it and why stay with the step, for a tool to read
+      ['step', state.cursor ?? 'none yet'],
       ['charts', bar ? `${context.charts.length}, with ${bars} bars` : 'none'],
       ['wait', range ? `${range} ${bar!.channels.y!.unit}` : 'none'],
+      // what is picked reaches the context as the chart draws it
+      ['picked', bar?.outline?.values.join(', ') || 'nothing'],
     ] as const;
   }, [context, state]);
   const key = JSON.stringify(lines);
@@ -160,12 +162,12 @@ export function Machine() {
     const was = Object.fromEntries(before.flatMap(([name, says], i) => (says === lines[i]![1] ? [] : [[name, says]])));
     if (ledger.key && !Object.keys(was).length) return;
     const run = async () => {
-      const stepped = 'last step' in was;
+      const stepped = 'step' in was;
       if (stepped) await send('data', pick[0][1], { back: true }); // a press is kept at the source first
       if (stopped) return;
       setPicks(pick);
       const ways = [send('context', before.length && !('wait' in was) ? 'drawn again' : 'what it drew')];
-      if (stepped || !before.length) ways.push(send('direct', stepped ? `${pick[0][1]}, ${pick[1][1]}` : 'version 1'));
+      if (stepped || !before.length) ways.push(send('direct', stepped ? `step ${state.cursor}` : 'version 1'));
       await Promise.all(ways);
       if (!stopped) setLedger({ key, lines, was });
     };
@@ -179,11 +181,19 @@ export function Machine() {
   };
   const ask = async () => {
     setBusy(true);
+    try {
+      await asked();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const asked = async () => {
     await send('ask', turn.current ? 'what changed?' : 'what is here?', { back: true });
     await settled();
     const next = await assistant.prepareWithMeasurements(Boolean(known.current));
     const { measurements } = next;
     known.current = applyMeasurementUpdate(known.current, measurements) ?? undefined;
+    setUnread(!measurements.ok);
     if (measurements.ok) {
       const given = measurements.kind === 'full' ? measurements.marks : measurements.changes;
       await send('ask', measurements.kind === 'full' ? `all ${given.length} readings` : `${given.length} changed`);
@@ -192,18 +202,24 @@ export function Machine() {
       const readings = given.map(({ label, measure, outline }) => ({ label: String(label), measure: Number(measure), picked: outline === 'selected' }));
       setAnswers((all) => [...all, { n: all.length + 1, all: measurements.kind === 'full', readings }]);
     }
-    setBusy(false);
   };
+  // It never acts on an old answer: it asks first if the answer is old, and looks again just before it acts.
   const act = async () => {
-    if (!turn.current?.current()) await ask(); // it does not act on an old answer
-    setBusy(true);
-    const longest = [...(known.current?.marks ?? [])].sort((a, b) => Number(b.measure) - Number(a.measure))[0];
-    if (longest) {
-      await send('act', `pick ${longest.label}`);
-      await tools.call('viz.dispatch', { verb: 'select', viewId: ID, field: 'drink', value: String(longest.label), intent: 'it waits longest' });
-      await view.refresh();
+    for (let tries = 0; tries < 3; tries++) {
+      if (!turn.current?.current()) await ask();
+      setBusy(true);
+      try {
+        const longest = [...(known.current?.marks ?? [])].sort((a, b) => Number(b.measure) - Number(a.measure))[0];
+        if (!longest) return;
+        await send('act', `pick ${longest.label}`);
+        if (!turn.current?.current()) continue; // something changed on the way: ask again
+        await tools.call('viz.dispatch', { verb: 'select', viewId: ID, field: 'drink', value: String(longest.label), intent: 'it waits longest' });
+        await view.refresh();
+        return;
+      } finally {
+        setBusy(false);
+      }
     }
-    setBusy(false);
   };
 
   const fresh = Boolean(turn.current?.current());
@@ -262,7 +278,7 @@ export function Machine() {
               <ul>{readings.map(({ label, measure, picked }) => <li key={label}>{label} <strong>{measure.toFixed(1)}</strong>{picked && <em> picked</em>}</li>)}{!readings.length && <li>nothing new</li>}</ul>
             </div>
           ))}
-          {!last && <p>It has not asked yet.</p>}
+          {unread ? <p>It could not read the chart yet. Ask again once it is drawn.</p> : !last && <p>It has not asked yet.</p>}
         </div>
         <p className="pl-doors">
           <button type="button" disabled={busy} onClick={() => void ask()}>{last ? 'What changed?' : 'What is here?'}</button>

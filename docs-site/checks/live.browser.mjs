@@ -316,8 +316,11 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     await agent.getByText('its answer is out of date').waitFor();
     // it asks again before it acts, and then picks the longest wait
     await agent.getByRole('button', { name: 'Pick the longest wait' }).click();
-    await ledger.getByText('it waits longest').waitFor();
-    await ledger.getByText('s1, by the agent').waitFor();
+    await picks.getByText('it waits longest').waitFor();
+    // the context has the step and what was drawn; who took it and why are not in it
+    await ledger.getByText(/\bs1$/).waitFor(); // a changed line shows the old value struck through before the new one
+    assert.equal(await ledger.getByText('it waits longest').count(), 0);
+    await ledger.getByText('fresh', { exact: true }).waitFor();
     await shops.locator('h4 em').getByText('Mocha').waitFor();
     assert.deepEqual((await picks.locator('dd').allInnerTexts()), ['Mocha', 'the agent', 'it waits longest']);
     await agent.getByText('Turn 2').waitFor();

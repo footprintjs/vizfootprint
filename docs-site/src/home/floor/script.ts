@@ -21,13 +21,13 @@ export const BEATS: readonly Beat[] = [
   { id: 'start', name: 'Start', h: 'How a screen becomes context.', s: 'One pipe at a time.', card: WHITE, ink: DARK },
   { id: 'joined', name: 'Data and screen', h: 'These are connected.', s: 'Your rows and your picks go in, your dashboard draws them. You can work by hand, as always.', card: '#0b7d71', ink: WHITE },
   { id: 'comes', name: 'An agent comes', h: 'Then an agent comes, and asks.', s: 'What is on the screen? It needs context, not a picture to guess from.', card: '#2b5fd6', ink: WHITE },
-  { id: 'context', name: 'Context', h: 'You plug in a context board.', s: 'Straight from your data: which version it is, what is picked, by whom and why. This comes first.', card: '#6747cb', ink: WHITE },
-  { id: 'drawn', name: 'What was drawn', h: 'Then one from the dashboard.', s: 'Only for what it drew: how many charts and bars, and how far the axis goes. Your app decides what may be read.', card: '#ffc700', ink: DARK },
+  { id: 'context', name: 'Context', h: 'You plug in a context board.', s: 'Straight from your data: which version it is, and which step you are on. This comes first.', card: '#6747cb', ink: WHITE },
+  { id: 'drawn', name: 'What was drawn', h: 'Then one from the dashboard.', s: 'It adds what was drawn: the charts, their bars, the axis, and what is picked. Your app decides what may be read.', card: '#ffc700', ink: DARK },
   { id: 'press', name: 'You press', h: 'You press a bar.', s: 'It is kept as a pick, next to your data. From there the dashboard and the context both update, side by side.', card: '#ff8a5c', ink: DARK },
   { id: 'data', name: 'New data', h: 'The data changes.', s: 'The same again: the dashboard and the context both update from it. So the context does not go stale, and it takes no AI call.', card: '#0b7d71', ink: WHITE },
   { id: 'ask', name: 'The agent reads', h: 'One more pipe, to the agent.', s: 'It asks when it needs to, and gets the context as it is now.', card: '#6747cb', ink: WHITE },
   { id: 'tools', name: 'Tools', h: 'It plugs one in too: its tools.', s: 'From the agent back to your screen. You decide what it may do.', card: '#ff8fab', ink: DARK },
-  { id: 'acts', name: 'It acts', h: 'Now it can act.', s: 'Mocha waits longest, so it picks Mocha, and says why. The context follows.', card: '#ffc700', ink: DARK },
+  { id: 'acts', name: 'It acts', h: 'Now it can act.', s: 'Mocha waits longest, so it picks Mocha, and says why. The why is kept with the step; the agent can ask for it with a tool.', card: '#ffc700', ink: DARK },
   { id: 'again', name: 'It asks again', h: 'It asks again: what changed?', s: 'It gets only the readings that changed. The rest is not sent twice.', card: '#2b5fd6', ink: WHITE },
   { id: 'party', name: 'All connected', h: 'All connected.', s: 'Ready for collaborative analysis.', card: WHITE, ink: DARK },
 ];
@@ -58,11 +58,10 @@ export const PICKS: readonly Line[] = [
 /** The lines of the context board, and the pipe each comes through. Changes land just before their stop. */
 export const LINES: readonly (Line & { readonly pipe: 'context' | 'direct' })[] = [
   { name: 'data', pipe: 'direct', says: [[AT.context, 'version 1'], [AT.data, 'version 2']] },
-  { name: 'picked', pipe: 'direct', says: [[AT.context, 'nothing'], [AT.press, 'Tea'], [AT.acts, 'Mocha']] },
-  { name: 'last step', pipe: 'direct', says: [[AT.context, 'none yet'], [AT.press, 's1, by a person'], [AT.acts, 's2, by the agent']] },
-  { name: 'reason', pipe: 'direct', says: [[AT.context, 'none given'], [AT.press, 'a first look'], [AT.acts, 'it waits longest']] },
+  { name: 'step', pipe: 'direct', says: [[AT.context, 'none yet'], [AT.press, 's1'], [AT.acts, 's2']] },
   { name: 'charts', pipe: 'context', says: [[AT.drawn, '2, with 7 bars']] },
   { name: 'wait', pipe: 'context', says: [[AT.drawn, '0 to 9.8 min'], [AT.data, '0 to 11.4 min']] },
+  { name: 'picked', pipe: 'context', says: [[AT.drawn, 'nothing'], [AT.press, 'Tea'], [AT.acts, 'Mocha']] },
 ];
 /** What the agent has been given, turn by turn: how many readings of the four. The live board below does it for real. */
 export const TURNS = [[AT.ask, 'Turn 1', 'all 4 waits'], [AT.again, 'Turn 2', 'the 2 that changed']] as const;

@@ -168,5 +168,7 @@ test('on the floor, a pipe is used only once it is plugged in, and its carrier i
   const straight = PIPES.find(({ id }) => id === 'direct');
   assert.ok(Math.abs(straight.from[0] - X.data) < 2.5 && Math.abs(straight.to[0] - X.context) < 2.75 && straight.over > 5.65);
   // what the picks say of a step, the context says too
-  for (const [name, same] of [['picked', 'picked'], ['why', 'reason']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
+  // the context holds the version, the step and what the charts drew; who took a step and why stay on the picks, for a tool
+  assert.deepEqual(LINES.map(({ name }) => name).sort(), ['charts', 'data', 'picked', 'step', 'wait']);
+  for (const [name, same] of [['picked', 'picked']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
 });
