@@ -190,6 +190,31 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(toStory(mapPollState(logOf(second, [b1, b2]))).bookmarks.map((b) => [b.label, b.notes?.map((n) => n.id)])).toEqual([['Start', undefined], ['Again', ['n']]]);
   });
 
+  it('a link to the writing of a note lands where that note is told, not where on the path it was written', () => {
+    const by = { kind: 'human' } as const;
+    // n1 is written at 3 about moment 1; the caption at 4 cites that writing; n2 is written past every bookmark, about moment 2
+    const records = [
+      rec('1', null, 'bar', 'category', 'A', 'pick a'),
+      rec('2', '1', 'bar', 'category', 'B', 'pick b'),
+      noteRec('3', '2', 'n1', 'caption', { text: 'A leads.', author: by, refs: [{ span: [0, 1], commit: '1' }] }),
+      rec('4', '3', 'prose:dashboard', 'caption', { text: 'As noted.', author: by, refs: [{ span: [3, 8], commit: '3' }, { span: [0, 2], commit: '7' }] }),
+      rec('5', '4', 'bar', 'category', 'C', 'pick c'),
+      rec('6', '5', 'bookmark:0', '__bookmark__', 'End'),
+      noteRec('7', '6', 'n2', 'caption', { text: 'B follows.', author: by, refs: [{ span: [0, 1], commit: '2' }] }),
+    ];
+    const end = { id: 'b1', label: 'End', commitId: '6', at: '5', ts: 6, by: 'user' as const, madeAt: '2026-01-01T00:00:00.000Z' };
+    const told = toStory(mapPollState(logOf(records, [end])));
+    expect(told.sections.map((s) => s.key)).toEqual(['note-1-a-note-by-a-person', 'note-2-a-note-by-a-person', 'bookmark-1-end']);
+    expect(told.sections[2]!.refs!.map((r) => [r.commit, r.at])).toEqual([
+      ['3', { section: 'note-1-a-note-by-a-person' }], // written inside the bookmark's stretch, told sections before it
+      ['7', { section: 'note-2-a-note-by-a-person' }], // written past the last beat, and still told
+    ]);
+    // a note the post does not tell has no section of its own: its writing is a step like any other
+    const bare = toStory(mapPollState(logOf(records, [end])), { notes: false });
+    expect(bare.sections[0]!.refs!.map((r) => [r.commit, r.at])).toEqual([['3', { section: 'bookmark-1-end', step: 2 }]]);
+    expect(bare.sections[0]!.dropped!.map((r) => [r.commit, r.reason])).toEqual([['7', 'untold']]);
+  });
+
   it('a slot taken away moves where an uncited note is told, and the commit that wrote it', () => {
     const told = toStory(
       mapPollState(

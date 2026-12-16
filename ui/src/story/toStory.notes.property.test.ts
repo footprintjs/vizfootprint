@@ -13,7 +13,9 @@
  * The oracle's rule, from the story's README: a note is told where its links
  * point, the latest of them — a bookmark it names, or whose naming act it cites,
  * is that bookmark's beat; any other commit is its position — else where the
- * note was last written, a slot taken away included.
+ * note was last written, a slot taken away included. And a ref that cites the
+ * writing of a note still standing lands where that note is told, whichever
+ * stretch of the path the writing fell in.
  *
  * The oracle below is written apart from `toStory`: it walks the main path
  * once, keeping each note's slots by hand, and then says for every note still
@@ -201,6 +203,9 @@ function oracle(c: Case): { readonly notes: readonly Expected[]; readonly landin
     // the act of naming a held bookmark on this path lands on that bookmark; any other commit on the beat whose stretch holds it
     const naming = heldOnMain.find((b) => b.commitId === ref.commit);
     if (naming !== undefined) return { section: { bookmarkCommit: naming.commitId as string } };
+    // a write of a note still standing (a slot taken away too) lands where the note is told
+    const written = notes.find((n) => byId.get(ref.commit!)!.viewId === `prose:note:${n.id}`);
+    if (written !== undefined) return { section: written.beat };
     const told = beats.find((b) => b >= p);
     return told === undefined ? { reason: 'untold' } : { section: beatAt(told) };
   };
