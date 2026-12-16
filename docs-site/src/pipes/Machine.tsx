@@ -1,0 +1,235 @@
+/** The board at work. A real session, a real chart, its real context, and an agent that reads only what it is given. */
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { buildDashboard, vizAsTools } from 'vizfootprint';
+import { DashboardContextProvider, VizBar, createDashboardContext, createSessionView, createViewLocators, sessionSource, useSessionView, useViewInteractions } from 'vizfootprint-ui';
+import { createPointer, createVizDashboardAssistant, onScreen } from 'vizfootprint-ui/pointer';
+import { applyMeasurementUpdate } from 'vizfootprint-ui/screen';
+import 'vizfootprint-ui/styles.css';
+import { Tubes, type Parcel, type PipeId } from './Tubes.tsx';
+import { WAITS } from './cafe.ts';
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pause = (ms: number) => new Promise((go) => setTimeout(go, ms));
+const ID = 'waits';
+
+function open() {
+  const session = buildDashboard({
+    data: { orders: { rows: WAITS.map(({ category, count }, id) => ({ id, drink: category, wait: count })), key: 'id' } },
+    defaultTable: 'orders',
+    actors: { [ID]: { actor: 'user', label: 'Wait by drink' } },
+  }).createSession();
+  const dashboard = createDashboardContext({ includeHover: false, metadata: { [ID]: { title: 'Wait by drink', channels: { y: { field: 'wait', label: 'Wait', unit: 'min' } } } } });
+  const now = { revision: '' };
+  const assistant = createVizDashboardAssistant(dashboard, {
+    charts: [{ viewId: ID, field: 'drink', title: 'Wait by drink', unit: 'min' }],
+    revision: () => now.revision,
+    scope: () => 'this visit',
+    investigation: 'compare',
+  });
+  const locators = createViewLocators([ID]);
+  const tools = onScreen(vizAsTools(session, { as: 'agent' }), {
+    pointer: createPointer(),
+    views: (viewId) => {
+      const locate = locators.get(viewId);
+      return locate && { locate, element: '#pipes-chart', shows: { x: 'drink' }, bands: ['x'] };
+    },
+  });
+  return { session, view: createSessionView(sessionSource(session), { as: 'user' }), dashboard, now, assistant, locators, tools };
+}
+type Turn = Awaited<ReturnType<ReturnType<typeof open>['assistant']['prepareWithMeasurements']>>;
+type Known = NonNullable<ReturnType<typeof applyMeasurementUpdate>>;
+interface Reading { readonly label: string; readonly measure: number; readonly picked: boolean }
+interface Answer { readonly n: number; readonly all: boolean; readonly readings: readonly Reading[] }
+
+function Module({ id, name, says, children }: { id: string; name: string; says?: ReactNode; children: ReactNode }) {
+  const [[x, y], move] = useState<readonly [number, number]>([0, 0]);
+  const held = useRef<readonly [number, number] | null>(null);
+  // like any board of modules: take one by its title and put it where you like. The pipes come along.
+  const grab = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    held.current = [event.clientX - x, event.clientY - y];
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    if (!held.current) return;
+    move([event.clientX - held.current[0], event.clientY - held.current[1]]);
+    event.currentTarget.dispatchEvent(new CustomEvent('module-moved', { bubbles: true }));
+  };
+  return (
+    <section data-module={id} className="pl-module" aria-label={name} style={{ '--x': `${x}px`, '--y': `${y}px` } as CSSProperties}>
+      <header onPointerDown={grab} onPointerMove={drag} onPointerUp={() => (held.current = null)}><h3>{name}</h3>{says}</header>
+      <div className="pl-inside">{children}</div>
+    </section>
+  );
+}
+
+export function Machine() {
+  const [{ session, view, dashboard, now, assistant, locators, tools }] = useState(open);
+  const board = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState(WAITS);
+  const [drawn, setDrawn] = useState({ rows: WAITS, version: 1 });
+  const [parcels, setParcels] = useState<readonly Parcel[]>([]);
+  const [answers, setAnswers] = useState<readonly Answer[]>([]);
+  const [moved, setMoved] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const turn = useRef<Turn | null>(null);
+  const known = useRef<Known | undefined>(undefined);
+  const count = useRef(0);
+
+  // on a phone the chart is drawn for the room it has, so its words stay readable
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const narrow = matchMedia('(max-width: 899px)');
+    const look = () => setSmall(narrow.matches);
+    look();
+    narrow.addEventListener('change', look);
+    return () => narrow.removeEventListener('change', look);
+  }, []);
+
+  const state = useSessionView(view);
+  const chart = useViewInteractions(view, ID);
+  now.revision = `${state.cursor}-${drawn.version}`;
+  const context = useSyncExternalStore(dashboard.subscribe, dashboard.read, dashboard.read);
+
+  const send = async (pipe: PipeId, says: string, back = false) => {
+    if (still()) return;
+    const key = ++count.current;
+    setParcels((all) => [...all, { key, pipe, says, back }]);
+    await pause(760);
+  };
+  const gone = (key: number) => setParcels((all) => all.filter((one) => one.key !== key));
+
+  // data → screen
+  const sent = useRef(WAITS);
+  useEffect(() => {
+    if (rows === sent.current) return;
+    const wait = setTimeout(() => {
+      const what = rows.find(({ count }, i) => count !== sent.current[i]!.count);
+      sent.current = rows;
+      void send('data', what ? `${what.category} ${what.count.toFixed(1)}` : 'rows').then(() => setDrawn(({ version }) => ({ rows, version: version + 1 })));
+    }, 160); // while a slider moves, only where it rests
+    return () => clearTimeout(wait);
+  }, [rows]);
+
+  // screen → context. The lines are the library's own, read after the chart is on the page.
+  const lines = useMemo(() => {
+    const [bar] = context.charts;
+    const step = state.commits.find(({ id }) => id === state.cursor);
+    const range = bar?.channels.y?.domain?.map((at) => Number(at).toFixed(1).replace('.0', '')).join(' to ');
+    return [
+      ['chart', bar ? `${bar.kind}, ${bar.marks} bars drawn` : 'none'],
+      ['wait', range ? `${range} ${bar!.channels.y!.unit}` : 'none'],
+      ['picked', bar?.outline?.values.join(', ') || 'nothing'],
+      ['data', `version ${context.dataVersion}`],
+      ['last step', step ? `${step.id}, by ${step.actor === 'agent' ? 'the agent' : 'a person'}` : 'none yet'],
+      ['reason', step?.intent || 'none given'],
+    ] as const;
+  }, [context, state]);
+  const key = JSON.stringify(lines);
+  const [ledger, setLedger] = useState<{ readonly key: string; readonly lines: typeof lines; readonly was: Readonly<Record<string, string>> }>({ key: '', lines, was: {} });
+  const old = ledger.key !== key;
+  useEffect(() => {
+    if (!context.charts.length) return;
+    let stopped = false;
+    const before = ledger.key ? ledger.lines : [];
+    const was = Object.fromEntries(before.flatMap(([name, says], i) => (says === lines[i]![1] ? [] : [[name, says]])));
+    if (ledger.key && !Object.keys(was).length) return;
+    void send('context', before.length ? `${Object.keys(was).length} lines changed` : 'what it drew').then(() => !stopped && setLedger({ key, lines, was }));
+    return () => { stopped = true; };
+  }, [key]);
+
+  const settled = async () => {
+    // a chart is read after it is drawn
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  };
+  const ask = async () => {
+    setBusy(true);
+    await send('ask', turn.current ? 'what changed?' : 'what is here?', true);
+    await settled();
+    const next = await assistant.prepareWithMeasurements(Boolean(known.current));
+    const { measurements } = next;
+    known.current = applyMeasurementUpdate(known.current, measurements) ?? undefined;
+    if (measurements.ok) {
+      const given = measurements.kind === 'full' ? measurements.marks : measurements.changes;
+      await send('ask', measurements.kind === 'full' ? `all ${given.length} readings` : `${given.length} changed`);
+      next.acknowledge();
+      turn.current = next;
+      const readings = given.map(({ label, measure, outline }) => ({ label: String(label), measure: Number(measure), picked: outline === 'selected' }));
+      setAnswers((all) => [...all, { n: all.length + 1, all: measurements.kind === 'full', readings }]);
+    }
+    setBusy(false);
+  };
+  const act = async () => {
+    if (!turn.current?.current()) await ask(); // it does not act on an old answer
+    setBusy(true);
+    const longest = [...(known.current?.marks ?? [])].sort((a, b) => Number(b.measure) - Number(a.measure))[0];
+    if (longest) {
+      await send('act', `pick ${longest.label}`);
+      await tools.call('viz.dispatch', { verb: 'select', viewId: ID, field: 'drink', value: String(longest.label), intent: 'it waits longest' });
+      await view.refresh();
+    }
+    setBusy(false);
+  };
+
+  const fresh = Boolean(turn.current?.current());
+  const last = answers.at(-1);
+  return (
+    <div className="pl-board" ref={board}>
+      <BoardMoves board={board} moved={() => setMoved((n) => n + 1)} />
+      <Tubes moved={moved} parcels={parcels} gone={gone} />
+      <Module id="data" name="Data">
+        <ul className="pl-rows">
+          {rows.map(({ category, count }, i) => (
+            <li key={category} className={count !== WAITS[i]!.count ? 'new' : ''}>
+              <label><span>{category}</span>
+                <input type="range" min={1} max={15} step={0.1} value={count} onChange={({ target }) => setRows((all) => all.map((row, at) => (at === i ? { ...row, count: Number(target.value) } : row)))} /></label>
+              <output>{count.toFixed(1)}</output>
+            </li>
+          ))}
+        </ul>
+      </Module>
+      <Module id="screen" name="Screen">
+        <div id="pipes-chart" className="vzf" data-theme="light">
+          <DashboardContextProvider context={dashboard} cursor={state.cursor} dataVersion={drawn.version}>
+            <VizBar viewId={ID} field="drink" label="Drink" width={small ? 210 : 420} height={small ? 190 : 250} ariaLabel="Wait by drink, in minutes" data={drawn.rows} selection={chart.selection} onEmit={chart.onEmit} locate={locators.get(ID)} screen={assistant.bar(ID)} />
+          </DashboardContextProvider>
+        </div>
+      </Module>
+      <Module id="context" name="Context ledger" says={<i className={old ? 'old' : 'fresh'}>{old ? 'old' : 'fresh'}</i>}>
+        <dl className={old ? 'pl-ledger is-old' : 'pl-ledger'} key={ledger.key}>
+          {ledger.lines.map(([name, says]) => (
+            <div key={name} className={ledger.was[name] !== undefined ? 'changed' : ''}>
+              <dt>{name}</dt>
+              <dd>{ledger.was[name] !== undefined && <><del>{ledger.was[name]}</del> </>}{says}</dd>
+            </div>
+          ))}
+        </dl>
+      </Module>
+      <Module id="agent" name="Agent" says={last && <i className={fresh ? 'fresh' : 'old'}>{fresh ? 'its answer is fresh' : 'its answer is out of date'}</i>}>
+        <div className="pl-turns">
+          {answers.slice(-2).map(({ n, all, readings }) => (
+            <div key={n} className="pl-turn">
+              <b>Turn {n}</b><span>{all ? 'all of it' : 'only what changed'}</span>
+              <ul>{readings.map(({ label, measure, picked }) => <li key={label}>{label} <strong>{measure.toFixed(1)}</strong>{picked && <em> picked</em>}</li>)}{!readings.length && <li>nothing new</li>}</ul>
+            </div>
+          ))}
+          {!last && <p>It has not asked yet.</p>}
+        </div>
+        <p className="pl-doors">
+          <button type="button" disabled={busy} onClick={() => void ask()}>{last ? 'What changed?' : 'What is here?'}</button>
+          <button type="button" disabled={busy} onClick={() => void act()}>Pick the longest wait</button>
+        </p>
+      </Module>
+    </div>
+  );
+}
+
+/** Hears a module being moved, so that the pipes follow. */
+function BoardMoves({ board, moved }: { board: { readonly current: HTMLElement | null }; moved: () => void }) {
+  useEffect(() => {
+    const el = board.current!;
+    el.addEventListener('module-moved', moved);
+    return () => el.removeEventListener('module-moved', moved);
+  }, []);
+  return null;
+}

@@ -127,26 +127,24 @@ test('the globe knows its daylight: even at the equator, none or all of it near 
   assert.ok(Math.abs(daylight(51.5, 2) - 12) < 0.2);
 });
 
-test('the numbers in the film are the orders the components count', async () => {
-  const { countBy } = await import('../src/gallery/cafe.ts');
-  const film = [...read(join(site, 'src/pages/how-it-works.astro')).matchAll(/drink: '(\w+)'.*?n: (\d+)/g)].map(([, drink, n]) => [drink, Number(n)]);
-  assert.equal(film.length, 4);
-  assert.deepEqual(film, countBy('drink').map(Object.values).map(([drink, n]) => [drink, n]));
+test('the drinks of How it works are the café’s: its orders, and its average waits', async () => {
+  const { orders } = await import('../src/gallery/cafe.ts');
+  const { DRINKS, LINES } = await import('../src/home/floor/script.ts');
+  const waits = DRINKS.map(([drink]) => orders.filter((order) => order.drink === drink)).map((some) => [some.length, Number((some.reduce((sum, { wait }) => sum + wait, 0) / some.length).toFixed(1))]);
+  assert.deepEqual(DRINKS.map(([, count, wait]) => [count, wait]), waits);
+  assert.equal(LINES.find(({ name }) => name === 'wait').says[0][1], `0 to ${Math.max(...waits.map(([, wait]) => wait))} min`);
 });
 
-test('the road goes past every feature once, and nobody jumps on the way', async () => {
-  const { FEATURES } = await import('../src/home/features.ts');
-  const { GAP, LAST, MEET, STOPS, cardAt, coming, high, shaking, spotAt } = await import('../src/home/road/script.ts');
-  assert.deepEqual(STOPS.map(({ id }) => id).filter((id) => !['start', 'meet', 'end'].includes(id)), FEATURES.map(({ id }) => id));
-  assert.equal(STOPS[MEET].id, 'meet');
-  assert.equal(STOPS[MEET + 1].id, 'context-binding'); // the agent is there before it is needed
-  for (let i = 0; i <= LAST; i++) {
-    assert.deepEqual([spotAt(i).x, spotAt(i).going, high(i * GAP), cardAt(i)], [i * GAP, 0, 0, i]);
+test('on the floor, a pipe is used only once it is plugged in, and its carrier is there to plug it', async () => {
+  const { AT, BEATS, LINES, PIPES, agentAt, personAt } = await import('../src/home/floor/script.ts');
+  for (const { by, carried: [taken, plugged], runs, from, to } of PIPES) {
+    for (const [a, b] of runs) assert.ok(a < b && a >= plugged);
+    if (!by) continue;
+    const at = by === 'agent' ? agentAt : personAt;
+    assert.ok(Math.abs(at(taken) - from[0]) < 1.6 && Math.abs(at(plugged) - to[0]) < 1.8, `${by} is not at the plug`);
   }
-  for (let p = 0; p < LAST; p += 0.005) {
-    const step = spotAt(p + 0.005).x - spotAt(p).x;
-    assert.ok(step >= 0 && step < 0.25, `a jump at ${p}`);
-    assert.ok(Math.abs(high(spotAt(p + 0.005).x) - high(spotAt(p).x)) < 0.12, `a cliff at ${p}`);
-  }
-  assert.deepEqual([shaking(MEET), coming(MEET), shaking(MEET + 0.3), shaking(MEET - 0.4)], [1, 0, 0, 0]);
+  // the context changes only after something came through its pipe, and is complete when its stop is reached
+  const { runs } = PIPES.find(({ id }) => id === 'context');
+  for (const [when] of LINES.flatMap(({ says }) => says)) assert.ok(runs.some(([, b]) => b > when - 0.2 && b < when), `nothing came through before ${when}`);
+  assert.equal(new Set(Object.values(AT)).size, BEATS.length - 2);
 });

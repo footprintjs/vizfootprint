@@ -83,8 +83,6 @@ export const coming = (p: number) => (p >= MEET ? 0 : 13 * (1 - pace(win(MEET - 
 export const shaking = (p: number) => ease.inOut(win(MEET - REST - 0.02, MEET - REST + 0.08, p)) * (1 - ease.inOut(win(MEET + 0.1, MEET + REST, p)));
 /** How much of a stop's model has come up. It stays up once they have passed. */
 export const grown = (i: number, p: number) => (i === 0 ? 1 : win(i - 0.62, i - 0.24, p));
-/** The stop whose card is shown, or -1 between two. */
-export const cardAt = (p: number) => (Math.abs(p - Math.round(p)) < 0.3 ? Math.round(p) : -1);
 
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 export const blend = (a: string, b: string, f: number) => `#${hex(a).map((v, i) => Math.round(lerp(v, hex(b)[i]!, f)).toString(16).padStart(2, '0')).join('')}`;

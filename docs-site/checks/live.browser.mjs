@@ -10,6 +10,7 @@ import { preview } from 'astro';
 import { chromium } from 'playwright-core';
 import { PIECES } from '../src/gallery/list.ts';
 import { BEATS, SAYS, T } from '../src/home/journey/script.ts';
+import { BEATS as FLOOR_BEATS } from '../src/home/floor/script.ts';
 import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
@@ -282,18 +283,51 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
   }
 });
 
-for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a screen with less motion', { ...DESKTOP, reducedMotion: 'reduce' }]]) {
-  test(`the film of how it works shows one beat at a time, and ends on the chart, on ${name}`, async (t) => {
+for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
+  test(`the floor of how it works stops where it says, on ${name}`, async (t) => {
     const { page } = await open(t, look);
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/`);
-    const beats = page.locator('.sheets-rail [data-to]');
-    for (let i = 0; i < (await beats.count()); i++) {
-      await beats.nth(i).click();
-      await page.locator(`[data-beat="${i}"].on`).waitFor();
-      assert.equal(await page.locator('[data-beat].on').count(), 1);
+    await page.locator('.floor.is-live').waitFor();
+    const stops = page.getByRole('navigation', { name: 'Stops' });
+    for (const { name: stop, h } of FLOOR_BEATS) {
+      await stops.getByRole('link', { name: stop, exact: true }).click();
+      await page.locator('.road-cards li.on').getByRole('heading', { name: h }).waitFor();
+      assert.equal(await page.locator('.road-cards li.on').count(), 1);
     }
   });
+
+  test(`the live pipes do what the floor tells, on ${name}`, async (t) => {
+    const { page } = await open(t, look);
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/#play`);
+    const ledger = page.getByRole('region', { name: 'Context ledger' });
+    const agent = page.getByRole('region', { name: 'Agent' });
+    await ledger.getByText('0 to 9.8 min').waitFor();
+    await agent.getByRole('button', { name: 'What is here?' }).click();
+    await agent.getByText('its answer is fresh').waitFor();
+    assert.equal(await agent.locator('li').count(), 4);
+    // the data changes: the context follows, and the answer knows that it is old
+    await page.getByRole('slider', { name: 'Mocha' }).fill('11.4');
+    await ledger.getByText('0 to 11.4 min').waitFor();
+    await agent.getByText('its answer is out of date').waitFor();
+    // it asks again before it acts, and then picks the longest wait
+    await agent.getByRole('button', { name: 'Pick the longest wait' }).click();
+    await ledger.getByText('it waits longest').waitFor();
+    await ledger.getByText('s1, by the agent').waitFor();
+    await agent.getByText('Turn 2').waitFor();
+    await agent.getByText('its answer is out of date').waitFor();
+    await agent.getByRole('button', { name: 'What changed?' }).click();
+    const last = agent.locator('.pl-turn').last();
+    await last.getByText('only what changed').waitFor();
+    assert.deepEqual(await last.locator('li').allInnerTexts(), ['Mocha 11.4 picked']);
+  });
 }
+
+test('with less motion the floor is its stops in words', async (t) => {
+  const { page } = await open(t, { ...DESKTOP, reducedMotion: 'reduce' });
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/`);
+  assert.equal(await page.locator('.road-cards li:visible').count(), FLOOR_BEATS.length);
+  assert.equal(await page.locator('.floor canvas:visible').count(), 0);
+});
 
 for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
   test(`the home film plays, says each beat in its turn and ends with a way in, on ${name}`, async (t) => {

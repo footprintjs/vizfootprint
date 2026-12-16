@@ -45,7 +45,7 @@ const left = (i: number) => `left:${((i / LAST) * 100).toFixed(2)}%;top:${(9 - h
 </section>
 
 <script>
-  import { play } from './road/play.ts';
-  const root = document.querySelector<HTMLElement>('.road');
-  if (root) void play(root);
+  import { walk } from './road/play.ts';
+  const root = document.querySelector<HTMLElement>('.road:not(.floor)');
+  if (root) void walk(root);
 </script>

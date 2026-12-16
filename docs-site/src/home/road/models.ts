@@ -10,21 +10,21 @@ export interface Model {
   draw(t: number): void;
 }
 const WHITE = '#fffdf8';
-const clay = (colour: string, more = {}) => paint(colour, { roughness: 0.82, ...more });
-const put = <T extends Object3D>(to: Object3D, what: T, [x, y, z]: V): T => {
+export const clay = (colour: string, more = {}) => paint(colour, { roughness: 0.82, ...more });
+export const put = <T extends Object3D>(to: Object3D, what: T, [x, y, z]: V): T => {
   what.position.set(x, y, z);
   to.add(what);
   return what;
 };
-const solid = (to: Object3D, shape: BufferGeometry, material: Material, at: V) => {
+export const solid = (to: Object3D, shape: BufferGeometry, material: Material, at: V) => {
   const mesh = put(to, new Mesh(shape, material), at);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 };
-const box = (to: Object3D, [w, h, d]: V, material: Material, at: V, round = 0.12) => put(to, new SoftBox(material, round).size(w, h, d), at);
-const ball = (to: Object3D, r: number, material: Material, at: V) => solid(to, new SphereGeometry(r, 24, 18), material, at);
-const tube = (to: Object3D, points: readonly V[], r: number, material: Material, bend = 0.2) => solid(to, new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), false, 'catmullrom', bend), 48, r, 10), material, [0, 0, 0]);
-const words = (to: Object3D, text: string, high: number, at: V, color = INK, left = false): Print => put(to, print(text, high, { color, left }), at);
+export const box = (to: Object3D, [w, h, d]: V, material: Material, at: V, round = 0.12) => put(to, new SoftBox(material, round).size(w, h, d), at);
+export const ball = (to: Object3D, r: number, material: Material, at: V) => solid(to, new SphereGeometry(r, 24, 18), material, at);
+export const tube = (to: Object3D, points: readonly V[], r: number, material: Material, bend = 0.2) => solid(to, new TubeGeometry(new CatmullRomCurve3(points.map((p) => new Vector3(...p)), false, 'catmullrom', bend), 48, r, 10), material, [0, 0, 0]);
+export const words = (to: Object3D, text: string, high: number, at: V, color = INK, left = false): Print => put(to, print(text, high, { color, left }), at);
 /** Through a list of moments, softly from each to the next: [when, value]. */
 const keys = (list: readonly (readonly [number, number])[], t: number) => {
   let i = list.findIndex(([when]) => when > t);
@@ -430,7 +430,7 @@ function sign(): Model {
 
 /** The logo, standing: a foot made of charts. */
 const TOES = [[12.6, 1, 7.4, 19.4], [21.6, 5.2, 6.8, 12.4], [29.9, 8.2, 6.3, 8.7], [37.6, 10.4, 5.8, 8], [44.6, 14.4, 5.2, 8]] as const;
-function foot(): Model {
+export function foot(): Model {
   const body = new Group();
   const k = 0.092;
   // the same line as in the logo, turned the right way up
