@@ -1,5 +1,8 @@
 ---
 import { SOURCE } from './flights';
+/** Whether the page above shows the flights. */
+interface Props { flights?: boolean }
+const { flights = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const repo = 'https://github.com/footprintjs/vizfootprint';
 ---
@@ -18,5 +21,5 @@ const repo = 'https://github.com/footprintjs/vizfootprint';
     <a href="https://footprintjs.github.io/footPrint/">FootPrint</a> for pipelines that explain themselves and{' '}
     <a href="https://agentfootprint.dev/">AgentFootprint</a> for agents that do.
   </p>
-  <p class="small">The flights on this page are real. {SOURCE}</p>
+  {flights && <p class="small">The flights on this page are real. {SOURCE}</p>}
 </footer>

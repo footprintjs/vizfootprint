@@ -1,0 +1,45 @@
+---
+title: Use the agent you have
+description: The same tools in LangChain, LangGraph, Strands, Mistral, AgentFootprint, or any client that speaks MCP.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import langchain from '../../snippets/langchain.ts?raw';
+import strands from '../../snippets/strands.ts?raw';
+import mistral from '../../snippets/mistral.ts?raw';
+
+Each tool is a name, a description and a JSON schema. Agent frameworks take exactly that, so connecting one is a few lines. Your charts, your history and the rules you set stay the same when you change the framework.
+
+## LangChain and LangGraph
+
+<Snippet file={langchain} />
+
+Give `tools` to your agent. LangGraph takes the same tools, in its tool node or in a ready-made agent. If you trace with LangSmith, each call appears there as a tool run, with its input and its answer.
+
+## Strands Agents
+
+<Snippet file={strands} />
+
+## Mistral
+
+<Snippet file={mistral} />
+
+Other providers with tool calling take the same three parts under slightly different names.
+
+## AgentFootprint
+
+[AgentFootprint](https://agentfootprint.dev/) is the agent framework of the same family. It records how the agent worked, and this library records what it did on the charts. The demo’s [adapter](https://github.com/footprintjs/vizfootprint-demos/blob/main/web/site/nndss/framework/native.ts) shows the two together.
+
+## Anything else, over MCP
+
+`mcpServer(session)` from `vizfootprint/mcp` serves the tools to any client that speaks the Model Context Protocol.
+
+## Where the tools run
+
+The tools act on a session, so they run where the session is. If the dashboard lives in the browser and your agent on a server, send each call to the page and the answer back. Check there, where the call arrives, that this person may do this. Do not put a provider’s key in the page.
+
+## See them on one map
+
+The [disease-report demo](https://footprintjs.github.io/vizfootprint-demos/nndss/) runs the same step through AgentFootprint, Strands, LangChain, LangGraph and Mistral. You switch between them and the charts and the history stay. A script picks the steps there, so it needs no key and no model.
+
+The LangChain and Strands samples on this page run against the real packages each time this site is built. The Mistral sample is checked for its shape.

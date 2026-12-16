@@ -1,0 +1,61 @@
+---
+title: How it works inside
+description: From your rows to a chart an agent can read and act on, and what happens at each step.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import connect from '../../snippets/connect.ts?raw';
+import screen from '../../snippets/screen.ts?raw';
+import look from '../../snippets/look.ts?raw';
+import hook from '../../snippets/hook.ts?raw';
+
+An agent that gets a screenshot has to guess what the bars mean. Here it does not guess. The same load that draws a chart for a person also writes down, in words and numbers, what that chart is. And the moves a person makes on the chart are tools the agent can call.
+
+```text
+ your rows ──► 1 load ──► 2 draw ──► 3 read ──► 4 act
+                             ▲                    │
+                             └── the chart moves ─┘
+```
+
+## 1. Load the rows
+
+<Snippet file={connect} />
+
+The library reads the columns, their types and the key. It keeps one set of filters for every chart on the dashboard. Rows stay where you put them: in memory, or in DuckDB.
+
+## 2. Draw, and say what was drawn
+
+When a chart has finished drawing, it reports what is on the screen: its kind and title, the column and the range on each axis, the unit, how many marks it drew, and how many it left out. The charts in `vizfootprint-ui` do this by themselves. A chart of your own says it like this:
+
+<Snippet file={screen} />
+
+The report comes from the finished drawing. While a chart is being drawn again, the old report is withdrawn, so the agent never reads a chart that is no longer there.
+
+## 3. Read it
+
+The agent asks where things stand and gets an answer it can reason on: the charts, the columns, the filters in force and how many rows are left.
+
+<Snippet file={look} />
+
+After the first look it reads only what changed. On the two flight charts of this site, the second answer is less than half as long as the first. That leaves more of the model’s attention for the question.
+
+## 4. Act on it
+
+A pick, a filter, a change of axis and a step back are tools. The agent names a chart, a column and a value:
+
+<Snippet file={hook} />
+
+The library checks the call against the dashboard. A chart or a column that does not exist is refused, with the closest real name. A good call moves every linked chart and adds one step to the history, the same kind of step a press adds.
+
+Then the chart has changed, so it reports again, and the agent reads what moved. A person can press a bar at any point in that loop. The agent finds out at its next look.
+
+## Why it is built this way
+
+| Choice | What it gives you |
+|---|---|
+| The chart describes itself | No screenshots, and no second description to keep in step with the first. |
+| One list of tools that never changes | You register them once. What the agent learns comes as answers. |
+| One door for people and agents | One history, where every step says who asked. |
+| The library never calls a model | You choose the model, and everything here works without one. |
+
+Next: [who did what, and why](../accountability/), or [connect the agent you already have](../frameworks/).

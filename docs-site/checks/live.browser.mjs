@@ -210,3 +210,26 @@ test('asked first, a no changes nothing and a yes goes on', async (t) => {
   await live.settled();
   assert.deepEqual(await live.notes(), [TOTAL[1]]);
 });
+
+test('the chart on the accessibility page is picked and read with the keyboard alone', async (t) => {
+  const { page } = await open(t, PHONE);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/accessibility/`);
+  const button = page.locator('summary', { hasText: 'View data table' });
+  await button.scrollIntoViewIfNeeded();
+  assert.deepEqual(await page.locator('.live [role="button"][aria-label^="select"]').evaluateAll((bars) => bars.map((bar) => bar.getAttribute('aria-label'))), ['select North (8)', 'select West (3)']);
+  await button.focus();
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await page.locator('.live tbody tr').evaluateAll((rows) => rows.map((row) => [...row.cells].slice(0, 2).map((cell) => cell.textContent))), [['North', '8'], ['West', '3']]);
+});
+
+test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
+  const { page } = await open(t, PHONE);
+  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/']) {
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
+  }
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
+  await page.getByRole('link', { name: /^Try Show/ }).click();
+  await page.locator('.desk').waitFor();
+  assert.match(page.url(), /\/vizfootprint\/#try$/);
+});

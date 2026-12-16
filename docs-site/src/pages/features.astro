@@ -1,0 +1,15 @@
+---
+import '../styles/sections.css';
+import Page from '../home/Page.astro';
+import Features from '../home/Features.astro';
+import Footer from '../home/Footer.astro';
+---
+
+<Page
+  title="Features: what VizFootprint does"
+  description="Twelve things the library does, each with the page that explains it and a demo you can press: charts, linked filters, accessibility, agent context and tools, approval, history and stories."
+  skip={{ to: '#main', says: 'Skip to the features' }}
+>
+  <Features />
+  <Footer />
+</Page>
