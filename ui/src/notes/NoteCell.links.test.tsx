@@ -54,7 +54,7 @@ const RAW: RawPollState = {
 const state = mapPollState(RAW);
 const world = mentionWorldOf(state);
 const linkables = linkablesOf(state);
-const LABEL = 'category — pick formal';
+const LABEL = 'category = Formal — pick formal';
 
 const noteOf = (text: string, refs: readonly ProseRefView[], kind: 'human' | 'agent' = 'agent'): NoteView => ({ id: 'n1', prose: [{ slot: 'caption', text, status: 'current', changed: [], author: kind === 'agent' ? { kind, model: 'm' } : { kind }, levels: [], refs }], proposals: [] });
 const landed = () => vi.fn(async (_id: string, _slot: 'title' | 'caption', _record: Readonly<Record<string, unknown>> | null) => ({ ok: true as const }));

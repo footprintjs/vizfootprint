@@ -62,11 +62,11 @@ describe('mapPollState — edge branches the happy-path fixture never exercises'
   };
   const s = mapPollState(EDGE_RAW);
 
-  it('commitLabel gives the three special-cased fields their friendly label, else the field itself', () => {
+  it('commitLabel gives the three special-cased fields their friendly label, else the words for what was chosen', () => {
     expect(s.commits.find((c) => c.id === 'root')!.label).toBe('analysis');
     expect(s.commits.find((c) => c.id === 'test')!.label).toBe('test');
     expect(s.commits.find((c) => c.id === 'note')!.label).toBe('note');
-    expect(s.commits.find((c) => c.id === 'anon')!.label).toBe('category');
+    expect(s.commits.find((c) => c.id === 'anon')!.label).toBe('category = Formal');
   });
 
   it('a commit with no `cause` at all falls back to actor "system"', () => {
@@ -647,7 +647,7 @@ describe('a clear of several selections in one commit, as the chips read it', ()
   it('is labelled "clear all" and carries what it cleared; a wire with no list carries none, and is no clear of several selections', () => {
     const s = mapPollState(RAW);
     // the label keys on the id AND what it cleared (`isClearAll`), never the id alone
-    expect(s.commits.map((c) => [c.id, c.label, c.clears])).toEqual([['s1', 'clear all', CLEARED], ['s2', '*', undefined]]);
+    expect(s.commits.map((c) => [c.id, c.label, c.clears])).toEqual([['s1', 'clear all', CLEARED], ['s2', '* (cleared)', undefined]]);
     expect('clears' in s.commits[1]!).toBe(false);
   });
 

@@ -43,7 +43,7 @@ import type {
   ApplySavedOptions,
   ApplySavedResult,
 } from 'vizfootprint/session';
-import { analysisLaneWords, clearAllAction, clearAllActions, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
+import { analysisLaneWords, clearAllAction, clearAllActions, commitWords, stepBackTarget, stepForwardTarget } from 'vizfootprint/session';
 import type { ChannelResolution, NoteDecl, OpName, SavedSelection } from 'vizfootprint/def';
 // the op-vocabulary version a declaration is written against — read from the
 // library and never restated, so a build that moved on refuses this act by name;
@@ -386,7 +386,8 @@ interface RawCommit {
 }
 
 /** A short, safe label for a chip/dot — never a raw value dump. */
-function commitLabel(field: string, viewId: string, clears: CommitView['clears']): string {
+function commitLabel(c: RawCommit): string {
+  const { field, viewId, clears } = c;
   if (viewId.startsWith('prose:')) {
     // the prose plane: a view's words — a proposal-lane commit (field `<slot>:proposal`) is a PROPOSAL, not the words
     const subject = viewId.slice('prose:'.length);
@@ -410,7 +411,7 @@ function commitLabel(field: string, viewId: string, clears: CommitView['clears']
   if (viewId.startsWith('annotation:')) return `note on ${field}`;
   if (field === '__bookmark__') return 'bookmark'; // a legacy `bookmark:` commit from an older log
   if (field === '__chart__') return 'chart'; // RP-3: an agent-authored chart's spec-registration commit
-  return field;
+  return commitWords(c); // a selection, or one channel's binding: what was chosen, in the one owner's words ("category = Formal")
 }
 
 interface StatePieces {
@@ -477,7 +478,7 @@ function finalize(p: StatePieces): SessionViewState {
     ...(c.data !== undefined ? { data: c.data } : {}),
     ...(c.resources !== undefined ? { resources: c.resources } : {}),
     conflicts: c.conflicts,
-    label: commitLabel(c.field, c.viewId, c.clears),
+    label: commitLabel(c),
     family: familyOf({ viewId: c.viewId }),
     onBranch: active.has(c.id),
     isCursor: c.id === p.cursor,

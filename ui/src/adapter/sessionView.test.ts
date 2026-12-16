@@ -117,7 +117,7 @@ describe('mapPollState — normalization + derivations', () => {
     expect(c4.kind).toBe('cell');
     expect(c4.fields).toEqual(['price', 'category']);
     expect(c4.value).toEqual([[100, 150], 'Formal']);
-    expect(c4.label).toBe('price × category'); // the joint label is the chip label
+    expect(c4.label).toBe('price 100 – 150 and category = Formal'); // the chip says what was chosen
     const sel = withCell.selections[0]!;
     expect(sel.kind).toBe('cell');
     expect(sel.fields).toEqual(['price', 'category']);
@@ -426,7 +426,7 @@ describe('createSessionView — in-process session source', () => {
       fields: ['price', 'category'],
       values: [[100, 150], 'Formal'],
     });
-    expect(session.dispatched[0]!.cause).toEqual({ requestedBy: 'user', computedBy: 'user' }); // no reason was given, so none is written
+    expect((session.dispatched[0] as { cause?: unknown }).cause).toEqual({ requestedBy: 'user', computedBy: 'user' }); // no reason was given, so none is written
     view.dispose();
   });
 
