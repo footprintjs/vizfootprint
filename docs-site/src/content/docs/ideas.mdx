@@ -1,0 +1,47 @@
+---
+title: The ideas
+description: The few words these pages use, and how they fit together.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import links from '../../snippets/links.ts?raw';
+
+A person and an agent look at the same charts. Each can change them, and each can see what the other changed. These are the parts that make it work.
+
+| Word | What it means | In the code |
+|---|---|---|
+| **Dashboard** | The data and the charts, written as one plain object. | `buildDashboard(definition)` |
+| **Session** | One running dashboard, with its own list of steps. | `createSession()` |
+| **View** | One chart, known by a name you choose. | `viewId` |
+| **Step** | One change: what it was, on which chart, who asked and why. It is never edited afterwards. | a *commit*, `s1`, `s2` … |
+| **Cause** | Who asked for a step, who worked it out, and the reason they gave. | `cause.requestedBy`, `cause.intent` |
+| **Path** | A line of steps. Go back, do something else, and you have a second path. | `session.paths()` |
+| **Bookmark** | A name for a place on a path. | `session.bookmark(label)` |
+| **Note** | Words that cite the steps they rest on. | `viz.note` |
+| **Host** | Your app. It shows the charts, runs the model and decides what each may do. | |
+
+## Who changes what
+
+There is one way in. A press on a chart and a tool call from an agent both become a step in the same list, with a different name beside it. So you can always see who filtered a chart, and why.
+
+Some things change no rows and leave no step: pointing at a bar, looking at a chart, or going back to an earlier step.
+
+## How charts affect each other
+
+Until you say otherwise, a pick in one chart filters every other chart. You can declare something else for any pair:
+
+| Response | What the other chart does |
+|---|---|
+| `filter` | Drops the rows outside the pick. |
+| `highlight` | Keeps every row and dims the ones outside. |
+| `navigate` | Moves to the part that was picked, and drops nothing. |
+| `mirror` | Outlines the same value. |
+| `none` | Nothing. The two are not linked, on purpose. |
+
+<Snippet file={links} />
+
+A link is a declared fact, so the person, the agent and a test all read the same rule.
+
+## What it does not do
+
+It keeps what was done on the charts. It does not see a model’s private reasoning, and it does not make an answer right. A step can be wrong. You can see which one, go back to it and try something else.

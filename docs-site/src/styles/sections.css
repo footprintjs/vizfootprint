@@ -65,6 +65,39 @@
   line-height: 1.6;
   tab-size: 2;
 }
+/* The last place in the grid says where to go from here. */
+.code-next {
+  justify-content: center;
+}
+.code-next h3 {
+  margin-bottom: 10px;
+}
+.code-next a {
+  display: block;
+  padding: 14px 2px;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+}
+.code-next a:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.code-next b::after {
+  content: ' →';
+  color: var(--fg-faint);
+  font-weight: 500;
+}
+.code-next a:hover b {
+  text-decoration: underline;
+  text-decoration-color: var(--yellow);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+.code-next span {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 15px;
+}
 .astro-code,
 .astro-code span {
   color: var(--shiki-light);
@@ -82,7 +115,7 @@
 }
 .layers li {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1.1fr) auto;
+  grid-template-columns: 140px minmax(0, 1.5fr) minmax(0, 1.1fr) 200px;
   align-items: baseline;
   gap: 6px 28px;
   padding: 18px 4px;

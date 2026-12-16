@@ -1,0 +1,39 @@
+---
+title: History and stories
+description: Go back, compare two paths, and turn the steps you keep into a story.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import paths from '../../snippets/paths.ts?raw';
+import tell from '../../snippets/tell.ts?raw';
+
+Every change is kept, so you can always go back. Nothing is overwritten.
+
+## Go back and try another way
+
+<Snippet file={paths} />
+
+After `seek`, the next change starts a second path. The first one is still there, and the new one takes its name from the reason you gave. `session.switchPath('main')` takes you back to it.
+
+## Give people the controls
+
+`TimeTravelBar` draws the steps as bars, with back, forward and bookmarks. You saw it in [Get started](../start/):
+
+```tsx
+const time = useTimeTravel(view);
+return <TimeTravelBar {...time} />;
+```
+
+To draw your own controls, use [`vizfootprint-ui/history`](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/history/README.md). It has the same rules and no React in it.
+
+## Turn the steps into a story
+
+A bookmark marks a step worth telling. `toStory` gives you a section for each one, with the steps that led to it and the notes that cite them:
+
+<Snippet file={tell} />
+
+The story is plain data. Nothing in it is drawn for you and nothing is made up: each heading, sentence and link comes from the session. Show it as a page, as slides, or in a layout of your own.
+
+## What is not kept
+
+Going back does not add a step. The session keeps where you stand, not how many times you looked. Pointing and hovering leave nothing behind either.

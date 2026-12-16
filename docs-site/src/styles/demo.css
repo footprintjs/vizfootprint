@@ -305,6 +305,10 @@
   stroke: var(--bg-elev);
   stroke-width: 2;
 }
+.desk,
+.desk-story {
+  scroll-margin-top: 72px;
+}
 .desk-story {
   grid-area: story;
   padding: 30px 0 6px;
@@ -409,6 +413,27 @@
   }
   .desk-chart header {
     min-height: 34px;
+  }
+  /* On a phone the conversation stays at the foot of the screen, so a chart and what is said about it are seen together. */
+  .desk-talk {
+    position: sticky;
+    bottom: 8px;
+    z-index: 4;
+    box-shadow: 0 -6px 34px rgb(0 0 0 / 0.16);
+  }
+  .desk-question {
+    display: none;
+  }
+  .desk-steps {
+    max-height: min(156px, 21vh);
+    padding: 12px 12px 14px;
+  }
+  .desk-ask {
+    padding: 10px 12px;
+  }
+  /* Where the arrow brings a chart to rest: under the header and above the conversation. */
+  .desk-chart {
+    scroll-margin: 66px 0 316px;
   }
   .desk-story ol {
     grid-template-columns: minmax(0, 1fr);

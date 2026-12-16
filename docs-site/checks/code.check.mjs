@@ -1,17 +1,15 @@
 /** Every snippet on the site is a file that runs. The pages show the part between `show` and `end`. */
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import { snippet } from './support/page.mjs';
 
-// A stylesheet means nothing outside a page.
-registerHooks({
-  load: (url, context, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context)),
-  resolve: (name, context, next) => (name.endsWith('.css') ? { url: 'data:text/javascript,//.css', shortCircuit: true } : next(name, context)),
-});
-const snippet = (name) => import(`../src/snippets/${name}.ts`);
+const { createElement } = await import('react');
+const { renderToStaticMarkup } = await import('react-dom/server');
+const { vizAsTools } = await import('vizfootprint');
+const { session } = await snippet('connect.ts');
+const { step } = await snippet('hook.ts');
 
-const { session } = await snippet('connect');
-const { step } = await snippet('hook');
+const steps = () => session.commits('path').filter(({ kind }) => kind === 'point').length;
 
 test('the agent’s call lands as a step', () => {
   assert.equal(step.ok, true);
@@ -19,59 +17,100 @@ test('the agent’s call lands as a step', () => {
 });
 
 test('the path prints as the page says', async () => {
-  const { lines } = await snippet('retrace');
+  const { lines } = await snippet('retrace.ts');
   assert.deepEqual(lines, ['s1 agent where America West flies most']);
 });
 
 test('the bookmark becomes a section with its step', async () => {
-  const { story } = await snippet('tell');
+  const { story } = await snippet('tell.ts');
   assert.equal(story.meta.title, 'Which airline is late less often?');
   assert.deepEqual(story.sections.map(({ heading }) => heading), ['Where America West flies']);
   assert.equal(story.bookmarks[0].steps.length, 1);
 });
 
-test('nine tools, and a later look says what has not changed', async () => {
-  const { definitions, changes } = await snippet('look');
-  assert.equal(definitions.length, 9);
+test('a chart a person can press draws its bars', async () => {
+  const { NumberOfFlights } = await snippet('adjust.tsx');
+  const page = renderToStaticMarkup(createElement(NumberOfFlights));
+  for (const words of ['Phoenix', 'Seattle', 'Alaska', 'America West']) assert.match(page, new RegExp(words));
+});
+
+test('the first dashboard draws two charts and its history', async () => {
+  const { default: Dashboard } = await snippet('start.tsx');
+  const page = renderToStaticMarkup(createElement(Dashboard));
+  for (const words of ['North', 'South', 'East', 'Tea', 'Coffee']) assert.match(page, new RegExp(words));
+});
+
+test('a later look says what has not changed', async () => {
+  const { changes } = await snippet('look.ts');
   assert.equal(changes.ok, true);
   assert.ok(changes.omitted.some(({ reason }) => reason === 'unchanged-since'));
 });
 
+test('a model gets nine tools with names every provider accepts', async () => {
+  const { definitions, runTool } = await snippet('model.ts');
+  assert.equal(definitions.length, 9);
+  for (const tool of definitions) {
+    assert.deepEqual(Object.keys(tool), ['name', 'description', 'inputSchema']);
+    assert.match(tool.name, /^[a-zA-Z0-9_-]{1,64}$/);
+  }
+  assert.equal(JSON.parse(await runTool('whats_here', {})).ok, true);
+});
+
+test('a call that names no chart is refused, with the closest real one', async () => {
+  const before = steps();
+  const { answer } = await snippet('refused.ts');
+  assert.equal(answer.ok, false);
+  assert.equal(answer.gap.detail, 'no declared view "flow"');
+  assert.deepEqual(answer.gap.nearest, [{ viewId: 'flown', label: 'Number of flights' }]);
+  assert.equal(steps(), before);
+});
+
+test('a column that is not there is refused, and a value no row holds is not', async () => {
+  const agent = vizAsTools(session, { as: 'agent' });
+  const call = (args) => agent.call('viz.dispatch', { verb: 'select', intent: 'x', viewId: 'flown', field: 'airport', value: 'Phoenix', ...args });
+  assert.equal((await call({ field: 'planet' })).ok, false);
+  assert.equal((await call({ value: 'Atlantis' })).ok, true);
+  assert.equal((await agent.call('viz.whats_here', {})).selectedRowCount, 0);
+  await call({ value: null });
+});
+
 test('a note links its words to a step, and a missing step is refused', async () => {
-  const { note } = await snippet('note');
+  const { note } = await snippet('note.ts');
   assert.equal(note.ok, true);
-  const { vizAsTools } = await import('vizfootprint');
   const agent = vizAsTools(session, { as: 'agent', notes: true });
   assert.equal((await agent.call('viz.note', { text: 'See [this](#s99).' })).ok, false);
 });
 
 test('a step waits for a yes, and a no changes nothing', async () => {
-  const { tools, person } = await snippet('ask');
+  const { tools, person } = await snippet('ask.ts');
   const call = (value) => tools.call('viz.dispatch', { verb: 'select', viewId: 'flown', field: 'airport', value, intent: 'try it' });
   assert.equal((await call('Seattle')).ok, true);
-  const before = session.commits('path').filter(({ kind }) => kind === 'point').length;
+  const before = steps();
   person.says = false;
   assert.equal((await call('San Diego')).ok, false);
-  assert.equal(session.commits('path').filter(({ kind }) => kind === 'point').length, before);
+  assert.equal(steps(), before);
 });
 
 test('going back and stepping again keeps both paths', async () => {
-  const { names, sides } = await snippet('paths');
+  const { names, sides } = await snippet('paths.ts');
   assert.deepEqual(names, ['main', 'san-diego-instead']);
-  assert.equal(typeof sides.a.rows, 'number');
-  assert.equal(typeof sides.b.rows, 'number');
+  assert.deepEqual([sides.a.rows, sides.b.rows], [2, 2]);
+});
+
+test('a declared link dims rows instead of dropping them', async () => {
+  const { session: linked } = await snippet('links.ts');
+  await linked.dispatch({ verb: 'select', viewId: 'flown', field: 'airport', value: 'Phoenix', cause: { requestedBy: 'user', computedBy: 'user' } });
+  assert.deepEqual(linked.clausesFor('share').map(({ response }) => response), ['highlight']);
 });
 
 test('a chart you draw yourself can say what it shows', async () => {
-  const { packet, read } = await snippet('bind');
+  const { packet, read } = await snippet('bind.ts');
   assert.ok(packet);
   assert.match(JSON.stringify(read()), /Orders by region/);
 });
 
-test('a chart or column that is not there is refused', async () => {
-  const { vizAsTools } = await import('vizfootprint');
-  const agent = vizAsTools(session, { as: 'agent' });
-  const call = (args) => agent.call('viz.dispatch', { verb: 'select', intent: 'x', viewId: 'flown', field: 'airport', value: 'Phoenix', ...args });
-  assert.equal((await call({ viewId: 'nope' })).ok, false);
-  assert.equal((await call({ field: 'planet' })).ok, false);
+test('a chart’s places are looked up by its name', async () => {
+  const { views } = await snippet('places.ts');
+  assert.deepEqual(views('flown').shows, { x: 'airport' });
+  assert.equal(views('nope'), undefined);
 });

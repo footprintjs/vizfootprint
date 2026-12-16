@@ -1,5 +1,8 @@
 // show
-import { bindChartContext, createDashboardContext } from 'vizfootprint-ui/binding';
+import {
+  bindChartContext,
+  createDashboardContext,
+} from 'vizfootprint-ui/binding';
 
 const context = createDashboardContext({ includeHover: false });
 const chart = bindChartContext(context, { viewId: 'orders' });

@@ -10,7 +10,8 @@ export const views: ViewLookup = (viewId) => {
   if (!locate) return undefined;
   return {
     locate,
-    element: `[data-chart="${viewId}"]`, // the element the chart is drawn in
+    // The element the chart is drawn in.
+    element: `[data-chart="${viewId}"]`,
     shows: { x: x[viewId as keyof typeof x] },
     bands: ['x'],
   };

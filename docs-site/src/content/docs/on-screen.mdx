@@ -1,0 +1,51 @@
+---
+title: Show the agent’s work
+description: An arrow that goes to the bar before the step lands, and a yes or no when you want one.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import hook from '../../snippets/hook.ts?raw';
+import places from '../../snippets/places.ts?raw';
+import ask from '../../snippets/ask.ts?raw';
+
+An agent can change a chart in a few milliseconds, which is too fast for anyone to follow. Wrap its tools with `onScreen` and an arrow goes to the place first. The step lands at the press, so the picture and the history agree.
+
+## Put an arrow on each call
+
+<Snippet file={hook} />
+
+Give your model `tools` in place of `agent`. The calls and the answers are the same, with one thing added: `shown` says what a person saw.
+
+| `shown.status` | What happened on screen |
+|---|---|
+| `pressed` | The arrow went to the place and pressed it. |
+| `shown` | The place was lit without a press, for example when the reader prefers less motion. |
+| `no-place` | The change has no single place on the screen. |
+| `not-seen` | The place is covered or outside the window. |
+| `moved` | The place moved before the press, so nothing was pressed. |
+
+The step lands in every one of these unless you say otherwise with `landOn`, and `shown.says` is the same thing in a plain sentence.
+
+## Say where the charts are
+
+`views` answers one question: where is this chart on the page? Give each chart a locator, and pass the same locator to the chart that draws it.
+
+<Snippet file={places} />
+
+```tsx
+<VizBar viewId="flown" locate={locators.get('flown')} {...rest} />
+```
+
+## Ask a person first
+
+Pass `ask` and the arrow stops at the place and waits. `words` is a sentence about the change, ready to show beside your Yes and No.
+
+<Snippet file={ask} />
+
+After a no, nothing has changed and no step is added. The agent is told a person said no. If the dashboard changed while the arrow was waiting, a yes lands nothing either, and the agent is told why.
+
+## Good manners
+
+- The arrow follows the reader’s reduced-motion setting by itself.
+- Pass `announce` to `createPointer` and put the words in a live region, so a screen reader follows along.
+- `pointer.clear()` takes the arrow away. Call `pointer.dispose()` when the dashboard closes.

@@ -1,0 +1,14 @@
+---
+/** Shows the part of a snippet file that the checks run. */
+import { Code } from '@astrojs/starlight/components';
+import { shown } from '../snippets/shown';
+
+interface Props {
+  file: string;
+  lang?: 'ts' | 'tsx';
+  title?: string;
+}
+const { file, lang = 'ts', title } = Astro.props;
+---
+
+<Code code={shown(file)} lang={lang} {...title && { title }} />

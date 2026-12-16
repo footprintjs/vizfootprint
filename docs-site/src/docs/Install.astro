@@ -1,0 +1,13 @@
+---
+import { Code } from '@astrojs/starlight/components';
+import { INSTALL, ON_NPM } from './packages';
+---
+
+{
+  !ON_NPM && (
+    <p>
+      The packages are not on npm yet. Each <a href="https://github.com/footprintjs/vizfootprint/releases/latest">GitHub release</a> carries the package files and their checksums. Download all of them, check them and install the two you need:
+    </p>
+  )
+}
+<Code code={INSTALL} lang="sh" frame="none" />

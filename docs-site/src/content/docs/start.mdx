@@ -1,0 +1,44 @@
+---
+title: Get started
+description: Install VizFootprint and put two linked charts on a page.
+---
+
+import Install from '../../docs/Install.astro';
+import Snippet from '../../docs/Snippet.astro';
+import Dashboard from '../../snippets/start.tsx';
+import start from '../../snippets/start.tsx?raw';
+
+In this guide you put two charts on a page. A press on one filters the other, and every press is kept as a step you can go back to. No AI model is needed.
+
+## Install
+
+You need Node.js 22 or newer and an app that uses React 18.
+
+<Install />
+
+## Draw two linked charts
+
+<Snippet file={start} lang="tsx" title="Dashboard.tsx" />
+
+This is the same file, running on this page. Press **North**, then **South**, then use the arrow to step back.
+
+<div class="live vzf not-content" data-theme="light">
+  <Dashboard client:only="react">
+    <p slot="fallback">Loading the charts. They need JavaScript.</p>
+  </Dashboard>
+</div>
+
+## What happened
+
+- **You declared the data and the charts.** `buildDashboard` takes one plain object. It refuses a definition that breaks a rule and says why, before anything is drawn.
+- **The charts were linked from the start.** Until you say otherwise, a pick in one chart filters all the others. `chart.keep` carries that filter to your own counting.
+- **The class `vzf` brings the styles.** A chart outside it is drawn with no colours at all.
+- **The press became a step.** It is kept with what changed, on which chart and who asked. The bar under the charts reads that list.
+
+A chart draws the numbers you give it. Here the file adds them up itself. For larger tables, [`vizfootprint/data`](https://github.com/footprintjs/vizfootprint/blob/main/src/data/README.md) can measure them for you, in memory or in DuckDB.
+
+## Next
+
+- [The ideas](../ideas/): the few words the rest of these pages use.
+- [Give an agent the charts](../agent/): let a model read and act on what you just drew.
+- [Keep your own charts](../your-charts/): use D3, visx, ECharts, Highcharts or Vega-Lite.

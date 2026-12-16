@@ -145,6 +145,11 @@ export function openDesk({ announce, onAsk }: DeskOptions) {
       }
       return marks.length > 0;
     },
+    /** Lifts the arrow and its label off the charts, once an answer has been read. */
+    rest() {
+      pointer.clear();
+      screen.reset();
+    },
     close() {
       pointer.dispose();
       screen.dispose();

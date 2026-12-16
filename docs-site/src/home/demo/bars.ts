@@ -1,4 +1,4 @@
-/** From rows to bars. The library never counts for you: the page works out each height. */
+/** From rows to bars. A chart draws the numbers it is given, so the page works out each height. */
 import type { BarDatum } from 'vizfootprint-ui';
 import { AIRLINES, AIRPORTS, FLIGHTS } from '../flights.ts';
 

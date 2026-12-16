@@ -18,6 +18,7 @@ import {
 } from 'vizfootprint-ui';
 import { ROWS, flightBars, shareBars, type SplitBy } from './bars.ts';
 import { openDesk, type Asked } from './desk.ts';
+import { glideTo } from './glideTo.ts';
 import { QUESTIONS, ask, type QuestionId } from './guide.ts';
 import { Hook } from './Hook.tsx';
 import { FLOWN, QUESTION, SHARE, TITLES, inkOf } from './names.ts';
@@ -25,9 +26,11 @@ import { Story } from './Story.tsx';
 import { isWriting, stepsOf, type Step } from './thread.ts';
 
 const WHO = { agent: 'Guide', user: 'You' } as const;
+/** How long the arrow stays on the chart after an answer. */
+const ARROW_STAYS = 1600;
 
 /** The room a chart has been given, so its words keep their size. */
-function useRoom(): readonly [RefObject<HTMLDivElement | null>, { width: number; height: number }] {
+function useRoom(): readonly [RefObject<HTMLDivElement>, { width: number; height: number }] {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 360, height: 340 });
   useLayoutEffect(() => {
@@ -82,8 +85,11 @@ export default function LiveDesk() {
   const [paths, setPaths] = useState(false);
   desk.askFirst = askFirst;
 
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resting.current), []);
   const run = useCallback(
     async (id: QuestionId) => {
+      clearTimeout(resting.current);
       setBusy(true);
       setMissed(false);
       try {
@@ -93,6 +99,7 @@ export default function LiveDesk() {
         if (answered) setDone((before) => [...before.filter((other) => other !== id), id]);
       } finally {
         setBusy(false);
+        resting.current = setTimeout(() => desk.rest(), ARROW_STAYS);
       }
     },
     [desk, view],
@@ -217,12 +224,12 @@ export default function LiveDesk() {
                   {busy ? 'Watch the charts…' : next.ask}
                 </button>
               )}
+              {next?.or && !busy && split === 'airline' && <p className="desk-or">{next.or}</p>}
               {done.length > 0 && (
                 <button type="button" className={`desk-chip${next ? '' : ' is-next'}`} disabled={busy} aria-expanded={told} onClick={() => setTold(!told)}>
                   {told ? 'Hide the story' : 'Tell it as a story'}
                 </button>
               )}
-              {next?.or && !busy && split === 'airline' && <p className="desk-or">{next.or}</p>}
             </>
           )}
           <label className="desk-first">
@@ -275,7 +282,16 @@ export default function LiveDesk() {
         />
       </div>
 
-      {told && <Story state={state} steps={steps} onSeek={(id) => void view.seek(id)} />}
+      {told && (
+        <Story
+          state={state}
+          steps={steps}
+          onSeek={(id) => {
+            void view.seek(id);
+            glideTo(root.current);
+          }}
+        />
+      )}
       <p className="desk-said" aria-live="polite">
         {said}
       </p>

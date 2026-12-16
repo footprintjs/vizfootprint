@@ -22,7 +22,11 @@ export default defineConfig({
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       customCss: ['./src/styles/docs.css'],
-      sidebar: [{ label: 'Start', items: [{ label: 'Get started', slug: 'start' }] }],
+      sidebar: [
+        { label: 'Start', items: ['start', 'ideas'] },
+        { label: 'Guides', items: ['agent', 'on-screen', 'your-charts', 'history'] },
+        { label: 'Good to know', items: ['packages', 'limits'] },
+      ],
     }),
   ],
 });
