@@ -6,6 +6,7 @@ import Say from './Say.astro';
 
 /** One word per span, so a headline can rise into place. */
 const words = (text: string) => text.split(' ');
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <section class="film" id="film" aria-label="How a chain of thought lands on charts, as a film">
@@ -21,7 +22,7 @@ const words = (text: string) => text.split(' ');
       <p class="lede"><Say text={LEDE} /></p>
       <div class="actions">
         <button type="button" class="button main" data-film-play data-play-idle="Play to know more"><span data-play-label>Play to know more</span></button>
-        <a class="button" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
+        <a class="button" href={`${base}/#try`}>Try it yourself <span aria-hidden="true">↓</span></a>
       </div>
       <p class="film-hint" aria-hidden="true"><span class="film-steps"><i></i><i></i></span> Scroll to see how</p>
     </div>
@@ -38,8 +39,8 @@ const words = (text: string) => text.split(' ');
             {step && <div class="film-next"><span>{step.line} {step.why}</span>{next.to && <b aria-hidden="true">{next.to}</b>}</div>}
             {id === 'finale' && (
               <div class="actions">
-                <a class="button main" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
-                <a class="button" href="#code">See the code <span aria-hidden="true">↓</span></a>
+                <a class="button main" href={`${base}/#try`}>Try it yourself <span aria-hidden="true">↓</span></a>
+                <a class="button" href={`${base}/#code`}>See the code <span aria-hidden="true">↓</span></a>
               </div>
             )}
           </li>
@@ -58,7 +59,7 @@ const words = (text: string) => text.split(' ');
           </button>
         ))}
       </div>
-      <a class="film-skip" href="#try">Skip to the demo <span aria-hidden="true">↓</span></a>
+      <a class="film-skip" href={`${base}/#try`}>Skip to the demo <span aria-hidden="true">↓</span></a>
     </div>
   </div>
 </section>

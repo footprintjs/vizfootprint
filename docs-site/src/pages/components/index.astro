@@ -25,7 +25,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <div class="gallery-main">
       <header class="gallery-head">
         <h1>Touch any part. See what the agent sees.</h1>
-        <p class="band-lede">Small parts first, then charts, dashboards and stories. The dark strip under each one is the context the library collects. It changes as you do.</p>
+        <p class="band-lede">Axes and dots first, then charts, custom charts, maps, dashboards and stories. Everything works by hand, with no agent. The dark strip under each part is the context the library collects, ready for the day you add one.</p>
       </header>
       {GROUPS.map(({ id, title, says, pieces }) => (
         <section class="gallery-group" id={id} aria-labelledby={`${id}-title`}>

@@ -1,8 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="VizFootprint">
-  <rect width="64" height="64" rx="15" fill="#211e36"/>
-  <path d="M13 47V21m19 26v-9m19 9V15" stroke="#9b87ff" stroke-width="7" stroke-linecap="round"/>
-  <path d="m13 21 19 17 19-23" stroke="#fff" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
-  <circle cx="13" cy="21" r="4.5" fill="#fff"/>
-  <circle cx="32" cy="38" r="4.5" fill="#fff"/>
-  <circle cx="51" cy="15" r="7" fill="#f8c533" stroke="#211e36" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="vizfootprint">
+  <title>vizfootprint</title>
+  <!-- A foot made of charts: bars for toes, a line across the ball, a pie for the heel. -->
+  <defs>
+    <clipPath id="foot"><path transform="translate(1.6 9.6) scale(.885)" d="M33 12.6c8.2-.6 16 3.8 16 12.4 0 8.8-4.6 13.4-6.4 21.2C41.2 52.8 36 60 28.6 60c-7 0-11.4-5.4-10.4-12.2.8-5.4 5.2-8.8 5-14.8-.2-4.6-5.6-5.6-5.6-12 0-5.6 6.6-8 15.4-8.4Z"/></clipPath>
+    <mask id="line" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <path fill="#fff" d="M0 0h64v64H0z"/>
+      <path fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M22.4 33.2 28 27.6l5.2 4.4 6.8-6.4"/>
+    </mask>
+    <mask id="pie" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <path fill="#fff" d="M0 0h64v64H0z"/>
+      <path fill="none" stroke="#000" stroke-width="1.9" d="M34.0 11.8 28.4 51.4 63.7 70.2"/>
+    </mask>
+  </defs>
+  <g fill="#ffc700">
+    <rect x="12.6" y="1" width="7.4" height="19.4" rx="2.4"/>
+    <rect x="21.6" y="5.2" width="6.8" height="12.4" rx="2.3"/>
+    <rect x="29.9" y="8.2" width="6.3" height="8.7" rx="2.2"/>
+    <rect x="37.6" y="10.4" width="5.8" height="8" rx="2"/>
+    <rect x="44.6" y="14.4" width="5.2" height="8" rx="1.9"/>
+  </g>
+  <g clip-path="url(#foot)">
+    <path fill="#6f52f2" mask="url(#line)" d="M0 18h64v20.4H0z"/>
+    <g mask="url(#pie)">
+      <path fill="#ff5c80" d="M0 40.4h64V64H0z"/>
+      <path fill="#12b3a0" d="M28.4 51.4 30.0 40.3H64V65.5L54.9 65.5Z"/>
+    </g>
+  </g>
 </svg>
