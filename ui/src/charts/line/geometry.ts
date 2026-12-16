@@ -130,7 +130,8 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
     if (!Number.isFinite(p.value)) continue;
     b.sum += p.value;
     b.n += 1;
-    b.ids.push(...(p.rowIds ?? []));
+    // one at a time: a point can stand for more rows than one call takes arguments
+    for (const id of p.rowIds ?? []) b.ids.push(id);
   }
   return bySeries;
 }

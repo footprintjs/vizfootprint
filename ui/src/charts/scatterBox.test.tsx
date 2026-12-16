@@ -180,6 +180,23 @@ describe('a box', () => {
     expect(svg.querySelector('.vzf-brush')).toBeNull();
   });
 
+  it('with Ctrl only a press that stays where it is clears: one that moved, along one side or both, changes nothing', () => {
+    const onEmit = vi.fn();
+    const { container } = box(onEmit);
+    const svg = container.querySelector('svg')!;
+    const press = (x: number, y: number): void => {
+      fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, pointerId: 1, ctrlKey: true });
+      fireEvent.pointerMove(svg, { clientX: x, clientY: y, pointerId: 1, ctrlKey: true });
+      fireEvent.pointerUp(svg, { clientX: x, clientY: y, pointerId: 1, ctrlKey: true });
+    };
+    press(200, 102);
+    press(102, 200);
+    press(200, 200);
+    expect(onEmit).not.toHaveBeenCalled();
+    press(101, 101);
+    expect(onEmit.mock.calls).toEqual([[cleared]]);
+  });
+
   it('a cancelled pointer lands nothing and drops the box', () => {
     const onEmit = vi.fn();
     const { container } = box(onEmit);

@@ -14,6 +14,7 @@
 - **Every editable chart wears its own ✎** (`CockpitChart.onEdit`), shown on hover and focus, always on touch — never a floating button over the cockpit. Presenting hides it.
 - **Presenting as a slideshow** (`slideshow`): the dashboard itself is the slide. The host seeks the session to each named bookmark and hands the cockpit the bookmark's title and the dashboard's words at that moment; the cockpit takes the screen (fullscreen when the browser allows; the show still runs in the window when it refuses), hides every strip but a slim slide bar, and walks prev/next on the arrow keys and space, leaving on Escape. Nothing is recorded in a slideshow: the host keeps the cockpit read-only.
 - **Arrangement is a commit.** Flow, grid and focus, drag-to-reorder and the focused chart land through `onLayoutChange` as layout notes on the log, so a bookmark reproduces the arrangement a person saw.
+- **A grip carries one chart, for the pointer that took it.** A second finger moves nothing, also after an agent moved the chart in the page. The drop moves the chart in the order on the screen by then, so what an agent arranged during the drag stands. It lands nothing over a chart of another cockpit on the page, or once the grip has left the screen: a read-only cockpit has none.
 
 ## Not here, on purpose
 

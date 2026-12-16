@@ -620,7 +620,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // x-side markup below reads one word and the y-side another.
   const drawX = axes === true;
   const drawY = axes !== false;
-  // A BAND'S LABELS: one tick per slot at its centre, level while they all fit their slots, else the whole row
+  // A BAND'S LABELS: a tick at the centre of each slot whose name is written, level while they all fit, else the whole row
   // written the way that keeps more of them (on a slant the plot gives up the room, never below MIN_PLOT) —
   // `VizBar`'s own law, through the same `namesMargin`. No ticks, no tick room: with `axes={false}` the guide is the
   // FRAME's, and giving up plot for labels this chart is not drawing would move its baseline off every other
@@ -746,7 +746,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
    */
   const nameOf = (key: string): string => (kind === 'dates' ? formatDate(key) : key);
   // THE X TICKS, PLACED for the axis part: a run's ≤3 dates with their inward anchors, then a band's
-  // one tick per slot, written the way its whole row is (`namesTicks`)
+  // one tick per name its row writes (`namesTicks`)
   const xAxisTicks: AxisTick[] = [
     ...tickSpecs.map((d): AxisTick => ({ position: x(d.at), label: nameOf(d.key), textAnchor: d.anchor })),
     ...namesTicks(bandLabels, slanted, row),
@@ -1081,7 +1081,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* axes frame — absent while the FRAME draws one merged guide for the stack; the x half absent
             while the frame draws x once and this chart draws only its own y (`axes: 'y'`) */}
         {/* the x axis (`Axis`): on a RUN, actual data dates with the edge labels turned inward so they never
-            clip at the plot edges or collide; on a BAND, one tick per slot at its centre, all level
+            clip at the plot edges or collide; on a BAND, a tick at the centre of each slot whose name is written, all level
             while every label fits its slot and otherwise the row `namesMargin` chose (the markup `VizBar` draws). NO `labelBounds`:
             the date labels are turned inward by their own anchors, and a band's level label is centred on
             its slot, which is how they were always drawn. */}

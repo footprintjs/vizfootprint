@@ -1,3 +1,4 @@
+import type { PointerEventHandler } from 'react';
 import { unitSign } from '../../primitives/amount.js';
 import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
 import type { useMarkScreen } from '../markScreen.js';
@@ -30,7 +31,7 @@ interface GroupedBandProps {
   readonly voice: HoverVoice;
   readonly inkOf: (group: string) => string;
   readonly onPress: BarPress;
-  readonly onPointerDown: () => void;
+  readonly onPointerDown: PointerEventHandler;
 }
 
 /**

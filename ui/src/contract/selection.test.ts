@@ -402,6 +402,11 @@ describe('layer 4 — responses from the link graph decide what a clause does at
     expect(whole.clauses.size).toBe(3);
   });
 
+  it('a mirror edge outlines a longer list of values than one call takes arguments', () => {
+    const values = Array.from({ length: 200_000 }, (_, i) => i);
+    const mirrored = selectionForView([{ viewId: 'bar', field: 'id', kind: 'match', value: { values } }], 'table', 'intersect', graph([edge('bar', 'match' as 'point', 'table', 'mirror')]));
+    expect(selfSelectedSet(mirrored)).toEqual({ values, exclude: false });
+  });
   it('a mirror edge outlines the source values in a view with no clause of its own; the view\'s own clause wins when it has one', () => {
     const mirrored = selectionForView(sels, 'table', 'intersect', graph([edge('bar', 'point', 'table', 'mirror'), edge('map', 'point', 'table', 'mirror'), edge('line', 'interval', 'table', 'mirror')]));
     expect(selfSelectedSet(mirrored)).toEqual({ values: ['A', 'North'], exclude: false }); // an interval has no values to mirror

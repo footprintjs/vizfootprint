@@ -21,6 +21,15 @@ export function startsDrag({ button, ctrlKey }: { readonly button: number; reado
   return !button && !ctrlKey;
 }
 
+/**
+ * ONE DRAG IS ONE POINTER'S, the first that drew it: a second finger's press, move or release says nothing about it.
+ * Its moves and its release are told by their id. A press is asked here: does `chart` still hold another `pointer`,
+ * the one its drag in progress follows? A pointer whose release was never seen is held no more, so the next press draws.
+ */
+export function heldByAnother(chart: Element | null, pointer: number | null | undefined, press: { readonly pointerId: number }): boolean {
+  return typeof pointer === 'number' && pointer !== press.pointerId && chart?.hasPointerCapture?.(pointer) === true;
+}
+
 /** Call it in `pointerdown`, once the press is known to begin a gesture. It lets go by itself. */
 export function takeDrag({ pointerId, currentTarget }: { readonly pointerId: number; readonly currentTarget: Element }): void {
   // a selection does not leave the shadow tree it starts in; a pointer's release does

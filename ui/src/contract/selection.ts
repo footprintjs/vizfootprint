@@ -501,7 +501,7 @@ export function selfSelectedSet(selection: RenderSelection): SelfSelectedSet {
   for (const [viewId, clause] of selection.clauses) {
     if (viewId === selection.selfClauseId || clause.response !== 'mirror') continue;
     const set = setOf(clause);
-    if (set !== null && !set.exclude) mirrored.push(...set.values);
+    if (set !== null && !set.exclude) for (const value of set.values) mirrored.push(value);
   }
   return mirrored.length > 0 ? { values: mirrored, exclude: false } : none;
 }

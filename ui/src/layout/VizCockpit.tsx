@@ -55,7 +55,7 @@ import { tokensToCSSVars, type ThemeMode, type ThemeTokens } from '../theme/inde
 import type { LayoutChange, LayoutPreset, LayoutView } from '../adapter/types.js';
 import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
 import { Icon } from '../primitives/icons.js';
-import { startsDrag } from '../primitives/takeDrag.js';
+import { heldByAnother, startsDrag } from '../primitives/takeDrag.js';
 import { TimeMenu } from './timeMenu.js';
 import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
@@ -307,15 +307,15 @@ const WAS_TABINDEX = 'data-vzf-was-tabindex';
 /** The keys that ACTIVATE a control. Everything else — Tab, Shift+Tab, Escape, the arrows — must always pass. */
 const ACTIVATION_KEYS = new Set([' ', 'Enter']);
 
-/** Where the pointer is, cell-wise: real hit-testing when the engine has it, the event target otherwise. */
-function cellIdAt(e: PointerEvent): string | null {
+/** The cell the pointer is over, of any cockpit on the page: real hit-testing when the engine has it, the event target otherwise. */
+function cellAt(e: PointerEvent): Element | null {
   const under =
     typeof document.elementFromPoint === 'function'
       ? document.elementFromPoint(e.clientX, e.clientY)
       : e.target instanceof Element
         ? e.target
         : null;
-  return under?.closest('[data-chart]')?.getAttribute('data-chart') ?? null;
+  return under?.closest('[data-chart]') ?? null;
 }
 
 export function VizCockpit(props: VizCockpitProps): JSX.Element {
@@ -503,7 +503,8 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
       if (entered && document.fullscreenElement !== null && typeof document.exitFullscreen === 'function') void document.exitFullscreen().catch(() => undefined);
     };
   }, [showing]);
-  const [dragId, setDragId] = useState<string | null>(null);
+  /** The chart that is being carried, the grip it was taken by and the pointer that grip holds: one at a time. */
+  const [drag, setDrag] = useState<{ readonly id: string; readonly grip: Element; readonly pointer: number } | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const activeReport = reports.find((r) => r.id === openId) ?? null;
 
@@ -557,36 +558,47 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
 
   // ── drag-to-reorder (pointer-based; the drop lands ONE order change) ──
   const beginDrag = (id: string) => (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!startsDrag(e)) return;
+    if (!startsDrag(e) || heldByAnother(drag?.grip ?? null, drag?.pointer, e)) return;
     e.preventDefault(); // no text selection under the drag
-    setDragId(id);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDrag({ id, grip: e.currentTarget, pointer: e.pointerId });
     setOverId(null);
+  };
+  // The drag outlives the render it began in, and an agent may arrange the charts meanwhile. So each render listens
+  // anew, and the drop moves the chart in the order that is on the screen by then.
+  useEffect(() => {
+    if (drag === null) return;
+    // a chart that was moved in the page let go of the pointer: its grip takes it again, so a second finger still carries nothing
+    try {
+      drag.grip.setPointerCapture?.(drag.pointer);
+    } catch {
+      // the grip has left the page, or the pointer has lifted: there is nothing to hold
+    }
+    /** Another chart of this cockpit. None once the grip has left the screen: a read-only cockpit has no grips, nor has a chart that was taken away. */
+    const over = (ev: PointerEvent): string | null => {
+      const cell = cellAt(ev);
+      if (cell === null || cell.contains(drag.grip) || !drag.grip.isConnected || !stripRef.current!.contains(cell)) return null;
+      return cell.getAttribute('data-chart');
+    };
     const move = (ev: PointerEvent): void => {
-      const over = cellIdAt(ev);
-      setOverId(over !== null && over !== id ? over : null);
+      if (ev.pointerId === drag.pointer) setOverId(over(ev));
     };
-    const up = (ev: PointerEvent): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      setDragId(null);
+    const end = (ev: PointerEvent): void => {
+      if (ev.pointerId !== drag.pointer) return;
+      setDrag(null);
       setOverId(null);
-      const target = cellIdAt(ev);
-      if (target !== null && target !== id) {
-        emitLayout({ order: reorderIds(charts.map((c) => c.id), id, target) });
-      }
-    };
-    const cancel = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      setDragId(null);
-      setOverId(null);
+      const target = ev.type === 'pointerup' ? over(ev) : null; // a drag the browser takes back lands nothing
+      if (target !== null) emitLayout({ order: reorderIds(charts.map((c) => c.id), drag.id, target) });
     };
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-  };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  });
 
   // ── mobile carousel: keep the active dot in sync with the snap position ──
   // Each snap page spans one full strip width PLUS the flex gap between cells,
@@ -769,7 +781,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
               <section
                 key={c.id}
                 className={`vzf-cockpit-cell${isFocused ? ' vzf-focused' : ''}${isThumb ? ' vzf-thumb' : ''}${
-                  dragId === c.id ? ' vzf-dragging' : ''
+                  drag?.id === c.id ? ' vzf-dragging' : ''
                 }${overId === c.id ? ' vzf-drop-target' : ''}`}
                 data-chart={c.id}
                 aria-label={c.label}

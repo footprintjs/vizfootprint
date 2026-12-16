@@ -8,6 +8,8 @@
  * that keeps more of the names, on a slant or level, and a label that still
  * does not fit is cut with an ellipsis (the full text goes in a `<title>` so
  * hover still names it). No name loses a letter because its neighbour is long.
+ * Where the bands are too narrow to write every name, every second or third one
+ * is written ({@link namesEvery}).
  * The chart asks the same question of its value labels and simply omits them
  * all when one would collide — a number that cannot be read is worse than none.
  */
@@ -58,7 +60,17 @@ function slantHolds({ band, from, room }: NamesRow, i: number): number {
   return Math.min(room / Math.sin(rad), bandCentre(from, band, i) / Math.cos(rad));
 }
 
-/** The room a level label is cut to: its band, less one character, so two cut neighbours do not run together (Highcharts' label `padding`). */
+/**
+ * The least room between two written names. Level, it is a cut label: one letter and the ellipsis. On the
+ * slant it sets two lines 7.7px apart, the height of the tallest letter of a tick (a tail, as in "g", may still
+ * touch the line below).
+ */
+const CUT_LABEL_PX = 2 * TICK_CHAR_PX;
+
+/**
+ * The room a level label is cut to: its band, less one character, so two cut neighbours do not run together
+ * (Highcharts' label `padding`). A band under {@link CUT_LABEL_PX} has no such room, so no row is cut level there.
+ */
 const levelHolds = ({ band }: NamesRow): number => band - TICK_CHAR_PX;
 
 /** How many letters of a label `px` pixels show, as {@link clipToWidth} cuts it: by its length alone, so a row is read once, not drawn twice. */
@@ -75,33 +87,47 @@ function lettersIn(label: string, px: number): number {
  * chart, it shows fewer, so there the row stays level and a long label is cut
  * to its band (Highcharts stops turning a row at a fixed 80 px, its
  * `autoRotationLimit`). Nor does a row turn where the slant would cut a label
- * its own band holds.
+ * its own band holds. Where the bands are too narrow for even a cut label the
+ * row turns, and writes as many of its names as have room ({@link namesEvery}).
  */
 export function slantsLabels(labels: readonly string[], row: NamesRow): boolean {
   let gained = 0;
+  let cut = false;
   for (const [i, label] of labels.entries()) {
     const held = slantHolds(row, i);
-    if (!fitsBand(label, row.band)) gained += lettersIn(label, held) - lettersIn(label, levelHolds(row));
-    else if (!fitsBand(label, held)) return false;
+    if (!fitsBand(label, row.band)) {
+      cut = true;
+      gained += lettersIn(label, held) - lettersIn(label, levelHolds(row));
+    } else if (lettersIn(label, held) < label.length) return false;
   }
-  return gained > 0;
+  return gained > 0 || (cut && row.band < CUT_LABEL_PX);
 }
 
 /**
- * Write label `i` of a row the way its axis does ({@link slantsLabels}): on the
- * slant, cut to what it holds there, or level, cut to its band.
+ * Which names of a row are written: every one (1), or every second, third … from the first, so that no name
+ * runs through the next. A slanted row over bands under {@link CUT_LABEL_PX} leaves some out (Highcharts' label
+ * `step`, ECharts' `axisLabel.interval`); a level row never does, as it is only written where each name has its
+ * band. A mark whose name is left out still says it on hover and in its accessible name.
  */
-export function fitTick(label: string, slanted: boolean, row: NamesRow, i: number): TickFit {
+export const namesEvery = (slanted: boolean, { band }: NamesRow): number => (slanted ? Math.ceil(CUT_LABEL_PX / band) : 1);
+
+/**
+ * Write label `i` of a row the way its axis does ({@link slantsLabels}): on the
+ * slant, cut to what it holds there, or level, cut to its band. Nothing where the
+ * row leaves that name out ({@link namesEvery}).
+ */
+export function fitTick(label: string, slanted: boolean, row: NamesRow, i: number): TickFit | undefined {
+  if (i % namesEvery(slanted, row) !== 0) return undefined;
   if (slanted) return { rotate: true, ...clipToWidth(label, slantHolds(row, i), TICK_CHAR_PX) };
   if (fitsBand(label, row.band)) return { rotate: false, text: label, clipped: false };
   return { rotate: false, ...clipToWidth(label, levelHolds(row), TICK_CHAR_PX) };
 }
 
-/** A row as the axis part draws it (`Axis`): one tick at the centre of each band, with the whole name kept for hover where it is cut. */
+/** A row as the axis part draws it (`Axis`): one tick at the centre of each band whose name is written, with the whole name kept for hover where it is cut. */
 export function namesTicks(labels: readonly string[], slanted: boolean, row: NamesRow): readonly AxisTick[] {
-  return labels.map((label, i) => {
+  return labels.flatMap((label, i) => {
     const fit = fitTick(label, slanted, row, i);
-    return { position: bandCentre(row.from, row.band, i), label: fit.text, ...(fit.rotate ? { slanted: true } : {}), ...(fit.clipped ? { title: label } : {}) };
+    return fit === undefined ? [] : [{ position: bandCentre(row.from, row.band, i), label: fit.text, ...(fit.rotate ? { slanted: true } : {}), ...(fit.clipped ? { title: label } : {}) }];
   });
 }
 

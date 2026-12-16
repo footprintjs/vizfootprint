@@ -267,6 +267,42 @@ describe('drag-to-reorder (pointer-based; the drop lands ONE order change)', () 
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('the drop moves the chart in the order on the screen by then, which an agent may have set during the drag', () => {
+    const [before, after] = [vi.fn(), vi.fn()];
+    const { container, rerender } = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={before} />);
+    fireEvent.pointerDown(container.querySelector('[data-chart="map"] [data-vzf="drag-handle"]')!, { pointerId: 1 });
+    rerender(<VizCockpit charts={CHARTS} layout={flow({ order: ['bar', 'map', 'line', 'scatter'] })} onLayoutChange={after} />);
+    expect(container.querySelector('[data-chart="map"]')!.classList.contains('vzf-dragging')).toBe(true); // still in the person's hand
+    fireEvent.pointerUp(container.querySelector('[data-chart="line"]')!, { pointerId: 1 });
+    expect(before).not.toHaveBeenCalled();
+    expect(after.mock.calls).toEqual([[{ order: ['bar', 'line', 'map', 'scatter'] }]]);
+  });
+
+  it.each([
+    ['the cockpit turns read-only', { readOnly: true }],
+    ['its chart is taken away', { charts: CHARTS.filter((c) => c.id !== 'map') }],
+  ])('lands nothing when %s during the drag', (_, change) => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />);
+    fireEvent.pointerDown(container.querySelector('[data-chart="map"] [data-vzf="drag-handle"]')!, { pointerId: 1 });
+    rerender(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} {...change} />);
+    fireEvent.pointerMove(container.querySelector('[data-chart="line"]')!, { pointerId: 1 });
+    expect(container.querySelector('.vzf-drop-target')).toBeNull();
+    fireEvent.pointerUp(container.querySelector('[data-chart="line"]')!, { pointerId: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a chart of another cockpit on the page is no place to drop one, even under the same name', () => {
+    const onChange = vi.fn();
+    const here = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />).container;
+    const there = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />).container;
+    fireEvent.pointerDown(here.querySelector('[data-chart="map"] [data-vzf="drag-handle"]')!, { pointerId: 1 });
+    fireEvent.pointerMove(there.querySelector('[data-chart="line"]')!, { pointerId: 1 });
+    expect(document.querySelector('.vzf-drop-target')).toBeNull();
+    fireEvent.pointerUp(there.querySelector('[data-chart="line"]')!, { pointerId: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('uses real hit-testing when the engine has elementFromPoint', () => {
     const onChange = vi.fn();
     const { container } = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />);

@@ -9,8 +9,11 @@
  * completed gesture.
  *
  * Two completion triggers, first one wins:
- *   - POINTER-UP (or pointercancel), captured at the window so a drag that
- *     ends outside the chart still completes;
+ *   - POINTER-UP, captured at the window so a drag that ends outside the
+ *     chart still completes. A pointercancel completes too: vega hears no
+ *     cancel and leaves the half-drawn range on the picture, so the record
+ *     holds the range a person sees. (The library's own charts draw what the
+ *     record holds, so there a cancelled drag lands nothing.);
  *   - a DEBOUNCE fallback (`debounceMs` after the last interim update) for
  *     gestures with no pointer at all — an agent driving the view's signals
  *     programmatically completes too.

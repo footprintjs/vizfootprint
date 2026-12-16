@@ -24,6 +24,12 @@ it('orders the means by position and brushes exact numeric bounds without snappi
   expect(options.keys).toBeUndefined();
 });
 
+it('draws a mean of more rows than one call takes arguments', () => {
+  const rowIds = Array.from({ length: 200_000 }, (_, i) => String(i));
+  const { series } = runGeometry([{ at: 1, value: 2, rowIds }]);
+  expect(series[0]!.points[0]!.ids).toEqual(rowIds);
+});
+
 it('uses typed cells under the band labels for a press and a drag, even with a reversed order', () => {
   const data = [{ at: 1, value: 20 }, { at: 2, value: 10 }];
   const band = ['2', '1'];

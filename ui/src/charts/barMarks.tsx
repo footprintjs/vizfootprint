@@ -4,6 +4,7 @@
  * transparent pointer target over its slot column ({@link BarHit}) and the bar
  * itself, the one accessible button ({@link BarButton}).
  */
+import type { PointerEventHandler } from 'react';
 import { observeRecord } from './recordRef.js';
 import type { RecordRef } from '../compose/links/types.js';
 import { MAX_SCREEN_ROWS } from '../contract/locate.js';
@@ -30,7 +31,7 @@ interface BarHitProps {
   readonly height: number;
   readonly tip: string;
   readonly onPress: BarPress;
-  readonly onPointerDown: () => void;
+  readonly onPointerDown: PointerEventHandler;
 }
 
 /**
@@ -100,7 +101,7 @@ interface BarButtonProps {
   readonly ariaLabel: string;
   readonly tip: string;
   readonly onPress: BarPress;
-  readonly onPointerDown: () => void;
+  readonly onPointerDown: PointerEventHandler;
 }
 
 /** THE BAR, drawn exactly as the data says, and the one accessible button for it: role, aria-pressed, aria-label, Enter/Space. */

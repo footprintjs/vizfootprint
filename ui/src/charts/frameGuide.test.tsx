@@ -210,13 +210,13 @@ describe('the frame’s guide — dates, decades and bands', () => {
     const plot = framePlotBox(framePad(['line']), 400, 300);
     const row = (room: number) => ({ band: bandWidth(plot.left, plot.right, names.length), from: plot.left, room });
     const shown = (root: HTMLElement): string => [...axis(root, 'bottom').querySelector('text.vzf-tick')!.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
-    expect(shown(long)).toBe(fitTick(names[0]!, true, row(300 - plot.bottom - 12), 0).text);
+    expect(shown(long)).toBe(fitTick(names[0]!, true, row(300 - plot.bottom - 12), 0)!.text);
     cleanup();
     const titled = draw({ x: { scale: 'categorical', label: 'category' }, domain: { categories: names } });
     // what is left above the title holds less than a band, so the row goes back to level
     expect(slantsLabels(names, row(300 - plot.bottom - 12 - 24))).toBe(false);
     expect(axis(titled, 'bottom').querySelector('text[transform]')).toBeNull();
-    expect(shown(titled)).toBe(fitTick(names[0]!, false, row(300 - plot.bottom - 12 - 24), 0).text);
+    expect(shown(titled)).toBe(fitTick(names[0]!, false, row(300 - plot.bottom - 12 - 24), 0)!.text);
   });
 });
 

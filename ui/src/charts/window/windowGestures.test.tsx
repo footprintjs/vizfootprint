@@ -10,6 +10,7 @@
  * | a wheel over a chart that cannot zoom     | not taken (no `onWindow`, a run of dates, a band, a bar)                          |
  * | a drag with Shift held                    | a pan: ONE act at the release; a cancel records nothing; the brush lands nothing  |
  * | two fingers                               | a pinch about their middle: ONE act when a finger lifts; the first finger's drag is dropped |
+ * | a finger whose release is heard nowhere   | none: the chart holds each one until it lifts, and forgets them when it goes away or is moved in the page |
  * | the `0` key, the reset control            | the whole range: one act when a window is recorded, nothing when none is          |
  * | a double-click                            | no reset: two clicks, as on a chart that takes no zoom                            |
  * | `+` `=` `-` `_`, the arrow keys           | drawn live, ONE act when the keys rest; a key with Ctrl is the browser's          |
@@ -320,15 +321,37 @@ describe('a drag with Shift held pans', () => {
     expect(s.onWindow).not.toHaveBeenCalled();
   });
 
-  it.each([['the second button', { button: 2 }], ['Ctrl', { ctrlKey: true }]])('%s opens a menu: with Shift it pans nothing and draws no range', (_, menu) => {
+  it.each([['the second button', { button: 2 }], ['Ctrl', { ctrlKey: true }]])('%s opens a menu: with Shift it pans nothing, draws no range and clears none', (_, menu) => {
     const s = scatter({ window: { x: [20, 60] } });
-    down(s.svg(), 0.2, 0.5, menu);
-    move(s.svg(), 0.6, 0.5, menu);
-    expectSpan(drawn(s.svg()).x, [20, 60]);
-    expect(s.svg().querySelector('rect.vzf-brush')).toBeNull();
-    up(s.svg(), 0.6, 0.5, menu);
+    for (const to of [0.6, 0.2]) { // a drag, then a click
+      down(s.svg(), 0.2, 0.5, menu);
+      move(s.svg(), to, 0.5, menu);
+      expectSpan(drawn(s.svg()).x, [20, 60]);
+      expect(s.svg().querySelector('rect.vzf-brush')).toBeNull();
+      up(s.svg(), to, 0.5, menu);
+    }
     expect(s.onWindow).not.toHaveBeenCalled();
     expect(s.emitted).toEqual([]);
+  });
+
+  it('a finger that touches the chart meanwhile draws nothing and clears nothing, and the pan goes on; the next press after a lost release is heard', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    const captured = new Set<number>();
+    Object.assign(s.svg(), { setPointerCapture: (id: number) => captured.add(id), hasPointerCapture: (id: number) => captured.has(id) });
+    const touch = { pointerId: 5, pointerType: 'touch', ...at(0.3, 0.5) };
+    const tap = (): void => { fireEvent.pointerDown(s.svg(), touch); fireEvent.pointerUp(s.svg(), touch); };
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    tap();
+    expect(s.emitted).toEqual([]);
+    move(s.svg(), 0.75, 0.5);
+    up(s.svg(), 0.75, 0.5);
+    expect(s.onWindow.mock.calls).toHaveLength(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], [10, 50]);
+    down(s.svg(), 0.5, 0.5);
+    captured.clear();
+    tap();
+    expect(s.emitted.map((e) => e.rawValue)).toEqual([null]);
   });
 
   it('a click with Ctrl is the brush\'s click, and none once it opened the menu', () => {
@@ -394,6 +417,55 @@ describe('two fingers pinch', () => {
     finger('pointerUp', s.svg(), 2, 0.7, 0.5);
     expect(s.onWindow).not.toHaveBeenCalled();
     expect(s.emitted).toEqual([]);
+  });
+
+  // (with real fingers: `../../primitives/drag.browser.test.ts`)
+  it('the chart holds each finger until it lifts, wherever that is: the dot one pressed may leave the picture meanwhile', () => {
+    const s = scatter();
+    const capture = vi.fn();
+    Object.assign(s.svg(), { setPointerCapture: capture });
+    finger('pointerDown', s.svg(), 1, 0.4, 0.5);
+    finger('pointerDown', s.svg().querySelector('circle.vzf-dot')!, 2, 0.1, 0.1);
+    expect(new Set(capture.mock.calls.flat())).toEqual(new Set([1, 2]));
+  });
+
+  it.each(['the next render', 'the next press'])('a chart that was moved in the page holds no finger: the pinch is dropped at %s, and one finger draws again', (when) => {
+    const s = scatter();
+    const captured = new Set<number>();
+    Object.assign(s.svg(), { setPointerCapture: (id: number) => captured.add(id), hasPointerCapture: (id: number) => captured.has(id) });
+    finger('pointerDown', s.svg(), 1, 0.4, 0.5);
+    finger('pointerDown', s.svg(), 2, 0.6, 0.5);
+    finger('pointerMove', s.svg(), 2, 0.8, 0.5);
+    expect(drawn(s.svg()).x).not.toEqual([0, 100]);
+    captured.clear();
+    if (when === 'the next render') {
+      s.rerender();
+      expectSpan(drawn(s.svg()).x, [0, 100]);
+    }
+    finger('pointerDown', s.svg(), 3, 0.2, 0.5);
+    expectSpan(drawn(s.svg()).x, [0, 100]);
+    finger('pointerMove', s.svg(), 3, 0.6, 0.5);
+    finger('pointerUp', s.svg(), 3, 0.6, 0.5);
+    expect(s.emitted).toHaveLength(1);
+    expect(s.onWindow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['stopped recording', { onWindow: undefined }],
+    ['was refused for room', { width: 60, height: 40 }],
+  ])('fingers that were on the chart when it %s are not on it once it is back: the next one alone is the brush', (_, gone) => {
+    const s = scatter();
+    finger('pointerDown', s.svg(), 1, 0.4, 0.5);
+    finger('pointerDown', s.svg(), 2, 0.6, 0.5);
+    finger('pointerMove', s.svg(), 2, 0.8, 0.5);
+    s.rerender(gone);
+    s.rerender();
+    expectSpan(drawn(s.svg()).x, [0, 100]); // the pinch went with them
+    finger('pointerDown', s.svg(), 3, 0.2, 0.5);
+    finger('pointerMove', s.svg(), 3, 0.6, 0.5);
+    finger('pointerUp', s.svg(), 3, 0.6, 0.5);
+    expect(s.emitted).toHaveLength(1);
+    expect(s.onWindow).not.toHaveBeenCalled();
   });
 
   it('one finger is still the brush', () => {

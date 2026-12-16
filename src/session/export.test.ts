@@ -286,6 +286,12 @@ describe('exportWindows — the walk', () => {
     expect(res.names.body).toBe('cells.tsv');
   });
 
+  it('walks pages of more rows than one call takes arguments', async () => {
+    const { ask } = makeAsk(400_000);
+    const res = await exportWindows(ask, { table: 'big', format: 'csv', pageRows: 200_000, rowCeiling: 400_000, now: pinned });
+    expect(res.ok && res.receipt.exported).toEqual({ start: 0, rows: 400_000 });
+  });
+
   it('the ceiling bounds the WALK, never the count: exactly `ceiling` rows, the count intact, truncated said out loud', async () => {
     const { ask, calls } = makeAsk(25);
     const res = await exportWindows(ask, { table: 'big', format: 'csv', pageRows: 4, rowCeiling: 10, now: pinned });
