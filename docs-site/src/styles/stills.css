@@ -85,3 +85,6 @@
   .stills-js .stills li > div { transition-delay: 0.12s; }
   .stills-js .stills li.on > * { opacity: 1; transform: none; }
 }
+@media print {
+  .stills-js .stills li > * { opacity: 1; transform: none; }
+}
