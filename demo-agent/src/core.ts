@@ -211,8 +211,9 @@ export function createAnalyst(options: CreateAnalystOptions): Analyst {
     },
   });
 
-  function userCause(intent: string): Cause {
-    return { requestedBy: 'user', computedBy: 'user', intent };
+  /** The person's act, with the reason they gave. No reason given leaves it out: a made-up one would read as theirs. */
+  function userCause(intent: unknown): Cause {
+    return { requestedBy: 'user', computedBy: 'user', ...(typeof intent === 'string' ? { intent } : {}) };
   }
 
   return {
@@ -231,8 +232,7 @@ export function createAnalyst(options: CreateAnalystOptions): Analyst {
     },
 
     async dispatchUser(body: UserDispatchBody) {
-      const intent = typeof body.intent === 'string' ? body.intent : `${body.verb} ${body.field ?? body.analysisId ?? ''}`.trim();
-      const cause = userCause(intent);
+      const cause = userCause(body.intent);
       let action: DispatchAction;
       if (body.verb === 'filter') {
         if (typeof body.viewId !== 'string' || typeof body.field !== 'string') return { ok: false, error: 'filter needs viewId and field' };
