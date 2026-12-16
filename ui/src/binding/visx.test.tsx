@@ -91,6 +91,25 @@ describe('visx dashboard adapter', () => {
     expect(host.dispose).toHaveBeenCalledTimes(2);
   });
 
+  it('hands on how a mark of the host’s own is read out: with plain digits, or rounded as a mean', () => {
+    const adapter = visxAdapter();
+    const host = { commit: vi.fn<ContextSink['commit']>(), invalidate: vi.fn(), dispose: vi.fn() };
+    adapter(host);
+    const plot = document.createElementNS(svg, 'svg');
+    document.body.append(plot);
+    adapter.root(plot);
+    [{}, { plain: true }, { mean: true }, { plain: true, mean: true }, { plain: false, mean: false }].forEach((said, index) => {
+      const bar = plot.appendChild(document.createElementNS(svg, 'rect'));
+      adapter.bar({ ...west, key: `k${index}`, label: `West ${index}`, ...said })(bar);
+    });
+    adapter.commit(sales);
+    const marks = host.commit.mock.lastCall![1]!()!.marks as readonly { readonly plain?: boolean; readonly mean?: boolean }[];
+    expect(marks.map(({ plain, mean }) => ({ plain, mean }))).toEqual([
+      { plain: undefined, mean: undefined }, { plain: true, mean: undefined }, { plain: undefined, mean: true },
+      { plain: true, mean: true }, { plain: undefined, mean: undefined },
+    ]);
+  });
+
   it('withholds obsolete elements and overly dense frames instead of reporting a subset', () => {
     const adapter = visxAdapter();
     const host = { commit: vi.fn(), invalidate: vi.fn(), dispose: vi.fn() };

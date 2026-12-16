@@ -138,7 +138,7 @@ A pure function. It does not read a session.
 ## Move a report without inventing a new basis
 
 When possible present the existing session with
-[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/main/studio/src/report/README.md#build-from-an-existing-session).
+[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/studio/src/report/README.md#build-from-an-existing-session).
 To reopen elsewhere, restore the authenticated ordered history on the same
 definition and data revision. Preserve every original `author`, `basis`,
 `text` and reference. A basis is what the author was looking at, including

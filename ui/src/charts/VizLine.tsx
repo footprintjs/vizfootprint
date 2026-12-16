@@ -161,7 +161,7 @@ import { extentFor, labelsFit, roundTicksThatFit, ticksThatFit, epochOf, dayOf, 
 import { MIN_PLOT, namesMargin, namesTicks } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { numberText } from '../primitives/amount.js';
+import { meanText, numberText } from '../primitives/amount.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
@@ -437,8 +437,6 @@ const DEFAULT_SLICES = evenSlices();
 const OUTLINES = ['', ' vzf-selected', ' vzf-excluded'];
 /** The hover of a series nobody hovers and nobody listens to: it says and shows nothing. */
 const UNHOVERED = markHover(undefined);
-/** A dot's mean in its tooltip: two decimals, or three digits below one, so a small mean is never read as zero. */
-const meanText = (mean: number): string => numberText(Math.abs(mean) < 1 ? Number(mean.toPrecision(3)) : Math.round(mean * 100) / 100);
 
 /**
  * THE MARGIN BOX this chart draws inside — and its ONE owner. EXPORTED so a
@@ -912,7 +910,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         <circle key={sectionKey(p.section, p.key)}
           ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
             address: [s.name, p.section, p.key], label: name, measure: p.mean,
-            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n,
+            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, mean: true,
           }) : undefined}
           className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, sectionKey(p.section, p.key)])) : {})} cx={cx} cy={cy} r={3.5} fill={stroke}>
           <title>{`${name} · mean ${yLabel} ${meanText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>

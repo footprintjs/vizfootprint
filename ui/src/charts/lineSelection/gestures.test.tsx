@@ -8,7 +8,7 @@ import { useSeriesControls } from './controls.js';
 const points = [7, '7', false].flatMap((value, i) => ['A', 'B'].map((category, j) =>
   ({ series: String(value), seriesValue: value, value: i * 2 + j, category })));
 const encoding = { color: 'team', x: 'slot' };
-const pointer = (el: Element, kind: string, clientX: number) => fireEvent(el, new MouseEvent(kind, { bubbles: true, clientX }));
+const pointer = (el: Element, kind: string, clientX: number, ctrlKey = false) => fireEvent(el, new MouseEvent(kind, { bubbles: true, clientX, ctrlKey }));
 
 it('keeps ambiguous marks and their x tap, with a single named control for the other series', () => {
   const emit = vi.fn();
@@ -21,6 +21,17 @@ it('keeps ambiguous marks and their x tap, with a single named control for the o
   expect(emit.mock.lastCall?.[0].encoding).toEqual({ kind: 'point', field: 'slot' });
   fireEvent.keyDown(getByRole('button', { name: 'Select series false' }), { key: 'Enter' });
   expect(emit.mock.lastCall).toEqual([{ rawValue: false, encoding: { kind: 'point', field: 'team' } }]);
+});
+
+it('a click on a series is the same click with Ctrl, unless it opened the menu', () => {
+  const emit = vi.fn();
+  const { container } = render(<VizLine selectSeries encoding={encoding} data={points} onEmit={emit} />);
+  const svg = container.querySelector('svg')!;
+  const dot = container.querySelector('.vzf-line-series[data-vzf-series="false"] circle')!;
+  pointer(dot, 'pointerdown', 150, true); fireEvent.contextMenu(dot); pointer(svg, 'pointerup', 150, true);
+  expect(emit).not.toHaveBeenCalled();
+  pointer(dot, 'pointerdown', 150, true); pointer(svg, 'pointerup', 151, true);
+  expect(emit.mock.calls).toEqual([[{ rawValue: false, encoding: { kind: 'point', field: 'team' } }]]);
 });
 
 it('a canceled press never selects a series and a later release cannot complete it', () => {

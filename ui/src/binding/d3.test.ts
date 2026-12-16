@@ -55,6 +55,11 @@ describe('D3 selection binding', () => {
     // the datum has the last word: an amount on a scatter, a year on a bar
     Object.assign(a.data, { plain: kind !== 'scatter' });
     expect((last()()!.marks[0] as ScreenMark).plain).toBe(kind === 'scatter' ? undefined : true);
+    // and it alone knows whether the number is a mean the host worked out
+    expect(last()()!.marks[0]).not.toHaveProperty('mean');
+    Object.assign(a.data, { mean: true });
+    adapter.begin()(group, selection);
+    expect((last()()!.marks as ScreenMark[]).map(mark => mark.mean)).toEqual([true, undefined]);
   });
 
   it('combines explicit omissions with filtered rows, refreshes axes and permits a settled empty join', () => {

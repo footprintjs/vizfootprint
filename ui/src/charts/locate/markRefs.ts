@@ -38,14 +38,14 @@ export function validateElements(root: Element, marks: readonly ScreenMark[]) {
 export function markRefs(screen: MarkScreen, omitted: number) {
   const marks = new Set<ScreenMark>();
   let detach: (() => void) | undefined;
-  function bind({ key, label, measure, outline = 'none', plain }: Datum) {
+  function bind({ key, label, measure, outline = 'none', plain, mean }: Datum) {
     // A new render may never commit. It cannot publish or delete anything
     // until React invokes this particular ref. Duplicate keys stay visible
     // to the common ambiguity check instead of overwriting a neighbour.
     let mounted: ScreenMark | undefined;
     return (element: Element | null) => {
       if (mounted) marks.delete(mounted);
-      mounted = element ? { ...copyBar({ label, measure, outline, plain }), key, element } : undefined;
+      mounted = element ? { ...copyBar({ label, measure, outline, plain, mean }), key, element } : undefined;
       if (mounted) marks.add(mounted);
       if (detach) screen.changed?.();
     };

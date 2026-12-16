@@ -8,7 +8,8 @@
  * | no element matches the hook                  | `no-place`, naming the selector                            |
  * | a control that takes no room                 | `no-place`                                                 |
  * | a control seen at its middle                 | found: its box, pressed at its middle; brought into view first only |
- * | a control the page holds twice               | the first that is drawn; none drawn: the first, and its own reason |
+ * | a control the page holds several times       | the first drawn copy in view, else the first that can be brought into view; none drawn: the first, and its own reason |
+ * | a control that must be on                    | a copy that is on; every copy off: `no-place`, saying it is switched off |
  * | covered / outside the window / no hit test / not in the page | `not-seen`, saying which                    |
  * | a chart's port answers no place               | `no-place`, the port's own sentence                        |
  * | a chart's mark out of its own view            | `reveal` asked before the first ask only, never at `again`; a port without `reveal` still answers |
@@ -65,19 +66,66 @@ describe('a control, by its hook', () => {
   });
 
   const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
-  it('held twice, the first not drawn (a closed menu keeps a copy): the one that is drawn, brought into view and pressed', () => {
-    const closed = element('<button class="b"></button>', NOWHERE);
-    const hidden = element('<button class="b"></button>');
-    hidden.checkVisibility = () => false;
-    const open = element('<button class="b"></button>', { left: 300, top: 100, width: 40, height: 20 });
-    hit(() => open);
+  const SHOWN = { left: 300, top: 100, width: 40, height: 20 };
+  const scrolls = (...copies: readonly HTMLElement[]): number[] => copies.map((b) => vi.mocked(b.scrollIntoView).mock.calls.length);
+  it.each<[string, (menu: HTMLElement) => void, { left: number; top: number; width: number; height: number }]>([
+    ['takes no room', () => undefined, NOWHERE],
+    ['is hidden', (menu) => { menu.checkVisibility = () => false; }, { left: 100, top: 100, width: 40, height: 20 }],
+    ['is slid off the page', () => undefined, { left: -240, top: 100, width: 40, height: 20 }],
+    ['is folded to nothing, with the page drawn over it', () => undefined, { left: 100, top: 40, width: 40, height: 20 }],
+  ])('held twice, and the first %s (a closed menu keeps a copy): the one a person sees, and the menu is not scrolled to', (_, close, box) => {
+    const menu = element('<button class="b"></button>', box);
+    close(menu);
+    const open = element('<button class="b"></button>', SHOWN);
+    hit((x) => (x === 320 ? open : document.body));
+    const where = whereOnPage();
+    for (const ask of ['first', 'again'] as const) expect(where(control('.b'), ask)).toMatchObject({ found: true, to: { x: 320, y: 110 } });
+    expect(scrolls(menu)).toEqual([0]);
+  });
+
+  it('held twice and neither in view: the first that can be brought into view; both in view: the first on the page', () => {
+    const below = { left: 300, top: 4000, width: 40, height: 20 };
+    const menu = element('<button class="b"></button>', { ...below, left: -240 });
+    const open = element('<button class="b"></button>', below);
+    const rect = open.getBoundingClientRect;
+    open.scrollIntoView = vi.fn(() => { open.getBoundingClientRect = () => ({ ...rect(), ...SHOWN }); });
+    hit((x) => (x === 320 ? open : document.body));
     const where = whereOnPage();
     expect(where(control('.b'), 'first')).toMatchObject({ found: true, to: { x: 320, y: 110 } });
-    expect([closed, hidden, open].map((b) => vi.mocked(b.scrollIntoView).mock.calls.length)).toEqual([0, 0, 1]);
-    // two that are drawn: the first on the page, as before
-    closed.getBoundingClientRect = open.getBoundingClientRect;
-    hit(() => closed);
-    expect(where(control('.b'), 'again')).toMatchObject({ found: true });
+    expect(scrolls(menu, open)).toEqual([1, 1]);
+    // the menu opens over the page, and its copy comes first
+    menu.getBoundingClientRect = () => ({ ...rect(), left: 10, top: 10 });
+    hit((x) => (x === 30 ? menu : open));
+    expect(where(control('.b'), 'first')).toMatchObject({ found: true, to: { x: 30, y: 20 } });
+  });
+
+  it('held twice and seen nowhere: the reason of the first that is drawn', () => {
+    element('<button class="b"></button>', NOWHERE);
+    element('<button class="b"></button>', SHOWN);
+    element('<button class="b"></button>', { left: 5000, top: 0, width: 10, height: 10 });
+    hit(() => document.body);
+    expect(whereOnPage()(control('.b'), 'first')).toMatchObject({ status: 'not-seen', says: 'the control ".b" cannot be seen on screen, even brought into view: another element covers it.' });
+  });
+
+  it.each([
+    ['disabled', '<button class="b" disabled></button>'],
+    ['said to be off', '<button class="b" aria-disabled="true"></button>'],
+  ])('one that must be on, and is %s: no place, and that is the reason', (_, off) => {
+    const dead = element(off);
+    const held = element('<div aria-disabled="true"><button class="b"></button></div>');
+    hit(() => dead);
+    const where = whereOnPage();
+    const press: Placement = { target: { on: 'element', selector: '.b', name: 'the title of the x axis', enabled: true }, gesture: 'press' };
+    expect(where(press, 'first')).toEqual({ found: false, status: 'no-place', says: 'the title of the x axis cannot be pressed: it is switched off.' });
+    // asked of any control, the arrow goes to it where it stands
+    expect(where(control('.b'), 'first')).toMatchObject({ found: true });
+    // a copy that is on is the one
+    held.removeAttribute('aria-disabled');
+    const alive = held.firstElementChild as HTMLElement;
+    alive.getBoundingClientRect = () => ({ ...SHOWN }) as DOMRect;
+    hit(() => alive);
+    expect(where(press, 'again')).toMatchObject({ found: true, to: { x: 320, y: 110 } });
+    expect(where({ ...press, target: { ...press.target, selector: '.none' } as Placement['target'] }, 'first')).toMatchObject({ says: 'the title of the x axis has no place on screen: it is not on the page.' });
   });
 
   it('held twice and drawn nowhere: the first, and its own reason; a root that cannot list reads its one answer', () => {

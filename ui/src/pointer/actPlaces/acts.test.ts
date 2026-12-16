@@ -44,18 +44,24 @@ describe('a control is offered by its view', () => {
     expect(document.querySelector(selector)).toBe(header);
     expect(whereOnPage()(sorted.placement, 'first')).toMatchObject({ found: false });
   });
+  const OFF = 'the title of the x axis cannot be pressed: it is switched off.';
+  const ABSENT = 'the title of the x axis has no place on screen: it is not on the page.';
   it.each([
-    ['a real button', '<button data-axis-channel="x">Split by</button>', true],
-    ['an element that says it is one', '<g role="button" data-axis-channel="x"></g>', true],
-    ['a title nobody can press', '<text data-axis-channel="x">airline</text>', false],
-    ['a button that is off', '<button data-axis-channel="x" disabled>Split by</button>', false],
-    ['a control that says it is off', '<div role="button" aria-disabled="true" data-axis-channel="x">Split by</div>', false],
-    ['a control that says it is on', '<div role="button" aria-disabled="false" data-axis-channel="x">Split by</div>', true],
-  ])('a field is changed on the control that carries the channel: %s', (_, control, found) => {
+    ['a real button', '<button data-axis-channel="x">Split by</button>', undefined],
+    ['an element that says it is one', '<g role="button" data-axis-channel="x"></g>', undefined],
+    ['a title nobody can press', '<text data-axis-channel="x">airline</text>', ABSENT],
+    ['a button that is off', '<button data-axis-channel="x" disabled>Split by</button>', OFF],
+    ['a control that says it is off', '<div role="button" aria-disabled="true" data-axis-channel="x">Split by</div>', OFF],
+    ['a control that says it is on', '<div role="button" aria-disabled="false" data-axis-channel="x">Split by</div>', undefined],
+  ])('a field is changed on the control that carries the channel: %s', (_, control, refused) => {
     document.body.innerHTML = `<div id="view">${control}</div><button data-axis-channel="x">another view</button>`;
+    const drawn = document.querySelector('#view')!.firstElementChild!;
+    drawn.getBoundingClientRect = () => ({ left: 10, top: 10, width: 60, height: 20 }) as DOMRect;
+    document.elementFromPoint = () => drawn;
     const place = act({ verb: 'reencode', channel: 'x', field: 'airport' });
-    if (!place.placed || place.placement.target.on !== 'element') throw new Error('expected a control');
-    expect(document.querySelector(place.placement.target.selector)).toBe(found ? document.querySelector('#view')!.firstElementChild : null);
+    if (!place.placed) throw new Error('expected a control');
+    expect(whereOnPage()(place.placement, 'first')).toMatchObject(refused === undefined ? { found: true, to: { x: 40, y: 20 } } : { found: false, status: 'no-place', says: refused });
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
   });
   it('a NUL cannot select a replacement character; a null key cannot name a row', () => {
     const nul = String.fromCharCode(0);

@@ -207,7 +207,9 @@ descriptions for external renderers or inspect arbitrary SVG or canvas.
 The words beside the arrow and the table beside a chart write a measure as an
 amount, `3,775`. Add `plain: true` to a mark whose measure is a place on an
 axis, such as a year, and it is read out with its plain digits. Highcharts
-scatter points carry it already. The number an assistant receives never changes.
+scatter points carry it already. Add `mean: true` to a mark whose measure is a
+mean you worked out, and it is read out rounded, `3,775.33`, as a line's dot is.
+The number an assistant receives never changes: it keeps every digit.
 
 ### Prepare an assistant turn
 
@@ -422,7 +424,7 @@ during the drag then prevents the press and the selection.
 
 | part | what |
 |---|---|
-| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector, name? }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them), or a part of a chart a look at a column points at. Its optional `name` is what the pointer's sentences call it (`the axis title of "price"`; absent: `the control "<selector>"`). Every control `placementOf` places is named for a person: `the step back button`, `the bookmark button`, `step "s3"`, `the clear button for the selection on "flown"`, `the title of the x axis` |
+| `target` | `{ on: 'chart', locate, question, element }`: the chart's [locate port](../charts/locate/README.md), the question to ask it, and the selector of the element it is drawn in; or `{ on: 'element', selector, name?, enabled? }`: a desk control by its stable hook (`[data-step="back"]`, the locate guide lists them), or a part of a chart a look at a column points at. Its optional `name` is what the pointer's sentences call it (`the axis title of "price"`; absent: `the control "<selector>"`). Every control `placementOf` places is named for a person: `the step back button`, `the bookmark button`, `step "s3"`, `the clear button for the selection on "flown"`, `the title of the x axis`. Its optional `enabled: true` asks for a control that is on; a field control sets it. Where the page holds the control several times, the arrow asks each copy that is drawn, one in view first |
 | `gesture` | `press` (the middle of the place), `drag` (along a range: left to right on `x`, from the floor up on `y`; corner to corner across a box), or `point` (no gesture: the arrow goes there and the place is highlighted) |
 | `words` | optional words beside the arrow, also handed to `announce` |
 
@@ -485,7 +487,7 @@ none either.
 |---|---|---|---|
 | `pressed` | the arrow performed the press or the drag at the place, found, seen and unmoved | `The arrow performed the act on <target> at its place on screen.` | yes, at the press |
 | `shown` | highlighted with no gesture: no glide (reduced motion, `instant`, no frame source), or the gesture is `point` | `<target> was highlighted at its place on screen, with no gesture.` | yes, at the highlight |
-| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), no element matches, or there is no page | the port's sentence, or `<target> has no place on screen: it is not on the page.` (for a control with no `name`, `no element matches it`; … `there is no page to show it on.`) | yes |
+| `no-place` | the port answers no place (its own reason and sentence, `other-field` included), no element matches, or there is no page | the port's sentence, or `<target> has no place on screen: it is not on the page.` (for a control with no `name`, `no element matches it`; … `there is no page to show it on.`); or the target asks for a control that is on (`enabled: true`) and it is off: `<target> cannot be pressed: it is switched off.` | yes |
 | `not-seen` | brought into view, a press there would still not reach it | `<target> cannot be seen on screen, even brought into view: <why>.` | yes |
 | `moved` | there when the arrow set off, not at the press (moved, gone or covered) | `<target> moved, went or was covered before the press, so nothing was pressed.` | yes |
 | `stopped` | ended by the signal, `clear()` or `dispose()` | `Stopped before the act on <target> landed: nothing landed.` | never |

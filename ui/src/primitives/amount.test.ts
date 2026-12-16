@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { repeatNote } from '../charts/groups/groups.js';
 import { undrawnWords } from '../contract/marks/words.js';
 import { filteredWords, partlyWords, pointedWords } from '../linkedPhrases/phraseRows.js';
-import { amountText, measureText, numberText, unitSign, withUnit } from './amount.js';
+import { amountText, meanText, measureText, numberText, unitSign, withUnit } from './amount.js';
 import { excludedNote, noValueNote, outsideNotes, undatedNote } from './scales.js';
 
 it.each([
@@ -47,6 +47,21 @@ it('writes what a mark measures the way its chart does', () => {
   expect(measureText({ measure: 2008, plain: true })).toBe('2008');
   expect(measureText({ measure: 2008, plain: true }, 'kg')).toBe('2008 kg');
   expect(measureText({ measure: 13.3, plain: true }, '%')).toBe('13.3%');
+});
+
+it.each([
+  [11326 / 3, '3,775.33'], [1e4 / 3, '3,333.33'], [4, '4'], [2.006, '2.01'], [-1234.567, '-1,234.57'],
+  [1 / 3, '0.333'], [0.0001234567, '0.000123'], [-2 / 3, '-0.667'], [0.99999, '1'], [0, '0'],
+])('a mean of %s is written %s, in a tooltip and beside the arrow alike', (mean, text) => {
+  expect(meanText(mean)).toBe(text);
+  expect(measureText({ measure: mean, mean: true })).toBe(text);
+  expect(measureText({ measure: mean, mean: true }, 'ms')).toBe(`${text} ms`);
+});
+
+it('a mean that is also a place on an axis is rounded and keeps its plain digits', () => {
+  expect(measureText({ measure: 6025 / 3, plain: true, mean: true })).toBe('2008.33');
+  expect(measureText({ measure: 6025 / 3, plain: true })).toBe(String(6025 / 3));
+  expect(measureText({ measure: 11326 / 3, mean: false })).toBe('3,775.3333333333335');
 });
 
 it.each([

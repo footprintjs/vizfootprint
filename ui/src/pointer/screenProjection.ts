@@ -31,7 +31,7 @@ export interface Binding {
 
 export type CueFrame = BarFrame | { readonly element: Element };
 /** What the arrow says at a mark: its name, and its measure the way the chart writes it. */
-export type CueWords = Pick<ScreenBar, 'label' | 'measure' | 'plain'> & { readonly unit: string };
+export type CueWords = Pick<ScreenBar, 'label' | 'measure' | 'plain' | 'mean'> & { readonly unit: string };
 interface Target extends CueWords {
   readonly viewId: string;
   readonly field: string;
@@ -99,12 +99,12 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
     charts.push({ chart, title, unit, ...binding.axis, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
     for (let i = start; i < end; i++) {
       const row = rows[i]!;
-      const { label, measure, outline, plain } = row;
+      const { label, measure, outline, plain, mean } = row;
       if (label.length > MAX_BYTES) return fail('context_too_large');
       const mark: string = snapshot.slice(0, 12) + '-' + (marks.length + 1);
       if (i === highest) highestBins.set(chart, mark);
       marks.push({ mark, chart, label, measure, outline });
-      const targetData = { viewId: binding.viewId, field: binding.field, label, measure, plain, unit };
+      const targetData = { viewId: binding.viewId, field: binding.field, label, measure, plain, mean, unit };
       if (nativeBar) targets.set(mark, { frame, ...targetData });
       else {
         const { element: target, key } = row as ScreenMark;

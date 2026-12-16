@@ -9,11 +9,17 @@ export interface ScreenBar {
    * as `2008`. Without it the number is an amount, and is read out as `3,775`.
    */
   readonly plain?: boolean;
+  /**
+   * The chart worked this number out as a mean and writes it rounded: two
+   * decimals, or three digits below one. It is read out as it is written. The
+   * number here keeps every digit, for a reader that compares.
+   */
+  readonly mean?: boolean;
 }
 
 /** Read each display fact once, and nothing else a host's row may carry. */
-export function copyBar({ label, measure, outline, plain }: ScreenBar): ScreenBar {
-  return { label, measure, outline, ...(plain === true && { plain }) };
+export function copyBar({ label, measure, outline, plain, mean }: ScreenBar): ScreenBar {
+  return { label, measure, outline, ...(plain === true && { plain }), ...(mean === true && { mean }) };
 }
 
 export const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0;

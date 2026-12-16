@@ -139,6 +139,8 @@ export interface BrushHandlers {
   onPointerMove(ev: ReactPointerEvent<SVGSVGElement>): void;
   onPointerUp(ev: ReactPointerEvent<SVGSVGElement>): void;
   onPointerCancel(ev: ReactPointerEvent<SVGSVGElement>): void;
+  /** The menu a press with Ctrl opens on a Mac takes that press: it is then no click. */
+  onContextMenu(): void;
 }
 
 export interface HorizontalBrush {
@@ -213,8 +215,11 @@ const bands = (spans: readonly (readonly [number, number])[]): BandRange[] => sp
  */
 export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEmit }: PlaneOptions) {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  /** The drag in progress, and the range that stood drawn before it (`before`): what a drag that lands nothing puts back. */
-  const dragRef = useRef<{ start: readonly number[]; target: EventTarget; before: readonly BandRange[] | null } | null>(null);
+  /**
+   * The press in progress: whether it draws (`startsDrag`; with Ctrl it is a click or nothing), and the range
+   * that stood drawn before it (`before`), which a press that lands nothing puts back.
+   */
+  const dragRef = useRef<{ start: readonly number[]; target: EventTarget; draws: boolean; before: readonly BandRange[] | null } | null>(null);
   const [live, setLive] = useState<readonly BandRange[] | null>(null);
   useIsomorphicLayoutEffect(() => {
     dragRef.current = null;
@@ -254,30 +259,34 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
 
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
-    if (!startsDrag(ev)) return;
+    if (ev.button) return;
     // the axis labels live inside this svg — a click there opens the encoding
     // picker and must NOT start (or, on release, clear) a brush
     const target = ev.target as Element;
     if (typeof target.closest === 'function' && target.closest('.vzf-axis-group')) return;
-    if (onEmit !== undefined) takeDrag(ev);
+    const draws = startsDrag(ev);
+    if (draws && onEmit !== undefined) takeDrag(ev);
     const px = pxFromEvent(ev);
-    dragRef.current = { start: px, target: ev.target, before: dragRef.current === null ? live : dragRef.current.before };
+    dragRef.current = { start: px, target: ev.target, draws, before: dragRef.current === null ? live : dragRef.current.before };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
     keys.drop();
-    setLive(px.map((start) => ({ start, span: 0 })));
+    if (draws) setLive(px.map((start) => ({ start, span: 0 })));
   };
   const onPointerMove = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag?.draws) return;
     const px = pxFromEvent(ev);
     setLive(px.map((p, at) => ({ start: Math.min(drag.start[at]!, p), span: Math.abs(p - drag.start[at]!) })));
   };
   const onPointerUp = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (!drag) return;
-    dragRef.current = null;
     const px = pxFromEvent(ev);
-    if (px.some((p, at) => Math.abs(p - drag.start[at]!) < 4)) {
+    const still = px.map((p, at) => Math.abs(p - drag.start[at]!) < 4);
+    // a press that draws nothing and moved is no click either: the range that stood is in force still
+    if (!drag.draws && still.includes(false)) return drop();
+    dragRef.current = null;
+    if (still.includes(true)) {
       // a click, not a drag (on a box: no extent on one side) — the completion discipline's tap arm
       setLive(null);
       tap(px, drag.target);
@@ -299,6 +308,10 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     dragRef.current = null;
     setLive(drag.before);
   };
+  // a finger that rests before it draws opens the same event on some phones, so only a press that draws nothing ends here
+  const onContextMenu = (): void => {
+    if (dragRef.current?.draws === false) drop();
+  };
 
   return {
     svgRef,
@@ -306,7 +319,7 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     edges: keys.edges,
     handlers: {
       ...(onEmit === undefined ? {} : { 'data-vzf-drag': axes.length === 2 ? 'xy' as const : axes[0]!.axis }),
-      onPointerDown, onPointerMove, onPointerUp, onPointerCancel: drop,
+      onPointerDown, onPointerMove, onPointerUp, onPointerCancel: drop, onContextMenu,
     },
     drop,
   };

@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { railKeyTarget } from '../../time/railKeys.js';
 import type { DataTimeProps, Period, periodScale } from './model.js';
+import { startsDrag } from '../../primitives/takeDrag.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 type Scale = NonNullable<ReturnType<typeof periodScale>>;
@@ -86,7 +87,7 @@ export function usePeriodInput<P extends Period>(
   }
 
   function onPointerDown(event: Pointer) {
-    if (event.button !== 0 || pointer.current !== null || scale.locked) return event.preventDefault();
+    if (!startsDrag(event) || pointer.current !== null || scale.locked) return event.preventDefault();
     pointer.current = event.pointerId;
   }
 

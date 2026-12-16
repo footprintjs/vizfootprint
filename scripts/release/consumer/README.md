@@ -39,7 +39,8 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 
 - It imports the public ES modules in Node and resolves every public asset, including the browser UMD entry.
   It checks named imports in all four package guides and runs the root README as one script with 25 assertions.
-  Every link of an installed guide must lead to a file in the same package or to its address at the matching source tag.
+  Every link and picture of an installed guide, in Markdown or HTML, must lead to a file in the same package or to its address at the matching source tag.
+  An address of this repository at a branch is refused: the branch moves on, and the installed guide does not.
   `npm run docs:check` applies this [one rule](readme-links.mjs) to the files npm would pack, so a wrong link shows before an install.
 - The seven standalone examples, including a size-aware measurement, their index and the complete dashboard skill must match the checkout.
   The skill's dashboard adapter imports with its sibling module. The AgentFootprint example makes

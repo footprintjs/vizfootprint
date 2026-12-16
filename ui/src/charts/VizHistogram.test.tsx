@@ -203,6 +203,21 @@ describe('VizHistogram — the tap gestures (click a bucket / click-again clears
     expect(onEmit).toHaveBeenCalledWith({ rawValue: [50, { exclusive: 75 }], encoding: { kind: 'interval', field: 'price' } });
   });
 
+  it('with Ctrl it is the same click, and a drag selects nothing', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<VizHistogram data={BINS} field="price" onEmit={onEmit} />);
+    const svg = container.querySelector('svg.vzf-histogram')!;
+    const press = (from: number, to: number): void => {
+      fireEvent.pointerDown(svg, { clientX: PX(from), pointerId: 1, ctrlKey: true });
+      fireEvent.pointerMove(svg, { clientX: PX(to), pointerId: 1, ctrlKey: true });
+      fireEvent.pointerUp(svg, { clientX: PX(to), pointerId: 1, ctrlKey: true });
+    };
+    press(30, 80);
+    expect(onEmit).not.toHaveBeenCalled();
+    press(60, 60);
+    expect(onEmit.mock.calls).toEqual([[{ rawValue: [50, { exclusive: 75 }], encoding: { kind: 'interval', field: 'price' } }]]);
+  });
+
   it('clicking the SELECTED bucket again emits the CLEARED interval (derived from the fold, not local state)', () => {
     const onEmit = vi.fn();
     const { container } = render(

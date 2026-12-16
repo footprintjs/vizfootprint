@@ -14,7 +14,8 @@ const ENDS = ['pointerup', 'pointercancel', 'pointerdown'] as const;
 
 /**
  * Does this press start a drag? The first button alone, and not with Ctrl, which opens the menu on a Mac (the
- * filter of d3-brush and d3-drag). Any other press draws no range, clears none and moves nothing.
+ * filter of d3-brush and d3-drag). Any other press draws no range and moves nothing. With Ctrl it may still be a
+ * click: where no menu opens, it presses what it lands on.
  */
 export function startsDrag({ button, ctrlKey }: { readonly button: number; readonly ctrlKey: boolean }): boolean {
   return !button && !ctrlKey;

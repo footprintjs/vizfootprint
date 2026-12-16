@@ -27,6 +27,17 @@ describe('tickFit — which way a row of names is written', () => {
     expect(slantsLabels([LONG], row(8, { room: 16 }))).toBe(false);
   });
 
+  it('what counts is the letters of the whole row: a level name is cut one character short of its band', () => {
+    // a band of 88px is wider than the 87px the slant holds, and still shows one letter less
+    const at: NamesRow = { band: 88, from: 1000, room: 56 };
+    expect([false, true].map((slanted) => fitTick(LONG, slanted, at, 0).text)).toEqual(['Carbapenemas…', 'Carbapenemase…']);
+    expect(slantsLabels([LONG], at)).toBe(true);
+    // the first tick has 49px to its left, 10 characters along the slant: it loses 3 letters, each later name gains 1
+    const edge: NamesRow = { ...at, from: 5 };
+    expect(slantsLabels([LONG, LONG, LONG, LONG], edge)).toBe(false);
+    expect(slantsLabels([LONG, LONG, LONG, LONG, LONG], edge)).toBe(true);
+  });
+
   it('no name pays for a long neighbour: a row that would cut one its band holds stays level', () => {
     // the first tick has 30px to its left, so ~39px along the slant (6 characters), and its band holds 7
     const edge = row(7, { from: 9 });
@@ -35,7 +46,7 @@ describe('tickFit — which way a row of names is written', () => {
     expect(slantsLabels(['Mesa', LONG], edge)).toBe(true);
   });
 
-  it('over every row: a name its band holds is drawn whole, and a turned row shows more of some name than its band would', () => {
+  it('over every row: a name its band holds is drawn whole, and the row is written the way that shows more letters of it', () => {
     let turned = 0;
     let level = 0;
     // a fixed pseudo-random walk: the same rows on every machine
@@ -48,10 +59,11 @@ describe('tickFit — which way a row of names is written', () => {
       const fits = names.map((name, i) => fitTick(name, slanted, at, i));
       for (const [i, name] of names.entries()) if (fitsBand(name, at.band)) expect(fits[i]!.text, `${name} in ${JSON.stringify(at)}`).toBe(name);
       expect(fits.every((fit) => fit.rotate === slanted)).toBe(true);
-      if (slanted) {
-        turned += 1;
-        expect(names.some((name, i) => fits[i]!.text.length > fitTick(name, false, at, i).text.length)).toBe(true);
-      } else level += 1;
+      const letters = (way: boolean): number => names.reduce((sum, name, i) => sum + fitTick(name, way, at, i).text.replace('…', '').length, 0);
+      const pays = names.some((name, i) => fitsBand(name, at.band) && fitTick(name, true, at, i).clipped);
+      expect(slanted, `${names.join()} in ${JSON.stringify(at)}`).toBe(!pays && letters(true) > letters(false));
+      if (slanted) turned += 1;
+      else level += 1;
     }
     expect(Math.min(turned, level)).toBeGreaterThan(300);
   });

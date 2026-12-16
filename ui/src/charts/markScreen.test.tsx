@@ -340,6 +340,29 @@ describe('marks on a committed chart', () => {
     expect(r.read()!.marks).toBe('context_too_large');
   });
 
+  it('says that a line’s dot is a mean, which it writes rounded, and that no other chart works one out', () => {
+    const bin = { x0: 0, x1: 1, count: 3 };
+    const box = { category: 'A', count: 3, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4, outliers: [] };
+    const means = (chart: (screen: MarkScreen) => JSX.Element) => {
+      const r = receiver();
+      const view = render(chart(r.screen));
+      const said = r.marks().map(mark => [mark.measure, mark.mean]);
+      view.unmount();
+      return said;
+    };
+    const thirds = [{ at: 1, value: 3775 }, { at: 1, value: 3775 }, { at: 1, value: 3776 }];
+    expect(means(screen => <VizLine data={thirds} screen={screen} />)).toEqual([[11326 / 3, true]]);
+    expect({
+      scatter: means(screen => <VizScatter data={[{ id: 'a', x: 1, y: 3 }]} screen={screen} />),
+      bar: means(screen => <VizBar data={[{ category: 'A', count: 3 }]} markScreen={screen} />),
+      histogram: means(screen => <VizHistogram data={[bin]} screen={screen} />),
+      heatmap: means(screen => <VizHeatmap data={[{ ...bin, y: 'A' }]} screen={screen} />),
+      boxplot: means(screen => <VizBoxPlot data={[box]} screen={screen} />),
+    }).toEqual({
+      scatter: [[3, undefined]], bar: [[3, undefined]], histogram: [[3, undefined]], heatmap: [[3, undefined]], boxplot: [[3, undefined]],
+    });
+  });
+
   it('says that a scatter writes its y with plain digits, a place on its axis, and that every other chart writes an amount', () => {
     const bin = { x0: 0, x1: 1, count: 2008 };
     const box = { category: 'A', count: 2008, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4, outliers: [] };

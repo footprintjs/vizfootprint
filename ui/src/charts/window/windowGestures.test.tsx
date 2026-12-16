@@ -301,7 +301,7 @@ describe('a drag with Shift held pans', () => {
     expect(s.emitted[1]!.rawValue).toBeNull();
   });
 
-  it('without Shift the press is the brush\'s, on an axis label the label\'s, and another button draws nothing', () => {
+  it('without Shift the press is the brush\'s, and on an axis label the label\'s', () => {
     const s = scatter();
     // a plain drag is the brush: one interval on x
     fireEvent.pointerDown(s.svg(), { pointerId: 1, ...at(0.2, 0.5) });
@@ -311,13 +311,6 @@ describe('a drag with Shift held pans', () => {
     expect(s.emitted[0]!.encoding).toEqual({ kind: 'interval', field: 'x' });
     expect((s.emitted[0]!.rawValue as number[])[0]).toBeCloseTo(20, 6);
     expect((s.emitted[0]!.rawValue as number[])[1]).toBeCloseTo(60, 6);
-    // the second button opens a menu, as Ctrl does on a Mac: with Shift it is no pan, and no range either
-    for (const menu of [{ button: 2 }, { ctrlKey: true }]) {
-      down(s.svg(), 0.2, 0.5, menu);
-      move(s.svg(), 0.6, 0.5);
-      up(s.svg(), 0.6, 0.5);
-    }
-    expect(s.emitted).toHaveLength(1);
     // a press on an axis label is the label's
     const label = s.container.querySelector('.vzf-axis-group')!;
     fireEvent.pointerDown(label, { shiftKey: true, pointerId: 1, ...at(0.5, 0.5) });
@@ -325,6 +318,30 @@ describe('a drag with Shift held pans', () => {
     up(s.svg(), 0.9, 0.5);
     expectSpan(drawn(s.svg()).x, [0, 100]);
     expect(s.onWindow).not.toHaveBeenCalled();
+  });
+
+  it.each([['the second button', { button: 2 }], ['Ctrl', { ctrlKey: true }]])('%s opens a menu: with Shift it pans nothing and draws no range', (_, menu) => {
+    const s = scatter({ window: { x: [20, 60] } });
+    down(s.svg(), 0.2, 0.5, menu);
+    move(s.svg(), 0.6, 0.5, menu);
+    expectSpan(drawn(s.svg()).x, [20, 60]);
+    expect(s.svg().querySelector('rect.vzf-brush')).toBeNull();
+    up(s.svg(), 0.6, 0.5, menu);
+    expect(s.onWindow).not.toHaveBeenCalled();
+    expect(s.emitted).toEqual([]);
+  });
+
+  it('a click with Ctrl is the brush\'s click, and none once it opened the menu', () => {
+    const s = scatter();
+    const click = (during: () => void = () => undefined): void => {
+      fireEvent.pointerDown(s.svg(), { ctrlKey: true, pointerId: 1, ...at(0.5, 0.5) });
+      during();
+      up(s.svg(), 0.5, 0.5, { ctrlKey: true });
+    };
+    click(() => { fireEvent.contextMenu(s.svg()); });
+    expect(s.emitted).toEqual([]);
+    click();
+    expect(s.emitted.map((e) => e.rawValue)).toEqual([null]);
   });
 });
 

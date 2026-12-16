@@ -7,9 +7,10 @@
  *
  *   13.3, % of x    13.3% of x        and the words behind that sign follow it
  *
- * The digits are the number's own (`String`), every one of them: nothing is rounded here. It is words for
- * people only. An agent, a record and a press carry the number itself. And they are for amounts only: a
- * place on an axis (a tick, a bin's edge, a reference line) keeps the axis's format, so a year reads `2019`.
+ * The digits are the number's own (`String`), every one of them. Only a mean the chart itself worked out is
+ * rounded (`meanText`). It is words for people only. An agent, a record and a press carry the number itself.
+ * And they are for amounts only: a place on an axis (a tick, a bin's edge, a reference line) keeps the axis's
+ * format, so a year reads `2019`.
  */
 
 /** A number with its thousands grouped. Anything that is no plain decimal (`1e+21`, `NaN`) is written as it is. */
@@ -33,7 +34,19 @@ export function amountText(value: number, unit?: string): string {
   return withUnit(numberText(value), unit);
 }
 
-/** What a drawn mark measures, with its unit, the way its chart writes it: an amount, or a number with its plain digits (`ScreenBar.plain`). */
-export function measureText({ measure, plain }: { readonly measure: number; readonly plain?: boolean }, unit?: string): string {
-  return plain ? withUnit(String(measure), unit) : amountText(measure, unit);
+/** A mean a chart worked out, to two decimals, or to three digits below one, so a small mean is never read as zero. */
+function roundedMean(mean: number): number {
+  return Math.abs(mean) < 1 ? Number(mean.toPrecision(3)) : Math.round(mean * 100) / 100;
+}
+
+/** That mean as it is written. */
+export const meanText = (mean: number): string => numberText(roundedMean(mean));
+
+/**
+ * What a drawn mark measures, with its unit, the way its chart writes it: an amount, or a number with its plain
+ * digits (`ScreenBar.plain`); either one rounded where the chart worked it out as a mean (`ScreenBar.mean`).
+ */
+export function measureText({ measure, plain, mean }: { readonly measure: number; readonly plain?: boolean; readonly mean?: boolean }, unit?: string): string {
+  const value = mean ? roundedMean(measure) : measure;
+  return plain ? withUnit(String(value), unit) : amountText(value, unit);
 }

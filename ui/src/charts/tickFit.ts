@@ -58,35 +58,43 @@ function slantHolds({ band, from, room }: NamesRow, i: number): number {
   return Math.min(room / Math.sin(rad), bandCentre(from, band, i) / Math.cos(rad));
 }
 
+/** The room a level label is cut to: its band, less one character, so two cut neighbours do not run together (Highcharts' label `padding`). */
+const levelHolds = ({ band }: NamesRow): number => band - TICK_CHAR_PX;
+
+/** How many letters of a label `px` pixels show, as {@link clipToWidth} cuts it: by its length alone, so a row is read once, not drawn twice. */
+function lettersIn(label: string, px: number): number {
+  const held = Math.max(1, Math.floor(px / TICK_CHAR_PX));
+  return label.length <= held ? label.length : Math.max(1, held - 1);
+}
+
 /**
  * Does an axis write its labels on the slant? All of them, or none: a chart
  * library turns an axis, never one name on it (Vega-Lite, Highcharts, Plotly).
- * The row turns when a label is wider than its band and the slant holds more of
- * it than the band does. Over wide bands, or beneath a short chart, it holds
- * less, so there the row stays level and the long label is cut to its band
- * (Highcharts stops turning a row at a fixed 80 px, its `autoRotationLimit`).
- * Nor does a row turn where the slant would cut a label its own band holds.
+ * The row turns when some label is wider than its band and the slant shows more
+ * letters of the row than its bands do. Over wide bands, or beneath a short
+ * chart, it shows fewer, so there the row stays level and a long label is cut
+ * to its band (Highcharts stops turning a row at a fixed 80 px, its
+ * `autoRotationLimit`). Nor does a row turn where the slant would cut a label
+ * its own band holds.
  */
 export function slantsLabels(labels: readonly string[], row: NamesRow): boolean {
-  let turns = false;
+  let gained = 0;
   for (const [i, label] of labels.entries()) {
     const held = slantHolds(row, i);
-    if (!fitsBand(label, row.band)) turns ||= held > row.band;
+    if (!fitsBand(label, row.band)) gained += lettersIn(label, held) - lettersIn(label, levelHolds(row));
     else if (!fitsBand(label, held)) return false;
   }
-  return turns;
+  return gained > 0;
 }
 
 /**
  * Write label `i` of a row the way its axis does ({@link slantsLabels}): on the
- * slant, cut to what it holds there, or level, cut to its band. A label cut to
- * its band leaves one character free, so two cut neighbours do not run together
- * (Highcharts' label `padding`).
+ * slant, cut to what it holds there, or level, cut to its band.
  */
 export function fitTick(label: string, slanted: boolean, row: NamesRow, i: number): TickFit {
   if (slanted) return { rotate: true, ...clipToWidth(label, slantHolds(row, i), TICK_CHAR_PX) };
   if (fitsBand(label, row.band)) return { rotate: false, text: label, clipped: false };
-  return { rotate: false, ...clipToWidth(label, row.band - TICK_CHAR_PX, TICK_CHAR_PX) };
+  return { rotate: false, ...clipToWidth(label, levelHolds(row), TICK_CHAR_PX) };
 }
 
 /** A row as the axis part draws it (`Axis`): one tick at the centre of each band, with the whole name kept for hover where it is cut. */

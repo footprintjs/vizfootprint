@@ -10,6 +10,7 @@ interface DrawnMark {
   readonly measure: number;
   readonly outline: ScreenMark['outline'];
   readonly plain?: ScreenMark['plain'];
+  readonly mean?: ScreenMark['mean'];
   /** Several rows can supply a single mean. */
   readonly rows?: number;
   /** A scrollable chart can clip a mark between reads without a render. */

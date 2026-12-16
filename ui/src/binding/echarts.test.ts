@@ -69,6 +69,15 @@ describe('ECharts SVG scatter adapter', () => {
     expect(reads.at(-1)!()!.marks[0]).not.toHaveProperty('plain');
   });
 
+  it('hands on that a point’s number is a mean, so it is read out rounded', () => {
+    const { points, finish, reads } = setup();
+    expect(reads[0]!()!.marks[0]).not.toHaveProperty('mean');
+    Object.assign(points[0]!, { mean: true });
+    finish();
+    expect(reads.at(-1)!()!.marks).toMatchObject([{ key: 'a', measure: 40, mean: true }, { key: 'b' }]);
+    expect(reads.at(-1)!()!.marks[1]).not.toHaveProperty('mean');
+  });
+
   it('retires old reads at the first rendered frame and publishes only on finish', () => {
     const { rendered, finish, reads, sink, points, a, shape, description } = setup();
     rendered();

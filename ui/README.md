@@ -580,7 +580,7 @@ A count or a measured value is an amount, and a chart writes it for a person to 
 
 A tick, the edge of a bin, a reference line, a scatter's x and y and a box plot's quartiles are places on an axis, so they keep plain digits or the axis's own format. A column of years is drawn on a number axis, and a year reads `2019`, never `2,019`. From ten thousand up a tick is written against one unit (`20k`), so it needs no comma either.
 
-A mark shared with an assistant, or with the table beside a chart, is read out the way its chart writes it. `plain: true` on the mark says that its measure is such a place. The scatter, the table, a reference line and the ends of an error bar say it themselves. For a mark of your own, see [marks from your own renderer](src/pointer/README.md#choose-one-binding-per-view).
+A mark shared with an assistant, or with the table beside a chart, is read out the way its chart writes it. `plain: true` on the mark says that its measure is such a place. The scatter, the table, a reference line and the ends of an error bar say it themselves. `mean: true` says that the measure is a mean the chart worked out, so it is read out rounded, as the tooltip writes it. A line's dots say it themselves. The mark keeps every digit, and that is the number an assistant receives. For a mark of your own, see [marks from your own renderer](src/pointer/README.md#choose-one-binding-per-view).
 
 ### One axis part
 
@@ -601,7 +601,7 @@ A tick can also say how its label sits:
 | on the tick | what it does |
 |---|---|
 | `textAnchor: 'start'` or `'end'` | a bottom label drawn from, or up to, its tick: how the first and last date of an axis are turned inward |
-| `slanted: true` | a bottom label drawn on the slant, ending at its tick. A chart writes the names under its axis level or slanted as a whole, never a mix: it slants the row once a name is wider than its band and the slant keeps more of it, and leaves the row level where a slant would cut a name its band holds |
+| `slanted: true` | a bottom label drawn on the slant, ending at its tick. A chart writes the names under its axis level or slanted as a whole, never a mix: it slants the row once a name is wider than its band and the slant shows more letters of the whole row, and leaves the row level where a slant would cut a name its band holds |
 | `title` | the whole text, shown on hover, when `label` is a shortened form |
 
 `labelBounds` is the drawing's left and right edges. Given them, a centred bottom label is moved inside the drawing, and a side label wider than the room between the axis and the edge is squeezed into it. Three labels are not kept inside: a bottom label wider than the whole drawing, a tick whose `textAnchor` is `'start'` or `'end'`, and a slanted tick. The chart that asked for those placed them. Without `labelBounds` every label is drawn as written.
@@ -693,7 +693,8 @@ page takes a finger's drag on it.
 passes, and the next press on them would start a drag of the browser's own, which cancels the pointer: the
 second range was lost. So while a chart reads a drag, the browser starts no selection and no drag (d3-drag's
 rule). Between gestures the page's text is selected and copied as always. Only the first button draws or
-clears, and not with Ctrl, which opens the menu on a Mac (d3-brush's filter).
+clears. With Ctrl, which opens the menu on a Mac, it draws and moves nothing (d3-brush's filter); where no menu
+opens, a click with Ctrl is still a click.
 
 ### …and when the targets would overlap, they cannot all be honoured
 

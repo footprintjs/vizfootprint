@@ -42,12 +42,12 @@ function picture<D>(
       if (++visited > MAX_SCREEN_ROWS || !current()) throw Error();
       const row = project(d);
       if (row === undefined) { omitted++; return; }
-      const { key, label, measure, outline = 'none', plain = kind === 'scatter' } = row;
+      const { key, label, measure, outline = 'none', plain = kind === 'scatter', mean } = row;
       if (!text(key) || keys.has(key) || nodes.has(this) || this.namespaceURI !== svg ||
           this.localName !== tag || !root.contains(this) || !available(this) || !painted(this)) throw Error();
       keys.add(key);
       nodes.add(this);
-      marks.push({ ...copyBar({ label, measure, outline, plain }), key, element: this });
+      marks.push({ ...copyBar({ label, measure, outline, plain, mean }), key, element: this });
     });
   } catch {
     // Never forward a partial join or a host exception containing row data.
