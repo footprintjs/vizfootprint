@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Read a chart summary and open a measured data table with `ChartAccess` from `vizfootprint-ui/accessibility`. Optional polite announcements follow committed changes. Native tables notify readers as the visible rows change on scroll.
+- Improve the contrast of chart labels, omitted data notices, table headings and status text in both themes. Keyboard focus outlines the active sort header.
+- Show proportions and comparisons with `IconArray` and `Headline` from `vizfootprint-ui/infographic`. Attach a short callout to one observation and share its measured mark with a reader or assistant.
+
 - Build custom history controls with `vizfootprint-ui/history`. The time bar shares their navigation and bookmark rules. Use `openHistoryPages` from `vizfootprint/session` to read recent ancestors from a session or a host index.
 
 - Connect an external chart with `bindChartContext` from `vizfootprint-ui/binding`. Load Highcharts, visx, D3 or ECharts adapters separately to describe settled SVG draws and optionally point at measured marks.

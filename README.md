@@ -18,6 +18,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/blob/main/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
   <a href="#status-and-install"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
@@ -370,6 +371,8 @@ The library is in Beta. Its four packages are `vizfootprint` (the library), `viz
 
 ### Quality checks
 
+[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/tree/main/bench/accessibility) check focus, names, values and updates in Chromium at 320 px. The badge counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
+
 [Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
 
 ### Release notes and upgrades
@@ -685,7 +688,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 45 released · 13 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 45 released · 17 remaining for release <!-- foundations -->
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 
@@ -735,6 +738,8 @@ These changes are in [8.0.0](CHANGELOG.md). Update all four packages together. H
 
 ## Dashboard foundations
 
+**Accessible chart summaries and infographics (F49–F52, unreleased)** · [Add a table and polite updates](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/accessibility) to a chart. The reader and an authorized assistant share the same committed marks. [Show a proportion or comparison](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/infographic) with a keyboard-selectable observation and a short callout.
+
 **History Binding (F44–F48, unreleased)** · [Replay the same investigation](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/?history) in D3, visx, Highcharts or ECharts. [Build your own controls](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/history) with the time bar's navigation rules. [Read recent steps](https://github.com/footprintjs/vizfootprint/tree/main/src/session/historyPages) without copying the log.
 
 **Context Binding (F38–F43, unreleased)** · [Bring your own chart](https://github.com/footprintjs/vizfootprint/tree/main/ui/src/binding). Describe completed renders and optionally point to measured marks. [Compare four renderers](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/) with the same data.
@@ -782,6 +787,10 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F46 | Merged | Time bar | Shared visible steps, refusal and retry rules. Awaiting release. |
 | F47 | Merged | Native and external charts | A native bar and D3 replayed the same branches in Chromium. |
 | F48 | Merged | Four-renderer demo | Chromium verified forks, replay and the on-demand reader in the companion example. |
+| F49 | Testing | Shared chart reader | Both readers got 4 → 6 on fixed D3 axes. Scroll, horizontal units, omissions and focus during redraw passed on Nodes 22 and 24. |
+| F50 | Testing | Infographic blocks | Icon arrays and comparison figures passed keyboard, unit and point-only checks. |
+| F51 | Testing | Accessibility benchmark | 15 Chromium scenarios and a count check passed. Manual speech checks remain open. |
+| F52 | Testing | Shared reader demo | At 320 and 1,120 px, the table and assistant agreed on measured zero, unavailable values and recovery. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

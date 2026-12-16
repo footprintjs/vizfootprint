@@ -1,10 +1,9 @@
-import { useMemo } from 'react';
+import { useMarkGrant } from '../chartContext/useMarkGrant.js';
 import { useCustomChart, useExpectedCharts } from '../chartContext/index.js';
 import { bandCentre, bandWidth, clipToWidth, linearScale, type LinearScale } from '../primitives/scales.js';
 import { EmptyLayer, RowLabel } from './labels.js';
 import { ObservationMark } from './Observation.js';
 import { plan, type PlotProps, type RuleProps, type Series } from './parts.js';
-import type { MarkScreen } from '../contract/locate.js';
 
 interface Draw {
   series: Series;
@@ -14,21 +13,6 @@ interface Draw {
   x: LinearScale;
   top: number;
   step: number;
-}
-
-/** Resolve a host grant only when a permitted root actually mounts. */
-function useGrant(screen: PlotProps['screen'], id: string) {
-  return useMemo((): MarkScreen | undefined => {
-    if (!screen) return;
-    let binding: MarkScreen | undefined;
-    return {
-      attach(read) {
-        binding = screen(id);
-        return binding ? binding.attach(read) : () => {};
-      },
-      changed() { binding?.changed?.(); },
-    };
-  }, [screen, id]);
 }
 
 function DrawLayer({ series, plot, x, top, step, rule, multiple }: Draw) {
@@ -44,7 +28,7 @@ function DrawLayer({ series, plot, x, top, step, rule, multiple }: Draw) {
     },
     actions: layer.onSelect && marks.length ? ['select'] : [],
     details: { glyph, stem: series.stem, guide: rule?.label, target: rule?.value, selected: selected?.label },
-  }, useGrant(plot.screen, id));
+  }, useMarkGrant(plot.screen, id));
   const seriesLabel = multiple ? layer.title ?? layer.value : undefined;
   return <g ref={refs?.root} role="group" aria-label={title}>
     {!marks.length && <EmptyLayer title={seriesLabel ?? title} omitted={omitted} width={plot.width}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The same mounted chart with and without a reader. Its mark refs never change the picture. */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createDashboardContext, DashboardContextProvider } from '../chartContext/index.js';
 import type { MarkFrame, MarkScreen } from '../contract/locate.js';
 import { selectionForView } from '../contract/selection.js';
@@ -291,11 +291,16 @@ describe('marks on a committed chart', () => {
     expect(r.read()!.omitted).toBe(2);
     expect(r.marks()[0]!.element).toBe(r.container.querySelector('tbody td'));
     const key = r.marks()[0]!.key;
+    r.screen.changed.mockClear();
     frame.scrollTop = 30;
+    fireEvent.scroll(frame);
+    expect(r.screen.changed.mock.contexts).toEqual([r.screen]);
     expect(r.facts()).toEqual([['5', 0, 'selected']]);
     expect(frame.scrollTop).toBe(30);
     frame.scrollTop = 0;
     frame.scrollLeft = 90;
+    fireEvent.scroll(frame);
+    expect(r.screen.changed).toHaveBeenCalledTimes(2);
     expect(r.marks()).toHaveLength(0);
     frame.scrollLeft = 0;
     const nameCell = r.container.querySelectorAll('tbody td')[1]!;
@@ -309,6 +314,13 @@ describe('marks on a committed chart', () => {
     expect(r.read()!.marks).toBe('unsupported');
     r.rerender(<VizTable data={data} screen={r.screen} columns={['name', 'count']} />);
     expect(r.read()!.marks).toBe('unsupported');
+
+    r.screen.changed.mockClear();
+    r.rerender(<VizTable {...props} screen={{ attach: r.screen.attach }} />);
+    fireEvent.scroll(frame);
+    r.rerender(<VizTable {...props} />);
+    fireEvent.scroll(frame);
+    expect(r.screen.changed).not.toHaveBeenCalled();
   });
 
   it('bounds the input before accumulating marks on dense charts and large maps', () => {

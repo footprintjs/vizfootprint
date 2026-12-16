@@ -29,6 +29,8 @@ const tasks = {
   'vizfootprint-ui/geo': ['Navigate and filter maps', 'GeoMap'],
   'vizfootprint-ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
   'vizfootprint-ui/reference': ['Point to a reference line', 'ReferenceLine'],
+  'vizfootprint-ui/accessibility': ['Read chart values in a table', 'ChartAccess'],
+  'vizfootprint-ui/infographic': ['Show a share or a headline', 'IconArray'],
   'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
   'vizfootprint-ui/history': ['Navigate a dashboard timeline', 'timeTravelOf'],
   'vizfootprint-ui/binding': ['Describe an external chart', 'bindChartContext'],

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const { exports: entries } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
 const sources = Object.entries(entries).filter(([name, entry]) =>
   entry.types?.startsWith('./types/binding/') || name === './history' ||
-  ['.', './context', './facets', './candlestick', './reference', './compose', './geo'].includes(name) || entry.types?.startsWith('./types/entries/'));
+  ['.', './context', './facets', './candlestick', './reference', './accessibility', './infographic', './compose', './geo'].includes(name) || entry.types?.startsWith('./types/entries/'));
 
 export const chartEntries = {
   entryPoints: Object.fromEntries(sources.map(([, entry]) => [

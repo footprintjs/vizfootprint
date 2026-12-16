@@ -4,7 +4,7 @@
  * | case             | the stylesheet                                                              |
  * |------------------|-----------------------------------------------------------------------------|
  * | a slice's group  | no rule at all: a slice appears in place, as its marks always did           |
- * | the two notes    | faint mono words that take no press, with no transition and no animation    |
+ * | the two notes    | soft mono words that take no press, with no transition and no animation    |
  * | reduced motion   | nothing to remove: the layers add no motion                                 |
  */
 import { readFileSync } from 'node:fs';
@@ -26,6 +26,6 @@ it('draws the two notes as words that take no press and do not move', () => {
   expect(from).toBeGreaterThan(-1);
   const rule = css.slice(from, css.indexOf('}', from));
   expect(rule).toContain('pointer-events: none');
-  expect(rule).toContain('fill: var(--vzf-ink-faint)');
+  expect(rule).toContain('fill: var(--vzf-ink-soft)');
   expect(rule).not.toMatch(/transition|animation/);
 });

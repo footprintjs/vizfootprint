@@ -156,6 +156,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
     columns,
     idField = 'id',
     labels,
+    screen,
     selection,
     onEmit,
     width = 520,
@@ -220,9 +221,9 @@ export function VizTable(props: VizTableProps): JSX.Element {
   // a drawn row is inside the frame and below the header, so both are on the page with it; the header's
   // CELLS are what stick (`.vzf-table thead th { position: sticky }`), so they are what is measured
   const layoutOf = (row: HTMLTableRowElement): RowLayout => ({ frame: frame.current!, header: header.current!.querySelectorAll('th'), row });
-  const requested = props.screen && props.screenColumns;
+  const requested = screen && props.screenColumns;
   const pair = requested && columns.includes(requested.label) && columns.includes(requested.measure) ? requested : undefined;
-  const screenMark = useMarkScreen(props.screen, frame, ['table', viewId, idField, pair?.label, pair?.measure], data.length,
+  const screenMark = useMarkScreen(screen, frame, ['table', viewId, idField, pair?.label, pair?.measure], data.length,
     pair ? undefined : 'unsupported');
   const labelAt = pair ? columns.indexOf(pair.label) : -1;
   // The value and its name must both be in the table's own view, below the
@@ -323,7 +324,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       data-vzf-chart="table"
     >
       {sortNotice && <p role="status" id={sortNoticeId}>{sortNotice}</p>}
-      {orderLine && <p className="vzf-table-order vzf-muted" id={sortOrderId}>{orderLine}</p>}
+      {orderLine && <p className="vzf-table-order vzf-soft" id={sortOrderId}>{orderLine}</p>}
       {data.length === 0 ? (
         <div className="vzf-empty" role="status">
           no rows to show
@@ -331,11 +332,12 @@ export function VizTable(props: VizTableProps): JSX.Element {
       ) : (
         <>
           {keep && (
-            <div className="vzf-table-status vzf-muted" role="status">
+            <div className="vzf-table-status vzf-soft" role="status">
               {visibleCount} of {data.length} rows match the current selection
             </div>
           )}
-          <div ref={frame} className="vzf-table-scroll" style={{ maxHeight: height }}>
+          <div ref={frame} className="vzf-table-scroll" style={{ maxHeight: height }}
+            onScroll={screen ? () => screen.changed?.() : undefined}>
             <table
               className="vzf-table"
               aria-describedby={describedBy}
