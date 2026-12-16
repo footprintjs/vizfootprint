@@ -56,7 +56,7 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
 
   const current = explore.at === null ? null : explore.at - 1;
   const ask = (index: number): void => {
-    onSeek?.(bars[index]!.id);
+    onSeek?.(bars[index]!.target);
   };
   const seekAt = (clientX: number): void => {
     const box = track.current!.getBoundingClientRect();

@@ -127,10 +127,18 @@ The optional `skip` function also works on `timeTravelModel` and the second
 argument of `timeTravelOf`. Supply a stable, pure predicate over already
 authorized commits. Do not remove records from the input log. The rail traces
 the actual branch, then filters its bars. Arrows, page keys, Home, End, drag,
-back and forward target the same visible commit IDs. With a custom store, wire
-`onSeek` to the real commit reader. If the current commit is hidden the bar
-says which visible step it comes after (“After 7 of 7”), the rail says it is
-hidden and leaves the playhead off, and the bar still reads “Now” when that
+back and forward target the same visible steps. With a custom store, wire
+`onSeek` to the real commit reader.
+
+Words left off the rail belong to the step they were written at. A note, a
+caption or a bookmark moves no mark, so standing on one is standing at that
+step: the playhead is there, and the first press back moves the charts. Going
+to a step lands on its `target`, after the words written at it, so they stay
+with it when the next act starts a new path.
+
+Any other hidden commit changed something, so it has a place of its own. The
+bar says which visible step it comes after (“After 7 of 7”), the rail says it
+is hidden and leaves the playhead off, and the bar still reads “Now” when that
 commit is the newest one. The next arrow requests the nearest
 visible step in that direction. A wholly hidden path has no slider. Named
 bookmark tours and Return to now retain their explicit original targets.

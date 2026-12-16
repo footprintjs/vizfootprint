@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { timeTravelModel } from './index.js';
-import { skip, state } from './fork.test.helper.js';
+import { skip, state, written, writing } from './fork.test.helper.js';
 
 const rail = (cursor: string | null) => timeTravelModel({ ...state, cursor, skip });
 
@@ -20,4 +20,28 @@ it('keeps ancestry, bookmark targets and real commit ids across a hidden step', 
   expect(rail('inner').explore.behind).toBeNull();
   expect(timeTravelModel({ ...state, cursor: 'last', skip: (c) => c.id === 'last' }).explore).toMatchObject({ at: null, cursorGap: 2, behind: 0 });
   expect(timeTravelModel({ ...state, cursor: 'gone', head: 'gone', skip }).explore.behind).toBeNull();
+});
+
+it('tells words left off the rail with the step they were written at: standing there is that step, and going there keeps them', () => {
+  const at = (cursor: string, hide = writing) => timeTravelModel({ ...written, cursor, skip: hide }).explore;
+  // pick, then a note and a bookmark about it; split, then a note, which is the newest commit
+  expect(at('split-note')).toMatchObject({
+    at: 2, behind: 0, back: 'pick-flag', forward: null, stop: 'split', coverage: { shown: 2, hidden: 3 },
+    bars: [
+      { id: 'pick', target: 'pick-flag', cursor: false, head: false, ahead: false, bookmarkNames: ['Picked', 'Written'] },
+      { id: 'split', target: 'split-note', cursor: true, head: true, ahead: false, bookmarked: false },
+    ],
+  });
+  expect(at('split-note').cursorGap).toBeUndefined();
+  for (const there of ['pick', 'pick-note', 'pick-flag']) expect(at(there)).toMatchObject({ at: 1, behind: 1, back: null, forward: 'split-note', stop: 'pick' });
+  expect(at('split')).toMatchObject({ at: 2, behind: 0, back: 'pick-flag', forward: null });
+  expect(timeTravelModel({ ...written, cursor: 'split-note', skip: writing }).cursorLabel).toBe('x = region');
+  // with nothing left off, a step is gone to by its own id
+  expect(timeTravelModel(written).explore.bars.map(({ id, target }) => id === target)).toEqual([true, true, true, true, true]);
+});
+
+it('words after a step that changed something and is left off too have no bar to stand on, nor have words before the first one', () => {
+  const at = (cursor: string, hidden: readonly string[]) => timeTravelModel({ ...written, cursor, skip: (c) => writing(c) || hidden.includes(c.id) }).explore;
+  expect(at('split-note', ['split'])).toMatchObject({ at: null, cursorGap: 1, behind: 0, back: 'pick-flag', forward: null, bars: [{ id: 'pick', target: 'pick-flag' }] });
+  expect(at('pick-note', ['pick'])).toMatchObject({ at: null, cursorGap: 0, behind: null, back: null, forward: 'split-note' });
 });

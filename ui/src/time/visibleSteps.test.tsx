@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { historyActions, timeTravelOf, type SessionView } from '../history/index.js';
-import { skip, state } from '../history/fork.test.helper.js';
+import { skip, state, writing, written } from '../history/fork.test.helper.js';
 import { TimeTravelBar } from './TimeTravelBar.js';
 import { keyFromGap } from './railKeys.js';
 import { useTimeTravel, type TimeTravel } from './useTimeTravel.js';
@@ -40,6 +40,17 @@ it('standing on a hidden step, the bar says where that is, and that it is now wh
   rerender(<TimeTravelBar model={at('last', 'last')} />);
   expect(words('.vzf-timebar-step')).toBe('After 2');
   expect(words('.vzf-timebar-position')).toBe('Now');
+});
+
+it('standing on a note the rail leaves off, the bar shows the step it was written at, and the first press back moves the charts', () => {
+  const ask = vi.fn();
+  const { container } = render(<TimeTravelBar model={timeTravelOf(written, { skip: writing })} onSeek={ask} />);
+  const words = (hook: string): string => container.querySelector(hook)!.textContent!;
+  expect(words('.vzf-timebar-step')).toBe('Step 2');
+  expect(words('.vzf-timebar-position')).toBe('Now');
+  fireEvent.click(screen.getByLabelText('Step back'));
+  fireEvent.keyDown(screen.getByRole('slider'), { key: 'Home' });
+  expect(ask.mock.calls.flat()).toEqual(['pick-flag', 'pick-flag']); // after the note and the bookmark, so both stay with the step
 });
 
 it('routes hook actions through the projected targets and native bookmark acknowledgement', async () => {
