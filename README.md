@@ -499,6 +499,10 @@ import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { fileSource } from 'vizfootprint/source/file';   // the node carrier, off the browser barrel
 ```
 
+Charts come from `vizfootprint-ui`. Import its stylesheet once and put the charts inside one root,
+`<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
+layout. The [UI guide](ui/README.md) shows the smallest example.
+
 A relative path into `src/` is not a door and stops resolving the moment it
 crosses out of this package. Which symbol belongs on a barrel, which earns a
 subpath, and why the two resolutions (`dist/` outside, `src/` in a test run) are

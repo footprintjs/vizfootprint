@@ -15,7 +15,8 @@ export function mountAssistant(revision, scope) {
   // Only these two sample charts and their selections are shared.
   const metadata = Object.fromEntries(charts.map(({ viewId, title, unit }) =>
     [viewId, { title, channels: { y: { label: 'Wait', unit } } }]));
-  const dashboard = createDashboardContext({ metadata });
+  // A shared hover is part of the view, so moving the mouse would end the turn.
+  const dashboard = createDashboardContext({ metadata, includeHover: false });
   const assistant = createVizDashboardAssistant(dashboard, { charts, revision, scope });
 
   function Board({ rows, cursor, version, selected = {}, onEmit }) {

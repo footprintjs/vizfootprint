@@ -22,7 +22,7 @@
  * bookmarks there are. The bar derives nothing from the log, and every
  * navigation is a callback: the bar never changes state itself.
  */
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TimeMenu } from '../layout/timeMenu.js';
 import { useBarWidth } from './useBarWidth.js';
@@ -37,6 +37,7 @@ import { BookmarkModal, type BookmarkModalProps } from './BookmarkModal.js';
 import { notJudgedSentence } from './notJudgedWords.js';
 import { Icon } from '../primitives/icons.js';
 import type { NotJudgedReport, NotJudgedView } from '../adapter/types.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 export type TimeBarButton = 'back' | 'forward' | 'bookmark' | 'now' | 'present' | 'stop';
 interface ButtonProps {
@@ -79,7 +80,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
     return { 'data-testid': slot?.['data-testid'], name: slot?.name, 'aria-label': slot?.['aria-label'] || label };
   };
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (props.showBookmark === false) setBookmarkModalOpen(false);
   }, [props.showBookmark]);
   const presentReason = useId();

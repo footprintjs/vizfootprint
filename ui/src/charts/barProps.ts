@@ -59,7 +59,12 @@ export interface VizBarProps {
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly data: readonly BarDatum[];
-  /** Describe the actual y measure when bar height is a metric instead of a row count. */
+  /**
+   * What a bar's height measures, when it is not a number of rows. The chart is named by it
+   * (`Share delayed by airline`), and each value is written with its unit: a sign over the bar and in
+   * its words (`13.3%`), a word in its name and tooltip only (`3,775 flights`). Absent = the bars
+   * count rows.
+   */
   readonly measure?: TitledColumn;
   /**
    * THE HIGHLIGHTED PART of each bar: the same categories, each `count` the part

@@ -18,6 +18,7 @@
  * the answer is `unknown`, not `yes`; where the hit stops at a host whose
  * CLOSED shadow root holds the element, it is `unknown` too, never `covered`.
  */
+import { above, isShadowRoot, within } from './tree.js';
 
 /** The answer, with what is in the way when something is. */
 export type SeenAt =
@@ -25,18 +26,6 @@ export type SeenAt =
   | { readonly seen: 'no'; readonly reason: 'not-in-page' | 'outside-window' }
   | { readonly seen: 'no'; readonly reason: 'covered'; readonly by: Element }
   | { readonly seen: 'unknown'; readonly reason: 'no-hit-test' | 'closed-shadow-root' };
-
-/** A shadow root, told by its shape (no `instanceof`, which differs between windows). */
-const isShadowRoot = (node: Node | null): node is ShadowRoot => node !== null && node.nodeType === 11 && 'host' in node;
-
-/** The node above in the composed tree: out of a shadow root to its host. */
-const above = (node: Node): Node | null => (isShadowRoot(node.parentNode) ? node.parentNode.host : node.parentNode);
-
-/** Whether `top` is the element or lies inside it, crossing into its shadow trees. */
-function within(element: Element, top: Element): boolean {
-  for (let node: Node | null = top; node !== null; node = above(node)) if (node === element) return true;
-  return false;
-}
 
 /** Whether the element lies inside `host`'s shadow tree (at any depth). */
 function insideShadowOf(element: Element, host: Element): boolean {

@@ -236,6 +236,13 @@ describe('a categorical axis is a band', () => {
     expect(slanted[0]?.textContent).not.toBe(many[0]); // clipped to the room the frame has
   });
 
+  it('one label wider than its band slants them all', () => {
+    const { container } = render(<VizFrame layers={[fake('a', 'bar')]} domain={{ categories: ['Hat', 'A long name for a shelf'] }} x={{ scale: 'categorical' }} width={240} height={220} />);
+    const drawn = Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick'));
+    expect(drawn.map((t) => t.getAttribute('transform') !== null)).toEqual([true, true]);
+    expect(drawn[0]!.textContent).toBe('Hat');
+  });
+
   it('a label that slants but FITS the slant keeps its whole text, and carries no title (nothing was clipped)', () => {
     const names = ['ShelfNo01', 'ShelfNo02', 'ShelfNo03', 'ShelfNo04', 'ShelfNo05', 'ShelfNo06', 'ShelfNo07', 'ShelfNo08'];
     const { container } = render(<VizFrame layers={[fake('a', 'bar')]} domain={{ categories: names }} x={{ scale: 'categorical' }} width={400} height={300} />);

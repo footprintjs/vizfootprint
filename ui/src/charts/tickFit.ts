@@ -2,12 +2,13 @@
  * TICK FITTING — what to do when a category label is wider than its band.
  *
  * A bar chart with fifteen long categories in a narrow panel used to draw
- * every label on top of its neighbours. The fix is a pure decision: a label
- * that fits its band stays horizontal and whole; one that does not is drawn
- * on a slant, and clipped with an ellipsis to the room beneath the axis
- * (the full text goes in a `<title>` so hover still names it). The chart
- * asks the same question of its value labels and simply omits the ones that
- * would collide — a number that cannot be read is worse than none.
+ * every label on top of its neighbours. The fix is a pure decision, made once
+ * for the AXIS ({@link slantsLabels}): while every label fits its band they all
+ * stay horizontal and whole; once one does not, they are all drawn on a slant,
+ * and each is clipped with an ellipsis to the room beneath the axis (the full
+ * text goes in a `<title>` so hover still names it). The chart asks the same
+ * question of its value labels and simply omits them all when one would
+ * collide — a number that cannot be read is worse than none.
  */
 import { TICK_SLANT_DEG, clipToWidth } from '../primitives/scales.js';
 
@@ -33,14 +34,23 @@ export function fitsBand(text: string, band: number, charPx: number = TICK_CHAR_
 }
 
 /**
- * Fit `label` into a band `band` px wide with `room` px of vertical room
- * beneath the axis and `leftRoom` px between the tick and the chart's left
- * edge. Flat and whole when it fits; otherwise slanted, and clipped to what
- * the slant can hold within BOTH rooms — a slanted label runs down AND left,
- * and the leftmost tick has the least room to its left.
+ * Does an axis write its labels on the slant? All of them, or none: one label
+ * wider than its band turns the whole row, as a chart library's axis does
+ * (Vega-Lite, Highcharts and Plotly turn an axis, never one name on it).
  */
-export function fitTick(label: string, band: number, room: number, leftRoom: number = Infinity): TickFit {
-  if (fitsBand(label, band)) return { rotate: false, text: label, clipped: false };
+export function slantsLabels(labels: readonly string[], band: number): boolean {
+  return labels.some((label) => !fitsBand(label, band));
+}
+
+/**
+ * Write `label` the way its axis does ({@link slantsLabels}): flat and whole,
+ * or slanted and clipped to what the slant can hold within BOTH its rooms —
+ * `room` px beneath the axis and `leftRoom` px between the tick and the
+ * chart's left edge. A slanted label runs down AND left, and the leftmost tick
+ * has the least room to its left.
+ */
+export function fitTick(label: string, slanted: boolean, room: number, leftRoom: number = Infinity): TickFit {
+  if (!slanted) return { rotate: false, text: label, clipped: false };
   const rad = (TICK_ANGLE * Math.PI) / 180;
   const slantPx = Math.min(room / Math.sin(rad), leftRoom / Math.cos(rad));
   return { rotate: true, ...clipToWidth(label, slantPx, TICK_CHAR_PX) };

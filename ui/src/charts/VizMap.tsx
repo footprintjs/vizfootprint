@@ -234,9 +234,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
               emit(name, e.shiftKey || e.metaKey || e.ctrlKey);
             }}
           >
-            <title>
-              {`${name} · ${label}`}{filled ? ` · click to ${isSel ? 'clear' : 'select'}` : ' under the current selection'}
-            </title>
+            <title>{`${name} · ${label}${filled ? ` · click to ${isSel ? 'clear' : 'select'}` : ' under the current selection'}`}</title>
           </path>
         }, name);
       })}

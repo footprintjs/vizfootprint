@@ -21,8 +21,9 @@
  *   - a cell without a previous rect (just mounted) or without real layout
  *     (zero-size — jsdom, display:none) is skipped, never faked.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { RefObject } from 'react';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /** One measured box — the subset of DOMRect the morph needs. */
 interface Box {
@@ -47,7 +48,7 @@ function unlaidOut(b: Box): boolean {
 export function useLayoutMorph(containerRef: RefObject<HTMLElement | null>, signature: string): void {
   const prev = useRef<{ sig: string; rects: Map<string, Box> } | null>(null);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
     /* v8 ignore next 2 -- the ref rides the charts band this same render returns; React attaches it before layout effects run, so it is never null here */
     if (container === null) return;

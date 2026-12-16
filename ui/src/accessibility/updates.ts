@@ -1,3 +1,4 @@
+import { amountText } from '../primitives/amount.js';
 import type { ChartAccessSnapshot } from './source.js';
 
 /** One final observation per burst. Ignore geometry and transient hover. */
@@ -16,5 +17,5 @@ export function announceChange(previous: ChartAccessSnapshot, next: ChartAccessS
   const row = changed[0]!;
   const state = row.outline === 'none' ? 'No outline' : row.outline;
   const subject = title === row.label ? title : title + '. ' + row.label;
-  return subject + ', ' + row.measure + ' ' + unit + '. ' + state + '.';
+  return subject + ', ' + amountText(row.measure, unit) + '. ' + state + '.';
 }

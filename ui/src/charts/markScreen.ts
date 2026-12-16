@@ -1,6 +1,7 @@
 /** Private bindings for the actual dots, cells, regions and hit columns in a committed chart. */
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { MAX_SCREEN_ROWS, type MarkFrame, type MarkScreen, type ScreenMark } from '../contract/locate.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 interface DrawnMark {
   readonly address: readonly (number | string | undefined)[];
@@ -44,7 +45,7 @@ export function useMarkScreen(
   const refs = useMemo(() => screen && markRefs(), [screen]);
   const blocked = total > MAX_SCREEN_ROWS ? 'context_too_large' : refusal;
   const committed = useRef<() => MarkFrame | undefined>(undefined);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!refs) return;
     committed.current = () => {
       const element = root.current;
@@ -71,7 +72,7 @@ export function useMarkScreen(
     };
     screen!.changed?.();
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!screen) return;
     let active = true;
     const detach = screen.attach(() => active ? committed.current!() : undefined);

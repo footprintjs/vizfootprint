@@ -501,8 +501,6 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     tap: () => onEmit?.(cleared()),
     // Delete on a thumb clears the range in force with the act a tap lands (`../primitives/brushKeys.tsx`)
     clear: cleared,
-    // a cancelled pointer releases a horizontal drag (the brush's old rule) and drops any other
-    cancelReleases: mode === 'x',
     onEmit,
   });
 

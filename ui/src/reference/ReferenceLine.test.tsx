@@ -106,3 +106,12 @@ it('withholds domains, custom details and all screen refs when the host restrict
   app.rerender(draw(hidden, 8));
   expect(detach).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['a year', { label: 'Opened', unit: '', value: 2008, domain: [1990, 2020] }, 'Opened · 2008'],
+  ['a sign', { label: 'Goal', unit: '%', value: 80, domain: [0, 100] }, 'Goal · 80%'],
+  ['a word', { label: 'Goal', unit: 'flights', value: 3775, domain: [0, 5000] }, 'Goal · 3775 flights'],
+] as const)('is written as its axis writes a value: %s', (_, line, said) => {
+  const { container } = render(picture({ ...plot, axis: 'x', ...line }));
+  expect(container.querySelector('text')!.textContent).toBe(said);
+});

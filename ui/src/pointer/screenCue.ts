@@ -1,7 +1,9 @@
 import { quote } from 'vizfootprint/def';
 import { locatePort, noPlace, type ScreenBox } from '../contract/locate.js';
 import type { CueFrame } from './screenProjection.js';
+import { amountText } from '../primitives/amount.js';
 import { seenAt } from '../onScreen/index.js';
+import { scrollMoves } from '../onScreen/scrollMoves.js';
 import { domStage } from './domStage.js';
 import { createPointer, SAME_PLACE } from './play.js';
 import { whereOnPage } from './where.js';
@@ -73,16 +75,20 @@ export function screenCue(showCursor: boolean) {
       });
       const question = { kind: 'mark', mark: { by: 'category', field: 'field' in initial ? initial.field : undefined, category: label } } as const;
       const placement = { target: { on: 'chart', locate, question, element: 'svg' }, gesture: 'point' } as const;
-      const words = quote(label) + ' · ' + measure + ' ' + unit;
+      const words = quote(label) + ' · ' + amountText(measure, unit);
       const stop = () => {
         active = undefined;
         ring = undefined;
         aligned = undefined;
-        window.removeEventListener('scroll', stop, true);
+        window.removeEventListener('scroll', scrolled, true);
         window.removeEventListener('resize', stop);
         signal?.removeEventListener('abort', stop);
         pointer.dispose();
         stage.remove();
+      };
+      // a chat or a list that scrolls beside the chart leaves the mark where it is
+      const scrolled = (event: Event) => {
+        if (scrollMoves(event, element)) stop();
       };
       active = stop;
       ring = stage.highlighting;
@@ -94,7 +100,7 @@ export function screenCue(showCursor: boolean) {
         return now.found && (['left', 'top', 'width', 'height'] as const)
           .every(key => Math.abs(now.box[key] - anchor[key]) <= SAME_PLACE) && stage.highlighting();
       };
-      window.addEventListener('scroll', stop, true);
+      window.addEventListener('scroll', scrolled, true);
       window.addEventListener('resize', stop);
       signal?.addEventListener('abort', stop);
       const finish = ({ status }: { status: string }) => {

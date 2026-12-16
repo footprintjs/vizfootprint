@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { CHART_REFUSALS, dashboardChartTools, validateChartRecipe, type ChartRefusal, type ChartSnapshot, type DashboardChartPort, type DashboardChartHost, type PendingChart } from 'vizfootprint/dashboard-charts';
 import type { SessionView } from 'vizfootprint-ui';
+import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect.js';
 import { DashboardChartApproval, type ChartApproval, type ChartDecision } from './approval.js';
 import { createDashboardChartHistory } from './history.js';
 import { dashboardChartCells, type ChartCellOptions } from './cells.js';
@@ -59,7 +60,7 @@ export function useDashboardCharts({ view, current, cell, recipes, names, namesp
   const history = useMemo(() => session && createDashboardChartHistory(session, catalog), [session, menu]);
   const visible = history ? history.visible() : allowed.map(item => item.id);
   const owner = useMemo<Lifetime>(() => ({ mounted: false, busy: false }), [revision, menu, layout, view, position]);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     owner.mounted = true;
     if (decision && decision.owner !== owner) {
       setDecision(undefined);
@@ -73,7 +74,7 @@ export function useDashboardCharts({ view, current, cell, recipes, names, namesp
     if (allowed.length !== layout.length) setLayout(allowed);
     return () => { owner.mounted = false; };
   }, [owner]);
-  useLayoutEffect(() => setNotice(''), [revision, menu, view, position]);
+  useIsomorphicLayoutEffect(() => setNotice(''), [revision, menu, view, position]);
 
   const port = catalog.length && visible ? dashboardChartTools({
     recipes: catalog, names, namespace,

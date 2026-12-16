@@ -208,14 +208,13 @@ describe('the frame’s guide — dates, decades and bands', () => {
     // the room a slanted label has runs from 12 px below the axis to the frame's floor: exactly what the
     // shared fitting rule gives for that room, and less with an x title under it
     const plot = framePlotBox(framePad(['line']), 400, 300);
-    const band = bandWidth(plot.left, plot.right, names.length);
-    const first = bandCentre(plot.left, band, 0);
+    const first = bandCentre(plot.left, bandWidth(plot.left, plot.right, names.length), 0);
     const shown = (root: HTMLElement): string => [...axis(root, 'bottom').querySelector('text.vzf-tick')!.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
-    expect(shown(long)).toBe(fitTick(names[0]!, band, 300 - plot.bottom - 12, first).text);
+    expect(shown(long)).toBe(fitTick(names[0]!, true, 300 - plot.bottom - 12, first).text);
     cleanup();
     const titled = draw({ x: { scale: 'categorical', label: 'category' }, domain: { categories: names } });
-    expect(shown(titled)).toBe(fitTick(names[0]!, band, 300 - plot.bottom - 12 - 24, first).text);
-    expect(shown(titled).length).toBeLessThan(fitTick(names[0]!, band, 300 - plot.bottom - 12, first).text.length);
+    expect(shown(titled)).toBe(fitTick(names[0]!, true, 300 - plot.bottom - 12 - 24, first).text);
+    expect(shown(titled).length).toBeLessThan(fitTick(names[0]!, true, 300 - plot.bottom - 12, first).text.length);
   });
 });
 

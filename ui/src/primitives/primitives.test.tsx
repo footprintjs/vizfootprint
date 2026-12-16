@@ -122,13 +122,56 @@ describe('useHorizontalBrush — the completion discipline', () => {
     expect(onEmit).not.toHaveBeenCalled();
   });
 
-  it('pointer-cancel completes like pointer-up (capture-loss safety)', () => {
+  it.each([['a drag', 60], ['a press', 21]])('a pointer the browser takes back in the middle of %s selects nothing and clears nothing', (_, clientX) => {
+    const onEmit = vi.fn();
+    const onTap = vi.fn();
+    const { container } = render(<Probe onEmit={onEmit} onTap={onTap} />);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX, pointerId: 1 });
+    fireEvent.pointerCancel(svg, { clientX, pointerId: 1 });
+    expect(container.querySelector('rect.vzf-brush')).toBeNull();
+    fireEvent.pointerUp(svg, { clientX, pointerId: 1 }); // late: the drag is gone
+    expect(onEmit).not.toHaveBeenCalled();
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('a range that is still in force is drawn again when the drag over it is taken back', () => {
     const onEmit = vi.fn();
     const { container } = render(<Probe onEmit={onEmit} />);
     const svg = container.querySelector('svg')!;
+    const band = (): (string | null)[] => ['x', 'width'].map((name) => container.querySelector('rect.vzf-brush')!.getAttribute(name));
     fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
-    fireEvent.pointerCancel(svg, { clientX: 60, pointerId: 1 });
-    expect(onEmit).toHaveBeenCalledWith({ rawValue: [20, 60], encoding: { kind: 'interval', field: 'price' } });
+    fireEvent.pointerUp(svg, { clientX: 80, pointerId: 1 });
+    expect(onEmit).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(svg, { clientX: 50, pointerId: 2 });
+    fireEvent.pointerMove(svg, { clientX: 60, pointerId: 2 });
+    expect(band()).toEqual(['50', '10']);
+    fireEvent.pointerCancel(svg, { clientX: 60, pointerId: 2 });
+    expect(band()).toEqual(['20', '60']);
+    expect(onEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second finger that lands during a drag does not become the range to go back to', () => {
+    const onEmit = vi.fn();
+    const { container } = render(<Probe onEmit={onEmit} />);
+    const svg = container.querySelector('svg')!;
+    const band = (): (string | null)[] => ['x', 'width'].map((name) => container.querySelector('rect.vzf-brush')!.getAttribute(name));
+    fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 80, pointerId: 1 }); // in force: 20 … 80
+    fireEvent.pointerDown(svg, { clientX: 30, pointerId: 2 });
+    fireEvent.pointerMove(svg, { clientX: 45, pointerId: 2 });
+    fireEvent.pointerDown(svg, { clientX: 90, pointerId: 3 }); // the drag 30 … 45 was never landed
+    fireEvent.pointerCancel(svg, { clientX: 90, pointerId: 3 });
+    expect(band()).toEqual(['20', '60']);
+    expect(onEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('says which way a finger draws on it, and says nothing where no drag can land', () => {
+    const svg = render(<Probe onEmit={vi.fn()} />).container.querySelector('svg')!;
+    expect(svg.getAttribute('data-vzf-drag')).toBe('x');
+    cleanup();
+    expect(render(<Probe />).container.querySelector('svg')!.hasAttribute('data-vzf-drag')).toBe(false);
   });
 });
 

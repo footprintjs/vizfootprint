@@ -34,8 +34,9 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useRef } from 'react';
-import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand } from './tickFit.js';
+import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, slantsLabels } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
+import { unitSign } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
@@ -43,11 +44,14 @@ import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { announce } from '../primitives/announce.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
+import type { ColumnView } from '../adapter/types.js';
+import { barSlotChannel } from '../contract/barSlot.js';
 import { undrawnWords } from '../contract/marks/words.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { useReencodePicker } from '../primitives/reencode.js';
+import { defaultCompat, type Compatibility } from '../primitives/compat.js';
 import { boundField } from './binding.js';
-import { ShareMark, countWords, highlightedParts, shareTip } from './share/index.js';
+import { ShareMark, countWords, highlightedParts, shareTip, totalText } from './share/index.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverWords, useHoverVoice } from './hover/index.js';
 import { BarButton, BarHit, barHover, barMarkRefusal } from './barMarks.js';
@@ -91,6 +95,9 @@ function drawsCount(count: unknown): boolean {
   return Number.isFinite(Number(count));
 }
 
+/** A bar's slots take any column, whichever channel they are bound on: an `x` here is a category, never a magnitude. */
+const slotCompat = (_channel: string, column: ColumnView): Compatibility => defaultCompat('category', column);
+
 export function VizBar(props: VizBarProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -110,9 +117,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
     width = 360,
     height = 340,
   } = props;
-  // ONE binding for the category channel — the session's when it named one,
-  // this chart's own `field` otherwise; everything below names only this.
-  const field = boundField(encoding, 'category', props.field ?? 'category');
+  // ONE binding for the slots — the session's when it named one, this chart's own `field` otherwise;
+  // everything below names only this. The channel they are bound on is `category`, or `x` where the
+  // view bound its x instead (`barSlotChannel`, the one owner).
+  const slotChannel = barSlotChannel(encoding);
+  const field = boundField(encoding, slotChannel, props.field ?? 'category');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
   const title = axisTitleOf(field, columns, props.label, props.fieldLabels);
   const label = title.text;
@@ -188,23 +197,27 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const key = keyAt(width);
   const keyTop = PAD.t + noteRoom(groups);
   const top = topAt(width, noteRoom(groups));
-  // ticks: flat when they fit their band; slanted (and the plot shorter) when any does not
+  // ticks: flat when they all fit their band; all slanted (and the plot shorter) when any does not
   // (a short chart cannot give the slant its full room — the plot keeps MIN_PLOT and the ticks clip harder).
   // No ticks, no tick room: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
   // CATEGORY ticks are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
-  const slantedAt = (slot: number): boolean => drawX && bands.some((b) => fitTick(b.category, slot, 0).rotate);
+  const slantedAt = (slot: number): boolean => drawX && slantsLabels(categories, slot);
+  const slanted = slantedAt(band);
   /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
   const padBAt = (h: number, at: number, slant: boolean): number => (slant ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, h - at - MIN_PLOT)) : PAD.b);
-  const padB = padBAt(height, top, slantedAt(band));
+  const padB = padBAt(height, top, slanted);
   const tickRoom = Math.max(0, padB - 12 - AXIS_LABEL_ROOM);
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
   /** Where a COUNT lands on the count axis — the BARS' own arithmetic (`h` below), so a tick and a bar can never be folded from two different numbers. */
   const countY = (value: number): number => axisY - (value / max) * plot;
+  // what a bar is measured in, when the host said (`measure`): its sign is written with every value (`13.3%`)
+  const unit = props.measure?.unit;
+  const valueText = (count: number): string => `${totalText(count)}${unitSign(unit)}`;
   // value labels are all-or-nothing: omitting only the wide ones would keep the small numbers and drop the large
   const valueRoom = groupRead === undefined ? band : (band * 0.76) / Math.max(1, groupRead.names.length);
-  const showValues = data.every((d) => fitsBand(String(d.count), valueRoom, VALUE_CHAR_PX));
+  const showValues = data.every((d) => fitsBand(valueText(d.count), valueRoom, VALUE_CHAR_PX));
   // A MARK A READER IS MEANT TO PRESS MUST BE REACHABLE. A bar IS pressable, and the drawn rect is a
   // terrible target: 185 categories in a 940px pane make it ~5px wide, and a bar of 2 in a chart of 200
   // is ~3px tall. So each bar gets a TRANSPARENT POINTER TARGET over its whole slot column — full plot
@@ -226,6 +239,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
       ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
       : slots.flat().map((slot) => slot.datum && { sent: highlight?.find((h) => h.category === slot.datum!.category && groupOf(groupRead!, h.group) === slot.group)?.count, total: slot.datum.count, slot: slot.room }),
     ['bar', 'bars'],
+    unit,
   );
   // said in the chart's name, not drawn: the note line is the tallest bar's label line (`./share` · `unknownInName`)
   const named = [...outside, ...hl.inName, ...grouped];
@@ -371,13 +385,15 @@ export function VizBar(props: VizBarProps): JSX.Element {
     // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
     ...(drawY ? { labelsFit: { height: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
-  const name = props.ariaLabel ?? `count by ${label}`;
+  // a bar measures what its host says it does, and counts only when the host says nothing (`measure`)
+  const measured = props.measure?.label ?? props.measure?.field ?? 'count';
+  const name = props.ariaLabel ?? `${measured} by ${label}`;
   useChartDescription(() => ({
     viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
     channels: {
       x: { field, label, scale: 'band', domain: categories },
-      y: { field: props.measure?.field, label: props.measure?.label ?? props.measure?.field ?? 'count',
-        unit: props.measure?.unit, scale: 'linear', domain: tickY ? [0, max] : undefined },
+      y: { field: props.measure?.field, label: measured,
+        unit, scale: 'linear', domain: tickY ? [0, max] : undefined },
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
     marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
@@ -401,6 +417,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
         ref={svgRef}
         role="group"
         aria-label={name + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
+        // the run of bars a finger can draw; any other drag is the page's (`ChartDrag`, `../primitives/brush.tsx`)
+        data-vzf-drag={onEmit === undefined ? undefined : 'x'}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -423,7 +441,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const barY = axisY - h;
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
-          const tick = fitTick(category, band, tickRoom, tx);
+          const tick = fitTick(category, slanted, tickRoom, tx);
           if (slots !== undefined) {
             const n = groupRead!.names.length;
             return (
@@ -442,6 +460,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   pressed={isSel && !set.exclude}
                   excluded={isSel && set.exclude}
                   showValues={showValues}
+                  unit={unit}
                   hover={props.hover}
                   voice={voice}
                   inkOf={inkOf}
@@ -457,7 +476,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
           const hovered = barHover(props.hover, d);
           const said = hoverWords(hovered);
-          const tip = `click to select ${category}${shareTip(share)}${said === undefined ? '' : ` · ${said}`}`;
+          const tip = `click to select ${category}${shareTip(share, unit)}${said === undefined ? '' : ` · ${said}`}`;
           return (
             <g key={category} {...voice.both(hovered, category)}>
               {/* the pointer target, under the marks (`./barMarks.tsx` · `BarHit`); never for an EMPTY band */}
@@ -478,14 +497,14 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 height={h}
                 fill={colour}
                 pressed={isSel && !set.exclude}
-                ariaLabel={`select ${category} (${countWords(share, d.count)})${isSel && set.exclude ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
+                ariaLabel={`select ${category} (${countWords(share, d.count, unit)})${isSel && set.exclude ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
                 tip={tip}
                 onPress={(additive) => emit(category, additive)}
                 onPointerDown={() => beginRun(category)}
               />}
               {showValues && d !== undefined ? (
                 <text className="vzf-barval" x={tx} y={barY - 5} textAnchor="middle">
-                  {shareLabel ?? d.count}
+                  {shareLabel ?? valueText(d.count)}
                 </text>
               ) : null}
               {tickOf(category, tx, tick)}
@@ -497,17 +516,18 @@ export function VizBar(props: VizBarProps): JSX.Element {
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: axisY }} />}
         {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
-        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel="category" field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel={slotChannel} field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {target.mark}
         {report}
       </svg>
       <EncodingPicker
         open={pickerChannel !== null}
         viewId={viewId}
-        channel={pickerChannel ?? 'category'}
+        channel={pickerChannel ?? slotChannel}
         columns={columns}
         fits={fits}
         currentField={pickerChannel === null ? undefined : boundField(encoding, pickerChannel, field)}
+        compatible={slotCompat}
         onReencode={(v, c, f) => onReencode?.(v, c, f)}
         onClose={closePicker}
       />

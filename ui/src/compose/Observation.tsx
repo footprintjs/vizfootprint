@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { useCustomChart } from '../chartContext/useCustomChart.js';
 import { observeRecord } from '../charts/recordRef.js';
+import { amountText } from '../primitives/amount.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import type { LinearScale } from '../primitives/scales.js';
 import type { Observation } from './model.js';
@@ -30,7 +31,7 @@ export function ObservationMark({ series, datum, x, y, refs }: Props) {
     onKeyDown: keyActivates(activate),
   } : { role: 'img' };
   const end = x(value);
-  const words = label + ' · ' + String(value) + ' ' + unit;
+  const words = label + ' · ' + amountText(value, unit);
   return <g {...controls} aria-label={words} transform={`translate(0 ${y})`}
     color={selected ? 'var(--vzf-brand-deep, currentColor)' : 'var(--vzf-brand, currentColor)'}>
     <title>{words}</title>

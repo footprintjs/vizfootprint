@@ -1,7 +1,8 @@
 import { useMarkGrant } from '../chartContext/useMarkGrant.js';
 import { useCustomChart, useExpectedCharts } from '../chartContext/index.js';
+import { numberText, withUnit } from '../primitives/amount.js';
 import { bandCentre, bandWidth, clipToWidth, linearScale, type LinearScale } from '../primitives/scales.js';
-import { EmptyLayer, RowLabel } from './labels.js';
+import { EmptyLayer, NumberLabel, RowLabel } from './labels.js';
 import { ObservationMark } from './Observation.js';
 import { plan, type PlotProps, type RuleProps, type Series } from './parts.js';
 
@@ -38,9 +39,7 @@ function DrawLayer({ series, plot, x, top, step, rule, multiple }: Draw) {
       return <g key={JSON.stringify(datum.key)}>
         <RowLabel category={datum.label} series={seriesLabel} width={x.range[0] - 18} y={y}/>
         <ObservationMark series={series} datum={datum} refs={refs} x={x} y={y}/>
-        <text x={plot.width-4} y={y+4} fontSize={12} textAnchor="end" fill="currentColor">
-          {plotTitle(String(datum.value), 48)}
-        </text>
+        <NumberLabel x={plot.width-4} y={y+4} fontSize={12} textAnchor="end">{numberText(datum.value)}</NumberLabel>
       </g>;
     })}
   </g>;
@@ -65,12 +64,14 @@ export function Plot(props: PlotProps) {
   if (!Number.isFinite(width + height) || width < 180 || step < 24)
     return <span role="status">Not enough room for the chart.</span>;
   const x = linearScale(domain[0], domain[1], Math.min(120, width * .34), width - 64);
+  // the ends of the axis and a rule are places on it, so they keep its format (a year reads 2019); a mark's value is an amount
   const guide = rule ? rule.label + ' ' + rule.value : undefined;
   const unit = layers[0]!.layer.unit;
-  const caption = [omitted ? omitted + ' omitted' : '', domain.join(' – ') + ' ' + unit, guide].filter(Boolean).join(' · ');
+  const caption = [omitted ? omitted + ' omitted' : '', withUnit(domain.join(' – '), unit), guide].filter(Boolean).join(' · ');
   let top = 28;
-  return <svg width={width} height={height} role="group" aria-label={title + ' · ' + caption}>
-    <title>{title} · {caption}</title>
+  const name = title + ' · ' + caption;
+  return <svg width={width} height={height} role="group" aria-label={name}>
+    <title>{name}</title>
     <text x={4} y={16} fontSize={12} fill="currentColor">{plotTitle(caption, width-8)}</text>
     {layers.map(series => {
       const start = top;
@@ -79,7 +80,6 @@ export function Plot(props: PlotProps) {
     })}
     {rule && <line aria-hidden="true" pointerEvents="none" x1={x(rule.value)} x2={x(rule.value)}
       y1={26} y2={height - 24} stroke="currentColor" strokeWidth={2} strokeDasharray="3 2" />}
-    {domain.map((d, i) => <text key={i} textAnchor="middle" x={x(d)} y={height-7}
-      fontSize={11} fill="currentColor">{plotTitle(String(d), 48)}</text>)}
+    {domain.map((d, i) => <NumberLabel key={i} textAnchor="middle" x={x(d)} y={height-7} fontSize={11}>{String(d)}</NumberLabel>)}
   </svg>;
 }

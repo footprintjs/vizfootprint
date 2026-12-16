@@ -64,7 +64,7 @@ import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { CAPTION_ROOM, scaleDetails, useCaptionRoom } from './frameCaption.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
-import { fitTick } from './tickFit.js';
+import { fitTick, slantsLabels } from './tickFit.js';
 import { LINE_PAD, BAR_PAD, POINT_PAD, HISTOGRAM_PAD, BOXPLOT_PAD } from './chartPads.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
 import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
@@ -364,8 +364,8 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
 }
 
 /**
- * One tick per band, at its centre, fitted to the band the way a bar chart fits
- * its own (`fitTick` — one owner). The centre is `bandCentre` off `bandWidth`
+ * One tick per band, at its centre, fitted to the bands the way a bar chart fits
+ * its own (`slantsLabels`, `fitTick` — one owner). The centre is `bandCentre` off `bandWidth`
  * (`../primitives/scales.ts`), the SAME slot geometry every mark on a band
  * places itself by — so a tick and a bar's slot and a line's point for one
  * category are one x by construction, never by three charts agreeing.
@@ -373,9 +373,10 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
 function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number): readonly AxisTick[] {
   const names = categories ?? [];
   const band = bandWidth(from, to, names.length);
+  const slanted = slantsLabels(names, band);
   return names.map((name, i) => {
     const position = bandCentre(from, band, i);
-    const fit = fitTick(name, band, room, position);
+    const fit = fitTick(name, slanted, room, position);
     // a LEVEL label is always the whole label: `fitTick` shortens only what it slants
     return fit.rotate ? { position, label: fit.text, slanted: true, ...(fit.clipped ? { title: name } : {}) } : { position, label: name };
   });

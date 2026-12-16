@@ -52,7 +52,8 @@ Dispose the port with `screen.dispose()` when the viewer leaves.
 
 An unchanged React render can continue a flight on the same SVG. A new
 read replaces the picture. A second point on a picture in flight returns
-`busy`. Scrolling, resizing or aborting cancels the cue. The pointer
+`busy`. Resizing, aborting or a scroll that moves the chart cancels the
+cue. A chat that scrolls beside the chart does not. The pointer
 checks the bar again on arrival, so a moved or covered target can fail
 even after the arrow starts moving. Pointing never scrolls, presses a
 mark, changes a selection, or writes a history step.

@@ -1,7 +1,8 @@
-import { createContext, useContext, useId, useLayoutEffect, useSyncExternalStore } from 'react';
+import { createContext, useContext, useId, useSyncExternalStore } from 'react';
 import { excludedNote, noValueNote, outsideNotes, undatedNote, type OutsideAsk } from '../../primitives/scales.js';
 import { noteLinesRoom, type NoteGroup } from './MarginNotes.js';
 import type { Publish, Warning } from './reports.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 interface Owner { layer: string; publish: Publish }
 export const WarningLayer = createContext<Owner | null>(null);
@@ -14,8 +15,8 @@ export const useMountedFrame = () => useSyncExternalStore(subscribe, mounted, se
 
 function MarkReport({ layer, publish, warnings }: Owner & { warnings: readonly Warning[] }) {
   const id = useId();
-  useLayoutEffect(() => { publish(id, { layer, warnings }); });
-  useLayoutEffect(() => () => publish(id), [id, publish]);
+  useIsomorphicLayoutEffect(() => { publish(id, { layer, warnings }); });
+  useIsomorphicLayoutEffect(() => () => publish(id), [id, publish]);
   return null;
 }
 

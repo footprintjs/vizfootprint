@@ -34,8 +34,9 @@
  * it keeps what it last drew, and the chart is not rendered at the stale size,
  * where a plot chart would mount its refusal (a 103 × 74 thumbnail slot).
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect.js';
 
 export interface ChartSize {
   readonly width: number;
@@ -74,7 +75,7 @@ export function ChartFrame(props: ChartFrameProps): JSX.Element {
   const drawn = useRef<ReactNode>(null);
   const picture = props.thumbnail !== undefined;
   // a picture is inert (React 18 has no `inert` prop): no pointer, no tab stop, out of the accessibility tree
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     scaleRef.current?.toggleAttribute('inert', picture);
   });
 
@@ -99,8 +100,8 @@ export function ChartFrame(props: ChartFrameProps): JSX.Element {
     setMeasured((prev) => (prev !== null && prev.size.width === width && prev.size.height === height && prev.layout === layout ? prev : { size: { width, height }, layout }));
   };
   // on mount, and in the very commit the frame enters a new layout: a layout effect, so the new size lands before paint
-  useLayoutEffect(measure, [props.layout]);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(measure, [props.layout]);
+  useIsomorphicLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(ref.current!);

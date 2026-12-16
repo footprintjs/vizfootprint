@@ -33,8 +33,9 @@ for verification. Only the normal select callback advances history.
 
 Call `links.endPoint()` when a guide finishes. A viewer's current pointer
 or keyboard focus can then reappear. Call `links.clear()` to dismiss all
-cues. Detaching a participating mark, scrolling or resizing also clears
-the active cue. Dispose the link set with `links.dispose()` when the
+cues. Detaching a participating mark, resizing, or a scroll that moves one
+of the marks also clears the active cue. A chat that scrolls beside the
+charts does not. Dispose the link set with `links.dispose()` when the
 viewer, data revision or authorization changes. Retired link sets refuse
 future bindings.
 

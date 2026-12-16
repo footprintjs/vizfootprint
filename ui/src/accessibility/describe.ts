@@ -1,4 +1,5 @@
 import type { ChartDescription } from '../chartContext/types.js';
+import { amountText, numberText } from '../primitives/amount.js';
 import {
   available, copyDrawnMark, invalidRows, MAX_SCREEN_ROWS, validateElements,
   type MarkFrame, type ScreenBar,
@@ -12,7 +13,7 @@ export function overview(chart: ChartDescription, rows?: readonly ScreenBar[], o
   const total = chart.details?.total;
   if (glyph === 'array' && unit && typeof total === 'number' && total > 0 && rows?.length === 1) {
     const value = rows[0]!.measure;
-    if (value >= 0 && value <= total) parts.push(value + ' of ' + total + ' ' + unit);
+    if (value >= 0 && value <= total) parts.push(numberText(value) + ' of ' + amountText(total, unit));
   }
   for (const [axis, channel] of Object.entries(chart.channels)) {
     const name = channel?.label || channel?.field;

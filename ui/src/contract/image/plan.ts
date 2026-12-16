@@ -18,6 +18,7 @@
  * A name the caller wrote is printed with the library's one quote (`quote`), as the def door prints it.
  */
 import { pictureFormatRefusal, pictureProblems, quote, type PictureDecl, type PictureType } from 'vizfootprint/def';
+import { numberText } from '../../primitives/amount.js';
 import type { HostHandshake, RenderResource } from '../types.js';
 import { MEDIA_TYPES, signatureOf } from './signature.js';
 import { SVG_MAX_BYTES } from './url.js';
@@ -68,8 +69,8 @@ export function undecodedWords(picture: PictureDecl): string {
   return `the browser did not draw resource ${quote(picture.resource)} as ${declared} and gave no reason; its bytes start like ${declared} file — check that the file opens in an image viewer`;
 }
 
-/** "1,572,843 bytes" — a size, grouped so it reads at a glance (fixed to en-US, so the sentence does not change with the machine). */
-const bytes = (n: number): string => `${n.toLocaleString('en-US')} bytes`;
+/** "1,572,843 bytes" — a size, grouped so it reads at a glance, the same on every machine (`numberText`). */
+const bytes = (n: number): string => `${numberText(n)} bytes`;
 
 /** "a png", "an svg" — the article the type's spoken name takes. */
 const withArticle = (type: PictureType): string => (type === 'svg' ? `an ${type}` : `a ${type}`);

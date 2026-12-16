@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Registry } from '../../chartContext/useChartDescription.js';
@@ -8,6 +8,7 @@ import type { MarkDraw } from '../markDraw.js';
 import { layerThrew } from './failure.js';
 import { useLayerSummary } from './summary.js';
 import type { LayerAdapter, LayerContext, LayerMount } from './types.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 /** A React mark over the one draw every first-party kind is drawn from (`barMark`, `lineMark`, …). */
 export type ReactMark<Spec> = (draw: MarkDraw, spec: Spec, includeValues: boolean) => JSX.Element;
@@ -159,7 +160,7 @@ function LiveLayer<Spec>({ adapter, spec, draw, slot, fail }: MountedProps<Spec>
     }),
     [includeValues],
   );
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     let layer: LayerMount;
     try {
       // a layout effect runs after the `<g>` is in the document, so the ref is set
@@ -175,7 +176,7 @@ function LiveLayer<Spec>({ adapter, spec, draw, slot, fail }: MountedProps<Spec>
       unmountQuietly(layer);
     };
   }, [adapter, spec, context, publish]);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // the mount above drew this draw already (or failed, and the sentence is on its way); every later one is an update
     const current = mounted.current;
     if (current === null || current.drawn === draw) return;

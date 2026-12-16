@@ -29,8 +29,8 @@
  * | colour: default brand, `colorOf`, a scale hue                     | —                                                                     | context, its edge and the solid part in the mark's own colour; the level line and the hatch in the theme's ink |
  * | pointer and keyboard                                              | the bar is the button; the bin's hit column                           | unchanged: the same emission from every element; the share's elements are inert and unspoken            |
  * | door: chart props · standalone renderer · layered frame with a second layer | —                                                           | the same result through each                                                                            |
- * | one bar, one bin, unequal bin widths, a share of 1 in 100000      | —                                                                     | the same rule; a part above zero is at least 1 px tall and never taller than its total                  |
- * | 99999 of 100000                                                   | —                                                                     | never looks full: at least 1 px of the muted total stays above the part                                 |
+ * | one bar, one bin, unequal bin widths, a share of 1 in 100,000     | —                                                                     | the same rule; a part above zero is at least 1 px tall and never taller than its total                  |
+ * | 99,999 of 100,000                                                 | —                                                                     | never looks full: at least 1 px of the muted total stays above the part                                 |
  *
  * THIS FILE: every share state × chart × door, and the geometry. Beside it:
  * `highlightedPart.notLive.test.tsx` (not live, the bar's list, `canHighlight`),
@@ -180,13 +180,13 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
     }
   });
 
-  it('a share of 1 in 100000 is one pixel tall, and a part is never taller than its total', () => {
+  it('a share of 1 in 100,000 is one pixel tall, and a part is never taller than its total', () => {
     for (const door of DOORS) {
       const { svg } = draw(chart, door, [{ name: 'A', total: 100000, sent: 1 }, { name: 'B', total: 150, sent: 1 }]);
       const [a, b] = [read(chart, svg, 0), read(chart, svg, 1)];
       expect(num(a.part, 'height')).toBe(1);
-      expect(a.label === '1 of 100000' || a.label === '100000').toBe(true);
-      expect(a.name).toContain('1 of 100000');
+      expect(a.label === '1 of 100,000' || a.label === '100,000').toBe(true);
+      expect(a.name).toContain('1 of 100,000');
       // B's whole total is under a pixel tall: its part is the total's height, not a pixel standing above it
       expect(num(b.own, 'height')).toBeGreaterThan(0);
       expect(num(b.own, 'height')).toBeLessThan(1);
@@ -195,14 +195,14 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
     }
   });
 
-  it('99999 of 100000 never looks full: one pixel of the muted total stays above the part, and a part of the whole total fills it', () => {
+  it('99,999 of 100,000 never looks full: one pixel of the muted total stays above the part, and a part of the whole total fills it', () => {
     for (const door of DOORS) {
       const { svg } = draw(chart, door, [{ name: 'A', total: 100000, sent: 99999 }, { name: 'B', total: 100000, sent: 100000 }]);
       const [a, b] = [read(chart, svg, 0), read(chart, svg, 1)];
       expect(num(a.own, 'height')).toBeGreaterThan(100);
       expect(num(a.part, 'height')).toBe(num(a.own, 'height') - 1);
       expect(num(a.part, 'y')).toBe(num(a.own, 'y') + 1);
-      expect(a.name).toContain('99999 of 100000');
+      expect(a.name).toContain('99,999 of 100,000');
       expect(num(b.part, 'height')).toBe(num(b.own, 'height'));
       reset();
     }
@@ -223,7 +223,7 @@ describe.each(CHARTS)('%s — every share state through every door', (chart) => 
 
   it('A TOTAL READS THE SAME, live or not: a float tail and a thirteenth digit stay as the ordinary chart writes them', () => {
     const tail = 0.1 + 0.2;
-    for (const [total, text] of [[tail, '0.30000000000000004'], [1234567890123.45, '1234567890123.45']] as const) {
+    for (const [total, text] of [[tail, '0.30000000000000004'], [1234567890123.45, '1,234,567,890,123.45']] as const) {
       for (const door of DOORS) {
         const dead = read(chart, draw(chart, door, [{ name: 'A', total, sent: ABSENT }], { width: 900 }).svg, 0);
         expect(dead.label).toBe(text);

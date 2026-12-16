@@ -111,6 +111,19 @@ describe('VizBar', () => {
     expect(container.querySelector('line.vzf-axis')?.getAttribute('y1')).toBe(String(340 - 48));
   });
 
+  it('slants every label once one does not fit: no row is half flat, half slanted', () => {
+    const mixed = ['Phoenix', 'Los Angeles', 'San Diego'].map((category) => ({ category, count: 4 }));
+    const slants = (width: number): boolean[] => {
+      const { container, unmount } = render(<VizBar data={mixed} field="airport" width={width} height={300} />);
+      const ticks = [...container.querySelectorAll('text.vzf-tick')].map((tick) => tick.getAttribute('transform') !== null);
+      unmount();
+      return ticks;
+    };
+    // 'Los Angeles' needs 66px and 'Phoenix' 42: at 60px a band only the first is too wide
+    expect(slants(240)).toEqual([true, true, true]);
+    expect(slants(360)).toEqual([false, false, false]);
+  });
+
   it('a short chart gives the slant only the room it has — no bar ever gets a negative height', () => {
     const long = Array.from({ length: 10 }, (_, i) => ({ category: `Carbapenemase-producing Enterobacterales ${String(i)}`, count: 10 + i }));
     const { container } = render(<VizBar data={long} field="disease" width={200} height={100} />);

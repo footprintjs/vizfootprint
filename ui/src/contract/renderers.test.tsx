@@ -986,7 +986,7 @@ describe('networkRenderer — the SVG ceiling lives in the wrapper', () => {
     m.update(state(manyNodes(NETWORK_NODE_CEILING + 1)));
     expect(el.querySelector('svg')).toBeNull();
     expect(el.querySelector('p.vzf-chart-refusal')!.textContent).toBe(
-      'this network has 1001 nodes, past the 1000 one SVG frame draws legibly — read it as a matrix instead (a heatmap of source × target), which stays readable where a node-link is a hairball',
+      'this network has 1,001 nodes, past the 1,000 one SVG frame draws legibly — read it as a matrix instead (a heatmap of source × target), which stays readable where a node-link is a hairball',
     );
     m.unmount();
   });
@@ -995,7 +995,7 @@ describe('networkRenderer — the SVG ceiling lives in the wrapper', () => {
     const { el, m } = mountNet();
     // 3 rows on the frame, 1001 on the nodes layer: the layer is what is drawn, so the layer is what is judged
     m.update(layered([EDGES_LAYER, { ...NODES_LAYER, rows: manyNodes(NETWORK_NODE_CEILING + 1) }]));
-    expect(el.querySelector('p.vzf-chart-refusal')!.textContent).toContain('this network has 1001 nodes');
+    expect(el.querySelector('p.vzf-chart-refusal')!.textContent).toContain('this network has 1,001 nodes');
     m.unmount();
   });
 
@@ -1007,7 +1007,7 @@ describe('networkRenderer — the SVG ceiling lives in the wrapper', () => {
     m.update(layered([{ ...EDGES_LAYER, rows: manyEdges(NETWORK_EDGE_CEILING + 1) }, NODES_LAYER]));
     expect(el.querySelector('svg')).toBeNull();
     expect(el.querySelector('p.vzf-chart-refusal')!.textContent).toBe(
-      `this network has ${NETWORK_EDGE_CEILING + 1} links, past the ${NETWORK_EDGE_CEILING} one SVG frame draws legibly — ` +
+      'this network has 4,001 links, past the 4,000 one SVG frame draws legibly — ' +
         'read it as a matrix instead (a heatmap of source × target), which stays readable where a node-link is a hairball',
     );
     // and exactly AT the ceiling it draws

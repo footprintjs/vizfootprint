@@ -50,8 +50,9 @@
  * and nothing is recorded: the verb reaches the host, which owns what to show
  * (`RenderState.hover`), and the record never sees it.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { HoverPort, MarkHover } from './markHover.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 /** What a React pointer event is read for. */
 interface PointerLike {
@@ -278,7 +279,7 @@ export function useHoverVoice(port: HoverPort | undefined, drawn?: DrawnMarks): 
   s.drawn = new Map();
   s.lookup = drawn;
   // after every render: a pointed or focused mark that was not drawn is gone, and one whose rows changed says so
-  useLayoutEffect(() => rereadDrawn(s));
+  useIsomorphicLayoutEffect(() => rereadDrawn(s));
   // unmount (`MountedRenderer.unmount`): take back a hover still standing
   useEffect(
     () => () => {

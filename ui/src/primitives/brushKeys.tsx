@@ -43,11 +43,12 @@
  *   its shapes `pointer-events: auto`), so a mark beneath is always the one pressed. A drag is the chart's
  *   own brush, on its svg; no thumb is dragged.
  */
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { BandRange, BrushAxis } from './brushAxis.js';
 import { endSaid, type Continues, type HeldRange } from './rangeInForce.js';
 import { pointerValue, roundToAxis, type LinearScale, type ScaleKind } from './scales.js';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect.js';
 
 /** A thumb's words, put in the words of the end it stands on. */
 const saidAs = (said: Said, words: (text: string) => string): Said => ({ now: said.now, text: words(said.text) });
@@ -229,7 +230,7 @@ export function useBrushKeys(axes: readonly KeyAxis[] | null, land: (spans: read
   const group = useRef<SVGGElement | null>(null);
   // focus that was inside the brush stays inside it when the control holding it goes (a start becomes thumbs)
   const inside = useRef(false);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const at = group.current;
     if (!inside.current || at === null || at.contains(document.activeElement)) return;
     at.querySelector<SVGElement>('[tabindex="0"]')?.focus();

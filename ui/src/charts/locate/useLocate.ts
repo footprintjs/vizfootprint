@@ -10,10 +10,11 @@
  * frame) may also hand a revealer, the port's one step that moves anything
  * (`../../contract/locate.ts` · `reveal`).
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { noPlace, type LocatePort, type LocateQuestion, type Locator, type Place, type Revealer } from '../../contract/locate.js';
 import { answerIn, type PlotGeometry } from './answer.js';
 import { screenMapOf, toPage, type MeasuredSvg } from './viewport.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 /**
  * Attach `locator` to `port` for as long as the chart is mounted with it. Only a
@@ -29,10 +30,10 @@ export function useLocator(port: LocatePort | undefined, locator: Locator, revea
   const committed = useRef<{ readonly locator: Locator; readonly revealer: Revealer | undefined } | undefined>(undefined);
   const reveals = revealer !== undefined;
   // no dependency list: every commit hands over the locator (and revealer) of the render it committed
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (port !== undefined) committed.current = { locator, revealer };
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (port === undefined) return undefined;
     // the effect above ran first in this commit (React runs one component's effects in order), so the answerer always holds a locator
     const answer: Locator = (question) => committed.current!.locator(question);

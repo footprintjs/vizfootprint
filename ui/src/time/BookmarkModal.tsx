@@ -6,9 +6,10 @@
  * step, or the commit where there is no step to name. An empty name falls back to
  * `defaultName` (the bar passes `bookmark-N`).
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DescribeOutcome } from '../adapter/sessionView.js';
 import { VizModal } from '../layout/VizModal.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 export type BookmarkAnswer = void | string | DescribeOutcome;
 const unconfirmed = 'The bookmark could not be confirmed. Check your bookmarks before trying again.';
@@ -38,7 +39,7 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
   const current = useRef<object | null>(null);
 
   // A late reply for a closed dialog cannot close or annotate the next one.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setName('');
     setMessage('');
     setWaiting(false);

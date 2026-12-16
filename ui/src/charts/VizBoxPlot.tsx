@@ -57,6 +57,7 @@ import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
 import { linearScale, extent, ticks, labelsFit, roundTicksThatFit, ticksThatFit, dateOfEpoch, domainOr, type OutsideAsk, bandWidth, bandCentre, type ChartDomain, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
+import { amountText } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
@@ -496,12 +497,12 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${xLabel} ${g.category} · ${g.count} ${countLabel} · median ${edgeLabel(g.median)}`}
+                aria-label={`${xLabel} ${g.category} · ${amountText(g.count, countLabel)} · median ${edgeLabel(g.median)}`}
                 data-box={g.category}
                 onClick={() => emit(g.category)}
                 onKeyDown={keyActivates(() => emit(g.category))}
               >
-                <title>{`${g.category} · ${g.count} ${countLabel} · box ${range} · median ${edgeLabel(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${g.category} · ${amountText(g.count, countLabel)} · box ${range} · median ${edgeLabel(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
               {/* category tick label — width-aware truncation (fitCategoryLabel); the full name lives on the hit column's own aria-label/title above */}
               {axes && (

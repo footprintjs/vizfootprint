@@ -535,7 +535,8 @@ describe('VizLine — a line on a BAND (band versus run is the x column’s, nev
     cleanup();
     const whole = render(<VizLine data={[{ category: 'abcdefghijkl', value: 1 }, { category: 'nopqrstuvwxy', value: 2 }, { category: 'c', value: 3 }]} width={280} height={300} />).container;
     const slanted = [...whole.querySelectorAll('text.vzf-tick')].filter((t) => t.getAttribute('transform')?.startsWith('rotate(-40'));
-    expect(slanted.map((t) => t.textContent)).toEqual(['abcdefghijkl', 'nopqrstuvwxy']);
+    // …and the short name slants with them: a row of names turns together
+    expect(slanted.map((t) => t.textContent)).toEqual(['abcdefghijkl', 'nopqrstuvwxy', 'c']);
     expect(slanted.every((t) => t.querySelector('title') === null)).toBe(true);
   });
 });

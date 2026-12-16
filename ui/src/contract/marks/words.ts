@@ -8,6 +8,7 @@
  * dates, a histogram the one kind of its domain. Not said, the clause names no
  * kind at all rather than one the axis does not take.
  */
+import { numberText } from '../../primitives/amount.js';
 import type { UndrawnReason, UndrawnRows } from './types.js';
 
 /** The kinds of value an axis places: what a `notANumber` row failed to be. */
@@ -53,6 +54,6 @@ export function undrawnWords(undrawn: UndrawnRows, options: UndrawnWordsOptions 
   const said = ORDER.filter((reason) => undrawn[reason] > 0 && !without.includes(reason));
   if (said.length === 0) return undefined;
   const total = said.reduce((sum, reason) => sum + undrawn[reason], 0);
-  const parts = said.map((reason) => `${String(undrawn[reason])} ${clause(reason, undrawn[reason], options.takes)}`);
-  return `${String(total)} ${total === 1 ? 'row draws' : 'rows draw'} nothing: ${parts.join(', ')}`;
+  const parts = said.map((reason) => `${numberText(undrawn[reason])} ${clause(reason, undrawn[reason], options.takes)}`);
+  return `${numberText(total)} ${total === 1 ? 'row draws' : 'rows draw'} nothing: ${parts.join(', ')}`;
 }

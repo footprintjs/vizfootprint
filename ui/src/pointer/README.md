@@ -220,7 +220,7 @@ Mount the authorized charts inside `DashboardContextProvider` with this
 import { createDashboardContext } from 'vizfootprint-ui';
 import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
 
-const dashboard = createDashboardContext({ includeValues: false });
+const dashboard = createDashboardContext({ includeValues: false, includeHover: false });
 const assistant = createVizDashboardAssistant(dashboard, {
   charts: [{ viewId: 'requests', field: 'region', title: 'Requests by region', unit: 'requests' }],
   revision: () => currentViewerCanShare() ? currentPictureRevision() : null,
@@ -237,6 +237,8 @@ Send `packet` and `measurements` with the question, keeping them out of
 the fixed system text. Route the advertised tools to `turn.call(name, args)`.
 Check `turn.current()` before sending, after waits and before displaying
 the answer. If false, discard the answer and prepare against the new view.
+A shared hover is part of the view, so with `includeHover` left on, a person
+who moves the mouse over a chart while the model answers makes the turn stale.
 Call `turn.acknowledge()` only after delivery. Pass true on the next question
 only if the model receives **both** complete chains. After compaction or
 uncertain delivery use `prepareWithMeasurements()` for fresh full reads.

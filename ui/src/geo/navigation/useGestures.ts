@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type PointerEvent, type MouseEvent } from 'react';
+import { useRef, type PointerEvent, type MouseEvent } from 'react';
 import { plotOf, type XY } from '../../charts/mapSpace.js';
 import type { MapCamera } from '../frame/camera.js';
 import { startGesture } from './gesture.js';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 type Input = PointerEvent<HTMLDivElement>;
 
@@ -21,7 +22,7 @@ export function useGestures(
     layer.current?.removeAttribute('transform');
     active.current = undefined;
   };
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     window.addEventListener('blur', cancel);
     return () => {
       window.removeEventListener('blur', cancel);

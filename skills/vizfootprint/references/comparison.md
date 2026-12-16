@@ -5,11 +5,11 @@ The [mounted example](../examples/dashboard.mjs) uses two synthetic bar charts. 
 
 | Message | Charts sent | Cursor | UTF-8 bytes |
 | --- | --- | --- | --- |
-| First full description | 2 | 0 | 854 |
-| After click with confirmed history | 1 | 1 | 470 |
-| Same click without history | 2 | 1 | 860 |
+| First full description | 2 | 0 | 794 |
+| After click with confirmed history | 1 | 1 | 440 |
+| Same click without history | 2 | 1 | 800 |
 
-The update saves **390 bytes** for this message. Sizes use compact JSON for descriptions alone. Model tokens, other messages and tool replies are separate.
+The update saves **360 bytes** for this message. Sizes use compact JSON for descriptions alone. Model tokens, other messages and tool replies are separate.
 
 A separate `chart_context` call returned **Blue at 18 ms** with outline `selected`. The axis maximum alone cannot identify which bar reached that value. Use the new snapshot and mark ID for pointing.
 

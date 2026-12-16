@@ -66,13 +66,11 @@ it.each([
     });
     const start = position(points[reverse ? 1 : 0]!);
     const finish = position(points[reverse ? 0 : 1]!);
-    if (vertical) {
-      fireEvent.pointerDown(svg, start);
-      fireEvent.pointerMove(svg, finish);
-      fireEvent.pointerCancel(svg, finish);
-      expect(emit).not.toHaveBeenCalled();
-      expect(svg.querySelector('.vzf-brush')).toBeNull();
-    }
+    fireEvent.pointerDown(svg, start);
+    fireEvent.pointerMove(svg, finish);
+    fireEvent.pointerCancel(svg, finish);
+    expect(emit).not.toHaveBeenCalled();
+    expect(svg.querySelector('.vzf-brush')).toBeNull();
     fireEvent.pointerDown(svg, start);
     fireEvent.pointerMove(svg, finish);
     const band = svg.querySelector('rect.vzf-brush')!;

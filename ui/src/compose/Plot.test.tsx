@@ -30,7 +30,7 @@ it('keeps one semantic observation through decorations, keyboard selection and r
   expect(app.container.querySelectorAll('line')).toHaveLength(3);
   expect(ctx.read().charts).toMatchObject([{viewId:address,marks:2,omitted:1,actions:['select'],
     details:{target:80,glyph:'dot',guide:'Goal',stem:0}}]);
-  const mark=app.getByRole('button',{name:'West · 93 %'});
+  const mark=app.getByRole('button',{name:'West · 93%'});
   fireEvent.click(mark);
   expect(choose).toHaveBeenCalledWith(2);
   app.rerender(show(2));
@@ -38,7 +38,7 @@ it('keeps one semantic observation through decorations, keyboard selection and r
   expect(ctx.read().charts[0]?.details?.selected).toBe('West');
   fireEvent.keyDown(mark,{key:'Enter'});
   expect(choose).toHaveBeenLastCalledWith(null);
-  fireEvent.keyDown(app.getByRole('button',{name:'North · 0 %'}),{key:' '});
+  fireEvent.keyDown(app.getByRole('button',{name:'North · 0%'}),{key:' '});
   expect(choose.mock.calls).toEqual([[2],[null],['a']]);
   expect(links.point(address,2)).toBe(true);
   expect(choose).toHaveBeenCalledTimes(3);
@@ -104,4 +104,14 @@ it.each([180, 240])('keeps the category and omissions visible at %i px, includin
   app.rerender(draw(125));
   expect(app.getByRole('status').textContent).toContain('room');
   expect(ctx.read().omittedCharts).toBe(2);
+});
+
+it('keeps every digit of a number: an amount is grouped, the ends of the axis are not, and a long one is squeezed', () => {
+  const rows = [{ id: 'a', name: 'North', rate: 1234567 }, { id: 'b', name: 'West', rate: 2019 }];
+  const { container } = render(<Plot {...plot} data={rows} domain={[2019, 1234567]}><Layer {...layer} unit="flights"><Dot/></Layer></Plot>);
+  const numbers = [...container.querySelectorAll('text')].filter(text => /^[\d,]+$/.test(text.textContent!));
+  expect(numbers.map(text => [text.textContent, text.getAttribute('textLength')])).toEqual([
+    ['1,234,567', '48'], ['2,019', null], ['2019', null], ['1234567', null],
+  ]);
+  expect(container.querySelector('svg')!.getAttribute('aria-label')).toBe('On time · 2019 – 1234567 flights');
 });

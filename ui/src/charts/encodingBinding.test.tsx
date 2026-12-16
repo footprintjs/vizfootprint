@@ -73,6 +73,34 @@ describe('a re-encoded channel moves the axis (VizBar)', () => {
     const { container } = render(<VizBar data={data} field="report_state" />);
     expect(axisText(container, 'category')).toBe('report_state');
   });
+
+  it('a view that binds its x, not its category: the label, the emitted field and the picker all answer for x', () => {
+    const onEmit = vi.fn();
+    const onReencode = vi.fn();
+    const columns = [{ field: 'report_state', type: 'string' as const }, { field: 'flag', type: 'string' as const }];
+    const { container } = render(
+      <VizBar viewId="v" data={data} field="report_state" encoding={{ x: 'flag' }} columns={columns} onEmit={onEmit} onReencode={onReencode} />,
+    );
+
+    expect(axisText(container, 'x')).toBe('flag');
+    expect(axisName(container, 'x')).toBe('Encode the x axis (currently flag)');
+    expect(container.querySelector('[data-axis-channel="category"]')).toBeNull();
+    expect(container.querySelector('svg.vzf-bar')!.getAttribute('aria-label')).toBe('count by flag');
+
+    fireEvent.click(screen.getByRole('button', { name: /select a/ }));
+    expect(onEmit).toHaveBeenCalledWith({ rawValue: 'a', encoding: { kind: 'point', field: 'flag' } });
+
+    fireEvent.click(container.querySelector('[data-axis-channel="x"]')!);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: /flag/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(within(dialog).getByRole('button', { name: /report_state/ }));
+    expect(onReencode).toHaveBeenCalledWith('v', 'x', 'report_state');
+  });
+
+  it('a view that binds both keeps its category, as its renderer does', () => {
+    const { container } = render(<VizBar data={data} field="report_state" encoding={{ x: 'elsewhere', category: 'flag' }} />);
+    expect(axisText(container, 'category')).toBe('flag');
+  });
 });
 
 describe('a re-encoded channel moves the axis (VizLine)', () => {

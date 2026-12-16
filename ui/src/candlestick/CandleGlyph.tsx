@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { useCustomChart } from '../chartContext/useCustomChart.js';
+import { numberText, withUnit } from '../primitives/amount.js';
 import { keyActivates } from '../primitives/pointSelect.js';
 import type { LinearScale } from '../primitives/scales.js';
 import { fields, type PriceField, type Quote } from './model.js';
@@ -39,7 +40,7 @@ const ink = {
 
 export function CandleGlyph({ quote, unit, x, step, y, selected, onSelect, refs }: CandleGlyphProps) {
   const { period, open, close, high, low } = quote;
-  const words = period + ' · ' + fields.map(key => key + ' ' + quote[key]).join(', ') + ' ' + unit;
+  const words = period + ' · ' + withUnit(fields.map(key => key + ' ' + numberText(quote[key])).join(', '), unit);
   const direction = close === open ? 'flat' : close > open ? 'up' : 'down';
   const activate = () => onSelect!(selected ? null : period);
   const controls = onSelect ? {

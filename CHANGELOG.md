@@ -6,11 +6,19 @@
 - Find a reason on a selection step only when someone gave one. Pressing a mark, brushing, clearing or leaving values out used to record words such as `point category` or `clear bar` for the person. Now `cause.intent` is absent. This holds for `emit`, `clear`, `clearAll` and `setPolarity` on the session view, and for an agent’s `clear_all`.
 - A path started by such a step is named by what the step did: `category-casual`, `clear-category`, `clear-all` or `exclude-category`.
 - Give a reason when you rebind one channel: `view.reencode('scatter', 'x', 'price', 'compare by price')`. `reencodeSet` already took one.
-- Step back once and see the charts move. A note, caption or bookmark left off the time rail belongs to the step it was written at, so it is no longer a stop of its own. Going to a step keeps the words written at it. A custom rail seeks `bar.target ?? bar.id`. The new `ExploreModel.wordsAhead` says that the cursor is on a step and before words written at it. A bookmark’s flag and dialog name the step, not a commit id.
+- Step back once and see the charts move. A note, caption or bookmark left off the time rail belongs to the step it was written at, so it is no longer a stop of its own. Going to a step keeps the words written at it. A custom rail seeks `bar.target ?? bar.id`. The new `ExploreModel.wordsAhead` says that the cursor is on a step and before words written at it. A bookmark’s flag names the step, not a commit id, and so does its dialog on a step the rail shows.
 - See where a hidden step stands. The time bar names the visible step it comes after and still says “Now” when it is the newest.
 - Keep the words beside the arrow, and beside a highlight, whole inside the window. `domStage` fits both by default. Pass `fitNote: false` to start a highlight’s words at its mark as before.
 - Read the arrow’s captions without selectors. It calls the library’s own controls by plain names, such as `the step back button`. With reduced motion, a highlight keeps the step’s words beside it.
 - A story that tells a note no longer lists writing that note as a step too. A link to that writing opens the section that tells the note.
+- Scroll a page of charts with a thumb. A chart takes only the drags it reads, such as one drawn across a histogram, and the page keeps the rest. A touch the browser takes away for scrolling no longer selects or clears anything.
+- Read numbers as people write them, the same on every machine: `3,775` over a bar, in every name and in the sheet and source panels, `13.3%` without a space. Every digit stays, and a long number beside a composed plot is squeezed instead of cut short. Axis ticks, bin edges and reference lines keep their format, so a year is still `2019`.
+- Say what a bar measures with `measure`. The chart takes its name from it, where it used to say `count by …`, and each value carries the unit.
+- Read a row of category names without a mix of flat and slanted ones. All of them slant once one is too long for its bar.
+- Bind a bar’s categories on `x` as well as on `category`. The bar now follows the field bound there, and its picker asks the host for `x`.
+- Keep a highlight, or the outlines of linked marks, while a chat scrolls beside the charts. Only a scroll that moves the marked chart lifts them.
+- Let the arrow press a `<button data-axis-channel="x">` of your own. It used to look for `role="button"` written on the element.
+- Draw the charts and the Studio workspace on a server without React warnings.
 
 ## 9.5.0 — 2026-12-15
 

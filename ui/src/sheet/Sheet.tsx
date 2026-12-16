@@ -72,6 +72,7 @@ import { createBlockCache, type BlockCache } from './blockCache.js';
 // the clipboard door and the one sentence for a browser that refuses it — a module of
 // its own, so the grid never reaches through the export FORM to put text on a clipboard
 import { clipboardRefusal, writeClipboard } from './clipboard.js';
+import { numberText } from '../primitives/amount.js';
 import { hoverAttrs, hoverOn, hoverPort, hoverWords, markHover, partlyOn, type HoverState } from '../charts/hover/index.js';
 import type { SheetColumn, SheetData, SheetFindAnswer, SheetFindRequest, SheetWindow } from './types.js';
 
@@ -184,7 +185,7 @@ export function statusWords(win: SheetWindow | null, sort: readonly SortSpec[] |
   if (win === null) return 'reading the first window…';
   const last = win.rows.length === 0 ? 0 : Math.min(win.start + win.rows.length, win.count);
   const first = last === 0 ? 0 : Math.min(win.start + 1, last);
-  const parts = [`rows ${first.toLocaleString()}–${last.toLocaleString()} of ${win.count.toLocaleString()}`, win.version === null ? 'no data version' : `version ${win.version}`];
+  const parts = [`rows ${numberText(first)}–${numberText(last)} of ${numberText(win.count)}`, win.version === null ? 'no data version' : `version ${win.version}`];
   if (sort !== undefined && sort.length > 0) parts.push(sortedByWords(sort)); // the rail's own words, so one arrangement never reads two ways
   if (hiddenCount > 0) parts.push(`${hiddenCount} hidden`);
   return parts.join(' · ');
@@ -281,12 +282,12 @@ export function findFrom(row: number, direction: 'forward' | 'backward', count: 
  */
 export function findWords(text: string, answer: SheetFindAnswer, wrapped: 'top' | 'bottom' | null): string {
   if (answer.matches === 0) return `no cell contains \u201c${text}\u201d`;
-  if (answer.position === null) return `no match from here \u00b7 ${answer.matches.toLocaleString()} in this view`;
+  if (answer.position === null) return `no match from here \u00b7 ${numberText(answer.matches)} in this view`;
   // WHICH match, when the door said (it always does on a hit) — and honestly
   // vague when it did not, rather than a confident "match 0"
-  const place = answer.ordinal === undefined ? `a match of ${answer.matches.toLocaleString()}` : `match ${answer.ordinal.toLocaleString()} of ${answer.matches.toLocaleString()}`;
+  const place = answer.ordinal === undefined ? `a match of ${numberText(answer.matches)}` : `match ${numberText(answer.ordinal)} of ${numberText(answer.matches)}`;
   // 1-based, the way the readout counts rows — one grid never numbers a row two ways
-  const said = `${place} \u00b7 row ${(answer.position + 1).toLocaleString()}`;
+  const said = `${place} \u00b7 row ${numberText(answer.position + 1)}`;
   // WHICH END is the caller's fact, not a guess from the position: a forward wrap
   // restarts at the top and may still land in the middle of the table.
   return wrapped === null ? said : `${said} \u00b7 wrapped to the ${wrapped}`;
@@ -697,7 +698,7 @@ export function Sheet(props: SheetProps): JSX.Element {
     try {
       await writeClipboard(cellString(cell.value));
       // 1-based, the way the readout counts rows — one grid never numbers the same row two ways
-      setNote(`copied ${cell.column} of row ${(focus.row + 1).toLocaleString()}`);
+      setNote(`copied ${cell.column} of row ${numberText(focus.row + 1)}`);
     } catch (error: unknown) {
       setNote(clipboardRefusal(error));
     }

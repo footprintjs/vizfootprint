@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -38,7 +39,7 @@ export function useTableSort(saved: TableSortOrder | undefined, onChange?: (next
   const pending = useRef<Request[]>([]);
   const issued = useRef(0);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     // An intermediate draw can describe the first of several requested orders.
     // A different authoritative order (for example after refusal) replaces those requests.
     const requests = pending.current;

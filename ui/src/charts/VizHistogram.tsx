@@ -66,6 +66,7 @@ import { useMarkScreen, markOutline } from './markScreen.js';
 import { pointerValue, dateOfEpoch, domainOr, countSpan, linearScale, scaleFor, excludedNote, noBucketsCoveredNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { announce } from '../primitives/announce.js';
 import { edgePos, edgeLabel, inEdgeOrder, isRangeInForce, pressedRange, toGeoms, type BinGeom, type HistogramBinDatum } from './histogramBins.js';
+import { unitSign } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
@@ -78,7 +79,7 @@ import { inForceOn, finiteBound, endValue } from '../primitives/rangeInForce.js'
 import { keyActivates } from '../primitives/pointSelect.js';
 import { useReencodePicker } from '../primitives/reencode.js';
 import { boundField } from './binding.js';
-import { ShareMark, countWords, highlightedParts, shareCover, shareTip } from './share/index.js';
+import { ShareMark, countWords, highlightedParts, shareCover, shareTip, totalText } from './share/index.js';
 import { MIN_SELECTED_HEIGHT, SelectedBinOutline } from './selectedBin.js';
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, useHoverVoice, type HoverPort } from './hover/index.js';
@@ -103,7 +104,7 @@ export interface VizHistogramProps {
   readonly field?: string;
   /** Words for the axis label. Given, they win over the binding — the caller chose them. */
   readonly label?: string;
-  /** The unit word for tooltips (default `'rows'`). */
+  /** What a bin counts, said in its name and tooltip (default `'rows'`: `1,204 rows`). A sign is written over the bins too (`'%'`: `13.3%`). */
   readonly countLabel?: string;
   /** CSS colour of a bin’s solid highlighted part. Defaults to the bin colour. */
   readonly highlightColor?: string;
@@ -274,7 +275,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
   // THE HIGHLIGHTED PART of each bin, by the one rule every chart reads it with (`./share`): what the
   // host sent on the bin, its total, and the pixels between its edges, which is the room its label has
   // (overlaid outlines draw no highlighted part: `overlayNotes` says so when a host sent one)
-  const hl = highlightedParts(groupRead === undefined ? geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })) : [], ['bin', 'bins']);
+  const hl = highlightedParts(groupRead === undefined ? geoms.map((g) => ({ sent: g.highlightCount, total: g.count, slot: x(g.p1) - x(g.p0) })) : [], ['bin', 'bins'], countLabel);
   // said in the chart's name, not drawn: the note line is the tallest bin's label line (`./share` · `unknownInName`)
   const named = [...outside, ...hl.inName, ...grouped];
 
@@ -502,7 +503,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
               {sel && h < MIN_SELECTED_HEIGHT && <SelectedBinOutline x0={px0} x1={px1} top={barY} baseline={plotBottom} />}
               {g.count > 0 && (
                 <text className="vzf-barval" x={(px0 + px1) / 2} y={barY - 5} textAnchor="middle" aria-hidden="true">
-                  {shareLabel ?? g.count}
+                  {shareLabel ?? `${totalText(g.count)}${unitSign(countLabel)}`}
                 </text>
               )}
               {/* the full-height transparent HIT area rides on top: hover

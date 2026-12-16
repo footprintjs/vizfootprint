@@ -82,6 +82,8 @@ export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true)
       data={data}
       highlight={highlight}
       field={field}
+      // the axis title asks for a field by the channel the layer bound (`barSlotChannel`)
+      encoding={d.encodings}
       selection={d.selection}
       hover={hoverPort(d.hover, d.callbacks.hover, d.hoverPartly)}
       colorOf={options.colorOf}

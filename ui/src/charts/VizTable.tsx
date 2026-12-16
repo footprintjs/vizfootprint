@@ -64,6 +64,7 @@ import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
+import { numberText } from '../primitives/amount.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValue } from '../primitives/slotValues.js';
 import { useBrightPredicate, selectedSet, inSet, markClass, dimClass } from '../primitives/useSelection.js';
@@ -333,7 +334,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
         <>
           {keep && (
             <div className="vzf-table-status vzf-soft" role="status">
-              {visibleCount} of {data.length} rows match the current selection
+              {numberText(visibleCount)} of {numberText(data.length)} rows match the current selection
             </div>
           )}
           <div ref={frame} className="vzf-table-scroll" style={{ maxHeight: height }}

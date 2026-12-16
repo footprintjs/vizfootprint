@@ -50,6 +50,7 @@
  * declare `canLayer`) and the CDC demo's disease network.
  */
 import { placedEdge, placedNode } from './positions/network.js';
+import { numberText } from '../primitives/amount.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
@@ -470,7 +471,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const held = pointed ?? focused;
   const hovered = held !== null && byId.has(held) ? held : null;
   const near = nearOf(hovered, edges);
-  const title = props.ariaLabel ?? `node-link of ${nodes.length} ${keyField} nodes and ${edges.length} links`;
+  const title = props.ariaLabel ?? `node-link of ${numberText(nodes.length)} ${keyField} nodes and ${numberText(edges.length)} links`;
   // Positions are layout coordinates. No quantitative field or axis is implied.
   useChartDescription(() => ({
     viewId, kind: 'network', title,
@@ -612,16 +613,17 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
           const strokeDasharray = props.edgeDashOf?.(e);
           // Inline paint overrides the theme without replacing selection or dimming styles.
           const style = stroke === undefined && strokeDasharray === undefined ? undefined : { stroke, strokeDasharray };
-          const shared = { key: `${e.source}·${e.target}·${i}`, className: `vzf-net-link${dimClass(edgeIsBright(e))}`, role: 'img', 'aria-label': pair, style };
+          const key = `${e.source}·${e.target}·${i}`;
+          const shared = { className: `vzf-net-link${dimClass(edgeIsBright(e))}`, role: 'img', 'aria-label': pair, style };
           // a coincident-endpoint edge is a SELF-LOOP: drawn as a segment it is
           // zero-length and paints nothing (butt linecap), so the counts would
           // report a link the frame never showed
           return e.sx === e.tx && e.sy === e.ty ? (
-            <circle {...shared} fill="none" cx={frame.x(e.sx)} cy={frame.y(e.sy) - radius} r={radius}>
+            <circle key={key} {...shared} fill="none" cx={frame.x(e.sx)} cy={frame.y(e.sy) - radius} r={radius}>
               <title>{pair}</title>
             </circle>
           ) : (
-            <line {...shared} x1={frame.x(e.sx)} y1={frame.y(e.sy)} x2={frame.x(e.tx)} y2={frame.y(e.ty)}>
+            <line key={key} {...shared} x1={frame.x(e.sx)} y1={frame.y(e.sy)} x2={frame.x(e.tx)} y2={frame.y(e.ty)}>
               <title>{pair}</title>
             </line>
           );

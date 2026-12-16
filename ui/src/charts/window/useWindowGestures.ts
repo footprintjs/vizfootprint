@@ -312,6 +312,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   }, []);
 
   const over = (brush: BrushHandlers, dropBrush: () => void): BrushHandlers => (!on ? brush : {
+    // two fingers are the chart's here; with no drag to read, one finger stays the page's (`ChartDrag`)
+    'data-vzf-drag': brush['data-vzf-drag'] ?? 'pinch',
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
       if (ev.pointerType === 'touch') {

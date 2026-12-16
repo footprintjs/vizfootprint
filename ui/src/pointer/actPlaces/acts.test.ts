@@ -44,6 +44,16 @@ describe('a control is offered by its view', () => {
     expect(document.querySelector(selector)).toBe(header);
     expect(whereOnPage()(sorted.placement, 'first')).toMatchObject({ found: false });
   });
+  it.each([
+    ['a real button', '<button data-axis-channel="x">Split by</button>', true],
+    ['an element that says it is one', '<g role="button" data-axis-channel="x"></g>', true],
+    ['a title nobody can press', '<text data-axis-channel="x">airline</text>', false],
+  ])('a field is changed on the control that carries the channel: %s', (_, control, found) => {
+    document.body.innerHTML = `<div id="view">${control}</div><button data-axis-channel="x">another view</button>`;
+    const place = act({ verb: 'reencode', channel: 'x', field: 'airport' });
+    if (!place.placed || place.placement.target.on !== 'element') throw new Error('expected a control');
+    expect(document.querySelector(place.placement.target.selector)).toBe(found ? document.querySelector('#view')!.firstElementChild : null);
+  });
   it('a NUL cannot select a replacement character; a null key cannot name a row', () => {
     const nul = String.fromCharCode(0);
     expect(act({ verb: 'navigate', sort: [{ field: nul, dir: 'asc' }] }, { ...host, sortableHeaders: [nul] })).toMatchObject({ reason: 'no-place-known' });
