@@ -1,0 +1,121 @@
+---
+import '../styles/sections.css';
+import '../styles/demos.css';
+import Page from '../home/Page.astro';
+import Footer from '../home/Footer.astro';
+import Subjects from '../home/Subjects.astro';
+import { ABILITIES, ALSO, DEMO, SUBJECTS } from '../home/demos.ts';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const shot = (file: string) => `${base}/demos/${file}.webp`;
+const abilities = ABILITIES.flatMap(({ items }) => items);
+const kind = (sample?: boolean) => (sample ? 'Sample data' : 'Real data');
+---
+
+<Page
+  title="Demos: real data you can press"
+  description="Try VizFootprint on public data from health to space. Pick a subject or pick a feature. Every demo runs in your browser, with no key and no account."
+  skip={{ to: '#subjects', says: 'Skip to the demos' }}
+>
+  <header class="show">
+    <div class="show-words">
+      <h1>Real data.<br />Open it and press.</h1>
+      <p>Diseases, planets, proteins, power. Every demo runs in your browser, with no key and no account.</p>
+      <div class="actions">
+        <a class="button main" href="#subjects">Pick a subject</a>
+        <a class="button" href="#features">Pick a feature</a>
+      </div>
+    </div>
+    <div class="show-stage" aria-hidden="true">
+      <img class="left" src={shot('health')} width="1800" height="1001" alt="" />
+      <img class="right" src={shot('school')} width="1300" height="1029" alt="" />
+      <img class="front" src={shot('protein')} width="1560" height="688" alt="" />
+    </div>
+  </header>
+
+  <section class="how room sun" aria-labelledby="how-title">
+    <h2 id="how-title">Three things to do in any demo</h2>
+    <ol>
+      <li><b>Press a mark.</b> A bar, a dot, a state. The other charts follow.</li>
+      <li><b>Ask the agent.</b> Where a demo has one, it follows a script, so it answers the same way every time. No model is called.</li>
+      <li><b>Step back.</b> Where you see Back, use it. Nothing is lost, and you can go another way.</li>
+    </ol>
+  </section>
+
+  <section class="subjects" id="subjects" aria-labelledby="subjects-title">
+    <h2 id="subjects-title">Pick a subject.</h2>
+    <Subjects show={SUBJECTS} />
+  </section>
+
+  <section class="abilities" id="features" aria-labelledby="features-title">
+    <h2 id="features-title">Or pick a feature.</h2>
+    <div class="abilities-grid">
+      <div class="abilities-list">
+        {ABILITIES.map(({ title, items }) => (
+          <>
+            <h3>{title}</h3>
+            <ul>
+              {items.map(({ id, h, says, press, at, sample, picture }) => (
+                <li class="ability" data-ability={id}>
+                  <img src={shot(picture.file)} width={picture.w} height={picture.h} alt={picture.alt} loading="lazy" />
+                  <h4><a href={`${DEMO}${at}`}>{h}</a></h4>
+                  <p>{says}</p>
+                  <p class="press"><b>Try:</b> {press}</p>
+                  <p class="kind">{kind(sample)}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
+      </div>
+      <div class="abilities-stage" aria-hidden="true">
+        <div>
+          {abilities.map(({ id, picture }, i) => (
+            <img class:list={[{ on: i === 0 }]} data-for={id} src={shot(picture.file)} width={picture.w} height={picture.h} alt="" loading="lazy" />
+          ))}
+        </div>
+      </div>
+    </div>
+    <p class="also">
+      <b>More to open</b>
+      {ALSO.map(([name, at]) => <a href={`${DEMO}${at}`}>{name}</a>)}
+    </p>
+  </section>
+
+  <section class="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title">Where the data comes from</h2>
+    <p>Each demo holds a copy of its data, taken on one day. Your picks and steps stay in your browser tab and go when you close it.</p>
+    <details>
+      <summary>Credits and terms for each source</summary>
+      <dl>
+        <dt>Disease counts</dt>
+        <dd><a href="https://data.cdc.gov/NNDSS/NNDSS-Weekly-Data/x9gk-5huc">NNDSS Weekly Data</a> on data.cdc.gov is a public domain work of the United States Government. Counts are provisional. They describe reported cases and cannot establish individual risk. Using this material does not mean the CDC, the agency that published these tables, the Department of Health and Human Services or the United States government endorses this site or anything said on it. The linked CDC tables are free and remain the source of record.</dd>
+        <dt>Protein structure</dt>
+        <dd>Entry <code>1AY7</code> from the RCSB Protein Data Bank’s copy of the wwPDB archive (<a href="https://files.rcsb.org/download/1AY7.pdb">files.rcsb.org</a>), in the public domain under CC0 1.0 Universal. Searching for another entry fetches it from the same archive. The demo credits the depositors and the primary citation from each file. <a href="https://molstar.org/">Mol*</a> (MIT) draws the 3D view.</dd>
+        <dt>UAE education</dt>
+        <dd>The <a href="https://www.mohesr.gov.ae/EN/OpenData/Pages/home.aspx">Ministry of Higher Education and Scientific Research</a> provides school totals and the institution directory. <a href="https://uaestat.fcsc.gov.ae/vis?df%5Bag%5D=FCSA&df%5Bds%5D=FCSC-RDS&df%5Bid%5D=DF_HE_GRADUATES">UAE.Stat</a> provides national graduate counts. The map uses <a href="https://www.naturalearthdata.com/">Natural Earth</a> boundaries. Its region labels do not locate individual campuses.</dd>
+        <dt>Electric grid</dt>
+        <dd>The U.S. Energy Information Administration’s Hourly Electric Grid Monitor, the six-month file for January to June 2025, retrieved September 2026. The data is in the public domain.</dd>
+        <dt>Exoplanets</dt>
+        <dd>This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program. We use the Planetary Systems Table (<code>10.26133/NEA12</code>) and the Planetary Systems Composite Parameters Table (<code>10.26133/NEA13</code>). The archive publishes no licence for them, and remains the source of record.</dd>
+        <dt>US map shapes</dt>
+        <dd>U.S. Census Bureau cartographic boundaries are public domain geometry, packaged by the ISC-licensed <code>us-atlas</code>, Copyright 2013-2019 Michael Bostock.</dd>
+        <dt>Sample data</dt>
+        <dd>Prices, sales, orders and the bike station are made up for the demos.</dd>
+      </dl>
+    </details>
+    <p>The demos are open source too. <a href="https://github.com/footprintjs/vizfootprint-demos">Read their code</a>.</p>
+  </section>
+  <Footer />
+</Page>
+
+<script>
+  // The picture beside the list follows the feature under the pointer, or the one in focus.
+  const stage = document.querySelector('.abilities-stage')!;
+  const show = (event: Event) => {
+    const id = (event.target as Element).closest<HTMLElement>('[data-ability]')?.dataset.ability;
+    if (id) stage.querySelectorAll<HTMLElement>('[data-for]').forEach((img) => img.classList.toggle('on', img.dataset.for === id));
+  };
+  const list = document.querySelector('.abilities-list')!;
+  list.addEventListener('pointerover', show);
+  list.addEventListener('focusin', show);
+</script>

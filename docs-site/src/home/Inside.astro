@@ -1,6 +1,8 @@
 ---
 /** From rows to an agent that acts: the four things that happen, in a circle. */
 import { INSIDE } from './features';
+/** Five bars, as a picture only. */
+const BARS = [38, 62, 46, 108, 74];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
@@ -8,7 +10,19 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <h2>How an agent understands your screen.</h2>
   <p class="band-lede">The load that draws the chart also gives the agent its context. The moves you make on it become the agent’s tools.</p>
   <ol class="inside">
-    {INSIDE.map(({ h, s }) => <li><h3>{h}</h3><p>{s}</p></li>)}
+    {INSIDE.map(({ h, s }, i) => (
+      <li>
+        <svg viewBox="0 0 240 150" aria-hidden="true">
+          {i === 0 && [0, 1, 2, 3, 4].map((n) => <g class="row" style={`--n:${n}`}><rect x="30" y={14 + n * 26} width="52" height="16" rx="4" /><rect x="92" y={14 + n * 26} width="76" height="16" rx="4" /><rect x="178" y={14 + n * 26} width="34" height="16" rx="4" /></g>)}
+          {i > 0 && BARS.map((h, n) => <rect class:list={['bar', { it: n === 3 }]} style={`--n:${n}`} x={34 + n * 36} y={132 - h} width="26" height={h} rx="4" />)}
+          {i > 0 && <path class="axis" d="M26 134h188" />}
+          {i === 2 && <g class="scan"><path d="M20 8v134" /><text x="28" y="22">x airport</text><text x="28" y="40">y flights</text><text x="28" y="58">5 bars</text></g>}
+          {i === 3 && <path class="arrow" d="M0 0l22 15-10 1.8-5 9z" />}
+        </svg>
+        <h3>{h}</h3>
+        <p>{s}</p>
+      </li>
+    ))}
   </ol>
   <p class="more"><a href={`${base}/how-it-works/`}>Watch a chart come apart</a> · <a href={`${base}/chain-of-thought/`}>Watch a chain of thought land on one</a></p>
 </section>

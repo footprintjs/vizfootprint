@@ -153,9 +153,14 @@ button {
     gap: 10px;
   }
   .site-head nav {
-    gap: 11px;
+    flex: 1;
+    gap: 8px;
+    justify-content: space-between;
+    min-width: 0;
+    overflow-x: auto;
     font-size: 13px;
     white-space: nowrap;
+    scrollbar-width: none;
   }
   .site-head .brand span,
   .site-head .wide {
@@ -255,24 +260,92 @@ button {
   color: var(--bg);
 }
 
+/* A band runs from edge to edge. A room gives it a colour, and everything inside takes the room's own inks. */
 .band {
-  width: min(var(--wide), 100%);
-  margin-inline: auto;
-  padding: clamp(56px, 9vh, 104px) var(--pad);
+  --in: max(var(--pad), calc((100% - var(--wide)) / 2));
+  padding: clamp(72px, 13vh, 150px) var(--in);
+  background: var(--bg);
+  color: var(--fg);
 }
-
-.band h2 {
-  max-width: 22ch;
+.band > h2 {
+  max-width: 15ch;
   margin: 0;
-  font-size: clamp(30px, 4.4vw, 50px);
-  font-weight: 760;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
+  font-size: clamp(40px, 6.6vw, 92px);
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  line-height: 0.96;
   text-wrap: balance;
 }
 .band-lede {
-  max-width: 62ch;
-  margin: 16px 0 0;
+  max-width: 46ch;
+  margin: 22px 0 0;
   color: var(--fg-muted);
-  font-size: clamp(16.5px, 1.5vw, 19px);
+  font-size: clamp(18px, 1.7vw, 23px);
+  line-height: 1.42;
+}
+.room {
+  background: var(--bg);
+  color: var(--fg);
+}
+.room.night,
+.room.black,
+.room.violet {
+  --fg: #ffffff;
+  --fg-muted: #c9c3e2;
+  --fg-faint: #a49dc4;
+  --yellow-ink: #ffd333;
+  --agent: #a594ff;
+  --agent-deep: #8c77ff;
+  --first: #22b3a5;
+  --second: #f0803f;
+  color-scheme: dark;
+}
+.room.night {
+  --bg: #1d1446;
+  --bg-elev: #271c58;
+  --bg-alt: #21174e;
+  --border: #3b2f74;
+  --border-strong: #55479a;
+  --agent-soft: #38297a;
+}
+.room.black {
+  --bg: #0b0a0f;
+  --bg-elev: #17161d;
+  --bg-alt: #131218;
+  --fg-muted: #b4b2bf;
+  --border: #292832;
+  --border-strong: #403e4b;
+}
+.room.violet {
+  --bg: #4b2fa3;
+  --bg-elev: #3d2490;
+  --fg-muted: #ddd5f7;
+  --border: #6b50c4;
+  --border-strong: #8a72d8;
+}
+.room.sun {
+  --bg: #ffc700;
+  --bg-elev: #ffd84d;
+  --fg: #18181b;
+  --fg-muted: #43390f;
+  --border: #d9a900;
+  --border-strong: #a98400;
+  --agent: #4b2fa3;
+  color-scheme: light;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .band > h2,
+    .band > .band-lede {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(70px);
+  }
 }

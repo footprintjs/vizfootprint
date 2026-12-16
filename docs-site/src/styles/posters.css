@@ -1,11 +1,9 @@
 /* Twelve posters. Every loop lasts six seconds: it acts, then rests long enough to be read. */
 .posters-head {
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: clamp(56px, 9vw, 120px) var(--pad) 48px;
+  padding: clamp(56px, 9vw, 120px) var(--pad) 64px;
 }
 .posters-head h1 {
-  max-width: 13ch;
+  max-width: 17ch;
   margin: 0;
   font-size: clamp(42px, 7vw, 96px);
   font-weight: 780;

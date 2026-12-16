@@ -8,7 +8,7 @@ const all = FEATURES.flatMap(({ title, items }) => items.map((item) => ({ ...ite
 const FRAMEWORKS = ['LangChain', 'Strands', 'Mistral', 'MCP'];
 ---
 
-<section class="posters-head">
+<section class="posters-head room night">
   <h1>Twelve verbs. Each one does what it says.</h1>
   <p class="band-lede">Every poster has a button that lets you try it for real. No key, no account.</p>
   <ul>{all.map(({ verb }) => <li><a href={`#${verb.toLowerCase().replace(' ', '-')}`}>{verb}</a></li>)}</ul>

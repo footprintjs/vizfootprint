@@ -1,0 +1,23 @@
+---
+/** Demos as cards: the subject, the question it answers, what to press, and the demo itself in a picture. */
+import '../styles/subjects.css';
+import { DEMO, type Subject } from './demos';
+interface Props { show: readonly Subject[] }
+const { show } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<ul class="subjects-wall">
+  {show.map(({ id, subject, h, says, press, at, sample, picture }) => (
+    <li class:list={['subject', id]} id={id}>
+      <div class="subject-words">
+        <p class="subject-name">{subject}</p>
+        <h3><a href={`${DEMO}${at}`}>{h}</a></h3>
+        <p>{says}</p>
+        <p class="press"><b>Try:</b> {press}</p>
+        <p class="kind">{sample ? 'Sample data' : 'Real data'}</p>
+      </div>
+      <img src={`${base}/demos/${picture.file}.webp`} width={picture.w} height={picture.h} alt={picture.alt} loading="lazy" />
+    </li>
+  ))}
+</ul>

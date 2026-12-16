@@ -4,10 +4,10 @@ import { TRUST } from './features';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<section id="trust" class="band">
+<section id="trust" class="band room violet">
   <h2>Ready for questions from outside.</h2>
   <p class="band-lede">From an auditor, from someone who uses a keyboard, or from the team that already runs an agent.</p>
-  <ul class="demos trust">
+  <ul class="trust">
     {TRUST.map(({ h, s, page }) => <li><a href={`${base}/${page}/`}><h3>{h}</h3><p>{s}</p></a></li>)}
   </ul>
 </section>

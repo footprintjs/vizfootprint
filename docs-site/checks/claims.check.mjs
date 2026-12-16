@@ -100,6 +100,19 @@ test('every feature has a page, and a demo to press', async () => {
   for (const { demo } of all) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
 });
 
+test('every demo is named once, says what to press, and has its picture', async () => {
+  const { ABILITIES, ALSO, SUBJECTS } = await import('../src/home/demos.ts');
+  const shown = [...SUBJECTS, ...ABILITIES.flatMap(({ items }) => items)];
+  assert.equal(new Set(shown.map(({ id }) => id)).size, shown.length);
+  for (const { id, press, at, sample, picture } of shown) {
+    assert.ok(existsSync(join(site, `public/demos/${picture.file}.webp`)), id);
+    assert.ok(press.endsWith('.') && picture.alt.length > 20, id);
+    assert.equal(sample === true, at.startsWith('recipes/'), `${id}: the recipes run on made-up data, the rest on published data`);
+  }
+  const everywhere = [...shown.map(({ at }) => at), ...ALSO.map(([, at]) => at)];
+  assert.ok(everywhere.every((at) => !at.startsWith('http') && !at.startsWith('/')));
+});
+
 test('every component on the list has its example, and every example is on the list', async () => {
   const { PIECES } = await import('../src/gallery/list.ts');
   const files = readdirSync(join(site, 'src/gallery/examples')).map((name) => name.replace(/\.tsx$/, ''));

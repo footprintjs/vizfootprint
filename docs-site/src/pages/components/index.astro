@@ -5,6 +5,19 @@ import Page from '../../home/Page.astro';
 import Footer from '../../home/Footer.astro';
 import Exhibit from '../../gallery/Exhibit.tsx';
 import { GROUPS, MORE, SHAPES } from '../../gallery/list.ts';
+/** The colour each group's room is painted in. */
+const ROOMS: Record<string, string> = { blocks: 'sun', controls: 'paper', charts: 'night', custom: 'peach', maps: 'violet', dashboards: 'black', stories: 'sun' };
+/** A small drawing for each door. Pictures only: the words are beside them. */
+const DOORS: Record<string, string> = {
+  blocks: '<path d="M22 8v58h82"/><circle cx="42" cy="46" r="5"/><circle cx="62" cy="30" r="5"/><circle cx="84" cy="20" r="5"/>',
+  controls: '<path d="M14 26h92M14 54h92"/><circle cx="78" cy="26" r="9"/><circle cx="40" cy="54" r="9"/>',
+  charts: '<rect x="20" y="40" width="16" height="28" rx="3"/><rect x="42" y="14" width="16" height="54" rx="3"/><rect x="64" y="30" width="16" height="38" rx="3"/><rect x="86" y="48" width="16" height="20" rx="3"/>',
+  custom: '<circle cx="60" cy="40" r="26" class="line" pathLength="100" stroke-dasharray="64 36"/><circle cx="60" cy="40" r="7"/>',
+  maps: '<path d="M14 22l28-10 34 10 30-10v46l-30 10-34-10-28 10zM42 12v46M76 22v46"/>',
+  dashboards: '<rect x="14" y="10" width="54" height="60" rx="6"/><rect x="76" y="10" width="30" height="26" rx="6"/><rect x="76" y="44" width="30" height="26" rx="6"/>',
+  stories: '<rect x="20" y="8" width="80" height="34" rx="6"/><path d="M20 54h80M20 68h52"/>',
+  more: '<path d="M16 22c40 0 48 34 88 34M16 40c40 0 48-22 88-22M16 58c40 0 48 8 88 8"/>',
+};
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
@@ -13,47 +26,58 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   description="Every block, chart, dashboard and story in VizFootprint, live on one page. Under each one you see the context an agent reads while you use it."
   skip={{ to: '#blocks', says: 'Skip to the components' }}
 >
-  <div class="gallery">
-    <nav class="gallery-nav" aria-label="Components">
+  <header class="gallery-head room night">
+    <h1>Touch any part. See what the agent sees.</h1>
+    <p class="band-lede">Everything works by hand, with no agent. The dark strip under each part is the context the library collects, ready for the day you add one.</p>
+    <ul class="gallery-doors">
       {GROUPS.map(({ id, title, pieces }) => (
-        <>
-          <a class="gallery-nav-group" href={`#${id}`}>{title}</a>
-          <ul>{pieces.map(({ id, name }) => <li><a href={`#${id}`}>{name}</a></li>)}</ul>
-        </>
+        <li class={ROOMS[id]}>
+          <a href={`#${id}`}>
+            <svg viewBox="0 0 120 80" aria-hidden="true" set:html={DOORS[id]} />
+            <b>{title}</b>
+            <span>{pieces.length} parts</span>
+          </a>
+        </li>
       ))}
-    </nav>
-    <div class="gallery-main">
-      <header class="gallery-head">
-        <h1>Touch any part. See what the agent sees.</h1>
-        <p class="band-lede">Axes and dots first, then charts, custom charts, maps, dashboards and stories. Everything works by hand, with no agent. The dark strip under each part is the context the library collects, ready for the day you add one.</p>
-      </header>
-      {GROUPS.map(({ id, title, says, pieces }) => (
-        <section class="gallery-group" id={id} aria-labelledby={`${id}-title`}>
-          <h2 id={`${id}-title`}>{title}</h2>
-          <p class="band-lede">{says}</p>
-          <div class="gallery-grid">
-            {pieces.map(({ id, name, says, watch, agent, wide }) => (
-              <article class:list={['piece', { wide }]} id={id}>
-                <div class="piece-words">
-                  <h3><a href={`${base}/components/${id}/`}>{name}</a></h3>
-                  <p>{says}</p>
-                  <p class="piece-watch"><b>Watch:</b> {watch}</p>
-                </div>
-                <div class="piece-live">
-                  <Exhibit id={id} agent={agent} client:visible={{ rootMargin: '300px' }} />
-                </div>
-                <a class="piece-code" href={`${base}/components/${id}/`} aria-label={`Code for ${name}`}>See the code</a>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
-      <section class="gallery-group" id="more" aria-labelledby="more-title">
-        <h2 id="more-title">{MORE.length} more shapes</h2>
-        <p class="band-lede">From a Sankey to a 3D scatter. Each is a drawing of its own, described in the same way, with a page to try it on.</p>
-        <ul class="more-shapes">{MORE.map(([id, name]) => <li><a href={`${SHAPES}#${id}`}>{name}</a></li>)}</ul>
-      </section>
-    </div>
-  </div>
+      <li class="black">
+        <a href="#more">
+          <svg viewBox="0 0 120 80" aria-hidden="true" set:html={DOORS.more} />
+          <b>More shapes</b>
+          <span>{MORE.length} to copy from</span>
+        </a>
+      </li>
+    </ul>
+  </header>
+  <nav class="gallery-nav" aria-label="Components">
+    {GROUPS.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+    <a href="#more">More shapes</a>
+  </nav>
+  {GROUPS.map(({ id, title, says, pieces }) => (
+    <section class:list={['band room gallery-group', ROOMS[id]]} id={id} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p class="band-lede">{says}</p>
+      <p class="gallery-jump">{pieces.map(({ id, name }) => <a href={`#${id}`}>{name}</a>)}</p>
+      <div class="gallery-grid">
+        {pieces.map(({ id, name, says, watch, agent, wide }) => (
+          <article class:list={['piece', { wide }]} id={id}>
+            <div class="piece-words">
+              <h3><a href={`${base}/components/${id}/`}>{name}</a></h3>
+              <p>{says}</p>
+              <p class="piece-watch"><b>Watch:</b> {watch}</p>
+            </div>
+            <div class="piece-live">
+              <Exhibit id={id} agent={agent} client:visible={{ rootMargin: '300px' }} />
+            </div>
+            <a class="piece-code" href={`${base}/components/${id}/`} aria-label={`Code for ${name}`}>See the code</a>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+  <section class="band gallery-group" id="more" aria-labelledby="more-title">
+    <h2 id="more-title">{MORE.length} more shapes</h2>
+    <p class="band-lede">From a Sankey to a 3D scatter. Each is a drawing of its own, described in the same way, with a page to try it on.</p>
+    <ul class="more-shapes">{MORE.map(([id, name]) => <li><a href={`${SHAPES}#${id}`}>{name}</a></li>)}</ul>
+  </section>
   <Footer />
 </Page>

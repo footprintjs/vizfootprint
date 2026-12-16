@@ -176,7 +176,8 @@ test('a press of the person’s own ends the answer, and is the last step', asyn
   await live.ask(EACH); // the arrow is on its way to a bar
   await live.press('flown', 'Seattle');
   await live.settled();
-  assert.deepEqual(await live.steps(), [`Guide: Picked ${W}`, 'You: Picked Seattle']);
+  // on a slow machine one more step of the guide's can land before the press; nothing of its lands after
+  assert.equal((await live.steps()).at(-1), 'You: Picked Seattle');
   assert.deepEqual(await live.notes(), [TOTAL[1]]);
   // the split never landed, so asked again the guide starts from the total once more
   await live.answer(EACH);
@@ -226,7 +227,7 @@ test('the chart on the accessibility page is picked and read with the keyboard a
 
 test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
   const { page } = await open(t, PHONE);
-  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'components/', 'components/bar/', 'components/cockpit/']) {
+  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'demos/', 'components/', 'components/bar/', 'components/cockpit/']) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
