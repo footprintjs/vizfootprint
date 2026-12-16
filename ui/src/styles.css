@@ -3538,3 +3538,29 @@
   min-height: 36px;
 }
 :where(.vzf) .vzf-data-time small { color: var(--vzf-ink-soft); }
+
+/* One observation per figure. The label and annotation can wrap independently. */
+:where(.vzf).vzf-infographic, :where(.vzf) .vzf-infographic-mark {
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--vzf-space-2);
+  overflow-wrap: anywhere;
+}
+:where(.vzf) button.vzf-infographic-mark {
+  text-align: start;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  padding: var(--vzf-space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--vzf-r-md);
+  cursor: pointer;
+}
+:where(.vzf) button.vzf-infographic-mark[aria-pressed=true] { border: 3px double currentColor; }
+:where(.vzf) button.vzf-infographic-mark:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+:where(.vzf) .vzf-infographic-value { font-size: 1.625em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+:where(.vzf) .vzf-infographic-icons { gap: .25em; max-width: 14.75em; }
+:where(.vzf) .vzf-infographic-callout {
+  padding-inline-start: var(--vzf-space-2);
+  border-inline-start: 3px solid currentColor;
+}

@@ -264,7 +264,7 @@ export function noPlace(question: LocateQuestion, reason: NoPlaceReason): Place 
 /** The most bars one screen read can describe across all its charts. */
 export const MAX_BARS = 24;
 /** Host-side validation bound. One tool response still contains at most 24 marks. */
-export { available, markRefs, MAX_SCREEN_ROWS, validateElements, type Datum } from '../charts/locate/markRefs.js';
+export { available, copyDrawnMark, markRefs, MAX_SCREEN_ROWS, validateElements, type Datum } from '../charts/locate/markRefs.js';
 export { attachHighcharts, type HighchartsBars } from '../charts/locate/highcharts.js';
 export { attachVisx, type VisxBars } from '../charts/locate/visx.js';
 

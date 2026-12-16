@@ -1,6 +1,6 @@
 /** Keep the model's evidence separate from identities and placement held by the browser. */
 import {
-  available, MAX_BARS, MAX_SCREEN_ROWS, validateElements,
+  available, copyDrawnMark, MAX_BARS, MAX_SCREEN_ROWS, validateElements,
   type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
 } from '../contract/locate.js';
 import type { ScreenAxis } from './screenFields.js';
@@ -66,11 +66,13 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
     if (raw.length > MAX_SCREEN_ROWS || title.length > MAX_BYTES || unit.length > MAX_BYTES) return fail('context_too_large');
     // Keep only the exact public values checked here, even for an adapter with getters.
     const rows = raw.map(row => {
-      const { label, measure, outline } = row;
-      if (nativeBar) return { label, measure, outline };
-      const { key, element } = row as ScreenMark;
+      if (nativeBar) {
+        const { label, measure, outline } = row;
+        return { label, measure, outline };
+      }
+      const mark = copyDrawnMark(row as ScreenMark);
       const numericBin = binding.axis.binned ? copyNumericBin(row as ScreenMark) : undefined;
-      return { label, measure, outline, key, element, numericBin };
+      return { ...mark, numericBin };
     });
     const invalid = invalidRows(rows);
     if (invalid) return fail(invalid);

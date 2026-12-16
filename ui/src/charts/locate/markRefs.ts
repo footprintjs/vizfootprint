@@ -6,6 +6,11 @@ export const MAX_SCREEN_ROWS = 512;
 
 export type Datum = Omit<ScreenMark, 'element' | 'outline' | 'numericBin'> & { readonly outline?: ScreenMark['outline'] };
 
+/** Read each adapter field once before validation. Bin bounds need a separate grant. */
+export function copyDrawnMark({ label, measure, outline, key, element }: ScreenMark) {
+  return { label, measure, outline, key, element };
+}
+
 /** A root or mark has to be present, visible and laid out on the current page. */
 export function available(element: Element) {
   if (!element.isConnected || element.ownerDocument !== document) return false;

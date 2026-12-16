@@ -28,7 +28,7 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
-  for (const [name, source] of [['candlestick', 'VizCandlestick'], ['reference', 'ReferenceLine']]) {
+  for (const [name, source] of [['candlestick', 'VizCandlestick'], ['reference', 'ReferenceLine'], ['infographic', 'Summary']]) {
     const files = closure(outputs, name);
     expect(files).toContain('src/' + name + '/' + source + '.tsx');
     expect(files).toContain('src/chartContext/useChartDescription.ts');
@@ -36,6 +36,12 @@ it('loads one chart at a time and builds one copy of each context owner', async 
     for (const entry of Object.keys(chartEntries.entryPoints).filter(entry => entry !== name)) {
       expect(closure(outputs, entry).filter(f => f.startsWith('src/' + name + '/')), entry).toEqual([]);
     }
+  }
+  const access = closure(outputs, 'accessibility');
+  expect(access.some(file => file.startsWith('src/accessibility/'))).toBe(true);
+  expect(access.filter(f => component.test(f) || /^src\/(pointer|editor|story|scheduler)\//.test(f))).toEqual([]);
+  for (const entry of Object.keys(chartEntries.entryPoints).filter(entry => entry !== 'accessibility')) {
+    expect(closure(outputs, entry).filter(f => f.startsWith('src/accessibility/')), entry).toEqual([]);
   }
   const bindings = ['binding', ...['highcharts', 'visx', 'echarts', 'd3'].map(key => 'binding-' + key)];
   const history = closure(outputs, 'history');

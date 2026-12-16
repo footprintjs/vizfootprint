@@ -1,0 +1,44 @@
+import type { ChartDescription } from '../chartContext/types.js';
+import {
+  available, copyDrawnMark, invalidRows, MAX_SCREEN_ROWS, validateElements,
+  type MarkFrame, type ScreenBar,
+} from '../contract/locate.js';
+
+export function overview(chart: ChartDescription, rows?: readonly ScreenBar[], omitted?: number): string {
+  const glyph = chart.details?.glyph;
+  const parts = [glyph === 'array' ? 'Icon array' : glyph === 'headline' ? 'Headline' :
+    chart.kind === 'custom' ? 'Custom chart' : chart.kind + ' chart'];
+  const unit = chart.channels.value?.unit;
+  const total = chart.details?.total;
+  if (glyph === 'array' && unit && typeof total === 'number' && total > 0 && rows?.length === 1) {
+    const value = rows[0]!.measure;
+    if (value >= 0 && value <= total) parts.push(value + ' of ' + total + ' ' + unit);
+  }
+  for (const [axis, channel] of Object.entries(chart.channels)) {
+    const name = channel?.label || channel?.field;
+    if (name && name !== channel!.unit) {
+      parts.push(axis + ' ' + name + (channel!.unit ? ' in ' + channel!.unit : ''));
+    }
+  }
+  if (chart.marks !== undefined) parts.push(chart.marks === 1 ? '1 mark' : chart.marks + ' marks');
+  if (chart.omitted) parts.push(chart.omitted + ' omitted');
+  if (omitted && omitted !== chart.omitted) parts.push(omitted + ' omitted from measurements');
+  if (chart.partial) parts.push('Partial description');
+  for (const selected of chart.selections) {
+    parts.push(selected.field + ' selection (' + selected.effect + ')');
+  }
+  return parts.join('. ') + '.';
+}
+
+/** Copy display facts only. Locators, row identifiers and private bin bounds stay local. */
+export function visibleRows(frame: MarkFrame | undefined) {
+  if (!frame) return;
+  const { element, marks, omitted } = frame;
+  if (typeof marks === 'string' || !marks.length || marks.length > MAX_SCREEN_ROWS ||
+      !Number.isSafeInteger(omitted) || omitted < 0) return;
+  // Read each host-provided property once before validation, just as the AI projection does.
+  const copy = marks.map(copyDrawnMark);
+  if (invalidRows(copy) || !available(element) || validateElements(element, copy)) return;
+  const rows = Object.freeze(copy.map(({ label, measure, outline }) => Object.freeze({ label, measure, outline })));
+  return { rows, omitted };
+}

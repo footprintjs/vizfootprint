@@ -85,6 +85,16 @@
       "import": "./dist/reference.js",
       "default": "./dist/reference.js"
     },
+    "./accessibility": {
+      "types": "./types/accessibility/index.d.ts",
+      "import": "./dist/accessibility.js",
+      "default": "./dist/accessibility.js"
+    },
+    "./infographic": {
+      "types": "./types/infographic/index.d.ts",
+      "import": "./dist/infographic.js",
+      "default": "./dist/infographic.js"
+    },
     "./compose": {
       "types": "./types/compose/index.d.ts",
       "import": "./dist/compose.js",
