@@ -172,3 +172,21 @@ test('on the floor, a pipe is used only once it is plugged in, and its carrier i
   assert.deepEqual(LINES.map(({ name }) => name).sort(), ['charts', 'data', 'picked', 'step', 'wait']);
   for (const [name, same] of [['picked', 'picked']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
 });
+
+test('How it works names four layers, bottom to top, each a picture of the floor at its stated size', async () => {
+  const { STILLS } = await import('../src/home/stills.ts');
+  assert.deepEqual(STILLS.map(({ id }) => id), ['data', 'visual', 'context', 'tools']);
+  const size = (bytes) => {
+    const kind = bytes.toString('ascii', 12, 16);
+    if (kind === 'VP8 ') return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+    if (kind === 'VP8X') return [1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)];
+    if (kind === 'VP8L') { const b = bytes.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
+    throw new Error(`not a webp: ${kind}`);
+  };
+  for (const { id, picture: { w, h, alt } } of STILLS) {
+    const file = join(site, `public/how-it-works/${id}.webp`);
+    assert.ok(existsSync(file), id);
+    assert.deepEqual(size(readFileSync(file)), [w, h], id);
+    assert.ok(alt.length > 40, `${id} has words for a reader who cannot see it`);
+  }
+});

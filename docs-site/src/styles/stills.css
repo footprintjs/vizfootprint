@@ -1,0 +1,90 @@
+/* After the floor: four stills of its boards, no frame, each fading into the night, with its words beside it. */
+.stills {
+  padding: clamp(64px, 12vh, 130px) max(var(--pad), calc((100% - 1240px) / 2)) clamp(40px, 8vh, 90px);
+  background: #1d1446;
+  color: #ffffff;
+}
+.stills > h2 {
+  max-width: 24ch;
+  margin: 0;
+  font-size: clamp(34px, 5vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.stills-lede {
+  max-width: 52ch;
+  margin: 22px 0 0;
+  color: #d9d2ff;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.45;
+}
+.stills ol {
+  display: grid;
+  gap: clamp(24px, 6vh, 64px);
+  margin: clamp(32px, 7vh, 72px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stills li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(16px, 4vw, 56px);
+  align-items: center;
+  border: 0;
+}
+.stills li:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.stills li:nth-child(even) img { order: 2; }
+.stills img {
+  width: 100%;
+  height: auto;
+  /* No frame: the edges fade into the page, so the board seems to stand in the same night. */
+  --edge-x: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+  --edge-y: linear-gradient(to bottom, transparent, #000 12%, #000 84%, transparent);
+  -webkit-mask-image: var(--edge-x), var(--edge-y);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--edge-x), var(--edge-y);
+  mask-composite: intersect;
+}
+.stills small {
+  color: #a99cff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.stills h3 {
+  margin: 6px 0 0;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.stills li p {
+  max-width: 44ch;
+  margin: 12px 0 0;
+  color: #d9d2ff;
+  font-size: clamp(16px, 1.3vw, 19px);
+  line-height: 1.5;
+}
+.stills li .stills-h {
+  color: #ffffff;
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  .stills li, .stills li:nth-child(even) { grid-template-columns: 1fr; }
+  .stills li:nth-child(even) img { order: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stills-js .stills li > * {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .stills-js .stills li > div { transition-delay: 0.12s; }
+  .stills-js .stills li.on > * { opacity: 1; transform: none; }
+}
+@media print {
+  .stills-js .stills li > * { opacity: 1; transform: none; transition: none; }
+}
