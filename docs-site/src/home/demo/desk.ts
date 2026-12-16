@@ -10,10 +10,10 @@
  */
 import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { branchPathOf } from 'vizfootprint/session';
-import { createDashboardHover, createSessionView, createViewLocators, sessionSource } from 'vizfootprint-ui';
+import { bookmarkTarget, createDashboardHover, createSessionView, createViewLocators, sessionSource } from 'vizfootprint-ui';
 import { createPointer, createVizScreenTools, onScreen, type OnScreenAnswer, type ViewLookup } from 'vizfootprint-ui/pointer';
 import { ROWS, type SplitBy } from './bars.ts';
-import { FLOWN, QUESTION, SHARE, TITLES, numbered, type ChartId } from './names.ts';
+import { FLOWN, QUESTION, SHARE, TITLES, numbered, plain, type ChartId } from './names.ts';
 
 export interface Asked {
   readonly words: string;
@@ -135,10 +135,11 @@ export function openDesk({ onAsk }: DeskOptions) {
     locators,
     screen,
     splitBy,
-    /** The step on this path that split the share chart the way it is split now. */
-    lastSplit() {
-      const { commits, cursor } = view.getState();
-      return branchPathOf(commits, cursor).findLast(({ viewId }) => viewId === `encoding:${SHARE}`)?.id;
+    /** The step this path keeps under a name. */
+    kept(label: string) {
+      const { commits, cursor, bookmarks } = view.getState();
+      const named = new Set(bookmarks.filter((bookmark) => plain(bookmark.label) === label).map(bookmarkTarget));
+      return branchPathOf(commits, cursor).findLast(({ id }) => named.has(id));
     },
     /** Ask for a yes before anything on a chart changes. */
     askFirst: false,
@@ -170,9 +171,14 @@ export function openDesk({ onAsk }: DeskOptions) {
       if (!own) throw new Stopped();
       return inTurn().at!;
     },
-    /** A finding is kept as a bookmark on its step and a note whose words link back to it. Neither has a place on a chart. */
-    async keep(label: string, text: string): Promise<void> {
+    /**
+     * A finding is kept as a bookmark on the step in view, and a note whose words link to that same step: the one
+     * whose picture they were read from. Neither has a place on a chart.
+     */
+    async keep(label: string, words: (step: string) => string): Promise<void> {
       const now = inTurn();
+      if (now.at === null) throw new Stopped();
+      const text = words(now.at);
       const name = numbered(label, view.getState().bookmarks.map((bookmark) => bookmark.label));
       const own = (await tools.call('viz.bookmark', { label: name })).ok && landed(now, (await tools.call('viz.note', { text, intent: 'write the finding down' })) as unknown as Landed);
       await view.refresh();

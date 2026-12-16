@@ -20,7 +20,7 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 | `src/home/demo/` | The live section: two linked charts, a scripted agent and the story. The charts, the steps and the arrow are the library's own. |
 | `src/content/docs/` | The guides. |
 | `src/snippets/` | The code the pages show. Each file runs in a check. `shown.ts` cuts out the part a page prints. |
-| `checks/` | `*.check.mjs` runs with `npm run check`, and `live.browser.mjs` with `npm run check:live`. |
+| `checks/` | `*.check.mjs` runs with `npm run check`, and `live.browser.mjs` with `npm run check:live`. They use the `jsdom` and `playwright-core` of the repository's root. |
 
 ## Rules
 

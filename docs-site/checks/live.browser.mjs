@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
-import { overall, percent, weight, without } from '../src/home/flights.ts';
+import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
 const W = 'America West';
@@ -21,6 +21,11 @@ const WHY = [
 ];
 const WITHOUT = ['What if we leave Phoenix out?', `Leave Phoenix out and ${A} is ahead in the total too: ${rate(without(A, 'Phoenix'))}, against ${rate(without(W, 'Phoenix'))} for ${W}.`];
 const ALL = [TOTAL, EACH, WHY, WITHOUT];
+
+/** What the story's small chart of the delays says to a screen reader. */
+const delays = (bars) => `Share of flights delayed. ${bars.map(([name, share]) => `${name} ${rate(share)}`).join(', ')}.`;
+const AT_EACH = delays(AIRPORTS.flatMap((airport) => [A, W].map((airline) => [`${airline} at ${airport}`, at(airline, airport)])));
+const WITHOUT_PHOENIX = delays([A, W].map((airline) => [airline, without(airline, 'Phoenix')]));
 
 const DESKTOP = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 } };
@@ -71,6 +76,16 @@ async function open(t, look = DESKTOP) {
     /** Presses a bar, by what it stands for. */
     press: (chart, bar) => desk.locator(`[data-chart="${chart}"]`).getByRole('button', { name: bar }).first().click(),
     focused: () => page.evaluate(() => document.activeElement?.textContent),
+    /** Opens the story, and reads its sections: what each is called, what it says, and what its picture shows. */
+    async story() {
+      await desk.getByRole('button', { name: 'Tell it as a story' }).click();
+      const sections = desk.locator('.desk-story li');
+      return {
+        titles: await sections.locator('h4').allInnerTexts(),
+        words: await sections.locator('p').allInnerTexts(),
+        pictures: await sections.getByRole('img').evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label'))),
+      };
+    },
   };
   return live;
 }
@@ -81,12 +96,54 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a scre
     for (const one of ALL) await live.answer(one);
     const answers = ALL.map(([, answer]) => answer);
     assert.deepEqual(await live.notes(), answers);
-    await live.ask(['Tell it as a story']);
-    const story = live.desk.locator('.desk-story li');
-    assert.deepEqual(await story.locator('h4').allInnerTexts(), ['In total', 'At each airport', 'Why they differ', 'Without Phoenix']);
-    assert.deepEqual(await story.locator('p').allInnerTexts(), answers);
+    const { titles, words, pictures } = await live.story();
+    assert.deepEqual(titles, ['In total', 'At each airport', 'Why they differ', 'Without Phoenix']);
+    assert.deepEqual(words, answers);
+    assert.deepEqual([pictures[1], pictures[2].split('.')[0], pictures[3]], [AT_EACH, 'Number of flights', WITHOUT_PHOENIX]);
   });
 }
+
+for (const [name, first] of [['splits the chart', []], ['picks an airport and splits the chart', [['flown', 'Los Angeles', 'Picked Los Angeles']]]]) {
+  test(`a visitor who ${name} gets the same answer, beside the picture it is about`, async (t) => {
+    const live = await open(t);
+    await live.answer(TOTAL);
+    for (const [chart, bar, did] of [...first, ['share', 'By airport', 'Split by airport']]) {
+      await live.press(chart, bar);
+      await live.landed(did);
+    }
+    await live.answer(EACH);
+    assert.deepEqual(await live.notes(), [TOTAL[1], EACH[1]]);
+    // the sentence stands on the step in view, and its linked words lead there
+    const card = live.desk.locator('.desk-step[aria-current="step"]');
+    assert.equal(await card.locator('.vzf-words').innerText(), EACH[1]);
+    const n = await card.locator('.desk-n').textContent();
+    await live.desk.locator('.desk-go').first().click();
+    await live.desk.getByRole('button', { name: 'at all five airports' }).click();
+    await live.desk.locator('.desk-step[aria-current="step"]', { has: live.page.locator('.desk-n', { hasText: new RegExp(`^${n}$`) }) }).waitFor();
+    const { titles, words, pictures } = await live.story();
+    assert.deepEqual(titles, ['In total', 'At each airport']);
+    assert.deepEqual(words, [TOTAL[1], EACH[1]]);
+    assert.equal(pictures[1], AT_EACH);
+  });
+}
+
+test('a visitor who goes back to the total first gets the last answer beside the total without Phoenix', async (t) => {
+  const live = await open(t);
+  for (const one of [TOTAL, EACH, WHY]) await live.answer(one);
+  await live.press('share', 'By airline');
+  await live.landed('Back to the total');
+  await live.answer(WITHOUT);
+  assert.equal((await live.notes()).at(-1), WITHOUT[1]);
+  assert.equal((await live.story()).pictures.at(-1), WITHOUT_PHOENIX);
+});
+
+test('the keyboard goes on from the next question when an answer ends under it', async (t) => {
+  const live = await open(t);
+  await live.ask(TOTAL);
+  await live.desk.getByRole('button', { name: 'Stop' }).focus();
+  await live.settled();
+  assert.equal(await live.focused(), EACH[0]);
+});
 
 test('Stop ends an answer, and the same question can be asked again', async (t) => {
   const live = await open(t);
@@ -134,8 +191,7 @@ test('a question asked again on a second path is answered there too', async (t) 
   await live.landed('Picked Los Angeles');
   await live.answer(TOTAL);
   assert.deepEqual(await live.notes(), [TOTAL[1]]);
-  await live.desk.getByRole('button', { name: 'Tell it as a story' }).click();
-  assert.deepEqual(await live.desk.locator('.desk-story h4').allInnerTexts(), ['In total']);
+  assert.deepEqual((await live.story()).titles, ['In total']);
 });
 
 test('asked first, a no changes nothing and a yes goes on', async (t) => {

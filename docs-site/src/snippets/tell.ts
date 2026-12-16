@@ -10,6 +10,6 @@ await view.refresh();
 export const story = toStory(view.getState(), {
   title: 'Which airline is late less often?',
 });
-// story.sections   one section, with its heading and its words
+// story.sections   one section, with its heading
 // story.bookmarks  the same one, with the step that led to it
 // end

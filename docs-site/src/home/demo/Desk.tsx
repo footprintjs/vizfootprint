@@ -100,6 +100,8 @@ export default function LiveDesk() {
       if (view.getState().viewingPast) await view.returnToNow();
       setMissed(!(await ask(desk, id)));
     } finally {
+      // Stop goes away with the answer, so the keyboard goes on from the leading button.
+      if (document.activeElement === stop.current) lead.current?.focus();
       setBusy(false);
       resting.current = setTimeout(desk.rest, ARROW_STAYS);
     }
@@ -107,6 +109,7 @@ export default function LiveDesk() {
 
   // One button leads all the way, so the keyboard never loses its place: the next question, then the story.
   const lead = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
   const wasAsked = useRef(false);
   useEffect(() => {
     if (wasAsked.current && !asked) lead.current?.focus();
@@ -231,14 +234,7 @@ export default function LiveDesk() {
           <div className="desk-next" hidden={asked !== undefined}>
             <button type="button" className="desk-chip is-next" ref={lead} {...leads} />
             {busy && (
-              <button
-                type="button"
-                className="desk-chip"
-                onClick={() => {
-                  desk.stop();
-                  lead.current?.focus();
-                }}
-              >
+              <button type="button" className="desk-chip" ref={stop} onClick={desk.stop}>
                 Stop
               </button>
             )}
