@@ -33,3 +33,9 @@
 .live svg {
   max-width: 100%;
 }
+/* A name to import is easier to copy in one piece. A phone has no room for that. */
+@media (min-width: 50rem) {
+  .sl-markdown-content td code {
+    white-space: nowrap;
+  }
+}
