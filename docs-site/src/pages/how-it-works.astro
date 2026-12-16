@@ -10,14 +10,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 <Page
   title="How a screen becomes context"
-  description="Your data, your screen, its context and an agent, joined by pipes one at a time. When something changes, the context is written again, so an agent that asks gets it fresh."
+  description="Your data, your picks, your screen, its context and an agent, joined by pipes one at a time. A change goes to the screen and to the context at once, so an agent that asks gets it fresh."
   skip={{ to: '#play', says: 'Skip to the live board' }}
 >
   <Floor />
 
   <section class="play" id="play">
     <h2>Now play with it.</h2>
-    <p>The same pipes, live. Move a wait, press a bar, let the agent ask, and watch the ledger. It is the library itself. Only the agent follows a script here, so no AI is called.</p>
+    <p>The same pipes, live. Move a wait, press a bar, let the agent ask, and watch the ledger. Press a drink, and the other chart lights it up too. It is the library itself. Only the agent follows a script here, so no AI is called.</p>
     <Machine client:visible />
   </section>
 

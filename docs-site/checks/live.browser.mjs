@@ -301,10 +301,15 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/#play`);
     const ledger = page.getByRole('region', { name: 'Context ledger' });
     const agent = page.getByRole('region', { name: 'Agent' });
+    const picks = page.getByRole('region', { name: 'Picks' });
     await ledger.getByText('0 to 9.8 min').waitFor();
+    await picks.getByText('nobody yet').waitFor();
     await agent.getByRole('button', { name: 'What is here?' }).click();
     await agent.getByText('its answer is fresh').waitFor();
     assert.equal(await agent.locator('li').count(), 4);
+    // the second chart lights up what is picked in the first
+    const shops = page.getByRole('region', { name: 'Dashboard' });
+    assert.equal(await shops.locator('h4 em').count(), 0);
     // the data changes: the context follows, and the answer knows that it is old
     await page.getByRole('slider', { name: 'Mocha' }).fill('11.4');
     await ledger.getByText('0 to 11.4 min').waitFor();
@@ -313,6 +318,8 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     await agent.getByRole('button', { name: 'Pick the longest wait' }).click();
     await ledger.getByText('it waits longest').waitFor();
     await ledger.getByText('s1, by the agent').waitFor();
+    await shops.locator('h4 em').getByText('Mocha').waitFor();
+    assert.deepEqual((await picks.locator('dd').allInnerTexts()), ['Mocha', 'the agent', 'it waits longest']);
     await agent.getByText('Turn 2').waitFor();
     await agent.getByText('its answer is out of date').waitFor();
     await agent.getByRole('button', { name: 'What changed?' }).click();

@@ -24,8 +24,9 @@
 .pl-board {
   position: relative;
   display: grid;
-  grid-template: "data screen context" auto ". agent agent" auto / minmax(220px, 0.72fr) minmax(0, 1.1fr) minmax(0, 1.2fr);
-  gap: 70px clamp(52px, 5.6vw, 92px);
+  grid-template: "source screen context" auto "source agent agent" 1fr / minmax(236px, 0.7fr) minmax(0, 1.42fr) minmax(0, 1.1fr);
+  padding-top: 76px; /* the room above the screen for the straight pipe */
+  gap: 70px clamp(44px, 4.6vw, 76px);
   align-items: start;
 }
 .pl-module {
@@ -39,7 +40,20 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 20%), 0 34px 60px -26px rgb(0 0 0 / 70%);
   transform: translate(var(--x), var(--y));
 }
-.pl-module:has(header:active) {
+/* One frame around the rows and the picks: the pipes are plugged into both. */
+.pl-source {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 28px;
+  background: #0a6b61;
+  box-shadow: 0 34px 60px -26px rgb(0 0 0 / 70%);
+}
+.pl-source .pl-part { border-radius: 20px; box-shadow: none; transform: none; }
+.pl-source .pl-part header { border-radius: 20px 20px 0 0; cursor: auto; }
+.pl-module:not(.pl-part):has(header:active) {
   z-index: 3;
 }
 .pl-module header {
@@ -81,7 +95,9 @@
   min-height: 0;
   padding: 12px 18px 14px;
 }
-[data-module='data'] { grid-area: data; --tone: #0b7d71; }
+[data-module='source'] { grid-area: source; }
+[data-part='data'] { --tone: #0b7d71; }
+[data-part='picks'] { --tone: #ff8a5c; --on-tone: #18181b; }
 [data-module='screen'] { grid-area: screen; --tone: #ffc700; --on-tone: #18181b; }
 [data-module='context'] { grid-area: context; --tone: #6747cb; }
 [data-module='agent'] { grid-area: agent; --tone: #2b5fd6; }
@@ -108,8 +124,14 @@
 .pl-rows input { width: 100%; min-width: 0; margin: 0; accent-color: #0b7d71; }
 .pl-rows output { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 
-#pipes-chart { margin: -4px -6px -6px; background: none; }
-#pipes-chart svg { display: block; width: 100%; height: auto; max-height: 300px; }
+/* Two linked charts. What joins them lights up once something is picked. */
+.pl-dash.vzf { position: relative; display: grid; grid-template: auto auto / 1fr 1fr; grid-auto-flow: column; gap: 2px 34px; margin: 0 -6px -4px; background: none; }
+.pl-dash > div { min-width: 0; }
+.pl-dash svg { display: block; width: 100%; height: auto; }
+.pl-dash h4 { margin: 0 0 0 6px; color: #55506c; font-family: var(--sans, inherit); font-size: 14px; font-weight: 680; letter-spacing: -0.01em; line-height: 1.4; }
+.pl-dash em { margin-left: 8px; white-space: nowrap; padding: 1px 9px 2px; border-radius: 99px; background: #ffd84d; color: #57460a; font-style: normal; }
+.pl-dash::before { content: ''; position: absolute; top: 50%; left: calc(50% - 15px); width: 30px; height: 8px; border-radius: 99px; background: #e2dcd0; transition: background 0.3s; }
+.pl-dash[data-linked]::before { background: #ffc700; }
 
 .pl-ledger { margin: 0; font-family: var(--mono); font-size: 14px; line-height: 1.35; transition: opacity 0.2s; }
 .pl-ledger.is-old { opacity: 0.5; }
@@ -160,14 +182,19 @@
   animation: pipes-go 0.95s cubic-bezier(0.5, 0.05, 0.4, 1) both;
 }
 .pl-parcels .back { animation-direction: reverse; }
+.pl-parcels .slow { animation-duration: 1.75s; }
 
 
 @keyframes pipes-go { from { offset-distance: 0%; scale: 0.5; opacity: 0; } 14%, 86% { scale: 1; opacity: 1; } to { offset-distance: 100%; scale: 0.5; opacity: 0; } }
 @keyframes pipes-new { from { transform: translateX(24px); background: #ffffff; } }
 
 @media (max-width: 899px) {
-  .pl-board { grid-template: "data screen" auto "context context" auto "agent agent" auto / minmax(0, 0.85fr) minmax(0, 1fr); gap: clamp(22px, 3.6vh, 34px) 30px; align-content: start; }
+  .pl-board { padding-top: 0; grid-template: "source screen" auto "context context" auto "agent agent" auto / minmax(0, 0.85fr) minmax(0, 1fr); gap: clamp(22px, 3.6vh, 34px) 30px; align-content: start; }
   .pl-module { border-radius: 16px; }
+  .pl-source { gap: 6px; padding: 6px; border-radius: 20px; }
+  .pl-source .pl-part { border-radius: 15px; }
+  .pl-source .pl-part header { border-radius: 15px 15px 0 0; }
+  .pl-part .pl-ledger div { grid-template-columns: 3.6em minmax(0, 1fr); gap: 4px; }
   .pl-module header { padding: 4px 8px 4px 13px; border-radius: 16px 16px 0 0; }
   .pl-module h3 { font-size: 14px; }
   .pl-module header i { font-size: 11.5px; }
@@ -176,7 +203,10 @@
   .pl-rows li { grid-template-columns: minmax(0, 1fr) 2em; gap: 4px; padding: 3px 8px; font-size: 12.5px; }
   .pl-rows label { grid-template-columns: 1fr; gap: 0; }
   .pl-rows input { height: 16px; }
-  #pipes-chart svg { max-height: none; }
+  .pl-dash.vzf { grid-template: auto auto auto auto / 1fr; grid-auto-flow: row; gap: 0; }
+  .pl-dash h4 { font-size: 12px; }
+  .pl-dash h4:not(:first-child) { margin-top: 8px; }
+  .pl-dash::before { display: none; }
   .pl-ledger { font-size: 12px; }
   .pl-ledger div { padding-block: 1.5px; }
   [data-module='agent'] .pl-inside { grid-template-columns: 1fr; gap: 6px; }

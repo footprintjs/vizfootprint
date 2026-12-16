@@ -295,6 +295,27 @@
   .js .road:not(.is-flat) .road-cards .start p {
     max-width: none;
   }
+  /* The last words stand in the sky itself, beside the logo that rises. */
+  .js .road.floor:not(.is-flat) .road-cards .party > div {
+    background: none;
+    box-shadow: none;
+    color: #ffffff;
+    text-shadow: 0 2px 26px rgb(29 20 70 / 70%);
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party > div > h2 {
+    font-size: clamp(40px, 5.6vw, 88px);
+    line-height: 0.98;
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party h2 + span {
+    margin-top: 14px;
+    font-size: clamp(19px, 2vw, 31px);
+    font-weight: 600;
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party .button {
+    background: #ffffff;
+    color: #3b2a8f;
+    text-shadow: none;
+  }
   @media (min-aspect-ratio: 6/5) {
     .js .road.floor:not(.is-flat) .road-cards li:not(.start) {
       top: clamp(16px, 3.6vh, 40px);

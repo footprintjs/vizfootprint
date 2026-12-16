@@ -1,5 +1,5 @@
-/** The same clay world as the road of the features page, on flat ground and at night. */
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, SphereGeometry } from 'three';
+/** The same clay world as the road of the features page, on flat ground and at night: low hills and stars, so that nothing stands behind the boards. */
+import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, SphereGeometry } from 'three';
 import { paint, win, ease, lerp } from '../journey/kit.ts';
 import { rng } from '../film/math.ts';
 import { X } from './script.ts';
@@ -39,12 +39,13 @@ export function world() {
   const random = rng(11);
   const [white, night] = [new Color('#fffaf0'), new Color('#1d1446')];
   const LAYERS = [0.35, 0, 0, 0, 0, 0.16, 0.16, 0.34, 0.34, 0.1, 0.1];
-  all.add(sheet([[-46, -1.2], [-12, -0.1], [-4, 0], [3.6, 0], [3.95, -0.12], [4.1, -0.42], [4.1, -1.05], [4.1, -1.06], [4.1, -1.75], [4.1, -1.76], [4.1, -14]], (x, i) => landAt(x).lerp(i < 7 && i ? white : night, LAYERS[i]!)));
+  all.add(sheet([[-21, -1.2], [-11, -0.1], [-4, 0], [3.6, 0], [3.95, -0.12], [4.1, -0.42], [4.1, -1.05], [4.1, -1.06], [4.1, -1.75], [4.1, -1.76], [4.1, -14]], (x, i) => landAt(x).lerp(i < 7 && i ? white : night, LAYERS[i]!)));
   // a pale path in front, where the two of them walk
   all.add(sheet([[-0.2, 0], [-0.1, 0.05], [0, 0.065], [1.7, 0.065], [1.8, 0.05], [1.9, 0]], (x) => landAt(x).lerp(white, 0.78)));
 
   const one = new Object3D();
-  const ROWS = [[-19, 5, 2.6, 34], [-32, 9, 5.4, 24], [-50, 16, 10, 18]] as const;
+  // low, so that the boards stand against the stars
+  const ROWS = [[-17, 5, 2.1, 34], [-23, 8, 3, 24]] as const;
   const hills = new InstancedMesh(new SphereGeometry(1, 36, 18), paint('#ffffff', { roughness: 1 }), ROWS.reduce((sum, [, , , n]) => sum + n, 0));
   let h = 0;
   for (const [z, wide, tall, n] of ROWS) for (let k = 0; k < n; k++, h++) {
@@ -53,28 +54,47 @@ export function world() {
     one.scale.set(wide * (0.8 + random() * 0.6), tall * (0.5 + random() * 0.5), 4);
     one.updateMatrix();
     hills.setMatrixAt(h, one.matrix);
-    hills.setColorAt(h, new Color('#4b36b4').lerp(landAt(x), x > X.screen - 9 && x < X.screen + 7 ? 0.04 : 0.26));
+    hills.setColorAt(h, new Color('#3a2a94').lerp(landAt(x), x > X.screen - 9 && x < X.screen + 7 ? 0.04 : 0.2));
   }
-  const places = Array.from({ length: 74 }, (_, i) => [lerp(FROM + 4, TO - 4, i / 74) + random(), -6.4 - random() * 6, 0.7 + random() * 0.9] as const);
-  const heads = new InstancedMesh(new SphereGeometry(0.62, 20, 16), paint('#ffffff', { roughness: 0.95 }), places.length);
-  const sticks = new InstancedMesh(new CylinderGeometry(0.07, 0.09, 1.3, 10), paint('#fff3dc'), places.length);
-  places.forEach(([x, z, size], i) => {
-    one.scale.setScalar(size);
-    one.position.set(x, 0.55 * size, z);
-    one.updateMatrix();
-    sticks.setMatrixAt(i, one.matrix);
-    one.position.y += 0.95 * size;
-    one.updateMatrix();
-    heads.setMatrixAt(i, one.matrix);
-    heads.setColorAt(i, i % 3 ? landAt(x).lerp(white, 0.3) : new Color('#ff8fab'));
-  });
-  heads.castShadow = sticks.castShadow = true;
-  for (const many of [hills, heads, sticks]) many.frustumCulled = false;
-  all.add(hills, heads, sticks);
+  hills.frustumCulled = false;
+  all.add(hills);
 
-  const dots = Array.from({ length: 1400 }, () => [lerp(FROM - 60, TO + 60, random()), random() * 90 - 6, -80 - random() * 20]).flat();
-  const stars = new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(dots, 3)), new PointsMaterial({ color: '#ffffff', size: 2.4, sizeAttenuation: false, toneMapped: false, fog: false }));
-  stars.frustumCulled = false;
-  all.add(stars);
-  return { all, draw(x: number) { stars.position.x = x * 0.6; } };
+  const sky = stars(random);
+  all.add(sky.all);
+  return { all, draw(x: number, clock: number, dawn: number) { sky.draw(x, clock, 1 - dawn * 0.55); } };
+}
+
+/** A sky full of stars, where the camera looks: many small ones, fewer bright ones, and a few that twinkle. */
+function stars(random: () => number) {
+  const [all, round] = [new Group(), document.createElement('canvas')];
+  round.width = round.height = 32;
+  const pen = round.getContext('2d')!;
+  const light = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
+  light.addColorStop(0, '#ffffff');
+  light.addColorStop(0.42, '#ffffff');
+  light.addColorStop(1, 'rgb(255 255 255 / 0%)');
+  pen.fillStyle = light;
+  pen.fillRect(0, 0, 32, 32);
+  const map = new CanvasTexture(round);
+  const tints = ['#ffffff', '#ffffff', '#d9d0ff', '#ffe9b0', '#bfe3ff'].map((one) => new Color(one));
+  const some = (many: number, size: number, opacity: number) => {
+    const spots = Array.from({ length: many }, () => [lerp(-84, 84, random()), lerp(-22, 46, random()), -80 - random() * 20]).flat();
+    const shape = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(spots, 3));
+    shape.setAttribute('color', new Float32BufferAttribute(Array.from({ length: many }, () => tints[Math.floor(random() * tints.length)]!.toArray()).flat(), 3));
+    const material = new PointsMaterial({ map, size, opacity, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: false, toneMapped: false, fog: false });
+    const points = new Points(shape, material);
+    points.frustumCulled = false;
+    all.add(points);
+    return { material, opacity };
+  };
+  const steady = [some(3800, 2.2, 0.66), some(1200, 3.6, 0.92)];
+  const bright = [some(70, 6.5, 1), some(70, 6.5, 1)];
+  return {
+    all,
+    draw(x: number, clock: number, much: number) {
+      all.position.x = x * 0.6;
+      steady.forEach(({ material, opacity }) => { material.opacity = opacity * much; });
+      bright.forEach(({ material }, i) => { material.opacity = (0.7 + Math.sin(clock * 1.1 + i * 2.4) * 0.3) * much; });
+    },
+  };
 }

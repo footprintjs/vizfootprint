@@ -129,14 +129,17 @@ test('the globe knows its daylight: even at the equator, none or all of it near 
 
 test('the drinks of How it works are the café’s: its orders, and its average waits', async () => {
   const { orders } = await import('../src/gallery/cafe.ts');
-  const { DRINKS, LINES } = await import('../src/home/floor/script.ts');
+  const { DRINKS, LINES, SHOPS } = await import('../src/home/floor/script.ts');
   const waits = DRINKS.map(([drink]) => orders.filter((order) => order.drink === drink)).map((some) => [some.length, Number((some.reduce((sum, { wait }) => sum + wait, 0) / some.length).toFixed(1))]);
   assert.deepEqual(DRINKS.map(([, count, wait]) => [count, wait]), waits);
+  const count = (shop, drink) => orders.filter((order) => order.shop === shop && (!drink || order.drink === drink)).length;
+  for (const [shop, all, of] of SHOPS) assert.deepEqual([all, of.Tea, of.Mocha], [count(shop), count(shop, 'Tea'), count(shop, 'Mocha')]);
+  assert.equal(LINES.find(({ name }) => name === 'charts').says[0][1], `2, with ${DRINKS.length + SHOPS.length} bars`);
   assert.equal(LINES.find(({ name }) => name === 'wait').says[0][1], `0 to ${Math.max(...waits.map(([, wait]) => wait))} min`);
 });
 
 test('on the floor, a pipe is used only once it is plugged in, and its carrier is there to plug it', async () => {
-  const { AT, BEATS, LINES, PIPES, agentAt, personAt } = await import('../src/home/floor/script.ts');
+  const { AT, BEATS, LINES, PICKS, PIPES, X, agentAt, personAt } = await import('../src/home/floor/script.ts');
   for (const { by, carried: [taken, plugged], runs, from, to } of PIPES) {
     for (const [a, b] of runs) assert.ok(a < b && a >= plugged);
     if (!by) continue;
@@ -144,7 +147,26 @@ test('on the floor, a pipe is used only once it is plugged in, and its carrier i
     assert.ok(Math.abs(at(taken) - from[0]) < 1.6 && Math.abs(at(plugged) - to[0]) < 1.8, `${by} is not at the plug`);
   }
   // the context changes only after something came through its pipe, and is complete when its stop is reached
-  const { runs } = PIPES.find(({ id }) => id === 'context');
-  for (const [when] of LINES.flatMap(({ says }) => says)) assert.ok(runs.some(([, b]) => b > when - 0.2 && b < when), `nothing came through before ${when}`);
+  for (const { name, pipe, says } of LINES) {
+    const { runs } = PIPES.find(({ id }) => id === pipe);
+    for (const [when] of says) assert.ok(runs.some(([, b]) => b > when - 0.2 && b < when), `nothing came through ${pipe} for “${name}” before ${when}`);
+  }
   assert.equal(new Set(Object.values(AT)).size, BEATS.length - 2);
+  // a press and a change of the rows go both ways: to the screen, and straight to the context, which waits for the drawing
+  const [data, context, direct] = ['data', 'context', 'direct'].map((id) => PIPES.find((pipe) => pipe.id === id).runs);
+  const before = (some, stop) => some.filter(([a, b]) => a > stop - 1 && b < stop);
+  for (const stop of [AT.press, AT.data, AT.acts]) {
+    const [drawn] = before(data, stop).filter(([, , back]) => !back);
+    const [[told]] = [before(direct, stop)];
+    const [written] = before(context, stop);
+    assert.equal(told[0], drawn[0], 'both ways start together');
+    assert.ok(written[0] >= drawn[1] && told[1] >= written[1], 'the context is complete once the screen has drawn');
+  }
+  // the context is joined to the data first, and then to the screen
+  assert.ok(direct[0][1] < PIPES.find(({ id }) => id === 'context').carried[0]);
+  // the straight pipe comes from the data, over the screen, to the context
+  const straight = PIPES.find(({ id }) => id === 'direct');
+  assert.ok(Math.abs(straight.from[0] - X.data) < 2.5 && Math.abs(straight.to[0] - X.context) < 2.75 && straight.over > 5.65);
+  // what the picks say of a step, the context says too
+  for (const [name, same] of [['picked', 'picked'], ['why', 'reason']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
 });

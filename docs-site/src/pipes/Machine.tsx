@@ -6,22 +6,25 @@ import { createPointer, createVizDashboardAssistant, onScreen } from 'vizfootpri
 import { applyMeasurementUpdate } from 'vizfootprint-ui/screen';
 import 'vizfootprint-ui/styles.css';
 import { Tubes, type Parcel, type PipeId } from './Tubes.tsx';
-import { WAITS } from './cafe.ts';
+import { WAITS, byShop } from './cafe.ts';
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause = (ms: number) => new Promise((go) => setTimeout(go, ms));
-const ID = 'waits';
+const [ID, SHOPS] = ['waits', 'shops'] as const;
+const ALL = byShop();
 
 function open() {
   const session = buildDashboard({
     data: { orders: { rows: WAITS.map(({ category, count }, id) => ({ id, drink: category, wait: count })), key: 'id' } },
     defaultTable: 'orders',
-    actors: { [ID]: { actor: 'user', label: 'Wait by drink' } },
+    actors: { [ID]: { actor: 'user', label: 'Wait by drink' }, [SHOPS]: { actor: 'user', label: 'Orders by shop' } },
   }).createSession();
-  const dashboard = createDashboardContext({ includeHover: false, metadata: { [ID]: { title: 'Wait by drink', channels: { y: { field: 'wait', label: 'Wait', unit: 'min' } } } } });
+  const dashboard = createDashboardContext({ includeHover: false, metadata: { [ID]: { title: 'Wait by drink', channels: { y: { field: 'wait', label: 'Wait', unit: 'min' } } }, [SHOPS]: { title: 'Orders by shop' } } });
   const now = { revision: '' };
   const assistant = createVizDashboardAssistant(dashboard, {
+    // what the agent may read: the bars of the first chart, and of the second what it shows but not its bars
     charts: [{ viewId: ID, field: 'drink', title: 'Wait by drink', unit: 'min' }],
+    describeOnly: [SHOPS],
     revision: () => now.revision,
     scope: () => 'this visit',
     investigation: 'compare',
@@ -40,6 +43,16 @@ type Turn = Awaited<ReturnType<ReturnType<typeof open>['assistant']['prepareWith
 type Known = NonNullable<ReturnType<typeof applyMeasurementUpdate>>;
 interface Reading { readonly label: string; readonly measure: number; readonly picked: boolean }
 interface Answer { readonly n: number; readonly all: boolean; readonly readings: readonly Reading[] }
+
+/** A board that stays in its frame: the rows and the picks, which share their pipes. */
+function Part({ id, name, children }: { id: string; name: string; children: ReactNode }) {
+  return (
+    <section data-part={id} className="pl-module pl-part" aria-label={name}>
+      <header><h3>{name}</h3></header>
+      <div className="pl-inside">{children}</div>
+    </section>
+  );
+}
 
 function Module({ id, name, says, children }: { id: string; name: string; says?: ReactNode; children: ReactNode }) {
   const [[x, y], move] = useState<readonly [number, number]>([0, 0]);
@@ -91,42 +104,54 @@ export function Machine() {
   now.revision = `${state.cursor}-${drawn.version}`;
   const context = useSyncExternalStore(dashboard.subscribe, dashboard.read, dashboard.read);
 
-  const send = async (pipe: PipeId, says: string, back = false) => {
+  const send = async (pipe: PipeId, says: string, { back = false, slow = false } = {}) => {
     if (still()) return;
     const key = ++count.current;
-    setParcels((all) => [...all, { key, pipe, says, back }]);
-    await pause(760);
+    setParcels((all) => [...all, { key, pipe, says, back, slow }]);
+    await pause(slow ? 1560 : 760);
   };
   const gone = (key: number) => setParcels((all) => all.filter((one) => one.key !== key));
 
-  // data → screen
+  // A change of the rows goes both ways at once. The straight one is the longer way, so both arrive together: the context
+  // is not called fresh before the new rows are drawn.
   const sent = useRef(WAITS);
   useEffect(() => {
     if (rows === sent.current) return;
     const wait = setTimeout(() => {
       const what = rows.find(({ count }, i) => count !== sent.current[i]!.count);
       sent.current = rows;
-      void send('data', what ? `${what.category} ${what.count.toFixed(1)}` : 'rows').then(() => setDrawn(({ version }) => ({ rows, version: version + 1 })));
+      const says = what ? `${what.category} ${what.count.toFixed(1)}` : 'rows';
+      void send('direct', says, { slow: true });
+      void send('data', says).then(() => setDrawn(({ version }) => ({ rows, version: version + 1 })));
     }, 160); // while a slider moves, only where it rests
     return () => clearTimeout(wait);
   }, [rows]);
 
-  // screen → context. The lines are the library's own, read after the chart is on the page.
+  // What was drawn comes from the screen, after the chart is on the page. The version and the step come from the source.
+  const step = state.commits.find(({ id }) => id === state.cursor);
+  const clause = state.selections.find(({ viewId }) => viewId === ID);
+  const picked = clause?.value == null ? undefined : String(clause.value);
+  const pick = useMemo(() => [
+    ['picked', picked ?? 'nothing'],
+    ['by', step ? (step.actor === 'agent' ? 'the agent' : 'a person') : 'nobody yet'],
+    ['why', step?.intent || 'none given'],
+  ] as const, [state]);
   const lines = useMemo(() => {
-    const [bar] = context.charts;
-    const step = state.commits.find(({ id }) => id === state.cursor);
+    const bar = context.charts.find(({ viewId }) => viewId === ID);
+    const bars = context.charts.reduce((sum, { marks }) => sum + (marks ?? 0), 0);
     const range = bar?.channels.y?.domain?.map((at) => Number(at).toFixed(1).replace('.0', '')).join(' to ');
     return [
-      ['chart', bar ? `${bar.kind}, ${bar.marks} bars drawn` : 'none'],
-      ['wait', range ? `${range} ${bar!.channels.y!.unit}` : 'none'],
-      ['picked', bar?.outline?.values.join(', ') || 'nothing'],
-      ['data', `version ${context.dataVersion}`],
+      ['data', context.dataVersion === undefined ? 'none' : `version ${context.dataVersion}`],
+      ['picked', pick[0][1]],
       ['last step', step ? `${step.id}, by ${step.actor === 'agent' ? 'the agent' : 'a person'}` : 'none yet'],
       ['reason', step?.intent || 'none given'],
+      ['charts', bar ? `${context.charts.length}, with ${bars} bars` : 'none'],
+      ['wait', range ? `${range} ${bar!.channels.y!.unit}` : 'none'],
     ] as const;
   }, [context, state]);
   const key = JSON.stringify(lines);
   const [ledger, setLedger] = useState<{ readonly key: string; readonly lines: typeof lines; readonly was: Readonly<Record<string, string>> }>({ key: '', lines, was: {} });
+  const [picks, setPicks] = useState(pick);
   const old = ledger.key !== key;
   useEffect(() => {
     if (!context.charts.length) return;
@@ -134,7 +159,17 @@ export function Machine() {
     const before = ledger.key ? ledger.lines : [];
     const was = Object.fromEntries(before.flatMap(([name, says], i) => (says === lines[i]![1] ? [] : [[name, says]])));
     if (ledger.key && !Object.keys(was).length) return;
-    void send('context', before.length ? `${Object.keys(was).length} lines changed` : 'what it drew').then(() => !stopped && setLedger({ key, lines, was }));
+    const run = async () => {
+      const stepped = 'last step' in was;
+      if (stepped) await send('data', pick[0][1], { back: true }); // a press is kept at the source first
+      if (stopped) return;
+      setPicks(pick);
+      const ways = [send('context', before.length && !('wait' in was) ? 'drawn again' : 'what it drew')];
+      if (stepped || !before.length) ways.push(send('direct', stepped ? `${pick[0][1]}, ${pick[1][1]}` : 'version 1'));
+      await Promise.all(ways);
+      if (!stopped) setLedger({ key, lines, was });
+    };
+    void run();
     return () => { stopped = true; };
   }, [key]);
 
@@ -144,7 +179,7 @@ export function Machine() {
   };
   const ask = async () => {
     setBusy(true);
-    await send('ask', turn.current ? 'what changed?' : 'what is here?', true);
+    await send('ask', turn.current ? 'what changed?' : 'what is here?', { back: true });
     await settled();
     const next = await assistant.prepareWithMeasurements(Boolean(known.current));
     const { measurements } = next;
@@ -177,7 +212,8 @@ export function Machine() {
     <div className="pl-board" ref={board}>
       <BoardMoves board={board} moved={() => setMoved((n) => n + 1)} />
       <Tubes moved={moved} parcels={parcels} gone={gone} />
-      <Module id="data" name="Data">
+      <div data-module="source" className="pl-source">
+      <Part id="data" name="Data">
         <ul className="pl-rows">
           {rows.map(({ category, count }, i) => (
             <li key={category} className={count !== WAITS[i]!.count ? 'new' : ''}>
@@ -187,13 +223,26 @@ export function Machine() {
             </li>
           ))}
         </ul>
-      </Module>
-      <Module id="screen" name="Screen">
-        <div id="pipes-chart" className="vzf" data-theme="light">
-          <DashboardContextProvider context={dashboard} cursor={state.cursor} dataVersion={drawn.version}>
-            <VizBar viewId={ID} field="drink" label="Drink" width={small ? 210 : 420} height={small ? 190 : 250} ariaLabel="Wait by drink, in minutes" data={drawn.rows} selection={chart.selection} onEmit={chart.onEmit} locate={locators.get(ID)} screen={assistant.bar(ID)} />
-          </DashboardContextProvider>
-        </div>
+      </Part>
+      <Part id="picks" name="Picks">
+        <dl className="pl-ledger">
+          {picks.map(([name, says]) => <div key={name}><dt>{name}</dt><dd>{says}</dd></div>)}
+        </dl>
+      </Part>
+      </div>
+      <Module id="screen" name="Dashboard">
+        <DashboardContextProvider context={dashboard} cursor={state.cursor} dataVersion={drawn.version}>
+          <div className="pl-dash vzf" data-theme="light" data-linked={picked ? '' : undefined}>
+            <h4>Wait, in minutes</h4>
+            <div id="pipes-chart">
+            <VizBar viewId={ID} field="drink" label="Drink" width={small ? 210 : 330} height={small ? 170 : 250} ariaLabel="Wait by drink, in minutes" data={drawn.rows} selection={chart.selection} onEmit={chart.onEmit} locate={locators.get(ID)} screen={assistant.bar(ID)} />
+            </div>
+            <h4>Orders by shop{picked && <em>{picked}</em>}</h4>
+            <div>
+              <VizBar viewId={SHOPS} field="shop" label="Shop" width={small ? 210 : 330} height={small ? 170 : 250} ariaLabel={picked ? `Orders by shop, with ${picked} lit` : 'Orders by shop'} data={ALL} {...(picked && { highlight: byShop(picked) })} colorOf={() => (picked ? '#ffc700' : '#b9a8fb')} />
+            </div>
+          </div>
+        </DashboardContextProvider>
       </Module>
       <Module id="context" name="Context ledger" says={<i className={old ? 'old' : 'fresh'}>{old ? 'old' : 'fresh'}</i>}>
         <dl className={old ? 'pl-ledger is-old' : 'pl-ledger'} key={ledger.key}>
