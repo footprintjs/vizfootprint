@@ -13,6 +13,7 @@
 import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
 import { captionStage } from './captionStage.js';
 import type { PointerStage } from './types.js';
+import { wordsPlace, type Beside, type Size } from './wordsPlace.js';
 
 /** How long a press or a highlight stays before the stage takes it away, in milliseconds. */
 export const LINGER_MS = 1400;
@@ -21,8 +22,8 @@ export const LINGER_MS = 1400;
 const ARROW_PATH = 'M2 1 L2 20 L7 15.5 L10.5 24 L14 22.5 L10.5 14 L18 14 Z';
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** How far, in CSS pixels, a label sits from the arrow's point, and a highlight's ring from its box. */
-const LABEL_OFFSET = { x: 16, y: 22 };
+/** How far, in CSS pixels, a label sits from the arrow's point (beside and below it, or above it), and a highlight's ring from its box. */
+const LABEL_OFFSET = { x: 16, y: 22, above: 6 };
 const RING = 3;
 
 export interface DomStageOptions {
@@ -30,7 +31,7 @@ export interface DomStageOptions {
   readonly document?: Document;
   /** The element the layer is put in. Default: the document's body. Put it inside a themed `.vzf` element to wear that theme. */
   readonly container?: Element;
-  /** Keep the words of a highlight inside the viewport on narrow pages. */
+  /** Keep the words of a highlight inside the window. Default on; `false` starts them at the mark even where the window cuts them. */
   readonly fitNote?: boolean;
   /** Keep the stage arrow at the centre of the first highlighted box. Default off. */
   readonly cursorOnHighlight?: boolean;
@@ -105,10 +106,16 @@ export function domStage(options: DomStageOptions = {}): DomStage & { highlighti
     stopLinger();
     linger = setTimeout(hideAll, LINGER_MS);
   };
-  /** The point the arrow is at, as the label follows it. */
+  /** Where words of this size go beside a place, whole inside the window. */
+  const placeWords = (element: HTMLElement, size: Size, beside: Beside): void => {
+    const page = doc.documentElement;
+    moveTo(element, wordsPlace(size, { width: page.clientWidth, height: page.clientHeight }, beside));
+  };
+  /** The point the arrow is at, as the label follows it; and the label's size, measured when its words change, not at every frame. */
   let at: ScreenPoint | undefined;
+  let labelSize: Size = { width: 0, height: 0 };
   const placeLabel = (): void => {
-    if (at !== undefined) moveTo(label, { x: at.x + LABEL_OFFSET.x, y: at.y + LABEL_OFFSET.y });
+    if (at !== undefined) placeWords(label, labelSize, { left: at.x + LABEL_OFFSET.x, below: at.y + LABEL_OFFSET.y, above: at.y - LABEL_OFFSET.above });
   };
 
   return {
@@ -139,6 +146,7 @@ export function domStage(options: DomStageOptions = {}): DomStage & { highlighti
       mount();
       label.textContent = text;
       label.hidden = false;
+      labelSize = label.getBoundingClientRect();
       placeLabel();
       captions.refresh();
     },
@@ -179,17 +187,8 @@ export function domStage(options: DomStageOptions = {}): DomStage & { highlighti
         delete note.dataset['alone'];
         boxed(highlight, { left: box.left - RING, top: box.top - RING, width: box.width + 2 * RING, height: box.height + 2 * RING });
         const below = box.top + box.height + RING * 2;
-        if (options.fitNote) {
-          note.style.maxWidth = 'calc(100vw - 16px)';
-          note.style.boxSizing = 'border-box';
-          note.style.whiteSpace = 'normal';
-          note.style.overflowWrap = 'anywhere';
-          const { width, height } = note.getBoundingClientRect();
-          const page = doc.documentElement;
-          const left = Math.min(box.left, page.clientWidth - width - 8);
-          const top = below + height <= page.clientHeight ? below : box.top - height - RING * 2;
-          moveTo(note, { x: Math.max(8, left), y: Math.max(0, top) });
-        } else moveTo(note, { x: box.left, y: below });
+        if (options.fitNote === false) moveTo(note, { x: box.left, y: below });
+        else placeWords(note, note.getBoundingClientRect(), { left: box.left, below, above: box.top - RING * 2 });
         if (options.cursorOnHighlight) this.arrow({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
         captions.move({ x: box.left, y: box.top - RING });
       }
