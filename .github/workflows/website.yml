@@ -1,0 +1,68 @@
+name: Website
+
+# Builds the website (docs-site/) and runs its checks: every code sample on it runs, and the import
+# names, tool names, links and numbers on it are compared with the library in this checkout.
+#
+# A push never publishes it. The pages describe what a reader can install, so after a release someone
+# runs this workflow by hand from main (Actions, Website, Run workflow), and only then it deploys.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only by default. `build` runs the dependencies' install scripts and gets nothing more; only
+# `deploy`, which runs no code of theirs, may write to Pages.
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and check the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm install --global npm@11.19.0
+      - name: Install and build the library the pages import
+        run: npm ci --strict-peer-deps --ignore-scripts=false
+      - name: Install the website
+        run: npm ci --prefix docs-site --install-links=false
+      - name: Run the code samples and compare the pages with the library
+        run: npm run check --prefix docs-site
+      - name: Build the pages
+        run: npm run build --prefix docs-site
+      - run: npm run typecheck --prefix docs-site
+      - name: Keep the pages for the deploy
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs-site/dist
+
+  deploy:
+    name: Publish the website
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

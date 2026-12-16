@@ -1,0 +1,34 @@
+# The website
+
+The home page and the guides of VizFootprint, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build). It is private and is in no package.
+
+```sh
+npm ci                # in the repository's root first: builds the library the site imports
+cd docs-site
+npm ci
+npm run dev           # http://localhost:4321/vizfootprint/
+npm run check         # runs every code sample and compares the pages with the library
+npm run build         # writes dist/
+npm run typecheck     # after a dev or build run, which write Astro's types
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `src/pages/index.astro` | The home page, one section per file in `src/home/`. |
+| `src/home/film/` | The opening animation. It is drawn from the scroll position and the rows in `src/home/flights.ts`. |
+| `src/home/demo/` | The live section: two linked charts, a scripted agent and the story. The charts, the steps and the arrow are the library's own. |
+| `src/content/docs/` | The guides. |
+| `src/snippets/` | The code the pages show. Each file runs in a check. `shown.ts` cuts out the part a page prints. |
+| `checks/` | The checks `npm run check` runs. |
+
+## Rules
+
+- **Code on a page comes from a file that runs.** Put it in `src/snippets/`, show it with `<Snippet>`, and add a check in `checks/code.check.mjs`.
+- **A claim about the library is compared with the library.** Import names, tool names, links and counts are in `checks/claims.check.mjs`. Renaming one of these in the library fails this check until the page is right again.
+- **A number on a page is computed from the rows.** The flights are in `src/home/flights.ts`, with their source.
+- **The agent on the home page is scripted.** It uses the same tools a model gets, and the page says that no model is called.
+- **Motion is optional.** With reduced motion a reader gets one still picture per chapter. With no JavaScript the whole story is text.
+
+## Going public
+
+[`website.yml`](../.github/workflows/website.yml) builds and checks the site on every pull request and on `main`. It publishes only when someone runs it by hand from `main` (Actions, Website, Run workflow). Do that after a release, because the pages describe what a reader can install. GitHub Pages must be turned on once in the repository's settings, with GitHub Actions as the source.
