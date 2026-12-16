@@ -272,6 +272,7 @@ export default function LiveDesk() {
 
       <div className="desk-foot vzf" data-theme="light">
         <SelectionChips
+          strip={{}}
           selections={state.selections}
           labels={TITLES}
           onClear={(viewId) => void view.clear(viewId)}

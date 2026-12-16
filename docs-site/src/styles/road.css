@@ -1,0 +1,360 @@
+/* The road at the top of the features page. First the plain grid of cards, which is all there is without scripts, 3D or motion. */
+.road {
+  --sky: #f6f1e7;
+  --on-sky: #18181b;
+  position: relative;
+  background: var(--sky);
+  color: var(--on-sky);
+}
+.road.floor {
+  --on-sky: #ffffff;
+}
+.road canvas,
+.road-map,
+.road-skip {
+  display: none;
+}
+.road-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: clamp(60px, 10vh, 120px) var(--pad);
+  list-style: none;
+}
+.road-cards .start {
+  grid-column: 1 / -1;
+  margin-bottom: 26px;
+}
+/* These two, and the words about scrolling, belong to the walk. */
+.road-cards :is(.meet, .end),
+.road-cards .start p span {
+  display: none;
+}
+.road-cards :is(h1, h2) {
+  max-width: 12ch;
+  margin: 0;
+  font-size: clamp(46px, 7.6vw, 112px);
+  font-weight: 800;
+  word-spacing: 0.05em;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+}
+.road-cards p {
+  max-width: 34ch;
+  margin: 18px 0 0;
+  font-size: clamp(18px, 1.6vw, 23px);
+  line-height: 1.38;
+  text-wrap: balance;
+}
+.road-cards :is(.end, .party) .button {
+  margin-top: 22px;
+}
+.road-cards li > :is(a:not(.button), div) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--on-card);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.road-cards .motif {
+  height: 130px;
+  margin-bottom: 22px;
+}
+.road-cards li > div > h2 {
+  max-width: none;
+  font-size: clamp(24px, 2.2vw, 32px);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.road-cards b {
+  margin-top: auto;
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 780;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.road-cards :is(b, h2) + span {
+  margin-top: 8px;
+}
+.road-cards i {
+  margin-top: 16px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .road:not(.is-flat) {
+    --step: 78svh;
+    height: calc(100svh - var(--head) + var(--stops) * var(--step));
+  }
+  .js .road:not(.is-flat) .road-stage {
+    position: sticky;
+    top: var(--head);
+    height: calc(100svh - var(--head));
+    min-height: 460px;
+    overflow: hidden;
+  }
+  .js .road:not(.is-flat) canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .js .road:not(.floor).is-dark {
+    --on-sky: #ffffff;
+  }
+  .js .road:not(.is-flat) .road-cards {
+    position: absolute;
+    inset: 0;
+    display: block;
+    max-width: none;
+    padding: 0;
+    pointer-events: none;
+  }
+  /* A card waits a little lower and turned away, then swings up beside its model. */
+  .js .road:not(.is-flat) .road-cards li {
+    position: absolute;
+    left: max(var(--pad), calc((100% - 1500px) / 2));
+    top: 13%;
+    width: min(390px, 32vw);
+    opacity: 0;
+    transform: perspective(900px) translateY(70px) rotateX(-28deg) rotateZ(-3deg) scale(0.86);
+    transform-origin: 0 100%;
+    transition: opacity 0.22s, transform 0.3s ease-in;
+  }
+  .js .road:not(.is-flat) .road-cards li.on {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.2s, transform 0.75s cubic-bezier(0.2, 1.35, 0.35, 1);
+    pointer-events: auto;
+  }
+  .js .road:not(.is-flat) .road-cards :is(.meet, .end) {
+    display: block;
+  }
+  .js .road:not(.is-flat) .road-cards .start p span {
+    display: inline;
+  }
+  .js .road:not(.is-flat) .road-cards li.end {
+    width: min(520px, 38vw);
+  }
+  .js .road:not(.is-flat) .road-cards li.end h2 {
+    font-size: clamp(36px, 4.4vw, 70px);
+  }
+  .js .road:not(.is-flat) .road-cards li.end .button {
+    align-self: flex-start;
+  }
+  .js .road:not(.is-flat) .road-cards li.start {
+    left: 0;
+    right: 0;
+    top: 7%;
+    width: auto;
+    padding-inline: var(--pad);
+    text-align: center;
+    transform-origin: 50% 100%;
+  }
+  .js .road:not(.is-flat) .road-cards li.start > * {
+    margin-inline: auto;
+  }
+  .js .road:not(.is-flat) .road-cards :is(h1, h2) {
+    max-width: none;
+    font-size: clamp(42px, 6.4vw, 104px);
+  }
+  .js .road:not(.is-flat) .road-cards .motif {
+    display: none;
+  }
+  .js .road:not(.is-flat) .road-cards li > :is(a:not(.button), div) {
+    height: auto;
+    padding: clamp(22px, 2.2vw, 34px);
+    border-radius: 28px;
+    box-shadow: 0 30px 60px -28px rgb(30 15 80 / 45%);
+    font-size: clamp(17px, 1.35vw, 21px);
+  }
+  .js .road:not(.is-flat) .road-cards :is(b, li:not(.end) > div > h2) {
+    font-size: clamp(34px, 3.7vw, 58px);
+    letter-spacing: -0.05em;
+    line-height: 0.98;
+  }
+  .js .road:not(.is-flat) .road-cards :is(b, h2) + span {
+    margin-top: 12px;
+  }
+
+  /* The whole way, small, with where you are on it. */
+  .js .road:not(.is-flat) .road-map {
+    position: absolute;
+    inset-inline: max(var(--pad), calc((100% - 1500px) / 2));
+    bottom: 18px;
+    display: block;
+    padding: 30px 34px 34px;
+    border-radius: 24px;
+    background: rgb(24 18 44 / 74%);
+    backdrop-filter: blur(14px);
+  }
+  .road-map div {
+    position: relative;
+    height: 18px;
+  }
+  .road-map svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .road-map path {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .road-map a {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 44px;
+    margin: -22px 0 0 -17px;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .road-map a::before {
+    content: '';
+    width: 13px;
+    height: 13px;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: var(--dot);
+    transition: scale 0.3s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  .road-map a[aria-current]::before {
+    scale: 1.5;
+  }
+  .road-map a span {
+    position: absolute;
+    top: 32px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .road-map a:is(:hover, :focus-visible, [aria-current]) span {
+    opacity: 1;
+  }
+  .road-map:hover a[aria-current]:not(:hover) span {
+    opacity: 0;
+  }
+  .road-map a:first-of-type span {
+    left: 10px;
+  }
+  .road-map a:last-of-type span {
+    right: 10px;
+  }
+  .road-here {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .road-here i {
+    position: absolute;
+    left: -11px;
+    top: -31px;
+    width: 22px;
+    height: 26px;
+    background: #ffc700;
+    mask: var(--foot) center / contain no-repeat;
+  }
+  .js .road:not(.is-flat) .road-skip {
+    position: absolute;
+    right: var(--pad);
+    top: 18px;
+    display: block;
+    padding: 10px 0;
+    font-size: 15px;
+    font-weight: 650;
+    text-underline-offset: 4px;
+  }
+  .js .road.floor:not(.is-flat) .road-cards .button {
+    align-self: flex-start;
+    border-color: transparent;
+    background: #6747cb;
+    color: #ffffff;
+  }
+  .js .road.floor:not(.is-flat) .road-skip {
+    padding: 7px 15px 8px;
+    border-radius: 99px;
+    background: rgb(24 18 44 / 74%);
+  }
+  .js .road:not(.is-flat) .road-cards .start p {
+    max-width: none;
+  }
+  /* The last words stand in the sky itself, beside the logo that rises. */
+  .js .road.floor:not(.is-flat) .road-cards .party > div {
+    background: none;
+    box-shadow: none;
+    color: #ffffff;
+    text-shadow: 0 2px 26px rgb(29 20 70 / 70%);
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party > div > h2 {
+    font-size: clamp(40px, 5.6vw, 88px);
+    line-height: 0.98;
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party h2 + span {
+    margin-top: 14px;
+    font-size: clamp(19px, 2vw, 31px);
+    font-weight: 600;
+  }
+  .js .road.floor:not(.is-flat) .road-cards .party .button {
+    background: #ffffff;
+    color: #3b2a8f;
+    text-shadow: none;
+  }
+  @media (min-aspect-ratio: 6/5) {
+    .js .road.floor:not(.is-flat) .road-cards li:not(.start) {
+      top: clamp(16px, 3.6vh, 40px);
+      width: min(660px, 56vw);
+    }
+    .js .road.floor:not(.is-flat) .road-cards li > div {
+      padding: clamp(16px, 1.7vw, 26px) clamp(22px, 2.2vw, 34px);
+    }
+    .js .road.floor:not(.is-flat) .road-cards li > div > h2 {
+      font-size: clamp(27px, 2.9vw, 44px);
+    }
+    .js .road.floor:not(.is-flat) .road-cards h2 + span {
+      margin-top: 8px;
+    }
+  }
+  @media (max-aspect-ratio: 6/5) {
+    .js .road:not(.is-flat) {
+      --step: 64svh;
+    }
+    .js .road:not(.is-flat) .road-cards li,
+    .js .road:not(.is-flat) .road-cards li.end {
+      top: 64px;
+      left: var(--pad);
+      width: min(440px, calc(100% - 2 * var(--pad)));
+    }
+    .js .road:not(.is-flat) .road-cards li.start {
+      left: 0;
+      width: auto;
+    }
+    .js .road:not(.is-flat) .road-map {
+      bottom: 12px;
+      padding-inline: 22px;
+    }
+    .js .road:not(.is-flat) .road-map a {
+      width: 24px;
+      margin-left: -12px;
+    }
+  }
+}
+.road :focus-visible {
+  outline-color: var(--on-sky);
+}

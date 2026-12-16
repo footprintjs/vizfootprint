@@ -1,0 +1,31 @@
+---
+/** How it works, on one floor. It uses the same stage and cards as the road of the features page. */
+import '../styles/road.css';
+import { BEATS, LAST, SKY } from './floor/script.ts';
+const left = (i: number) => `left:${((i / LAST) * 100).toFixed(2)}%;top:9px`;
+---
+
+<section class="road floor is-dark" style={`--stops:${LAST};--sky:${SKY}`} aria-label="How a screen becomes context">
+  <div class="road-stage">
+    <canvas aria-hidden="true"></canvas>
+    <ol class="road-cards">
+      {BEATS.map(({ id, h, s, card, ink }, i) => (
+        <li data-card class:list={[id, { on: i === 0 }]} style={`--card:${card};--on-card:${ink}`}>
+          {i === 0 ? <><h1>{h}</h1><p>{s}<span> Scroll to begin.</span></p></> : <div><h2>{h}</h2><span>{s}</span>{i === LAST && <a class="button" href="#play">Now play with it</a>}</div>}
+        </li>
+      ))}
+    </ol>
+    <nav class="road-map" aria-label="Stops"><div>
+      <svg viewBox="0 0 100 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9H100" /></svg>
+      <span class="road-here" data-here aria-hidden="true"><i></i></span>
+      {BEATS.map(({ name, card }, i) => <a data-stop href="#play" style={`${left(i)};--dot:${card}`}><span>{name}</span></a>)}
+    </div></nav>
+    <a class="road-skip" href="#play">Skip to the live one <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<script>
+  import { walk } from './floor/play.ts';
+  const root = document.querySelector<HTMLElement>('.road.floor');
+  if (root) void walk(root);
+</script>

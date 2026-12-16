@@ -4,9 +4,11 @@ import Say from './Say.astro';
 import { LAYERS } from './copy';
 ---
 
-<section id="layers" class="band">
+<section id="layers" class="band room sun">
   <h2>Built in layers.<br />Use one, or all of them.</h2>
   <p class="band-lede">Start with the part you need. Each one works without the ones that come after it.</p>
+  <div class="layers-both">
+  <div class="stack" aria-hidden="true">{LAYERS.map(({ name }, n) => <span style={`--n:${n}`}><b>{name}</b></span>)}</div>
   <ol class="layers">
     {
       LAYERS.map(({ name, does, alone, from }) => (
@@ -19,4 +21,5 @@ import { LAYERS } from './copy';
       ))
     }
   </ol>
+  </div>
 </section>

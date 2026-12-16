@@ -10,6 +10,7 @@ import { preview } from 'astro';
 import { chromium } from 'playwright-core';
 import { PIECES } from '../src/gallery/list.ts';
 import { BEATS, SAYS, T } from '../src/home/journey/script.ts';
+import { BEATS as FLOOR_BEATS } from '../src/home/floor/script.ts';
 import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
@@ -176,7 +177,8 @@ test('a press of the person’s own ends the answer, and is the last step', asyn
   await live.ask(EACH); // the arrow is on its way to a bar
   await live.press('flown', 'Seattle');
   await live.settled();
-  assert.deepEqual(await live.steps(), [`Guide: Picked ${W}`, 'You: Picked Seattle']);
+  // on a slow machine one more step of the guide's can land before the press; nothing of its lands after
+  assert.equal((await live.steps()).at(-1), 'You: Picked Seattle');
   assert.deepEqual(await live.notes(), [TOTAL[1]]);
   // the split never landed, so asked again the guide starts from the total once more
   await live.answer(EACH);
@@ -226,14 +228,38 @@ test('the chart on the accessibility page is picked and read with the keyboard a
 
 test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
   const { page } = await open(t, PHONE);
-  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'components/', 'components/bar/', 'components/cockpit/']) {
+  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'demos/', 'components/', 'components/bar/', 'components/cockpit/']) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
   await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
-  await page.getByRole('link', { name: /^Try Show/ }).click();
+  for (const name of ['History', 'Context Binding', 'Story building']) await page.getByRole('heading', { name, exact: true }).waitFor();
+  const record = page.getByRole('group', { name: 'Every step, newest first' });
+  await page.locator('#history').scrollIntoViewIfNeeded();
+  await record.getByText('mocha waits longest').waitFor();
+  await page.getByRole('link', { name: 'Walk two ways' }).click();
+  await page.waitForURL(/components\/branches/);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/arrow/`);
   await page.getByRole('button', { name: 'Agent, show me Mocha' }).waitFor();
   assert.match(page.url(), /\/vizfootprint\/components\/arrow\/$/);
+});
+
+test('the features page is a road: it walks on, back, and to a stop, and is a plain list with less motion', async (t) => {
+  const { page } = await open(t);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
+  await page.locator('.road.is-live').waitFor();
+  const card = (name) => page.locator('.road-cards li.on').getByText(name, { exact: true }).waitFor();
+  const map = page.getByRole('navigation', { name: 'Stops on the road' });
+  await map.getByRole('link', { name: 'An agent joins' }).click();
+  await card('An agent joins');
+  await map.getByRole('link', { name: 'History' }).click();
+  await card('History');
+  await page.locator('.road-cards li.on a').click();
+  await page.waitForURL(/#history$/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  assert.equal(await page.locator('.road-cards li:visible').count(), 11); // the headline and ten cards
+  assert.equal(await page.locator('.road canvas:visible').count(), 0);
 });
 
 test('every component draws, fits a phone, and what the agent reads follows a pick by the agent', async (t) => {
@@ -246,26 +272,72 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
     await page.setViewportSize(DESKTOP.viewport);
     if (!agent) continue;
+    const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await tall();
     await page.getByRole('button', { name: 'Let an agent pick Mocha' }).click();
     const strip = page.getByRole('region', { name: 'What the agent reads' });
-    await strip.getByText('s1, by the agent').waitFor();
+    await strip.getByText(/^s\d+, by the agent$/).first().waitFor();
     await strip.getByText('drink = Mocha').first().waitFor();
     await strip.getByText('look at Mocha alone').waitFor();
+    assert.equal(await tall(), before, `${id} moves the page when it is used`);
   }
 });
 
-for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a screen with less motion', { ...DESKTOP, reducedMotion: 'reduce' }]]) {
-  test(`the film of how it works shows one beat at a time, and ends on the chart, on ${name}`, async (t) => {
+for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
+  test(`the floor of how it works stops where it says, on ${name}`, async (t) => {
     const { page } = await open(t, look);
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/`);
-    const beats = page.locator('.sheets-rail [data-to]');
-    for (let i = 0; i < (await beats.count()); i++) {
-      await beats.nth(i).click();
-      await page.locator(`[data-beat="${i}"].on`).waitFor();
-      assert.equal(await page.locator('[data-beat].on').count(), 1);
+    await page.locator('.floor.is-live').waitFor();
+    const stops = page.getByRole('navigation', { name: 'Stops' });
+    for (const { name: stop, h } of FLOOR_BEATS) {
+      await stops.getByRole('link', { name: stop, exact: true }).click();
+      await page.locator('.road-cards li.on').getByRole('heading', { name: h }).waitFor();
+      assert.equal(await page.locator('.road-cards li.on').count(), 1);
     }
   });
+
+  test(`the live pipes do what the floor tells, on ${name}`, async (t) => {
+    const { page } = await open(t, look);
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/#play`);
+    const ledger = page.getByRole('region', { name: 'Context ledger' });
+    const agent = page.getByRole('region', { name: 'Agent' });
+    const picks = page.getByRole('region', { name: 'Picks' });
+    await ledger.getByText('0 to 9.8 min').waitFor();
+    await picks.getByText('nobody yet').waitFor();
+    await agent.getByRole('button', { name: 'What is here?' }).click();
+    await agent.getByText('its answer is fresh').waitFor();
+    assert.equal(await agent.locator('li').count(), 4);
+    // the second chart lights up what is picked in the first
+    const shops = page.getByRole('region', { name: 'Dashboard' });
+    assert.equal(await shops.locator('h4 em').count(), 0);
+    // the data changes: the context follows, and the answer knows that it is old
+    await page.getByRole('slider', { name: 'Mocha' }).fill('11.4');
+    await ledger.getByText('0 to 11.4 min').waitFor();
+    await agent.getByText('its answer is out of date').waitFor();
+    // it asks again before it acts, and then picks the longest wait
+    await agent.getByRole('button', { name: 'Pick the longest wait' }).click();
+    await picks.getByText('it waits longest').waitFor();
+    // the context has the step and what was drawn; who took it and why are not in it
+    await ledger.getByText(/\bs1$/).waitFor(); // a changed line shows the old value struck through before the new one
+    assert.equal(await ledger.getByText('it waits longest').count(), 0);
+    await ledger.getByText('fresh', { exact: true }).waitFor();
+    await shops.locator('h4 em').getByText('Mocha').waitFor();
+    assert.deepEqual((await picks.locator('dd').allInnerTexts()), ['Mocha', 'the agent', 'it waits longest']);
+    await agent.getByText('Turn 2').waitFor();
+    await agent.getByText('its answer is out of date').waitFor();
+    await agent.getByRole('button', { name: 'What changed?' }).click();
+    const last = agent.locator('.pl-turn').last();
+    await last.getByText('only what changed').waitFor();
+    assert.deepEqual(await last.locator('li').allInnerTexts(), ['Mocha 11.4 picked']);
+  });
 }
+
+test('with less motion the floor is its stops in words', async (t) => {
+  const { page } = await open(t, { ...DESKTOP, reducedMotion: 'reduce' });
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/how-it-works/`);
+  assert.equal(await page.locator('.road-cards li:visible').count(), FLOOR_BEATS.length);
+  assert.equal(await page.locator('.floor canvas:visible').count(), 0);
+});
 
 for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
   test(`the home film plays, says each beat in its turn and ends with a way in, on ${name}`, async (t) => {

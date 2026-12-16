@@ -20,7 +20,8 @@ class Caught extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export default function Exhibit({ id, agent = false }: { id: string; agent?: boolean }) {
+/** `reads`: the strip of what the agent reads. Off where the part itself is the point. */
+export default function Exhibit({ id, agent = false, reads = true }: { id: string; agent?: boolean; reads?: boolean }) {
   const [{ session, view }] = useState(openCafe);
   const [context] = useState(createDashboardContext);
   const [pick, next] = useState(0);
@@ -53,7 +54,7 @@ export default function Exhibit({ id, agent = false }: { id: string; agent?: boo
           {state.commits.length > 0 && <button type="button" className="quiet" onClick={() => void view.clearAll()}>Clear</button>}
         </p>
       )}
-      <Reads told={told(context, state)} data={() => ({ charts: context.read().charts, selections: state.selections })} />
+      {reads && <Reads told={told(context, state)} data={() => ({ charts: context.read().charts, selections: state.selections })} />}
     </div>
   );
 }

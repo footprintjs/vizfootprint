@@ -89,15 +89,28 @@ test('the flights say what the page says they do', async () => {
   assert.equal(percent(weight('Alaska', 'Phoenix'), 0), '6%');
 });
 
-test('every feature has a page, and a demo to press', async () => {
+test('every feature has a page, something to see, and a demo to press', async () => {
   const { FEATURES, TRUST } = await import('../src/home/features.ts');
   const pages = docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1'));
-  const all = FEATURES.flatMap(({ items }) => items);
-  assert.equal(all.length, 12);
-  assert.deepEqual([...all, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
+  assert.equal(FEATURES.length, 10); // the page says ten
+  assert.deepEqual([...FEATURES, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
   const { GROUPS, PIECES } = await import('../src/gallery/list.ts');
   const here = ['#try', ...GROUPS.map(({ id }) => `/components/#${id}`), ...PIECES.map(({ id }) => `/components/${id}/`)];
-  for (const { demo } of all) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
+  for (const { shows } of FEATURES) assert.ok('piece' in shows ? PIECES.some(({ id }) => id === shows.piece) : existsSync(new URL(`../public/demos/${shows.picture}.webp`, import.meta.url)));
+  for (const { demo } of FEATURES) assert.ok(here.includes(demo.at) || demo.at.startsWith('https://footprintjs.github.io/vizfootprint-demos/'), demo.at);
+});
+
+test('every demo is named once, says what to press, and has its picture', async () => {
+  const { ABILITIES, ALSO, SUBJECTS } = await import('../src/home/demos.ts');
+  const shown = [...SUBJECTS, ...ABILITIES.flatMap(({ items }) => items)];
+  assert.equal(new Set(shown.map(({ id }) => id)).size, shown.length);
+  for (const { id, press, at, sample, picture } of shown) {
+    assert.ok(existsSync(join(site, `public/demos/${picture.file}.webp`)), id);
+    assert.ok(press.endsWith('.') && picture.alt.length > 20, id);
+    assert.equal(sample === true, at.startsWith('recipes/'), `${id}: the recipes run on made-up data, the rest on published data`);
+  }
+  const everywhere = [...shown.map(({ at }) => at), ...ALSO.map(([, at]) => at)];
+  assert.ok(everywhere.every((at) => !at.startsWith('http') && !at.startsWith('/')));
 });
 
 test('every component on the list has its example, and every example is on the list', async () => {
@@ -114,9 +127,48 @@ test('the globe knows its daylight: even at the equator, none or all of it near 
   assert.ok(Math.abs(daylight(51.5, 2) - 12) < 0.2);
 });
 
-test('the numbers in the film are the orders the components count', async () => {
-  const { countBy } = await import('../src/gallery/cafe.ts');
-  const film = [...read(join(site, 'src/pages/how-it-works.astro')).matchAll(/drink: '(\w+)'.*?n: (\d+)/g)].map(([, drink, n]) => [drink, Number(n)]);
-  assert.equal(film.length, 4);
-  assert.deepEqual(film, countBy('drink').map(Object.values).map(([drink, n]) => [drink, n]));
+test('the drinks of How it works are the café’s: its orders, and its average waits', async () => {
+  const { orders } = await import('../src/gallery/cafe.ts');
+  const { DRINKS, LINES, SHOPS } = await import('../src/home/floor/script.ts');
+  const waits = DRINKS.map(([drink]) => orders.filter((order) => order.drink === drink)).map((some) => [some.length, Number((some.reduce((sum, { wait }) => sum + wait, 0) / some.length).toFixed(1))]);
+  assert.deepEqual(DRINKS.map(([, count, wait]) => [count, wait]), waits);
+  const count = (shop, drink) => orders.filter((order) => order.shop === shop && (!drink || order.drink === drink)).length;
+  for (const [shop, all, of] of SHOPS) assert.deepEqual([all, of.Tea, of.Mocha], [count(shop), count(shop, 'Tea'), count(shop, 'Mocha')]);
+  assert.equal(LINES.find(({ name }) => name === 'charts').says[0][1], `2, with ${DRINKS.length + SHOPS.length} bars`);
+  assert.equal(LINES.find(({ name }) => name === 'wait').says[0][1], `0 to ${Math.max(...waits.map(([, wait]) => wait))} min`);
+});
+
+test('on the floor, a pipe is used only once it is plugged in, and its carrier is there to plug it', async () => {
+  const { AT, BEATS, LINES, PICKS, PIPES, X, agentAt, personAt } = await import('../src/home/floor/script.ts');
+  for (const { by, carried: [taken, plugged], runs, from, to } of PIPES) {
+    for (const [a, b] of runs) assert.ok(a < b && a >= plugged);
+    if (!by) continue;
+    const at = by === 'agent' ? agentAt : personAt;
+    assert.ok(Math.abs(at(taken) - from[0]) < 1.6 && Math.abs(at(plugged) - to[0]) < 1.8, `${by} is not at the plug`);
+  }
+  // the context changes only after something came through its pipe, and is complete when its stop is reached
+  for (const { name, pipe, says } of LINES) {
+    const { runs } = PIPES.find(({ id }) => id === pipe);
+    for (const [when] of says) assert.ok(runs.some(([, b]) => b > when - 0.2 && b < when), `nothing came through ${pipe} for “${name}” before ${when}`);
+  }
+  assert.equal(new Set(Object.values(AT)).size, BEATS.length - 2);
+  // a press and a change of the rows go both ways: to the screen, and straight to the context, which waits for the drawing
+  const [data, context, direct] = ['data', 'context', 'direct'].map((id) => PIPES.find((pipe) => pipe.id === id).runs);
+  const before = (some, stop) => some.filter(([a, b]) => a > stop - 1 && b < stop);
+  for (const stop of [AT.press, AT.data, AT.acts]) {
+    const [drawn] = before(data, stop).filter(([, , back]) => !back);
+    const [[told]] = [before(direct, stop)];
+    const [written] = before(context, stop);
+    assert.equal(told[0], drawn[0], 'both ways start together');
+    assert.ok(written[0] >= drawn[1] && told[1] >= written[1], 'the context is complete once the screen has drawn');
+  }
+  // the context is joined to the data first, and then to the screen
+  assert.ok(direct[0][1] < PIPES.find(({ id }) => id === 'context').carried[0]);
+  // the straight pipe comes from the data, over the screen, to the context
+  const straight = PIPES.find(({ id }) => id === 'direct');
+  assert.ok(Math.abs(straight.from[0] - X.data) < 2.5 && Math.abs(straight.to[0] - X.context) < 2.75 && straight.over > 5.65);
+  // what the picks say of a step, the context says too
+  // the context holds the version, the step and what the charts drew; who took a step and why stay on the picks, for a tool
+  assert.deepEqual(LINES.map(({ name }) => name).sort(), ['charts', 'data', 'picked', 'step', 'wait']);
+  for (const [name, same] of [['picked', 'picked']]) assert.deepEqual(PICKS.find((line) => line.name === name).says.map(([, text]) => text), LINES.find((line) => line.name === same).says.map(([, text]) => text));
 });

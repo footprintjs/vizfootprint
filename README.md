@@ -9,10 +9,13 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="skills/vizfootprint/references/turns.md">Chart context</a> ·
   <a href="skills/vizfootprint/references/tools.md">Agent tools</a> ·
+  <a href="https://footprintjs.github.io/vizfootprint/">Website</a> ·
   <a href="https://footprintjs.github.io/vizfootprint-demos/">Live demos</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a>
 </p>
+
+<p align="center">Developed by <a href="https://github.com/sanjay1909">Sanjay Krishna Anbalagan</a></p>
 
 <p align="center">
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>

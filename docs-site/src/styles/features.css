@@ -1,0 +1,154 @@
+/* The features page: a name, what is in it, and the working part beside them. */
+.feature-mark {
+  --hot: var(--agent);
+  --on-hot: #ffffff;
+  width: min(230px, 56vw);
+  margin: 0 0 30px;
+}
+.feature:is(.black, .violet) .feature-mark {
+  --hot: #ffc700;
+  --on-hot: #18181b;
+}
+.feature {
+  --in: max(var(--pad), calc((100% - 1360px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 40px clamp(36px, 6vw, 100px);
+  align-items: center;
+  scroll-margin-top: var(--head);
+}
+.feature.flip {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+}
+.feature.flip .feature-words {
+  order: 2;
+}
+.feature h2,
+.feature-also h2 {
+  margin: 0;
+  font-size: clamp(42px, 6vw, 88px);
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+.feature .band-lede {
+  max-width: 30ch;
+  color: var(--fg);
+  font-size: clamp(20px, 1.9vw, 26px);
+  font-weight: 560;
+  letter-spacing: -0.015em;
+}
+.feature-words dl {
+  margin: clamp(24px, 4vh, 40px) 0 0;
+}
+.feature-words dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 10.5em) minmax(0, 1fr);
+  gap: 2px 18px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+  font-size: 17px;
+  line-height: 1.42;
+}
+.feature-words dt,
+.feature-also dt {
+  font-weight: 720;
+}
+.feature-words dd,
+.feature-also dd {
+  margin: 0;
+  color: var(--fg-muted);
+}
+.feature-press {
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+.feature-live img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px var(--border), 0 30px 70px -34px rgb(0 0 0 / 55%);
+}
+.feature .exhibit:not(:has(.reads)) {
+  background: #ffffff;
+}
+.feature .exhibit:not(:has(.reads)) .exhibit-agent {
+  padding: 0 22px 22px;
+}
+.feature .exhibit:not(:has(.reads)) .quiet {
+  background: #efeeea;
+  color: #18181b;
+}
+.feature-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin: 22px 0 0;
+  font-weight: 650;
+}
+.feature-also dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px clamp(24px, 4vw, 60px);
+  margin: clamp(36px, 6vh, 64px) 0 0;
+  font-size: 18px;
+  line-height: 1.42;
+}
+@media (max-width: 960px) {
+  .feature,
+  .feature.flip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feature.flip .feature-words {
+    order: 0;
+  }
+  .feature-also dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .feature-words dl div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The working part swings up to face you, and the words come in from their side. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 961px) {
+    .feature {
+      overflow: clip;
+    }
+    .feature-live > :is(astro-island, a) {
+      display: block;
+      transform-origin: 50% 100%;
+      animation: face linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 95%;
+    }
+    .feature-words > * {
+      --from: -70px;
+      animation: side linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    .feature.flip .feature-words > * {
+      --from: 70px;
+    }
+  }
+}
+@keyframes face {
+  from {
+    opacity: 0.3;
+    transform: perspective(1100px) rotateX(24deg) translateY(90px) scale(0.9);
+  }
+}
+@keyframes side {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}

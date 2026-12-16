@@ -1,0 +1,120 @@
+/* Ten small moving pictures. Each loop lasts six seconds: it acts, then rests. They play only while on the screen. */
+.motif {
+  /* Named colours: Chromium crashes when it animates a mix of `currentColor`. */
+  --ink: var(--on-card, var(--fg));
+  --soft: color-mix(in oklab, var(--ink) 30%, transparent);
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: var(--ink);
+}
+.motif text {
+  font: 650 12px var(--mono);
+}
+.motif :is(.way, .wire, .road, .thread, .words, .stroke, .floor, .ring) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.motif * {
+  transform-box: fill-box;
+  animation: 6s cubic-bezier(0.6, 0, 0.2, 1) infinite;
+}
+:not(.on) > .motif * {
+  animation: none;
+}
+.motif .bar {
+  fill: var(--soft);
+}
+
+/* History: forward, back, and another way. The first way stays. */
+.m-history .way { stroke: var(--soft); }
+.m-history .other { stroke: var(--hot); stroke-dasharray: 1; animation-name: branch; }
+.m-history .late { fill: var(--hot); animation-name: late; animation-delay: calc(var(--n) * 260ms); transform-origin: center; }
+.m-history .here { fill: none; stroke: var(--hot); stroke-width: 5; transform: translate(164px, 48px); animation-name: walk; }
+@keyframes walk { 0%, 5% { transform: none; } 12%, 16% { transform: translateX(54px); } 23%, 27% { transform: translateX(108px); } 34%, 40% { transform: translateX(164px); } 50%, 54% { transform: translateX(54px); } 64%, 67% { transform: translate(108px, 48px); } 74%, 96% { transform: translate(164px, 48px); } 100% { transform: none; } }
+@keyframes branch { 0%, 52% { stroke-dashoffset: 1; opacity: 0; } 53% { stroke-dashoffset: 1; opacity: 1; } 72%, 94% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes late { 0%, 60% { transform: scale(0); } 66%, 92% { transform: none; } 98%, 100% { transform: scale(0); } }
+
+/* Context Binding: the drawing turns into words. */
+.m-context-binding .pick { fill: var(--hot); animation-name: lit; }
+.m-context-binding .wire { stroke: var(--hot); stroke-dasharray: 1; animation-name: wire; }
+.m-context-binding .line { animation-name: type; animation-delay: calc(var(--n) * 320ms); }
+.motif .hot { fill: var(--hot); }
+@keyframes lit { 0%, 8% { fill: var(--soft); } 14%, 92% { fill: var(--hot); } 100% { fill: var(--soft); } }
+@keyframes wire { 0%, 14% { stroke-dashoffset: 1; } 24%, 94% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes type { 0%, 22% { clip-path: inset(0 100% 0 0); } 32%, 76% { clip-path: inset(0); opacity: 1; } 84%, 100% { clip-path: inset(0); opacity: 0; } }
+
+/* Agent on screen: the arrow goes first, a person says yes, then the bar is picked. */
+.m-agent-on-screen .target { fill: var(--hot); animation-name: picked; }
+.m-agent-on-screen .arrow { fill: var(--ink); stroke: var(--card, var(--bg)); stroke-width: 3; animation-name: fly; }
+.m-agent-on-screen .yes { transform-origin: center; animation-name: pop; }
+.m-agent-on-screen .yes rect { fill: var(--hot); }
+.m-agent-on-screen .yes text { fill: var(--on-hot); font-family: var(--sans); font-size: 14px; }
+@keyframes fly { 0%, 6% { opacity: 0; transform: translate(104px, 22px); } 12% { opacity: 1; } 30%, 90% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: none; } }
+@keyframes pop { 0%, 36% { transform: scale(0); } 42%, 90% { transform: none; } 96%, 100% { transform: scale(0); } }
+@keyframes picked { 0%, 52% { fill: var(--soft); transform: none; } 56% { transform: translateY(4px); } 60%, 92% { fill: var(--hot); transform: none; } 100% { fill: var(--soft); } }
+
+/* Your chart library: the same four numbers, drawn by four libraries. */
+.m-your-charts .lib { opacity: 0; animation-name: turn; animation-delay: calc(var(--n) * 1.5s - 6s); transform-origin: center; }
+.m-your-charts .lib:first-child { opacity: 1; }
+.m-your-charts .lib > :not(text, .stroke, .ring) { fill: var(--hot); }
+.m-your-charts :is(.stroke, .ring) { stroke: var(--hot); }
+.m-your-charts .ring { stroke-width: 15; stroke-linecap: butt; }
+:not(.on) > .motif .lib { animation: none; }
+@keyframes turn { 0% { opacity: 0; transform: translateY(14px) scale(0.9); } 4%, 21% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateY(-14px) scale(0.9); } }
+
+/* Charts and maps: land, then roads, then places. */
+.m-charts-and-maps .land { fill: var(--soft); animation-name: land; animation-delay: calc(var(--n) * 130ms); transform-origin: center; }
+.m-charts-and-maps .land:nth-child(2) { fill: color-mix(in oklab, var(--ink) 48%, transparent); }
+.m-charts-and-maps .road { stroke-width: 5; stroke-dasharray: 1; animation-name: road; }
+.m-charts-and-maps .pin { fill: var(--hot); stroke: var(--ink); stroke-width: 3; animation-name: drop; animation-delay: calc(var(--n) * 170ms); }
+@keyframes land { 0% { opacity: 0; transform: translateY(16px) scale(0.86); } 12%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes road { 0%, 18% { stroke-dashoffset: 1; opacity: 0; } 19% { opacity: 1; } 42%, 92% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes drop { 0%, 42% { opacity: 0; transform: translateY(-38px); } 50% { opacity: 1; transform: none; } 53% { transform: translateY(-5px); } 56%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Linked charts: one is pressed, and the others answer. */
+.m-linked-charts .bar { transform-origin: bottom; }
+.m-linked-charts .press { fill: var(--hot); animation-name: press; }
+.m-linked-charts .answer { fill: var(--hot); transform: scaleY(var(--to)); animation-name: answer; animation-delay: calc(var(--n) * 80ms); }
+@keyframes press { 0%, 14% { fill: var(--soft); transform: none; } 18% { transform: scale(0.9); } 23%, 78% { fill: var(--hot); transform: none; } 86%, 100% { fill: var(--soft); } }
+@keyframes answer { 0%, 20% { fill: var(--soft); transform: none; } 34%, 76% { fill: var(--hot); transform: scaleY(var(--to)); } 88%, 100% { fill: var(--soft); transform: none; } }
+
+/* Accessible: Tab goes from mark to mark, and each one is said. */
+.m-accessible .ring-focus { fill: none; stroke: var(--hot); stroke-width: 4.5; animation-name: tab; animation-timing-function: cubic-bezier(0.3, 0, 0, 1); }
+.m-accessible .spoken { opacity: 0; animation-name: say; animation-timing-function: step-end; animation-delay: calc(var(--n) * 1.5s - 6s); }
+.m-accessible .spoken:nth-of-type(1) { opacity: 1; }
+@keyframes tab { 0%, 22% { transform: none; } 27%, 47% { transform: translateX(24px); } 52%, 72% { transform: translateX(48px); } 77%, 96% { transform: translateX(72px); } 100% { transform: none; } }
+@keyframes say { 0% { opacity: 1; } 25%, 100% { opacity: 0; } }
+
+/* Story building: a phrase leads to the bar it came from. */
+.m-story-building .page { fill: none; stroke: var(--soft); stroke-width: 4; }
+.m-story-building .words { stroke: var(--soft); stroke-width: 5; }
+.m-story-building .cite { stroke: var(--hot); animation-name: cite; }
+.m-story-building .thread { stroke: var(--hot); stroke-width: 3; stroke-dasharray: 1; animation-name: road; }
+.m-story-building .proof { fill: var(--hot); animation-name: proof; transform-origin: bottom; }
+@keyframes cite { 0%, 8% { stroke: var(--soft); } 16%, 92% { stroke: var(--hot); } 100% { stroke: var(--soft); } }
+@keyframes proof { 0%, 38% { fill: var(--soft); transform: scaleY(0.55); } 50%, 92% { fill: var(--hot); transform: none; } 100% { fill: var(--soft); transform: scaleY(0.55); } }
+
+/* Large data: every row counted into an answer. */
+.m-large-data .dot { fill: var(--hot); transform: translate(var(--x), var(--y)); animation-name: count; animation-delay: calc(var(--n) * 16ms); }
+@keyframes count { 0%, 14% { transform: none; } 42%, 86% { transform: translate(var(--x), var(--y)); } 100% { transform: none; } }
+
+/* Honest gaps: nothing sold is a line on the floor. Not known stays an outline. */
+.m-honest-gaps .floor { stroke: var(--soft); stroke-width: 3; }
+.m-honest-gaps .bar { transform-origin: bottom; animation-name: grow; }
+.m-honest-gaps .zero { fill: var(--hot); }
+.m-honest-gaps .none { fill: none; stroke: var(--hot); stroke-width: 3; stroke-dasharray: 6 6; animation: march 1.2s linear infinite; }
+.m-honest-gaps text { font-size: 11px; }
+.m-honest-gaps .ask { fill: var(--hot); font: 760 24px var(--sans); transform-origin: center; animation-name: wonder; }
+@keyframes grow { 0% { transform: scaleY(0); } 16%, 94% { transform: none; } 100% { transform: scaleY(0); } }
+@keyframes march { to { stroke-dashoffset: -12; } }
+@keyframes wonder { 0%, 30%, 100% { transform: none; } 36% { transform: rotate(-14deg); } 42% { transform: rotate(12deg); } 48% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .motif * {
+    animation: none !important;
+  }
+}

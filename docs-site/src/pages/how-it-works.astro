@@ -1,76 +1,24 @@
 ---
 import '../styles/sections.css';
-import '../styles/sheets.css';
 import Page from '../home/Page.astro';
+import '../styles/pipes.css';
+import Floor from '../home/Floor.astro';
+import { Machine } from '../pipes/Machine.tsx';
 import Footer from '../home/Footer.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-const BEATS = [
-  { name: 'The chart', h: 'You see a chart.', s: 'Four drinks, and how many people ordered each. A person gets it at a glance. A model would have to guess from the pixels.' },
-  { name: 'Four sheets', h: 'It is four sheets.', s: 'The library draws one of them for you. The others are for the agent. All four are made from the same load, so they agree.' },
-  { name: 'Load', h: 'First, your rows.', s: 'You hand them over once. The library reads the columns, their types and the key. Find Mocha. It is about to travel.' },
-  { name: 'Draw', h: 'A row becomes a mark.', s: 'The bar grows out of the rows. When the drawing is finished, the chart looks at itself and writes down what is there.' },
-  { name: 'Read', h: 'A mark becomes words.', s: 'The kind of chart, the axes, the ranges, how many marks. This is all the agent needs, and after the first look it gets only what changed.' },
-  { name: 'Act', h: 'The moves become tools.', s: 'What you can press, it can call. It picks Mocha, and the pick falls through every sheet: the words, the bar, the rows.' },
-  { name: 'Again', h: 'One chart again. One step more.', s: 'The step keeps who did it and why. You can press next, or the agent can. The sheets open again each time.' },
-];
-const DRINKS = [
-  { drink: 'Latte', shop: 'North', wait: '5.2', h: 168, n: 58 },
-  { drink: 'Tea', shop: 'South', wait: '4.1', h: 93, n: 32 },
-  { drink: 'Mocha', shop: 'East', wait: '9.6', h: 87, n: 30 },
-  { drink: 'Cocoa', shop: 'South', wait: '7.4', h: 70, n: 24 },
-];
 ---
 
 <Page
-  title="How it works: a chart, taken apart"
-  description="One chart comes apart into four sheets: your rows, the drawing, the words an agent reads and the tools it acts with. Scroll, or press play."
-  skip={{ to: '#after', says: 'Skip the film' }}
+  title="How a screen becomes context"
+  description="Your data, your picks, your screen, its context and an agent, joined by pipes one at a time. A change goes to the screen and to the context at once, so an agent that asks gets it fresh."
+  skip={{ to: '#play', says: 'Skip to the live board' }}
 >
-  <section class="sheets" aria-label="A chart, taken apart into four sheets">
-    <div class="sheets-stage">
-      <div class="sheets-view" aria-hidden="true">
-        <div class="sheets-world">
-          <div class="sheet" data-sheet="rows">
-            <b class="sheet-name">Your rows</b>
-            {DRINKS.map(({ drink, shop, wait }, i) => <p class:list={['row', { mocha: drink === 'Mocha' }]} style={`top:${84 + i * 50}px`}><span>{i + 1}</span><span>{drink}</span><span>{shop}</span><span>{wait} min</span></p>)}
-          </div>
-          <div class="sheet" data-sheet="drawing">
-            <b class="sheet-name">Orders by drink</b>
-            {DRINKS.map(({ drink, h, n }, i) => (
-              <div class:list={['bar', { mocha: drink === 'Mocha' }]} style={`left:${55 + i * 105}px;height:${h}px`}><em>{n}</em><span>{drink}</span></div>
-            ))}
-            <p class="kept">s1 · the agent picked Mocha</p>
-          </div>
-          <div class="sheet" data-sheet="words">
-            <b class="sheet-name">The words</b>
-            <p style="top:62px"><i>chart</i> bar</p>
-            <p style="top:96px"><i>y</i> orders: 0 to 58</p>
-            <p style="top:130px"><i>drawn</i> 4 marks</p>
-            <p style="top:187px"><i>x</i> Latte, Tea, <mark>Mocha</mark>, Cocoa</p>
-            <p class="picked" style="top:236px"><i>picked</i> <mark>Mocha</mark></p>
-          </div>
-          <div class="sheet" data-sheet="tools">
-            <b class="sheet-name">The tools</b>
-            <span class="tool" style="left:40px;top:74px">look</span>
-            <span class="tool" style="left:140px;top:74px">filter</span>
-            <span class="tool" style="left:250px;top:74px">step back</span>
-            <span class="tool" style="left:40px;top:240px">ask why</span>
-            <span class="tool press" style="left:215px;top:174px">pick “Mocha”</span>
-            <svg class="tool-arrow" viewBox="0 0 24 24" width="44" height="44"><path d="M4 2l15 10.5-6.8 1.2L8.5 20z" /></svg>
-          </div>
-          <div class="beam"></div><div class="beam"></div><div class="beam"></div>
-          <div class="pulse"></div>
-        </div>
-      </div>
-      <ol class="sheets-words">
-        {BEATS.map(({ h, s }, i) => <li data-beat={i} class:list={[{ on: i === 0 }]}>{i === 0 ? <h1>{h}</h1> : <h2>{h}</h2>}<p>{s}</p></li>)}
-      </ol>
-      <div class="sheets-rail">
-        <button type="button" class="sheets-play" data-play>Play</button>
-        {BEATS.map(({ name }, i) => <button type="button" data-to={i}>{name}</button>)}
-      </div>
-    </div>
+  <Floor />
+
+  <section class="play" id="play">
+    <h2>Now play with it.</h2>
+    <p>The same pipes, live. Move a wait, press a bar, let the agent ask, and watch the ledger. Press a drink, and the other chart lights it up too. It is the library itself. Only the agent follows a script here, so no AI is called.</p>
+    <Machine client:visible />
   </section>
 
   <section class="band" id="after">
@@ -81,7 +29,3 @@ const DRINKS = [
   </section>
   <Footer />
 </Page>
-<script>
-  import { startSheets } from '../home/sheets/sheets.ts';
-  startSheets(document.querySelector<HTMLElement>('.sheets')!);
-</script>

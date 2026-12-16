@@ -1,0 +1,277 @@
+/* The demos page. A dark stage, then the subjects as a wall of colour, then the features as a list with one screen. */
+.show {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  overflow: hidden;
+  padding: clamp(56px, 9vh, 104px) var(--pad) 0;
+  background: #121018;
+  color: #ffffff;
+  text-align: center;
+}
+.show h1,
+.subjects > h2,
+.abilities > h2 {
+  margin: 0;
+  font-size: clamp(42px, 7.4vw, 104px);
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  line-height: 0.96;
+}
+.show-words {
+  position: relative;
+  z-index: 1;
+}
+.show-words p {
+  max-width: 36em;
+  margin: 22px auto 0;
+  color: #c9c6d6;
+  font-size: clamp(17px, 1.5vw, 21px);
+}
+.show .actions {
+  justify-content: center;
+}
+.show .button:not(.main) {
+  border-color: #57536a;
+  background: transparent;
+}
+.show-stage {
+  position: relative;
+  width: min(1240px, 100%);
+  margin-top: clamp(36px, 6vh, 72px);
+  aspect-ratio: 1240 / 500;
+  perspective: 1600px;
+}
+.show-stage img {
+  position: absolute;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 40px 90px -20px #000000;
+}
+.show-stage .left {
+  top: 2%;
+  left: -3%;
+  width: 56%;
+  transform: rotateY(24deg) rotateZ(-1deg);
+}
+.show-stage .right {
+  top: 0;
+  right: -3%;
+  width: 46%;
+  transform: rotateY(-26deg) rotateZ(1deg);
+}
+.show-stage .front {
+  top: 20%;
+  left: 15%;
+  width: 70%;
+  border: 1px solid #3a3550;
+  box-shadow: 0 50px 110px -10px #000000, 0 0 0 6px rgb(255 255 255 / 4%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .show-stage img {
+    animation: arrive 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .show-stage .right {
+    animation-delay: 0.12s;
+  }
+  .show-stage .front {
+    animation-delay: 0.26s;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(160px) rotateX(38deg);
+  }
+}
+
+.how {
+  display: grid;
+  grid-template-columns: 1fr 2.6fr;
+  gap: 20px clamp(28px, 5vw, 80px);
+  padding: clamp(40px, 6vh, 64px) var(--pad);
+}
+.how h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.6vw, 36px);
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.how ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px clamp(20px, 3vw, 44px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.how b {
+  display: block;
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+
+.subjects,
+.abilities {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(64px, 11vh, 128px) var(--pad) 0;
+}
+.abilities-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 80px);
+  margin-top: clamp(20px, 4vh, 44px);
+}
+.abilities-list h3 {
+  margin: 44px 0 6px;
+  color: var(--agent);
+  font-size: 18px;
+}
+.abilities-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ability {
+  position: relative;
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--border);
+}
+.ability > img {
+  display: none;
+}
+.ability h4 {
+  margin: 0;
+  font-size: clamp(23px, 2.1vw, 31px);
+  font-weight: 760;
+  letter-spacing: -0.038em;
+  line-height: 1.08;
+  transition: color 0.2s;
+}
+.ability:hover h4,
+.ability:has(a:focus-visible) h4 {
+  color: var(--agent);
+}
+.ability p {
+  margin: 6px 0 0;
+  color: var(--fg-muted);
+}
+.ability .press {
+  color: var(--fg);
+}
+.ability h4 a {
+  text-decoration: none;
+}
+.ability h4 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.ability .kind {
+  font-size: 15px;
+}
+.abilities-stage > div {
+  position: sticky;
+  top: calc(var(--head) + 12vh);
+  overflow: hidden;
+  border-radius: 28px;
+  background: #1d1446;
+  aspect-ratio: 1;
+}
+.abilities-stage img {
+  position: absolute;
+  top: 50%;
+  left: 9%;
+  width: 108%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 40px 80px -16px rgb(0 0 0 / 60%);
+  opacity: 0;
+  transform: translateY(-44%);
+  transition: opacity 0.35s, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.abilities-stage img.on {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 56px 0 0;
+}
+.also b {
+  margin-right: 8px;
+}
+.also a {
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.also a:hover {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: #18181b;
+}
+.sources {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(56px, 9vh, 100px) var(--pad) 0;
+}
+.sources h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.8vw, 36px);
+  letter-spacing: -0.035em;
+}
+.sources p,
+.sources dd {
+  max-width: 46em;
+  color: var(--fg-muted);
+}
+.sources summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.sources dt {
+  margin-top: 18px;
+  font-weight: 700;
+}
+.sources dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+
+@media (max-width: 980px) {
+  .how,
+  .how ol,
+  .abilities-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .abilities-stage {
+    display: none;
+  }
+  .ability > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+}
+@media (max-width: 620px) {
+  .show-stage {
+    width: 150%;
+    margin-inline: -25%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abilities-stage img {
+    transition: none;
+  }
+}

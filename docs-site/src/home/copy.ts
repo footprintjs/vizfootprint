@@ -207,17 +207,6 @@ export const FOUR: readonly { readonly ask: string; readonly picture: string; re
   },
 ];
 
-const DEMO = 'https://footprintjs.github.io/vizfootprint-demos/';
-
-export const DEMOS: readonly { readonly h: string; readonly s: string; readonly href: string }[] = [
-  { h: 'Weekly disease reports', s: 'Public CDC counts on linked maps and charts. An empty cell keeps the reason the report gave.', href: `${DEMO}nndss/?example=period` },
-  { h: 'Bring your own charts', s: 'The same data in D3, visx, ECharts and Highcharts, read by the same agent tools.', href: `${DEMO}recipes/binding/` },
-  { h: 'Go back and try another way', s: 'Filter, step back, choose differently, then move between the two paths.', href: `${DEMO}recipes/binding/?history` },
-  { h: '37 custom charts', s: 'Sankey, error bars, a 3D scatter and more. Press a mark and the screen tool points at it.', href: `${DEMO}recipes/catalog/` },
-  { h: 'Four prices a day', s: 'Candlesticks with a price and a guide line you can change and watch.', href: `${DEMO}recipes/prices/` },
-  { h: 'Eight views of one week', s: 'Five days of sales as areas, splines, a waterfall, a treemap and more.', href: `${DEMO}recipes/custom/` },
-];
-
 export const QUESTIONS: readonly { readonly q: string; readonly a: string }[] = [
   {
     q: 'Does it need an AI model?',
