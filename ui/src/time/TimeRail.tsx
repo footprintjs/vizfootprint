@@ -45,9 +45,9 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
   const dragged = useRef<number | null>(null);
 
   if (count === 0) {
-    // "no commits yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
+    // "no steps yet" is only true of an empty log; a log with steps and no lineage to draw says that instead
     const empty = coverage.total === 0;
-    const words = coverage.hidden ? 'All steps on this path are hidden' : empty ? 'no commits yet — select a mark or make a recorded change to start the timeline'
+    const words = coverage.hidden ? 'All steps on this path are hidden' : empty ? 'no steps yet — select a mark or make a recorded change to start the timeline'
       : `none of the ${String(coverage.total)} recorded steps is on a path that can be drawn here`;
     return (
       <div className="vzf-rail vzf-rail-empty" data-vzf="timeline" title={words}>

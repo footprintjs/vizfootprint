@@ -1,7 +1,8 @@
 /**
  * WORDS SET AMONG OTHER WORDS KEEP THEIR OWN DIRECTION — one owner, asked
  * where a person's words are joined to other text (a column's label and its
- * unit, `../encoding/columnTitle.ts`).
+ * unit, `../encoding/columnTitle.ts`; a number and its unit,
+ * `../encoding/amount.ts`).
  *
  * A right-to-left word or a hidden direction control (U+202E, U+2067 …) in a
  * label can turn the text after it round: `Mass`, then a RIGHT-TO-LEFT OVERRIDE, then

@@ -14,12 +14,12 @@ describe('BookmarkModal — the small glass prompt', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('autofocuses the name field and shows which commit the flag will mark', () => {
+  it('autofocuses the name field and shows which step the flag will mark', () => {
     render(<BookmarkModal open commitId="b" commitLabel="price ∈ [40, 60]" onSave={() => {}} onClose={() => {}} />);
     const input = screen.getByLabelText('bookmark name');
     expect(document.activeElement).toBe(input);
     const target = document.querySelector('.vzf-bookmark-target')!;
-    expect(target.textContent).toContain('marks commit #b');
+    expect(target.textContent).toContain('marks step #b');
     expect(target.textContent).toContain('price ∈ [40, 60]');
   });
 
@@ -30,9 +30,9 @@ describe('BookmarkModal — the small glass prompt', () => {
 
   it('omits the commit label when none is known, and falls back to plain wording with no cursor', () => {
     const { rerender } = render(<BookmarkModal open commitId="b" onSave={() => {}} onClose={() => {}} />);
-    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks commit #b');
+    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks step #b');
     rerender(<BookmarkModal open commitId={null} onSave={() => {}} onClose={() => {}} />);
-    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks the latest commit');
+    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks the latest step');
   });
 
   it('Enter commits the trimmed name and closes', () => {

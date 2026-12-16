@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { numberText } from 'vizfootprint/def';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
 import { displayValues, fieldName, header, line, paper, secondary, table } from './marks.js';
 
@@ -28,8 +29,8 @@ function CorrelationValue({ pair, shown }: { pair: Pair; shown: ReadonlyMap<numb
     <td style={{ textAlign: 'center', padding: '10px 5px', borderBottom: line,
       backgroundColor: `rgba(${tint}, ${Math.abs(r ?? 0) * 0.22})` }}>
       <strong title={r === null ? undefined : String(r)}>{coefficient(pair, shown)}</strong>
-      <div style={{ fontSize: 12, marginTop: 2 }}>n = {n}</div>
-      <div style={{ fontSize: 12 }}>{omitted} omitted</div>
+      <div style={{ fontSize: 12, marginTop: 2 }}>n = {numberText(n)}</div>
+      <div style={{ fontSize: 12 }}>{numberText(omitted)} omitted</div>
     </td>
   );
 }

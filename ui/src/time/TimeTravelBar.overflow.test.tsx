@@ -76,7 +76,7 @@ it('keeps the full empty or missing-path explanation when there is only room for
   const bar = (commits: CommitView[]) => <TimeTravelBar model={timeTravelModel({ commits, cursor: null, head: null })} />;
   const mounted = render(bar([]));
   expect(screen.getByText('Empty')).toBeTruthy();
-  expect(screen.getByText(/no commits yet/).className).toBe('vzf-sr-only');
+  expect(screen.getByText(/no steps yet/).className).toBe('vzf-sr-only');
   mounted.rerender(bar([{ id:'a', parent:null } as CommitView]));
   expect(screen.getByText('No path')).toBeTruthy();
   expect(screen.getByText(/none of the 1 recorded steps/).className).toBe('vzf-sr-only');

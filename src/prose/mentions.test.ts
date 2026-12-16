@@ -33,7 +33,7 @@ describe('mentionsToRefs', () => {
     const { refs, unresolved } = mentionsToRefs('#nope and @ghost and @[no such bookmark]', WORLD);
     expect(refs).toEqual([]);
     expect(unresolved).toEqual([
-      { mention: '#nope', span: [0, 5], sentence: '#nope names no commit the log holds' },
+      { mention: '#nope', span: [0, 5], sentence: '#nope names no step the log holds' },
       { mention: '@ghost', span: [10, 16], sentence: '@ghost is neither a saved selection nor a bookmark' },
       { mention: '@[no such bookmark]', span: [21, 40], sentence: '@no such bookmark is neither a saved selection nor a bookmark' },
     ]);

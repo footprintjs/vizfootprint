@@ -32,7 +32,7 @@ const SEVERAL_TABLES = 'this dashboard has several tables; a check must name one
 function notKept(fault: StoredCheckFault): string {
   switch (fault.kind) {
     case 'target':
-      return `the check of ${fault.value} it carried cannot be kept: a number is checked only on a link to a commit, and this one links a ${fault.target}; saving keeps the link without it`;
+      return `the check of ${fault.value} it carried cannot be kept: a number is checked only on a link to a step, and this one links a ${fault.target}; saving keeps the link without it`;
     case 'no-table':
       return `the check of ${fault.value} it carried cannot be kept: this dashboard has several tables, and the check names none; saving keeps the link without it`;
     case 'table-gone':
@@ -45,7 +45,7 @@ function notKept(fault: StoredCheckFault): string {
 }
 
 /** A link's target as the line names it: its kind and its id. */
-const targetOf = ({ ref }: DroppedLink): string => (ref.commit !== undefined ? `commit “${ref.commit}”` : ref.bookmark !== undefined ? `bookmark “${ref.bookmark}”` : `saved selection “${ref.saved}”`);
+const targetOf = ({ ref }: DroppedLink): string => (ref.commit !== undefined ? `step “${ref.commit}”` : ref.bookmark !== undefined ? `bookmark “${ref.bookmark}”` : `saved selection “${ref.saved}”`);
 
 export interface NumberChecksProps {
   /** The draft's links, in order (`parseLinks`). */

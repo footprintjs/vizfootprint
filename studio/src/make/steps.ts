@@ -26,7 +26,7 @@
  * That split is why `assembleDef` is called by the judge itself: the honest way
  * to ask "would this be refused" is to make the thing and ask.
  */
-import { BUILTIN_ANALYSES, parseDashboardDef, proposeCharts, whatFits, type BuiltinAnalysisDecl, type BuiltinAnalysisName, type ChartProposal, type ChartProposals, type DashboardDef, type EncodingRules, type Fit, type FitColumn, type ProposalKind } from 'vizfootprint/def';
+import { BUILTIN_ANALYSES, numberText, parseDashboardDef, proposeCharts, whatFits, type BuiltinAnalysisDecl, type BuiltinAnalysisName, type ChartProposal, type ChartProposals, type DashboardDef, type EncodingRules, type Fit, type FitColumn, type ProposalKind } from 'vizfootprint/def';
 import { describeTable, nameRecord, parseCSV } from 'vizfootprint/data';
 import type { MakeAbsence, MakeAnalysis, MakeChartKind, MakeColumn, MakeDraft, MakeReading, MakeStepId, MakeView, StepVerdict } from './types.js';
 
@@ -176,7 +176,7 @@ export interface CeilingVerdict {
 
 /** The ceiling, applied to a row count. */
 export function ceilingVerdict(rows: number): CeilingVerdict {
-  const n = rows.toLocaleString('en-US');
+  const n = numberText(rows);
   if (rows <= MEASURED_FINE_ROWS) return { level: 'fine', sentence: `${n} rows — inside the ninety thousand this engine is measured comfortable at.` };
   if (rows < MEASURED_BREAKS_ROWS) {
     return { level: 'watch', sentence: `${n} rows — past the ninety thousand this engine is measured comfortable at, short of the million where it breaks the fifty-millisecond line. Gestures will be slower than immediate.` };

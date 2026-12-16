@@ -69,11 +69,27 @@ describe('DashboardChart · visual and tabular measurements on the same reading'
     const data = buildChart(recipe, rows);
     const { container } = render(<DashboardChart data={data} recipe={recipe} />);
     const cells = [...container.querySelectorAll<HTMLTableCellElement>('td[title]')];
-    expect(cells.map(cell => cell.title)).toEqual(exact.map(String));
+    expect(cells.map(cell => cell.title.replaceAll(',', ''))).toEqual(exact.map(String));
     expect(cells.map(cell => cell.textContent)).toEqual([
-      '≈ 1240.667', '1.0001', '1.0002', '1', '≈ 0.333', '≈ 0.333', '5e-324', '≈ 3.46e-19',
+      '≈ 1,240.667', '1.0001', '1.0002', '1', '≈ 0.333', '≈ 0.333', '5e-324', '≈ 3.46e-19',
     ]);
     expect(cells[0]!.querySelector<HTMLElement>('[aria-hidden] > div')!.style.width).toBe('100%');
+  });
+
+  it('counts in thousands as the charts do, and keeps a bin’s edge, a place, in plain digits', () => {
+    const many = Array.from({ length: 2300 }, (_, i) => ({ desk: 'A', wait: i < 1200 ? i + 819 : null, staff: i }));
+    const { container, rerender } = render(<DashboardChart data={buildChart(comparison, many)} recipe={comparison} />);
+    expect(screen.getByText('1,200 of 2,300 rows used · 1,100 omitted')).toBeTruthy();
+    expect(screen.getAllByRole('cell').map(c => c.textContent)).toEqual(['1,418.5', '1,200']);
+    const one = { ...distribution, bins: 1 };
+    rerender(<DashboardChart data={buildChart(one, many)} recipe={one} />);
+    expect(screen.getByText('Rows per bin · Scale 0–1,200')).toBeTruthy();
+    expect(container.querySelector<HTMLElement>('[title]')!.title).toMatch(/^\[\d+, \d+\] · 1,200$/);
+    fireEvent.click(screen.getByText('Bin counts'));
+    expect(screen.getByRole('cell').textContent).toBe('1,200');
+    rerender(<DashboardChart data={buildChart(correlation, many)} recipe={correlation} />);
+    expect(screen.getAllByText('n = 1,200')).toHaveLength(3);
+    expect(screen.getAllByText('1,100 omitted')).toHaveLength(3);
   });
 
   it('groups histograms on common edges and a common scale', () => {

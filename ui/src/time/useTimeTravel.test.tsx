@@ -142,9 +142,9 @@ describe('useTimeTravel — the door over a session view', () => {
 describe('TimeTravelBar — renders the model it is given', () => {
   const commits = mapPollState(RAW).commits;
 
-  it('an empty log says there are no commits yet', () => {
+  it('an empty log says there are no steps yet', () => {
     const { container } = render(<TimeTravelBar model={timeTravelModel({ commits: [], cursor: null, head: null })} />);
-    expect(container.querySelector('.vzf-rail-empty')!.textContent).toContain('no commits yet');
+    expect(container.querySelector('.vzf-rail-empty')!.textContent).toContain('no steps yet');
   });
 
   it('a log with steps and no lineage to draw does not claim it is empty', () => {

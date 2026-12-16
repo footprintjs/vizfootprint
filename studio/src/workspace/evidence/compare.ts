@@ -1,3 +1,4 @@
+import { amountText } from 'vizfootprint/def';
 import { displayValues } from '../../dashboardCharts/marks.js';
 import type { WorkspaceFigure } from './citation.js';
 
@@ -11,5 +12,5 @@ export function comparison(figures: readonly (WorkspaceFigure | undefined)[]): s
   const difference = b.value - a.value;
   if (!Number.isFinite(difference)) return 'The difference exceeds the numeric range.';
   const shown = displayValues([difference]).get(difference)!;
-  return `Second minus first ${shown === difference ? '=' : '≈'} ${shown} ${a.unit}`;
+  return `Second minus first ${shown === difference ? '=' : '≈'} ${amountText(shown, a.unit)}`;
 }

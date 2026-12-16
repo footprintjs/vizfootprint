@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { numberText } from 'vizfootprint/def';
 import { useChartDescription } from 'vizfootprint-ui';
 import { chartContext } from './context.js';
 import type { ChartData, ChartRecipe } from 'vizfootprint/dashboard-charts';
@@ -61,7 +62,7 @@ function ApprovedChart({ data }: Pick<DashboardChartProps, 'data'>) {
         <strong id={title} style={{ display: 'block', fontSize: 18, lineHeight: 1.25 }}>{data.title}</strong>
         <div style={{ fontSize: 14, marginTop: 5 }}>{describe(data)}</div>
         <div style={{ fontSize: 12, color: secondary, marginTop: 3 }}>
-          {data.rows - data.omitted} of {data.rows} rows {coverage} · {data.omitted} omitted
+          {numberText(data.rows - data.omitted)} of {numberText(data.rows)} rows {coverage} · {numberText(data.omitted)} omitted
         </div>
       </figcaption>
       {data.goal === 'compare' ? <Comparison data={data} />

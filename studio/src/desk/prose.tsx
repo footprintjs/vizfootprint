@@ -87,8 +87,8 @@ export interface DashboardSummaryProps {
 const captionOf = (dashboard: DashboardSummaryProps['dashboard']) => dashboard?.prose.find((p) => p.slot === 'caption');
 const draftsOf = (dashboard: DashboardSummaryProps['dashboard']) => (dashboard?.proposals ?? []).filter((p) => p.slot === 'caption' && p.status === 'open');
 
-/** Whether {@link DashboardSummary} draws anything: a caption, or an open draft of one. The one rule, asked by the desk before it makes room. */
-export function hasDashboardSummary(dashboard: DashboardSummaryProps['dashboard']): boolean {
+/** Whether {@link DashboardSummary} draws anything: a caption, or an open draft of one. */
+function hasDashboardSummary(dashboard: DashboardSummaryProps['dashboard']): boolean {
   return captionOf(dashboard) !== undefined || draftsOf(dashboard).length > 0;
 }
 

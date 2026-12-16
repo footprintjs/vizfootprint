@@ -70,7 +70,7 @@ describe('parseLinks: typed words become the text an agent would store, and one 
     expect(parseLinks('@coastal\\#s1', WORLD)).toEqual({ text: '@coastal#s1', links: [{ form: 'mention', words: '@coastal', ref: { span: [0, 8], saved: 'p1', label: 'coastal' } }] });
   });
   it('14b · a bare mention that names nothing says how to keep it as plain words', () => {
-    expect(parseLinks('ranked #1', WORLD).links).toEqual([{ form: 'mention', words: '#1', sentence: '#1 names no commit the log holds — to keep it as plain words, type \\#1' }]);
+    expect(parseLinks('ranked #1', WORLD).links).toEqual([{ form: 'mention', words: '#1', sentence: '#1 names no step the log holds — to keep it as plain words, type \\#1' }]);
     expect(parseLinks('ask @[no one]', WORLD).links[0]!.sentence).toBe('@no one is neither a saved selection nor a bookmark — to keep it as plain words, type \\@[no one]');
     expect(parseLinks('ask \\@[no one]', WORLD)).toEqual({ text: 'ask @[no one]', links: [] }); // and the advice works
   });
@@ -108,7 +108,7 @@ describe('parseLinks: typed words become the text an agent would store, and one 
   });
   it('14 · a target that resolves to nothing carries the resolver\'s own sentence and no ref', () => {
     expect(parseLinks('[w](#zz) and [v](@ghost)', WORLD).links).toEqual([
-      { form: 'link', words: 'w', sentence: '#zz names no commit the log holds' },
+      { form: 'link', words: 'w', sentence: '#zz names no step the log holds' },
       { form: 'link', words: 'v', sentence: '@ghost is neither a saved selection nor a bookmark' },
     ]);
   });

@@ -37,7 +37,7 @@ describe('kept chips', () => {
     const chip = screen.getByText(/kept after clearing for Trend/);
     expect(chip.closest('[data-kept="true"]')).not.toBeNull();
     expect(screen.queryByText(/no selection/)).toBeNull(); // a kept chip is a selection a person can see
-    expect(chip.closest('.vzf-selchip')!.textContent).toContain('cleared by commit s2; Trend keeps it. To release it, select on Weeks again');
+    expect(chip.closest('.vzf-selchip')!.textContent).toContain('cleared by step #s2; Trend keeps it. To release it, select on Weeks again');
     expect(chip.closest('[role="group"]')!.getAttribute('aria-label')).toBe('selections, live and kept');
   });
   it('without labels the view ids speak; an excludeAll edge says the target shows nothing; a follow edge never keeps a clause', () => {
@@ -50,7 +50,7 @@ describe('kept chips', () => {
     };
     render(<SelectionChips selections={[]} cleared={cleared} links={graph} />);
     const chip = screen.getByText(/kept after clearing for trend/);
-    expect(chip.closest('.vzf-selchip')!.textContent).toContain('cleared by commit s2; trend shows nothing. To release it, select on weeks again');
+    expect(chip.closest('.vzf-selchip')!.textContent).toContain('cleared by step #s2; trend shows nothing. To release it, select on weeks again');
     expect(keptClauses(cleared, graph, [])).toHaveLength(1);
   });
   it('with nothing kept and nothing live, the empty line shows as before', () => {

@@ -276,7 +276,7 @@ export function BranchMap(props: BranchMapProps): JSX.Element {
             className="vzf-ctx-menu"
             data-vzf="ctx-menu"
             role="menu"
-            aria-label={`actions for commit #${open.id}`}
+            aria-label={`actions for step #${open.id}`}
             ref={menuRef}
             style={{ left: xOf(open.id) + 14, top: yOf(open.id) + 10 }}
             onKeyDown={(e) => {

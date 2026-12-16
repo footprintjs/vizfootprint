@@ -51,7 +51,7 @@ export function resolveMention(m: RegExpMatchArray, world: MentionWorld): Mentio
   if (m[1] !== undefined) {
     const id = m[1];
     const label = world.commits.get(id);
-    return label !== undefined ? { target: { commit: id, label } } : { sentence: `#${id} names no commit the log holds` };
+    return label !== undefined ? { target: { commit: id, label } } : { sentence: `#${id} names no step the log holds` };
   }
   const name = (m[2] ?? m[3])!.trim();
   // the ref carries the id; the words the person typed ride along as the label, so the link still names its target as they wrote it

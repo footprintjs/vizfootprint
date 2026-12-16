@@ -58,7 +58,7 @@ export function SavedSelections({ saved, selections = [], labels = {}, onApply, 
                 {live ? (
                   <span className="vzf-saved-badge">live</span>
                 ) : onApply !== undefined ? (
-                  <button type="button" className="vzf-saved-apply" disabled={readOnly} aria-label={`apply the saved selection ${s.name}`} title="apply the saved logic — one commit per condition, judged first" onClick={() => onApply(s.id)}>
+                  <button type="button" className="vzf-saved-apply" disabled={readOnly} aria-label={`apply the saved selection ${s.name}`} title="apply the saved logic — one step per condition, judged first" onClick={() => onApply(s.id)}>
                     apply
                   </button>
                 ) : null}

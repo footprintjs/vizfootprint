@@ -68,7 +68,7 @@ const model = timeTravelModel({ commits, cursor, head, bookmarks, pathCount, pat
 - **A count it cannot make.** `explore.behind` is `null` when the cursor or the
   head is not on the rail; the chip then says "Viewing the past", with no number.
 - **A log with steps and no lineage to draw** (no head, no cursor). The rail
-  says so. "No commits yet" is said only of an empty log.
+  says so. "No steps yet" is said only of an empty log.
 
 ## The rail
 

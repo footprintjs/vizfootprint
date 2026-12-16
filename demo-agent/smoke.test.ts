@@ -1097,7 +1097,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('step navigation â€
     await page.waitForSelector('#dashboard svg.vzf-scatter');
     await page.waitForSelector('[data-vzf="time-travel-bar"]');
 
-    // no commits yet: both step buttons start disabled
+    // no steps yet: both step buttons start disabled
     await page.waitForFunction(() => (document.querySelector('[data-step="back"]') as HTMLButtonElement | null)?.disabled === true);
     expect(await page.locator('[data-step="forward"]').isDisabled()).toBe(true);
 
@@ -1199,7 +1199,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport â€
     await handle?.close();
   });
 
-  it('the EMPTY session (a fresh visitor) keeps the top strip a slim one-or-two-row band â€” the "no commits yet" hint never wraps into a tall column', async () => {
+  it('the EMPTY session (a fresh visitor) keeps the top strip a slim one-or-two-row band â€” the "no steps yet" hint never wraps into a tall column', async () => {
     // regression: the empty rail's hint (.vzf-rail-empty since the slider rail) used to wrap its long hint into a one-word-wide
     // column inside the squeezed compact track, ballooning the (stretch-aligned)
     // top strip to ~250px at 390px width until the first commit landed.

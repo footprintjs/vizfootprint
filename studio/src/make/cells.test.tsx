@@ -289,7 +289,7 @@ describe('the cells, drawn', () => {
   });
 
   it('SAYS when it stopped drawing bars, rather than truncating quietly', async () => {
-    const many = ['region,sales', ...Array.from({ length: MAKE_BAR_CAP + 5 }, (_, i) => `r${String(i)},${String(i + 1)}`)].join('\n');
+    const many = ['region,sales', ...Array.from({ length: 1200 }, (_, i) => `r${String(i)},${String(i + 1)}`)].join('\n');
     const def = assembleDef(
       salesDraft({
         csv: `${many}\n`,
@@ -303,11 +303,11 @@ describe('the cells, drawn', () => {
     );
     const desk = mount(def);
     await desk.view.refresh();
-    expect(await screen.findByText(new RegExp(`the ${String(MAKE_BAR_CAP)} tallest of ${String(MAKE_BAR_CAP + 5)}`))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`the ${String(MAKE_BAR_CAP)} tallest of 1,200`))).toBeTruthy();
   });
 
   it('SAYS how many rows a table has when it is only printing the first of them', async () => {
-    const rows = Array.from({ length: MAKE_TABLE_CAP + 3 }, (_, i) => `r${String(i)},${String(i)}`);
+    const rows = Array.from({ length: 1200 }, (_, i) => `r${String(i)},${String(i)}`);
     const def = assembleDef(
       salesDraft({
         csv: `region,sales\n${rows.join('\n')}\n`,
@@ -321,7 +321,7 @@ describe('the cells, drawn', () => {
     );
     const desk = mount(def);
     await desk.view.refresh();
-    expect(await screen.findByText(new RegExp(`the first ${String(MAKE_TABLE_CAP)} of ${String(MAKE_TABLE_CAP + 3)}`))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`the first ${String(MAKE_TABLE_CAP)} of 1,200`))).toBeTruthy();
     // …and when everything fits, it says nothing at all
     cleanup();
     const small = mount(assembleDef(salesDraft({ views: [{ ...newView('table', 1), id: 'rows', label: 'The rows' }] })));

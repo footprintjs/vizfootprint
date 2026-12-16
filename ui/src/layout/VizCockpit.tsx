@@ -820,7 +820,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
                     // means inert — a `disabled` button, not one the mouse
                     // merely cannot reach (the keyboard could, and did)
                     disabled={readOnly}
-                    title={readOnly ? 'Presenting — acting is paused; stop presenting to clear this selection' : "Clear this view's selection (a commit, like any act)"}
+                    title={readOnly ? 'Presenting — acting is paused; stop presenting to clear this selection' : "Clear this view's selection (kept as a step, like any act)"}
                     onClick={c.onClear}
                   >
                     ✕ clear

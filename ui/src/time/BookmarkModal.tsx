@@ -107,11 +107,11 @@ export function BookmarkModal(props: BookmarkModalProps): JSX.Element | null {
         <div className="vzf-bookmark-target">
           {props.commitId !== null ? (
             <>
-              {props.step === undefined ? <>marks commit <span className="vzf-mono">#{props.commitId}</span></> : `marks step ${String(props.step)}`}
+              {props.step === undefined ? <>marks step <span className="vzf-mono">#{props.commitId}</span></> : `marks step ${String(props.step)}`}
               {props.commitLabel !== undefined && <span className="vzf-muted"> — {props.commitLabel}</span>}
             </>
           ) : (
-            'marks the latest commit'
+            'marks the latest step'
           )}
         </div>
       </div>
