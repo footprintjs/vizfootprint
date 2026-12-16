@@ -23,9 +23,9 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       customCss: ['./src/styles/docs.css'],
       sidebar: [
-        { label: 'Start', items: ['start', 'ideas'] },
-        { label: 'Guides', items: ['agent', 'on-screen', 'your-charts', 'history'] },
-        { label: 'Good to know', items: ['packages', 'limits'] },
+        { label: 'Start', items: ['start', 'ideas', 'how-it-works', { label: 'Features and demos', link: '/features/' }] },
+        { label: 'Guides', items: ['agent', 'frameworks', 'on-screen', 'your-charts', 'history'] },
+        { label: 'Good to know', items: ['accountability', 'accessibility', 'packages', 'limits'] },
       ],
     }),
   ],

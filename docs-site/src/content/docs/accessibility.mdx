@@ -1,0 +1,48 @@
+---
+title: Accessibility
+description: Charts you can use with a keyboard or a screen reader, what is checked, and what is not.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import access from '../../snippets/access.tsx?raw';
+import Orders from '../../snippets/access.tsx';
+
+A chart that describes itself to an agent can describe itself to a person too. Both read the same words, taken from what is on the screen.
+
+## What you get
+
+| For someone who | The charts |
+|---|---|
+| uses a keyboard | make bars and other marks into buttons, with Enter or Space to pick. A range is a slider with a thumb at each end. |
+| uses a screen reader | give each mark a name with its value, such as “select North (8)”. |
+| wants the numbers | can open a table of what is drawn, beside the chart. |
+| follows along by ear | say a change once, quietly, after it has settled. |
+| prefers less motion | follow that setting. The agent’s arrow lights the place and does not fly there. |
+| cannot watch the arrow | get its words read out. |
+
+## Add a table and spoken updates
+
+<Snippet file={access} lang="tsx" />
+
+This is that chart. Press Tab until you reach it. It stands alone here, so picking a bar filters nothing.
+
+<div class="live not-content" data-theme="light">
+  <Orders client:only="react"><p slot="fallback">Loading the chart. It needs JavaScript.</p></Orders>
+</div>
+
+Open **View data table** with Enter. The table shows the numbers of the finished drawing. While the chart is being drawn again, it says that the table is not available rather than showing old numbers. Leave out `announce` and the updates stay silent.
+
+[Try it on a bike-share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/).
+
+## What is checked
+
+On every change, [15 examples](https://github.com/footprintjs/vizfootprint/blob/main/bench/accessibility/README.md) are worked with a keyboard in a real browser, on a page 320 pixels wide. The check reads what the browser tells a screen reader: the focus, the names, the values and the state. Text in the default themes is checked for a contrast of at least 4.5 to 1 in those examples.
+
+## What is not
+
+- **There is no claim of WCAG conformance.** Your page, your colours and your words are part of that, and only a test of the finished page can tell.
+- **No machine hears what a person hears.** The README above has a listening check you can do with a screen reader.
+- **Chart colours of your own** need their own contrast check.
+- **Windows high-contrast mode** has no styles of its own yet.
+
+In the EU, the [European Accessibility Act](https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/disability/union-equality-strategy-rights-persons-disabilities-2021-2030/european-accessibility-act_en) covers services such as online shops, banking and transport. If yours is one of them, test the finished product with the people who will use it.

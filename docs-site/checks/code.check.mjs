@@ -134,3 +134,39 @@ test('an answer printed beside a sample is the answer it gives', async () => {
     assert.ok(source.split('\n').some((line) => tight(line) === tight(`// ${text}`)), `${file} does not print: ${text}`);
   }
 });
+
+test('a step keeps who asked, why and who said yes; the saved record opens again', async () => {
+  const { step, later, store } = await snippet('account.ts');
+  assert.deepEqual([step.value, step.cause.requestedBy, step.cause.intent, step.approval.by], ['Phoenix', 'agent', 'where America West flies most', 'user']);
+  assert.deepEqual(later.commits('path').map(({ id, value, approval }) => [id, value, approval]), [[step.id, 'Phoenix', { by: 'user' }]]);
+  // what the page says the record does not hold: a clock time and a person's name
+  assert.equal(step.ts, 0);
+  assert.ok(!store.get('case-42').log.includes(store.get('case-42').who));
+});
+
+test('the second look is less than half as long as the first', async () => {
+  const size = (answer) => JSON.stringify(answer).length;
+  const { session: flights } = await snippet('connect.ts');
+  const reader = vizAsTools(flights, { as: 'agent' });
+  const first = await reader.call('viz.whats_here', {});
+  await reader.call('viz.dispatch', { verb: 'select', viewId: 'flown', field: 'airport', value: 'Seattle', intent: 'a second pick' });
+  assert.ok(size(await reader.call('viz.whats_here', { since: first.asOf })) < size(first) / 2);
+});
+
+test('a chart of your own tells the agent what it drew', async () => {
+  const { turn } = await snippet('screen.ts');
+  assert.match(JSON.stringify(turn), /Orders by region/);
+});
+
+test('the framework samples run against the real packages', async () => {
+  const names = vizAsTools(session, { as: 'agent', names: 'api-safe' }).tools().map(({ name }) => name);
+  const [langchain, strands, mistral] = await Promise.all(['langchain.ts', 'strands.ts', 'mistral.ts'].map(snippet));
+  assert.deepEqual(langchain.tools.map(({ name }) => name), names);
+  assert.deepEqual(strands.tools.map(({ name }) => name), names);
+  assert.deepEqual(mistral.tools.map(({ type, function: f }) => [type, f.name]), names.map((name) => ['function', name]));
+  const reads = (text) => JSON.parse(text).ok;
+  const look = (tools) => tools.find(({ name }) => name === 'whats_here');
+  assert.equal(reads(await look(langchain.tools).invoke({})), true);
+  assert.equal(reads(await look(strands.tools).invoke({})), true);
+  assert.equal(reads(await mistral.run({ name: 'whats_here', arguments: '{}' })), true);
+});

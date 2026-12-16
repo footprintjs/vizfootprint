@@ -87,3 +87,12 @@ test('the flights say what the page says they do', async () => {
   assert.equal(percent(weight('America West', 'Phoenix'), 0), '73%');
   assert.equal(percent(weight('Alaska', 'Phoenix'), 0), '6%');
 });
+
+test('every feature has a page, and a demo to press', async () => {
+  const { FEATURES, TRUST } = await import('../src/home/features.ts');
+  const pages = docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1'));
+  const all = FEATURES.flatMap(({ items }) => items);
+  assert.equal(all.length, 12);
+  assert.deepEqual([...all, ...TRUST].filter(({ page }) => !pages.includes(page)), []);
+  for (const { demo } of all) assert.match(demo.at, /^(#try|https:\/\/footprintjs\.github\.io\/vizfootprint-demos\/)/);
+});

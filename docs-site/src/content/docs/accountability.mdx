@@ -1,0 +1,53 @@
+---
+title: Accountability
+description: Who did what on the charts, why, and who said yes. What that gives you for the EU AI Act, and what it does not.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import account from '../../snippets/account.ts?raw';
+
+When an AI helps with a decision, someone will ask how it got there. For what happened on the charts, the record here answers that. Every change is a step, and later steps never rewrite an earlier one.
+
+## What a step keeps
+
+| Question | Where it is |
+|---|---|
+| What changed, on which chart? | `viewId`, `kind`, `field`, `value` |
+| Who asked, a person or the agent? | `cause.requestedBy` |
+| What reason did they give? | `cause.intent` |
+| Did a person say yes first? | `approval.by` |
+| What came before it? | `parent` |
+
+<Snippet file={account} />
+
+`viz.why` goes one further. Ask it about a pick, a chart or a result, and it lists the steps and inputs behind it.
+
+## A person stays in charge
+
+- **See it.** The [arrow](../on-screen/) goes to the mark before the step lands.
+- **Say no.** With `ask`, the agent waits. After a no, nothing has changed and the agent is told.
+- **Undo it.** Step back, take another path, and compare the two.
+
+## The EU AI Act
+
+Some systems are high-risk under the Act, for example some used in hiring, education or credit. These are the articles a chart on the screen can help with. Whether they apply to you is a question for your lawyer.
+
+| The Act asks for | What you get here | What you still do |
+|---|---|---|
+| [Article 12](https://artificialintelligenceact.eu/article/12/): automatic recording of events | Every change on the charts is a step, kept in order | Store the record, with the time |
+| [Article 14](https://artificialintelligenceact.eu/article/14/): people can oversee the system, and override or reverse what it did | The arrow, the yes or no, stepping back | Give the right people that control, and a way to stop the agent itself |
+| [Article 26](https://artificialintelligenceact.eu/article/26/): those who use the system keep its logs | `serializeLog` gives you the record as text | Keep it for as long as the law asks |
+| [Article 50](https://artificialintelligenceact.eu/article/50/): people are told they are dealing with an AI | Each step is marked as a person’s or the agent’s | Say it in your own interface |
+
+Articles 12, 14 and 26 are about high-risk systems. Article 50 is wider. Using this library does not make a product compliant.
+
+## What the record does not hold
+
+Know these before you rely on it:
+
+- **No clock time.** A step knows its place in the order, not the hour. Save the time beside the record, as above.
+- **No person’s name.** It says *user* or *agent*. Your app knows who was signed in.
+- **No refusals.** When a person says no, no step is added. Log the answer of the call if you need it.
+- **No looking.** Pointing at a bar and going back to an earlier step leave nothing behind.
+- **No seal.** The record is plain text. If someone might change it, sign it or keep it where they cannot.
+- **No private reasoning.** You get the reason the agent gave, not proof that it was the real one.

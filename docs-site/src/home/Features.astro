@@ -1,0 +1,31 @@
+---
+/** Every feature beside the page that explains it and the demo that shows it. */
+import { FEATURES } from './features';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const to = (at: string) => (at.startsWith('#') ? `${base}/${at}` : at);
+---
+
+<section class="band feature-page">
+  <h1>Twelve things it does.</h1>
+  <p class="band-lede">Each one has a page that explains it and a demo you can press. The demos need no key and no account.</p>
+  {
+    FEATURES.map(({ title, items }) => (
+      <>
+        <h2>{title}</h2>
+        <ul class="features">
+          {items.map(({ verb, known, says, page, demo }) => (
+            <li>
+              <p class="known">{known}</p>
+              <h3>{verb}</h3>
+              <p>{says}</p>
+              <p class="ways">
+                <a class="try" href={to(demo.at)} aria-label={`Try ${verb}: ${demo.name}`}>{demo.name}</a>
+                <a href={`${base}/${page}/`} aria-label={`Read about ${verb}`}>Read how</a>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))
+  }
+</section>
