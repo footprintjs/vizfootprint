@@ -34,11 +34,13 @@ export function overview(chart: ChartDescription, rows?: readonly ScreenBar[], o
 export function visibleRows(frame: MarkFrame | undefined) {
   if (!frame) return;
   const { element, marks, omitted } = frame;
-  if (typeof marks === 'string' || !marks.length || marks.length > MAX_SCREEN_ROWS ||
+  if (typeof marks === 'string' || marks.length > MAX_SCREEN_ROWS ||
       !Number.isSafeInteger(omitted) || omitted < 0) return;
   // Read each host-provided property once before validation, just as the AI projection does.
   const copy = marks.map(copyDrawnMark);
   if (invalidRows(copy) || !available(element) || validateElements(element, copy)) return;
+  // A mounted chart can report omissions even when it drew no measurable marks.
+  if (!copy.length) return omitted ? { rows: undefined, omitted } : undefined;
   const rows = Object.freeze(copy.map(({ label, measure, outline }) => Object.freeze({ label, measure, outline })));
   return { rows, omitted };
 }

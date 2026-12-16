@@ -44,3 +44,28 @@ it('gives the reader and assistant the same completed D3 draw without consuming 
     svg.remove();
   }
 });
+
+it('keeps the omitted count for both readers when no mark can be drawn', async () => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 80, 40);
+  const context = createDashboardContext();
+  const chart = { viewId: 'orders', field: 'city', title: 'Orders', unit: 'orders' };
+  const assistant = createVizDashboardAssistant(context, { charts: [chart], revision: () => 'week' });
+  const access = createChartAccess(context, { ...chart, screen: assistant.marks(chart.viewId) });
+  const sink = bindChartContext(context, { viewId: chart.viewId, marks: () => access.screen });
+  try {
+    sink.commit({ kind: 'custom', marks: 0, title: chart.title, channels: {} },
+      () => ({ element, marks: [], omitted: 3 }));
+    const turn = await assistant.prepareWithMeasurements();
+    expect(turn.measurements).toMatchObject({ ok: true, marks: [], charts: [{ omitted: 3 }] });
+    expect(access.read()?.summary).toContain('3 omitted from measurements');
+    expect(access.read()?.rows).toBeUndefined();
+    element.remove();
+    expect(access.read()?.summary).not.toContain('3 omitted');
+  } finally {
+    sink.dispose();
+    assistant.dispose();
+    element.remove();
+  }
+});

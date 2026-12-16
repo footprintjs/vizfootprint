@@ -77,6 +77,8 @@ source or require the screen reader to maintain a chat transcript.
 - Descriptive metadata stays subject to the dashboard policy. A table
   additionally requires a mounted measurement port and at most 512
   unambiguous, visible marks. It contains labels, values and outline states.
+  When every mark is omitted, the summary keeps the reported count and
+  the reader withholds the table until there are values to read.
   Private keys, DOM references and bin edges stay out of the table.
   A shortened list of axis labels can make the description partial while
   all measured marks remain available. A native table reports only rows
