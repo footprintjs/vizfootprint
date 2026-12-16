@@ -3,10 +3,10 @@
 ## Unreleased
 
 - Read what a step did in its short label. A step with no reason now says `category = Formal`, not only `category`, on the time bar, the branch map, note links and stories. A long column name or value is cut to 60 characters.
-- Find a reason on a step only when someone gave one. Pressing a mark, brushing, clearing or leaving values out used to record words such as `select category` for the person. Now `cause.intent` is absent. This holds for `emit`, `clear`, `clearAll` and `setPolarity` on the session view, and for an agent’s `clear_all`.
+- Find a reason on a selection step only when someone gave one. Pressing a mark, brushing, clearing or leaving values out used to record words such as `point category` or `clear bar` for the person. Now `cause.intent` is absent. This holds for `emit`, `clear`, `clearAll` and `setPolarity` on the session view, and for an agent’s `clear_all`.
 - A path started by such a step is named by what the step did: `category-casual`, `clear-category`, `clear-all` or `exclude-category`.
-- Give a reason when you rebind one channel: `view.reencode('scatter', 'x', 'price', 'compare by price')`. Every other act already took one.
-- Step back once and see the charts move. A note, caption or bookmark left off the time rail belongs to the step it was written at, so it is no longer a stop of its own. Going to a step keeps the words written at it. A custom rail seeks `bar.target ?? bar.id`. The new `ExploreModel.wordsAhead` says that the cursor is on a step and before words written at it.
+- Give a reason when you rebind one channel: `view.reencode('scatter', 'x', 'price', 'compare by price')`. `reencodeSet` already took one.
+- Step back once and see the charts move. A note, caption or bookmark left off the time rail belongs to the step it was written at, so it is no longer a stop of its own. Going to a step keeps the words written at it. A custom rail seeks `bar.target ?? bar.id`. The new `ExploreModel.wordsAhead` says that the cursor is on a step and before words written at it. A bookmark’s flag and dialog name the step, not a commit id.
 - See where a hidden step stands. The time bar names the visible step it comes after and still says “Now” when it is the newest.
 - Keep the words beside the arrow, and beside a highlight, whole inside the window. `domStage` fits both by default. Pass `fitNote: false` to start a highlight’s words at its mark as before.
 - Read the arrow’s captions without selectors. It calls the library’s own controls by plain names, such as `the step back button`. With reduced motion, a highlight keeps the step’s words beside it.

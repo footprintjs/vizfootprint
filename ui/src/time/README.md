@@ -136,7 +136,8 @@ step: the playhead is there, and the first press back moves the charts. Going
 to a step lands on its `target`, after the words written at it, so they stay
 with it when the next act starts a new path. A link or a bookmark can name the
 step itself. `wordsAhead` then says that its words are still ahead: the bar
-does not read “Now”, and forward, End or a press on that step goes on to them.
+does not read “Now”. A press on that step goes on to them, as forward and End
+do from the newest step. A key that goes back never does.
 
 Any other hidden commit changed something, and words before the first visible
 step have none to belong to, so each has a place of its own. The

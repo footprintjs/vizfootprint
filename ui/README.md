@@ -1480,7 +1480,7 @@ if (!done.ok) setNote(done.sentence);   // the SESSION's sentence, not one writt
 // the same two lines at every other door
 const cleared = await view.clear('scatter');
 const stepped = await view.stepBack();          // what `seek` said, one call out
-const encoded = await view.reencode('scatter', 'x', 'price');        // a reason may follow, as in every other act
+const encoded = await view.reencode('scatter', 'x', 'price');        // a reason may follow, as in `reencodeSet`
 ```
 
 The answer is ignorable — `void view.emit(…)` compiles exactly as it always

@@ -23,6 +23,11 @@ describe('BookmarkModal — the small glass prompt', () => {
     expect(target.textContent).toContain('price ∈ [40, 60]');
   });
 
+  it('names the step in place of the commit when it is given one', () => {
+    render(<BookmarkModal open commitId="note-after-b" step={3} commitLabel="category = Formal" onSave={() => {}} onClose={() => {}} />);
+    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks step 3 — category = Formal');
+  });
+
   it('omits the commit label when none is known, and falls back to plain wording with no cursor', () => {
     const { rerender } = render(<BookmarkModal open commitId="b" onSave={() => {}} onClose={() => {}} />);
     expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks commit #b');
@@ -96,12 +101,12 @@ const RAW: RawPollState = {
 const S = mapPollState(RAW);
 
 describe('TimeTravelBar — bookmark naming always rides the modal', () => {
-  it('there is no inline composer; the flag button opens the glass prompt showing the cursor commit', () => {
+  it('there is no inline composer; the flag button opens the glass prompt naming the step in view', () => {
     const { container } = render(<RawBar commits={S.commits} cursor="b" head="b" bookmarks={S.bookmarks} />);
     expect(container.querySelector('.vzf-bookmark-input')).toBeNull(); // the inline field never existed here
     fireEvent.click(container.querySelector('[data-vzf="bookmark-open"]')!);
     expect(document.querySelector('[data-vzf-modal="bookmark"]')).not.toBeNull();
-    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toContain('#b');
+    expect(document.querySelector('.vzf-bookmark-target')?.textContent).toMatch(/^marks step 2 — /);
   });
 
   it('naming through the modal fires onNameBookmark and closes; the default name is cp-N', () => {

@@ -48,6 +48,9 @@ export function railKeyTarget(count: number, at: number, key: string): number | 
   }
 }
 
+/** Whether a key goes forward. At the last step a forward key still has the words written at that step to go to, when they are ahead. */
+export const goesForward = (key: string): boolean => key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp' || key === 'End';
+
 /**
  * The bar that holds a rail's ONE place in the tab order, for a host that
  * draws its own rail as a row of buttons instead of a slider.

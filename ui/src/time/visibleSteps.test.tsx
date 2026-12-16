@@ -79,10 +79,28 @@ it('before the words of the newest step, the bar does not say now, and every way
   expect(ask).toHaveBeenCalledTimes(3);
 });
 
-it('the bookmark dialog names the step in view, by its id and its label, also from the note written at it', () => {
+it.each(['pick', 'pick-note'])('on the first step with words ahead (%s), a key that goes back asks for nothing, and one that goes forward goes to the next step', (cursor) => {
+  const ask = vi.fn();
+  render(<TimeTravelBar model={timeTravelOf({ ...written, cursor }, { skip: writing })} viewingPast onSeek={ask} />);
+  const slider = screen.getByRole('slider');
+  for (const key of ['ArrowLeft', 'ArrowDown', 'PageDown', 'Home']) fireEvent.keyDown(slider, { key });
+  expect(ask).not.toHaveBeenCalled(); // the words written at the step are ahead of it, and back is not the way to them
+  for (const key of ['ArrowRight', 'ArrowUp', 'PageUp', 'End']) fireEvent.keyDown(slider, { key });
+  expect(ask.mock.calls.flat()).toEqual(['split-note', 'split-note', 'split-note', 'split-note']);
+});
+
+it('on a rail of one step, only a key that goes forward goes on to the words written at it', () => {
+  const ask = vi.fn();
+  const only = { ...written, commits: written.commits.slice(0, 2), bookmarks: [], head: 'pick-note', cursor: 'pick' };
+  render(<TimeTravelBar model={timeTravelOf(only, { skip: writing })} viewingPast onSeek={ask} />);
+  for (const key of ['Home', 'ArrowLeft', 'End', 'ArrowRight']) fireEvent.keyDown(screen.getByRole('slider'), { key });
+  expect(ask.mock.calls.flat()).toEqual(['pick-note', 'pick-note']);
+});
+
+it('the bookmark dialog names the step in view, also from the note written at it', () => {
   render(<TimeTravelBar model={timeTravelOf(written, { skip: writing })} />);
   fireEvent.click(screen.getByLabelText('Bookmark this step'));
-  expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks commit #split — x = region');
+  expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks step 2 — x = region');
 });
 
 it('routes hook actions through the projected targets and native bookmark acknowledgement', async () => {

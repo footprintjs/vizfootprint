@@ -304,7 +304,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('UX-2: axis click -
     await page.locator('[data-vzf="bookmark-open"]').click();
     await page.waitForSelector('[data-vzf-modal="bookmark"] [role="dialog"]');
     expect(await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').evaluate((el) => el === document.activeElement)).toBe(true);
-    expect((await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-target').textContent()) ?? '').toContain('marks commit #');
+    expect(await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-target').textContent()).toMatch(/^marks step \d+ — y = price$/);
     await page.locator('[data-vzf-modal="bookmark"] .vzf-bookmark-name').fill('after reencode');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-vzf-modal="bookmark"]', { state: 'detached' });

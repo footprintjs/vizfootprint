@@ -213,7 +213,8 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
       </div>, menu.slot)}
       <BookmarkModal
         open={bookmarkModalOpen && props.showBookmark !== false}
-        commitId={inView?.id ?? model.cursor}
+        commitId={model.cursor}
+        step={inView?.position}
         commitLabel={model.cursorLabel}
         defaultName={model.suggestedBookmarkName}
         onSave={(label) => props.onNameBookmark?.(label)}
