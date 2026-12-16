@@ -26,9 +26,15 @@
  * sent at the release, or once the keys have rested if that is later.
  *
  * THE DRAG STAYS THE BRUSH. This hook stands in front of the brush's pointer
- * handlers and takes only what the brush never used: a drag with Shift held
- * (a pan) and a second finger (a pinch, which drops the drag the first finger
- * began). Everything else is handed on untouched.
+ * handlers and takes two things: every press with Shift held (a pan, or nothing
+ * where it starts none: another button, or Ctrl), and a second finger (a pinch,
+ * which drops the drag the first finger began). Everything else is handed on
+ * untouched.
+ *
+ * A CHART THAT IS MOVED IN THE PAGE LETS GO OF ITS POINTERS (the browser's rule:
+ * a node taken out and put back holds none), and may never hear them lift. A pan
+ * or a pinch it was in is dropped, as the place it was measured from is gone, and
+ * its fingers are forgotten.
  *
  * THE WHEEL IS THE PAGE'S unless Ctrl or ⌘ is held (a pinch on a trackpad
  * arrives as a wheel with Ctrl). The listener is the element's own, not
@@ -179,6 +185,12 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     forget();
     if (drawn) redraw((n) => n + 1);
   };
+  /** Forgets every pointer the chart no longer holds, and the pan or the pinch it was part of. */
+  const forgetLost = (svg: Element): void => {
+    const lost = (id: number): boolean => svg.hasPointerCapture?.(id) === false;
+    for (const id of [...g.touches.keys()].filter(lost)) g.touches.delete(id);
+    if ((g.pan === null ? (g.pinch?.ids ?? []) : [g.pan.pointerId]).some(lost)) drop();
+  };
 
   // THE RECORD MOVED under a gesture or a held picture (read here, in the render that brings it, so no frame is drawn
   // from spans of another record): this chart's own act landing lets a running gesture go on from it; anything else
@@ -302,7 +314,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   // fingers: the release of one that rested on an svg that is gone, or on a chart that stopped recording, is never heard
   useEffect(() => {
     const svg = on ? g.place.svg.current : null;
-    if (svg === g.wheelOn) return;
+    if (svg === g.wheelOn) {
+      if (svg !== null) forgetLost(svg);
+      return;
+    }
     g.wheelOn?.removeEventListener('wheel', onWheel);
     g.wheelOn = svg;
     svg?.addEventListener('wheel', onWheel, { passive: false });
@@ -321,6 +336,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     onContextMenu: brush.onContextMenu,
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
+      forgetLost(ev.currentTarget);
       // a pan is one pointer's: a finger that rests on the chart meanwhile is nobody's
       if (heldByAnother(ev.currentTarget, g.pan?.pointerId, ev)) return;
       if (ev.pointerType === 'touch') {

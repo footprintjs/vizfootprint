@@ -310,10 +310,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
   };
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
-  /** A band's name, written the way its row is and whole in a title where it is cut, or none while the frame draws the guide. */
+  /** A band's name, written the way its row is and whole in a title where it is cut; none where the row leaves it out, or while the frame draws the guide. */
   const tickOf = (category: string, tx: number, i: number): JSX.Element | null => {
     if (!drawX) return null;
     const tick = fitTick(category, slanted, row, i);
+    if (tick === undefined) return null;
     const place = tick.rotate
       ? { y: axisY + 12, textAnchor: 'end' as const, transform: `rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})` }
       : { y: axisY + 16, textAnchor: 'middle' as const };

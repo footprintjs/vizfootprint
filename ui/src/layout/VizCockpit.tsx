@@ -568,6 +568,12 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   // anew, and the drop moves the chart in the order that is on the screen by then.
   useEffect(() => {
     if (drag === null) return;
+    // a chart that was moved in the page let go of the pointer: its grip takes it again, so a second finger still carries nothing
+    try {
+      drag.grip.setPointerCapture?.(drag.pointer);
+    } catch {
+      // the grip has left the page, or the pointer has lifted: there is nothing to hold
+    }
     /** Another chart of this cockpit. None once the grip has left the screen: a read-only cockpit has no grips, nor has a chart that was taken away. */
     const over = (ev: PointerEvent): string | null => {
       const cell = cellAt(ev);

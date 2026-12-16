@@ -16,6 +16,8 @@ import { build } from 'esbuild';
 import { chromium, type BrowserContextOptions, type Locator } from 'playwright-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+declare const swap: () => void;
+declare const arrange: (order: readonly string[]) => void;
 declare const landed: { readonly rawValue: unknown }[];
 declare const cameras: { readonly x: number; readonly y: number; readonly zoom: number }[];
 
@@ -63,7 +65,14 @@ beforeAll(async () => {
         function Desk() {
           const [layout, setLayout] = useState({ preset: 'flow', order: [], focusId: null });
           const chart = (id) => ({ id, render: (room) => <VizBar data={['a', 'b', 'c'].map((category, i) => ({ category, count: i + 1 }))} {...room} onEmit={land} /> });
+          window.arrange = (order) => flushSync(() => setLayout((was) => ({ ...was, order })));
           return <VizCockpit charts={['one', 'two', 'three'].map(chart)} layout={layout} onLayoutChange={(change) => setLayout({ ...layout, ...change })} />;
+        }
+        // two charts an agent may put in another order
+        function Pair() {
+          const [order, setOrder] = useState(['first', 'second']);
+          window.swap = () => flushSync(() => setOrder((was) => [...was].reverse()));
+          return order.map((id) => <div key={id} id={id}><VizScatter data={dots} {...size} onEmit={land} onWindow={(window) => land({ rawValue: { window } })} /></div>);
         }
         const names = ['West', 'Middle', 'East'];
         const geo = { type: 'FeatureCollection', features: names.map((name, x) => ({
@@ -98,6 +107,7 @@ beforeAll(async () => {
             <section id="map"><GeoMap view={view} viewId="map" geo={geo} data={rows} regionField="region" {...size} /></section>
             <section id="steps"><Steps /></section>
             <section id="desk"><Desk /></section>
+            <section id="pair"><Pair /></section>
             <div style={{ height: 2000 }} />
           </>));
           window.drawn = true;
@@ -284,6 +294,24 @@ describe('a finger', () => {
     expect((await drag('both', SIDEWAYS)).landed).toEqual([alone, { window: expect.anything() as unknown }, alone]);
   });
 
+  // React puts two charts in another order by moving one of them, the first, past the other
+  it.each([
+    ['first', 'is moved, and its pinch is dropped', []],
+    ['second', 'stays where it is, and its pinch goes on', [{ window: expect.anything() as unknown }]],
+  ] as const)('draws its range as before after a pinch while the page changed the order of two charts: the %s %s', async (chart, _, pinched) => {
+    const [alone] = (await drag(chart, SIDEWAYS)).landed;
+    const box = await boxOf(chart);
+    const { touch, lifted } = await fingers();
+    const at = (id: number, share: number): Finger => ({ id, x: box.x + box.width * share, y: box.y + box.height / 2 });
+    await touch('touchStart', at(1, 0.4));
+    await touch('touchStart', at(0, 0.6), at(1, 0.4));
+    await touch('touchMove', at(0, 0.8), at(1, 0.3));
+    await page.evaluate(() => swap());
+    await touch('touchEnd');
+    expect(await lifted()).toEqual([2, 1]);
+    expect((await drag(chart, SIDEWAYS)).landed).toEqual([alone, ...pinched, alone]);
+  });
+
   it('and a second one zoom a map at its full view, and the page stays', async () => {
     expect(await apart('map')).toBe(0);
     const taken = await page.evaluate(() => cameras);
@@ -433,5 +461,21 @@ describe('the grip of a cockpit’s chart', () => {
     await touch('touchEnd');
     expect(await lifted()).toEqual([2, 1]);
     expect(await order()).toEqual(['two', 'three', 'one']);
+  });
+
+  it('follows the finger that took it after an agent moved its chart, while a second one takes another grip', async () => {
+    await openDesk({ hasTouch: true });
+    const { touch } = await fingers();
+    const first: Finger = { id: 1, ...await middleOf(grip('one')) };
+    await touch('touchStart', first);
+    await page.evaluate(() => arrange(['three', 'two', 'one']));
+    // the charts slide to their new places
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const [other, to] = [await middleOf(grip('two')), await middleOf(chart('three'))];
+    await touch('touchStart', { id: 0, ...other }, first);
+    expect(await page.locator('#desk .vzf-dragging').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-chart')))).toEqual(['one']);
+    await touch('touchMove', { id: 0, ...other }, { id: 1, ...to });
+    await touch('touchEnd');
+    expect(await order()).toEqual(['one', 'three', 'two']);
   });
 });

@@ -10,7 +10,7 @@
  * | a wheel over a chart that cannot zoom     | not taken (no `onWindow`, a run of dates, a band, a bar)                          |
  * | a drag with Shift held                    | a pan: ONE act at the release; a cancel records nothing; the brush lands nothing  |
  * | two fingers                               | a pinch about their middle: ONE act when a finger lifts; the first finger's drag is dropped |
- * | a finger whose release is heard nowhere   | none: the chart holds each one until it lifts, and lets go of them when it goes away itself |
+ * | a finger whose release is heard nowhere   | none: the chart holds each one until it lifts, and forgets them when it goes away or is moved in the page |
  * | the `0` key, the reset control            | the whole range: one act when a window is recorded, nothing when none is          |
  * | a double-click                            | no reset: two clicks, as on a chart that takes no zoom                            |
  * | `+` `=` `-` `_`, the arrow keys           | drawn live, ONE act when the keys rest; a key with Ctrl is the browser's          |
@@ -427,6 +427,27 @@ describe('two fingers pinch', () => {
     finger('pointerDown', s.svg(), 1, 0.4, 0.5);
     finger('pointerDown', s.svg().querySelector('circle.vzf-dot')!, 2, 0.1, 0.1);
     expect(new Set(capture.mock.calls.flat())).toEqual(new Set([1, 2]));
+  });
+
+  it.each(['the next render', 'the next press'])('a chart that was moved in the page holds no finger: the pinch is dropped at %s, and one finger draws again', (when) => {
+    const s = scatter();
+    const captured = new Set<number>();
+    Object.assign(s.svg(), { setPointerCapture: (id: number) => captured.add(id), hasPointerCapture: (id: number) => captured.has(id) });
+    finger('pointerDown', s.svg(), 1, 0.4, 0.5);
+    finger('pointerDown', s.svg(), 2, 0.6, 0.5);
+    finger('pointerMove', s.svg(), 2, 0.8, 0.5);
+    expect(drawn(s.svg()).x).not.toEqual([0, 100]);
+    captured.clear();
+    if (when === 'the next render') {
+      s.rerender();
+      expectSpan(drawn(s.svg()).x, [0, 100]);
+    }
+    finger('pointerDown', s.svg(), 3, 0.2, 0.5);
+    expectSpan(drawn(s.svg()).x, [0, 100]);
+    finger('pointerMove', s.svg(), 3, 0.6, 0.5);
+    finger('pointerUp', s.svg(), 3, 0.6, 0.5);
+    expect(s.emitted).toHaveLength(1);
+    expect(s.onWindow).not.toHaveBeenCalled();
   });
 
   it.each([

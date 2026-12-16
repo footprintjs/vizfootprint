@@ -21,6 +21,7 @@ import { VizLine } from '../charts/VizLine.js';
 import { VizScatter } from '../charts/VizScatter.js';
 import { VizCockpit } from '../layout/VizCockpit.js';
 import { RawBar } from '../time/rawBar.test.helper.js';
+import { heldByAnother } from './takeDrag.js';
 
 /** jsdom has no pointer capture. A browser's: the element hears the pointer until it lifts. */
 const held = new Map<number, Element>();
@@ -92,7 +93,10 @@ describe.each(CHARTS)('%s', (_, chart) => {
     const one = finger(1);
     one.press(left, 80);
     one.move(svg, 200);
+    const band = (): string | undefined => svg.querySelector('rect.vzf-brush')?.outerHTML;
+    const drawn = band();
     act(finger(2), right, svg);
+    expect(band()).toBe(drawn);
     expect(landed()).toEqual([]);
     one.move(svg, 300);
     one.lift(svg, 300);
@@ -179,4 +183,76 @@ it('a chart of the cockpit is carried by the finger that took its grip, and no o
   two.press(grip('d'));
   two.lift(cell('a'));
   expect(onLayoutChange.mock.calls.slice(1)).toEqual([[{ order: ['d', 'a', 'b', 'c'] }]]);
+});
+
+it('a press by the pointer the drag already follows is that pointer’s own: its release was not seen', () => {
+  const chart = document.createElement('div');
+  held.set(1, chart);
+  expect([1, 2].map((pointerId) => heldByAnother(chart, 1, { pointerId }))).toEqual([false, true]);
+});
+
+describe('the grip of a cockpit’s chart', () => {
+  const open = () => {
+    const onLayoutChange = vi.fn();
+    const charts = ['a', 'b', 'c', 'd'].map((id) => ({ id, render: () => <svg /> }));
+    const cockpit = (order: readonly string[]): ReactElement => <VizCockpit charts={charts} layout={{ preset: 'flow', order, focusId: null }} onLayoutChange={onLayoutChange} />;
+    const { container, rerender, unmount } = render(cockpit([]));
+    const cell = (id: string): Element => container.querySelector(`[data-chart="${id}"]`)!;
+    const grip = (id: string): Element => cell(id).querySelector('[data-vzf="drag-handle"]')!;
+    const dragged = (): (string | null)[] => [...container.querySelectorAll('.vzf-dragging')].map((c) => c.getAttribute('data-chart'));
+    return { onLayoutChange, cell, grip, dragged, unmount, arrange: (order: readonly string[]) => rerender(cockpit(order)) };
+  };
+
+  it('takes its pointer again after an agent moved the chart, so a second finger still carries nothing', () => {
+    const { onLayoutChange, cell, grip, dragged, arrange } = open();
+    const [one, two] = [finger(1), finger(2)];
+    one.press(grip('a'));
+    held.clear(); // a node that is moved in the page holds no pointer
+    arrange(['d', 'c', 'b', 'a']);
+    two.press(grip('d'));
+    expect(dragged()).toEqual(['a']);
+    two.lift(cell('b'));
+    one.lift(cell('c'));
+    expect(onLayoutChange.mock.calls).toEqual([[{ order: ['d', 'a', 'c', 'b'] }]]);
+  });
+
+  it('goes on when the browser refuses it the pointer', () => {
+    const { onLayoutChange, cell, grip, arrange } = open();
+    const one = finger(1);
+    one.press(grip('a'));
+    const take = vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => { throw new DOMException('gone', 'NotFoundError'); });
+    arrange(['a', 'b', 'd', 'c']);
+    expect(take).toHaveBeenCalled();
+    take.mockRestore();
+    one.lift(cell('b'));
+    expect(onLayoutChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('arranges nothing when the browser takes the drag back over another chart', () => {
+    const { onLayoutChange, cell, grip, dragged } = open();
+    const one = finger(1);
+    one.press(grip('a'));
+    one.move(cell('c'));
+    one.taken(cell('c'));
+    expect(dragged()).toEqual([]);
+    expect(onLayoutChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['its release', 'the cockpit leaving the page'])('leaves nothing listening on the window after %s', (after) => {
+    const { cell, grip, unmount } = open();
+    const on = new Map<string, number>();
+    const count = (by: number) => (type: string): void => { if (type.startsWith('pointer')) on.set(type, (on.get(type) ?? 0) + by); };
+    const { addEventListener: add, removeEventListener: remove } = window;
+    const added = vi.spyOn(window, 'addEventListener').mockImplementation((...args: Parameters<typeof add>) => { count(1)(args[0]); add.apply(window, args); });
+    const removed = vi.spyOn(window, 'removeEventListener').mockImplementation((...args: Parameters<typeof remove>) => { count(-1)(args[0]); remove.apply(window, args); });
+    const one = finger(1);
+    one.press(grip('a'));
+    one.move(cell('c'));
+    expect(Object.fromEntries(on)).toEqual({ pointermove: 1, pointerup: 1, pointercancel: 1 });
+    if (after === 'its release') one.lift(cell('c'));
+    else unmount();
+    expect(Object.fromEntries(on)).toEqual({ pointermove: 0, pointerup: 0, pointercancel: 0 });
+    added.mockRestore();
+    removed.mockRestore();
+  });
 });

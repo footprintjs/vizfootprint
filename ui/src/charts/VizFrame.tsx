@@ -362,7 +362,7 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
 }
 
 /**
- * One tick per band, at its centre, fitted to the bands the way a bar chart fits
+ * A tick at the centre of each band whose name is written, fitted to the bands the way a bar chart fits
  * its own (`slantsLabels`, `namesTicks` — one owner). The centre is `bandCentre` off `bandWidth`
  * (`../primitives/scales.ts`), the SAME slot geometry every mark on a band
  * places itself by — so a tick and a bar's slot and a line's point for one
