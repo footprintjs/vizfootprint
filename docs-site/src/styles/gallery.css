@@ -346,3 +346,23 @@
     box-shadow: -8px 0 0 -4px var(--yellow);
   }
 }
+
+/* Small controls that belong to an example. */
+.example-control,
+.example-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.example-control label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.example-control input[type='range'] {
+  width: 130px;
+}

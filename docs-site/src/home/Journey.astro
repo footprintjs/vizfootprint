@@ -14,7 +14,7 @@ const stops = BEATS.map(({ name, from }, i) => ({ name, i, left: (from / T.end) 
       <li data-beat={i} class:list={[id, { on: i === 0 }]}>
         {id === 'open' ? (
           <>
-            <p class="kicker">Open-source TypeScript charts for people and agents</p>
+            <p class="kicker">Open-source TypeScript charts, with or without an agent</p>
             <h1>Build charts you can <em>think with.</em></h1>
             <p class="lede"><Say text={LEDE} /></p>
           </>

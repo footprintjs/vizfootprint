@@ -89,9 +89,9 @@ const square = (x: number, y: number, w: number, h: number) => ({ type: 'Polygon
 export const town = {
   type: 'FeatureCollection' as const,
   features: [
-    { type: 'Feature' as const, properties: { name: 'North' }, geometry: square(0, 2, 5, 2) },
-    { type: 'Feature' as const, properties: { name: 'South' }, geometry: square(0, 0, 3, 2) },
-    { type: 'Feature' as const, properties: { name: 'East' }, geometry: square(3, 0, 2, 2) },
+    { type: 'Feature' as const, properties: { name: 'North' }, geometry: square(0, 0, 5, 2) },
+    { type: 'Feature' as const, properties: { name: 'South' }, geometry: square(0, 2, 3, 2) },
+    { type: 'Feature' as const, properties: { name: 'East' }, geometry: square(3, 2, 2, 2) },
   ],
 };
 
@@ -111,3 +111,21 @@ export interface ExampleProps {
   readonly view: SessionView;
   readonly session: Cafe['session'];
 }
+
+/** Orders and the mean wait, an hour at a time. */
+export const byHour = (keep: Keep = () => true) =>
+  Array.from({ length: 11 }, (_, i) => i + 7).map((hour) => {
+    const waits = orders.filter((row) => row.hour === hour && keep(row)).map(({ wait }) => wait);
+    return { hour: String(hour), count: waits.length, wait: waits.length ? Math.round(mean(waits) * 10) / 10 : null };
+  });
+
+/** The mean wait of one shop. */
+export function waitOf(shop: string, keep: Keep = () => true) {
+  const waits = orders.filter((row) => row.shop === shop && keep(row)).map(({ wait }) => wait);
+  return waits.length ? Math.round(mean(waits) * 10) / 10 : null;
+}
+
+type At = readonly [number, number];
+/** Where the shops stand in the made-up town, and the roads between them. */
+export const shopsAt: readonly { readonly shop: string; readonly at: At }[] = [{ shop: 'North', at: [2.4, 1] }, { shop: 'South', at: [1.3, 3.1] }, { shop: 'East', at: [4, 3] }];
+export const roads: readonly (readonly At[])[] = [[[0, 1], [2.4, 1], [5, 0.8]], [[1.3, 4], [1.3, 3.1], [2.4, 1], [2.4, 0]], [[0, 3.3], [1.3, 3.1], [4, 3], [5, 3.2]]];

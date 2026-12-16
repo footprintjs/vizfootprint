@@ -1,4 +1,4 @@
-/** The gallery, in the order people meet the parts: blocks, charts made of them, dashboards, stories. */
+/** The gallery, in the order people meet the parts: blocks, controls, charts, charts of your own, maps, dashboards, stories. */
 export interface Piece {
   /** The example's file, and its address. */
   readonly id: string;
@@ -17,9 +17,19 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
   {
     id: 'blocks',
     title: 'Building blocks',
-    says: 'The small parts. Use one on its own, or put a few together into a chart nobody has drawn before.',
+    says: 'What every chart is made of: axes, dots, bars, a line to drag across. Put a few together and you have a chart.',
     pieces: [
+      { id: 'axes', name: 'Axes', says: 'An empty plot. Change the longest wait, and the steps stay round numbers.', watch: 'The range of y follows, before a single mark is drawn.' },
+      { id: 'dots', name: 'Dots on axes', says: 'Two axes and a circle for each order: a scatter plot, from parts. Press a dot to pick its drink.', watch: 'A chart made of parts is told about like any other.', agent: true },
+      { id: 'drag', name: 'Drag to pick', says: 'Drag across, and the ends snap to real orders.', watch: 'The pick is kept as a range of minutes.' },
       { id: 'marks', name: 'Marks and a rule', says: 'Dots, stems, bars and a goal line on one shared plot. A shop with no number is listed as missing, not drawn at zero.', watch: 'Each layer is described on its own.' },
+    ],
+  },
+  {
+    id: 'controls',
+    title: 'Controls',
+    says: 'For the person and the agent: what is picked, what happened, and how to go back.',
+    pieces: [
       { id: 'chips', name: 'Selection chips', says: 'What is picked, in words. Turn a pick into “everything but”, or take it away.', watch: 'Pick a bar, then press the chip. The filter line follows.', agent: true },
       { id: 'filter', name: 'Column filter', says: 'A condition on any column. The choices fit the type of the column.', watch: 'Set wait to more than 10. The chart and the filter line change together.' },
       { id: 'timebar', name: 'Time bar', says: 'Back, forward and play through the steps. Nothing is lost by going back.', watch: 'Pick two bars, then step back. The step line goes back too.', agent: true },
@@ -31,7 +41,7 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
   {
     id: 'charts',
     title: 'Charts',
-    says: 'Made of those blocks. Press a mark in any of them, or let an agent do it.',
+    says: 'Ready-made, from those blocks. Press a mark in any of them, or let an agent do it.',
     pieces: [
       { id: 'bar', name: 'Bar', says: 'Amounts side by side. Press a bar to pick it.', watch: READING, agent: true },
       { id: 'grouped', name: 'Grouped bar', says: 'The same, split by a second column.', watch: 'A third line appears: what the colours stand for.', agent: true },
@@ -40,13 +50,31 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'scatter', name: 'Scatter', says: 'Two numbers for each row. Drag a box around the dots you want.', watch: 'How many dots are drawn after a filter.', agent: true },
       { id: 'boxplot', name: 'Box plot', says: 'The middle half, the middle, and the ends of each group.', watch: READING, agent: true },
       { id: 'heatmap', name: 'Heatmap', says: 'A count for every pair, as a shade.', watch: 'Both sides of a cell are part of the pick.', agent: true },
-      { id: 'map', name: 'Map', says: 'Your own shapes, coloured by a value. This town is made up.', watch: 'Places are named, so an agent can ask for one.', agent: true },
       { id: 'network', name: 'Network', says: 'What is joined to what. Press a dot to follow its lines.', watch: 'Dots and lines are counted.' },
       { id: 'table', name: 'Table', says: 'Rows are marks too. Press one to pick it everywhere.', watch: 'The columns on show, and how many rows.', agent: true },
       { id: 'candles', name: 'Candlestick', says: 'Open, high, low and close for each day. Up and down differ in shape, not only in colour.', watch: READING },
       { id: 'icons', name: 'Icon array', says: 'A part of a whole you can count.', watch: 'The amount and its unit.' },
       { id: 'headline', name: 'Headline number', says: 'One number, with the one it should be read against.', watch: 'Let the agent filter, and the number follows.', agent: true },
+    ],
+  },
+  {
+    id: 'custom',
+    title: 'Custom charts',
+    says: 'Nobody ships the chart you have in mind? Draw it from the blocks above. Say what you drew, and picks, steps and the agent all work.',
+    pieces: [
+      { id: 'dumbbell', name: 'Dumbbell', says: 'The fastest, the middle and the slowest wait of each drink. A scale, an axis, lines and dots.', watch: 'The same lines as a ready-made chart.', agent: true },
+      { id: 'layers', name: 'Bars with a line', says: 'Two charts in one frame, each on its own scale. Are the busy hours the slow ones?', watch: 'Both layers are told about, each with its own range.', agent: true },
       { id: 'own', name: 'Your own drawing', says: 'A ring in plain SVG. Say what you drew and it has everything the others have.', watch: 'The description is the one this drawing gave.', agent: true },
+    ],
+  },
+  {
+    id: 'maps',
+    title: 'Maps, layer by layer',
+    says: 'Start with coloured areas. Add roads, places and names on top. Or leave the flat page and turn the globe.',
+    pieces: [
+      { id: 'map', name: 'Coloured areas', says: 'Your own shapes, coloured by a value. This town is made up.', watch: 'Places are named, so an agent can ask for one.', agent: true },
+      { id: 'maplayers', name: 'A map with layers', says: 'Areas, roads, shops and names, each a layer you can turn off. Zoom in, and all of them stay in place.', watch: 'Let the agent filter. The areas and the shops both answer.', agent: true },
+      { id: 'globe', name: 'Globe', says: 'The world by hours of daylight. Drag to turn it, change the month, press a country.', watch: 'Countries on the far side are counted as left out.', wide: true },
     ],
   },
   {

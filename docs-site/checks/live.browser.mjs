@@ -277,15 +277,17 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     const at = (seconds) => film.evaluate((el, detail) => el.dispatchEvent(new CustomEvent('film:to', { detail })), seconds);
     for (const { id, from } of BEATS) {
       await at(from + 0.6);
-      assert.deepEqual(await film.locator('[data-beat].on').evaluateAll((all) => all.map((one) => one.className.split(' ')[0])), [id]);
+      await page.waitForFunction((want) => [...document.querySelectorAll('[data-beat].on')].map((one) => one.classList[0]).join() === want, id, { timeout: 8000 });
     }
     for (const { words, from, to } of SAYS) {
       await at((from + to) / 2);
-      const bubble = film.locator('.say.on');
-      assert.deepEqual(await bubble.allInnerTexts(), [words]);
-      await page.waitForTimeout(500); // the bubble has opened
-      const { x, y, width, height } = await bubble.boundingBox();
-      assert.ok(x >= 0 && y >= 0 && x + width <= look.viewport.width && y + height <= look.viewport.height, `${words} is on the screen`);
+      // open, with its words, and inside the film
+      await page.waitForFunction((said) => {
+        const [bubble, ...more] = document.querySelectorAll('.say.on');
+        if (!bubble || more.length || bubble.innerText !== said || bubble.getAnimations().length) return false;
+        const [a, b] = [bubble, bubble.closest('.journey')].map((el) => el.getBoundingClientRect());
+        return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+      }, words, { timeout: 8000 }).catch(() => assert.fail(`“${words}” is not whole on the screen`));
     }
     await at(T.end);
     await film.getByRole('button', { name: 'Watch again' }).waitFor();

@@ -106,6 +106,14 @@ test('every component on the list has its example, and every example is on the l
   assert.deepEqual(PIECES.map(({ id }) => id).sort(), files.sort());
 });
 
+test('the globe knows its daylight: even at the equator, none or all of it near the poles', async () => {
+  const { daylight } = await import('../src/gallery/daylight.ts');
+  for (let month = 0; month < 12; month++) assert.equal(daylight(0, month), 12);
+  assert.deepEqual([daylight(80, 11), daylight(80, 5), daylight(-80, 11)], [0, 24, 24]);
+  assert.ok(Math.abs(daylight(51.5, 5) - 16.4) < 0.3, String(daylight(51.5, 5))); // London in June, without the bending of light
+  assert.ok(Math.abs(daylight(51.5, 2) - 12) < 0.2);
+});
+
 test('the numbers in the film are the orders the components count', async () => {
   const { countBy } = await import('../src/gallery/cafe.ts');
   const film = [...read(join(site, 'src/pages/how-it-works.astro')).matchAll(/drink: '(\w+)'.*?n: (\d+)/g)].map(([, drink, n]) => [drink, Number(n)]);
