@@ -1,11 +1,11 @@
 ---
 /** How it works, on one floor. It uses the same stage and cards as the road of the features page. */
 import '../styles/road.css';
-import { BEATS, LAST, SKY } from './floor/script.ts';
+import { BEATS, LAST } from './floor/script.ts';
 const left = (i: number) => `left:${((i / LAST) * 100).toFixed(2)}%;top:9px`;
 ---
 
-<section class="road floor is-dark" style={`--stops:${LAST};--sky:${SKY}`} aria-label="How a screen becomes context">
+<section class="road floor is-dark" style={`--stops:${LAST}`} aria-label="How a screen becomes context">
   <div class="road-stage">
     <canvas aria-hidden="true"></canvas>
     <ol class="road-cards">

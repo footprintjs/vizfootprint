@@ -32,10 +32,14 @@ export const BEATS: readonly Beat[] = [
   { id: 'party', name: 'All connected', h: 'All connected.', s: 'Ready for collaborative analysis.', card: WHITE, ink: DARK },
 ];
 export const LAST = BEATS.length - 1;
+/** The night sky, and the day sky the floor wears when the page is light. */
 export const SKY = '#1d1446';
+export const DAY = '#cfe3ff';
+/** The page's own choice of light or dark: the floor follows it. */
+export const isDay = () => typeof document !== 'undefined' && document.documentElement.dataset.theme !== 'dark';
 /** The last stop is a sunrise: how far it is, and the sky by then. */
 export const dawnAt = (p: number) => win(LAST - 0.6, LAST - 0.04, p);
-export const skyAt = (p: number) => `color-mix(in oklab, #6a3a96 ${(dawnAt(p) * 100).toFixed(1)}%, ${SKY})`;
+export const skyAt = (p: number, day = isDay()) => `color-mix(in oklab, ${day ? '#ffd9b8' : '#6a3a96'} ${(dawnAt(p) * 100).toFixed(1)}%, ${day ? DAY : SKY})`;
 const i = (id: string) => BEATS.findIndex((beat) => beat.id === id);
 export const AT = { comes: i('comes'), context: i('context'), drawn: i('drawn'), press: i('press'), data: i('data'), ask: i('ask'), tools: i('tools'), acts: i('acts'), again: i('again'), party: i('party') } as const;
 

@@ -14,7 +14,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <ol>
     {STILLS.map(({ id, name, h, s, picture: { w, h: tall, alt } }, i) => (
       <li data-layer={id} style={`--n:${i}`}>
-        <img src={`${base}/how-it-works/${id}.webp`} width={w} height={tall} alt={alt} loading="lazy" decoding="async" />
+        <span class="stills-picture">
+          <img data-sky="night" src={`${base}/how-it-works/${id}.webp`} width={w} height={tall} alt={alt} loading="lazy" decoding="async" />
+          <img data-sky="day" src={`${base}/how-it-works/${id}-day.webp`} width={w} height={tall} alt={alt} loading="lazy" decoding="async" />
+        </span>
         <div>
           <small>Layer {i + 1}</small>
           <h3>{name}</h3>

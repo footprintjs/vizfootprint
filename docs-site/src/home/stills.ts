@@ -1,4 +1,4 @@
-/** The four layers of How it works, bottom to top. Each picture is a still of the floor (public/how-it-works/<id>.webp). */
+/** The four layers of How it works, bottom to top. Each picture is a still of the floor, by night (public/how-it-works/<id>.webp) and by day (<id>-day.webp). */
 export type Layer = { id: 'data' | 'visual' | 'context' | 'tools'; name: string; h: string; s: string; picture: { w: number; h: number; alt: string } };
 
 export const STILLS: readonly Layer[] = [

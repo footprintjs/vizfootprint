@@ -7,7 +7,13 @@
   color: var(--on-sky);
 }
 .road.floor {
+  --sky: #1d1446;
   --on-sky: #ffffff;
+}
+/* The floor follows the page: a night sky when it is dark, a day sky when it is light (floor/script.ts · DAY). */
+[data-theme='light'] .road.floor {
+  --sky: #cfe3ff;
+  --on-sky: #18181b;
 }
 .road canvas,
 .road-map,
@@ -357,4 +363,10 @@
 }
 .road :focus-visible {
   outline-color: var(--on-sky);
+}
+
+/* By day the last words stand dark on the light sky. */
+[data-theme='light'] .road.floor:not(.is-flat) .road-cards .party > div {
+  color: #1d1446;
+  text-shadow: 0 2px 22px rgb(255 255 255 / 85%);
 }
