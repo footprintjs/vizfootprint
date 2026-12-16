@@ -1,10 +1,9 @@
 ---
-import '../styles/film.css';
 import 'vizfootprint-ui/styles.css';
 import '../styles/demo.css';
 import '../styles/sections.css';
 import Page from '../home/Page.astro';
-import Film from '../home/Film.astro';
+import Journey from '../home/Journey.astro';
 import Live from '../home/demo/Live.tsx';
 import Code from '../home/Code.astro';
 import Inside from '../home/Inside.astro';
@@ -20,7 +19,7 @@ const description = 'Open-source TypeScript and React charts that people and AI 
 ---
 
 <Page home title={title} description={description} skip={{ to: '#try', says: 'Skip to the demo' }}>
-  <Film />
+  <Journey />
   <section id="try" class="band">
     <h2>Your turn. Same question.</h2>
     <p class="band-lede">These are the library’s own charts, working in this page. The guide is a script and no model is running. Its presses and yours are real, and they land in the same list.</p>

@@ -1,0 +1,52 @@
+---
+import '../styles/journey.css';
+import { LEDE } from './copy.ts';
+import { BEATS, T } from './journey/script.ts';
+import Say from './Say.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const stops = BEATS.map(({ name, from }, i) => ({ name, i, left: (from / T.end) * 100 }));
+---
+
+<section class="journey" aria-label="A person and an agent find something in the data, present it, and publish it: a short film">
+  <canvas aria-hidden="true"></canvas>
+  <ol class="journey-words">
+    {BEATS.map(({ id, h, s }, i) => (
+      <li data-beat={i} class:list={[id, { on: i === 0 }]}>
+        {id === 'open' ? (
+          <>
+            <p class="kicker">Open-source TypeScript charts for people and agents</p>
+            <h1>Build charts you can <em>think with.</em></h1>
+            <p class="lede"><Say text={LEDE} /></p>
+          </>
+        ) : id === 'rest' ? (
+          <>
+            <p class="journey-last"><span>Explore it.</span> <span>Present it.</span> <span>Publish it.</span> <em>One chart, all the way.</em></p>
+            <div class="actions">
+              <a class="button main" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
+              <a class="button" href={`${base}/components/`}>See the components</a>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>{h.split(' ').map((word, n) => <><span class="w"><span style={`--i:${n}`}>{word}</span></span>{' '}</>)}</h2>
+            <p>{s}</p>
+          </>
+        )}
+      </li>
+    ))}
+  </ol>
+  <div class="journey-rail">
+    <button type="button" class="journey-play" data-play><i aria-hidden="true"></i><span>Play</span></button>
+    <div class="journey-line">
+      <div class="journey-done"></div>
+      {stops.map(({ name, i, left }) => <button type="button" data-at={i} style={`left:${left.toFixed(2)}%`} aria-label={`Go to: ${name}`}><span>{name}</span></button>)}
+    </div>
+    <a class="journey-try" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<script>
+  import { play } from './journey/play.ts';
+  const root = document.querySelector<HTMLElement>('.journey');
+  if (root) void play(root);
+</script>

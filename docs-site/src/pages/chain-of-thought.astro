@@ -1,0 +1,15 @@
+---
+import '../styles/film.css';
+import Page from '../home/Page.astro';
+import Film from '../home/Film.astro';
+import Footer from '../home/Footer.astro';
+---
+
+<Page
+  title="A chain of thought, on charts"
+  description="How an agent’s chain of thought lands on charts you can see, step back through and change. A film you scroll."
+  skip={{ to: '#foot', says: 'Skip the film' }}
+>
+  <Film />
+  <div id="foot"><Footer flights /></div>
+</Page>

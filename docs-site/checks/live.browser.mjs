@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
 import { PIECES } from '../src/gallery/list.ts';
+import { BEATS, T } from '../src/home/journey/script.ts';
 import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
@@ -225,7 +226,7 @@ test('the chart on the accessibility page is picked and read with the keyboard a
 
 test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
   const { page } = await open(t, PHONE);
-  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'components/', 'components/bar/', 'components/cockpit/']) {
+  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'components/', 'components/bar/', 'components/cockpit/']) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
@@ -265,3 +266,47 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a scre
     }
   });
 }
+
+for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
+  test(`the home film plays, says each beat in its turn and ends with a way in, on ${name}`, async (t) => {
+    const { page } = await open(t, look);
+    await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/`);
+    const film = page.locator('.journey.is-live');
+    await film.waitFor();
+    await film.getByRole('button', { name: 'Pause' }).waitFor();
+    const at = (seconds) => film.evaluate((el, detail) => el.dispatchEvent(new CustomEvent('film:to', { detail })), seconds);
+    for (const { id, from } of BEATS) {
+      await at(from + 0.6);
+      assert.deepEqual(await film.locator('[data-beat].on').evaluateAll((all) => all.map((one) => one.className.split(' ')[0])), [id]);
+    }
+    await at(T.end);
+    await film.getByRole('button', { name: 'Watch again' }).waitFor();
+    await film.getByRole('link', { name: 'See the components' }).click();
+    await page.waitForURL(/\/components\/$/);
+  });
+}
+
+test('with less motion the home film waits to be asked, on its headline', async (t) => {
+  const { page } = await open(t, { ...DESKTOP, reducedMotion: 'reduce' });
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/`);
+  await page.locator('.journey.is-live').getByRole('button', { name: 'Play' }).waitFor();
+  const before = await page.locator('.journey-done').getAttribute('style');
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.journey-done').getAttribute('style'), before);
+  assert.equal(await page.locator('[data-beat].on h1').count(), 1);
+});
+
+test('without 3D the home page still opens with its headline, and the demo after it', async (t) => {
+  const page = await browser.newPage(PHONE);
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      return String(kind).startsWith('webgl') ? null : get.call(this, kind, ...more);
+    };
+  });
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/`);
+  await page.locator('.journey.is-words').waitFor();
+  assert.equal(await page.getByRole('heading', { level: 1 }).isVisible(), true);
+  assert.equal(await page.locator('.journey').evaluate((el) => el.offsetHeight < innerHeight), true);
+});
