@@ -1,0 +1,49 @@
+---
+import '../styles/home.css';
+import '../styles/film.css';
+import 'vizfootprint-ui/styles.css';
+import '../styles/demo.css';
+import Header from '../home/Header.astro';
+import Film from '../home/Film.astro';
+import LiveDesk from '../home/demo/Desk.tsx';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const title = 'VizFootprint: build charts you can think with';
+const description = 'Open-source TypeScript and React charts that people and AI agents use together. The agent points, filters and compares on the charts you see, every step is kept, and the steps become the story.';
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <script is:inline>
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('starlight-theme'); } catch (e) {}
+        var dark = saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.classList.add('js');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#try">Skip to the demo</a>
+    <Header home />
+    <main>
+      <Film />
+      <section id="try" class="band">
+        <h2>Your turn. Same question.</h2>
+        <p class="band-lede">These are the library’s own charts, working in this page. The guide is a script and no model is running. Its presses and yours are real, and they land in the same list.</p>
+        <LiveDesk client:only="react" />
+      </section>
+    </main>
+    <script>
+      import { startSwitches } from '../home/views';
+      startSwitches();
+    </script>
+  </body>
+</html>

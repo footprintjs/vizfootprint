@@ -1,0 +1,10 @@
+---
+/** Words that change with the view. The page is served with the Product words, as plain text. */
+import type { ViewKey } from './copy.ts';
+interface Props {
+  text: Readonly<Record<ViewKey, string>>;
+}
+const { text } = Astro.props;
+const varies = text.technical !== text.product || text.business !== text.product;
+---
+{varies ? <span data-say={JSON.stringify(text)}>{text.product}</span> : text.product}

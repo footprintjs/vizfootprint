@@ -1,0 +1,416 @@
+/* The live section. The library's own theme tokens are pointed at the page's colours. */
+.desk .vzf,
+.vzf.vzf-pointer {
+  --vzf-paper: transparent;
+  --vzf-surface: var(--bg-elev);
+  --vzf-ink: var(--fg);
+  --vzf-ink-soft: var(--fg-muted);
+  --vzf-ink-faint: var(--fg-faint);
+  --vzf-line: var(--border-strong);
+  --vzf-line-soft: var(--border);
+  --vzf-brand: var(--agent);
+  --vzf-brand-deep: var(--agent-deep);
+  --vzf-brand-tint: var(--agent-soft);
+  --vzf-agent: var(--agent);
+  --vzf-agent-deep: var(--agent-deep);
+  --vzf-agent-tint: var(--agent-soft);
+  --vzf-user: var(--yellow);
+  --vzf-user-deep: var(--yellow-ink);
+  --vzf-user-tint: color-mix(in oklab, var(--yellow) 16%, var(--bg-elev));
+  --vzf-rail-user: var(--yellow-dark);
+  --vzf-font-body: var(--sans);
+  --vzf-font-display: var(--sans);
+  --vzf-font-mono: var(--sans);
+  background: none;
+}
+.vzf.vzf-pointer {
+  --vzf-ink: var(--agent-deep);
+  --vzf-surface: #fff;
+}
+
+.desk {
+  position: relative;
+  display: grid;
+  grid-template: 'share talk flown' 540px 'foot foot foot' auto 'story story story' auto / minmax(0, 1fr) minmax(290px, 336px) minmax(0, 1fr);
+  gap: 18px clamp(22px, 3vw, 44px);
+  margin-top: 30px;
+}
+.desk-chart,
+.desk-talk,
+.desk-foot {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-elev) !important;
+}
+.desk-chart {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 16px 10px;
+}
+/* The chart fills what its card leaves it; the card never grows with the chart. */
+.desk-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.desk-plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.desk-chart[data-chart='share'] {
+  grid-area: share;
+}
+.desk-chart[data-chart='flown'] {
+  grid-area: flown;
+}
+.desk-chart header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 66px;
+  margin-bottom: 4px;
+  align-content: flex-start;
+}
+.desk-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* A finger that starts on a bar can still scroll the page. */
+.desk .vzf-chart {
+  touch-action: pan-y;
+}
+.desk .vzf-barval {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.desk .vzf-tick {
+  font-size: 11px;
+}
+
+.desk-split {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.desk-split button {
+  padding: 3px 11px;
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  font-weight: 620;
+}
+.desk-split button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.desk-talk {
+  grid-area: talk;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.desk-question {
+  margin: 0;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.desk-steps {
+  position: relative;
+  flex: 1;
+  margin: 0;
+  padding: 14px 14px 20px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+/* The chain: one line down the middle of the numbers. */
+.desk-step {
+  --by: var(--agent);
+  position: relative;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  transition: opacity 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.desk-step[data-by='user'] {
+  --by: var(--yellow);
+}
+.desk-step + .desk-step {
+  margin-top: 14px;
+}
+.desk-step + .desk-step::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: -15px;
+  height: 14px;
+  border-left: 2px solid var(--border-strong);
+}
+.desk-step[aria-current] {
+  border-color: var(--by);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--by) 18%, transparent);
+}
+.desk-step[data-later='true'] {
+  opacity: 0.42;
+}
+.desk-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 13.5px;
+  text-align: left;
+}
+.desk-go span:last-child {
+  color: var(--fg-muted);
+}
+.desk-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 7px;
+  background: var(--by);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+}
+.desk-step[data-by='user'] .desk-n {
+  color: #18181b;
+}
+.desk-step .vzf-words {
+  margin: 7px 0 1px 31px;
+  font-size: 14.5px;
+  line-height: 1.42;
+}
+.desk-empty {
+  padding: 8px 4px;
+  color: var(--fg-muted);
+  font-size: 14.5px;
+}
+.desk-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-alt);
+}
+.desk-chip {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  font-size: 14.5px;
+  font-weight: 680;
+  text-align: left;
+}
+.desk-chip.is-next {
+  border-color: transparent;
+  background: var(--yellow);
+  color: #18181b;
+}
+.desk-chip:disabled {
+  cursor: progress;
+}
+.desk[aria-busy='true'] .desk-chip.is-next {
+  background: var(--agent-soft);
+  color: var(--agent);
+}
+.desk-or {
+  margin: -2px 2px 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.desk-yes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.desk-yes p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+}
+.desk-yes .desk-chip {
+  text-align: center;
+}
+.desk-first {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.desk-first input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--agent);
+}
+
+.desk-foot {
+  grid-area: foot;
+  min-width: 0;
+  padding: 10px 14px;
+}
+/* With one path there is nothing to say beside the bar: the notes it leaves out sit on their cards. */
+.desk-foot .vzf-timebar-now:not(:has(.vzf-branch-pill)) {
+  display: none;
+}
+.desk-foot .vzf-timebar-scope {
+  display: none;
+}
+.desk-hook {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: var(--agent);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.desk-hook[data-by='user'] {
+  color: var(--yellow-dark);
+}
+.desk-hook[data-on='false'] {
+  opacity: 0;
+}
+.desk-hook path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.desk-hook circle {
+  fill: currentColor;
+  stroke: var(--bg-elev);
+  stroke-width: 2;
+}
+.desk-story {
+  grid-area: story;
+  padding: 30px 0 6px;
+}
+.desk-story h3 {
+  margin: 0 0 18px;
+  font-size: clamp(22px, 2.6vw, 30px);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.desk-story ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px clamp(16px, 2vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-story li {
+  display: flex;
+  flex-direction: column;
+}
+.desk-story h4 {
+  margin: 12px 0 4px;
+  font-size: 15.5px;
+}
+.desk-story li p {
+  margin: 0 0 10px;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.desk-open {
+  margin-top: auto;
+  align-self: flex-start;
+  color: var(--agent);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.desk-small {
+  margin: 18px 0 0;
+  color: var(--fg-faint);
+  font-size: 13.5px;
+}
+.mini {
+  display: block;
+  width: 100%;
+}
+.mini text {
+  fill: var(--fg);
+  font-size: 12px;
+  font-weight: 680;
+  text-anchor: middle;
+}
+.mini .mini-name {
+  fill: var(--fg-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.mini line {
+  stroke: var(--border-strong);
+}
+.mini-in {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+.mini-out {
+  fill-opacity: 0.25;
+  stroke: var(--fg);
+  stroke-dasharray: 2 2;
+  stroke-width: 1.4;
+}
+.desk-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 1020px) {
+  .desk {
+    grid-template: 'share flown' 400px 'talk talk' auto 'foot foot' auto 'story story' auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  .desk-steps {
+    max-height: 340px;
+  }
+  .desk-hook {
+    display: none;
+  }
+  .desk-story ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .desk {
+    grid-template: 'share' 340px 'flown' 320px 'talk' auto 'foot' auto 'story' auto / minmax(0, 1fr);
+  }
+  .desk-chart header {
+    min-height: 34px;
+  }
+  .desk-story ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

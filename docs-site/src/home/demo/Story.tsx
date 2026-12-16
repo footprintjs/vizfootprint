@@ -1,0 +1,37 @@
+/** The steps, told as a story. The words, the order and the links all come from the record. */
+import type { SessionViewState } from 'vizfootprint-ui';
+import { toStory } from 'vizfootprint-ui/story';
+import { Mini } from './Mini.tsx';
+import { QUESTION } from './names.ts';
+import { pictureAt, type Step } from './thread.ts';
+
+interface StoryProps {
+  readonly state: SessionViewState;
+  readonly steps: readonly Step[];
+  readonly onSeek: (commitId: string) => void;
+}
+
+export function Story({ state, steps, onSeek }: StoryProps) {
+  const { bookmarks } = toStory(state, { title: QUESTION });
+  return (
+    <section className="desk-story" aria-label="The story so far">
+      <h3>{QUESTION}</h3>
+      <ol>
+        {bookmarks.map(({ key, label, at, notes }) => {
+          const step = steps.find(({ id }) => id === at);
+          return (
+            <li key={key}>
+              {step && <Mini chart={step.change.on} picture={pictureAt(steps, step.id)} />}
+              <h4>{label}</h4>
+              {notes?.map(({ id, words }) => <p key={id}>{words.caption}</p>)}
+              <button type="button" className="desk-open" onClick={() => onSeek(at)}>
+                Open this step
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="desk-small">Built from the steps above. Nothing here was written twice.</p>
+    </section>
+  );
+}

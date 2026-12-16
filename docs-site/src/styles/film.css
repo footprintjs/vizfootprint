@@ -1,0 +1,548 @@
+/* The film at the top of the home page. Before the script runs it is a headline and a list of captions. */
+.film {
+  --f-bg: var(--bg);
+  --f-ink: var(--fg);
+  --f-muted: var(--fg-muted);
+  --f-faint: var(--fg-faint);
+  --f-line: var(--border);
+  --f-line-strong: var(--border-strong);
+  --f-card: var(--bg-elev);
+  --f-card-alt: var(--bg-alt);
+  --f-yellow: var(--yellow);
+  --f-yellow-deep: var(--yellow-dark);
+  --f-yellow-ink: var(--yellow-ink);
+  --f-agent: var(--agent);
+  --f-agent-deep: var(--agent-deep);
+  --f-agent-soft: var(--agent-soft);
+  --f-first: var(--first);
+  --f-second: var(--second);
+  --f-amber: var(--amber);
+  --f-shadow: rgba(24, 24, 27, 0.13);
+  position: relative;
+  padding-top: 40px;
+}
+:root[data-theme='dark'] .film {
+  --f-shadow: rgba(0, 0, 0, 0.55);
+}
+.film-canvas,
+.film-rail,
+.film-hint,
+.film-line,
+.film-views {
+  display: none;
+}
+.film-hero {
+  padding-inline: var(--pad);
+  text-align: center;
+}
+.film-hero .kicker,
+.film-hero .actions {
+  justify-content: center;
+}
+.film-hero h1 {
+  margin: 0;
+  font-size: min(10.2vw, 13svh, 92px);
+  font-weight: 800;
+  letter-spacing: -0.042em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.film-hero h1 em {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+  background: linear-gradient(transparent 62%, color-mix(in oklab, var(--yellow) 70%, transparent) 62%);
+  font-style: normal;
+}
+.lede {
+  max-width: 58ch;
+  margin: 18px auto 0;
+  color: var(--fg-muted);
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.film:not(.is-live) [data-film-play] {
+  display: none;
+}
+.film-caps {
+  max-width: 760px;
+  margin: 26px auto 0;
+  padding: 0 var(--pad);
+  list-style: none;
+}
+.film-cap {
+  padding-block: 18px;
+}
+.film-cap h2 {
+  margin: 4px 0 0;
+  font-size: clamp(24px, 3vw, 40px);
+  font-weight: 760;
+  letter-spacing: -0.033em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.film-cap > p {
+  margin: 10px 0 0;
+  color: var(--fg-muted);
+  font-size: clamp(15.5px, 1.25vw, 18px);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.film-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: #18181b;
+  font-size: 22px;
+  font-weight: 900;
+}
+.film-next {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  color: var(--yellow-ink);
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.film-next b {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--yellow);
+  color: #18181b;
+  font-size: 14px;
+  font-weight: 900;
+}
+.film-still {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 14px;
+  border-radius: 14px;
+}
+
+/* Hold the headline where the live film will put it, so nothing jumps when the script starts. */
+.js .film:not(.is-live):not(.is-still) {
+  height: 100svh;
+  padding-top: 0;
+  overflow: hidden;
+}
+.js .film:not(.is-live):not(.is-still) .film-caps {
+  display: none;
+}
+.js .film:not(.is-live):not(.is-still) .film-stage {
+  position: relative;
+  height: calc(100svh - var(--head));
+}
+.js .film:not(.is-live):not(.is-still) .film-hero {
+  position: absolute;
+  inset: 46% clamp(14px, 3.5vw, 56px) auto;
+  padding: 0;
+  transform: translateY(-50%);
+}
+.js .film:not(.is-live):not(.is-still) .film-hero [data-film-play] {
+  display: inline-flex;
+  visibility: hidden;
+}
+.js .film:not(.is-still) .film-hint {
+  display: flex;
+}
+
+/* The film, live: pinned, and moved by scrolling. */
+.film.is-live {
+  --rest: clamp(0, 1 - var(--t, 0) / 0.22, 1);
+  --open: clamp(0, (var(--t, 0) - 0.04) / 0.6, 1);
+  --gone: clamp(0, (var(--t, 0) - 0.3) / 0.22, 1);
+  --in: clamp(0, (var(--t, 0) - 0.5) / 0.2, 1);
+  height: calc(var(--beats, 32) * 52vh);
+  min-height: 300vh;
+  padding-top: 0;
+}
+.film.is-live .film-stage {
+  position: sticky;
+  top: var(--head-height, 56px);
+  height: calc(100svh - 56px);
+  overflow: hidden;
+  background-image: radial-gradient(color-mix(in oklab, var(--fg) 9%, transparent) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+.film.is-live .film-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: clamp(0, (var(--t, 0) - 0.44) / 0.32, 1);
+}
+.film.is-live .film-hero {
+  position: absolute;
+  inset: 46% var(--gutter) auto;
+  padding: 0;
+  opacity: calc(1 - var(--gone));
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(calc(-50% - var(--open) * 36svh)) scale(calc(1 - var(--open) * 0.74));
+  transition: visibility 0.24s;
+  z-index: 3;
+}
+.film.is-live .film-hero.on {
+  visibility: visible;
+  pointer-events: auto;
+}
+.film.is-live .film-hero > :not(h1) {
+  opacity: var(--rest);
+}
+.film.is-live .film-line {
+  display: block;
+  position: absolute;
+  inset: 0 var(--gutter) auto;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: clamp(14px, 1.5vw, 21px);
+  font-weight: 720;
+  letter-spacing: -0.015em;
+  line-height: var(--head);
+  text-align: center;
+  white-space: nowrap;
+  opacity: var(--in);
+  pointer-events: none;
+  transition: scale 0.4s ease-out;
+  z-index: 3;
+}
+.film-line span {
+  background: linear-gradient(transparent 60%, color-mix(in oklab, var(--yellow) 70%, transparent) 60%) no-repeat 0 0 / 0 100%;
+  transition: color 0.24s, background-size 0.36s ease-out;
+}
+.film-line span.lit {
+  color: var(--fg);
+  background-size: 100% 100%;
+}
+.film.is-live[data-chapter='finale'] .film-line {
+  scale: 1.14;
+}
+.film.is-live .film-caps {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.film.is-live .film-cap {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(var(--head) + (100% - var(--head) - 54px) / 2);
+  width: var(--cap-w);
+  padding: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s, visibility 0.24s;
+  z-index: 3;
+}
+.film.is-live .film-cap.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.film.is-live .film-cap h2 {
+  font-size: clamp(26px, 2.9vw, 44px);
+}
+.film.is-live .film-cap .w {
+  display: inline-block;
+  overflow: hidden;
+  padding-block: 0.08em;
+  margin-block: -0.08em;
+  vertical-align: top;
+}
+.film.is-live .film-cap .w > span {
+  display: inline-block;
+  transform: translateY(112%);
+}
+.film.is-live .film-cap.on .w > span {
+  animation: film-rise 0.56s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 26ms);
+}
+@keyframes film-rise {
+  to {
+    transform: translateY(0);
+  }
+}
+.film.is-live .film-cap > p {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.film.is-live .film-cap.on > p {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.42s 0.2s, transform 0.42s 0.2s;
+}
+.film.is-live .film-badge {
+  transform: scale(0.7) rotate(-8deg);
+  transition: transform 0.2s;
+}
+.film.is-live .film-cap.on .film-badge {
+  transform: none;
+  transition: transform 0.46s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.film.is-live .film-next {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.film.is-live .film-cap.handoff .film-next {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.film.is-live .film-cap.handoff .film-next b {
+  animation: film-nudge 1.1s ease-in-out infinite;
+}
+@keyframes film-nudge {
+  50% {
+    transform: translateX(3px) scale(1.08);
+  }
+}
+.film-hint {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 26px 0 0;
+  color: var(--fg-faint);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.film-steps {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 36px;
+}
+.film-steps i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 17px;
+  background: var(--yellow-dark);
+  mask: var(--foot) center / contain no-repeat;
+  transform: rotate(180deg) scaleX(-1);
+  animation: film-step 1.7s ease-in-out infinite;
+}
+.film-steps i + i {
+  top: 18px;
+  left: 14px;
+  transform: rotate(180deg);
+  animation-delay: 0.42s;
+}
+@keyframes film-step {
+  0%,
+  100% {
+    opacity: 0.14;
+  }
+  28%,
+  58% {
+    opacity: 1;
+  }
+}
+.film.is-live .film-views {
+  display: inline-flex;
+  position: absolute;
+  top: 6px;
+  right: var(--gutter);
+  opacity: var(--in);
+  z-index: 4;
+}
+.film.is-live[data-chapter='hero'] .film-views,
+.film.is-live[data-chapter='hero'] .film-rail {
+  pointer-events: none;
+}
+.film.is-live .film-views:focus-within,
+.film.is-live .film-rail:focus-within {
+  opacity: 1;
+}
+.film.is-still .film-views {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 14px;
+}
+
+/* The scrubber. */
+.film.is-live .film-rail {
+  display: flex;
+  position: absolute;
+  inset: auto var(--gutter) 0;
+  height: 54px;
+  align-items: center;
+  gap: 14px;
+  opacity: var(--in);
+  z-index: 4;
+}
+.film-play {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 650;
+}
+.film-play [data-play-label] {
+  min-width: 2.7em;
+  text-align: left;
+}
+.film-play-icon {
+  width: 0;
+  height: 0;
+  border-block: 4.5px solid transparent;
+  border-left: 7px solid currentColor;
+}
+.film.is-playing .film-play-icon {
+  width: 7px;
+  height: 9px;
+  border: 0;
+  border-inline: 2.5px solid currentColor;
+}
+.film-skip {
+  flex: none;
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.film-track {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.film-track-line {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.film-track-fill {
+  width: calc(var(--p, 0) * 100%);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--yellow-dark);
+}
+.film-stop {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+}
+.film-stop > span {
+  display: grid;
+  place-items: center;
+  min-width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  color: transparent;
+  font-size: 0;
+}
+.film-stop.is-letter > span {
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-elev);
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 900;
+  transition: transform 0.25s, background 0.25s, color 0.25s, border-color 0.25s;
+}
+.film-stop.is-letter.past > span {
+  border-color: var(--yellow-dark);
+  background: color-mix(in oklab, var(--yellow) 30%, var(--bg-elev));
+  color: var(--fg);
+}
+.film-stop.is-letter.on > span {
+  transform: scale(1.22);
+  border-color: var(--yellow-dark);
+  background: var(--yellow);
+  color: #18181b;
+}
+
+/* Phones: the caption on top, the scene below. */
+.is-portrait .film-cap {
+  right: var(--gutter);
+  width: auto !important;
+  top: calc(var(--head) + 44px) !important;
+  transform: none !important;
+}
+.is-portrait .film-cap h2 {
+  font-size: clamp(21px, 6vw, 30px) !important;
+}
+.is-portrait .film-cap > p {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.36;
+}
+.is-portrait .film-badge {
+  float: left;
+  width: 30px;
+  height: 30px;
+  margin: 0 9px 0 0;
+  font-size: 18px;
+}
+.is-portrait .film-next {
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.film.is-live .is-portrait .film-views {
+  right: auto;
+  left: var(--gutter);
+  top: calc(var(--head) + 6px);
+  font-size: 11.5px;
+}
+.is-portrait .film-stop.is-letter {
+  width: 20px;
+  margin-left: -10px;
+}
+.is-portrait .film-stop.is-letter > span {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 10.5px;
+}
+.is-portrait .film-views > span,
+.is-portrait .film-play [data-play-label],
+.is-portrait .film-skip-more {
+  display: none;
+}
+.is-portrait .film-rail {
+  gap: 8px;
+}
+.is-portrait .film-cap .actions {
+  margin-top: 10px;
+}
+.is-portrait .film-cap .button {
+  min-height: 0;
+  padding: 7px 12px;
+  font-size: 12.5px;
+}

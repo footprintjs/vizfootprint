@@ -1,0 +1,123 @@
+/**
+ * Every word on the home page that changes with the view. Product, Technical and Business
+ * describe the same library to different readers. The words change and nothing else does.
+ */
+import type { ChapterId } from './film/timeline.ts';
+
+export const VIEWS = [
+  { key: 'product', label: 'Product' },
+  { key: 'technical', label: 'Technical' },
+  { key: 'business', label: 'Business' },
+] as const;
+export type ViewKey = (typeof VIEWS)[number]['key'];
+type InEveryView = Readonly<Record<ViewKey, string>>;
+
+const same = (text: string): InEveryView => ({ product: text, technical: text, business: text });
+
+export const LEDE: InEveryView = {
+  product: 'Chat and charts on one screen. The agent points, filters and compares where you can see it. You can change any step, and the steps become the story.',
+  technical: 'React charts that describe themselves to an agent, tools that act on the marks, and a log of every step. Bring your own model and your own chart library.',
+  business: 'Your team and an AI agent look at the same charts. Every step is visible, anyone can change one, and the answer arrives with its evidence.',
+};
+
+export interface Caption {
+  readonly h: string;
+  readonly s: InEveryView;
+}
+
+export const CAPTIONS: Readonly<Record<ChapterId, Caption>> = {
+  made: {
+    h: 'Anyone can make a chart now.',
+    s: same('Ask in the chat and one arrives, with an answer beside it.'),
+  },
+  dead: {
+    h: 'Then it just sits there.',
+    s: {
+      product: 'It is a picture. You cannot press it, split it or ask it where the answer came from.',
+      technical: 'The output is pixels or a spec in a message. No state, no selection, no link back to the rows.',
+      business: 'The next question starts again from nothing, and nobody can check the first answer.',
+    },
+  },
+  think: {
+    h: 'People think on charts.',
+    s: same('They point, compare, doubt and look again. The chart is where the thinking happens.'),
+  },
+  word: {
+    h: 'Let the agent think there too.',
+    s: same('The same charts and the same moves, where you can see them. Five steps.'),
+  },
+  c: {
+    h: 'Connect the charts.',
+    s: {
+      product: 'Each chart tells the agent what it shows: the axes, the units, the filters, what is on screen now. No screenshots.',
+      technical: 'Each mounted chart publishes a small typed description of its fields, scales, units and selection. Bind D3, visx, ECharts, Highcharts or Vega-Lite the same way.',
+      business: 'The agent sees the charts your team sees, with the same filters. You keep the charts you already have.',
+    },
+  },
+  h: {
+    h: 'Hook each thought to a chart.',
+    s: {
+      product: 'It is a chain of thought you can see. Every step lands on the marks it is about.',
+      technical: 'A step is a tool call that names real marks. If a mark is not on the screen, the call is refused, not guessed.',
+      business: 'You do not take the answer on trust. You watch each step land on the chart it comes from.',
+    },
+  },
+  a: {
+    h: 'Adjust any step.',
+    s: {
+      product: 'Split it, filter it, change the chart. The agent carries on from what you did.',
+      technical: 'Your press and the agent’s call are the same kind of step in one log. The next turn carries what changed.',
+      business: 'The person who knows the business stays in the loop, with a hand on the chart.',
+    },
+  },
+  turn: {
+    h: 'One step can turn the answer round.',
+    s: same('The first answer was true of the total and wrong at every airport. It took one person to ask the chart again.'),
+  },
+  r: {
+    h: 'Retrace the path.',
+    s: {
+      product: 'Every step is kept, yours and the agent’s. Go back to one, try another way and compare the two.',
+      technical: 'One log that only grows, with named paths. Seek, branch, compare and replay, with who asked and why on each step.',
+      business: 'Nobody has to ask how you got there. The path is there to replay.',
+    },
+  },
+  t: {
+    h: 'Tell the story.',
+    s: {
+      product: 'Keep the steps that matter. Each sentence stays linked to its chart and opens it as it was.',
+      technical: 'Bookmarks and notes become story data. A cited phrase opens its step and lights the marks it is about.',
+      business: 'The report is made of the work itself, so every claim in it can be opened.',
+    },
+  },
+  limit: {
+    h: 'It shows the steps. It does not make them right.',
+    s: same('You see what the agent did on the charts, not its private reasoning. A step can still be wrong. Now you can see which one.'),
+  },
+  chain: {
+    h: 'Each step makes the next one possible.',
+    s: same('Take one away and the thought has nowhere to land.'),
+  },
+  finale: {
+    h: 'Chat and charts, one line of thought.',
+    s: same('Yours and the agent’s, on the same charts, kept step by step.'),
+  },
+};
+
+/** The five steps, and what each one is for. */
+export const STEPS = [
+  { letter: 'C', verb: 'Connect', line: 'Connect the charts,', why: 'so you both look at the same thing.' },
+  { letter: 'H', verb: 'Hook', line: 'Hook each thought,', why: 'so you can see what the agent sees.' },
+  { letter: 'A', verb: 'Adjust', line: 'Adjust any step,', why: 'so you stay in charge.' },
+  { letter: 'R', verb: 'Retrace', line: 'Retrace the path,', why: 'so anyone can check it.' },
+  { letter: 'T', verb: 'Tell', line: 'Tell the story,', why: 'so the answer arrives with its evidence.' },
+] as const;
+
+/** The line that hands one chapter to the next. */
+export const NEXT: Partial<Readonly<Record<ChapterId, { readonly step: number; readonly to?: string }>>> = {
+  c: { step: 0, to: 'H' },
+  h: { step: 1, to: 'A' },
+  turn: { step: 2, to: 'R' },
+  r: { step: 3, to: 'T' },
+  t: { step: 4 },
+};
