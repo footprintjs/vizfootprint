@@ -30,14 +30,17 @@ function open() {
     investigation: 'compare',
   });
   const locators = createViewLocators([ID]);
+  // stops an act on its way when the rows change under it: the pointer does not land on an old chart
+  const halt = { stop: new AbortController() };
   const tools = onScreen(vizAsTools(session, { as: 'agent' }), {
     pointer: createPointer(),
+    signal: () => halt.stop.signal,
     views: (viewId) => {
       const locate = locators.get(viewId);
       return locate && { locate, element: '#pipes-chart', shows: { x: 'drink' }, bands: ['x'] };
     },
   });
-  return { session, view: createSessionView(sessionSource(session), { as: 'user' }), dashboard, now, assistant, locators, tools };
+  return { session, view: createSessionView(sessionSource(session), { as: 'user' }), dashboard, now, assistant, locators, tools, halt };
 }
 type Turn = Awaited<ReturnType<ReturnType<typeof open>['assistant']['prepareWithMeasurements']>>;
 type Known = NonNullable<ReturnType<typeof applyMeasurementUpdate>>;
@@ -77,7 +80,7 @@ function Module({ id, name, says, children }: { id: string; name: string; says?:
 }
 
 export function Machine() {
-  const [{ session, view, dashboard, now, assistant, locators, tools }] = useState(open);
+  const [{ session, view, dashboard, now, assistant, locators, tools, halt }] = useState(open);
   const board = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(WAITS);
   const [drawn, setDrawn] = useState({ rows: WAITS, version: 1 });
@@ -124,9 +127,10 @@ export function Machine() {
   useEffect(() => {
     if (rows === sent.current) return;
     moving.current += 1;
-    let gone = false;
+    halt.stop.abort();
+    let fired = false;
     const wait = setTimeout(() => {
-      gone = true;
+      fired = true;
       const what = rows.find(({ count }, i) => count !== sent.current[i]!.count);
       sent.current = rows;
       const version = (versions.current += 1);
@@ -138,7 +142,7 @@ export function Machine() {
     }, 160); // while a slider moves, only where it rests
     return () => {
       clearTimeout(wait);
-      if (!gone) moving.current -= 1;
+      if (!fired) moving.current -= 1;
     };
   }, [rows]);
   /** Resolves once no change of the rows is on its way and the screen has drawn the last one. */
@@ -222,27 +226,29 @@ export function Machine() {
       setAnswers((all) => [...all, { n: all.length + 1, all: measurements.kind === 'full', readings }]);
     }
   };
-  // It never acts on an old answer: it waits for rows on their way, asks first if the answer is old, and looks again just
-  // before it acts.
+  // It never acts on an old answer: it waits for rows on their way, asks first if the answer is old, looks again just
+  // before it acts, and a change of the rows while the pointer moves stops the act.
   const act = async () => {
     setGaveUp(false);
-    for (let tries = 0; tries < 3; tries++) {
-      await rested();
-      if (!turn.current?.current()) await ask();
-      setBusy(true);
-      try {
+    setBusy(true);
+    try {
+      for (let tries = 0; tries < 3; tries++) {
+        await rested();
+        if (!turn.current?.current()) await asked();
         const longest = [...(known.current?.marks ?? [])].sort((a, b) => Number(b.measure) - Number(a.measure))[0];
         if (!longest) return;
         await send('act', `pick ${longest.label}`);
         if (moving.current > 0 || !turn.current?.current()) continue; // something changed on the way: ask again
+        halt.stop = new AbortController();
         await tools.call('viz.dispatch', { verb: 'select', viewId: ID, field: 'drink', value: String(longest.label), intent: 'it waits longest' });
+        if (halt.stop.signal.aborted) continue; // the rows changed while the pointer moved: nothing landed, ask again
         await view.refresh();
         return;
-      } finally {
-        setBusy(false);
       }
+      setGaveUp(true); // the screen kept changing: it says so, and does not pick
+    } finally {
+      setBusy(false);
     }
-    setGaveUp(true); // the screen kept changing: it says so, and does not pick
   };
 
   const fresh = Boolean(turn.current?.current());
