@@ -1558,7 +1558,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--vzf-ink-faint);
+  color: var(--vzf-ink-soft);
   background: var(--vzf-surface);
   padding: var(--vzf-space-1) var(--vzf-space-2);
   border-bottom: 1px solid var(--vzf-line);
@@ -1570,8 +1570,12 @@
 }
 :where(.vzf) .vzf-table thead th[tabindex]:hover,
 :where(.vzf) .vzf-table thead th[tabindex]:focus-visible {
-  color: var(--vzf-brand);
-  outline: none;
+  color: var(--vzf-ink);
+  text-decoration: underline;
+}
+:where(.vzf) .vzf-table thead th[tabindex]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 :where(.vzf) .vzf-table tbody td {
   padding: var(--vzf-space-1) var(--vzf-space-2);

@@ -324,7 +324,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       data-vzf-chart="table"
     >
       {sortNotice && <p role="status" id={sortNoticeId}>{sortNotice}</p>}
-      {orderLine && <p className="vzf-table-order vzf-muted" id={sortOrderId}>{orderLine}</p>}
+      {orderLine && <p className="vzf-table-order vzf-soft" id={sortOrderId}>{orderLine}</p>}
       {data.length === 0 ? (
         <div className="vzf-empty" role="status">
           no rows to show
@@ -332,7 +332,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
       ) : (
         <>
           {keep && (
-            <div className="vzf-table-status vzf-muted" role="status">
+            <div className="vzf-table-status vzf-soft" role="status">
               {visibleCount} of {data.length} rows match the current selection
             </div>
           )}

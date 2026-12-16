@@ -31,7 +31,7 @@ Start at the **Example** picker. Choose a case and press Tab. For interactive ma
 | Missing | One count is missing. West remains reachable with zero. East has no selectable bar. This case deliberately passes a null count from JavaScript. |
 | Histogram | Tab past two bins to the range control. Enter starts a preview. Right moves the lower value from 0 to 5. Tab reaches the upper value of 10. Escape restores focus without applying the preview. Space, Right, Enter applies 5–10 once. |
 | Scatter | The two points at the same coordinates retain separate names with both values. Tab reaches the range control. Shift+Tab returns to the picker. |
-| Table | From North, Up then Right reaches the minutes header. Enter sorts. Down then Enter selects West, now first. |
+| Table | From North, Up then Right reaches the minutes header. Check its focus outline. The browser checks the status and both header labels against their backgrounds in light and dark modes. Enter sorts. Down then Enter selects West, now first. |
 | Icons | One button reports seven of twelve seats and describes the North wing. It selects and clears record 7. The decorative icons add no keyboard stops. |
 | Headline | One read-only image says eight minutes and explains the units differ. Tab goes to Clear history. |
 | Unavailable | From the eight-minute button, Tab to Withdraw value and press Enter. The fallback replaces the button and its annotation. Shift+Tab returns to the picker. |

@@ -45,7 +45,7 @@ function luminance(rgb: Rgb): number {
 }
 
 /** WCAG contrast ratio between two colours, 1 (none) to 21 (black on white). */
-function contrast(a: Rgb, b: Rgb): number {
+export function contrast(a: Rgb, b: Rgb): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }

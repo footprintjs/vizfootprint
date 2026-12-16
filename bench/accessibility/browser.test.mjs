@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { pageHTML, tasks } from './page.mjs';
+import { checkTableContrast } from './tableContrast.mjs';
 
 let browser, html;
 beforeAll(async () => {
@@ -156,11 +157,12 @@ const checks = {
     await received();
   },
 
-  async Table({ tree, keys, focus, received }) {
+  async Table({ page, tree, keys, focus, received }) {
     expect(await tree()).toContainEqual(expect.objectContaining({ role: 'table', name: 'Wait by desk' }));
     await focus('row', 'row North');
     await keys('ArrowUp', 'ArrowRight');
     await focus('columnheader', 'sort by minutes');
+    await checkTableContrast(page);
     await keys('Enter', 'ArrowDown');
     await focus('row', 'row West');
     await keys('Enter');
