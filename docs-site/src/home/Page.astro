@@ -7,7 +7,7 @@ interface Props { title: string; description: string; home?: boolean; skip: { to
 const { title, description, home = false, skip } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 // What a search engine or a shared link shows: the page's own address, its words, and one picture of the floor.
-const full = home ? title : `${title} · VizFootprint`;
+const full = home || title.includes('VizFootprint') ? title : `${title} · VizFootprint`;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 const picture = new URL(`${base}/social.jpg`, Astro.site).href;
 const about = home && {
@@ -43,7 +43,7 @@ const about = home && {
     <meta property="og:locale" content="en" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={picture} />
-    {about && <script type="application/ld+json" set:html={JSON.stringify(about)} />}
+    {about && <script type="application/ld+json" set:html={JSON.stringify(about).replaceAll('<', '\\u003c')} />}
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (function () {

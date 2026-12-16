@@ -5,7 +5,7 @@ import { Code } from 'astro:components';
 import Page from '../../home/Page.astro';
 import Footer from '../../home/Footer.astro';
 import Exhibit from '../../gallery/Exhibit.tsx';
-import { GROUPS, PIECES } from '../../gallery/list.ts';
+import { GROUPS, PIECES, describe } from '../../gallery/list.ts';
 
 export function getStaticPaths() {
   return PIECES.map((piece, i) => ({
@@ -19,7 +19,7 @@ const files = import.meta.glob<string>('../../gallery/examples/*.tsx', { query: 
 const code = files[`../../gallery/examples/${piece.id}.tsx`]!.trim();
 ---
 
-<Page title={`${piece.name}: a live example`} description={`${piece.says} Live, with its code and the context an agent reads from it.`} skip={{ to: '#main', says: 'Skip to the example' }}>
+<Page title={`${piece.name}: a live example`} description={describe(piece)} skip={{ to: '#main', says: 'Skip to the example' }}>
   <article class="one-piece">
     <p class="kicker"><a href={`${base}/components/#${group.id}`}>{group.title}</a></p>
     <h1>{piece.name}</h1>

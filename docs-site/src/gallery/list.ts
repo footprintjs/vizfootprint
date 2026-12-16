@@ -22,7 +22,7 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'axes', name: 'Axes', says: 'An empty plot. Change the longest wait, and the steps stay round numbers.', watch: 'The range of y follows, before a single mark is drawn.' },
       { id: 'dots', name: 'Dots on axes', says: 'Two axes and a circle for each order: a scatter plot, from parts. Press a dot to pick its drink.', watch: 'A chart made of parts is told about like any other.', agent: true },
       { id: 'drag', name: 'Drag to pick', says: 'Drag across, and the ends snap to real orders.', watch: 'The pick is kept as a range of minutes.' },
-      { id: 'marks', name: 'Marks and a rule', says: 'Dots, stems, bars and a goal line on one shared plot. A shop with no number is listed as missing, not drawn at zero.', watch: 'Each layer is described on its own.' },
+      { id: 'marks', name: 'Marks and a rule', says: 'Dots, stems, bars and a goal line on one plot. A shop with no number is shown as missing, not drawn at zero.', watch: 'Each layer is described on its own.' },
     ],
   },
   {
@@ -101,6 +101,8 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
 ];
 
 export const PIECES = GROUPS.flatMap(({ pieces }) => pieces);
+/** What a search engine shows for a piece's own page. */
+export const describe = ({ says }: Piece) => `${says} Live, with its code and what an agent reads.`;
 
 /** More shapes, each drawn with plain SVG and described in the same way. They live with the demos. */
 export const SHAPES = 'https://footprintjs.github.io/vizfootprint-demos/recipes/catalog/';
