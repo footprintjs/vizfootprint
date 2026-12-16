@@ -2,13 +2,13 @@
 import type { BarDatum } from 'vizfootprint-ui';
 import { AIRLINES, AIRPORTS, FLIGHTS } from '../flights.ts';
 
-export interface Row {
+export type Row = {
   readonly id: string;
   readonly airline: string;
   readonly airport: string;
   readonly flights: number;
   readonly delayed: number;
-}
+};
 
 export const ROWS: readonly Row[] = FLIGHTS.map(({ airline, airport, onTime, delayed }) => ({
   id: `${airline} at ${airport}`,

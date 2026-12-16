@@ -1,0 +1,41 @@
+---
+/** The five steps again, this time as the code you write. Each snippet is a file that the checks run. */
+import { Code } from 'astro:components';
+import { STEPS } from './copy';
+import connect from '../snippets/connect.ts?raw';
+import hook from '../snippets/hook.ts?raw';
+import adjust from '../snippets/adjust.tsx?raw';
+import retrace from '../snippets/retrace.ts?raw';
+import tell from '../snippets/tell.ts?raw';
+
+const shown = (file: string) => file.slice(file.indexOf('// show\n') + 8, file.indexOf('// end')).replaceAll('export ', '').trim();
+
+const CARDS = [
+  { code: connect, lang: 'ts', h: 'Say what you have', s: 'Rows and charts, declared as data. From here on, a pick in one chart filters the others.' },
+  { code: hook, lang: 'ts', h: 'Hand your model the same charts', s: 'It makes the call. The arrow goes to the bar, and the step lands at the press.' },
+  { code: adjust, lang: 'tsx', h: 'Draw a chart a person can press', s: 'Their press is the same kind of step as the agent’s, in the same list.' },
+  { code: retrace, lang: 'ts', h: 'Read the path, or go back', s: 'Every step says who asked for it and why.' },
+  { code: tell, lang: 'ts', h: 'Turn the steps into a story', s: 'The story is plain data. Show it as a page, as slides or in your own layout.' },
+] as const;
+---
+
+<section id="code" class="band">
+  <h2>What you write.</h2>
+  <p class="band-lede">The five steps as code. You bring the model, and the charts run without one.</p>
+  <ol class="code-cards">
+    {
+      CARDS.map(({ code, lang, h, s }, i) => (
+        <li>
+          <header>
+            <span class="letter" aria-hidden="true">{STEPS[i]!.letter}</span>
+            <div>
+              <h3>{h}</h3>
+              <p>{s}</p>
+            </div>
+          </header>
+          <Code code={shown(code)} lang={lang} themes={{ light: 'github-light', dark: 'github-dark' }} defaultColor={false} />
+        </li>
+      ))
+    }
+  </ol>
+</section>

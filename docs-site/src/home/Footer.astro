@@ -1,0 +1,22 @@
+---
+import { SOURCE } from './flights';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const repo = 'https://github.com/footprintjs/vizfootprint';
+---
+
+<section class="band last">
+  <h2>Put a thought on a chart.</h2>
+  <p class="band-lede">Open source, MIT licensed. Bring your data, your charts and your model.</p>
+  <div class="actions">
+    <a class="button main" href={`${base}/start/`}>Get started</a>
+    <a class="button" href={repo}>View on GitHub</a>
+  </div>
+</section>
+<footer class="site-foot">
+  <p>
+    VizFootprint is part of the <a href="https://footprintjs.github.io/">FootprintJS</a> family, with
+    <a href="https://footprintjs.github.io/footPrint/">FootPrint</a> for pipelines that explain themselves and
+    <a href="https://agentfootprint.dev/">AgentFootprint</a> for agents that do.
+  </p>
+  <p class="small">The flights on this page are real. {SOURCE.full}</p>
+</footer>

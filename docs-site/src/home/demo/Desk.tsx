@@ -16,7 +16,7 @@ import {
   useTimeTravel,
   useViewInteractions,
 } from 'vizfootprint-ui';
-import { ROWS, flightBars, shareBars, type Row, type SplitBy } from './bars.ts';
+import { ROWS, flightBars, shareBars, type SplitBy } from './bars.ts';
 import { openDesk, type Asked } from './desk.ts';
 import { QUESTIONS, ask, type QuestionId } from './guide.ts';
 import { Hook } from './Hook.tsx';
@@ -25,7 +25,6 @@ import { Story } from './Story.tsx';
 import { isWriting, stepsOf, type Step } from './thread.ts';
 
 const WHO = { agent: 'Guide', user: 'You' } as const;
-type Keep = (row: Row) => boolean;
 
 /** The room a chart has been given, so its words keep their size. */
 function useRoom(): readonly [RefObject<HTMLDivElement | null>, { width: number; height: number }] {
@@ -180,7 +179,7 @@ export default function LiveDesk() {
             field="airline"
             encoding={{ x: split, category: split }}
             {...(split === 'airport' && { groupField: 'airline' })}
-            data={shareBars(split, share.keep as Keep)}
+            data={shareBars(split, share.keep)}
             measure={{ field: 'share', label: 'Delayed', unit: '%' }}
             selection={share.selection}
             onEmit={busy ? undefined : share.onEmit}
@@ -243,7 +242,7 @@ export default function LiveDesk() {
             viewId={FLOWN}
             field="airport"
             groupField="airline"
-            data={flightBars(flown.keep as Keep)}
+            data={flightBars(flown.keep)}
             measure={{ field: 'flights', label: 'Flights' }}
             selection={flown.selection}
             onEmit={busy ? undefined : flown.onEmit}

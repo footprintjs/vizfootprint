@@ -1,0 +1,17 @@
+---
+import { QUESTIONS } from './copy';
+---
+
+<section id="faq" class="band">
+  <h2>Questions.</h2>
+  <div class="faq">
+    {
+      QUESTIONS.map(({ q, a }) => (
+        <details>
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>
