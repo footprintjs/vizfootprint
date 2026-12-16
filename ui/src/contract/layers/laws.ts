@@ -1,4 +1,5 @@
 import { drawsIntervalBrush, drawsZeroGuide, mayTakeFirstScale } from 'vizfootprint/def';
+import { numberText } from '../../primitives/amount.js';
 import type { LayeredLayerSpec } from './spec.js';
 import type { ColumnScale, LayerCheck, LayerFacts } from './types.js';
 
@@ -34,5 +35,5 @@ export function acceptAsGiven(spec: LayeredLayerSpec): LayerCheck<LayeredLayerSp
 /** A count in words, for a layer's `describe`: `no bars`, `one bar`, `3 bars`. */
 export function countWords(count: number, one: string, many: string): string {
   if (count === 1) return one;
-  return `${count === 0 ? 'no' : String(count)} ${many}`;
+  return `${count === 0 ? 'no' : numberText(count)} ${many}`;
 }

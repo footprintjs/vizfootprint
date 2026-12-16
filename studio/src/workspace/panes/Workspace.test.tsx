@@ -178,10 +178,15 @@ describe('Side by side', () => {
     const moved = vi.fn();
     Object.assign(handle, { setPointerCapture: moved, hasPointerCapture: (id: number) => id === 7 });
     vi.spyOn(handle.parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(50, 0, 1016, 700));
-    const pointer = (kind: string, pointerId: number, clientX: number, button = 0) =>
-      fireEvent(handle, Object.assign(new MouseEvent(kind, { button, clientX, bubbles: true }), { pointerId }));
-    pointer('pointerdown', 9, 350, 2);
-    pointer('pointerdown', 7, 558);
+    const pointer = (kind: string, pointerId: number, clientX: number, init: MouseEventInit = {}) =>
+      fireEvent(handle, Object.assign(new MouseEvent(kind, { clientX, bubbles: true, cancelable: true, ...init }), { pointerId }));
+    // a press that opens a menu is no drag
+    expect(pointer('pointerdown', 9, 350, { button: 2 })).toBe(true);
+    expect(pointer('pointerdown', 9, 350, { ctrlKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(handle);
+    // the press is the separator's: the browser starts no selection and no drag from it, and the focus still moves
+    expect(pointer('pointerdown', 7, 558)).toBe(false);
+    expect(document.activeElement).toBe(handle);
     expect(moved.mock.calls).toEqual([[7]]);
     pointer('pointermove', 8, 250);
     expect(handle.getAttribute('aria-valuenow')).toBe('50');

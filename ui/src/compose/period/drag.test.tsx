@@ -5,8 +5,8 @@ import { DataTime, type DataTimeProps } from './index.js';
 
 afterEach(cleanup);
 
-function pointer(el: HTMLElement, type: string, id = 9, button = 0) {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button });
+function pointer(el: HTMLElement, type: string, id = 9, button = 0, ctrlKey = false) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button, ctrlKey });
   Object.defineProperty(event, 'pointerId', { value: id });
   return fireEvent(el, event);
 }
@@ -23,8 +23,10 @@ function setup() {
 
 it('previews the drag, ignores a second pointer, survives equal renders and writes once', () => {
   const { view, slider, move, onCommit, onPreview, draw } = setup();
+  // the second button, or Ctrl, which opens the menu on a Mac: the thumb stays
   expect(pointer(slider, 'pointerdown', 1, 2)).toBe(false);
-  pointer(slider, 'pointerdown');
+  expect(pointer(slider, 'pointerdown', 1, 0, true)).toBe(false);
+  expect(pointer(slider, 'pointerdown')).toBe(true);
   move(1);
   expect(slider.getAttribute('aria-valuetext')).toBe('Q2 (preview)');
   expect(pointer(slider, 'pointerdown', 10)).toBe(false);

@@ -4,6 +4,7 @@ import { frameDomains, groupValueOf, MAX_FACETS, type FacetDecl, type ViewEncodi
 import { wholeViewWindow, type ViewQueryResult } from 'vizfootprint/session';
 import { FRAME_ROW_LIMIT } from '../adapter/frame.js';
 import type { RenderEncodings } from '../contract/types.js';
+import { numberText } from '../primitives/amount.js';
 
 type Window = Extract<ViewQueryResult, { ok: true }>;
 type Frame = ReturnType<typeof frameDomains>;
@@ -110,7 +111,7 @@ export function planGrid(
   }
   if (groups.size > MAX_FACETS)
     return {
-      message: `These rows have ${groups.size} facet groups. The grid can draw at most ${MAX_FACETS}. Choose a field with fewer groups.`,
+      message: `These rows have ${numberText(groups.size)} facet groups. The grid can draw at most ${MAX_FACETS}. Choose a field with fewer groups.`,
     };
   if (groups.size === 0)
     return {

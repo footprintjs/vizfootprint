@@ -44,6 +44,25 @@ describe('a control is offered by its view', () => {
     expect(document.querySelector(selector)).toBe(header);
     expect(whereOnPage()(sorted.placement, 'first')).toMatchObject({ found: false });
   });
+  const OFF = 'the title of the x axis cannot be pressed: it is switched off.';
+  const ABSENT = 'the title of the x axis has no place on screen: it is not on the page.';
+  it.each([
+    ['a real button', '<button data-axis-channel="x">Split by</button>', undefined],
+    ['an element that says it is one', '<g role="button" data-axis-channel="x"></g>', undefined],
+    ['a title nobody can press', '<text data-axis-channel="x">airline</text>', ABSENT],
+    ['a button that is off', '<button data-axis-channel="x" disabled>Split by</button>', OFF],
+    ['a control that says it is off', '<div role="button" aria-disabled="true" data-axis-channel="x">Split by</div>', OFF],
+    ['a control that says it is on', '<div role="button" aria-disabled="false" data-axis-channel="x">Split by</div>', undefined],
+  ])('a field is changed on the control that carries the channel: %s', (_, control, refused) => {
+    document.body.innerHTML = `<div id="view">${control}</div><button data-axis-channel="x">another view</button>`;
+    const drawn = document.querySelector('#view')!.firstElementChild!;
+    drawn.getBoundingClientRect = () => ({ left: 10, top: 10, width: 60, height: 20 }) as DOMRect;
+    document.elementFromPoint = () => drawn;
+    const place = act({ verb: 'reencode', channel: 'x', field: 'airport' });
+    if (!place.placed) throw new Error('expected a control');
+    expect(whereOnPage()(place.placement, 'first')).toMatchObject(refused === undefined ? { found: true, to: { x: 40, y: 20 } } : { found: false, status: 'no-place', says: refused });
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+  });
   it('a NUL cannot select a replacement character; a null key cannot name a row', () => {
     const nul = String.fromCharCode(0);
     expect(act({ verb: 'navigate', sort: [{ field: nul, dir: 'asc' }] }, { ...host, sortableHeaders: [nul] })).toMatchObject({ reason: 'no-place-known' });
@@ -158,6 +177,14 @@ describe('one landing for a row pick', () => {
   it('reports no drawn rows if a host stage cannot light a group', async () => {
     const result = await createPointer({ stage: recordingStage(), where: () => found, frames: null }).play(rows(['0', '1', '2', '3', '4', '5']), vi.fn());
     expect(result.says).toContain('0 of 6 selected rows. 6 not shown: "0", "1", "2", "3", "4" and more');
+  });
+  it('writes the rows of a long pick as people do: every count in its summary is grouped', async () => {
+    const ids = Array.from({ length: 2400 }, (_, i) => `r${i}`);
+    const half = ({ target }: Placement) => (target.on === 'chart' && target.question.kind === 'mark' && target.question.mark.by === 'row' && Number(target.question.mark.id.slice(1)) % 2 === 0 ? found : missing);
+    const stage = domStage();
+    const result = await createPointer({ stage, where: half, frames: null }).play(rows(ids), vi.fn());
+    stage.remove();
+    expect(result.says).toContain('Showing 1,200 of 2,400 selected rows. 1,200 not shown: "r1", "r3", "r5", "r7", "r9" and more.');
   });
 });
 

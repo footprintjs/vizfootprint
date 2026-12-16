@@ -108,7 +108,7 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
     { id: 'c', x: 90, y: 3 },
   ];
 
-  it('with no window the markup is what it was: no clip, no note; a chart that can record one adds only its keyboard control', () => {
+  it('with no window the markup is what it was: no clip, no note; a chart that can record one adds its keyboard control and says two fingers are its own', () => {
     const without = render(<VizScatter data={DATA} xField="x" yField="y" />).container.innerHTML;
     cleanup();
     expect(render(<VizScatter data={DATA} xField="x" yField="y" window={undefined} />).container.innerHTML).toBe(without);
@@ -117,7 +117,7 @@ describe('VizScatter draws a window, clipped, never filtered', () => {
     expect(absent.querySelector('.vzf-window-clip, .vzf-window-note')).toBeNull();
     // the control is one more thing in the root, so the root is a group (an image's children are presentational)
     expect(absent.querySelector('svg.vzf-scatter')!.getAttribute('role')).toBe('group');
-    expect(withoutWindowKeys(absent).innerHTML.replace('role="group"', 'role="img"')).toBe(without);
+    expect(withoutWindowKeys(absent).innerHTML.replace('role="group"', 'role="img"').replace(' data-vzf-drag="pinch"', '')).toBe(without);
   });
 
   it('says the window in its own words and in its name, with a reset that records the whole range', () => {

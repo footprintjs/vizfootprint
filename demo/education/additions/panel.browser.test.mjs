@@ -33,7 +33,7 @@ it('restores the approved gender comparison, links both marks per year and close
       const opener = button('Open added chart');
       const dialog = page.getByRole('dialog', { name: 'Added comparison' });
       await button('Open live view').click();
-      expect(await selected.getAttribute('aria-label')).toBe('select 2022 (2327)');
+      expect(await selected.getAttribute('aria-label')).toBe('select 2022 (2,327)');
       if (mobile) {
         expect(await chart.count()).toBe(0);
         await opener.tap();
@@ -50,8 +50,8 @@ it('restores the approved gender comparison, links both marks per year and close
         await pair.first().waitFor();
         expect(await pair.count()).toBe(2);
         expect(await page.locator('.vzf-pointer-arrow').isVisible()).toBe(true);
-        expect(await page.locator('.vzf-pointer-note').innerText()).toMatch(/2024.*3019/);
-        expect(await selected.getAttribute('aria-label')).toBe('select 2022 (2327)');
+        expect(await page.locator('.vzf-pointer-note').innerText()).toMatch(/2024.*3,019/);
+        expect(await selected.getAttribute('aria-label')).toBe('select 2022 (2,327)');
         await pair.first().waitFor({state: 'detached'});
       }
       expect(await bars.evaluateAll(els => els.every(el => {
@@ -63,22 +63,22 @@ it('restores the approved gender comparison, links both marks per year and close
       expect(await chart.locator('tr[data-year="2022"] td').allTextContents()).toEqual(['2,327', '2,827']);
       const pressed = () => chart.locator('.vzf-barrect[aria-pressed=true]').evaluateAll(els =>
         els.map(el => el.getAttribute('aria-label').split(' — ')[0]));
-      expect(await pressed()).toEqual(['2022, Female: 2327', '2022, Male: 2827']);
+      expect(await pressed()).toEqual(['2022, Female: 2,327', '2022, Male: 2,827']);
 
       const previous = chart.locator('.vzf-barrect[aria-label^="2021, Male:"]');
       if (mobile) await previous.tap();
       else await previous.press('Enter');
-      expect(await pressed()).toEqual(['2021, Female: 1792', '2021, Male: 2392']);
+      expect(await pressed()).toEqual(['2021, Female: 1,792', '2021, Male: 2,392']);
       expect(await bars.count()).toBe(10);
       if (mobile) {
         await dialog.getByRole('button', { name: 'Close' }).tap();
         await dialog.waitFor({ state: 'hidden' });
         expect(await opener.isVisible()).toBe(true);
       }
-      expect(await selected.getAttribute('aria-label')).toBe('select 2021 (1792)');
+      expect(await selected.getAttribute('aria-label')).toBe('select 2021 (1,792)');
       await button('Remove').click();
       await page.locator('.extra-card').waitFor({ state: 'detached' });
-      expect(await selected.getAttribute('aria-label')).toBe('select 2021 (1792)');
+      expect(await selected.getAttribute('aria-label')).toBe('select 2021 (1,792)');
       expect(errors).toEqual([]);
       await page.close();
     }

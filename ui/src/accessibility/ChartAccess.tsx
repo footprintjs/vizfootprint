@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { measureText } from '../primitives/amount.js';
 import type { ChartAccessSource, ChartAccessSnapshot } from './source.js';
 import { announceChange } from './updates.js';
 
@@ -71,7 +72,7 @@ function Description({ id, value }: { id: string; value: ChartAccessSnapshot | u
         <caption>{value.title} · measured marks</caption>
         <thead><tr><th scope="col">Mark</th><th scope="col">Value ({value.unit})</th><th scope="col">Selection</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.label}>
-          <th scope="row">{row.label}</th><td>{row.measure}</td><td>{row.outline}</td>
+          <th scope="row">{row.label}</th><td>{measureText(row)}</td><td>{row.outline}</td>
         </tr>)}</tbody>
       </table>}
     </details> : value && <p>Measured values unavailable.</p>}

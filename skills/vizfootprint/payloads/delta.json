@@ -45,9 +45,7 @@
         "actions": [
           "select",
           "brush"
-        ],
-        "hovered": 0,
-        "partlyHovered": 0
+        ]
       }
     }
   ]

@@ -1,5 +1,6 @@
-import { createElement, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import { createElement, useMemo, useRef, type ReactElement } from 'react';
 import type { RecordKey, RecordRef } from '../compose/links/types.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 interface Identity {
   readonly owner: object;
@@ -42,7 +43,7 @@ function LinkedMark({ read, preview, value, band, draw }: Mark & { preview: Reco
     preview(node, band && node ? node.parentElement! : undefined);
   }, [id?.owner ?? preview, id?.view, id?.key, value, band, !!read]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!read) return;
     read(element.current);
     return () => read(null);

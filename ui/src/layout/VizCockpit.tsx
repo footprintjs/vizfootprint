@@ -55,6 +55,7 @@ import { tokensToCSSVars, type ThemeMode, type ThemeTokens } from '../theme/inde
 import type { LayoutChange, LayoutPreset, LayoutView } from '../adapter/types.js';
 import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
 import { Icon } from '../primitives/icons.js';
+import { startsDrag } from '../primitives/takeDrag.js';
 import { TimeMenu } from './timeMenu.js';
 import { VizModal } from './VizModal.js';
 import { useLayoutMorph } from './layoutMorph.js';
@@ -556,6 +557,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
 
   // ── drag-to-reorder (pointer-based; the drop lands ONE order change) ──
   const beginDrag = (id: string) => (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!startsDrag(e)) return;
     e.preventDefault(); // no text selection under the drag
     setDragId(id);
     setOverId(null);

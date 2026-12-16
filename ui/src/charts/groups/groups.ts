@@ -9,6 +9,7 @@
  */
 import { cellString } from 'vizfootprint/data';
 import { GROUP_CHANNEL, groupList, groupValueOf } from 'vizfootprint/def';
+import { numberText } from '../../primitives/amount.js';
 
 /** The channel a mark's groups are bound on (the library's one name for it). */
 export { GROUP_CHANNEL };
@@ -173,7 +174,7 @@ export function groupRefusal(read: GroupRead, chart: string): string | undefined
   const alike = alikeRefusal(read, chart);
   if (alike !== undefined) return alike;
   if (read.names.length <= MAX_GROUPS) return undefined;
-  return `${read.names.length} groups in "${read.field}" — a ${chart} draws at most ${MAX_GROUPS} groups, one colour each. Bind group to a column with at most ${MAX_GROUPS} values, or show at most ${MAX_GROUPS} of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis 'rows'), since a fold over the table counts every value it holds.`;
+  return `${numberText(read.names.length)} groups in "${read.field}" — a ${chart} draws at most ${MAX_GROUPS} groups, one colour each. Bind group to a column with at most ${MAX_GROUPS} values, or show at most ${MAX_GROUPS} of its values: narrowing the rows does that only when the group channel is not folded or is folded over the rows (basis 'rows'), since a fold over the table counts every value it holds.`;
 }
 
 /**
@@ -183,7 +184,7 @@ export function groupRefusal(read: GroupRead, chart: string): string | undefined
  * (`NaN`, `Infinity`, `Invalid Date`). Empty when every row names a group.
  */
 export function unplacedNotes(read: GroupRead, noun: readonly [one: string, many: string]): string[] {
-  const rows = (count: number, what: string): string => `${count === 1 ? `1 ${noun[0]} has` : `${count} ${noun[1]} have`} ${what} and ${count === 1 ? 'is' : 'are'} not drawn.`;
+  const rows = (count: number, what: string): string => `${count === 1 ? `1 ${noun[0]} has` : `${numberText(count)} ${noun[1]} have`} ${what} and ${count === 1 ? 'is' : 'are'} not drawn.`;
   return [
     read.missing === 0 ? undefined : rows(read.missing, `no value in "${read.field}"`),
     read.empty === 0 ? undefined : rows(read.empty, `empty text in "${read.field}"`),
@@ -253,6 +254,6 @@ export function repeatNote(repeated: readonly string[], noun: readonly [one: str
   const one = repeated.length === 1;
   const shown = repeated.slice(0, REPEATS_NAMED);
   const more = repeated.length - shown.length;
-  const list = more === 0 ? groupWords(shown) : `${shown.join(', ')} and ${more} more`;
-  return `${one ? `1 ${noun[0]} repeats` : `${repeated.length} ${noun[1]} repeat`} a ${place} already drawn and ${one ? 'is' : 'are'} not drawn (the first is): ${list}.`;
+  const list = more === 0 ? groupWords(shown) : `${shown.join(', ')} and ${numberText(more)} more`;
+  return `${one ? `1 ${noun[0]} repeats` : `${numberText(repeated.length)} ${noun[1]} repeat`} a ${place} already drawn and ${one ? 'is' : 'are'} not drawn (the first is): ${list}.`;
 }

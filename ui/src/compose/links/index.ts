@@ -1,4 +1,5 @@
 import { linkedRef } from '../../charts/recordRef.js';
+import { scrollMoves } from '../../onScreen/scrollMoves.js';
 
 import { affected, attention } from './attention.js';
 import { companions, membershipOf, validKey, type Entry, type Membership } from './members.js';
@@ -36,11 +37,14 @@ export function createRecordLinks({ onChange }: { readonly onChange?: (key: Reco
     const win = source.element.ownerDocument.defaultView;
     if (!win) return false;
     for (const { element } of marks) element.setAttribute(cue, from ? 'viewer' : 'guide');
-    win.addEventListener('scroll', clear, true);
+    const scrolled = (event: Event) => {
+      if (marks.some(({ element }) => scrollMoves(event, element))) clear();
+    };
+    win.addEventListener('scroll', scrolled, true);
     win.addEventListener('resize', clear);
     active = { key, source, stop() {
       for (const { element } of marks) element.removeAttribute(cue);
-      win.removeEventListener('scroll', clear, true);
+      win.removeEventListener('scroll', scrolled, true);
       win.removeEventListener('resize', clear);
     } };
     onChange?.(key);

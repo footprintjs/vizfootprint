@@ -1,5 +1,6 @@
 import { quote } from 'vizfootprint/def';
 import type { ScreenBox } from '../../contract/locate.js';
+import { numberText } from '../../primitives/amount.js';
 import type { LandingStatus, Placement, PlayResult, PointerStage, PointerTarget, Where } from '../types.js';
 
 /** At most five separate gestures. Longer picks use a simultaneous highlight. */
@@ -62,11 +63,12 @@ export async function playRows(
   const visitsOnly = visits && play.glides && !together;
   const unshown = visitsOnly ? ids : ids.filter(id => missed.has(id));
   const pressed = status === 'pressed' ? ids.length - missed.size : 0;
+  // rows are visited one by one only up to INDIVIDUAL of them, so these counts never need grouping
   const visitWords = visitsOnly ? ` Pressed ${pressed} of ${ids.length} rows individually.` : '';
   const names = unshown.slice(0, INDIVIDUAL).map(id => quote(id)).join(', ');
   const more = unshown.length > INDIVIDUAL ? ' and more' : '';
   const count = ids.length - unshown.length;
-  const words = `Showing ${count} of ${ids.length} selected rows.${unshown.length ? ` ${unshown.length} not shown: ${names}${more}.` : ''}${ids.length > INDIVIDUAL ? ' More than five rows were selected, so none were pressed individually.' : ''}${visitWords}`;
+  const words = `Showing ${numberText(count)} of ${numberText(ids.length)} selected rows.${unshown.length ? ` ${numberText(unshown.length)} not shown: ${names}${more}.` : ''}${ids.length > INDIVIDUAL ? ' More than five rows were selected, so none were pressed individually.' : ''}${visitWords}`;
   if (boxes.length > 0) play.stage.highlightMany!(boxes, words);
   else if (count === 0) play.stage.highlight(null, words);
   else play.stage.label(words);

@@ -59,7 +59,7 @@ it('carries delivered chat across measures, retires an old picture and starts a 
     await button(/^Female graduates/).click();
     await ask('How many of those were women? Show me that bar.');
     await reply(1).waitFor();
-    await cue.filter({ hasText: /2020.*1477/ }).waitFor();
+    await cue.filter({ hasText: /2020.*1,477/ }).waitFor();
     expect(turns[1].state).toMatchObject({ tab: 'graduates', field: 'ict', metric: 'female', selected: '2022' });
     expect(turns[1].bars).toContainEqual({ label: '2022', measure: 2327, selected: true });
     expect(await selected.getAttribute('aria-pressed')).toBe('true');
@@ -77,7 +77,7 @@ it('carries delivered chat across measures, retires an old picture and starts a 
     expect(await cue.isVisible()).toBe(false);
     await ask('What about my selection?');
     await reply(3).waitFor();
-    await cue.filter({ hasText: /2022.*2327/ }).waitFor();
+    await cue.filter({ hasText: /2022.*2,327/ }).waitFor();
     expect(turns.map(turn => turn.previous)).toEqual([null, 'opaque-1', 'opaque-2', 'opaque-2']);
 
     await button('New chat').click();

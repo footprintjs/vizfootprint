@@ -1,8 +1,9 @@
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useRef } from 'react';
 import { layerAddress } from 'vizfootprint/def';
 import type { ChartDescription, ChartDescriptionInput } from './types.js';
 import { describe } from './describe.js';
 import { storeFor } from './store.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 export const Registry = createContext<ReturnType<typeof storeFor> | null>(null);
 
@@ -23,10 +24,10 @@ export function useChartDescription(describeChart: () => ChartDescriptionInput):
     const address = layer && viewId === layer.viewId ? layerAddress(viewId, layer.layerId) : viewId;
     description = describe(input, store.options, address);
   }
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (store && description) store.commit(id.current, description);
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const key = id.current;
     return () => store?.detach(key);
   }, [store]);

@@ -57,6 +57,7 @@ import { selfSelectedCell } from '../contract/selection.js';
 import { TICK_GAP_PX, TICK_LINE_PX, EMPTY_FILL, epochOf, dayOf, dateOfEpoch, rampStep, SEQ_RAMP_STEPS, domainOr, scaleFor, placeable, excludedNote, type OutsideAsk, type ChartDomain } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
+import { amountText } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf } from './axisTitle.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
@@ -482,7 +483,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
                 aria-pressed={clears}
                 aria-label={
                   hasData
-                    ? `${xName} ${range} and ${yName} ${yLabel} · ${count} ${countLabel}`
+                    ? `${xName} ${range} and ${yName} ${yLabel} · ${amountText(count, countLabel)}`
                     : `${xName} ${range} and ${yName} ${yLabel} · no ${countLabel}`
                 }
                 data-cell={`${c.x0}|${yLabel}`}
@@ -491,7 +492,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
               >
                 <title>
                   {hasData
-                    ? `${range} × ${yLabel} · ${count} ${countLabel} · click to ${clears ? 'clear' : 'select'}`
+                    ? `${range} × ${yLabel} · ${amountText(count, countLabel)} · click to ${clears ? 'clear' : 'select'}`
                     : `${range} × ${yLabel} · no ${countLabel} under the current selection`}
                 </title>
               </rect>
@@ -521,7 +522,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
           ))}
           {max > 0 ? (
             <text className="vzf-map-minmax" x={legendX(SEQ_RAMP_STEPS) + 4} y={height - 22}>
-              0 – {max} {countLabel}
+              0 – {amountText(max, countLabel)}
             </text>
           ) : (
             <text className="vzf-map-note" x={legendX(0)} y={height - 22}>

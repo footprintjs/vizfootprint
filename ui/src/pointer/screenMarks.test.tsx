@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { VizBar } from '../charts/VizBar.js';
+import { VizLine } from '../charts/VizLine.js';
 import { createVizScreenTools, type MarkFrame, type ScreenMark, type VizScreenTools } from './index.js';
 import { createVizDashboardAssistant } from './screenAssistant.js';
 
@@ -37,6 +38,7 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -62,6 +64,37 @@ describe('the same two calls over an opt-in renderer', () => {
     expect(await point(port, b, 1)).toMatchObject({ reason: 'refresh_context' });
     detach();
     expect(await read(port)).toMatchObject({ reason: 'unavailable' });
+  });
+
+  it('says a number beside the arrow the way the chart writes it, and hands the assistant the number itself', async () => {
+    const { port, marks } = fixture();
+    Object.assign(marks[0]!, { measure: 2008, plain: true });
+    Object.assign(marks[1]!, { measure: 3775 });
+    const answer = await read(port);
+    expect(answer.marks).toEqual([
+      { mark: expect.any(String), chart: 'c1', label: 'Q0', measure: 2008, outline: 'none' },
+      { mark: expect.any(String), chart: 'c1', label: 'Q1', measure: 3775, outline: 'none' },
+    ]);
+    const said = async (index: number) => {
+      expect(await point(port, answer, index)).toMatchObject({ ok: true, display: 'shown' });
+      return document.querySelector('.vzf-pointer-note')!.textContent;
+    };
+    expect([await said(0), await said(1)]).toEqual(['"Q0" · 2008 ms', '"Q1" · 3,775 ms']);
+  });
+
+  it('says a mean the way its dot’s tooltip does, and hands the assistant every digit of it', async () => {
+    const port = createVizScreenTools({ charts: [chart], revision: () => 'session', pages: true, glide: false });
+    ports.push(port);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 } as DOMRect);
+    const data = [{ at: 1, value: 3775 }, { at: 1, value: 3775 }, { at: 1, value: 3776 }];
+    const { container } = render(<VizLine data={data} screen={port.marks(chart.viewId)} yLabel="wait" />);
+    const dot = container.querySelector('.vzf-line-dot')!;
+    document.elementFromPoint = () => dot;
+    const answer = await read(port);
+    expect(answer.marks).toEqual([{ mark: expect.any(String), chart: 'c1', label: '1', measure: 11326 / 3, outline: 'none' }]);
+    expect(await point(port, answer)).toMatchObject({ ok: true, display: 'shown' });
+    expect(document.querySelector('.vzf-pointer-note')!.textContent).toBe('"1" · 3,775.33 ms');
+    expect(dot.querySelector('title')!.textContent).toContain('mean wait 3,775.33 ');
   });
 
   it('fails closed for malformed, duplicate, hidden and foreign marks', async () => {

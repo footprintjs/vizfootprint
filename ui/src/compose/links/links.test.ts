@@ -79,6 +79,20 @@ it('retires cues on scope replacement, movement, duplicate bindings and detached
   expect(marked()).toEqual([]);
 });
 
+it('keeps a cue while something beside the marks scrolls, and drops it when a scroll carries a mark away', () => {
+  const links = createRecordLinks();
+  const [list, chat] = ['section', 'section'].map(name => document.body.appendChild(document.createElement(name)));
+  const bar = el(), row = list!.appendChild(document.createElement('button'));
+  links.bind('chart', 'A')!(bar);
+  links.bind('rows', 'A')!(row);
+  bar.focus();
+  chat!.dispatchEvent(new Event('scroll'));
+  expect(marked()).toEqual([bar, row]);
+  list!.dispatchEvent(new Event('scroll'));
+  expect(marked()).toEqual([]);
+  links.dispose();
+});
+
 it('rejects empty keys, ignores stale senders and accepts string keys that look like properties', () => {
   const links = createRecordLinks();
   expect(links.bind('', 'id')).toBeUndefined();

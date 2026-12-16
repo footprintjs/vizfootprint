@@ -1,3 +1,4 @@
+import { amountText } from '../../primitives/amount.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 import { edgeLabel, type BinGeom } from '../histogramBins.js';
 import { hoverAttrs, hoverClass, hoverWords, markHover, type HoverPort, type HoverVoice } from '../hover/index.js';
@@ -74,7 +75,7 @@ export function OverlaidBins(props: OverlaidBinsProps): JSX.Element {
         const members = geoms.filter((g) => g.p0 === bin.p0 && g.p1 === bin.p1);
         const range = `${edgeLabel(bin.x0)}–${edgeLabel(bin.x1)}`;
         // each group's count in this bucket, in the groups' order; a group with no bin here is not named
-        const counts = read.names.flatMap((name) => members.filter((g) => groupOf(read, g.group) === name).map((g) => `${name}: ${String(g.count)} ${props.countLabel}`)).join(', ');
+        const counts = read.names.flatMap((name) => members.filter((g) => groupOf(read, g.group) === name).map((g) => `${name}: ${amountText(g.count, props.countLabel)}`)).join(', ');
         const hovered = markHover(props.hover, members.flatMap((g) => g.rowIds ?? []), members.reduce((n, g) => n + g.count, 0));
         const hoverSaid = hoverWords(hovered);
         const sel = props.isSelected(bin);

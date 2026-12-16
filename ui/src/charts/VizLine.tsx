@@ -97,7 +97,7 @@
  * claim nothing between slots, because on a band there is no between — a slot
  * with no point is a GAP, and the segments on either side stop at their own
  * points (a line does not invent a value for an empty slot). The axis is the
- * band's labels, fitted the way a bar chart fits its own (`fitTick`). Ticks,
+ * band's labels, fitted the way a bar chart fits its own (`namesMargin`). Ticks,
  * padding and the logarithm are y's business only; a band has none of them.
  * The navigate window is a run's: a band has no between to window.
  *
@@ -157,10 +157,11 @@ import { DrawingNote, MarkSlices, PathSlices, drawingName, evenSlices, pathPiece
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';
-import { extentFor, labelsFit, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, undatedNote, type OutsideAsk, declaredOn, bandWidth, bandCentre, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
-import { fitTick } from './tickFit.js';
+import { extentFor, labelsFit, roundTicksThatFit, ticksThatFit, epochOf, dayOf, dateOfEpoch, domainOr, scaleFor, placeable, roomyExtent, logTicks, logTickLabel, excludedNote, noValueNote, undatedNote, type OutsideAsk, declaredOn, bandWidth, bandCentre, crowdedMarksNote, padOnSide, type ChartDomain, type AxisSide, type RoundTick } from '../primitives/scales.js';
+import { MIN_PLOT, namesMargin, namesTicks } from './tickFit.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
+import { meanText, numberText } from '../primitives/amount.js';
 import { axisTitleOf } from './axisTitle.js';
 import { zeroGuideFor, zeroGuideRefusals } from '../primitives/zeroGuide.js';
 import { useHorizontalBrush, BrushOverlay } from '../primitives/brush.js';
@@ -444,12 +445,6 @@ const UNHOVERED = markHover(undefined);
  * computed there can never drift from the box drawn here.
  */
 export { PAD };
-/** Extra bottom room when a band label has to slant (the plot gives it up) — `VizBar`'s law, so a band line and a bar slant alike. */
-const SLANT_PAD = 40;
-/** Bottom pixels kept for the axis label, beneath the ticks. */
-const AXIS_LABEL_ROOM = 24;
-/** The plot height a slant may never take the chart below. */
-const MIN_PLOT = 40;
 export function VizLine(props: VizLineProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -625,11 +620,11 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // x-side markup below reads one word and the y-side another.
   const drawX = axes === true;
   const drawY = axes !== false;
-  // A BAND'S LABELS: one tick per slot at its centre, flat when it fits its slot and slanted (with the plot
-  // giving up SLANT_PAD, never below MIN_PLOT) when any does not — `VizBar`'s own law, through the same
-  // `fitTick`. No ticks, no tick room: with `axes={false}` the guide is the FRAME's, and giving up plot for
-  // labels this chart is not drawing would move its baseline off every other layer's. A run keeps PAD.b
-  // exactly, so nothing about a dated line moves.
+  // A BAND'S LABELS: one tick per slot at its centre, level while they all fit their slots, else the whole row
+  // written the way that keeps more of them (on a slant the plot gives up the room, never below MIN_PLOT) —
+  // `VizBar`'s own law, through the same `namesMargin`. No ticks, no tick room: with `axes={false}` the guide is the
+  // FRAME's, and giving up plot for labels this chart is not drawing would move its baseline off every other
+  // layer's. A run keeps PAD.b exactly, so nothing about a dated line moves.
   // (with no point painted, a band's labels are drawn only where the host gave the categories)
   const bandLabels = drawX && band !== undefined && (painted > 0 || givenBand !== undefined) ? band : [];
   /**
@@ -647,11 +642,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
     // Visible legend entries sit ABOVE the plot: the band's rows are laid out first and the plot starts
     // below them, so a legend of nine regions cannot sit on top of nine spiky lines (identity is never colour-alone).
     const top = pad.t + legend.height;
-    const slanted = bandLabels.some((name) => fitTick(name, slotWidth, 0).rotate);
-    const padB = slanted ? Math.min(pad.b + SLANT_PAD, Math.max(pad.b, h - top - MIN_PLOT)) : pad.b;
-    return { margin, legend, dateLayout, pad, top, padB };
+    const { bottom: padB, slanted, row } = namesMargin(bandLabels, { band: slotWidth, from: pad.l, pad: pad.b, height: h, top });
+    return { margin, legend, dateLayout, pad, top, padB, slanted, row };
   };
-  const { margin, legend, dateLayout, pad, top, padB } = layoutAt(width, height, noteRoom(groups), slot);
+  const { margin, legend, dateLayout, pad, top, padB, slanted, row } = layoutAt(width, height, noteRoom(groups), slot);
   // the frame's domain when a frame gave one, this chart's own extent otherwise (../primitives/scales.ts)
   const ownX = useMemo(() => extentFor(positions, (d) => d.at, 0, xKind), [positions, xKind]);
   // THE WINDOW, when one is given and this run can draw it (`./window`): it replaces the span x is drawn on
@@ -670,7 +664,6 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // WHERE THE Y AXIS STANDS: the plot edge on its side. `Axis` reads away from the plot on either side
   // and wears the hue its scale was handed (`scaleHue`), or nothing at all when no hue was handed.
   const yAxisX = props.axisSide === 'right' ? width - pad.r : pad.l;
-  const tickRoom = Math.max(0, padB - TICK_SLANT_DROP - AXIS_LABEL_ROOM);
   const bottom = height - padB;
   const y = scaleFor(yKind)(vlo, vhi, bottom, top);
 
@@ -753,15 +746,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
    */
   const nameOf = (key: string): string => (kind === 'dates' ? formatDate(key) : key);
   // THE X TICKS, PLACED for the axis part: a run's ≤3 dates with their inward anchors, then a band's
-  // one tick per slot, each fitted to its slot (`fitTick`: level and whole, or slanted and shortened
-  // with the whole name kept for hover)
+  // one tick per slot, written the way its whole row is (`namesTicks`)
   const xAxisTicks: AxisTick[] = [
     ...tickSpecs.map((d): AxisTick => ({ position: x(d.at), label: nameOf(d.key), textAnchor: d.anchor })),
-    ...bandLabels.map((name, i): AxisTick => {
-      const position = bandCentre(pad.l, slot, i);
-      const fit = fitTick(name, slot, tickRoom, position);
-      return fit.rotate ? { position, label: fit.text, slanted: true, ...(fit.clipped ? { title: name } : {}) } : { position, label: name };
-    }),
+    ...namesTicks(bandLabels, slanted, row),
   ];
   // a LINEAR value axis is ticked at round values inside the span it drew (`roundTicks`), each labelled
   // to the step's precision; a LOGARITHMIC one at decades, read off the scale's own clamped domain
@@ -922,10 +910,10 @@ export function VizLine(props: VizLineProps): JSX.Element {
         <circle key={sectionKey(p.section, p.key)}
           ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
             address: [s.name, p.section, p.key], label: name, measure: p.mean,
-            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n,
+            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, mean: true,
           }) : undefined}
           className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, sectionKey(p.section, p.key)])) : {})} cx={cx} cy={cy} r={3.5} fill={stroke}>
-          <title>{`${name} · mean ${yLabel} ${Math.round(p.mean * 100) / 100} (${p.n} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
+          <title>{`${name} · mean ${yLabel} ${meanText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
         </circle>
       );
     };
@@ -1093,8 +1081,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {/* axes frame — absent while the FRAME draws one merged guide for the stack; the x half absent
             while the frame draws x once and this chart draws only its own y (`axes: 'y'`) */}
         {/* the x axis (`Axis`): on a RUN, actual data dates with the edge labels turned inward so they never
-            clip at the plot edges or collide; on a BAND, one tick per slot at its centre, level when its
-            label fits the slot and slanted when it does not (the markup `VizBar` draws). NO `labelBounds`:
+            clip at the plot edges or collide; on a BAND, one tick per slot at its centre, all level
+            while every label fits its slot and otherwise the row `namesMargin` chose (the markup `VizBar` draws). NO `labelBounds`:
             the date labels are turned inward by their own anchors, and a band's level label is centred on
             its slot, which is how they were always drawn. */}
         {drawX && <Axis orient="bottom" ticks={xAxisTicks} at={bottom} range={[pad.l, width - pad.r]} />}

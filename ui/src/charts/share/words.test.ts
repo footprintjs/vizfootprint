@@ -1,5 +1,5 @@
 /**
- * THE WORDS, one row per state (a bar says no unit, a histogram says its own, here `rows`):
+ * THE WORDS, one row per state (a bar with no measure says no unit, a histogram says its own, here `rows`):
  *
  * | state                 | visible label | name and tooltip, bar           | name and tooltip, histogram           |
  * |-----------------------|---------------|---------------------------------|---------------------------------------|
@@ -10,6 +10,8 @@
  * | unknown, total `'4'`  | `? of 4`      | `4, highlighted part not known` | `4 rows, highlighted part not known`  |
  * | a full part           | the total's own text twice: `0.30000000000000004 of 0.30000000000000004` |
  * | a label that does not fit its slot | every mark keeps its total alone; the name and tooltip are unchanged |
+ * | a unit that is a word (`flights`)  | said in the name and the tooltip only: `3,775 flights` |
+ * | a unit that is a sign (`%`)        | against its number in all three: `13.3%`, `1 of 3%`    |
  *
  * A TOTAL is written as the chart writes it without a highlight, always. A PART
  * is written to 12 significant digits (`countText`, `rule.ts`).
@@ -25,14 +27,19 @@ const unknown = (total: unknown) => ({ state: 'unknown', total }) as const satis
 
 describe('totalText — a total reads the same whether the chart is live or not', () => {
   it('is the text the ordinary chart writes, float tail, thirteenth digit and all', () => {
-    for (const total of [3, 0.1 + 0.2, 1234567890123.45, 999999999999.4, 1e21]) {
-      expect(totalText(total)).toBe(String(total));
-      expect(totalText(total)).toBe(countWords(none, total));
-      expect(countWords(unknown(total), total)).toBe(`${String(total)}, highlighted part not known`);
-      expect(shareLabel(known(0, total))).toBe(`0 of ${String(total)}`);
+    for (const [total, text] of [
+      [3, '3'],
+      [3775, '3,775'],
+      [0.1 + 0.2, '0.30000000000000004'],
+      [1234567890123.45, '1,234,567,890,123.45'],
+      [999999999999.4, '999,999,999,999.4'],
+      [1e21, '1e+21'],
+    ] as const) {
+      expect(totalText(total)).toBe(text);
+      expect(countWords(none, total)).toBe(text);
+      expect(countWords(unknown(total), total)).toBe(`${text}, highlighted part not known`);
+      expect(shareLabel(known(0, total))).toBe(`0 of ${text}`);
     }
-    expect(totalText(1234567890123.45)).toBe('1234567890123.45');
-    expect(totalText(999999999999.4)).toBe('999999999999.4');
   });
   it('a total that is not a number is written as it came', () => {
     expect(totalText('4')).toBe('4');
@@ -81,6 +88,15 @@ describe('the words of one mark', () => {
     expect(countWords(none, 1, 'rows')).toBe('1 rows');
   });
 
+  it('a unit that is a sign stands against its number; a unit that is a word follows a space', () => {
+    expect(countWords(none, 13.3, '%')).toBe('13.3%');
+    expect(countWords(none, 3775, 'flights')).toBe('3,775 flights');
+    expect(countWords(known(1, 3), 3, '%')).toBe('1 of 3% highlighted');
+    expect(countWords(unknown(3), 3, '%')).toBe('3%, highlighted part not known');
+    expect(shareTip(known(1, 3), 'flights')).toBe(' · 1 of 3 flights highlighted');
+    expect(shareTip(unknown(3), '%')).toBe(' · 3%, highlighted part not known');
+  });
+
   it('with no share the total is written exactly as the chart held it, float tail and all — the ordinary chart is not this folder’s to reword', () => {
     expect(countWords(none, 0.1 + 0.2)).toBe('0.30000000000000004');
   });
@@ -117,6 +133,11 @@ describe('shareLabels — the fit rule, all or nothing', () => {
   });
   it('each label is measured against its OWN slot, so unequal slots are read one by one', () => {
     expect(shareLabels([known(1, 3), known(1, 3)], [wide('1 of 3'), wide('1 of 3') - 1])).toEqual([undefined, undefined]);
+  });
+  it('a label carries the unit only when it is a sign, and is measured with it', () => {
+    expect(shareLabels([known(1, 3), none, unknown(2)], [200, 0, 200], '%')).toEqual(['1 of 3%', undefined, '? of 2%']);
+    expect(shareLabels([known(1, 3)], [wide('1 of 3')], '%')).toEqual([undefined]);
+    expect(shareLabels([known(1, 3)], [wide('1 of 3')], 'flights')).toEqual(['1 of 3']);
   });
   it('an ordinary chart asks for nothing', () => {
     expect(shareLabels([none, none], [1, 1])).toEqual([undefined, undefined]);

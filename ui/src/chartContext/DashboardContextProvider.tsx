@@ -1,9 +1,10 @@
-import { useContext, useLayoutEffect, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { storeFor, type DashboardContext } from './store.js';
 import { Registry } from './useChartDescription.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 function useCoverage(store: ReturnType<typeof storeFor> | null, addresses?: readonly string[]) {
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (store && addresses?.length) return store.expectCharts(addresses);
   }, [store, addresses]);
 }
@@ -35,7 +36,7 @@ export function DashboardContextProvider({ context, children, cursor, dataVersio
 }): JSX.Element {
   const store = context && storeFor(context);
   useCoverage(store, expectedCharts);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     store?.setPosition({ cursor, dataVersion });
     return () => store?.setPosition({});
   }, [store, cursor, dataVersion]);

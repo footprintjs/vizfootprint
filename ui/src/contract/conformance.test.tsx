@@ -1357,6 +1357,20 @@ describe('the React bridge surfaces reencodeRequest through the contract (host o
   });
 });
 
+describe('a bar asks the host for the channel its slots are bound on', () => {
+  it.each([['category', { category: 'category' }], ['x', { x: 'category' }]])('bound on %s', async (channel, encodings) => {
+    const { view } = await buildFixture();
+    const el = mountEl();
+    const callbacks = { emit: vi.fn(), hover: vi.fn(), reencodeRequest: vi.fn(), navigate: vi.fn() };
+    const res = bindRenderer(barRenderer(), el, { viewId: 'bar', callbacks });
+    if (!res.ok) throw new Error('unreachable');
+    res.view.update({ ...stateFor('bar', view.getState()), encodings });
+    fireEvent.click(el.querySelector(`[data-axis-channel="${channel}"]`)!);
+    expect(callbacks.reencodeRequest).toHaveBeenCalledWith(channel);
+    res.view.unmount();
+  });
+});
+
 // ── the node-link: the ninth first-party renderer, and what the kit can hold ──
 
 /**

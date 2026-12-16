@@ -255,6 +255,18 @@ describe('drag-to-reorder (pointer-based; the drop lands ONE order change)', () 
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('a press that opens a menu moves no chart: another button, or Ctrl on a Mac', () => {
+    const onChange = vi.fn();
+    const { container } = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />);
+    const handle = container.querySelector('[data-chart="map"] [data-vzf="drag-handle"]')!;
+    for (const menu of [{ button: 2 }, { button: 0, ctrlKey: true }]) {
+      fireEvent(handle, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, ...menu }));
+      expect(container.querySelector('.vzf-dragging')).toBeNull();
+      fireEvent.pointerUp(container.querySelector('[data-chart="scatter"]')!, { pointerId: 1 });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('uses real hit-testing when the engine has elementFromPoint', () => {
     const onChange = vi.fn();
     const { container } = render(<VizCockpit charts={CHARTS} layout={flow()} onLayoutChange={onChange} />);

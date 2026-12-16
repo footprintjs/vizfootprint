@@ -145,7 +145,9 @@ it('refuses transient locations, suppresses post-drag clicks and records only a 
   point('move', 110);
   point('up', 110);
   expect(props.view.getState().commits).toHaveLength(0);
+  expect(box.getAttribute('data-vzf-drag')).toBe('pinch'); // nowhere to move: one finger scrolls the page
   await click(button('Zoom in'));
+  expect(box.getAttribute('data-vzf-drag')).toBe('xy');
   point('down', 100);
   point('down', 200, 125, 2);
   point('move', 150);
@@ -178,6 +180,39 @@ it('refuses transient locations, suppresses post-drag clicks and records only a 
   expect(props.view.getState().selections).toEqual([]);
   await click(bar);
   expect(props.view.getState().selections).toHaveLength(1);
+});
+
+it('a press with Ctrl moves nothing, and its click adds a region after the map has been moved too', async () => {
+  const props = await scene();
+  const { container } = render(<GeoMap {...props} />);
+  const svg = container.querySelector('svg')!;
+  const box = svg.parentElement!;
+  box.setPointerCapture = vi.fn();
+  box.getBoundingClientRect = svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 420, height: 340 } as DOMRect);
+  const region = (name: string) => container.querySelector(`[data-region="${name}"]`)!;
+  /** One press as a browser sends it: the pointer's events, then the click of the button it was pressed with. */
+  const press = async (on: Element, from: number, to: number, ctrlKey = false) => {
+    for (const [type, clientX] of [['pointerdown', from], ['pointermove', to], ['pointerup', to]] as const) {
+      await act(async () => {
+        fireEvent(on, Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 125, ctrlKey }), { pointerId: 1 }));
+      });
+    }
+    await act(async () => { fireEvent.click(on, { detail: 1, ctrlKey }); });
+  };
+  const held = () => props.view.getState().selections.map(({ kind, value }) => [kind, value]);
+  await click(button('Zoom in'));
+  const layer = container.querySelector('[data-vzf-geography]')!;
+  await press(region('Middle'), 180, 225);
+  const moved = props.view.getState().commits.length;
+  expect(moved).toBe(2); // the zoom, the move: the click that ended the drag picked nothing
+  expect(held()).toEqual([]);
+  // the first press after it, with Ctrl: it moves no map, and its click is the region's
+  await press(region('Middle'), 200, 240, true);
+  expect(layer.hasAttribute('transform')).toBe(false);
+  expect(props.view.getState().commits).toHaveLength(moved + 1);
+  expect(held()).toEqual([['match', { values: ['Middle'] }]]);
+  await press(region('West'), 100, 100, true);
+  expect(held()).toEqual([['match', { values: ['Middle', 'West'] }]]);
 });
 
 it('publishes a revised screen description after camera and geometry changes, without embedding the rings', async () => {

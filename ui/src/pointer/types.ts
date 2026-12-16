@@ -27,6 +27,8 @@ export type PointerTarget =
       readonly selector: string;
       /** How the pointer's sentences name it (`the step back button`, `the axis title of "price"`). Every control the library places has one. Absent: by its selector, `the control "<selector>"`. */
       readonly name?: string;
+      /** Only a control that is on will do: one that is off (`disabled`, or `aria-disabled="true"` on it or around it) has no place, and the sentence says so. Absent: off or on, it is pointed at where it is. */
+      readonly enabled?: true;
     };
 
 /** What the arrow does there: press the middle of the place, drag across it, or only point at it. */

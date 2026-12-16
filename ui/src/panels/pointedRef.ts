@@ -12,8 +12,9 @@
  * pointed phrase cites tells the new ref. The latest `onPoint` is the one
  * called. Telling is never acting: nothing here moves a cursor.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /** The four DOM handlers one phrase carries for the text that owns its pointing. */
 export interface PointingHandlers {
@@ -60,7 +61,7 @@ export function usePointedRef(linked: ReadonlyMap<number, ProseRefView>, onPoint
     tell.current?.(now);
   };
   // after every render: the latest host and phrases, then the rule again (a read may have changed or removed the pointed phrase)
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     tell.current = onPoint;
     state.current.linked = linked;
     settle();

@@ -1,4 +1,5 @@
 import { momentOf } from 'vizfootprint/data';
+import { numberText } from './amount.js';
 import { roundTickFormat } from './roundTickFormat.js';
 /** A pure linear scale with an inverse (data ⇄ pixel), no chart-library dep. */
 export interface LinearScale {
@@ -1198,7 +1199,7 @@ export function logTickLabel(v: number): string {
  */
 export function excludedNote(n: number): string {
   if (!(n > 0)) return '';
-  return ` — ${n} ${n === 1 ? 'value is' : 'values are'} not drawn: a logarithmic axis has no place for zero or a negative number`;
+  return ` — ${numberText(n)} ${n === 1 ? 'value is' : 'values are'} not drawn: a logarithmic axis has no place for zero or a negative number`;
 }
 
 /**
@@ -1209,7 +1210,7 @@ export function excludedNote(n: number): string {
  */
 export function undatedNote(n: number): string {
   if (!(n > 0)) return '';
-  return ` — ${n} ${n === 1 ? 'value is not drawn: it' : 'values are not drawn: they'} cannot be placed as a date (an ISO 8601 date such as 2020-01-05)`;
+  return ` — ${numberText(n)} ${n === 1 ? 'value is not drawn: it' : 'values are not drawn: they'} cannot be placed as a date (an ISO 8601 date such as 2020-01-05)`;
 }
 
 /**
@@ -1219,7 +1220,7 @@ export function undatedNote(n: number): string {
  */
 export function noValueNote(n: number): string {
   if (!(n > 0)) return '';
-  return ` — ${n} ${n === 1 ? 'point is not drawn: it has' : 'points are not drawn: they have'} no value to draw`;
+  return ` — ${numberText(n)} ${n === 1 ? 'point is not drawn: it has' : 'points are not drawn: they have'} no value to draw`;
 }
 
 /** What {@link outsideNotes} is asked about one axis: its name for the sentence, the pair it was GIVEN, and the values it places. */
@@ -1331,10 +1332,10 @@ export function outsideNotes(asks: readonly OutsideAsk[]): readonly string[] {
       const reason = ask.count === true ? (low !== lo && high === hi ? ' because a count is read from zero' : '') : ask.kind === 'log' && (low !== lo || high !== hi) ? ' on a logarithmic axis' : '';
       const opened = ask.given[0] === lo && ask.given[1] === hi ? '' : `, drawn as [${write(lo)}, ${write(hi)}]${reason}`;
       const reach = wide ? (n === 1 ? `${one} that reaches` : `${many} that reach`) : n === 1 ? one : many;
-      return [`${ask.channel} has ${n} ${reach} outside the span this axis was given [${write(ask.given[0])}, ${write(ask.given[1])}]${opened}`];
+      return [`${ask.channel} has ${numberText(n)} ${reach} outside the span this axis was given [${write(ask.given[0])}, ${write(ask.given[1])}]${opened}`];
     }
     const drawn = said[0] === lo && said[1] === hi ? '' : `, drawn as [${write(lo)}, ${write(hi)}] on a logarithmic axis`;
-    return [`${ask.channel} has ${n} ${n === 1 ? one : many} outside its declared bounds [${write(said[0])}, ${write(said[1])}]${drawn} — bounds say what the quantity CAN be, so either they are wrong or this data is`];
+    return [`${ask.channel} has ${numberText(n)} ${n === 1 ? one : many} outside its declared bounds [${write(said[0])}, ${write(said[1])}]${drawn} — bounds say what the quantity CAN be, so either they are wrong or this data is`];
   });
 }
 

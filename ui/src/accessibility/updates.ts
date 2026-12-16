@@ -1,3 +1,4 @@
+import { measureText, numberText } from '../primitives/amount.js';
 import type { ChartAccessSnapshot } from './source.js';
 
 /** One final observation per burst. Ignore geometry and transient hover. */
@@ -12,9 +13,9 @@ export function announceChange(previous: ChartAccessSnapshot, next: ChartAccessS
     return before.label !== row.label || before.measure !== row.measure || before.outline !== row.outline;
   });
   if (!changed.length) return title + '. ' + summary;
-  if (changed.length > 1) return title + '. ' + changed.length + ' table rows changed.';
+  if (changed.length > 1) return title + '. ' + numberText(changed.length) + ' table rows changed.';
   const row = changed[0]!;
   const state = row.outline === 'none' ? 'No outline' : row.outline;
   const subject = title === row.label ? title : title + '. ' + row.label;
-  return subject + ', ' + row.measure + ' ' + unit + '. ' + state + '.';
+  return subject + ', ' + measureText(row, unit) + '. ' + state + '.';
 }

@@ -55,7 +55,7 @@
  * but stays this phrase's (`aria-pressed` stays true): when the new rows
  * arrive they are pinned in its place. Another text pinning meanwhile wins.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { hoverAttrs, hoverPort, markHover, useHoverVoice } from '../charts/hover/index.js';
 import type { FocusHover, PointerHover, TableHover } from '../charts/hover/index.js';
 import { phraseMark, phraseRows, pointedWords } from './phraseRows.js';
@@ -63,6 +63,7 @@ import type { PhraseLinking } from './savedRows.js';
 import type { SavedRowsResult } from 'vizfootprint/session';
 import type { CitedTarget } from './citedLinkProps.js';
 import type { MomentRows } from './momentRows.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /** What one linked phrase wears: the voice's handlers, the hover's look, and its words. */
 export interface LinkedPhrase {
@@ -134,7 +135,7 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
   // the hover this text's voice last set on the dashboard (`null`: none, or taken back)
   const said = useRef<TableHover | null>(null);
   const ours = (pinned: PhraseLinking['pinned'] | undefined): boolean => pinned?.owner === owner.current;
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const was = mine.current;
     if (was === null) return;
     // another text pinned since, or the pin was let go: nothing of ours stands (while ours waits, the pin is off by our own hand)
@@ -166,7 +167,7 @@ export function useLinkedPhrases(linking: PhraseLinking | undefined, options: Li
   // chart put there since is not this text's to clear. (This runs before the voice re-reads what it drew,
   // which is declared below.)
   const wasActive = useRef(options.active ?? true);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const active = options.active ?? true;
     const ended = wasActive.current && !active;
     wasActive.current = active;

@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
+import { startsDrag } from '../../primitives/takeDrag.js';
 import { maxLasso } from '../spatial/coordinates.js';
 import type { SpatialPoint as Point } from '../spatial/index.js';
 import { drawnText, plot } from './entry.js';
@@ -38,7 +39,7 @@ function Trace({ tool, points }: { tool: Tool; points: readonly Point[] }) {
 export function Sketch({ map, tool, draft, onChange }: SketchProps) {
   const drag = useRef<{ id: number; points: readonly Point[] } | null>(null);
   function begin(event: Press) {
-    if (event.button !== 0 || drag.current) return;
+    if (!startsDrag(event) || drag.current) return;
     const point = locate(event, map);
     if (!point) return;
     event.preventDefault();

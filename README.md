@@ -18,7 +18,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
-  <a href="https://github.com/footprintjs/vizfootprint/blob/main/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v9.5.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
   <a href="#status-and-install"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
@@ -498,6 +498,11 @@ for saved notes and chart changes.
 import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { fileSource } from 'vizfootprint/source/file';   // the node carrier, off the browser barrel
 ```
+
+Charts come from `vizfootprint-ui`. Import its stylesheet once and put the charts inside one root,
+`<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
+layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/README.md) shows
+the smallest example.
 
 A relative path into `src/` is not a door and stops resolving the moment it
 crosses out of this package. Which symbol belongs on a barrel, which earns a

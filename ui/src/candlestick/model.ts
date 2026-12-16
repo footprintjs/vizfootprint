@@ -1,3 +1,4 @@
+import { numberText } from '../primitives/amount.js';
 import { roomyExtent } from '../primitives/scales.js';
 
 export interface Candle {
@@ -53,6 +54,6 @@ export function candles(data: readonly Candle[], domain?: Span) {
   const span = y[1] - y[0];
   if (!Number.isFinite(y[0]) || !Number.isFinite(y[1]) || !Number.isFinite(span) || span <= 0)
     return 'The price domain must be finite and increasing.';
-  if (!count) return 'No complete periods to show. ' + slots.length + ' omitted.';
+  if (!count) return 'No complete periods to show. ' + numberText(slots.length) + ' omitted.';
   return { slots, y, count, omitted: slots.length - count };
 }

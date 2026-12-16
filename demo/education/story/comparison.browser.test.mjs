@@ -62,7 +62,7 @@ it('links saved comparisons to all and only the cited rows, preserving units and
           const names = await lit.evaluateAll(els => els.map(el => el.getAttribute('aria-label')));
           for (const [j, value] of values.entries()) {
             expect(names[j]).toContain(key);
-            expect(names[j]).toContain(value.replace(/[,%]/g, ''));
+            expect(names[j]).toContain(value.replace('%', ''));
           }
           expect(await table.locator('tr[data-active=true] td').allTextContents()).toEqual(values);
           await target.blur();

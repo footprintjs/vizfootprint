@@ -4,10 +4,11 @@
  * and any missing columns. When `onAnalyze` is supplied a READY row becomes a
  * button that declares the analysis. Controlled by the adapter's `readiness`.
  */
+import { numberText } from '../primitives/amount.js';
 import { guardWords } from './reasonWords.js';
 import type { ReadinessView } from '../adapter/types.js';
 
-const notJudgedText = (a: ReadinessView): string => `not judged here: ${guardWords(a.guardNotJudged)}, so its minimum of ${String(a.minPoints)} rows cannot be checked`;
+const notJudgedText = (a: ReadinessView): string => `not judged here: ${guardWords(a.guardNotJudged)}, so its minimum${a.minPoints === undefined ? '' : ` of ${numberText(a.minPoints)} rows`} cannot be checked`;
 
 export interface ReadinessPanelProps {
   readonly analyses: readonly ReadinessView[];

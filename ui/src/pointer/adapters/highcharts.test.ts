@@ -31,12 +31,13 @@ describe('Highcharts SVG binding', () => {
     const { bars, point, read, redraw } = example(undefined, 'points');
     expect(read()?.marks).toBe('unsupported'); // The opt-in is scoped to point plots.
     bars.type = type;
+    const written = type === 'scatter' ? { plain: true } : {}; // a scatter's y is a place on its axis, a line's an amount
     const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     bars.points.push({ ...point, category: 3.125, x: 3.125, selected: true, graphic: { element: dot } });
     redraw();
     expect(read()?.marks).toEqual([
-      { key: type + ':3', label: 'East', measure: 17, element: point.graphic!.element, outline: 'none' },
-      { key: type + ':3.125', label: '3.125', measure: 17, element: dot, outline: 'selected' },
+      { key: type + ':3', label: 'East', measure: 17, element: point.graphic!.element, outline: 'none', ...written },
+      { key: type + ':3.125', label: '3.125', measure: 17, element: dot, outline: 'selected', ...written },
     ]);
     const replacement = dot.cloneNode() as Element;
     point.graphic = { element: replacement };

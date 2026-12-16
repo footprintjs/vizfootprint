@@ -103,6 +103,19 @@ describe('VizLine — aggregation and rendering', () => {
     expect(titles).toContain('2026-04-01 · B · mean value 5 (1 row)');
   });
 
+  it.each([
+    [[3775], 'mean value 3,775 (1 row)'],
+    [[12345.678, 12345.678], 'mean value 12,345.68 (2 rows)'],
+    [[-1200.5], 'mean value -1,200.5 (1 row)'],
+    [[1, 0, 0], 'mean value 0.333 (3 rows)'],
+    [[0.00421], 'mean value 0.00421 (1 row)'],
+    [[0], 'mean value 0 (1 row)'],
+    [Array.from({ length: 1200 }, () => 2), 'mean value 2 (1,200 rows)'],
+  ])('a dot writes its mean and its rows as amounts, and a small mean is never read as zero: %j', (values, said) => {
+    const { container } = render(<VizLine data={values.map((value) => ({ date: '2026-04-01', value }))} />);
+    expect(container.querySelector('circle.vzf-line-dot title')!.textContent).toBe(`2026-04-01 · ${said}`);
+  });
+
   it('a single-row series renders its dot but no path (a line needs two points)', () => {
     const { container } = render(<VizLine data={[{ date: '2026-04-01', value: 10 }]} />);
     expect(container.querySelectorAll('path.vzf-line-path')).toHaveLength(0);
@@ -535,8 +548,22 @@ describe('VizLine — a line on a BAND (band versus run is the x column’s, nev
     cleanup();
     const whole = render(<VizLine data={[{ category: 'abcdefghijkl', value: 1 }, { category: 'nopqrstuvwxy', value: 2 }, { category: 'c', value: 3 }]} width={280} height={300} />).container;
     const slanted = [...whole.querySelectorAll('text.vzf-tick')].filter((t) => t.getAttribute('transform')?.startsWith('rotate(-40'));
-    expect(slanted.map((t) => t.textContent)).toEqual(['abcdefghijkl', 'nopqrstuvwxy']);
+    // …and the short name slants with them: a row of names turns together
+    expect(slanted.map((t) => t.textContent)).toEqual(['abcdefghijkl', 'nopqrstuvwxy', 'c']);
     expect(slanted.every((t) => t.querySelector('title') === null)).toBe(true);
+  });
+});
+
+describe('VizLine — a short chart has no room for a slant', () => {
+  it('writes its band’s names level, each whole where its slot holds it', () => {
+    const names = ['East', 'West', 'Northern region'];
+    const { container } = render(<VizLine data={names.map((category, i) => ({ category, value: i + 1 }))} width={220} height={110} />);
+    const ticks = [...container.querySelectorAll('[data-axis-orient="bottom"] text.vzf-tick')];
+    expect(ticks.map((tick) => tick.getAttribute('transform'))).toEqual([null, null, null]);
+    expect(ticks.map((tick) => tick.lastChild?.textContent)).toEqual(['East', 'West', 'Northe…']);
+    expect(ticks[2]!.querySelector('title')!.textContent).toBe('Northern region');
+    // the plot gave up nothing: the axis stands at the chart's own margin
+    expect(container.querySelector('[data-axis-orient="bottom"] line.vzf-axis')!.getAttribute('y1')).toBe(String(110 - 44));
   });
 });
 

@@ -9,8 +9,8 @@ type Sort = Extract<DispatchAction, { verb: 'navigate' }>;
 type Css = (name: string) => string;
 
 /** A control belongs to the exact view or layer. A selector list must scope every member. */
-function control(view: ViewOnScreen, hook: string, name: string, words: string): Placement {
-  return { target: { on: 'element', selector: `:is(${view.element}) ${hook}`, name }, gesture: 'press', words };
+function control(view: ViewOnScreen, hook: string, name: string, words: string, only: { readonly enabled?: true } = {}): Placement {
+  return { target: { on: 'element', selector: `:is(${view.element}) ${hook}`, name, ...only }, gesture: 'press', words };
 }
 
 export function changePlace(act: Change, view: ViewOnScreen, css: Css): Placement | undefined {
@@ -19,7 +19,8 @@ export function changePlace(act: Change, view: ViewOnScreen, css: Css): Placemen
   const [channel, field] = entries[0]!;
   if (!view.fieldControls?.includes(channel) || channel.includes('\0')) return undefined;
   const axis = `the ${plainName(channel)} axis`;
-  return control(view, `[role="button"][data-axis-channel=${css(channel)}]`, `the title of ${axis}`, `Change ${axis} to ${quote(field)}.`);
+  // a chart's own title says it is a button; a host's control may simply be one; one that is off can be pressed by nobody
+  return control(view, `:is(button, [role="button"])[data-axis-channel=${css(channel)}]`, `the title of ${axis}`, `Change ${axis} to ${quote(field)}.`, { enabled: true });
 }
 
 const DIRECTIONS: Readonly<Record<string, string>> = { asc: 'ascending', desc: 'descending' };

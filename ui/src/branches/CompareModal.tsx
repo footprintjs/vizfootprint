@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 import { VizModal } from '../layout/VizModal.js';
+import { numberText } from '../primitives/amount.js';
 import type { CompareEntryView, CompareView, PathsView } from '../adapter/types.js';
 
 export interface CompareModalProps {
@@ -135,7 +136,7 @@ export function CompareModal(props: CompareModalProps): JSX.Element | null {
                     <div className="vzf-compare-head">
                       <span className="vzf-compare-ref">{optionLabel(info.ref)}</span>
                       {info.ref !== info.tip && <span className="vzf-mono vzf-muted">#{info.tip}</span>}
-                      <span className="vzf-compare-rows">{info.rows !== null ? `${info.rows} rows selected` : 'row count unavailable'}</span>
+                      <span className="vzf-compare-rows">{info.rows !== null ? `${numberText(info.rows)} rows selected` : 'row count unavailable'}</span>
                     </div>
                     {result.changed.map((c) => (
                       <Chip key={c.key} changed entry={{ kind: c.kind, label: c.label, detail: side === 'a' ? c.a : c.b }} />

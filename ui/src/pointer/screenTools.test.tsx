@@ -134,6 +134,22 @@ describe('an opt-in guided point', () => {
     expect(stage()).toBeNull();
   });
 
+  it('goes on, and keeps its ring, while something beside the chart scrolls', async () => {
+    const { port } = mount(guided());
+    const chat = document.body.appendChild(document.createElement('ol'));
+    const result = port.call('point_at_mark', await ask(port));
+    await advance(220);
+    chat.dispatchEvent(new Event('scroll'));
+    expect(stage()!.dataset.pointer).toBe('moving');
+    await advance();
+    expect(await result).toMatchObject({ ok: true, display: 'shown' });
+    chat.dispatchEvent(new Event('scroll'));
+    expect(ring()).toBeTruthy();
+    document.dispatchEvent(new Event('scroll'));
+    expect(stage()).toBeNull();
+    chat.remove();
+  });
+
   it('refuses a sibling whose input changed silently, even at the final hit test', async () => {
     const { port, svg } = mount(createVizScreenTools({ charts: [chart, other], revision: open, glide: true }));
     const sibling = { category: 'South', count: 6 };

@@ -24,7 +24,7 @@
  * Saving is a describe: one commit with a cause, like every other act — and
  * the editor stays open, words intact, until the session says it landed.
  */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { readLinks, resolveLinks } from 'vizfootprint/prose';
 import type { MentionWorld, ProseRef, TypedText } from 'vizfootprint/prose';
@@ -36,6 +36,7 @@ import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
 import type { DroppedLink, LinkMark } from './linkMarks.js';
 import { NumberChecks } from './NumberChecks.js';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /** What a save came back with: landed, or refused with the session's sentence. */
 export type NoteSaveOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
@@ -139,7 +140,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
   };
 
   // the caret lands after an inserted mention once React has written the new value — no timer, no stale caret between two quick picks
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const at = pendingCaret.current;
     if (at === null) return;
     pendingCaret.current = null;

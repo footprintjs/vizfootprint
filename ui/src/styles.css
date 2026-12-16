@@ -1002,7 +1002,21 @@
   width: 100%;
   height: auto;
   display: block;
+  touch-action: manipulation;
+}
+/* WHOSE A FINGER IS. A chart takes the drags it reads (`data-vzf-drag`, `ChartDrag` in
+   primitives/brush.tsx) and the page keeps the rest, so a page of charts scrolls under a thumb. */
+:where(.vzf) [data-vzf-drag='x'] {
+  touch-action: pan-y;
+}
+:where(.vzf) [data-vzf-drag='y'] {
+  touch-action: pan-x;
+}
+:where(.vzf) [data-vzf-drag='xy'] {
   touch-action: none;
+}
+:where(.vzf) [data-vzf-drag='pinch'] {
+  touch-action: pan-x pan-y;
 }
 :where(.vzf) .vzf-chart-caption {
   font-size: 0.8em;

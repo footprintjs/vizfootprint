@@ -69,6 +69,13 @@ The word is "highlighted", never "selected": a mark's own selected state
 | name and tooltip, histogram | `3 of 9 rows highlighted` | `9 rows, highlighted part not known` |
 | the chart's accessible name (not drawn) | nothing | ends `— highlighted part not known for 2 of 9 bars` |
 
+**Numbers and units.** Every count is grouped for reading (`1,204 of 3,775`) by
+the one owner of it, [`primitives/amount.ts`](../../primitives/amount.ts). When
+the host says what a mark measures (a bar's `measure`, a histogram's
+`countLabel`), the unit follows: a sign stands against its number and is written
+on the mark too (`3.1 of 13.3%`), a word is said in the name and the tooltip only
+(`3 of 9 flights highlighted`).
+
 The counted sentence is in the chart's accessible name because a reader who
 cannot scan the marks at once has no other way to learn how many say `?`. It is
 **not drawn**: each unknown mark already shows its hatch and, where the labels

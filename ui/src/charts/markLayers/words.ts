@@ -6,16 +6,14 @@
  * never a claim about the data, whose counts, selection and hover are always
  * taken from all of it.
  */
+import { numberText } from '../../primitives/amount.js';
 
 /** What a chart's marks are called in its sentences: one, and many. */
 export type MarkNoun = readonly [one: string, many: string];
 
 export const POINTS: MarkNoun = ['point', 'points'];
 
-/** A count for a reader, thousands separated the same way on every machine. */
-export const counted = (n: number): string => n.toLocaleString('en-US');
-
-const of = (drawn: number, total: number, noun: MarkNoun): string => `${counted(drawn)} of ${counted(total)} ${total === 1 ? noun[0] : noun[1]}`;
+const of = (drawn: number, total: number, noun: MarkNoun): string => `${numberText(drawn)} of ${numberText(total)} ${total === 1 ? noun[0] : noun[1]}`;
 
 /** While it draws: `drawing: 40,000 of 120,000 points`. */
 export function drawingWords(drawn: number, total: number, noun: MarkNoun = POINTS): string {
@@ -32,9 +30,9 @@ export function stoppedWords(stop: DrawStop, drawn: number, total: number, why: 
 
 /** Said once to a screen reader when a sliced draw starts, and once when its last slice is in. */
 export function startedWords(total: number, noun: MarkNoun = POINTS): string {
-  return `drawing ${counted(total)} ${noun[1]}`;
+  return `drawing ${numberText(total)} ${noun[1]}`;
 }
 
 export function finishedWords(total: number, noun: MarkNoun = POINTS): string {
-  return `all ${counted(total)} ${noun[1]} are drawn`;
+  return `all ${numberText(total)} ${noun[1]} are drawn`;
 }

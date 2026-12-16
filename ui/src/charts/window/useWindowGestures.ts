@@ -40,6 +40,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import type { BrushHandlers } from '../../primitives/brush.js';
 import { brushPosition, type OnSvg } from '../../primitives/brushAxis.js';
 import { logDomain, type ScaleKind } from '../../primitives/scales.js';
+import { startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import type { ChartWindow } from './chartWindow.js';
 import { gestureSpan, sameSpan, type Span, type SpanMove } from './gestureSpan.js';
 
@@ -312,6 +313,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   }, []);
 
   const over = (brush: BrushHandlers, dropBrush: () => void): BrushHandlers => (!on ? brush : {
+    // two fingers are the chart's here; with no drag to read, one finger stays the page's (`ChartDrag`)
+    'data-vzf-drag': brush['data-vzf-drag'] ?? 'pinch',
+    onContextMenu: brush.onContextMenu,
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
       if (ev.pointerType === 'touch') {
@@ -326,12 +330,13 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
         }
         // a finger past the first belongs to the pinch, or to nothing
         if (g.touches.size > 1) return;
-      } else if (ev.shiftKey && ev.button === 0) {
+      } else if (ev.shiftKey && startsDrag(ev)) {
         const at = pointOf(ev);
         g.pan = { pointerId: ev.pointerId, at, now: at, from: begin() };
         clearTimeout(g.timer);
         g.timer = undefined;
         ev.currentTarget.setPointerCapture?.(ev.pointerId);
+        takeDrag(ev);
         return;
       }
       brush.onPointerDown(ev);

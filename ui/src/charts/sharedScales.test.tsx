@@ -96,10 +96,8 @@ describe('bandOrder — the frame’s slots, and what a chart does with one it h
   });
 
   it('VizBar: no ticks, no tick room — with axes={false} the slant never takes plot height from the frame', () => {
-    const long = [
-      { category: 'Extraordinarily Long Shelf Name One', count: 4 },
-      { category: 'Extraordinarily Long Shelf Name Two', count: 9 },
-    ];
+    // six names, each wider than its slot, and the slant keeps more of them than the slot would
+    const long = ['Outerwear', 'Underwear', 'Swimwear', 'Sportswear', 'Nightwear', 'Footwear'].map((category, i) => ({ category, count: i + 4 }));
     const slanted = render(<VizBar data={long} field="category" width={240} />).container;
     // with its own guide the labels slant and the plot gives up room for them
     expect(Array.from(slanted.querySelectorAll('text.vzf-tick')).some((t) => t.getAttribute('transform') !== null)).toBe(true);

@@ -64,10 +64,10 @@ import type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 import { frameTarget, frameTargetFormat } from './frameTarget.js';
 import { CAPTION_ROOM, scaleDetails, useCaptionRoom } from './frameCaption.js';
 import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote } from '../dateOrder/index.js';
-import { fitTick } from './tickFit.js';
+import { AXIS_LABEL_ROOM, namesTicks, slantsLabels } from './tickFit.js';
 import { LINE_PAD, BAR_PAD, POINT_PAD, HISTOGRAM_PAD, BOXPLOT_PAD } from './chartPads.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
-import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, bandCentre, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { zeroGuideFor, zeroGuideNotes, type ZeroGuide } from '../primitives/zeroGuide.js';
 
@@ -265,8 +265,6 @@ export interface VizFrameProps {
 const FRAME_TICK_TARGET = 4;
 /** How many even steps a DATE axis takes (4 labels), and one fewer than the decades a logarithmic axis may show. */
 const FRAME_TICK_STEPS = 3;
-/** Pixels beneath the axis kept for the axis label, so a slanted tick is clipped instead of running into it. */
-const AXIS_LABEL_ROOM = 24;
 
 /**
  * THE CURVE ONE MERGED AXIS IS DRAWN ON, and the ONE place the frame decides
@@ -364,21 +362,16 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
 }
 
 /**
- * One tick per band, at its centre, fitted to the band the way a bar chart fits
- * its own (`fitTick` — one owner). The centre is `bandCentre` off `bandWidth`
+ * One tick per band, at its centre, fitted to the bands the way a bar chart fits
+ * its own (`slantsLabels`, `namesTicks` — one owner). The centre is `bandCentre` off `bandWidth`
  * (`../primitives/scales.ts`), the SAME slot geometry every mark on a band
  * places itself by — so a tick and a bar's slot and a line's point for one
  * category are one x by construction, never by three charts agreeing.
  */
 function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number): readonly AxisTick[] {
   const names = categories ?? [];
-  const band = bandWidth(from, to, names.length);
-  return names.map((name, i) => {
-    const position = bandCentre(from, band, i);
-    const fit = fitTick(name, band, room, position);
-    // a LEVEL label is always the whole label: `fitTick` shortens only what it slants
-    return fit.rotate ? { position, label: fit.text, slanted: true, ...(fit.clipped ? { title: name } : {}) } : { position, label: name };
-  });
+  const row = { band: bandWidth(from, to, names.length), from, room };
+  return namesTicks(names, slantsLabels(names, row), row);
 }
 
 /**

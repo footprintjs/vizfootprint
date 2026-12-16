@@ -234,6 +234,15 @@ describe('the re-encode affordances — both axes, honestly restricted', () => {
   });
 });
 
+it('a summary that gives no count says none: never a made-up 0, on the hit area or in its tooltip', () => {
+  const { container } = renderBoxPlot({ data: [BOXES[0]!, { ...BOXES[1]!, count: Number.NaN }] });
+  const said = [...container.querySelectorAll('rect.vzf-box-hit')].map((hit) => [hit.getAttribute('aria-label'), hit.querySelector('title')!.textContent]);
+  expect(said).toEqual([
+    ['category Casual · 12 rows · median 30', 'Casual · 12 rows · box 20 – 45 · median 30 · click to select'],
+    ['category Formal · median 55', 'Formal · box 40 – 70 · median 55 · click to select'],
+  ]);
+});
+
 describe('the accessible name (the prose plane\'s altShort)', () => {
   it('takes ariaLabel over its own construction line', () => {
     const { container } = renderBoxPlot({ ariaLabel: 'Cases by report state' });

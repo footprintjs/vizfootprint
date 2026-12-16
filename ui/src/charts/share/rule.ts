@@ -3,6 +3,7 @@
  * One function for every chart that draws one (`sharesOf`), so a bar and a
  * histogram bin can never read the same input two ways.
  */
+import { numberText } from '../../primitives/amount.js';
 
 /**
  * One mark's highlighted part.
@@ -46,11 +47,12 @@ function isSent(sent: unknown): boolean {
 
 /**
  * A count as words: a whole number as written, anything else to 12 significant
- * digits, which drops a float's tail (0.1 + 0.2 reads "0.3"). It is the rule's
- * as much as the words': two counts that print the same are the same count.
+ * digits, which drops a float's tail (0.1 + 0.2 reads "0.3"), the thousands
+ * grouped (`numberText`). It is the rule's as much as the words': two counts
+ * that print the same are the same count.
  */
 export function countText(n: number): string {
-  return Number.isInteger(n) ? String(n) : String(Number(n.toPrecision(12)));
+  return numberText(Number.isInteger(n) ? n : Number(n.toPrecision(12)));
 }
 
 /** One mark of a chart whose highlight is live. Never clamped, never read as zero. */

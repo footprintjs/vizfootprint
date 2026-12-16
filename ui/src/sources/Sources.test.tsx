@@ -132,10 +132,13 @@ describe('Sources', () => {
     expect(lastAnswer(JOURNAL, 'cells')).toEqual({ at: '10:00', outcome: { unchanged: true, version: 'v1' } });
     expect(lastAnswer(JOURNAL, 'nobody')).toBeNull();
     expect(sourceWords({ inline: 'csv' })).toBe('CSV text carried by the definition');
-    expect(sourceWords({ inline: 'rows' })).toBe('0 inline rows carried by the definition');
+    // a wire that sent no count gets no count: never a made-up 0
+    expect(sourceWords({ inline: 'rows' })).toBe('inline rows carried by the definition');
+    expect(sourceWords({ inline: 'rows', rows: 1200 })).toBe('1,200 inline rows carried by the definition');
     expect(sourceWords({ format: 'json', via: 'file' })).toBe('json via file');
     expect(grainWords({})).toBe('stated, without detail');
     expect(grainWords({ collapsedFrom: 5 })).toBe('collapsed from 5');
+    expect(grainWords({ collapsedFrom: 5200 })).toBe('collapsed from 5,200');
     const changed = (delta: RefreshDeltaView) => render(<>{outcomeWords({ changed: true, from: 'a', to: 'b', retrievedAt: 't', rows: 1, delta })}</>).container.textContent;
     expect(changed({ keyed: true, key: 'id', added: 1, updated: 0, removed: 0, unkeyed: 0 })).toBe('changed · a → b · 1 rows · by id: added 1 · updated 0 · removed 0');
     expect(changed({ keyed: false, replaced: 90300, keyAbsent: 'id' })).toBe('changed · a → b · 1 rows · replaced 90,300 rows — the declared key id names no column in the new rows; no row is addressable');

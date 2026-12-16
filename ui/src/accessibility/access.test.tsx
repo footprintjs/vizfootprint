@@ -192,6 +192,27 @@ it('reflects the final value of a burst in one polite update, then retires it on
   expect(view.getByText('Chart unavailable.')).toBeTruthy();
 });
 
+it('reads a number out the way the chart writes it: a year keeps its plain digits, an amount is grouped', async () => {
+  vi.useFakeTimers();
+  const { access, chart, sink, row, frame } = fixture();
+  const publish = (measure: number, plain?: boolean, mean?: boolean) => sink.commit(chart, () => ({ ...frame, marks: [{ ...row, measure, plain, mean }] }));
+  const view = render(<ChartAccess access={access} announce />);
+  const heard = async (measure: number, plain?: boolean, mean?: boolean) => {
+    await act(async () => publish(measure, plain, mean));
+    act(() => vi.advanceTimersByTime(500));
+    return [view.container.querySelector('td')!.textContent, view.getByRole('status').textContent];
+  };
+  await heard(1);
+  expect(await heard(3775)).toEqual(['3,775', 'Trips. North, 3,775 rides. No outline.']);
+  expect(access.read()!.rows).toEqual([{ label: 'North', measure: 3775, outline: 'none' }]);
+  expect(await heard(2008, true)).toEqual(['2008', 'Trips. North, 2008 rides. No outline.']);
+  expect(access.read()!.rows).toEqual([{ label: 'North', measure: 2008, outline: 'none', plain: true }]);
+  expect(await heard(2009, false)).toEqual(['2,009', 'Trips. North, 2,009 rides. No outline.']);
+  // a mean is read out rounded, as the chart writes it, and kept whole for a reader that compares
+  expect(await heard(11326 / 3, undefined, true)).toEqual(['3,775.33', 'Trips. North, 3,775.33 rides. No outline.']);
+  expect(access.read()!.rows).toEqual([{ label: 'North', measure: 11326 / 3, outline: 'none', mean: true }]);
+});
+
 it('renders no server-side measurements and announces loss and recovery without reading a stale label', async () => {
   vi.useFakeTimers();
   const { access, sink, chart, frame } = fixture();

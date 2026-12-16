@@ -15,11 +15,11 @@ describe('the value of a bar and the number of rows it represents', () => {
     const { container, rerender } = render(<VizBar data={[measurement]} hover={hover} onEmit={onEmit} />);
     const bar = container.querySelector('.vzf-barrect')!;
     const height = bar.getAttribute('height');
-    expect(bar.getAttribute('aria-label')).toBe('select East (7312) — at least 1 of 7312 rows hovered');
+    expect(bar.getAttribute('aria-label')).toBe('select East (7,312) — at least 1 of 7,312 rows hovered');
     expect(bar.getAttribute('data-hovered')).toBe('some');
     rerender(<VizBar data={[{ ...measurement, rowCount: 1 }]} hover={hover} onEmit={onEmit} />);
     expect(bar.getAttribute('height')).toBe(height);
-    expect(bar.getAttribute('aria-label')).toBe('select East (7312) — hovered');
+    expect(bar.getAttribute('aria-label')).toBe('select East (7,312) — hovered');
     expect(bar.getAttribute('data-hovered')).toBe('all');
     expect(bar.querySelector('title')!.textContent).toBe('click to select East · hovered');
     expect(onEmit).not.toHaveBeenCalled();
@@ -31,7 +31,7 @@ describe('the value of a bar and the number of rows it represents', () => {
     const data = [{ ...measurement, group: 'A', rowCount: 4 }, { ...measurement, group: 'B', count: 3 }];
     const { container } = render(<VizBar data={data} groupField="period" hover={hoverPort(['a'])} />);
     expect([...container.querySelectorAll('.vzf-barrect')].map(bar => bar.getAttribute('aria-label'))).toEqual([
-      'East, A: 7312 — selects East — at least 1 of 4 rows hovered',
+      'East, A: 7,312 — selects East — at least 1 of 4 rows hovered',
       'East, B: 3 — selects East — at least 1 of 3 rows hovered',
     ]);
   });
@@ -39,11 +39,11 @@ describe('the value of a bar and the number of rows it represents', () => {
   it('never undercounts listed rows, including repeated IDs and rows without an ID', () => {
     const data = [{ ...measurement, rowCount: 0, rowIds: ['a', 'a', undefined] }];
     const { container } = render(<VizBar data={data} hover={hoverPort(['a'])} />);
-    expect(container.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (7312) — 2 of 3 rows hovered');
+    expect(container.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (7,312) — 2 of 3 rows hovered');
   });
 
   it.each([-1, 1.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])('keeps ordinary count semantics for invalid rowCount %s', rowCount => {
     const { container } = render(<VizBar data={[{ ...measurement, rowCount }]} hover={hoverPort(['a'])} />);
-    expect(container.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (7312) — at least 1 of 7312 rows hovered');
+    expect(container.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (7,312) — at least 1 of 7,312 rows hovered');
   });
 });

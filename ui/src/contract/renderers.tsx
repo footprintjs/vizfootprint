@@ -91,6 +91,7 @@ import { histogramMark, type HistogramRendererOptions } from './histogramMark.js
 import { namedField } from '../charts/share/index.js';
 import { frameDateOrderNotes } from '../dateOrder/index.js';
 import { stackSpan } from '../frameSpan/index.js';
+import { numberText } from '../primitives/amount.js';
 import type { ChartDomain } from '../primitives/scales.js';
 import { missingPosition } from '../charts/positions/missing.js';
 import { slotName } from '../primitives/slotValues.js';
@@ -759,7 +760,7 @@ function hostSpan(pushed: Readonly<Record<string, ResolvedChannel>> | undefined,
 function ceilingRefusal(count: number, marks: string, ceiling: number): JSX.Element {
   return (
     <p className="vzf-chart-refusal" role="status">
-      {`this network has ${count} ${marks}, past the ${ceiling} one SVG frame draws legibly — ` +
+      {`this network has ${numberText(count)} ${marks}, past the ${numberText(ceiling)} one SVG frame draws legibly — ` +
         'read it as a matrix instead (a heatmap of source × target), which stays readable where a node-link is a hairball'}
     </p>
   );

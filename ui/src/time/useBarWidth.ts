@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
+import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
 /**
  * The bar's laid-out width (`clientWidth`), kept current as it resizes. The
@@ -8,7 +9,7 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
  */
 export function useBarWidth(bar: RefObject<HTMLElement | null>): number | null {
   const [width, setWidth] = useState<number | null>(null);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
     const el = bar.current;
     /* v8 ignore next -- the ref rides the bar this same render returns; React attaches it before layout effects run */
