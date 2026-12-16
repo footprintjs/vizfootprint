@@ -23,7 +23,7 @@ import { pathToRoot } from './stepNav.js';
 import type { CommitView, NotebookNote, NoteWordsView } from './types.js';
 
 /** Where a note's commits land: `prose:note:<id>`. */
-const NOTE_LANE = `${PROSE_VIEW_PREFIX}${NOTE_PROSE_PREFIX}`;
+export const NOTE_LANE = `${PROSE_VIEW_PREFIX}${NOTE_PROSE_PREFIX}`;
 
 /** The slots a note carries (the session refuses any other on a note), in the order a note shows them. */
 export const NOTE_SLOTS: readonly NoteWordsView['slot'][] = ['title', 'caption'];

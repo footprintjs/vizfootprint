@@ -44,7 +44,7 @@ import { BOOKMARK_VIEW_PREFIX, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { DASHBOARD_PROSE_ID, PROSE_SLOTS } from 'vizfootprint/prose';
 import type { ProseSlot } from 'vizfootprint/prose';
 import type { BookmarkView, CommitView, NoteWordsView, ProseRefView, SessionViewState } from '../adapter/types.js';
-import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
+import { NOTE_LANE, NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
 import { noteAuthorName, noteByline, sameAuthor, slotsByline, type NoteAuthor } from '../notes/byline.js';
@@ -62,7 +62,7 @@ export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;
  */
 export const STORY_SLOTS: readonly ProseSlot[] = ['caption', 'howToRead'];
 
-/** One commit between two bookmarks, as a sentence: the person's intent when the cause carried one, else the ledger's label. */
+/** One thing done between two bookmarks, as a sentence: the person's intent when the cause carried one, else what was done, in the ledger's words ("category = Formal"). */
 export interface StoryStep {
   readonly commitId: string;
   readonly sentence: string;
@@ -299,6 +299,9 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   const bookmarks = tip === null ? [] : orderedBookmarks(state.bookmarks, state.commits, tip);
   const told = options.notes === false ? [] : notesAt(state.commits, tip).flatMap(tellable);
   const beats = beatsOf(bookmarks, told, position, state.bookmarks);
+  // naming a bookmark is told by its section and writing a note by the note, so neither is a step as well
+  const noteLanes = new Set(told.map((n) => NOTE_LANE + n.id));
+  const isStep = (c: CommitView): boolean => !c.viewId.startsWith(BOOKMARK_VIEW_PREFIX) && !noteLanes.has(c.viewId);
   const declared = options.declared ?? {};
   const drafts: StoryBookmark[] = [];
   const eyebrows: string[] = []; // parallel to drafts: storydeck's eyebrow above each section's heading
@@ -319,7 +322,7 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
     eyebrows.push(beat.bookmark !== undefined ? `Bookmark ${bookmarkNo + 1}` : beat.notes.length === 1 ? 'Note' : 'Notes');
     if (beat.bookmark !== undefined) bookmarkNo += 1;
     else noteNo += 1;
-    const steps = span.filter((c) => !c.viewId.startsWith(BOOKMARK_VIEW_PREFIX)).map((c) => ({ commitId: c.id, sentence: c.intent ?? c.label, actor: c.actor, viewId: c.viewId }));
+    const steps = span.filter(isStep).map((c) => ({ commitId: c.id, sentence: c.intent ?? c.label, actor: c.actor, viewId: c.viewId }));
     // every commit of the span lands in this section; the ones that are STEPS land on their beat
     for (const c of span) spot.set(c.id, { section: key });
     steps.forEach((s, step) => spot.set(s.commitId, { section: key, step }));

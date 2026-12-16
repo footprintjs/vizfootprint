@@ -37,9 +37,9 @@ describe('toStory — the notes are told beside the moment they describe', () =>
     expect(post.bookmarks.map((b) => [b.index, b.at, b.commitId, b.kind, b.notes?.map((n) => n.id), b.steps.map((s) => s.commitId)])).toEqual([
       [0, '1', null, 'notes', ['n1'], ['1']],
       [1, '2', '3', undefined, ['n2'], ['2']],
-      [2, '7', null, 'notes', ['n3'], ['4', '5', '6', '7']],
+      [2, '7', null, 'notes', ['n3'], ['5']], // writing a note is told by the note, not by a step as well
       [3, '8', '9', undefined, undefined, ['8']],
-      [4, '10', null, 'notes', ['n4'], ['10']],
+      [4, '10', null, 'notes', ['n4'], []],
     ]);
     expect(post.meta).toMatchObject({ bookmarkCount: 2, noteCount: 4, tip: '13' }); // n5 was taken away before the tip: not told
   });
@@ -93,10 +93,7 @@ describe('toStory — the notes are told beside the moment they describe', () =>
         '<!--section:note-2-a-note-by-a-person-->',
         'Since the previous bookmark:',
         '',
-        '- write note n1 (agent)',
         '- pick formal',
-        '- write note n2',
-        '- write note n3',
         '',
         '> Formal is thin.',
         '>',
@@ -108,10 +105,6 @@ describe('toStory — the notes are told beside the moment they describe', () =>
         '- pick L',
         '',
         '<!--section:note-3-a-note-by-the-analyst-model-m-7-edited-by-ada-->',
-        'Since the previous bookmark:',
-        '',
-        '- write note n4',
-        '',
         '> Coastal, the side and the gone one.',
         '>',
         "> — the analyst's words, edited by Ada, model m-7",
