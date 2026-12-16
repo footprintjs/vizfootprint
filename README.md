@@ -501,7 +501,8 @@ import { fileSource } from 'vizfootprint/source/file';   // the node carrier, of
 
 Charts come from `vizfootprint-ui`. Import its stylesheet once and put the charts inside one root,
 `<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
-layout. The [UI guide](ui/README.md) shows the smallest example.
+layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/README.md) shows
+the smallest example.
 
 A relative path into `src/` is not a door and stops resolving the moment it
 crosses out of this package. Which symbol belongs on a barrel, which earns a
