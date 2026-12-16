@@ -6,8 +6,8 @@ For text with cited charts, [load the linked report reader](src/report/README.md
 
 A **desk** is a whole provenance dashboard, installable.
 
-[vizfootprint](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/README.md) records what a person did to a dashboard and can say
-afterwards how it got to what it is showing. [vizfootprint-ui](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/ui/README.md)
+[vizfootprint](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/README.md) records what a person did to a dashboard and can say
+afterwards how it got to what it is showing. [vizfootprint-ui](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/README.md)
 draws the pieces of one — a cockpit shell, charts, a time-travel bar, a
 branch map, the honesty panels. Between those two there was, until now, a gap the
 size of a real application: somebody still had to write the eleven hundred lines
@@ -231,7 +231,7 @@ exists to prevent.
 The package carries the core's version, and names the core and the ui of its own
 release as peers (`^<version>`), so npm places it beside them even where an app's
 root holds older ones. Its archive ships the `LICENSE`. See the
-[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.4.0/scripts/release/README.md).
+[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/scripts/release/README.md).
 
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.
