@@ -3,6 +3,7 @@ import '../styles/sections.css';
 import Page from '../home/Page.astro';
 import '../styles/pipes.css';
 import Floor from '../home/Floor.astro';
+import Stills from '../home/Stills.astro';
 import { Machine } from '../pipes/Machine.tsx';
 import Footer from '../home/Footer.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -14,6 +15,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   skip={{ to: '#play', says: 'Skip to the live board' }}
 >
   <Floor />
+  <Stills />
 
   <section class="play" id="play">
     <h2>Now play with it.</h2>
