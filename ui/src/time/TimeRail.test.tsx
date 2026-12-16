@@ -216,12 +216,12 @@ describe('press and drag', () => {
     expect(onSeek).toHaveBeenLastCalledWith('c3');
     expect(capture).toHaveBeenCalledWith(3);
     expect(document.activeElement).toBe(slider);
-    pointer(slider, 'pointermove', { clientX: 100 + 0.37 * 600 }); // still c3: no second seek
-    pointer(slider, 'pointermove', { clientX: 100 + 0.52 * 600 }); // c4
-    pointer(slider, 'pointermove', { clientX: 900 }); // past the right end: back to c7, the step still drawn in view
+    pointer(slider, 'pointermove', { clientX: 100 + 0.37 * 600, pointerId: 3 }); // still c3: no second seek
+    pointer(slider, 'pointermove', { clientX: 100 + 0.52 * 600, pointerId: 3 }); // c4
+    pointer(slider, 'pointermove', { clientX: 900, pointerId: 3 }); // past the right end: back to c7, the step still drawn in view
     expect(onSeek.mock.calls.map((c) => c[0])).toEqual(['c3', 'c4', 'c7']);
-    pointer(slider, 'pointerup');
-    pointer(slider, 'pointermove', { clientX: 100 });
+    pointer(slider, 'pointerup', { pointerId: 3 });
+    pointer(slider, 'pointermove', { clientX: 100, pointerId: 3 });
     expect(onSeek).toHaveBeenCalledTimes(3);
     // a new press asks again, even for the step the last drag asked for: a seek that failed is retried
     pointer(slider, 'pointerdown', { button: 0, clientX: 100 + 0.36 * 600 });

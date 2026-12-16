@@ -6,13 +6,14 @@
  *              `touch-action`); a drag the page takes over selects nothing and clears nothing
  *   a mouse    a drag the chart reads selects no text, so the browser does not take the next one as a drag
  *              of its own (`./takeDrag.ts`); a button other than the first draws nothing
+ *   the grip   of a cockpit's chart: carried to another one's place by the pointer that took it
  *
  * The attribute itself is pinned chart by chart in `../charts/fingerDrag.test.tsx`.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { chromium, type BrowserContextOptions } from 'playwright-core';
+import { chromium, type BrowserContextOptions, type Locator } from 'playwright-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 declare const landed: { readonly rawValue: unknown }[];
@@ -38,6 +39,7 @@ beforeAll(async () => {
         import { VizHistogram } from '../charts/VizHistogram.js';
         import { VizLine } from '../charts/VizLine.js';
         import { VizScatter } from '../charts/VizScatter.js';
+        import { VizCockpit } from '../layout/VizCockpit.js';
         import { RawBar } from '../time/rawBar.test.helper.js';
         window.landed = [];
         const land = (emission) => { landed.push(emission); };
@@ -56,6 +58,12 @@ beforeAll(async () => {
         function Steps() {
           const [cursor, setCursor] = useState('9');
           return <RawBar commits={commits} head="9" cursor={cursor} viewingPast={cursor !== '9'} onSeek={setCursor} onReturnToNow={() => setCursor('9')} />;
+        }
+        // three charts a person can arrange
+        function Desk() {
+          const [layout, setLayout] = useState({ preset: 'flow', order: [], focusId: null });
+          const chart = (id) => ({ id, render: (room) => <VizBar data={['a', 'b', 'c'].map((category, i) => ({ category, count: i + 1 }))} {...room} onEmit={land} /> });
+          return <VizCockpit charts={['one', 'two', 'three'].map(chart)} layout={layout} onLayoutChange={(change) => setLayout({ ...layout, ...change })} />;
         }
         const names = ['West', 'Middle', 'East'];
         const geo = { type: 'FeatureCollection', features: names.map((name, x) => ({
@@ -89,6 +97,7 @@ beforeAll(async () => {
             <section id="shown"><VizHistogram data={[{ x0: 0, x1: 1, count: 2 }, { x0: 1, x1: 2, count: 3 }]} {...size} /></section>
             <section id="map"><GeoMap view={view} viewId="map" geo={geo} data={rows} regionField="region" {...size} /></section>
             <section id="steps"><Steps /></section>
+            <section id="desk"><Desk /></section>
             <div style={{ height: 2000 }} />
           </>));
           window.drawn = true;
@@ -119,6 +128,27 @@ async function boxOf(chart: string): Promise<{ x: number; y: number; width: numb
   const svg = page.locator(`#${chart} svg.vzf-chart`);
   await svg.scrollIntoViewIfNeeded();
   return (await svg.boundingBox())!;
+}
+
+type Finger = Point & { readonly id: number };
+/**
+ * Two fingers, step by step. A call names every finger that is down; the protocol lifts them all at once, the lowest id
+ * first, so here the one that came second has the lower id and lifts while the other is still down. `lifted` is who
+ * lifted, as the page heard it, by the turn each pressed in.
+ */
+async function fingers() {
+  const input = await page.context().newCDPSession(page);
+  const heard = await page.evaluateHandle(() => {
+    const [down, up]: [number[], number[]] = [[], []];
+    addEventListener('pointerdown', (event) => down.push(event.pointerId), true);
+    addEventListener('pointerup', (event) => up.push(down.indexOf(event.pointerId) + 1), true);
+    return up;
+  });
+  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: Finger[]): Promise<void> => {
+    await input.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await page.waitForTimeout(type === 'touchEnd' ? 100 : 16);
+  };
+  return { touch, lifted: () => heard.jsonValue() };
 }
 
 describe('a finger', () => {
@@ -182,6 +212,23 @@ describe('a finger', () => {
     expect(after.landed).toHaveLength(1);
   });
 
+  it.each(['line', 'bar', 'box'])('draws its own range on a %s while a second one lands beside it, moves and lifts', async (chart) => {
+    const by = chart === 'box' ? { x: 80, y: -80 } : SIDEWAYS;
+    const [alone] = (await drag(chart, by)).landed;
+    const box = await boxOf(chart);
+    const { touch, lifted } = await fingers();
+    const first = (share: number): Finger => ({ id: 1, x: box.x + box.width / 2 + by.x * (share - 0.5), y: box.y + box.height / 2 + by.y * (share - 0.5) });
+    const second = (share: number): Finger => ({ id: 0, x: box.x + box.width * share, y: box.y + box.height * 0.6 });
+    await touch('touchStart', first(0));
+    for (const share of [0.2, 0.4, 0.6]) await touch('touchMove', first(share));
+    await touch('touchStart', second(0.85), first(0.6));
+    await touch('touchMove', second(0.95), first(0.6));
+    for (const share of [0.8, 1]) await touch('touchMove', second(0.95), first(share));
+    await touch('touchEnd');
+    expect(await lifted()).toEqual([2, 1]);
+    expect(await ranges()).toEqual([alone, alone]);
+  });
+
   it('over a chart that only shows is the page’s', async () => {
     const after = await drag('shown', UP);
     expect(after.scrolled).toBeGreaterThan(40);
@@ -220,6 +267,21 @@ describe('a finger', () => {
   it('and a second one zoom a chart that also draws a range: no range is selected, and the page stays', async () => {
     expect(await apart('both')).toBe(0);
     expect(await ranges()).toEqual([{ window: { x: [expect.any(Number), expect.any(Number)], y: [expect.any(Number), expect.any(Number)] } }]);
+  });
+
+  it('draws its range as before after a pinch whose second finger took the dot it pressed out of the chart, and lifted there', async () => {
+    const [alone] = (await drag('both', SIDEWAYS)).landed;
+    const box = await boxOf('both');
+    const dot = (await page.locator('#both svg.vzf-chart circle').last().boundingBox())!;
+    const { touch, lifted } = await fingers();
+    const first: Finger = { id: 1, x: box.x + box.width * 0.3, y: box.y + box.height * 0.7 };
+    const second = (share: number): Finger => ({ id: 0, x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 + (box.y - 30 - dot.y) * share });
+    await touch('touchStart', first);
+    await touch('touchStart', second(0), first);
+    for (const share of [0.2, 0.4, 0.6, 0.8, 1]) await touch('touchMove', second(share), first);
+    await touch('touchEnd');
+    expect(await lifted()).toEqual([2, 1]);
+    expect((await drag('both', SIDEWAYS)).landed).toEqual([alone, { window: expect.anything() as unknown }, alone]);
   });
 
   it('and a second one zoom a map at its full view, and the page stays', async () => {
@@ -328,5 +390,48 @@ describe('a mouse', () => {
     await drag(chart, 0.55, 0.55, 'right');
     await drag(chart, 0.55, 0.9, 'middle');
     expect(await ranges()).toEqual([]);
+  });
+});
+
+describe('the grip of a cockpit’s chart', () => {
+  const chart = (id: string): Locator => page.locator(`#desk [data-chart="${id}"]`);
+  const grip = (id: string): Locator => chart(id).locator('[data-vzf="drag-handle"]');
+  const middleOf = async (on: Locator): Promise<Point> => {
+    const box = (await on.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  /** A window as high as the cockpit, which fills it: every place in it stands still. */
+  const openDesk = async (options: BrowserContextOptions): Promise<void> => {
+    await open({ ...options, viewport: { width: 900, height: 500 } });
+    await page.evaluate(() => { document.querySelector('#desk')!.scrollIntoView(); });
+  };
+  const order = (): Promise<(string | null)[]> => page.locator('#desk [data-chart]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-chart')));
+  const over = (): Promise<(string | null)[]> => page.locator('#desk .vzf-drop-target').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-chart')));
+
+  it('carries it to another one’s place with a mouse, and the charts on the way read nothing', async () => {
+    await openDesk({});
+    const [from, to] = [await middleOf(grip('one')), await middleOf(chart('three'))];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    expect(await over()).toEqual(['three']);
+    await page.mouse.up();
+    expect(await order()).toEqual(['two', 'three', 'one']);
+    expect(await ranges()).toEqual([]);
+  });
+
+  it('follows the finger that took it, while a second one takes the grip of another chart', async () => {
+    await openDesk({ hasTouch: true });
+    const [from, to, other, aside] = [await middleOf(grip('one')), await middleOf(chart('three')), await middleOf(grip('two')), await middleOf(chart('one'))];
+    const { touch, lifted } = await fingers();
+    const second = (at: Point): Finger => ({ id: 0, ...at });
+    await touch('touchStart', { id: 1, ...from });
+    await touch('touchMove', { id: 1, ...to });
+    await touch('touchStart', second(other), { id: 1, ...to });
+    await touch('touchMove', second(aside), { id: 1, ...to });
+    expect(await over()).toEqual(['three']);
+    await touch('touchEnd');
+    expect(await lifted()).toEqual([2, 1]);
+    expect(await order()).toEqual(['two', 'three', 'one']);
   });
 });

@@ -198,9 +198,7 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
     // three bands over a 360px chart (38px left pad, 14px right): centres at ~89, ~192, ~295 — in viewBox units (jsdom measures nothing).
     // jsdom has no PointerEvent, so a positioned move is a MouseEvent wearing the pointermove type (React reads clientX off it)
     const move = (i: number) => {
-      const ev = new window.MouseEvent('pointermove', { clientX: 38 + (i + 0.5) * ((360 - 38 - 14) / 3), bubbles: true });
-      Object.defineProperty(ev, 'pointerId', { value: 1 });
-      fireEvent(svg, ev);
+      fireEvent(svg, new window.MouseEvent('pointermove', { clientX: 38 + (i + 0.5) * ((360 - 38 - 14) / 3), bubbles: true }));
     };
     move(1); // a stray move with no run in flight is nothing
     fireEvent.pointerDown(bars()[0]!);
@@ -266,9 +264,7 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
     const { container, rerender } = render(<VizBar viewId="bar" data={data} field="category" onEmit={onEmit} width={360} />);
     const svg = container.querySelector('svg')!;
     fireEvent.pointerDown(screen.getByRole('button', { name: /select Casual/ }));
-    const ev = new window.MouseEvent('pointermove', { clientX: 300, bubbles: true });
-    Object.defineProperty(ev, 'pointerId', { value: 1 });
-    fireEvent(svg, ev);
+    fireEvent(svg, new window.MouseEvent('pointermove', { clientX: 300, bubbles: true }));
     rerender(<VizBar viewId="bar" data={data.slice(1)} field="category" onEmit={onEmit} width={360} />);
     fireEvent.pointerUp(svg);
     expect(onEmit).not.toHaveBeenCalled();
@@ -297,15 +293,14 @@ describe('SET-1 — deselect, shift-click sets, drag runs (VizBar)', () => {
       captured += 1;
     };
     svg.hasPointerCapture = () => captured > 0;
-    const move = (viewBoxX: number) => {
-      const ev = new window.MouseEvent('pointermove', { clientX: 10 + viewBoxX * 2, bubbles: true });
-      Object.defineProperty(ev, 'pointerId', { value: 7 });
-      fireEvent(svg, ev);
+    const send = (el: Element, type: string, viewBoxX: number) => {
+      fireEvent(el, Object.assign(new window.MouseEvent(type, { clientX: 10 + viewBoxX * 2, bubbles: true }), { pointerId: 7 }));
     };
-    fireEvent.pointerDown(screen.getByRole('button', { name: /select Casual/ }));
-    move(38 + 1.5 * ((360 - 38 - 14) / 3)); // the second band, in viewBox units — scaled back from screen px
-    move(38 + 2.5 * ((360 - 38 - 14) / 3)); // the third: the pointer is already captured, no second capture
-    fireEvent.pointerUp(svg);
+    const centre = (i: number) => 38 + (i + 0.5) * ((360 - 38 - 14) / 3); // in viewBox units, scaled back from screen px
+    send(screen.getByRole('button', { name: /select Casual/ }), 'pointerdown', centre(0));
+    send(svg, 'pointermove', centre(1));
+    send(svg, 'pointermove', centre(2)); // the pointer is already captured, no second capture
+    send(svg, 'pointerup', centre(2));
     expect(captured).toBe(1);
     expect(onEmit).toHaveBeenLastCalledWith({ rawValue: { values: ['Casual', 'Formal', 'Party'] }, encoding: { kind: 'match', field: 'category' } });
   });
@@ -437,9 +432,7 @@ describe('VizBar — A SLOT IS A NAME FOR A VALUE: a band over a column that is 
   const ROWS = [{ resnum: 1 }, { resnum: 2 }, { resnum: 3 }];
   /** Move the pointer into band `i` of `count` — the file's own positioned-move helper, in viewBox units. */
   const mover = (svg: Element, count: number, width = 360) => (i: number) => {
-    const ev = new window.MouseEvent('pointermove', { clientX: PAD.l + (i + 0.5) * ((width - PAD.l - PAD.r) / count), bubbles: true });
-    Object.defineProperty(ev, 'pointerId', { value: 1 });
-    fireEvent(svg, ev);
+    fireEvent(svg, new window.MouseEvent('pointermove', { clientX: PAD.l + (i + 0.5) * ((width - PAD.l - PAD.r) / count), bubbles: true }));
   };
 
   it('A CLICK lands the slot\'s own value — a number, not its spelling — and the ROWS narrow to it', () => {

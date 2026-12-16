@@ -364,7 +364,7 @@ export async function exportWindows(ask: ExportAsk, opts: ExportOptions): Promis
       // refusing says so, where a short body would look like a complete one
       return { ok: false, reason: 'short', rejected: `the table answered no rows at offset ${offset} while ${target - offset} of ${count} remained — export again` };
     }
-    rows.push(...page.rows);
+    for (const row of page.rows) rows.push(row); // never spread: a host's page can hold more rows than one call takes arguments
   }
 
   // the engine's projection, key included — never the columns ASKED for, which may have left the key out

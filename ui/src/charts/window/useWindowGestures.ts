@@ -298,13 +298,16 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   api.current = { end, wheel };
   const onWheel = useRef((ev: WheelEvent): void => api.current.wheel(ev)).current;
 
-  // the wheel listener follows the svg, which comes and goes (a chart refused for room draws none)
+  // the wheel listener follows the svg, which comes and goes (a chart refused for room draws none), and so do the
+  // fingers: the release of one that rested on an svg that is gone, or on a chart that stopped recording, is never heard
   useEffect(() => {
     const svg = on ? g.place.svg.current : null;
     if (svg === g.wheelOn) return;
     g.wheelOn?.removeEventListener('wheel', onWheel);
     g.wheelOn = svg;
     svg?.addEventListener('wheel', onWheel, { passive: false });
+    g.touches.clear();
+    if (held()) drop();
   });
   useEffect(() => () => {
     g.wheelOn?.removeEventListener('wheel', onWheel);
@@ -319,6 +322,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
       if (ev.pointerType === 'touch') {
+        // the chart hears a finger until it lifts, wherever that is: the dot it pressed may leave the picture meanwhile
+        ev.currentTarget.setPointerCapture?.(ev.pointerId);
         g.touches.set(ev.pointerId, pointOf(ev));
         if (g.touches.size === 2) {
           // the second finger makes it a pinch: the drag the first one began is dropped, and nothing of it lands

@@ -18,7 +18,7 @@
 import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from '../history/model.js';
-import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
+import { heldByAnother, startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
 import { goesForward, keyFromGap, railKeyTarget } from './railKeys.js';
 import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
@@ -37,7 +37,8 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
   const count = bars.length;
   const hint = useId();
   const track = useRef<HTMLSpanElement | null>(null);
-  const dragging = useRef(false);
+  /** The pointer the rail follows, or null while none drags it. */
+  const dragging = useRef<number | null>(null);
   // The step a drag last asked for, so a drag asks once per step it crosses. A key or a new press
   // keeps no target: it moves from the step the rail SHOWS, so a seek that was refused, failed or
   // changed nothing leaves nothing behind, and pressing again asks again.
@@ -84,19 +85,19 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
     if (to !== current || (explore.wordsAhead && goesForward(event.key))) ask(to);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
-    if (!startsDrag(event)) return;
+    if (!startsDrag(event) || heldByAnother(event.currentTarget, dragging.current, event)) return;
     takeDrag(event);
-    dragging.current = true;
+    dragging.current = event.pointerId;
     dragged.current = null; // a new press asks again, even for the step the last one asked for
     event.currentTarget.setPointerCapture?.(event.pointerId);
     event.currentTarget.focus();
     seekAt(event.clientX);
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>): void => {
-    if (dragging.current) seekAt(event.clientX);
+    if (dragging.current === event.pointerId) seekAt(event.clientX);
   };
-  const endDrag = (): void => {
-    dragging.current = false;
+  const endDrag = (event: PointerEvent<HTMLElement>): void => {
+    if (dragging.current === event.pointerId) dragging.current = null;
   };
 
   const scope = railScope(coverage);

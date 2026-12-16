@@ -8,7 +8,7 @@
  * shared date handling.
  */
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, fireEvent, cleanup } from '@testing-library/react';
 
 beforeAll(() => {
   if (typeof window.PointerEvent === 'undefined') {
@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 
 import type { ChartEmission } from 'vizfootprint/selection';
-import { useHorizontalBrush, BrushOverlay, type HorizontalBrushOptions } from './brush.js';
+import { useHorizontalBrush, BrushOverlay, type HorizontalBrush, type HorizontalBrushOptions } from './brush.js';
 import { pointEmission, togglePointEmission, keyActivates, matchEmission, toggleInSetEmission, walkEmission, toggleWalkEmission } from './pointSelect.js';
 import { selectedSet, markClass } from './useSelection.js';
 import { useKeepPredicate, selectedValue, dimClass } from './useSelection.js';
@@ -36,8 +36,8 @@ afterEach(cleanup);
 
 // ── a minimal probe chart: the brush primitive on a bare svg ───────────────────
 
-function Probe(props: Partial<HorizontalBrushOptions> & { onState?: (brushW: number | null) => void }): JSX.Element {
-  const { svgRef, brush, handlers } = useHorizontalBrush({
+function Probe(props: Partial<HorizontalBrushOptions> & { onState?: (brushW: number | null) => void; onHook?: (hook: HorizontalBrush) => void }): JSX.Element {
+  const hook = useHorizontalBrush({
     plotLeft: 10,
     plotRight: 110,
     width: 120,
@@ -46,7 +46,9 @@ function Probe(props: Partial<HorizontalBrushOptions> & { onState?: (brushW: num
     onTap: props.onTap,
     onEmit: props.onEmit,
   });
+  const { svgRef, brush, handlers } = hook;
   props.onState?.(brush ? brush.w : null);
+  props.onHook?.(hook);
   return (
     <svg ref={svgRef} viewBox="0 0 120 60" {...handlers}>
       <g className="vzf-axis-group">
@@ -149,6 +151,24 @@ describe('useHorizontalBrush — the completion discipline', () => {
     expect(band()).toEqual(['50', '10']);
     fireEvent.pointerCancel(svg, { clientX: 60, pointerId: 2 });
     expect(band()).toEqual(['20', '60']);
+    expect(onEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('`drop` takes back the drag another gesture took over, and changes nothing between drags', () => {
+    const onEmit = vi.fn();
+    let hook!: HorizontalBrush;
+    const { container } = render(<Probe onEmit={onEmit} onHook={(latest) => { hook = latest; }} />);
+    const svg = container.querySelector('svg')!;
+    const band = (): (string | null)[] => ['x', 'width'].map((name) => container.querySelector('rect.vzf-brush')!.getAttribute(name));
+    fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 80, pointerId: 1 });
+    act(() => hook.drop());
+    expect(band()).toEqual(['20', '60']); // in force: no drag holds it
+    fireEvent.pointerDown(svg, { clientX: 50, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 60, pointerId: 1 });
+    act(() => hook.drop());
+    expect(band()).toEqual(['20', '60']);
+    fireEvent.pointerUp(svg, { clientX: 60, pointerId: 1 });
     expect(onEmit).toHaveBeenCalledTimes(1);
   });
 

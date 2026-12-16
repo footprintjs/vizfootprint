@@ -42,7 +42,7 @@ import { axisTitleOf, measureTitle } from './axisTitle.js';
 import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
-import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
+import { heldByAnother, startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { announce } from '../primitives/announce.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
 import type { ColumnView } from '../adapter/types.js';
@@ -140,7 +140,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // SET-1 drag-run: pointer down on one bar, release over another selects the RUN between them (a
   // match). The run is tracked by CATEGORY (a poll may reorder the data mid-drag) and the pointer by
   // its x over the whole plot (a bar's own height is not the hit target; touch works through capture).
-  const run = useRef<{ start: string; end: string } | null>(null);
+  const run = useRef<{ readonly pointer: number; readonly start: string; end: string } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const voice = useHoverVoice(props.hover);
 
@@ -260,16 +260,17 @@ export function VizBar(props: VizBarProps): JSX.Element {
     // for one pixel can never be two different slots
     return slotAt(PAD.l, width - PAD.r, bands.length, sx);
   };
-  const beginRun = (category: string): void => {
-    run.current = { start: category, end: category };
-  };
-  /** Any press in the chart, read at its root after the bar's own handler: one that draws none begins no run. */
+  /** Any press in the chart, read at its root before the bar's own handler: what an earlier one left is over, unless another finger still draws its run. */
   const onPress = (e: ReactPointerEvent<SVGSVGElement>): void => {
-    if (!startsDrag(e)) run.current = null;
-    else if (onEmit !== undefined) takeDrag(e);
+    if (heldByAnother(svgRef.current, run.current?.pointer, e)) return;
+    run.current = null;
+    if (onEmit !== undefined && startsDrag(e)) takeDrag(e);
+  };
+  const beginRun = (category: string, e: ReactPointerEvent): void => {
+    if (run.current === null && startsDrag(e)) run.current = { pointer: e.pointerId, start: category, end: category };
   };
   const moveRun = (e: { clientX: number; pointerId: number }): void => {
-    if (run.current === null || bands.length === 0) return;
+    if (run.current === null || run.current.pointer !== e.pointerId || bands.length === 0) return;
     const idx = bandAt(e);
     if (idx < 0) return; // a pointer event with no position says nothing about where the pointer is
     const end = bands[idx]!.category;
@@ -280,10 +281,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
     if (svg?.setPointerCapture !== undefined && svg.hasPointerCapture?.(e.pointerId) !== true) svg.setPointerCapture(e.pointerId);
     run.current.end = end;
   };
-  const endRun = (): void => {
+  const endRun = (e: { pointerId: number }): void => {
     const r = run.current;
+    if (r === null || r.pointer !== e.pointerId) return;
     run.current = null;
-    if (r === null || r.start === r.end) return; // a press-and-release on one bar is the click handler's business
+    if (r.start === r.end) return; // a press-and-release on one bar is the click handler's business
     const a = bands.findIndex((slot) => slot.category === r.start);
     const b = bands.findIndex((slot) => slot.category === r.end);
     if (a < 0 || b < 0) return; // the data changed under the drag — nothing honest to select
@@ -303,8 +305,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     // empty slots, and it says so (`noSlotValuesNote`).
     onEmit?.(matchEmission(field, slotValues(bands.slice(lo, hi + 1).map((slot) => slot.category), slotRows), set.exclude));
   };
-  const cancelRun = (): void => {
-    run.current = null;
+  const cancelRun = (e: { pointerId: number }): void => {
+    if (run.current?.pointer === e.pointerId) run.current = null;
   };
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
@@ -417,7 +419,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         aria-label={name + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         // the run of bars a finger can draw; any other drag is the page's (`ChartDrag`, `../primitives/brush.tsx`)
         data-vzf-drag={onEmit === undefined ? undefined : 'x'}
-        onPointerDown={onPress}
+        onPointerDownCapture={onPress}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -463,7 +465,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   voice={voice}
                   inkOf={inkOf}
                   onPress={(additive) => emit(category, additive)}
-                  onPointerDown={() => beginRun(category)}
+                  onPointerDown={(e) => beginRun(category, e)}
                 />
                 {tickOf(category, tx, i)}
               </g>
@@ -481,7 +483,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
             <g key={category} {...voice.both(hovered, category)}>
               {/* the pointer target, under the marks (`./barMarks.tsx` · `BarHit`); never for an EMPTY band */}
               {d === undefined ? null : (
-                <BarHit x={tx - hitWidth / 2} y={top} width={hitWidth} height={plot} tip={tip} onPress={(additive) => emit(category, additive)} onPointerDown={() => beginRun(category)} />
+                <BarHit x={tx - hitWidth / 2} y={top} width={hitWidth} height={plot} tip={tip} onPress={(additive) => emit(category, additive)} onPointerDown={(e) => beginRun(category, e)} />
               )}
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
               <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
@@ -500,7 +502,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 ariaLabel={`select ${category} (${countWords(share, d.count, unit)})${isSel && set.exclude ? ' — excluded' : ''}${said === undefined ? '' : ` — ${said}`}`}
                 tip={tip}
                 onPress={(additive) => emit(category, additive)}
-                onPointerDown={() => beginRun(category)}
+                onPointerDown={(e) => beginRun(category, e)}
               />}
               {showValues && d !== undefined ? (
                 <text className="vzf-barval" x={tx} y={barY - 5} textAnchor="middle">
