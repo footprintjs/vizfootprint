@@ -1,0 +1,59 @@
+---
+import '../../styles/sections.css';
+import '../../styles/gallery.css';
+import Page from '../../home/Page.astro';
+import Footer from '../../home/Footer.astro';
+import Exhibit from '../../gallery/Exhibit.tsx';
+import { GROUPS, MORE, SHAPES } from '../../gallery/list.ts';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Page
+  title="Components: every part, live"
+  description="Every block, chart, dashboard and story in VizFootprint, live on one page. Under each one you see the context an agent reads while you use it."
+  skip={{ to: '#blocks', says: 'Skip to the components' }}
+>
+  <div class="gallery">
+    <nav class="gallery-nav" aria-label="Components">
+      {GROUPS.map(({ id, title, pieces }) => (
+        <>
+          <a class="gallery-nav-group" href={`#${id}`}>{title}</a>
+          <ul>{pieces.map(({ id, name }) => <li><a href={`#${id}`}>{name}</a></li>)}</ul>
+        </>
+      ))}
+    </nav>
+    <div class="gallery-main">
+      <header class="gallery-head">
+        <h1>Touch any part. See what the agent sees.</h1>
+        <p class="band-lede">Small parts first, then charts, dashboards and stories. The dark strip under each one is the context the library collects. It changes as you do.</p>
+      </header>
+      {GROUPS.map(({ id, title, says, pieces }) => (
+        <section class="gallery-group" id={id} aria-labelledby={`${id}-title`}>
+          <h2 id={`${id}-title`}>{title}</h2>
+          <p class="band-lede">{says}</p>
+          <div class="gallery-grid">
+            {pieces.map(({ id, name, says, watch, agent, wide }) => (
+              <article class:list={['piece', { wide }]} id={id}>
+                <div class="piece-words">
+                  <h3><a href={`${base}/components/${id}/`}>{name}</a></h3>
+                  <p>{says}</p>
+                  <p class="piece-watch"><b>Watch:</b> {watch}</p>
+                </div>
+                <div class="piece-live">
+                  <Exhibit id={id} agent={agent} client:visible={{ rootMargin: '300px' }} />
+                </div>
+                <a class="piece-code" href={`${base}/components/${id}/`} aria-label={`Code for ${name}`}>See the code</a>
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+      <section class="gallery-group" id="more" aria-labelledby="more-title">
+        <h2 id="more-title">{MORE.length} more shapes</h2>
+        <p class="band-lede">From a Sankey to a 3D scatter. Each is a drawing of its own, described in the same way, with a page to try it on.</p>
+        <ul class="more-shapes">{MORE.map(([id, name]) => <li><a href={`${SHAPES}#${id}`}>{name}</a></li>)}</ul>
+      </section>
+    </div>
+  </div>
+  <Footer />
+</Page>
