@@ -32,13 +32,13 @@ describe('ProseText', () => {
       />,
     );
     const a1 = screen.getByRole('button', { name: 'Oklahoma' });
-    expect(a1.getAttribute('title')).toBe('commit #c1: select kind = state');
+    expect(a1.getAttribute('title')).toBe('step #c1: select kind = state');
     fireEvent.click(a1);
     expect(onSeek).toHaveBeenCalledWith('c1');
     fireEvent.click(screen.getByRole('button', { name: 'Texas' }));
     expect(onBookmark).toHaveBeenCalledWith('b1'); // the ID travels, never the name
     expect(screen.getByRole('button', { name: 'Texas' }).getAttribute('title')).toBe('bookmark "week 1"');
-    expect(screen.getByRole('button', { name: 'follows' }).getAttribute('title')).toBe('commit #c2: see the run'); // the label the link was made with wins over the host's words
+    expect(screen.getByRole('button', { name: 'follows' }).getAttribute('title')).toBe('step #c2: see the run'); // the label the link was made with wins over the host's words
     // one control per ref, and no numbered anchor beside it any more: the phrase IS the link
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Oklahoma', 'Texas', 'follows']);
     expect(document.querySelector('.vzf-prosetext')?.textContent).toBe('Oklahoma leads; Texas follows.');

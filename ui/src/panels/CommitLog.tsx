@@ -64,7 +64,7 @@ export function CommitLog(props: CommitLogProps): JSX.Element {
       ) : null}
       {shown.length === 0 && commits.length > 0 ? <div className="vzf-empty">every commit here is hidden by the family chips</div> : null}
       {commits.length === 0 ? (
-        <div className="vzf-empty">{props.emptyText ?? 'no commits yet — brush the scatter, click a bar, or ask the analyst'}</div>
+        <div className="vzf-empty">{props.emptyText ?? 'no commits yet — select a mark or make a recorded change'}</div>
       ) : (
         shown.map((c) => (
           <button

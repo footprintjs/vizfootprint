@@ -210,7 +210,7 @@ plain words). The `branches/` component family makes that loop visible:
   the path's name while you are on one; amber "viewing past" while you have
   travelled back (acting there starts a new path automatically); quiet before
   the first step. Clicking it opens the Paths list.
-- **`<PathsModal>`** — every named path: step count, latest commit, a "current"
+- **`<PathsModal>`** — every named path: step count, latest step, a "current"
   marker. Click one to switch to it. Rename inline with ✎. "New path from
   here" forks at the cursor. In Present mode the list is view-only.
 - **`<CompareModal>`** — two positions side by side: the common-ancestor line

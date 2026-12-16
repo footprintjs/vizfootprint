@@ -1,3 +1,4 @@
+import { numberText } from 'vizfootprint/def';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
 import { colour, fieldName, header, line, secondary, table } from './marks.js';
 
@@ -10,7 +11,7 @@ export function Distribution({ data }: { data: Reading }) {
   const measure = fieldName(data.measure);
   return (
     <>
-      <div style={{ fontSize: 12, color: secondary }}>Rows per bin · Scale 0–{peak}</div>
+      <div style={{ fontSize: 12, color: secondary }}>Rows per bin · Scale 0–{numberText(peak)}</div>
       {groups.map(group => {
         const bins = data.buckets.filter(bin => bin.group === group);
         const last = bins.length - 1;
@@ -20,7 +21,7 @@ export function Distribution({ data }: { data: Reading }) {
             {group !== undefined && <strong style={{ fontSize: 14 }}>{group}</strong>}
             <div aria-hidden="true" style={{ display: 'flex', alignItems: 'end', height: 112, gap: 1, borderBottom: line }}>
               {bins.map(({ count, x0, x1 }, i) => (
-                <div key={i} title={`[${x0}, ${x1}${i === last ? ']' : ')'} · ${count}`}
+                <div key={i} title={`[${x0}, ${x1}${i === last ? ']' : ')'} · ${numberText(count)}`}
                   style={{ flex: 1, height: `${count / peak * 100}%`, background: tint, borderRadius: '2px 2px 0 0' }} />
               ))}
             </div>
@@ -40,7 +41,7 @@ export function Distribution({ data }: { data: Reading }) {
                     <th scope="row" style={{ textAlign: 'start', fontWeight: 400, padding: 4 }}>
                       {x0} to {i === last ? 'and including' : 'under'} {x1}
                     </th>
-                    <td style={{ padding: 4, textAlign: 'end', fontWeight: 600 }}>{count}</td>
+                    <td style={{ padding: 4, textAlign: 'end', fontWeight: 600 }}>{numberText(count)}</td>
                   </tr>
                 ))}</tbody>
               </table>

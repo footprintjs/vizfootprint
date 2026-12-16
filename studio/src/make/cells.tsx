@@ -31,8 +31,7 @@ import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDat
 import type { ViewWindow } from 'vizfootprint/session';
 import { parseCSVTyped, type Row } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';
-import type { EmissionKind } from 'vizfootprint/def';
-import type { DashboardDef } from 'vizfootprint/def';
+import { numberText, type DashboardDef, type EmissionKind } from 'vizfootprint/def';
 import type { DeskChart, DeskProjection } from '../desk/types.js';
 import { MAKE_CHART_KINDS } from './steps.js';
 import type { MakeChartKind, MakeView } from './types.js';
@@ -174,7 +173,7 @@ export function useMadeCells(desk: DeskProjection, plan: MadePlan): readonly Des
     const reencode = (viewId: string, channel: string, field: string): void => void desk.view.reencode(viewId, channel, field);
     const common = { viewId: view.id, columns: desk.columns, fits: desk.fitsOf(view.id), encoding: desk.shown[view.id] ?? {}, selection: desk.selFor(view.id), onEmit: emit, onReencode: reencode };
     if (view.chartKind === 'bar') {
-      const capped = d.bars.of > d.bars.shown.length ? ` · the ${String(d.bars.shown.length)} tallest of ${String(d.bars.of)} — the rest are there, they are not drawn` : '';
+      const capped = d.bars.of > d.bars.shown.length ? ` · the ${numberText(d.bars.shown.length)} tallest of ${numberText(d.bars.of)} — the rest are there, they are not drawn` : '';
       return {
         id: view.id,
         weight: 2,
@@ -203,7 +202,7 @@ export function useMadeCells(desk: DeskProjection, plan: MadePlan): readonly Des
         ),
       };
     }
-    const more = d.kept > d.rows.length ? ` — the first ${String(d.rows.length)} of ${String(d.kept)}` : '';
+    const more = d.kept > d.rows.length ? ` — the first ${numberText(d.rows.length)} of ${numberText(d.kept)}` : '';
     return {
       id: view.id,
       weight: 3,

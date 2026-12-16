@@ -157,14 +157,14 @@ export function SelectionChips({ selections, strip, cleared = [], links, labels 
           data-view={c.viewId}
           data-kind={c.kind}
           data-kept="true"
-          title={`cleared by commit ${c.clearedBy}; ${edges.map((k) => `${labels[k.target] ?? k.target} ${k.policy === 'leave' ? 'keeps it' : 'shows nothing'}`).join(', ')} — select on ${labels[c.viewId] ?? c.viewId} again, or change the edge in the matrix`}
+          title={`cleared by step #${c.clearedBy}; ${edges.map((k) => `${labels[k.target] ?? k.target} ${k.policy === 'leave' ? 'keeps it' : 'shows nothing'}`).join(', ')} — select on ${labels[c.viewId] ?? c.viewId} again, or change the edge in the matrix`}
         >
           <span className="vzf-selchip-view">{labels[c.viewId] ?? c.viewId}</span>
           <span className="vzf-selchip-words">{chipWords(c)} — kept after clearing for {edges.map((k) => labels[k.target] ?? k.target).join(', ')}</span>
           {narrowedNotes(c)}
           {travelledNotes(c)}
           <span className="vzf-sr-only">
-            {' '}cleared by commit {c.clearedBy}; {edges.map((k) => `${labels[k.target] ?? k.target} ${k.policy === 'leave' ? 'keeps it' : 'shows nothing'}`).join(', ')}. To release it, select on {labels[c.viewId] ?? c.viewId} again or change the edge in the matrix.
+            {' '}cleared by step #{c.clearedBy}; {edges.map((k) => `${labels[k.target] ?? k.target} ${k.policy === 'leave' ? 'keeps it' : 'shows nothing'}`).join(', ')}. To release it, select on {labels[c.viewId] ?? c.viewId} again or change the edge in the matrix.
           </span>
         </span>
       ))}
@@ -200,12 +200,12 @@ export function SelectionChips({ selections, strip, cleared = [], links, labels 
                 </button>
               )}
               {onSave !== undefined && s.commitId !== undefined && (
-                <button type="button" className="vzf-selchip-save" disabled={readOnly} aria-label={`save the ${labels[s.viewId] ?? s.viewId} selection under a name`} title="save under a name (a note on this commit)" onClick={() => onSave(s.viewId)}>
+                <button type="button" className="vzf-selchip-save" disabled={readOnly} aria-label={`save the ${labels[s.viewId] ?? s.viewId} selection under a name`} title="save under a name (a note on this step)" onClick={() => onSave(s.viewId)}>
                   save
                 </button>
               )}
               {onClear !== undefined && (
-                <button type="button" className="vzf-selchip-clear" data-vzf="selection-clear" disabled={readOnly} aria-label={`clear the ${labels[s.viewId] ?? s.viewId} selection`} title="clear (a commit, like any act)" onClick={() => onClear(s.viewId)}>
+                <button type="button" className="vzf-selchip-clear" data-vzf="selection-clear" disabled={readOnly} aria-label={`clear the ${labels[s.viewId] ?? s.viewId} selection`} title="clear (kept as a step, like any act)" onClick={() => onClear(s.viewId)}>
                   ✕
                 </button>
               )}

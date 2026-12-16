@@ -35,6 +35,7 @@ describe('WorkspaceStory', () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Combined finding.')).toBeTruthy();
     expect(screen.getByText('Second minus first = 4 boxes')).toBeTruthy();
+    expect(screen.getByText('Items · 6 boxes')).toBeTruthy();
     expect(screen.getAllByText('Q1 · Places')).toHaveLength(2);
     expect(states()).toEqual(['off', 'off']);
     const first = screen.getByRole('button', { name: 'west finding' });

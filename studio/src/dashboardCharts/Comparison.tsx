@@ -1,3 +1,4 @@
+import { numberText } from 'vizfootprint/def';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
 import { colour, displayValues, fieldName, header, secondary, table, wash } from './marks.js';
 
@@ -22,14 +23,14 @@ export function Comparison({ data }: { data: Reading }) {
           <th scope="row" style={{ padding: '8px 4px', textAlign: 'start', fontWeight: 600 }}>{category}
             {group !== undefined && <span style={{ display: 'block', color: secondary, fontWeight: 400 }}>{group}</span>}
           </th>
-          <td title={String(count)} style={{ padding: '8px 4px', textAlign: 'end', fontWeight: 600 }}>
-            {shown.get(count) !== count && '≈ '}{shown.get(count)}
+          <td title={numberText(count)} style={{ padding: '8px 4px', textAlign: 'end', fontWeight: 600 }}>
+            {shown.get(count) !== count && '≈ '}{numberText(shown.get(count)!)}
             <div aria-hidden="true" style={{ marginTop: 3, borderRadius: 3, background: wash }}>
               <div style={{ height: 9, width: `${peak === 0 ? 0 : count / peak * 100}%`,
                 background: colour(data.groups, group), borderRadius: 3 }} />
             </div>
           </td>
-          <td style={{ padding: '8px 4px', textAlign: 'end', color: secondary }}>{rowCount}</td>
+          <td style={{ padding: '8px 4px', textAlign: 'end', color: secondary }}>{numberText(rowCount)}</td>
         </tr>
       ))}</tbody>
     </table>

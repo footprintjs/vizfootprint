@@ -187,7 +187,7 @@ function DeskBody(props: DeskProps): ReactNode {
   // own server); what the DESK clears is what the desk owns. Asked first,
   // because a cleared log cannot be walked back to.
   const startFresh = (): void => {
-    if (!window.confirm('Clear every commit and start fresh? The data stays; the log is emptied.')) return;
+    if (!window.confirm('Clear every step and start fresh? The data stays; the log is emptied.')) return;
     void Promise.resolve(props.onReset?.())
       .then(() => {
         setAsideOpen(false); // the drawer belonged to the session that just ended
@@ -210,8 +210,8 @@ function DeskBody(props: DeskProps): ReactNode {
   const ownMenu: CockpitMenuItem[] = [
     { id: 'edit', label: 'Edit a chart', icon: '✎', hint: 'or hover a chart and press its ✎', onSelect: () => editChart(editing ?? editable[0]?.viewId ?? chartCells[0]?.id ?? '') },
     { id: 'paths', label: `Paths${state.paths.list.length > 1 ? ` (${String(state.paths.list.length)})` : ''}`, icon: '⎇', hint: 'every line of work on this desk — switch back to any of them', onSelect: openPaths },
-    { id: 'text', label: 'Text tool', icon: '¶', disabled: readOnly, hint: 'a note on the dashboard — its words link to selections, bookmarks and commits', onSelect: notes.open },
-    ...(props.onReset === undefined ? [] : [{ id: 'reset', label: 'Start fresh', icon: '↺', disabled: readOnly, hint: 'clear every commit and begin again — the data stays, the log is emptied', onSelect: startFresh } as CockpitMenuItem]),
+    { id: 'text', label: 'Text tool', icon: '¶', disabled: readOnly, hint: 'a note on the dashboard — its words link to selections, bookmarks and steps', onSelect: notes.open },
+    ...(props.onReset === undefined ? [] : [{ id: 'reset', label: 'Start fresh', icon: '↺', disabled: readOnly, hint: 'clear every step and begin again — the data stays, the log is emptied', onSelect: startFresh } as CockpitMenuItem]),
   ];
 
   // ── the desk's own reports ──

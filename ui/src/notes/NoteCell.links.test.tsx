@@ -156,7 +156,7 @@ describe('the note cell: typed links and "check this number"', () => {
     type('ranked #1 in sales');
     save();
     expect(onDescribe).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('#1 names no commit the log holds — to keep it as plain words, type \\#1');
+    expect(screen.getByRole('alert').textContent).toBe('#1 names no step the log holds — to keep it as plain words, type \\#1');
     type('ranked \\#1 in sales');
     save();
     await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
@@ -176,7 +176,7 @@ describe('the note cell: typed links and "check this number"', () => {
     const { area, save, onDescribe, container } = editing(noteOf('3 starts', [ref]));
     expect(area!.value).toBe('[3 starts](@[Start])');
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“3 starts”: the check of 3 it carried cannot be kept: a number is checked only on a link to a commit, and this one links a bookmark; saving keeps the link without it');
+    expect(container.querySelector('.vzf-note-checks li')!.textContent).toBe('“3 starts”: the check of 3 it carried cannot be kept: a number is checked only on a link to a step, and this one links a bookmark; saving keeps the link without it');
     save();
     await waitFor(() => expect(onDescribe).toHaveBeenCalledTimes(1));
     expect(sent(onDescribe).refs).toEqual([{ span: [0, 8], bookmark: 'b1', label: 'Start' }]);
@@ -213,7 +213,7 @@ describe('the note cell: typed links and "check this number"', () => {
     expect(area!.value).toBe('see \\@Gone and 3 orders and #s1');
     expect([...container.querySelectorAll('.vzf-note-checks li')].map((li) => li.textContent)).toEqual([
       '“@Gone”: the link it carried to bookmark “b9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it',
-      '“3 orders”: the link it carried to commit “s9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it',
+      '“3 orders”: the link it carried to step “s9” cannot be kept: no name a link can type reaches it here; saving keeps the words without it',
     ]);
     expect(screen.queryByRole('checkbox')).toBeNull(); // its words are plain now: no link, no box
     expect(onDescribe).not.toHaveBeenCalled(); // nothing is rewritten by opening
@@ -281,7 +281,7 @@ describe('the note cell: typed links and "check this number"', () => {
     first.type('[w](#zz)');
     first.save();
     expect(first.onDescribe).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('#zz names no commit the log holds');
+    expect(screen.getByRole('alert').textContent).toBe('#zz names no step the log holds');
   });
 });
 

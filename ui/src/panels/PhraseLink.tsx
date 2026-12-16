@@ -76,7 +76,7 @@ export function PhraseLink({ cited, children, words, cursor, describeCommit, onS
   // The tooltip names the target. A commit uses its label or the host's words. A bookmark or
   // saved selection uses its current name, then its recorded label, then its kind and id.
   const about = cited.commit !== undefined ? (cited.label ?? describeCommit?.(cited.commit)) : undefined;
-  const title = cited.commit !== undefined ? `commit ${citedWords(cited)}${about !== undefined ? `: ${about}` : ''}` : citedWords(cited);
+  const title = cited.commit !== undefined ? `step ${citedWords(cited)}${about !== undefined ? `: ${about}` : ''}` : citedWords(cited);
   const here = look.position !== undefined && look.position === cursor;
   const go = (): void => {
     if (cited.commit !== undefined) onSeek?.(cited.commit);

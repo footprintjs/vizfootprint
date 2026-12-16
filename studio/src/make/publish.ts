@@ -27,7 +27,7 @@
  * naming the thing, and a page that says what it carries has to be able to.
  */
 import { STORY_PAYLOAD_ID, storyPayloadScript, type StoryPayload } from 'vizfootprint-ui/story/payload';
-import type { DashboardDef } from 'vizfootprint/def';
+import { numberText, type DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import type { MadeData } from './types.js';
 
@@ -120,7 +120,7 @@ export function madePayload(input: MadePublish): StoryPayload<MadeData> {
     meta: {
       ...(title === undefined ? {} : { title }),
       builtAt: input.builtAt,
-      data: { via: 'inline', label: `${input.rows.toLocaleString('en-US')} rows and the definition this desk was made from` },
+      data: { via: 'inline', label: `${numberText(input.rows)} rows and the definition this desk was made from` },
     },
     data: { def: input.def },
   };

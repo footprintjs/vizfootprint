@@ -62,6 +62,9 @@ it('uses the native histogram and reports source omissions, preserves signed pai
   const view = render(<DashboardChart layout="plot" recipe={histogram} data={data} />);
   expect(view.container.querySelectorAll('.vzf-hist-hit')).toHaveLength(2);
   expect(view.getByRole('note').textContent).toBe('1 of 5 rows omitted');
+  const many = [...rows, ...Array.from({ length: 1200 }, () => ({ delay: null }))];
+  view.rerender(<DashboardChart layout="plot" recipe={histogram} data={buildChart(histogram, many)} />);
+  expect(view.getByRole('note').textContent).toBe('1,200 of 1,204 rows omitted');
   view.rerender(<DashboardChart layout="plot" recipe={histogram} data={data} width={540} height={220} />);
   expect(view.container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 540 200');
   view.rerender(<DashboardContextProvider context={dashboard}>

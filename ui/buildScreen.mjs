@@ -15,7 +15,7 @@ export async function buildScreen(base) {
       assert.deepEqual(output.imports, [], 'Screen must load without runtime dependencies');
       for (const [source, detail] of Object.entries(output.inputs)) {
         if (!detail.bytesInOutput || source.startsWith('src/')) continue;
-        assert.match(source, /\/dist\/(?:name\/quote|data\/rowId)\.js$/, 'Unexpected code in the server entry');
+        assert.match(source, /\/dist\/(?:name\/(?:quote|isolate|visible)|data\/rowId|encoding\/amount)\.js$/, 'Unexpected code in the server entry');
       }
     }
   }

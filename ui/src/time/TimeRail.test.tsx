@@ -252,10 +252,10 @@ describe('press and drag', () => {
 });
 
 describe('an empty rail', () => {
-  it('says there are no commits yet only of an empty log, and is no slider', () => {
+  it('says there are no steps yet only of an empty log, and is no slider', () => {
     const { container } = render(<TimeRail explore={timeTravelModel({ commits: [], cursor: null, head: null }).explore} />);
     expect(container.querySelector('[role="slider"]')).toBeNull();
-    expect(container.querySelector('[data-vzf="timeline"]')!.textContent).toContain('no commits yet — select a mark or make a recorded change');
+    expect(container.querySelector('[data-vzf="timeline"]')!.textContent).toContain('no steps yet — select a mark or make a recorded change');
   });
 });
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { amountText } from 'vizfootprint/def';
 import { useEmphasis } from '../../report/emphasis.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';
 import { comparison } from './compare.js';
@@ -89,7 +90,7 @@ function Pictures({ text, figures, emphasis, active }: {
                     onKeyDown={event => {
                       if (event.key === 'Escape') { dismiss(); event.currentTarget.blur(); }
                     }}>{figure.phrase}</button>
-                  <div>{figure.measure} · {figure.value} {figure.unit}</div>
+                  <div>{figure.measure} · {amountText(figure.value, figure.unit)}</div>
                   <small>{figure.period} · {figure.filters || 'Filters not recorded'}</small>
                 </figcaption>
                 {chart}

@@ -272,7 +272,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
                 <button type="button" className="vzf-note-btn" onClick={begin} aria-label={`edit note ${note.id}`}>
                   Edit
                 </button>
-                <button type="button" className="vzf-note-btn" disabled={removing} onClick={() => void remove()} aria-label={`remove note ${note.id}`} title="Take the words off the dashboard — the commits stay">
+                <button type="button" className="vzf-note-btn" disabled={removing} onClick={() => void remove()} aria-label={`remove note ${note.id}`} title="Take the words off the dashboard — the steps stay">
                   {removing ? 'Removing…' : 'Remove'}
                 </button>
               </span>
@@ -301,14 +301,14 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
             onKeyUp={remember}
             onClick={remember}
             onBlur={remember}
-            placeholder="Write here. #s12 links a commit, @[a saved selection] or @[a bookmark] links by name, [your words](#s12) links your own words — or pick one below and press Insert."
+            placeholder="Write here. #s12 links a step, @[a saved selection] or @[a bookmark] links by name, [your words](#s12) links your own words — or pick one below and press Insert."
           />
           <NumberChecks links={parsed.links} marks={marks} dropped={dropped} tables={tables} onToggle={(index, checked) => setMarks((m) => m.map((mark, at) => (at === index ? { ...mark, checked } : mark)))} />
           <div className="vzf-note-linker">
             <label className="vzf-soft">
               Link{' '}
               <select aria-label="a link to insert" value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">to a selection, bookmark or commit…</option>
+                <option value="">to a selection, bookmark or step…</option>
                 {linkables.map((l) => (
                   <option key={`${l.kind}:${l.mention}`} value={l.mention}>
                     {GLYPH[l.kind]} {l.label} — {l.description}

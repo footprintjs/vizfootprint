@@ -1,3 +1,4 @@
+import { numberText } from 'vizfootprint/def';
 import { VizBar, VizHistogram, useChartDescription, type VizBarProps } from 'vizfootprint-ui';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
 import { chartContext } from './context.js';
@@ -55,6 +56,6 @@ export function DashboardPlot({ data, viewId = data.id, width, height, colorOf, 
   // The frame clips overflow. Reserve a row for the omission notice.
   return <div style={{ display: 'grid', height: '100%', gridTemplateRows: `minmax(0, 1fr) ${noteHeight}px` }}>
     <div style={{ minWidth: 0 }}>{plot}</div>
-    <span role="note" style={{ lineHeight: noteHeight + 'px', fontSize: 12, overflow: 'auto' }}>{data.omitted} of {data.rows} rows omitted</span>
+    <span role="note" style={{ lineHeight: noteHeight + 'px', fontSize: 12, overflow: 'auto' }}>{numberText(data.omitted)} of {numberText(data.rows)} rows omitted</span>
   </div>;
 }

@@ -39,7 +39,7 @@ stored:  text "3 orders came from the South."   refs [{ span: [0, 8], commit: 's
 - **Words** are one or more characters on one line, with no unescaped `[` or `]`. Inside them a backslash before `[`, `]`, `\`, `#` or `@` stands for that character.
 - **Outside a link, a backslash escapes the three characters that can start something: `[`, `#` and `@`.** `\[` is a literal bracket, and `\#1` or `\@team` are plain words that never become a link. A run of backslashes before one of them is halved (`\\[` is a backslash before a bracket that may open a link). A backslash anywhere else is itself.
 - **Anything that is not the whole form stays as typed**: `[x]`, `[](#s1)` (empty words), `[x] (#s1)`, `[x](#s1` are plain text, and a mention inside them is still a mention, as before. A link never sits inside a mention or another link.
-- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself. One typed that names nothing is refused at save, as before, and the sentence now says how to keep it as words: "#1 names no commit the log holds — to keep it as plain words, type \#1".
+- A bare mention (`#s12`, `@[name]`) works exactly as before and still spans itself. One typed that names nothing is refused at save, as before, and the sentence now says how to keep it as words: "#1 names no step the log holds — to keep it as plain words, type \#1".
 - Spans count UTF-16 code units, as the library's prose door does (an emoji is two).
 
 **Editing gives the notation back.** Opening a note writes each ref whose words are not a bare mention of its target as `[words](target)`, built from the record, so a note the analyst wrote opens the way a person types one. Literal brackets in stored words are escaped (`\[`), and so is a backslash before a `#` or `@`, so nothing turns into a link by itself. A renamed bookmark or saved selection is written by the name that reaches it now.
@@ -73,7 +73,7 @@ Unchecking removes a claim. The checks follow their links while you type (the sa
 - deleting a link and typing it again makes a new link: it starts unchecked, and an agent's own label on the old one is not carried.
 
 **A check the note already carried.** When a stored check is one the door would refuse, the cell shows one line for that link before any save, and the save sends the link without it:
-- a check on a bookmark or saved-selection link: "the check of 3 it carried cannot be kept: a number is checked only on a link to a commit, and this one links a bookmark; saving keeps the link without it";
+- a check on a bookmark or saved-selection link: "the check of 3 it carried cannot be kept: a number is checked only on a link to a step, and this one links a bookmark; saving keeps the link without it";
 - a check naming no table on a dashboard with several, or naming a table it no longer holds;
 - a check this build cannot read.
 

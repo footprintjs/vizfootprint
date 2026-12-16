@@ -49,6 +49,8 @@ describe('comparison of exactly two verified snapshots', () => {
   it('computes second minus first with an explicit approximation, zero and overflow rules', () => {
     expect(comparison([held, { ...held, value: 0 }])).toBe('Second minus first = -15 boxes');
     expect(comparison([held, held])).toBe('Second minus first = 0 boxes');
+    expect(comparison([held, { ...held, value: 1515 }])).toBe('Second minus first = 1,500 boxes');
+    expect(comparison([{ ...held, unit: '%' }, { ...held, unit: '%', value: 13 }])).toBe('Second minus first = -2%');
     expect(comparison([held, { ...held, value: 15 + 1 / 3 }])).toBe('Second minus first ≈ 0.333 boxes');
     expect(comparison([{ ...held, value: -Number.MAX_VALUE }, { ...held, value: Number.MAX_VALUE }])).toMatch(/numeric range/);
   });
