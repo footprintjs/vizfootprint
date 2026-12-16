@@ -192,3 +192,8 @@ test('How it works names four layers, bottom to top, each a picture of the floor
     assert.ok(alt.length > 40, `${id} has words for a reader who cannot see it`);
   }
 });
+
+test('the menu reads from the idea to the reference: how it works, features, components, demos, docs', () => {
+  const menu = [...read(join(site, 'src/home/Header.astro')).matchAll(/<a (?:class="wide" )?href=[^>]+>([^<]+)<\/a>/g)].map(([, name]) => name);
+  assert.deepEqual(menu, ['Try it', 'How it works', 'Features', 'Components', 'Demos', 'Docs', 'GitHub']);
+});
