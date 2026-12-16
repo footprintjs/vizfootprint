@@ -63,7 +63,8 @@ export async function playRows(
   const visitsOnly = visits && play.glides && !together;
   const unshown = visitsOnly ? ids : ids.filter(id => missed.has(id));
   const pressed = status === 'pressed' ? ids.length - missed.size : 0;
-  const visitWords = visitsOnly ? ` Pressed ${numberText(pressed)} of ${numberText(ids.length)} rows individually.` : '';
+  // rows are visited one by one only up to INDIVIDUAL of them, so these counts never need grouping
+  const visitWords = visitsOnly ? ` Pressed ${pressed} of ${ids.length} rows individually.` : '';
   const names = unshown.slice(0, INDIVIDUAL).map(id => quote(id)).join(', ');
   const more = unshown.length > INDIVIDUAL ? ' and more' : '';
   const count = ids.length - unshown.length;

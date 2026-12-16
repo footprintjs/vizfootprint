@@ -1,42 +1,109 @@
 import { describe, it, expect } from 'vitest';
-import { fitTick, fitsBand, slantsLabels, TICK_CHAR_PX } from './tickFit.js';
+import { MIN_PLOT, fitTick, fitsBand, namesMargin, namesTicks, slantsLabels, TICK_CHAR_PX, type NamesRow } from './tickFit.js';
+import { bandCentre } from '../primitives/scales.js';
 
-describe('tickFit', () => {
-  it('an axis whose labels all fit their bands keeps them flat and whole', () => {
-    expect(slantsLabels(['Party', 'Work'], 5 * TICK_CHAR_PX)).toBe(false);
-    expect(slantsLabels([], 0)).toBe(false);
+/** A row far from the left edge, so only the room beneath the axis bounds the slant: 56px of it holds ~87px, 14 characters. */
+const row = (chars: number, over: Partial<NamesRow> = {}): NamesRow => ({ band: chars * TICK_CHAR_PX, from: 1000, room: 56, ...over });
+const LONG = 'Carbapenemase-producing Enterobacterales';
+
+describe('tickFit — which way a row of names is written', () => {
+  it('names that all fit their bands stay level and whole', () => {
+    expect(slantsLabels(['Party', 'Work'], row(5))).toBe(false);
+    expect(slantsLabels([], row(0))).toBe(false);
     expect(fitsBand('Party', 5 * TICK_CHAR_PX)).toBe(true);
-    expect(fitTick('Party', false, 16)).toEqual({ rotate: false, text: 'Party', clipped: false });
-  });
-  it('one label wider than its band slants the whole axis, the short ones too', () => {
-    expect(slantsLabels(['Party', 'Formal'], 5 * TICK_CHAR_PX)).toBe(true);
-    expect(fitTick('Party', true, 56)).toEqual({ rotate: true, text: 'Party', clipped: false });
-  });
-  it('a slanted label is whole when the room holds it', () => {
-    // 12 chars = 72px; 56px of room on a 40° slant holds ~87px → 14 chars
-    expect(fitTick('Salmonellosi', true, 56)).toEqual({ rotate: true, text: 'Salmonellosi', clipped: false });
-  });
-  it('a long slanted label is clipped to the room with an ellipsis', () => {
-    const fit = fitTick('Carbapenemase-producing Enterobacterales', true, 56);
-    expect(fit.rotate).toBe(true);
-    expect(fit.clipped).toBe(true);
-    expect(fit.text.endsWith('…')).toBe(true);
-    expect(fit.text.length).toBeLessThanOrEqual(14);
-  });
-  it('no room at all still leaves one character', () => {
-    expect(fitTick('Pertussis', true, 0).text).toBe('P…');
+    expect(fitTick('Party', false, row(5), 0)).toEqual({ rotate: false, text: 'Party', clipped: false });
   });
 
-  it('the left edge bounds the slant too — the leftmost tick clips harder than one with room to its left', () => {
-    const label = 'Carbapenemase-producing Enterobacterales';
-    const withRoom = fitTick(label, true, 56, Infinity);
-    const nearEdge = fitTick(label, true, 56, 20); // 20px to the left edge → ~26px along the slant → 4 chars
-    expect(nearEdge.rotate).toBe(true);
-    expect(nearEdge.text.length).toBeLessThan(withRoom.text.length);
-    expect(nearEdge.text).toBe('Car…');
+  it('one name wider than its band slants the whole row, the short ones too', () => {
+    expect(slantsLabels(['Party', 'Formal'], row(5))).toBe(true);
+    expect(fitTick('Party', true, row(5), 0)).toEqual({ rotate: true, text: 'Party', clipped: false });
   });
+
+  it('a row over wide bands stays level: the slant would hold less of a name than its band does', () => {
+    // 14 characters on the slant: a band of 15 loses one by it, a band of 13 gains one
+    expect(slantsLabels([LONG], row(15))).toBe(false);
+    expect(slantsLabels([LONG], row(13))).toBe(true);
+    // beneath a short chart there is hardly a slant at all
+    expect(slantsLabels([LONG], row(8, { room: 16 }))).toBe(false);
+  });
+
+  it('no name pays for a long neighbour: a row that would cut one its band holds stays level', () => {
+    // the first tick has 30px to its left, so ~39px along the slant (6 characters), and its band holds 7
+    const edge = row(7, { from: 9 });
+    expect(slantsLabels(['Phoenix', LONG], edge)).toBe(false);
+    // a name that is whole either way does not hold the row back
+    expect(slantsLabels(['Mesa', LONG], edge)).toBe(true);
+  });
+
+  it('over every row: a name its band holds is drawn whole, and a turned row shows more of some name than its band would', () => {
+    let turned = 0;
+    let level = 0;
+    // a fixed pseudo-random walk: the same rows on every machine
+    let seed = 7;
+    const next = (below: number): number => (seed = (seed * 48271) % 2147483647) % below;
+    for (let n = 0; n < 3000; n += 1) {
+      const names = Array.from({ length: 1 + next(8) }, (_unused, i) => `${String(i)}${'x'.repeat(next(30))}`);
+      const at: NamesRow = { band: 18 + next(150), from: next(60), room: next(60) };
+      const slanted = slantsLabels(names, at);
+      const fits = names.map((name, i) => fitTick(name, slanted, at, i));
+      for (const [i, name] of names.entries()) if (fitsBand(name, at.band)) expect(fits[i]!.text, `${name} in ${JSON.stringify(at)}`).toBe(name);
+      expect(fits.every((fit) => fit.rotate === slanted)).toBe(true);
+      if (slanted) {
+        turned += 1;
+        expect(names.some((name, i) => fits[i]!.text.length > fitTick(name, false, at, i).text.length)).toBe(true);
+      } else level += 1;
+    }
+    expect(Math.min(turned, level)).toBeGreaterThan(300);
+  });
+});
+
+describe('tickFit — one name', () => {
+  it('a slanted name is whole when the room holds it, and cut with an ellipsis when it does not', () => {
+    expect(fitTick('Salmonellosi', true, row(5), 0)).toEqual({ rotate: true, text: 'Salmonellosi', clipped: false });
+    expect(fitTick(LONG, true, row(5), 0)).toEqual({ rotate: true, text: 'Carbapenemase…', clipped: true });
+  });
+
+  it('no room at all still leaves one character', () => {
+    expect(fitTick('Pertussis', true, row(5, { room: 0 }), 0).text).toBe('P…');
+    expect(fitTick('Pertussis', false, row(0), 0).text).toBe('P…');
+  });
+
+  it('the left edge bounds the slant too: the first name is cut harder than one with room to its left', () => {
+    const edge = row(5, { from: 5 }); // 20px to the left edge → ~26px along the slant → 4 characters
+    expect([0, 1, 2, 3].map((i) => fitTick(LONG, true, edge, i).text)).toEqual(['Car…', 'Carbapene…', 'Carbapenemase…', 'Carbapenemase…']);
+  });
+
+  it('a level name is cut to its band, one character short of it, so two cut neighbours do not run together', () => {
+    expect(fitTick('North region direct', false, row(13), 0)).toEqual({ rotate: false, text: 'North regio…', clipped: true });
+  });
+
   it('fitsBand measures values at their own character width', () => {
     expect(fitsBand('88344', 30)).toBe(true); // 5 × 6 = 30 at tick size
     expect(fitsBand('88344', 30, 6.6)).toBe(false); // 33 at value size
+  });
+});
+
+describe('tickFit — the margin a row takes and the ticks in it', () => {
+  const box = { band: 30, from: 40, pad: 48, height: 300, top: 20 };
+
+  it('a level row keeps the chart’s own margin, a slanted one takes 40px more', () => {
+    expect(namesMargin(['East', 'West'], box)).toMatchObject({ bottom: 48, slanted: false });
+    expect(namesMargin(['East coast', 'West'], box)).toEqual({ bottom: 88, slanted: true, row: { band: 30, from: 40, room: 88 - 12 - 24 } });
+    expect(namesMargin([], box).bottom).toBe(48);
+  });
+
+  it('a short chart gives what its plot can spare, and turns no row that would hold less than its bands', () => {
+    // 126px high: 66px of margin leave the plot its 40px, 30px of them under the axis (~46px along the slant)
+    expect(namesMargin(['East coast'], { ...box, height: 20 + MIN_PLOT + 66 })).toMatchObject({ bottom: 66, slanted: true });
+    expect(namesMargin(['East coast'], { ...box, height: 100 })).toMatchObject({ bottom: 48, slanted: false });
+  });
+
+  it('a tick stands at the centre of its band and keeps the whole name where it is cut', () => {
+    const at = row(8, { from: 0, room: 16 });
+    expect(namesTicks(['East', LONG], false, at)).toEqual([
+      { position: bandCentre(0, at.band, 0), label: 'East' },
+      { position: bandCentre(0, at.band, 1), label: 'Carbap…', title: LONG },
+    ]);
+    expect(namesTicks([LONG], true, row(8))).toEqual([{ position: 1000 + at.band / 2, label: 'Carbapenemase…', slanted: true, title: LONG }]);
   });
 });

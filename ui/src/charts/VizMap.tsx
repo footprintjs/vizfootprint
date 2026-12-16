@@ -32,6 +32,7 @@
  */
 import { joinRegions } from './regions/join.js';
 import { regionAppearance } from './regions/appearance.js';
+import { amountText } from '../primitives/amount.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
@@ -263,12 +264,12 @@ export function VizMap(props: VizMapProps): JSX.Element {
               0
             </text>
             <text className="vzf-map-minmax" x={legendX(SEQ_RAMP_STEPS) + 4} y={height - PAD.b + 22}>
-              {max} {valueLabel}
+              {amountText(max, valueLabel)}
             </text>
           </>
         ) : (
           <text className="vzf-map-note" x={legendX(0)} y={height - PAD.b + 32}>
-            {measuredZero ? `0 ${valueLabel}` : ambiguous ? 'no unambiguous values' : valueKind === 'metric'
+            {measuredZero ? amountText(0, valueLabel) : ambiguous ? 'no unambiguous values' : valueKind === 'metric'
               ? 'no measurements' : `no ${valueLabel} under the current selection`}
           </text>
         )}

@@ -682,6 +682,38 @@ describe('the public horizontal brush', () => {
     expect(quiet).not.toHaveBeenCalled();
     expect(group(again.container).getAttribute('aria-label')).not.toMatch(/Delete/);
   });
+  it('keys that act while a drag is under way: a drag taken away puts back the range they left, never the one before', () => {
+    // | the keys, mid-drag | in force after them | a drag that is cancelled then draws |
+    const cases: readonly [string, (container: HTMLElement) => void, unknown, readonly [number, number] | null][] = [
+      ['Delete clears', (c) => { press(edge(c, 'x-to'), 'Delete'); }, null, null],
+      ['Enter lands another range', (c) => { press(edge(c, 'x-to'), 'ArrowLeft', 10); press(edge(c, 'x-to'), 'Enter'); }, [50, 80], [50, 30]],
+    ];
+    for (const [, keys, landed, drawn] of cases) {
+      const onEmit = vi.fn();
+      const { container, unmount } = render(<Probe onEmit={onEmit} />);
+      const svg = container.querySelector('svg')!;
+      const band = (): readonly [number, number] | null => {
+        const rect = container.querySelector('rect.vzf-brush');
+        return rect === null ? null : [Number(rect.getAttribute('x')), Number(rect.getAttribute('width'))];
+      };
+      // a range in force, drawn by the brush itself
+      fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
+      fireEvent.pointerUp(svg, { clientX: 80, pointerId: 1 });
+      expect(band()).toEqual([20, 60]);
+      // a second drag is under way, and the keys act before it ends (the thumbs stand on what is drawn)
+      fireEvent.pointerDown(svg, { clientX: 50, pointerId: 1 });
+      fireEvent.pointerMove(svg, { clientX: 90, pointerId: 1 });
+      onEmit.mockClear();
+      keys(container);
+      expect(onEmit.mock.calls.map(([e]) => (e as ChartEmission).rawValue)).toEqual([landed]);
+      fireEvent.pointerMove(svg, { clientX: 95, pointerId: 1 });
+      expect(band()).toEqual([50, 45]);
+      fireEvent.pointerCancel(svg, { clientX: 95, pointerId: 1 });
+      expect(band()).toEqual(drawn);
+      expect(onEmit).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
   it('a host’s range with no `ends`: an end past the plot is known by its side; a key inwards brings it to the edge, outwards it stays', () => {
     const cases: readonly [string, HeldRange, 'x-from' | 'x-to', string, number][] = [
       ['goes on past the low end', { start: 0, span: 40, continues: 'low', bounds: [-30, 40] }, 'x-from', 'ArrowLeft', 0],

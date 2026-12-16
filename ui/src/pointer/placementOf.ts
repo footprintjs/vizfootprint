@@ -19,6 +19,7 @@ import type { DispatchAction, ViewWindow, WindowAsk } from 'vizfootprint/session
 import { DASHBOARD_LAYOUT, quote, rowIdText } from 'vizfootprint/def';
 import type { LocateChannel, LocatePort, LocateQuestion, LocateValue } from '../contract/locate.js';
 import { windowRefusal, type WindowAxisKind } from '../charts/window/windowSpan.js';
+import { numberText } from '../primitives/amount.js';
 import { slotName } from '../primitives/slotValues.js';
 import { madeOnPanel, type ConditionPanelLookup } from './conditionPlace.js';
 import type { Placement } from './types.js';
@@ -222,7 +223,7 @@ function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
         return placed({ target, gesture: 'press', rowIds });
       }
     }
-    if (act.exclude === true || act.values.length !== 1) return none('many-values', `the pick names ${act.exclude === true ? 'all values but some' : `${act.values.length} values`}, so it has no one place to press`);
+    if (act.exclude === true || act.values.length !== 1) return none('many-values', `the pick names ${act.exclude === true ? 'all values but some' : `${numberText(act.values.length)} values`}, so it has no one place to press`);
     return pick(act.viewId, act.field, act.values[0], views);
   }
   return act.value === null ? clearOf(act.viewId) : pick(act.viewId, act.field, act.value, views);

@@ -2,7 +2,7 @@
 /**
  * WHOSE A FINGER IS. A chart's root says which drags the chart reads (`data-vzf-drag`), and the stylesheet
  * gives the page every other one (`touch-action`). What a browser then does with a real finger is
- * `fingerDrag.browser.test.ts`.
+ * `../primitives/drag.browser.test.ts`.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';

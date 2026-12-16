@@ -58,7 +58,7 @@ export function shareTip(share: Share, unit?: string): string {
  */
 export function unknownInName(shares: Shares, noun: readonly [one: string, many: string]): readonly string[] {
   if (shares.unknown === 0) return [];
-  return [`highlighted part not known for ${shares.unknown} of ${shares.marks} ${shares.marks === 1 ? noun[0] : noun[1]}`];
+  return [`highlighted part not known for ${numberText(shares.unknown)} of ${numberText(shares.marks)} ${shares.marks === 1 ? noun[0] : noun[1]}`];
 }
 
 /**

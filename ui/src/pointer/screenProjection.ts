@@ -1,7 +1,7 @@
 /** Keep the model's evidence separate from identities and placement held by the browser. */
 import {
-  available, copyDrawnMark, MAX_BARS, MAX_SCREEN_ROWS, validateElements,
-  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenMark,
+  available, copyBar, copyDrawnMark, MAX_BARS, MAX_SCREEN_ROWS, validateElements,
+  type BarFrame, type BarScreen, type MarkFrame, type MarkScreen, type ScreenBar, type ScreenMark,
 } from '../contract/locate.js';
 import type { ScreenAxis } from './screenFields.js';
 import { copyNumericBin, highestOccupiedBin } from './screenBins.js';
@@ -30,13 +30,12 @@ export interface Binding {
 }
 
 export type CueFrame = BarFrame | { readonly element: Element };
-interface Target {
+/** What the arrow says at a mark: its name, and its measure the way the chart writes it. */
+export type CueWords = Pick<ScreenBar, 'label' | 'measure' | 'plain'> & { readonly unit: string };
+interface Target extends CueWords {
   readonly viewId: string;
   readonly field: string;
   readonly frame: CueFrame;
-  readonly label: string;
-  readonly measure: number;
-  readonly unit: string;
 }
 
 /** Only the named view is opened on a paged read. Recheck it in exactly that scope at landing. */
@@ -66,10 +65,7 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
     if (raw.length > MAX_SCREEN_ROWS || title.length > MAX_BYTES || unit.length > MAX_BYTES) return fail('context_too_large');
     // Keep only the exact public values checked here, even for an adapter with getters.
     const rows = raw.map(row => {
-      if (nativeBar) {
-        const { label, measure, outline } = row;
-        return { label, measure, outline };
-      }
+      if (nativeBar) return copyBar(row);
       const mark = copyDrawnMark(row as ScreenMark);
       const numericBin = binding.axis.binned ? copyNumericBin(row as ScreenMark) : undefined;
       return { ...mark, numericBin };
@@ -103,12 +99,12 @@ export function project(bindings: Map<string, Binding>, snapshot: string, page: 
     charts.push({ chart, title, unit, ...binding.axis, omitted, ...(page && { offset: start, total: rows.length, nextOffset: end < rows.length ? end : null }) });
     for (let i = start; i < end; i++) {
       const row = rows[i]!;
-      const { label, measure, outline } = row;
+      const { label, measure, outline, plain } = row;
       if (label.length > MAX_BYTES) return fail('context_too_large');
       const mark: string = snapshot.slice(0, 12) + '-' + (marks.length + 1);
       if (i === highest) highestBins.set(chart, mark);
       marks.push({ mark, chart, label, measure, outline });
-      const targetData = { viewId: binding.viewId, field: binding.field, label, measure, unit };
+      const targetData = { viewId: binding.viewId, field: binding.field, label, measure, plain, unit };
       if (nativeBar) targets.set(mark, { frame, ...targetData });
       else {
         const { element: target, key } = row as ScreenMark;

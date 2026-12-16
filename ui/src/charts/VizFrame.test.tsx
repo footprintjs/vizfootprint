@@ -227,20 +227,29 @@ describe('a categorical axis is a band', () => {
     expect(Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick')).map((t) => t.getAttribute('x'))).toEqual([String(plot.left + band / 2), String(plot.left + band * 1.5)]);
   });
 
-  it('a label wider than its band slants and is CLIPPED, with the whole name in a title (fitTick — one owner)', () => {
+  it('a label wider than its band is CLIPPED, with the whole name in a title (namesTicks — one owner)', () => {
     const many = ['Extraordinarily Long Name One', 'Extraordinarily Long Name Two', 'Extraordinarily Long Name Three', 'Extraordinarily Long Name Four'];
     const { container } = render(<VizFrame layers={[fake('a', 'bar')]} domain={{ categories: many }} x={{ scale: 'categorical', label: 'shelf' }} width={300} height={220} />);
-    const slanted = Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick')).filter((t) => t.getAttribute('transform') !== null);
-    expect(slanted).toHaveLength(4);
-    expect(slanted[0]?.querySelector('title')?.textContent).toBe(many[0]);
-    expect(slanted[0]?.textContent).not.toBe(many[0]); // clipped to the room the frame has
+    const drawn = Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick')).slice(0, 4);
+    // above its x title this frame keeps 12px for a slant, which holds two letters and an ellipsis; a band holds nine
+    // characters, so the row stays level and each name is cut to its band
+    expect(drawn.map((t) => t.getAttribute('transform'))).toEqual([null, null, null, null]);
+    expect(drawn.map((t) => t.lastChild?.textContent)).toEqual(['Extraord…', 'Extraord…', 'Extraord…', 'Extraord…']);
+    expect(drawn.map((t) => t.querySelector('title')?.textContent)).toEqual(many);
   });
 
-  it('one label wider than its band slants them all', () => {
-    const { container } = render(<VizFrame layers={[fake('a', 'bar')]} domain={{ categories: ['Hat', 'A long name for a shelf'] }} x={{ scale: 'categorical' }} width={240} height={220} />);
-    const drawn = Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick'));
-    expect(drawn.map((t) => t.getAttribute('transform') !== null)).toEqual([true, true]);
-    expect(drawn[0]!.textContent).toBe('Hat');
+  it('one label wider than its band slants them all, where the slant holds more than the band', () => {
+    const turned = (names: readonly string[]): boolean[] => {
+      const { container, unmount } = render(<VizFrame layers={[fake('a', 'bar')]} domain={{ categories: names }} x={{ scale: 'categorical' }} width={240} height={220} />);
+      const drawn = Array.from(container.querySelectorAll('.vzf-frame-guide text.vzf-tick'));
+      expect(drawn[0]!.textContent).toBe('Hat');
+      const slants = drawn.map((t) => t.getAttribute('transform') !== null);
+      unmount();
+      return slants;
+    };
+    // five bands of 37px beside a slant of 56px; two bands of 94px hold more than it does
+    expect(turned(['Hat', 'A long name for a shelf', 'Cap', 'Tie', 'Bag'])).toEqual([true, true, true, true, true]);
+    expect(turned(['Hat', 'A long name for a shelf'])).toEqual([false, false]);
   });
 
   it('a label that slants but FITS the slant keeps its whole text, and carries no title (nothing was clipped)', () => {

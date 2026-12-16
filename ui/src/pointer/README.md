@@ -204,6 +204,11 @@ in both external renderers in Chromium.
 These bridges supply mark measurements only. They do not create dashboard
 descriptions for external renderers or inspect arbitrary SVG or canvas.
 
+The words beside the arrow and the table beside a chart write a measure as an
+amount, `3,775`. Add `plain: true` to a mark whose measure is a place on an
+axis, such as a year, and it is read out with its plain digits. Highcharts
+scatter points carry it already. The number an assistant receives never changes.
+
 ### Prepare an assistant turn
 
 For compact guidance, deterministic point plans and a single optional

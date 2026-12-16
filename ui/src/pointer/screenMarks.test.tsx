@@ -64,6 +64,22 @@ describe('the same two calls over an opt-in renderer', () => {
     expect(await read(port)).toMatchObject({ reason: 'unavailable' });
   });
 
+  it('says a number beside the arrow the way the chart writes it, and hands the assistant the number itself', async () => {
+    const { port, marks } = fixture();
+    Object.assign(marks[0]!, { measure: 2008, plain: true });
+    Object.assign(marks[1]!, { measure: 3775 });
+    const answer = await read(port);
+    expect(answer.marks).toEqual([
+      { mark: expect.any(String), chart: 'c1', label: 'Q0', measure: 2008, outline: 'none' },
+      { mark: expect.any(String), chart: 'c1', label: 'Q1', measure: 3775, outline: 'none' },
+    ]);
+    const said = async (index: number) => {
+      expect(await point(port, answer, index)).toMatchObject({ ok: true, display: 'shown' });
+      return document.querySelector('.vzf-pointer-note')!.textContent;
+    };
+    expect([await said(0), await said(1)]).toEqual(['"Q0" · 2008 ms', '"Q1" · 3,775 ms']);
+  });
+
   it('fails closed for malformed, duplicate, hidden and foreign marks', async () => {
     const { port, frame, svg, marks, detach } = fixture();
     const a = marks[0]!;

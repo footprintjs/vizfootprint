@@ -1,7 +1,7 @@
 import type { ChartDescription } from '../chartContext/types.js';
 import { amountText, numberText } from '../primitives/amount.js';
 import {
-  available, copyDrawnMark, invalidRows, MAX_SCREEN_ROWS, validateElements,
+  available, copyBar, copyDrawnMark, invalidRows, MAX_SCREEN_ROWS, validateElements,
   type MarkFrame, type ScreenBar,
 } from '../contract/locate.js';
 
@@ -21,9 +21,9 @@ export function overview(chart: ChartDescription, rows?: readonly ScreenBar[], o
       parts.push(axis + ' ' + name + (channel!.unit ? ' in ' + channel!.unit : ''));
     }
   }
-  if (chart.marks !== undefined) parts.push(chart.marks === 1 ? '1 mark' : chart.marks + ' marks');
-  if (chart.omitted) parts.push(chart.omitted + ' omitted');
-  if (omitted && omitted !== chart.omitted) parts.push(omitted + ' omitted from measurements');
+  if (chart.marks !== undefined) parts.push(chart.marks === 1 ? '1 mark' : numberText(chart.marks) + ' marks');
+  if (chart.omitted) parts.push(numberText(chart.omitted) + ' omitted');
+  if (omitted && omitted !== chart.omitted) parts.push(numberText(omitted) + ' omitted from measurements');
   if (chart.partial) parts.push('Partial description');
   for (const selected of chart.selections) {
     parts.push(selected.field + ' selection (' + selected.effect + ')');
@@ -42,6 +42,6 @@ export function visibleRows(frame: MarkFrame | undefined) {
   if (invalidRows(copy) || !available(element) || validateElements(element, copy)) return;
   // A mounted chart can report omissions even when it drew no measurable marks.
   if (!copy.length) return omitted ? { rows: undefined, omitted } : undefined;
-  const rows = Object.freeze(copy.map(({ label, measure, outline }) => Object.freeze({ label, measure, outline })));
+  const rows = Object.freeze(copy.map(mark => Object.freeze(copyBar(mark))));
   return { rows, omitted };
 }

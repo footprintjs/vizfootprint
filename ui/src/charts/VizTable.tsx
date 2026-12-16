@@ -423,7 +423,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                           <td key={field} className={typeof value === 'number' ? 'vzf-mono' : undefined}
                             ref={pair?.measure === field && typeof value === 'number' && Number.isFinite(value)
                               && (typeof label === 'string' || typeof label === 'number') ? screenMark?.({
-                                address: [id], label: String(label), measure: value, outline: markOutline(isSelected, set.exclude), inView,
+                                address: [id], label: String(label), measure: value, outline: markOutline(isSelected, set.exclude), plain: true, inView,
                               }) : undefined}>
                             {formatCell(value)}
                           </td>

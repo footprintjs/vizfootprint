@@ -16,6 +16,8 @@ export { barSlotChannel } from './barSlot.js';
 export interface BarRendererOptions extends WarningPlacementOption {
   /** The row field carrying the HOST-aggregated count. Default `'count'`. */
   readonly countField?: string;
+  /** What that field measures, when it is not a number of rows: the chart's name, and the unit of every value (`VizBar` · `measure`). */
+  readonly measure?: VizBarProps['measure'];
   /**
    * The row field carrying the HOST-aggregated HIGHLIGHTED count for the same
    * category: the part of the bar a highlight keeps, drawn solid over its
@@ -81,6 +83,7 @@ export function barMark(d: MarkDraw, options: BarRendererOptions, ownKey = true)
       {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
       highlight={highlight}
+      measure={options.measure}
       field={field}
       // the axis title asks for a field by the channel the layer bound (`barSlotChannel`)
       encoding={d.encodings}

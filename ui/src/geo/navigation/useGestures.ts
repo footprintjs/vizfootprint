@@ -2,6 +2,7 @@ import { useRef, type PointerEvent, type MouseEvent } from 'react';
 import { plotOf, type XY } from '../../charts/mapSpace.js';
 import type { MapCamera } from '../frame/camera.js';
 import { startGesture } from './gesture.js';
+import { startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 
 type Input = PointerEvent<HTMLDivElement>;
@@ -37,9 +38,10 @@ export function useGestures(
   }
   return {
     onPointerDown(e: Input) {
-      if (e.button !== 0) return;
+      if (!startsDrag(e)) return;
       const { point, k } = position(e);
       if (!k || point[0] < 0 || point[0] > k * plot.w || point[1] < 0 || point[1] > k * plot.h) return;
+      takeDrag(e);
       if (!active.current) {
         suppress.current = false;
         layer.current = e.currentTarget.querySelector('[data-vzf-geography]');

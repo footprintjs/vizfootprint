@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_SCREEN_ROWS } from '../contract/locate.js';
+import { MAX_SCREEN_ROWS, type ScreenMark } from '../contract/locate.js';
 import type { ContextSink } from './types.js';
 import { d3Adapter, type D3Options, type D3Selection } from './d3.js';
 
@@ -45,12 +45,16 @@ describe('D3 selection binding', () => {
     group.append(a.node, b.node);
     root.append(group, visible('circle'), visible('rect'));
     b.data.selected = true;
+    const written = kind === 'scatter' ? { plain: true } : {};
     adapter.begin()(group, selection);
     expect(sink.commit.mock.lastCall![0]).toEqual({ kind, title: 'Sales', channels, marks: 2, omitted: 0 });
     expect(last()()).toEqual({ element: group, omitted: 0, marks: [
-      { key: 'private1', element: a.node, label: 'City 1', measure: 5, outline: 'none' },
-      { key: 'private2', element: b.node, label: 'City 2', measure: 5, outline: 'selected' },
+      { key: 'private1', element: a.node, label: 'City 1', measure: 5, outline: 'none', ...written },
+      { key: 'private2', element: b.node, label: 'City 2', measure: 5, outline: 'selected', ...written },
     ] });
+    // the datum has the last word: an amount on a scatter, a year on a bar
+    Object.assign(a.data, { plain: kind !== 'scatter' });
+    expect((last()()!.marks[0] as ScreenMark).plain).toBe(kind === 'scatter' ? undefined : true);
   });
 
   it('combines explicit omissions with filtered rows, refreshes axes and permits a settled empty join', () => {

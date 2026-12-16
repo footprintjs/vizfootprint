@@ -65,7 +65,13 @@ export function Separator({ geometry, controls, resize }: SeparatorProps) {
         resize(clamp(next));
       }}
       onPointerDown={event => {
-        if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
+        // with Ctrl the press opens the menu on a Mac
+        if (event.button !== 0 || event.ctrlKey) return;
+        // With the page's text selected the browser would start a drag of its own, which cancels this one.
+        // Refusing that also refuses the press its focus, so the separator takes it here.
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={event => {
         const grip = event.currentTarget;

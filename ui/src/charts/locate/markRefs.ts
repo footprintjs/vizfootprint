@@ -1,5 +1,5 @@
 import type { MarkScreen, ScreenMark } from '../../contract/locate.js';
-import { text } from '../../contract/screenBar.js';
+import { copyBar, text } from '../../contract/screenBar.js';
 
 // Bound host work before sorting or projecting a single page.
 export const MAX_SCREEN_ROWS = 512;
@@ -7,8 +7,9 @@ export const MAX_SCREEN_ROWS = 512;
 export type Datum = Omit<ScreenMark, 'element' | 'outline' | 'numericBin'> & { readonly outline?: ScreenMark['outline'] };
 
 /** Read each adapter field once before validation. Bin bounds need a separate grant. */
-export function copyDrawnMark({ label, measure, outline, key, element }: ScreenMark) {
-  return { label, measure, outline, key, element };
+export function copyDrawnMark(mark: ScreenMark) {
+  const { key, element } = mark;
+  return { ...copyBar(mark), key, element };
 }
 
 /** A root or mark has to be present, visible and laid out on the current page. */
@@ -37,14 +38,14 @@ export function validateElements(root: Element, marks: readonly ScreenMark[]) {
 export function markRefs(screen: MarkScreen, omitted: number) {
   const marks = new Set<ScreenMark>();
   let detach: (() => void) | undefined;
-  function bind({ key, label, measure, outline = 'none' }: Datum) {
+  function bind({ key, label, measure, outline = 'none', plain }: Datum) {
     // A new render may never commit. It cannot publish or delete anything
     // until React invokes this particular ref. Duplicate keys stay visible
     // to the common ambiguity check instead of overwriting a neighbour.
     let mounted: ScreenMark | undefined;
     return (element: Element | null) => {
       if (mounted) marks.delete(mounted);
-      mounted = element ? { key, label, measure, outline, element } : undefined;
+      mounted = element ? { ...copyBar({ label, measure, outline, plain }), key, element } : undefined;
       if (mounted) marks.add(mounted);
       if (detach) screen.changed?.();
     };

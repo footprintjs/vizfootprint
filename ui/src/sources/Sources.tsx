@@ -162,7 +162,7 @@ export function tableCountWords(tables: readonly TableView[]): string {
 
 export function sourceWords(source: TableView['source']): string {
   if ('unstated' in source) return 'not stated — the wire carried no readable source for this table';
-  if ('inline' in source) return source.inline === 'csv' ? 'CSV text carried by the definition' : `${source.rows ?? 0} inline rows carried by the definition`;
+  if ('inline' in source) return source.inline === 'csv' ? 'CSV text carried by the definition' : `${source.rows === undefined ? '' : `${numberText(source.rows)} `}inline rows carried by the definition`;
   // an ACT cut these rows: no carrier holds them, so nothing can re-read them —
   // the act is the thing to ask, and `derivedWords` below names it
   if ('computed' in source) return 'computed here — an act cut these rows from another table';
@@ -185,7 +185,7 @@ export function derivedWords(derived: NonNullable<TableView['derived']>): string
 }
 
 export function grainWords(grain: NonNullable<TableView['grain']>): string {
-  const parts = [grain.bucket !== undefined ? `per ${grain.bucket}` : null, grain.reducer !== undefined ? `${grain.reducer} over the bucket` : null, grain.collapsedFrom !== undefined ? `collapsed from ${grain.collapsedFrom}` : null, grain.note ?? null].filter((p): p is string => p !== null);
+  const parts = [grain.bucket !== undefined ? `per ${grain.bucket}` : null, grain.reducer !== undefined ? `${grain.reducer} over the bucket` : null, grain.collapsedFrom !== undefined ? `collapsed from ${numberText(grain.collapsedFrom)}` : null, grain.note ?? null].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join(' · ') : 'stated, without detail';
 }
 

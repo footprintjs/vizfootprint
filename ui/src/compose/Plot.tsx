@@ -67,7 +67,7 @@ export function Plot(props: PlotProps) {
   // the ends of the axis and a rule are places on it, so they keep its format (a year reads 2019); a mark's value is an amount
   const guide = rule ? rule.label + ' ' + rule.value : undefined;
   const unit = layers[0]!.layer.unit;
-  const caption = [omitted ? omitted + ' omitted' : '', withUnit(domain.join(' – '), unit), guide].filter(Boolean).join(' · ');
+  const caption = [omitted ? numberText(omitted) + ' omitted' : '', withUnit(domain.join(' – '), unit), guide].filter(Boolean).join(' · ');
   let top = 28;
   const name = title + ' · ' + caption;
   return <svg width={width} height={height} role="group" aria-label={name}>

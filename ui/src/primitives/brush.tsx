@@ -59,6 +59,7 @@ import { BrushBand, brushPosition, type BandRange, type BrushAxis } from './brus
 import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
 import type { Continues, HeldRange } from './rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
+import { startsDrag, takeDrag } from './takeDrag.js';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect.js';
 
 /** The live drag rectangle, in viewBox units. */
@@ -220,13 +221,22 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     setLive(null);
   }, [reset]);
 
+  /**
+   * The range the keys leave in force, drawn from here on (no `held`). They may act while a drag is under way,
+   * and then this is also what that drag puts back if it lands nothing, never the range they replaced.
+   */
+  const keep = (range: readonly BandRange[] | null): void => {
+    if (holding) return;
+    setLive(range);
+    if (dragRef.current !== null) dragRef.current = { ...dragRef.current, before: range };
+  };
   /** Land a range by keys: the emission, or false when the completion makes nothing of it (the preview then stays). */
   const land = (spans: readonly (readonly [number, number])[], kept: KeptEnds): boolean => {
     const completed = complete(spans);
     if (completed === null) return false;
     const emission = keepBounds(completed, axes, kept);
     // without `held` the landed range stays drawn, as a landed drag always did
-    if (!holding) setLive(bands(spans));
+    keep(bands(spans));
     onEmit?.(emission);
     return true;
   };
@@ -236,7 +246,7 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     : null;
   const keys = useBrushKeys(keyAxes, land, clear === undefined ? undefined : () => {
     // without `held` the landed range is the one drawn, so a clear takes it away, as a tap does
-    if (!holding) setLive(null);
+    keep(null);
     onEmit?.(clear());
   });
 
@@ -244,10 +254,12 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
 
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
+    if (!startsDrag(ev)) return;
     // the axis labels live inside this svg — a click there opens the encoding
     // picker and must NOT start (or, on release, clear) a brush
     const target = ev.target as Element;
     if (typeof target.closest === 'function' && target.closest('.vzf-axis-group')) return;
+    if (onEmit !== undefined) takeDrag(ev);
     const px = pxFromEvent(ev);
     dragRef.current = { start: px, target: ev.target, before: dragRef.current === null ? live : dragRef.current.before };
     svgRef.current?.setPointerCapture?.(ev.pointerId);

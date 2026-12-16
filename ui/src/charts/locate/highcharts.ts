@@ -50,7 +50,7 @@ function picture({ container: element, series }: HighchartsBars, points: boolean
     if (points && (target.namespaceURI !== 'http://www.w3.org/2000/svg' || !['path', 'circle'].includes(target.localName)))
       return unsupported;
     const key = points ? `${plot.type}:${x}` : String(x);
-    marks.push({ key, element: target, label: String(category), measure: y, outline: selected ? 'selected' : 'none' });
+    marks.push({ key, element: target, label: String(category), measure: y, outline: selected ? 'selected' : 'none', ...(plot.type === 'scatter' && { plain: true }) });
   }
   return { element, marks, omitted: plot.points.length - marks.length };
 }

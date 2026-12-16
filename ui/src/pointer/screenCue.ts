@@ -1,7 +1,7 @@
 import { quote } from 'vizfootprint/def';
 import { locatePort, noPlace, type ScreenBox } from '../contract/locate.js';
-import type { CueFrame } from './screenProjection.js';
-import { amountText } from '../primitives/amount.js';
+import type { CueFrame, CueWords } from './screenProjection.js';
+import { measureText } from '../primitives/amount.js';
 import { seenAt } from '../onScreen/index.js';
 import { scrollMoves } from '../onScreen/scrollMoves.js';
 import { domStage } from './domStage.js';
@@ -42,7 +42,7 @@ export function screenCue(showCursor: boolean) {
     },
     showing: () => ring?.() ?? false,
     aligned: () => aligned!(),
-    show(frame: () => CueFrame, label: string, measure: number, unit: string, current: () => boolean, glide: boolean, signal?: AbortSignal) {
+    show(frame: () => CueFrame, said: CueWords, current: () => boolean, glide: boolean, signal?: AbortSignal) {
       const initial = frame();
       const { element } = initial;
       const locate = locatePort();
@@ -73,9 +73,9 @@ export function screenCue(showCursor: boolean) {
           return spot;
         },
       });
-      const question = { kind: 'mark', mark: { by: 'category', field: 'field' in initial ? initial.field : undefined, category: label } } as const;
+      const question = { kind: 'mark', mark: { by: 'category', field: 'field' in initial ? initial.field : undefined, category: said.label } } as const;
       const placement = { target: { on: 'chart', locate, question, element: 'svg' }, gesture: 'point' } as const;
-      const words = quote(label) + ' · ' + amountText(measure, unit);
+      const words = quote(said.label) + ' · ' + measureText(said, said.unit);
       const stop = () => {
         active = undefined;
         ring = undefined;

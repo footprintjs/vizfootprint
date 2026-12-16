@@ -28,6 +28,7 @@
  * never a check's `at` (a bookmark or saved ref names no commit of its own).
  */
 import { NOT_CHECKED_REASONS } from 'vizfootprint/prose';
+import { numberText } from '../primitives/amount.js';
 import { REASON_WORDS } from './reasonWords.js';
 import type { ClaimCheckView, ProseRefView } from '../adapter/types.js';
 
@@ -66,7 +67,7 @@ export function phraseCheck(ref: ProseRefView, words?: string): PhraseCheck {
     case 'holds':
       return { linked: true, tone: 'holds', sentence: `holds at ${where}`, ...at };
     case 'differs':
-      return { linked: true, tone: 'differs', sentence: check.recorded !== undefined ? `record holds ${String(check.recorded)} at ${where}` : `the record differs at ${where}`, ...at };
+      return { linked: true, tone: 'differs', sentence: check.recorded !== undefined ? `record holds ${numberText(check.recorded)} at ${where}` : `the record differs at ${where}`, ...at };
     case 'cites':
       return { linked: true, tone: 'cites', sentence: `cites ${where}`, ...at, ...(words === where ? { echo: true as const } : {}) };
     case 'not-held':

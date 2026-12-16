@@ -145,7 +145,9 @@ it('refuses transient locations, suppresses post-drag clicks and records only a 
   point('move', 110);
   point('up', 110);
   expect(props.view.getState().commits).toHaveLength(0);
+  expect(box.getAttribute('data-vzf-drag')).toBe('pinch'); // nowhere to move: one finger scrolls the page
   await click(button('Zoom in'));
+  expect(box.getAttribute('data-vzf-drag')).toBe('xy');
   point('down', 100);
   point('down', 200, 125, 2);
   point('move', 150);

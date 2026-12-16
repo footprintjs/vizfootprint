@@ -56,9 +56,17 @@ describe('ECharts SVG scatter adapter', () => {
     expect(chart.convertToPixel).toHaveBeenNthCalledWith(1, { seriesIndex: 0 }, ['A', 40]);
     expect(chart.containPixel).toHaveBeenNthCalledWith(2, { seriesIndex: 0 }, [72, 50]);
     expect(reads[0]!()).toEqual({ element: svg, omitted: 0, marks: [
-      { element: a, key: 'a', label: 'East', measure: 40, outline: 'selected' },
-      { element: b, key: 'b', label: 'West', measure: 50, outline: 'none' },
+      { element: a, key: 'a', label: 'East', measure: 40, outline: 'selected', plain: true },
+      { element: b, key: 'b', label: 'West', measure: 50, outline: 'none', plain: true },
     ] });
+  });
+
+  it('reads a point’s number with its plain digits, unless the host says it is an amount', () => {
+    const { points, finish, reads } = setup();
+    Object.assign(points[0]!, { plain: false });
+    finish();
+    expect(reads.at(-1)!()!.marks).toMatchObject([{ key: 'a' }, { key: 'b', plain: true }]);
+    expect(reads.at(-1)!()!.marks[0]).not.toHaveProperty('plain');
   });
 
   it('retires old reads at the first rendered frame and publishes only on finish', () => {

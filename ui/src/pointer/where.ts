@@ -5,13 +5,25 @@
  * place is guessed: an element that is not there, a port that answers no
  * place, or a place that cannot be seen is said in a sentence.
  */
-import type { ScreenBox, ScreenPoint } from '../contract/locate.js';
+import { available, type ScreenBox, type ScreenPoint } from '../contract/locate.js';
 import { seenAt } from '../onScreen/index.js';
-import type { Placement, Spot, Where } from './types.js';
+import type { Placement, PointerTarget, Spot, Where } from './types.js';
 import { said, type Unseen } from './words.js';
 
 /** What the pointer reads from the page it shows on: a document, or the element a host's view is mounted in. */
-export type PageRoot = Pick<ParentNode, 'querySelector'>;
+export type PageRoot = Pick<ParentNode, 'querySelector'> & Partial<Pick<ParentNode, 'querySelectorAll'>>;
+
+/**
+ * The element a target names. A page may hold one control twice and draw one of them (a closed menu keeps a
+ * copy, or another width's layout), so a control is the first that is drawn. Where none is, it is the first,
+ * and the reason said is its own.
+ */
+function elementOf(page: PageRoot, target: PointerTarget): Element | null {
+  if (target.on === 'chart') return page.querySelector(target.element);
+  const first = page.querySelector(target.selector);
+  if (first === null || page.querySelectorAll === undefined || available(first)) return first;
+  return Array.from(page.querySelectorAll(target.selector)).find(available) ?? first;
+}
 
 const middleOf = (box: ScreenBox): ScreenPoint => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
 
@@ -51,7 +63,7 @@ export function whereOnPage(root?: PageRoot): Where {
     const { target } = placement;
     const page = root ?? (typeof document === 'undefined' ? undefined : document);
     if (page === undefined) return { found: false, status: 'no-place', says: said.noPage(target) };
-    const element = page.querySelector(target.on === 'chart' ? target.element : target.selector);
+    const element = elementOf(page, target);
     if (element === null) return { found: false, status: 'no-place', says: target.on === 'chart' ? said.noChart(target) : said.noElement(target) };
     if (ask === 'first') {
       if (typeof element.scrollIntoView === 'function') element.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' });

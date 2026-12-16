@@ -33,15 +33,16 @@ import { missingPosition, missingSlot } from './positions/missing.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useRef } from 'react';
-import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, slantsLabels } from './tickFit.js';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, namesMargin } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { unitSign } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
-import { axisTitleOf } from './axisTitle.js';
+import { axisTitleOf, measureTitle } from './axisTitle.js';
 import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
+import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { announce } from '../primitives/announce.js';
 import { EmptyNote, nothingDrawn, ticksOn } from '../primitives/nothingDrawn.js';
 import type { ColumnView } from '../adapter/types.js';
@@ -78,12 +79,6 @@ export type { BarDatum, VizBarProps } from './barProps.js';
  * computed there can never drift from the box drawn here.
  */
 export { PAD };
-/** Extra bottom room when any tick has to slant (the plot gives it up). */
-const SLANT_PAD = 40;
-/** Bottom pixels kept for the axis label, beneath the ticks. */
-const AXIS_LABEL_ROOM = 24;
-/** The plot height a slant may never take the chart below. */
-const MIN_PLOT = 40;
 /** How many steps this chart's own COUNT axis ASKS for when it draws one (`axes="y"`). A target, not a count: the round step nearest to it is taken, so the axis shows two to five labels. */
 const COUNT_TICK_STEPS = 3;
 /** The room between a grouped chart's key and its plot: a value label above the tallest bar stands in it. */
@@ -197,17 +192,14 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const key = keyAt(width);
   const keyTop = PAD.t + noteRoom(groups);
   const top = topAt(width, noteRoom(groups));
-  // ticks: flat when they all fit their band; all slanted (and the plot shorter) when any does not
-  // (a short chart cannot give the slant its full room — the plot keeps MIN_PLOT and the ticks clip harder).
-  // No ticks, no tick room: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
-  // CATEGORY ticks are the frame's too — so giving up 40px of plot for labels this chart is not drawing
+  // the names under the axis: level while they all fit their bands, else the whole row written the way that keeps
+  // more of them, which on a slant makes the plot shorter (`namesMargin`, the one owner).
+  // No names, no room for them: with `axes={false}` the guide is the FRAME's — and with `axes="y"` the
+  // CATEGORY names are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
-  const slantedAt = (slot: number): boolean => drawX && slantsLabels(categories, slot);
-  const slanted = slantedAt(band);
-  /** The bottom margin at a height: the slant's room, given up down to MIN_PLOT (a function, so the room check reads the same law). */
-  const padBAt = (h: number, at: number, slant: boolean): number => (slant ? Math.min(PAD.b + SLANT_PAD, Math.max(PAD.b, h - at - MIN_PLOT)) : PAD.b);
-  const padB = padBAt(height, top, slanted);
-  const tickRoom = Math.max(0, padB - 12 - AXIS_LABEL_ROOM);
+  /** The bottom margin and the row of names at a size (a function, so the room check reads the same law). */
+  const namesAt = (slot: number, h: number, at: number) => namesMargin(drawX ? categories : [], { band: slot, from: PAD.l, pad: PAD.b, height: h, top: at });
+  const { bottom: padB, slanted, row } = namesAt(band, height, top);
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
   /** Where a COUNT lands on the count axis — the BARS' own arithmetic (`h` below), so a tick and a bar can never be folded from two different numbers. */
@@ -271,6 +263,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const beginRun = (category: string): void => {
     run.current = { start: category, end: category };
   };
+  /** Any press in the chart, read at its root after the bar's own handler: one that draws none begins no run. */
+  const onPress = (e: ReactPointerEvent<SVGSVGElement>): void => {
+    if (!startsDrag(e)) run.current = null;
+    else if (onEmit !== undefined) takeDrag(e);
+  };
   const moveRun = (e: { clientX: number; pointerId: number }): void => {
     if (run.current === null || bands.length === 0) return;
     const idx = bandAt(e);
@@ -311,18 +308,20 @@ export function VizBar(props: VizBarProps): JSX.Element {
   };
 
   const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
-  /** A band's category tick, flat or slanted, or none while the frame draws the guide. */
-  const tickOf = (category: string, tx: number, tick: ReturnType<typeof fitTick>): JSX.Element | null =>
-    !drawX ? null : tick.rotate ? (
-      <text className="vzf-tick" x={tx} y={axisY + 12} textAnchor="end" transform={`rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})`}>
+  /** A band's name, written the way its row is and whole in a title where it is cut, or none while the frame draws the guide. */
+  const tickOf = (category: string, tx: number, i: number): JSX.Element | null => {
+    if (!drawX) return null;
+    const tick = fitTick(category, slanted, row, i);
+    const place = tick.rotate
+      ? { y: axisY + 12, textAnchor: 'end' as const, transform: `rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})` }
+      : { y: axisY + 16, textAnchor: 'middle' as const };
+    return (
+      <text className="vzf-tick" x={tx} {...place}>
         {tick.clipped ? <title>{category}</title> : null}
         {tick.text}
       </text>
-    ) : (
-      <text className="vzf-tick" x={tx} y={axisY + 16} textAnchor="middle">
-        {category}
-      </text>
     );
+  };
   // WHERE IS IT ON SCREEN (`./locate`): the bands and the count axis above, read only when the host asks.
   // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
   // is the one bar whose datum names it.
@@ -373,20 +372,19 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = grouping?.refused ?? plotRoomRefusal('bar chart', { width, height }, {
-    // the chart's layout at a size: its slots, their notices, its key and its slant room. The category labels
-    // slant and shorten to their slots (`fitTick`), and crowded slots are drawn and said (`crowdedMarksNote`),
+    // the chart's layout at a size: its slots, their notices, its key and its names' room. The names slant or
+    // shorten to their slots (`fitTick`), and crowded slots are drawn and said (`crowdedMarksNote`),
     // so no labels are judged along the width
     layoutAt: (at) => {
       const slot = bandWidth(PAD.l, at.width - PAD.r, bands.length);
       const lines = linesAt(notesAt(slot));
       const t = topAt(at.width, lines.room);
-      return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - t - padBAt(at.height, t, slantedAt(slot)) }, entries: lines.entries };
+      return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - t - namesAt(slot, at.height, t).bottom }, entries: lines.entries };
     },
     // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
     ...(drawY ? { labelsFit: { height: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
-  // a bar measures what its host says it does, and counts only when the host says nothing (`measure`)
-  const measured = props.measure?.label ?? props.measure?.field ?? 'count';
+  const measured = measureTitle(props.measure);
   const name = props.ariaLabel ?? `${measured} by ${label}`;
   useChartDescription(() => ({
     viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
@@ -419,6 +417,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         aria-label={name + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         // the run of bars a finger can draw; any other drag is the page's (`ChartDrag`, `../primitives/brush.tsx`)
         data-vzf-drag={onEmit === undefined ? undefined : 'x'}
+        onPointerDown={onPress}
         onPointerMove={moveRun}
         onPointerUp={endRun}
         onPointerCancel={cancelRun}
@@ -441,7 +440,6 @@ export function VizBar(props: VizBarProps): JSX.Element {
           const barY = axisY - h;
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
-          const tick = fitTick(category, slanted, tickRoom, tx);
           if (slots !== undefined) {
             const n = groupRead!.names.length;
             return (
@@ -467,7 +465,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   onPress={(additive) => emit(category, additive)}
                   onPointerDown={() => beginRun(category)}
                 />
-                {tickOf(category, tx, tick)}
+                {tickOf(category, tx, i)}
               </g>
             );
           }
@@ -476,7 +474,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
           const hovered = barHover(props.hover, d);
           const said = hoverWords(hovered);
-          const tip = `click to select ${category}${shareTip(share, unit)}${said === undefined ? '' : ` · ${said}`}`;
+          // a bar that measures something says the amount in its tooltip, where a word of a unit has room; a counting bar's value stands over it
+          const amount = props.measure === undefined || d === undefined ? shareTip(share, unit) : ` · ${countWords(share, d.count, unit)}`;
+          const tip = `click to select ${category}${amount}${said === undefined ? '' : ` · ${said}`}`;
           return (
             <g key={category} {...voice.both(hovered, category)}>
               {/* the pointer target, under the marks (`./barMarks.tsx` · `BarHit`); never for an EMPTY band */}
@@ -507,7 +507,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   {shareLabel ?? valueText(d.count)}
                 </text>
               ) : null}
-              {tickOf(category, tx, tick)}
+              {tickOf(category, tx, i)}
             </g>
           );
         })}

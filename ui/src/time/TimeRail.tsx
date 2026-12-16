@@ -18,6 +18,7 @@
 import { useId, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from '../history/model.js';
+import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
 import { goesForward, keyFromGap, railKeyTarget } from './railKeys.js';
 import { RAIL_KEYS_HINT, flagTitle, stepValueText, tickTitle } from './railWords.js';
@@ -83,7 +84,8 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
     if (to !== current || (explore.wordsAhead && goesForward(event.key))) ask(to);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
-    if (event.button !== 0) return;
+    if (!startsDrag(event)) return;
+    takeDrag(event);
     dragging.current = true;
     dragged.current = null; // a new press asks again, even for the step the last one asked for
     event.currentTarget.setPointerCapture?.(event.pointerId);

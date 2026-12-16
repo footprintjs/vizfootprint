@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { repeatNote } from '../charts/groups/groups.js';
 import { undrawnWords } from '../contract/marks/words.js';
 import { filteredWords, partlyWords, pointedWords } from '../linkedPhrases/phraseRows.js';
-import { amountText, numberText, unitSign, withUnit } from './amount.js';
+import { amountText, measureText, numberText, unitSign, withUnit } from './amount.js';
 import { excludedNote, noValueNote, outsideNotes, undatedNote } from './scales.js';
 
 it.each([
@@ -33,7 +33,20 @@ it.each([
 it('joins a unit to words already written', () => {
   expect(withUnit('1 of 3', 'flights')).toBe('1 of 3 flights');
   expect(withUnit('1 of 3', '%')).toBe('1 of 3%');
-  expect([unitSign('%'), unitSign('flights'), unitSign(undefined)]).toEqual(['%', '', '']);
+});
+
+it.each([
+  ['%', '%'], ['‰', '‰'], ['°C', '°C'], ['% of flights', '%'], ['°C in the shade', '°C'],
+  ['flights', ''], ['per cent %', ''], ['', ''], [undefined, ''],
+])('the sign of %s is "%s": all a bare value beside a mark has room for', (unit, sign) => {
+  expect(unitSign(unit)).toBe(sign);
+});
+
+it('writes what a mark measures the way its chart does', () => {
+  expect(measureText({ measure: 3775 }, 'flights')).toBe('3,775 flights');
+  expect(measureText({ measure: 2008, plain: true })).toBe('2008');
+  expect(measureText({ measure: 2008, plain: true }, 'kg')).toBe('2008 kg');
+  expect(measureText({ measure: 13.3, plain: true }, '%')).toBe('13.3%');
 });
 
 it.each([

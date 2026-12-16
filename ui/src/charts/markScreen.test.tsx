@@ -288,6 +288,7 @@ describe('marks on a committed chart', () => {
     for (const td of r.container.querySelectorAll('td')) td.getBoundingClientRect = () =>
       box(td.cellIndex * 90 - frame.scrollLeft, (td.parentElement as HTMLTableRowElement).rowIndex * 30 - frame.scrollTop);
     expect(r.facts()).toEqual([['South', 2, 'none'], ['5', 0, 'selected']]);
+    expect(r.marks().map(mark => mark.plain)).toEqual([true, true]); // a cell is written as the row holds it
     expect(r.read()!.omitted).toBe(2);
     expect(r.marks()[0]!.element).toBe(r.container.querySelector('tbody td'));
     const key = r.marks()[0]!.key;
@@ -337,6 +338,34 @@ describe('marks on a committed chart', () => {
     };
     rerender(<VizMap geo={geo} regionField="id" data={[]} screen={r.screen} />);
     expect(r.read()!.marks).toBe('context_too_large');
+  });
+
+  it('says that a scatter writes its y with plain digits, a place on its axis, and that every other chart writes an amount', () => {
+    const bin = { x0: 0, x1: 1, count: 2008 };
+    const box = { category: 'A', count: 2008, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4, outliers: [] };
+    const geo: GeoFeatureCollection = { type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: { name: 'North' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
+    ] };
+    const plain = (chart: (screen: MarkScreen) => JSX.Element) => {
+      const r = receiver();
+      const view = render(chart(r.screen));
+      const said = r.marks().map(mark => mark.plain);
+      view.unmount();
+      return said;
+    };
+    expect({
+      scatter: plain(screen => <VizScatter data={[{ id: 'a', x: 1, y: 2008 }]} screen={screen} />),
+      bar: plain(screen => <VizBar data={[{ category: 'A', count: 2008 }]} markScreen={screen} />),
+      line: plain(screen => <VizLine data={[{ at: 1, value: 2008 }]} screen={screen} />),
+      histogram: plain(screen => <VizHistogram data={[bin]} screen={screen} />),
+      heatmap: plain(screen => <VizHeatmap data={[{ ...bin, y: 'A' }]} screen={screen} />),
+      boxplot: plain(screen => <VizBoxPlot data={[box]} screen={screen} />),
+      map: plain(screen => <VizMap geo={geo} regionField="site" data={[{ region: 'North', value: 2008 }]} screen={screen} />),
+      network: plain(screen => <VizNetwork nodes={[{ id: 'a', x: 0, y: 0 }]} edges={[]} keyField="id" screen={screen} />),
+    }).toEqual({
+      scatter: [true],
+      bar: [undefined], line: [undefined], histogram: [undefined], heatmap: [undefined], boxplot: [undefined], map: [undefined], network: [undefined],
+    });
   });
 
   it('keeps identical series addresses distinct in separate frame layers', () => {

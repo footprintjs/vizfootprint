@@ -1,4 +1,5 @@
 import { rowIdText } from 'vizfootprint/def';
+import { numberText } from '../primitives/amount.js';
 
 /** Presentation for one step. Never changes the field used by a tool or the record. */
 export interface FieldWording {
@@ -23,5 +24,5 @@ export function rowWords(field: string, values: readonly unknown[], wording?: Fi
     if (id === undefined) return undefined;
     ids.add(id);
   }
-  return ids.size === 1 ? '1 row' : ids.size + ' rows';
+  return ids.size === 1 ? '1 row' : numberText(ids.size) + ' rows';
 }

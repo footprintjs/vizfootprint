@@ -1,3 +1,4 @@
+import { numberText } from '../primitives/amount.js';
 import { clipToWidth, squeezedLength } from '../primitives/scales.js';
 
 interface Label {
@@ -39,7 +40,7 @@ export function NumberLabel({ children, x, y, fontSize, textAnchor }: {
 export function EmptyLayer({ title, omitted, width, y }: {
   title: string; omitted: number; width: number; y: number;
 }) {
-  const message = 'No values · ' + omitted + ' omitted · ' + title;
+  const message = 'No values · ' + numberText(omitted) + ' omitted · ' + title;
   return <text x={4} y={y + 4} fontSize={12} fill="currentColor" aria-label={message}>
     {clipToWidth(message, width - 8, 7).text}
   </text>;

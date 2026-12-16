@@ -37,7 +37,7 @@ Pass a decorative overlay through `layers`. The library clips it to the plot. A 
 
 ## Move, select or filter
 
-- Drag, pinch or use the navigation buttons. A changed final camera writes one user layout note. An in-progress movement writes nothing. Back and Forward replay it. A replaced boundary or projection invalidates an older camera and shows a notice.
+- Drag, pinch or use the navigation buttons. At its full view a map has nowhere to move, so one finger scrolls the page and two zoom the map. Zoomed in, one finger moves it. A changed final camera writes one user layout note. An in-progress movement writes nothing. Back and Forward replay it. A replaced boundary or projection invalidates an older camera and shows a notice.
 - Click or press Enter on a region to select it. Shift-click toggles membership. Zoom to selection moves the camera. These gestures keep the existing session links.
 - [Draw or type](draw/README.md) a box, lasso, radius or viewport. Confirmation sends an explicit request to the authorized handler. [Spatial execution](spatial/README.md) can produce a bounded key selection or use the host's own query. A viewport alone never changes the counted population.
 - [Rendering budgets](budget/README.md) apply before projection. A large source table and a detailed boundary are different costs. The host can opt into its own renderer for expensive geometry.

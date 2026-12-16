@@ -8,6 +8,7 @@
  * | no element matches the hook                  | `no-place`, naming the selector                            |
  * | a control that takes no room                 | `no-place`                                                 |
  * | a control seen at its middle                 | found: its box, pressed at its middle; brought into view first only |
+ * | a control the page holds twice               | the first that is drawn; none drawn: the first, and its own reason |
  * | covered / outside the window / no hit test / not in the page | `not-seen`, saying which                    |
  * | a chart's port answers no place               | `no-place`, the port's own sentence                        |
  * | a chart's mark out of its own view            | `reveal` asked before the first ask only, never at `again`; a port without `reveal` still answers |
@@ -61,6 +62,30 @@ describe('a control, by its hook', () => {
     expect(b.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'nearest', inline: 'nearest' });
     where(control('#b'), 'again');
     expect(b.scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  const NOWHERE = { left: 0, top: 0, width: 0, height: 0 };
+  it('held twice, the first not drawn (a closed menu keeps a copy): the one that is drawn, brought into view and pressed', () => {
+    const closed = element('<button class="b"></button>', NOWHERE);
+    const hidden = element('<button class="b"></button>');
+    hidden.checkVisibility = () => false;
+    const open = element('<button class="b"></button>', { left: 300, top: 100, width: 40, height: 20 });
+    hit(() => open);
+    const where = whereOnPage();
+    expect(where(control('.b'), 'first')).toMatchObject({ found: true, to: { x: 320, y: 110 } });
+    expect([closed, hidden, open].map((b) => vi.mocked(b.scrollIntoView).mock.calls.length)).toEqual([0, 0, 1]);
+    // two that are drawn: the first on the page, as before
+    closed.getBoundingClientRect = open.getBoundingClientRect;
+    hit(() => closed);
+    expect(where(control('.b'), 'again')).toMatchObject({ found: true });
+  });
+
+  it('held twice and drawn nowhere: the first, and its own reason; a root that cannot list reads its one answer', () => {
+    const closed = element('<button class="b"></button>', NOWHERE);
+    element('<button class="b"></button>', NOWHERE);
+    expect(whereOnPage()(control('.b'), 'first')).toMatchObject({ status: 'no-place', says: 'the control ".b" has no place on screen: its element takes no room on the page.' });
+    expect(closed.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(whereOnPage({ querySelector: () => closed })(control('.b'), 'first')).toMatchObject({ status: 'no-place' });
   });
 
   it('an element with no scrollIntoView is measured where it is', () => {

@@ -184,6 +184,19 @@ describe('VizMap — the sequential ramp and the honest empty state', () => {
     expect(container.querySelectorAll('.vzf-map-minmax')).toHaveLength(0);
   });
 
+  it('the legend writes its end as the regions’ names do: thousands grouped, a sign against its number', () => {
+    const end = (value: number, valueLabel: string): (string | null)[] => {
+      const { container, unmount } = render(<VizMap geo={GEO} regionField="region" data={[{ region: 'North', value }]} valueLabel={valueLabel} />);
+      const said = [container.querySelectorAll('.vzf-map-minmax')[1]!.textContent, container.querySelector('[data-region="North"]')!.getAttribute('aria-label')];
+      unmount();
+      return said;
+    };
+    expect(end(3775, 'flights')).toEqual(['3,775 flights', 'North · 3,775 flights']);
+    expect(end(13.3, '%')).toEqual(['13.3%', 'North · 13.3%']);
+    const { container } = render(<VizMap geo={GEO} regionField="region" data={[{ region: 'North', value: 0 }]} valueKind="metric" valueLabel="%" />);
+    expect(container.querySelector('.vzf-map-note')!.textContent).toBe('0%');
+  });
+
   it('the legend shows the five ramp swatches and the 0→max domain with the unit word', () => {
     const { container } = render(<VizMap geo={GEO} regionField="region" data={DATA} valueLabel="sales" />);
     const swatches = container.querySelectorAll('.vzf-map-swatch');

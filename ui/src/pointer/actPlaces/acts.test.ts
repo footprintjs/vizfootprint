@@ -48,6 +48,9 @@ describe('a control is offered by its view', () => {
     ['a real button', '<button data-axis-channel="x">Split by</button>', true],
     ['an element that says it is one', '<g role="button" data-axis-channel="x"></g>', true],
     ['a title nobody can press', '<text data-axis-channel="x">airline</text>', false],
+    ['a button that is off', '<button data-axis-channel="x" disabled>Split by</button>', false],
+    ['a control that says it is off', '<div role="button" aria-disabled="true" data-axis-channel="x">Split by</div>', false],
+    ['a control that says it is on', '<div role="button" aria-disabled="false" data-axis-channel="x">Split by</div>', true],
   ])('a field is changed on the control that carries the channel: %s', (_, control, found) => {
     document.body.innerHTML = `<div id="view">${control}</div><button data-axis-channel="x">another view</button>`;
     const place = act({ verb: 'reencode', channel: 'x', field: 'airport' });
@@ -168,6 +171,14 @@ describe('one landing for a row pick', () => {
   it('reports no drawn rows if a host stage cannot light a group', async () => {
     const result = await createPointer({ stage: recordingStage(), where: () => found, frames: null }).play(rows(['0', '1', '2', '3', '4', '5']), vi.fn());
     expect(result.says).toContain('0 of 6 selected rows. 6 not shown: "0", "1", "2", "3", "4" and more');
+  });
+  it('writes the rows of a long pick as people do: every count in its summary is grouped', async () => {
+    const ids = Array.from({ length: 2400 }, (_, i) => `r${i}`);
+    const half = ({ target }: Placement) => (target.on === 'chart' && target.question.kind === 'mark' && target.question.mark.by === 'row' && Number(target.question.mark.id.slice(1)) % 2 === 0 ? found : missing);
+    const stage = domStage();
+    const result = await createPointer({ stage, where: half, frames: null }).play(rows(ids), vi.fn());
+    stage.remove();
+    expect(result.says).toContain('Showing 1,200 of 2,400 selected rows. 1,200 not shown: "r1", "r3", "r5", "r7", "r9" and more.');
   });
 });
 

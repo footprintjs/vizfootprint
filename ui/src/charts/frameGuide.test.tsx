@@ -25,8 +25,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { VizFrame, framePad, framePlotBox, type FrameChartKind, type VizFrameProps } from './VizFrame.js';
-import { fitTick } from './tickFit.js';
-import { bandWidth, bandCentre } from '../primitives/scales.js';
+import { fitTick, slantsLabels } from './tickFit.js';
+import { bandWidth } from '../primitives/scales.js';
 
 afterEach(cleanup);
 
@@ -208,13 +208,15 @@ describe('the frame’s guide — dates, decades and bands', () => {
     // the room a slanted label has runs from 12 px below the axis to the frame's floor: exactly what the
     // shared fitting rule gives for that room, and less with an x title under it
     const plot = framePlotBox(framePad(['line']), 400, 300);
-    const first = bandCentre(plot.left, bandWidth(plot.left, plot.right, names.length), 0);
+    const row = (room: number) => ({ band: bandWidth(plot.left, plot.right, names.length), from: plot.left, room });
     const shown = (root: HTMLElement): string => [...axis(root, 'bottom').querySelector('text.vzf-tick')!.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('');
-    expect(shown(long)).toBe(fitTick(names[0]!, true, 300 - plot.bottom - 12, first).text);
+    expect(shown(long)).toBe(fitTick(names[0]!, true, row(300 - plot.bottom - 12), 0).text);
     cleanup();
     const titled = draw({ x: { scale: 'categorical', label: 'category' }, domain: { categories: names } });
-    expect(shown(titled)).toBe(fitTick(names[0]!, true, 300 - plot.bottom - 12 - 24, first).text);
-    expect(shown(titled).length).toBeLessThan(fitTick(names[0]!, true, 300 - plot.bottom - 12, first).text.length);
+    // what is left above the title holds less than a band, so the row goes back to level
+    expect(slantsLabels(names, row(300 - plot.bottom - 12 - 24))).toBe(false);
+    expect(axis(titled, 'bottom').querySelector('text[transform]')).toBeNull();
+    expect(shown(titled)).toBe(fitTick(names[0]!, false, row(300 - plot.bottom - 12 - 24), 0).text);
   });
 });
 

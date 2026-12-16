@@ -33,3 +33,9 @@ export function axisTitleOf(field: string, columns: readonly TitledColumn[] | un
   const titled = { field, ...(column.label === undefined ? {} : { label: column.label }), ...(column.unit === undefined ? {} : { unit: column.unit }) };
   return { text: columnTitle(titled), declared: titleIsDeclared(titled) };
 }
+
+/** What a bar measures, in its host's words: the label, else the field. A bar counts when the host says nothing, or nothing a reader can see (`columnTitle`'s rule). */
+export function measureTitle(measure: TitledColumn | undefined): string {
+  const said = [measure?.label, measure?.field].find((words) => titleIsDeclared({ field: '', label: words }));
+  return columnTitle({ field: said ?? 'count' });
+}

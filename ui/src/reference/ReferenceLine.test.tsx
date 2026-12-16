@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { createDashboardContext, DashboardContextProvider } from '../chartContext/index.js';
+import { ChartAccess, createChartAccess } from '../accessibility/index.js';
 import { createVizDashboardAssistant } from '../pointer/screenAssistant.js';
 import { ReferenceLine, type ReferenceLineProps } from './index.js';
 
@@ -83,6 +84,18 @@ it('reports one measured guide using the exact label while separately accounting
   app.unmount();
   expect(context.read().charts).toHaveLength(0);
   assistant.dispose();
+});
+
+it('is read out as its caption is written: a guide at a year keeps the year’s plain digits', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 10, 10));
+  const context = createDashboardContext();
+  const access = createChartAccess(context, { viewId: plot.viewId, unit: 'year' });
+  const app = render(<DashboardContextProvider context={context}>
+    {picture({ ...plot, axis: 'x', unit: 'year', domain: [2000, 2020], value: 2008, screen: access.screen })}
+    <ChartAccess access={access} />
+  </DashboardContextProvider>);
+  expect(app.getByRole('img', { name: 'Midpoint · 2008 year' })).toBeTruthy();
+  expect(app.container.querySelector('td')?.textContent).toBe('2008');
 });
 
 it('withholds domains, custom details and all screen refs when the host restricts values', () => {

@@ -6,6 +6,7 @@
  * of it away — as a commit, like any act. Words come from `formatCommitValue`
  * (the same spelling the commit log uses), never a second vocabulary.
  */
+import { numberText } from '../primitives/amount.js';
 import { SelectionStrip } from './SelectionStrip.js';
 import { compactInterval } from './compactInterval.js';
 import type { ClearedSelectionView, LinkGraphView, NarrowedAtView, SelectionView, TravelledAtView } from '../adapter/types.js';
@@ -84,7 +85,7 @@ export function narrowedWords(address: string, at: NarrowedAtView): string {
  */
 export function travelledWords(address: string, at: TravelledAtView, walked = false): string {
   const who = at.label ?? address;
-  const set = `\u00b7 ${at.clause.values.length} ${at.clause.field} values`;
+  const set = `\u00b7 ${numberText(at.clause.values.length)} ${at.clause.field} values`;
   if (walked) return `reached ${who} as the walked set ${set}`;
   const through = at.via.label ?? at.via.path.map((hop) => relationEdgeId(hop.from, hop.to)).join(', ');
   return `reached ${who} through ${through} ${set}`;

@@ -95,6 +95,7 @@ export interface BoxPlotDatum {
   readonly whiskerHi: number | string;
   /** Values outside the fence — individually hoverable, NOT separately selectable (v1 honest scope, see the file header). */
   readonly outliers: readonly (number | string)[];
+  /** The rows the summary stands for. `NaN` when the host does not say: the box is drawn and names no count. */
   readonly count: number;
 }
 
@@ -447,6 +448,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
           const boxTop = box.y;
           const boxBottom = y(g.q1p);
           const range = `${edgeLabel(g.q1)} – ${edgeLabel(g.q3)}`;
+          const counted = Number.isFinite(g.count) ? ` · ${amountText(g.count, countLabel)}` : '';
           return (
             <g key={g.category}>
               {/* whiskers: vertical stem + caps, from the box edges to the real data extremes */}
@@ -497,12 +499,12 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${xLabel} ${g.category} · ${amountText(g.count, countLabel)} · median ${edgeLabel(g.median)}`}
+                aria-label={`${xLabel} ${g.category}${counted} · median ${edgeLabel(g.median)}`}
                 data-box={g.category}
                 onClick={() => emit(g.category)}
                 onKeyDown={keyActivates(() => emit(g.category))}
               >
-                <title>{`${g.category} · ${amountText(g.count, countLabel)} · box ${range} · median ${edgeLabel(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
+                <title>{`${g.category}${counted} · box ${range} · median ${edgeLabel(g.median)} · click to ${sel ? 'clear' : 'select'}`}</title>
               </rect>
               {/* category tick label — width-aware truncation (fitCategoryLabel); the full name lives on the hit column's own aria-label/title above */}
               {axes && (

@@ -4,28 +4,43 @@
  * A bar chart with fifteen long categories in a narrow panel used to draw
  * every label on top of its neighbours. The fix is a pure decision, made once
  * for the AXIS ({@link slantsLabels}): while every label fits its band they all
- * stay horizontal and whole; once one does not, they are all drawn on a slant,
- * and each is clipped with an ellipsis to the room beneath the axis (the full
- * text goes in a `<title>` so hover still names it). The chart asks the same
- * question of its value labels and simply omits them all when one would
- * collide — a number that cannot be read is worse than none.
+ * stay level and whole; once one does not, the whole row is written the way
+ * that keeps more of the names, on a slant or level, and a label that still
+ * does not fit is cut with an ellipsis (the full text goes in a `<title>` so
+ * hover still names it). No name loses a letter because its neighbour is long.
+ * The chart asks the same question of its value labels and simply omits them
+ * all when one would collide — a number that cannot be read is worse than none.
  */
-import { TICK_SLANT_DEG, clipToWidth } from '../primitives/scales.js';
+import type { AxisTick } from '../primitives/Axis.js';
+import { TICK_SLANT_DEG, TICK_SLANT_DROP, bandCentre, clipToWidth } from '../primitives/scales.js';
 
 /** Pixels one tick character occupies (`.vzf-tick` is 10px monospace ≈ 6px advance). */
 export const TICK_CHAR_PX = 6;
 /** Pixels one value-label character occupies (`.vzf-barval` is 11px monospace ≈ 6.6px advance). */
 export const VALUE_CHAR_PX = 6.6;
-/** The slant, in degrees, for labels that do not fit horizontally (`TICK_SLANT_DEG`, the tick rules' one number). */
+/** The slant, in degrees, for labels that do not fit level (`TICK_SLANT_DEG`, the tick rules' one number). */
 export const TICK_ANGLE = TICK_SLANT_DEG;
+/** Extra bottom room a slanted row takes (the plot gives it up). */
+const SLANT_PAD = 40;
+/** Bottom pixels kept for the axis label, beneath the names. */
+export const AXIS_LABEL_ROOM = 24;
+/** The plot height a slant may never take a chart below. */
+export const MIN_PLOT = 40;
 
 export interface TickFit {
-  /** Draw the label on the slant (anchored at its end) rather than flat. */
+  /** Draw the label on the slant (anchored at its end) rather than level. */
   readonly rotate: boolean;
   /** The text to draw — the label, or its head plus an ellipsis. */
   readonly text: string;
   /** True when `text` is not the whole label. */
   readonly clipped: boolean;
+}
+
+/** One row of names: how wide a band is, where the first one starts, and the room a slant has beneath the axis. */
+export interface NamesRow {
+  readonly band: number;
+  readonly from: number;
+  readonly room: number;
 }
 
 /** Whether `text` fits inside `band` pixels (at tick size unless `charPx` says otherwise). */
@@ -34,24 +49,73 @@ export function fitsBand(text: string, band: number, charPx: number = TICK_CHAR_
 }
 
 /**
- * Does an axis write its labels on the slant? All of them, or none: one label
- * wider than its band turns the whole row, as a chart library's axis does
- * (Vega-Lite, Highcharts and Plotly turn an axis, never one name on it).
+ * The pixels of a label the slant holds at tick `i`: the room beneath the axis
+ * and the room to the drawing's left edge, both read along the slant. A slanted
+ * label runs down AND left, so the first tick has the least room.
  */
-export function slantsLabels(labels: readonly string[], band: number): boolean {
-  return labels.some((label) => !fitsBand(label, band));
+function slantHolds({ band, from, room }: NamesRow, i: number): number {
+  const rad = (TICK_ANGLE * Math.PI) / 180;
+  return Math.min(room / Math.sin(rad), bandCentre(from, band, i) / Math.cos(rad));
 }
 
 /**
- * Write `label` the way its axis does ({@link slantsLabels}): flat and whole,
- * or slanted and clipped to what the slant can hold within BOTH its rooms —
- * `room` px beneath the axis and `leftRoom` px between the tick and the
- * chart's left edge. A slanted label runs down AND left, and the leftmost tick
- * has the least room to its left.
+ * Does an axis write its labels on the slant? All of them, or none: a chart
+ * library turns an axis, never one name on it (Vega-Lite, Highcharts, Plotly).
+ * The row turns when a label is wider than its band and the slant holds more of
+ * it than the band does. Over wide bands, or beneath a short chart, it holds
+ * less, so there the row stays level and the long label is cut to its band
+ * (Highcharts stops turning a row at a fixed 80 px, its `autoRotationLimit`).
+ * Nor does a row turn where the slant would cut a label its own band holds.
  */
-export function fitTick(label: string, slanted: boolean, room: number, leftRoom: number = Infinity): TickFit {
-  if (!slanted) return { rotate: false, text: label, clipped: false };
-  const rad = (TICK_ANGLE * Math.PI) / 180;
-  const slantPx = Math.min(room / Math.sin(rad), leftRoom / Math.cos(rad));
-  return { rotate: true, ...clipToWidth(label, slantPx, TICK_CHAR_PX) };
+export function slantsLabels(labels: readonly string[], row: NamesRow): boolean {
+  let turns = false;
+  for (const [i, label] of labels.entries()) {
+    const held = slantHolds(row, i);
+    if (!fitsBand(label, row.band)) turns ||= held > row.band;
+    else if (!fitsBand(label, held)) return false;
+  }
+  return turns;
+}
+
+/**
+ * Write label `i` of a row the way its axis does ({@link slantsLabels}): on the
+ * slant, cut to what it holds there, or level, cut to its band. A label cut to
+ * its band leaves one character free, so two cut neighbours do not run together
+ * (Highcharts' label `padding`).
+ */
+export function fitTick(label: string, slanted: boolean, row: NamesRow, i: number): TickFit {
+  if (slanted) return { rotate: true, ...clipToWidth(label, slantHolds(row, i), TICK_CHAR_PX) };
+  if (fitsBand(label, row.band)) return { rotate: false, text: label, clipped: false };
+  return { rotate: false, ...clipToWidth(label, row.band - TICK_CHAR_PX, TICK_CHAR_PX) };
+}
+
+/** A row as the axis part draws it (`Axis`): one tick at the centre of each band, with the whole name kept for hover where it is cut. */
+export function namesTicks(labels: readonly string[], slanted: boolean, row: NamesRow): readonly AxisTick[] {
+  return labels.map((label, i) => {
+    const fit = fitTick(label, slanted, row, i);
+    return { position: bandCentre(row.from, row.band, i), label: fit.text, ...(fit.rotate ? { slanted: true } : {}), ...(fit.clipped ? { title: label } : {}) };
+  });
+}
+
+/** What a chart knows of its box before its names are laid out: its own bottom margin, its height, and where its plot starts. */
+export interface NamesBox {
+  readonly band: number;
+  readonly from: number;
+  readonly pad: number;
+  readonly height: number;
+  readonly top: number;
+}
+
+/**
+ * A CHART'S BOTTOM MARGIN AND THE ROW OF NAMES IN IT, one law for every chart
+ * that draws its own (`VizBar`, `VizLine`). A level row stands in the chart's
+ * own margin. A slanted one takes {@link SLANT_PAD} more from the plot, never
+ * leaving it under {@link MIN_PLOT}: a short chart can give less, and the row
+ * turns only if what it gives is enough ({@link slantsLabels}).
+ */
+export function namesMargin(labels: readonly string[], { band, from, pad, height, top }: NamesBox): { readonly bottom: number; readonly slanted: boolean; readonly row: NamesRow } {
+  const slant = Math.min(pad + SLANT_PAD, Math.max(pad, height - top - MIN_PLOT));
+  const row = { band, from, room: Math.max(0, slant - TICK_SLANT_DROP - AXIS_LABEL_ROOM) };
+  const slanted = slantsLabels(labels, row);
+  return { bottom: slanted ? slant : pad, slanted, row };
 }

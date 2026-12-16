@@ -237,7 +237,7 @@ describe('PathsModal', () => {
 
 const DIFF_OK: CompareView = {
   ok: true,
-  a: { ref: 'premium', tip: '5', rows: 4 },
+  a: { ref: 'premium', tip: '5', rows: 1204 },
   b: { ref: 'main', tip: '3', rows: null },
   ancestor: '1',
   changed: [{ key: 'selection|scatter', kind: 'selection', label: 'scatter', a: 'price between 120 and 220', b: 'price between 30 and 210' }],
@@ -265,7 +265,7 @@ describe('CompareModal', () => {
     // per-side headers: row count, honest when unavailable
     const colA = container.querySelector('[data-side="a"]')!;
     const colB = container.querySelector('[data-side="b"]')!;
-    expect(colA.querySelector('.vzf-compare-rows')?.textContent).toBe('4 rows selected');
+    expect(colA.querySelector('.vzf-compare-rows')?.textContent).toBe('1,204 rows selected');
     expect(colB.querySelector('.vzf-compare-rows')?.textContent).toBe('row count unavailable');
     // a CHANGED key shows on both sides wearing ≠ with its own per-side words
     expect(colA.querySelector('.vzf-diff-changed')?.textContent).toContain('price between 120 and 220');

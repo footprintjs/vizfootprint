@@ -326,8 +326,10 @@ reaches the trace.
 **Measured bars.** If a direct `VizBar` plots a measure in `count`, give
 each datum a separate `rowCount` for hover. A latency of 7312 µs from
 one aggregate row can use `{ category: 'East', count: 7312, rowIds: ['a'], rowCount: 1 }`.
-Hovering `a` outlines the whole bar. Set the chart's `ariaLabel` and
-dashboard channel metadata to identify the measure and unit. The
+Hovering `a` outlines the whole bar. Say what the bar measures with
+`measure={{ field: 'latency', label: 'Latency', unit: 'µs' }}`, or with
+`barRenderer({ countField: 'latency', measure: { … } })`: the chart's name,
+its description and every value then carry it. The
 bar height and the value returned by the screen tools still use `count`.
 Omitting `rowCount` preserves the original count-based behavior.
 

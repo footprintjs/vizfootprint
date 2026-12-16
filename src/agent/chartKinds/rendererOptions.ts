@@ -5,7 +5,7 @@ export const rendererOptions = {
   line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', idField: 'optional', warningPlacement: 'optional' },
   scatter,
   point: scatter,
-  bar: { recordRef: 'optional', countField: 'optional', highlightCountField: 'optional', colorOf: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
+  bar: { recordRef: 'optional', countField: 'optional', measure: 'optional', highlightCountField: 'optional', colorOf: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },
   histogram: { recordRef: 'optional', x0Field: 'optional', x1Field: 'optional', countField: 'optional', highlightCountField: 'optional', highlightColor: 'optional', countLabel: 'optional', rowIdsField: 'optional', colorOf: 'optional', warningPlacement: 'optional' },
   heatmap: { x0Field: 'optional', x1Field: 'optional', yRowField: 'optional', countField: 'optional', countLabel: 'optional' },
   boxplot: { categoryField: 'optional', countLabel: 'optional', warningPlacement: 'optional' },

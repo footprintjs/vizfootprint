@@ -1,3 +1,4 @@
+import type { BarRendererOptions } from '../barMark.js';
 import type { HistogramRendererOptions } from '../histogramMark.js';
 import type { LineRendererOptions } from '../lineMark.js';
 import type { ScatterRendererOptions } from '../pointMark.js';
@@ -23,6 +24,8 @@ export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highli
   readonly rowIdsField?: string;
   /** bar · histogram: the row field carrying the host-aggregated count. Default `'count'`. */
   readonly countField?: string;
+  /** bar: what `countField` measures, when it is not a number of rows. */
+  readonly measure?: BarRendererOptions['measure'];
   /** bar · histogram: the row field carrying the host-aggregated HIGHLIGHTED count (the part of each mark a highlight keeps). */
   readonly highlightCountField?: string;
   /** histogram: the row fields carrying the host-computed bucket edges. Default `'x0'`/`'x1'`. */

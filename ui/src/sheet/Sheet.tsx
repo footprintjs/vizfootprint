@@ -244,7 +244,7 @@ export function travelledSaid(win: SheetWindow | null): readonly string[] {
     if (c.via === undefined) return [];
     // `via` rides only a travelled `match` (`src/session/clausesReaching.ts` · `travelledTo`), so the values are the set the pick became
     const set = c.clause as MatchClause;
-    const size = `\u00b7 ${set.values.length} ${set.field} values`;
+    const size = `\u00b7 ${numberText(set.values.length)} ${set.field} values`;
     if (c.via.from.kind === 'neighbourhood') return [`the walk from ${c.fromLabel ?? c.from} reached these rows as its walked set ${size}`];
     const through = c.via.label ?? c.via.path.map((hop) => relationEdgeId(hop.from, hop.to)).join(', ');
     return [`the selection from ${c.fromLabel ?? c.from} reached these rows through ${through} ${size}`];

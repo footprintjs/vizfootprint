@@ -194,8 +194,8 @@ describe('the slider', () => {
  * MouseEvent of the pointer type (React reads `clientX` and `button` off it)
  * with the pointer id added.
  */
-const pointer = (el: Element, type: string, init: { clientX?: number; button?: number; pointerId?: number } = {}): void => {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: init.clientX ?? 0, button: init.button ?? 0 });
+const pointer = (el: Element, type: string, init: { clientX?: number; button?: number; ctrlKey?: boolean; pointerId?: number } = {}): void => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: init.clientX ?? 0, button: init.button ?? 0, ctrlKey: init.ctrlKey ?? false });
   Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
   el.dispatchEvent(event);
 };
@@ -238,10 +238,12 @@ describe('press and drag', () => {
     expect(onSeek).not.toHaveBeenCalled();
   });
 
-  it('only the main button seeks, and a rail not laid out names no step', () => {
+  it('only the main button seeks, without Ctrl (a Mac\'s menu), and a rail not laid out names no step', () => {
     const { container, slider, onSeek } = draw({ cursor: 'c1' });
     layOut(container);
     pointer(slider, 'pointerdown', { button: 2, clientX: 700 });
+    pointer(slider, 'pointerdown', { ctrlKey: true, clientX: 700 });
+    pointer(slider, 'pointermove', { clientX: 400 });
     expect(onSeek).not.toHaveBeenCalled();
     layOut(container, 0);
     pointer(slider, 'pointerdown', { button: 0, clientX: 700 });

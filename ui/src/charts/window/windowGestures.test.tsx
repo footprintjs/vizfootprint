@@ -301,7 +301,7 @@ describe('a drag with Shift held pans', () => {
     expect(s.emitted[1]!.rawValue).toBeNull();
   });
 
-  it('without Shift, with another button, or on an axis label, the press is the brush\'s as it was', () => {
+  it('without Shift the press is the brush\'s, on an axis label the label\'s, and another button draws nothing', () => {
     const s = scatter();
     // a plain drag is the brush: one interval on x
     fireEvent.pointerDown(s.svg(), { pointerId: 1, ...at(0.2, 0.5) });
@@ -311,11 +311,13 @@ describe('a drag with Shift held pans', () => {
     expect(s.emitted[0]!.encoding).toEqual({ kind: 'interval', field: 'x' });
     expect((s.emitted[0]!.rawValue as number[])[0]).toBeCloseTo(20, 6);
     expect((s.emitted[0]!.rawValue as number[])[1]).toBeCloseTo(60, 6);
-    // Shift with the second button is not a pan
-    down(s.svg(), 0.2, 0.5, { button: 2 });
-    move(s.svg(), 0.6, 0.5);
-    up(s.svg(), 0.6, 0.5);
-    expect(s.emitted).toHaveLength(2);
+    // the second button opens a menu, as Ctrl does on a Mac: with Shift it is no pan, and no range either
+    for (const menu of [{ button: 2 }, { ctrlKey: true }]) {
+      down(s.svg(), 0.2, 0.5, menu);
+      move(s.svg(), 0.6, 0.5);
+      up(s.svg(), 0.6, 0.5);
+    }
+    expect(s.emitted).toHaveLength(1);
     // a press on an axis label is the label's
     const label = s.container.querySelector('.vzf-axis-group')!;
     fireEvent.pointerDown(label, { shiftKey: true, pointerId: 1, ...at(0.5, 0.5) });

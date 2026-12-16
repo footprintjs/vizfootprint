@@ -331,6 +331,20 @@ describe('the renderers carry the SLOT’S OWN CELL beside its label — a band�
 });
 
 describe('barRenderer', () => {
+  it('says what its count field measures when that is not a number of rows, alone and as a layer of a frame', () => {
+    const measure = { field: 'share', label: 'Share delayed', unit: '%' };
+    const rows = [{ region: 'East', share: 13.3 }];
+    const alone = mounted(barRenderer({ countField: 'share', measure }));
+    alone.m.update(state(rows, { category: 'region' }));
+    expect(alone.el.querySelector('svg')!.getAttribute('aria-label')).toBe('Share delayed by region');
+    expect(alone.el.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (13.3%)');
+    alone.m.unmount();
+    const stacked = mountFrame({ layers: { a: { kind: 'bar', countField: 'share', measure } } }, ['a']);
+    stacked.m.update(framed([{ layerId: 'a', table: 'flights', rows, encodings: { category: 'region' } }]));
+    expect(stacked.el.querySelector('.vzf-barrect')!.getAttribute('aria-label')).toBe('select East (13.3%)');
+    stacked.m.unmount();
+  });
+
   it('reads the category from the encoding and the count from a custom countField; a non-numeric count omits the bar', () => {
     const r = barRenderer({ countField: 'n' });
     const { el, m } = mounted(r);
@@ -486,7 +500,7 @@ describe('boxPlotRenderer', () => {
     const { el, m } = mounted(r);
     m.update(state([{ category: 'A', q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4, outliers: 'not-an-array', count: 'oops' }]));
     const hit = el.querySelector('rect.vzf-box-hit')!;
-    expect(hit.getAttribute('aria-label')).toBe('category A · 0 rows · median 2');
+    expect(hit.getAttribute('aria-label')).toBe('category A · median 2');
     expect(el.querySelectorAll('circle.vzf-box-outlier')).toHaveLength(0); // a non-array outliers field degrades to none, never a crash
     m.unmount();
   });

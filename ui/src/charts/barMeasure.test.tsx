@@ -8,10 +8,13 @@
  * | a field alone                           | `13.3`       | `select Alaska (13.3)`          | `rate by Airline`    |
  * | a label and a sign (`%`)                | `13.3%`      | `select Alaska (13.3%)`         | `Delayed by Airline` |
  * | a label and a word (`flights`)          | `3,775`      | `select Alaska (3,775 flights)` | `Flights by Airline` |
+ * | a sign with words (`% of flights`)      | `13.3%`      | `select Alaska (13.3% of …)`    | `Delayed by Airline` |
+ * | a label, or a field, nobody can see     | —            | —                               | the field, or `count` |
  * | an `ariaLabel` of its own               | —            | —                               | the host's words     |
  * | a sign that makes a label too wide      | no value is drawn over any bar; the names keep theirs            ||
  *
- * The same sign is written in a grouped bar, a highlighted part and a histogram's bin.
+ * The same sign is written in a grouped bar, a highlighted part and a histogram's bin. A bar that measures
+ * something says the amount in its tooltip too: a word of a unit is drawn nowhere else in the picture.
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -41,6 +44,7 @@ describe('a bar says what it measures, and in which unit', () => {
       chart: 'count by Airline',
       over: ['3,775', '7,225'],
       names: ['select Alaska (3,775)', 'select America West (7,225)'],
+      tips: ['click to select Alaska', 'click to select America West'],
     });
   });
 
@@ -61,7 +65,30 @@ describe('a bar says what it measures, and in which unit', () => {
       chart: 'Flights by Airline',
       over: ['3,775', '7,225'],
       names: ['select Alaska (3,775 flights)', 'select America West (7,225 flights)'],
+      tips: ['click to select Alaska · 3,775 flights', 'click to select America West · 7,225 flights'],
     });
+  });
+
+  it('draws the sign alone over a bar when words follow it, and says them in the name and the tooltip', () => {
+    expect(draw({ data: RATES, measure: { ...RATE, unit: '% of flights' } })).toMatchObject({
+      over: ['13.3%', '10.9%'],
+      names: ['select Alaska (13.3% of flights)', 'select America West (10.9% of flights)'],
+      tips: ['click to select Alaska · 13.3% of flights', 'click to select America West · 10.9% of flights'],
+    });
+  });
+
+  it.each([
+    ['a blank label', { field: 'rate', label: '  ' }, 'rate by Airline'],
+    ['a label of one invisible character', { field: 'rate', label: '\u200b' }, 'rate by Airline'],
+    ['a blank field', { field: ' ' }, 'count by Airline'],
+    ['a field and a label nobody can see', { field: '', label: '\u200b' }, 'count by Airline'],
+  ])('is not named by words nobody can see: %s', (_what, measure, name) => {
+    expect(draw({ data: RATES, measure }).chart).toBe(name);
+  });
+
+  it('leaves the band of a missing bar without a tooltip: a frame’s empty slot measures nothing', () => {
+    const { tips, names } = draw({ data: RATES.slice(0, 1), measure: RATE, domain: { categories: ['Alaska', 'Delta'] } });
+    expect([names, tips]).toEqual([['select Alaska (13.3%)'], ['click to select Alaska · 13.3%']]);
   });
 
   it('keeps the name a host wrote itself', () => {
@@ -105,5 +132,7 @@ describe('a histogram bin writes its count the same way', () => {
     expect(over('flights')).toEqual(['3,775', '12']);
     cleanup();
     expect(over('%')).toEqual(['3,775%', '12%']);
+    cleanup();
+    expect(over('% of flights')).toEqual(['3,775%', '12%']);
   });
 });
