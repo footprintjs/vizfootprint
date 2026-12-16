@@ -8,8 +8,8 @@ const IN_REPOSITORY = /^https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/(?:
 /** How a guide writes a link, each with its address first. */
 const LINKS = [
   /\]\(\s*<?([^\s)>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g, // [words](address "title"), and an image's
-  /^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?/gm, //                   [words]: address
-  /\b(?:href|src)=["']([^"']+)["']/g, //                         <a href="address">, <img src="address">
+  /^ {0,3}\[(?!\^)[^\]]+\]:\s*<?([^\s>]+)>?/gm, //             [words]: address (a `[^1]:` is a footnote's text)
+  /\b(?:href|src)=["']([^"']+)["']/gi, //                        <a href="address">, <img src="address">
 ];
 
 /**
@@ -29,8 +29,8 @@ export function brokenLinks({ files, version, read, inRepository }) {
     return path.startsWith('/') || !packed.has(posix.join(posix.dirname(file), path).replace(/\/$/, ''));
   };
   return files.filter(file => file.endsWith('.md') && file !== 'CHANGELOG.md').flatMap(file => {
-    // The notes guides teach [words](target) syntax inside code spans and fences.
-    const text = read(file).replace(/^```[\s\S]*?^```.*$|`[^`\n]*`/gm, '');
+    // The notes guides teach [words](target) syntax inside code spans and fences, and nobody reads a comment.
+    const text = read(file).replace(/^```[\s\S]*?^```.*$|`[^`\n]*`|<!--[\s\S]*?-->/gm, '');
     return LINKS.flatMap(link => [...text.matchAll(link)]).sort((a, b) => a.index - b.index)
       .filter(([, href]) => leadsNowhere(file, href)).map(([, href]) => `${file}: ${href}`);
   });

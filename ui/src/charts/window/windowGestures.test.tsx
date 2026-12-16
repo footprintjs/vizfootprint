@@ -321,15 +321,37 @@ describe('a drag with Shift held pans', () => {
     expect(s.onWindow).not.toHaveBeenCalled();
   });
 
-  it.each([['the second button', { button: 2 }], ['Ctrl', { ctrlKey: true }]])('%s opens a menu: with Shift it pans nothing and draws no range', (_, menu) => {
+  it.each([['the second button', { button: 2 }], ['Ctrl', { ctrlKey: true }]])('%s opens a menu: with Shift it pans nothing, draws no range and clears none', (_, menu) => {
     const s = scatter({ window: { x: [20, 60] } });
-    down(s.svg(), 0.2, 0.5, menu);
-    move(s.svg(), 0.6, 0.5, menu);
-    expectSpan(drawn(s.svg()).x, [20, 60]);
-    expect(s.svg().querySelector('rect.vzf-brush')).toBeNull();
-    up(s.svg(), 0.6, 0.5, menu);
+    for (const to of [0.6, 0.2]) { // a drag, then a click
+      down(s.svg(), 0.2, 0.5, menu);
+      move(s.svg(), to, 0.5, menu);
+      expectSpan(drawn(s.svg()).x, [20, 60]);
+      expect(s.svg().querySelector('rect.vzf-brush')).toBeNull();
+      up(s.svg(), to, 0.5, menu);
+    }
     expect(s.onWindow).not.toHaveBeenCalled();
     expect(s.emitted).toEqual([]);
+  });
+
+  it('a finger that touches the chart meanwhile draws nothing and clears nothing, and the pan goes on; the next press after a lost release is heard', () => {
+    const s = scatter({ window: { x: [20, 60] } });
+    const captured = new Set<number>();
+    Object.assign(s.svg(), { setPointerCapture: (id: number) => captured.add(id), hasPointerCapture: (id: number) => captured.has(id) });
+    const touch = { pointerId: 5, pointerType: 'touch', ...at(0.3, 0.5) };
+    const tap = (): void => { fireEvent.pointerDown(s.svg(), touch); fireEvent.pointerUp(s.svg(), touch); };
+    down(s.svg(), 0.5, 0.5);
+    move(s.svg(), 0.6, 0.5);
+    tap();
+    expect(s.emitted).toEqual([]);
+    move(s.svg(), 0.75, 0.5);
+    up(s.svg(), 0.75, 0.5);
+    expect(s.onWindow.mock.calls).toHaveLength(1);
+    expectSpan(s.onWindow.mock.calls[0]![0].x as [number, number], [10, 50]);
+    down(s.svg(), 0.5, 0.5);
+    captured.clear();
+    tap();
+    expect(s.emitted.map((e) => e.rawValue)).toEqual([null]);
   });
 
   it('a click with Ctrl is the brush\'s click, and none once it opened the menu', () => {

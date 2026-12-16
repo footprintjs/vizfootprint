@@ -215,6 +215,28 @@ it('a press with Ctrl moves nothing, and its click adds a region after the map h
   expect(held()).toEqual([['match', { values: ['Middle', 'West'] }]]);
 });
 
+it('a second finger that touches a moving map does not make the click after the move a press on a region', async () => {
+  const props = await scene();
+  const { container } = render(<GeoMap {...props} />);
+  const svg = container.querySelector('svg')!;
+  const box = svg.parentElement!;
+  box.setPointerCapture = vi.fn();
+  box.getBoundingClientRect = svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 420, height: 340 } as DOMRect);
+  await click(button('Zoom in'));
+  const region = container.querySelector('[data-region="Middle"]')!;
+  const finger = (type: string, pointerId: number, clientX: number) => act(async () => {
+    fireEvent(region, Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 125 }), { pointerId }));
+  });
+  await finger('pointerdown', 1, 180);
+  await finger('pointermove', 1, 225);
+  await finger('pointerdown', 2, 300);
+  await finger('pointerup', 2, 300);
+  await finger('pointerup', 1, 225);
+  expect(props.view.getState().commits).toHaveLength(2); // the zoom, the move
+  await act(async () => { fireEvent.click(region, { detail: 1 }); });
+  expect(props.view.getState().selections).toEqual([]);
+});
+
 it('publishes a revised screen description after camera and geometry changes, without embedding the rings', async () => {
   const props = await scene();
   const context = createDashboardContext();

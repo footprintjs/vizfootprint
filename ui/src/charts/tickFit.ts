@@ -58,7 +58,13 @@ function slantHolds({ band, from, room }: NamesRow, i: number): number {
   return Math.min(room / Math.sin(rad), bandCentre(from, band, i) / Math.cos(rad));
 }
 
-/** The room a level label is cut to: its band, less one character, so two cut neighbours do not run together (Highcharts' label `padding`). */
+/** The least a cut label takes: one letter and the ellipsis. */
+const CUT_LABEL_PX = 2 * TICK_CHAR_PX;
+
+/**
+ * The room a level label is cut to: its band, less one character, so two cut neighbours do not run together
+ * (Highcharts' label `padding`). A band under {@link CUT_LABEL_PX} has no such room, so no row is cut level there.
+ */
 const levelHolds = ({ band }: NamesRow): number => band - TICK_CHAR_PX;
 
 /** How many letters of a label `px` pixels show, as {@link clipToWidth} cuts it: by its length alone, so a row is read once, not drawn twice. */
@@ -75,16 +81,21 @@ function lettersIn(label: string, px: number): number {
  * chart, it shows fewer, so there the row stays level and a long label is cut
  * to its band (Highcharts stops turning a row at a fixed 80 px, its
  * `autoRotationLimit`). Nor does a row turn where the slant would cut a label
- * its own band holds.
+ * its own band holds. Where the bands are too narrow for even a cut label both
+ * ways show one letter, and the row turns: level, the labels would stand on
+ * each other.
  */
 export function slantsLabels(labels: readonly string[], row: NamesRow): boolean {
   let gained = 0;
+  let cut = false;
   for (const [i, label] of labels.entries()) {
     const held = slantHolds(row, i);
-    if (!fitsBand(label, row.band)) gained += lettersIn(label, held) - lettersIn(label, levelHolds(row));
-    else if (!fitsBand(label, held)) return false;
+    if (!fitsBand(label, row.band)) {
+      cut = true;
+      gained += lettersIn(label, held) - lettersIn(label, levelHolds(row));
+    } else if (lettersIn(label, held) < label.length) return false;
   }
-  return gained > 0;
+  return gained > 0 || (cut && row.band < CUT_LABEL_PX);
 }
 
 /**

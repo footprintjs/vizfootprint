@@ -40,7 +40,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import type { BrushHandlers } from '../../primitives/brush.js';
 import { brushPosition, type OnSvg } from '../../primitives/brushAxis.js';
 import { logDomain, type ScaleKind } from '../../primitives/scales.js';
-import { startsDrag, takeDrag } from '../../primitives/takeDrag.js';
+import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import type { ChartWindow } from './chartWindow.js';
 import { gestureSpan, sameSpan, type Span, type SpanMove } from './gestureSpan.js';
 
@@ -321,6 +321,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     onContextMenu: brush.onContextMenu,
     onPointerDown(ev) {
       if (onAxisControl(ev.target)) return brush.onPointerDown(ev);
+      // a pan is one pointer's: a finger that rests on the chart meanwhile is nobody's
+      if (heldByAnother(ev.currentTarget, g.pan?.pointerId, ev)) return;
       if (ev.pointerType === 'touch') {
         // the chart hears a finger until it lifts, wherever that is: the dot it pressed may leave the picture meanwhile
         ev.currentTarget.setPointerCapture?.(ev.pointerId);
@@ -335,7 +337,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
         }
         // a finger past the first belongs to the pinch, or to nothing
         if (g.touches.size > 1) return;
-      } else if (ev.shiftKey && startsDrag(ev)) {
+      } else if (ev.shiftKey) {
+        // a press with Shift is the pan's: where it starts none (another button, Ctrl), it is no click of the brush's either
+        if (!startsDrag(ev)) return;
         const at = pointOf(ev);
         g.pan = { pointerId: ev.pointerId, at, now: at, from: begin() };
         clearTimeout(g.timer);

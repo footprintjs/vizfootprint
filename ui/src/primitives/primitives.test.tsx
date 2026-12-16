@@ -83,6 +83,18 @@ describe('useHorizontalBrush — the completion discipline', () => {
     expect(container.querySelector('rect.vzf-brush')).toBeNull();
   });
 
+  it.each([['the wheel', 1], ['the right button', 2]])('a click with %s is none of the chart\'s: the range stays', (_, button) => {
+    const onEmit = vi.fn();
+    const { container } = render(<Probe onEmit={onEmit} />);
+    const svg = container.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { clientX: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 80, pointerId: 1 });
+    fireEvent.pointerDown(svg, { clientX: 50, pointerId: 1, button });
+    fireEvent.pointerUp(svg, { clientX: 50, pointerId: 1, button });
+    expect(onEmit.mock.calls.map(([emission]) => emission.rawValue)).toEqual([[20, 80]]);
+    expect(container.querySelector('rect.vzf-brush')!.getAttribute('width')).toBe('60');
+  });
+
   it('a chart-supplied onTap replaces the clear arm (the histogram gesture)', () => {
     const onEmit = vi.fn();
     const onTap = vi.fn();
@@ -184,6 +196,8 @@ describe('useHorizontalBrush — the completion discipline', () => {
     fireEvent.pointerDown(svg, { clientX: 90, pointerId: 3 }); // the drag 30 … 45 was never landed
     fireEvent.pointerCancel(svg, { clientX: 90, pointerId: 3 });
     expect(band()).toEqual(['20', '60']);
+    fireEvent.pointerUp(svg, { clientX: 45, pointerId: 2 }); // late: the drag is gone
+    expect(band()).toEqual(['20', '60']);
     expect(onEmit).toHaveBeenCalledTimes(1);
   });
 
@@ -225,6 +239,17 @@ describe('useHorizontalBrush — the completion discipline', () => {
       // the next press is a press of its own
       fireEvent.pointerUp(svg, { clientX: 70, pointerId: 1 });
       expect(onTap).not.toHaveBeenCalled();
+    });
+
+    it('leaves the page its own selection of text, which a drag the chart reads holds back', () => {
+      const { svg } = stage();
+      const pageSelects = (): boolean => svg.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+      fireEvent.pointerDown(svg, { ...ctrl, clientX: 40 });
+      expect(pageSelects()).toBe(true);
+      fireEvent.pointerUp(svg, { ...ctrl, clientX: 70 });
+      fireEvent.pointerDown(svg, { clientX: 40, pointerId: 1 });
+      expect(pageSelects()).toBe(false);
+      fireEvent.pointerUp(svg, { clientX: 70, pointerId: 1 });
     });
 
     it('is no click once it has opened the menu', () => {

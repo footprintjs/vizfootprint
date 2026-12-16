@@ -86,7 +86,7 @@ A person zooms a `VizScatter` (x and y) and a `VizLine` on a run of numbers
 |---|---|
 | the wheel with Ctrl or ⌘ held; a trackpad pinch | zooms about the pointer: the value under it stays under it |
 | two fingers on a touch screen | zooms about the middle of the two, and moves with it. The chart holds both until they lift, also outside it. One finger is the brush's along the axis it reads, and the page's otherwise ([whose a finger is](../../../README.md#a-finger-that-scrolls-the-page-is-the-pages)) |
-| a drag with Shift held | moves the window (a pan) |
+| a drag with Shift held | moves the window (a pan). A press with Shift is the pan's alone: a click selects and clears nothing |
 | `+` or `=`, `-` or `_` on the keyboard control | zooms in, zooms out: half or double the span, about the middle of the plot |
 | the arrow keys | move the window a tenth of its span along that axis |
 | `0`, or the reset control on the chart | shows the whole range again |
