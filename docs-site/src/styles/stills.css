@@ -86,5 +86,5 @@
   .stills-js .stills li.on > * { opacity: 1; transform: none; }
 }
 @media print {
-  .stills-js .stills li > * { opacity: 1; transform: none; }
+  .stills-js .stills li > * { opacity: 1; transform: none; transition: none; }
 }

@@ -27,7 +27,7 @@ export const STILLS: readonly Layer[] = [
     id: 'tools',
     name: 'Tool layer',
     h: 'What the agent may do.',
-    s: 'The agent acts on the same screen through the tools you hand it. What it changes on the charts is a step, kept with who did it and the reason it gave, so a person can read it back.',
+    s: 'The agent acts on the same screen through the tools you hand it. Each pick, filter or analysis it makes is a step, kept with who did it and the reason it gave, so a person can read it back.',
     picture: { w: 1980, h: 900, alt: 'The agent stands at the dashboard, joined to it by a long pink pipe: its tools. A pointer presses the Mocha bar, and the context ledger beside it reads picked Mocha.' },
   },
 ];
