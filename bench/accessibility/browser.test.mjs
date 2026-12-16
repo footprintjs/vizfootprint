@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { pageHTML, tasks } from './page.mjs';
-import { checkTableContrast } from './tableContrast.mjs';
+import { checkTextContrast } from './textContrast.mjs';
 
 let browser, html;
 beforeAll(async () => {
@@ -162,7 +162,7 @@ const checks = {
     await focus('row', 'row North');
     await keys('ArrowUp', 'ArrowRight');
     await focus('columnheader', 'sort by minutes');
-    await checkTableContrast(page);
+    await checkTextContrast(page, true);
     await keys('Enter', 'ArrowDown');
     await focus('row', 'row West');
     await keys('Enter');
@@ -200,6 +200,7 @@ it.each(names)('Chromium accessibility tree and keyboard — %s', async name => 
     const controlsForPage = await controls(page);
     await controlsForPage.keys('Tab');
     await checks[name](controlsForPage);
+    if (await page.locator('svg text').count()) await checkTextContrast(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     expect(errors).toEqual([]);
   } finally {

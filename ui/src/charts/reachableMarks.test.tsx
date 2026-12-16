@@ -350,9 +350,9 @@ describe('when the targets would overlap they cannot all be honoured — the slo
     const slot = Math.round(barSlot(360, 40) * 10) / 10; // 7.7
     expect(container.querySelector('text.vzf-crowded-note')!.textContent).toBe(SENTENCE(slot));
     expect(container.querySelector('svg.vzf-bar')!.getAttribute('aria-label')).toBe('count by shelf — ' + SENTENCE(slot));
-    // the same faint mono the excluded note wears — the same kind of fact, said the same way
+    // the same soft mono the excluded note wears — the same kind of fact, said the same way
     const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
-    expect(css).toMatch(/\.vzf-crowded-note \{\n\s+fill: var\(--vzf-ink-faint\);\n\s+font-family: var\(--vzf-font-mono\);/);
+    expect(css).toMatch(/\.vzf-crowded-note \{\n\s+fill: var\(--vzf-ink-soft\);\n\s+font-family: var\(--vzf-font-mono\);/);
   });
 
   it('A BAND LINE says it too, on the line below its own excluded note and never over it', () => {

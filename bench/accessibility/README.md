@@ -4,6 +4,8 @@ The [README badge](../../README.md#quality-checks) counts examples exercised by 
 
 The count describes the size of this sample. It gives no percentage of library coverage, WCAG conformance claim or screen reader pass rate. Chromium cannot tell us what someone hears, whether a focus ring is clear, or how easily someone can finish a task.
 
+For the supplied examples, the browser checks text contrast on default tick labels, empty and missing value messages, map labels, table status and headers. It checks for at least 4.5:1 against the solid surface in both supplied themes. A host with its own palette, a second scale hue or text over an image needs to check those combinations separately.
+
 ## Run the benchmark
 
 From the repository root with its locked dependencies installed and the core built, run the following commands. The first installs the browser if it is missing. Set `VZF_CHROME` to use a specific local Chromium executable instead.

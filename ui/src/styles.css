@@ -1006,25 +1006,25 @@
 }
 :where(.vzf) .vzf-chart-caption {
   font-size: 0.8em;
-  color: var(--vzf-ink-faint);
+  color: var(--vzf-ink-soft);
 }
 /* THE SCALE HUE arrives as ONE inherited variable (`--vzf-scale-hue`, set by the chart on the
    parts of its OWN y axis when a two-scale frame handed it a hue — `VizLine`/`VizScatter`) and each
    element below spends it on the property it paints with: the axis on its stroke, a tick and the
    axis label on their fill. Unset — every chart that is not one scale of a two-scale frame — falls
-   back to the ink token it always wore, so nothing else moves. */
+   back to the theme’s default label or line colour. */
 :where(.vzf) .vzf-axis {
   stroke: var(--vzf-scale-hue, var(--vzf-line));
   stroke-width: 1;
 }
 :where(.vzf) .vzf-tick {
-  fill: var(--vzf-scale-hue, var(--vzf-ink-faint));
+  fill: var(--vzf-scale-hue, var(--vzf-ink-soft));
   font-family: var(--vzf-font-mono);
   font-size: 10px;
 }
 /* a chart with nothing to draw says why, in its plot (`primitives/nothingDrawn.tsx`) */
 :where(.vzf) .vzf-empty-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-size: 11px;
 }
 /* ZERO IS A PLACE ON THE AXIS, AND IT IS DECLARED (law 12) — one line inside the plot where a
@@ -1055,19 +1055,19 @@
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
-/* …and the words for a zero guide the axis has no place for — the same faint mono the excluded
+/* …and the words for a zero guide the axis has no place for — the same soft mono the excluded
    note wears, because it is the same kind of fact: something the chart was told to draw and could
    not draw honestly, said in the picture rather than dropped in silence. */
 :where(.vzf) .vzf-date-order-notes, :where(.vzf) .vzf-zero-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
 }
 /* …and the words for a value outside the extent the axis was DECLARED on (`outsideNotes`) — the same
-   faint mono for the third time, because it is the third spelling of one fact: the chart was given a
+   soft mono for the third time, because it is the third spelling of one fact: the chart was given a
    claim it cannot show honestly, and says so instead of letting the mark vanish past the edge. */
 :where(.vzf) .vzf-outside-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
 }
@@ -1075,7 +1075,7 @@
    accessible name already carries this fact for a screen reader; a sighted reader meets it only here
    (protocol 1.6, `excludedNote`) */
 :where(.vzf) .vzf-excluded-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
   /* A NOTE MAY NOT EAT THE GESTURE IT DESCRIBES. Both of these are `<text>` drawn
@@ -1088,19 +1088,19 @@
   pointer-events: none;
 }
 /* …and the words for a date cell that names no moment (`undatedNote`): the same kind of fact, in the same
-   faint mono, and like it drawn inside the plot, so it lets the press through */
+   soft mono, and like it drawn inside the plot, so it lets the press through */
 :where(.vzf) .vzf-undated-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
   pointer-events: none;
 }
 /* …and the words for marks closer together than a pointer can separate (`crowdedMarksNote`) — the same
-   faint mono, because it is the same kind of fact: something the picture cannot honestly promise, said
+   soft mono, because it is the same kind of fact: something the picture cannot honestly promise, said
    out loud rather than left for the reader to discover by missing. It needs the rule above MOST of the
    three: it is the sentence telling a reader their press may miss, and it was itself blocking the press. */
 :where(.vzf) .vzf-crowded-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
   pointer-events: none;
@@ -1108,11 +1108,11 @@
 /* A DRAW IN SLICES SAYS WHERE IT IS (`charts/markLayers`). `.vzf-drawing-note` is the progress line a
    chart shows for as long as it draws ("drawing: 40,000 of 120,000 points"), right-aligned on the first
    line of its top margin; `.vzf-draw-note` is the sentence of a draw that stopped short, in the note
-   stack with the chart's other notes. The same faint mono as every other note: they are words about the
+   stack with the chart's other notes. The same soft mono as every other note: they are words about the
    picture, not part of it. Neither takes a press, and neither moves or fades: a slice appears in place,
    so there is no motion for `prefers-reduced-motion` to remove. */
 :where(.vzf) .vzf-drawing-note, :where(.vzf) .vzf-draw-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 9px;
   pointer-events: none;
@@ -1427,17 +1427,17 @@
   stroke-dasharray: none;
 }
 :where(.vzf) .vzf-map-minmax {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: 10px;
 }
 :where(.vzf) .vzf-map-note {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-size: 11px;
   font-style: italic;
 }
 :where(.vzf) .vzf-map-field {
-  fill: var(--vzf-ink-faint);
+  fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-display);
   font-size: 12px;
   font-weight: 600;
