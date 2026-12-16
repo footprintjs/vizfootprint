@@ -10,6 +10,7 @@
  * | two live selections, clear all     | one commit: "user: cleared 2 selections: category, price"                   |
  * | one live selection, clear all      | one clear, stored exactly as a single clear (no `correlationId`)            |
  * | two clear-alls                     | two commits, two acts — never one; no host randomness is asked              |
+ * | no reason given                    | none is recorded; the step and a path it starts are named by what it did    |
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
@@ -54,7 +55,8 @@ describe('clear all', () => {
     expect((await view.clearAll()).ok).toBe(true);
     const clears = session.commits('anywhere').slice(3);
     expect(clears).toHaveLength(1);
-    expect(clears[0]).toMatchObject({ viewId: 'selections:clear', value: null, cause: { requestedBy: 'user', intent: 'clear all' } });
+    expect(clears[0]).toMatchObject({ viewId: 'selections:clear', value: null, cause: { requestedBy: 'user' } });
+    expect(clears[0]!.cause).not.toHaveProperty('intent'); // nobody gave a reason, and none is made up
     expect(clears[0]!.clears!.map((c) => c.viewId)).toEqual(['bar', 'scatter', 'bar2']);
     expect(clears[0]).not.toHaveProperty('correlationId');
     expect(view.getState().selections).toEqual([]);
@@ -72,6 +74,30 @@ describe('clear all', () => {
       // an ordinary reader names a match's value as omitted (a native-match receiver carries it)
       'user: category (its value is not shown: a kind of value this reader does not carry)',
       'user: cleared 3 selections: category, price, category',
+    ]);
+    view.dispose();
+  });
+
+  it('a clear, a flip and a clear of everything say what they did, with no reason made up; so do the paths they start', async () => {
+    const view = createSessionView(sessionSource(buildDashboard(makeDashboardDef()).createSession()), { as: 'user' });
+    await view.refresh();
+    await view.emit('bar', { rawValue: 'Formal', encoding: { kind: 'point', field: 'category' } });
+    await view.emit('scatter', { rawValue: [60, 90], encoding: { kind: 'interval', field: 'price' } });
+    const second = view.getState().commits[1]!.id;
+    const made: unknown[] = [];
+    // each act starts from the second step: the first goes on along the main path, every later one starts a path of its own
+    for (const act of [() => view.clear('bar'), () => view.clear('bar'), () => view.setPolarity('bar', true), () => view.clearAll()]) {
+      expect(await act()).toEqual({ ok: true });
+      const { commits, paths } = view.getState();
+      const { label, intent } = commits[commits.length - 1]!;
+      made.push([paths.current, label, intent]);
+      await view.seek(second);
+    }
+    expect(made).toEqual([
+      ['main', 'category (cleared)', undefined],
+      ['clear-category', 'category (cleared)', undefined],
+      ['exclude-category', 'category not in {Formal}', undefined],
+      ['clear-all', 'clear all', undefined],
     ]);
     view.dispose();
   });

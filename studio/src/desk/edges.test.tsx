@@ -259,7 +259,7 @@ describe('the sheet, wired', () => {
       ...over,
     }) as SheetData;
 
-  it('a row click emits a POINT on the declared key, in the words it landed on', async () => {
+  it('a row click emits a POINT on the declared key, and no reason is written for it', async () => {
     const { view } = openLibrary();
     await view.refresh();
     const emitted: unknown[] = [];
@@ -272,7 +272,7 @@ describe('the sheet, wired', () => {
       return el;
     });
     fireEvent.click(row);
-    expect(emitted).toEqual([['sheet', { rawValue: 'poetry', encoding: { kind: 'point', field: 'shelf' } }, 'pick shelf']]);
+    expect(emitted).toEqual([['sheet', { rawValue: 'poetry', encoding: { kind: 'point', field: 'shelf' } }, undefined]]);
   });
 
   it('marks the row the session’s own clause holds', async () => {

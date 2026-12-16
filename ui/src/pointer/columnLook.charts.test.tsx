@@ -96,7 +96,7 @@ describe('each built-in chart draws the hooks a look at a column asks for', () =
     const answer = placementOf({ looksAt: { viewId: 'v', field: 'team' } }, () => ({ locate: port, element: '#one', shows: { x: 'price', y: 'rating' }, colorField: 'team' }));
     if (!answer.placed) throw new Error('expected a placement');
     expect(whereOnPage(container)(answer.placement, 'first')).toEqual({ found: false, status: 'no-place', says: said.noElement(answer.placement.target as never) });
-    expect(said.noElement(answer.placement.target as never)).toBe('the legend of "team" has no place on screen: no element matches it.');
+    expect(said.noElement(answer.placement.target as never)).toBe('the legend of "team" has no place on screen: it is not on the page.');
   });
 
   it('a chart with no axes draws no axis hook: the guide that draws the title owns the hook', () => {

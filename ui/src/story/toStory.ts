@@ -44,7 +44,7 @@ import { BOOKMARK_VIEW_PREFIX, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { DASHBOARD_PROSE_ID, PROSE_SLOTS } from 'vizfootprint/prose';
 import type { ProseSlot } from 'vizfootprint/prose';
 import type { BookmarkView, CommitView, NoteWordsView, ProseRefView, SessionViewState } from '../adapter/types.js';
-import { NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
+import { NOTE_LANE, NOTE_SLOTS, notesAt, type LineageNote } from '../adapter/notebook.js';
 import { mapProseRefs } from '../adapter/proseRefs.js';
 import { pathToRoot } from '../adapter/stepNav.js';
 import { noteAuthorName, noteByline, sameAuthor, slotsByline, type NoteAuthor } from '../notes/byline.js';
@@ -62,7 +62,7 @@ export type StoryWords = Readonly<Partial<Record<ProseSlot, string>>>;
  */
 export const STORY_SLOTS: readonly ProseSlot[] = ['caption', 'howToRead'];
 
-/** One commit between two bookmarks, as a sentence: the person's intent when the cause carried one, else the ledger's label. */
+/** One thing done between two bookmarks, as a sentence: the person's intent when the cause carried one, else what was done, in the ledger's words ("category = Formal"). */
 export interface StoryStep {
   readonly commitId: string;
   readonly sentence: string;
@@ -278,7 +278,7 @@ interface FoldedProse {
 
 /** Everything a ref is landed against — the story's own spine, and what the session still holds. */
 interface Spine {
-  /** A commit id → the section (and step) that tells it: every commit of a section's stretch, and the act of naming each bookmark. The tail past the last bookmark is told by no section, so it is absent. */
+  /** A commit id → the section (and step) that tells it: every commit of a section's stretch, the act of naming each bookmark and of writing each told note. The rest of the tail past the last beat is told by no section, so it is absent. */
   readonly spot: ReadonlyMap<string, StoryRefAt>;
   /** Every commit id on the lineage told, the tail past the last bookmark included. */
   readonly lineage: ReadonlySet<string>;
@@ -299,6 +299,9 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   const bookmarks = tip === null ? [] : orderedBookmarks(state.bookmarks, state.commits, tip);
   const told = options.notes === false ? [] : notesAt(state.commits, tip).flatMap(tellable);
   const beats = beatsOf(bookmarks, told, position, state.bookmarks);
+  // naming a bookmark is told by its section and writing a note by the note, so neither is a step as well
+  const noteLanes = new Set(told.map((n) => NOTE_LANE + n.id));
+  const isStep = (c: CommitView): boolean => !c.viewId.startsWith(BOOKMARK_VIEW_PREFIX) && !noteLanes.has(c.viewId);
   const declared = options.declared ?? {};
   const drafts: StoryBookmark[] = [];
   const eyebrows: string[] = []; // parallel to drafts: storydeck's eyebrow above each section's heading
@@ -319,7 +322,7 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
     eyebrows.push(beat.bookmark !== undefined ? `Bookmark ${bookmarkNo + 1}` : beat.notes.length === 1 ? 'Note' : 'Notes');
     if (beat.bookmark !== undefined) bookmarkNo += 1;
     else noteNo += 1;
-    const steps = span.filter((c) => !c.viewId.startsWith(BOOKMARK_VIEW_PREFIX)).map((c) => ({ commitId: c.id, sentence: c.intent ?? c.label, actor: c.actor, viewId: c.viewId }));
+    const steps = span.filter(isStep).map((c) => ({ commitId: c.id, sentence: c.intent ?? c.label, actor: c.actor, viewId: c.viewId }));
     // every commit of the span lands in this section; the ones that are STEPS land on their beat
     for (const c of span) spot.set(c.id, { section: key });
     steps.forEach((s, step) => spot.set(s.commitId, { section: key, step }));
@@ -342,6 +345,13 @@ export function toStory(state: SessionViewState, options: StoryOptions = {}): St
   // ENDS a section, so the naming commit itself falls in the NEXT section's stretch (or past the last bookmark
   // entirely) and would send a reader who clicked the name somewhere that has nothing to do with it.
   for (const [bookmark, key] of section) if (bookmark.commitId !== null) spot.set(bookmark.commitId, { section: key });
+  // The ACT of writing a told note belongs to the note the same way, a correction of it too: the note is told at the
+  // moment its words cite, which may be sections before the write, or the write may be past the last beat.
+  const noteKey = new Map(beats.flatMap(({ notes }, i) => notes.map(({ id }) => [NOTE_LANE + id, drafts[i]!.key] as const)));
+  for (const { id, viewId } of lineage) {
+    const key = noteKey.get(viewId);
+    if (key !== undefined) spot.set(id, { section: key });
+  }
   const spine: Spine = { spot, lineage: new Set(position.keys()), held: new Set(state.commits.map((c) => c.id)), bookmarks: state.bookmarks, section, saved: new Set(state.saved.map((s) => s.id)) };
   // a beat's notes are landed once the whole spine is known: a note may cite a beat that comes after it in this loop's order
   const storyBookmarks = drafts.map((d, i) => (beats[i]!.notes.length === 0 ? d : { ...d, notes: beats[i]!.notes.map((n) => storyNote(n, spine)) }));

@@ -15,6 +15,9 @@ import { fieldName, type FieldWording } from './fieldWording.js';
 /** Text said byte for byte by the record's sentence words: plain letters, digits, space, `_`, `.`, `-`, at most 40. */
 const PLAIN = /^[A-Za-z0-9 _.-]{1,40}$/;
 
+/** A name as these sentences say it: a plain one as it is, any other quoted by the library's one rule. */
+export const plainName = (name: string): string => (PLAIN.test(name) ? name : quote(name));
+
 /** The record's own lane fields, said by their lane, not as a column. */
 const LANES: ReadonlySet<string> = new Set(['__analysis__', 'pValue']);
 
@@ -63,6 +66,5 @@ export function recordWords(kind: 'select' | 'filter', viewId: string, field: st
   if (!PLAIN.test(field) || LANES.has(field) || viewId.includes(':')) return undefined;
   const said = kind === 'filter' ? range(value) : scalar(value);
   if (said === undefined) return undefined;
-  const label = fieldName(field, wording);
-  return `${PLAIN.test(label) ? label : quote(label)} = ${said}`;
+  return `${plainName(fieldName(field, wording))} = ${said}`;
 }

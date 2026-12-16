@@ -30,9 +30,9 @@ describe('BranchMap — className + intent title', () => {
   it('the intent-carrying commit gets the ": <intent>" title suffix; others do not', () => {
     const { container } = render(<BranchMap commits={S.commits} cursor="b" head="b" />);
     const aTitle = container.querySelector('[data-commit="a"] title');
-    expect(aTitle?.textContent).toBe('#a category (agent): pick formal');
+    expect(aTitle?.textContent).toBe('#a category = Formal (agent): pick formal');
     const rTitle = container.querySelector('[data-commit="r"] title');
-    expect(rTitle?.textContent).toBe('#r price (user)');
+    expect(rTitle?.textContent).toBe('#r price = 0 – 100 (user)');
   });
 });
 

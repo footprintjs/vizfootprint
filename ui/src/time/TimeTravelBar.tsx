@@ -31,7 +31,7 @@ import type { ReactNode } from 'react';
 import { requestStep } from '../history/actions.js';
 import type { TimeTravelModel } from '../history/model.js';
 import { railScope } from './rail.js';
-import { presentOffWords, whereWords } from './railWords.js';
+import { presentOffWords, stepPlaceWords, stepValueText, whereWords } from './railWords.js';
 import { TimeRail } from './TimeRail.js';
 import { BookmarkModal, type BookmarkModalProps } from './BookmarkModal.js';
 import { notJudgedSentence } from './notJudgedWords.js';
@@ -172,9 +172,9 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
           <span className="vzf-timebar-count" data-short={shortCount || undefined} aria-hidden="true">History</span>
         ) : (
           // the slider says the same in words; the hover names the commit in view
-          <span className="vzf-timebar-count" data-short={shortCount || undefined} data-vzf="step-count" aria-hidden="true" title={inView === undefined ? 'No step in view' : `In view: #${inView.id} ${inView.label}`}>
+          <span className="vzf-timebar-count" data-short={shortCount || undefined} data-vzf="step-count" aria-hidden="true" title={inView === undefined ? stepValueText(explore) : `In view: #${inView.id} ${inView.label}`}>
             {shortCount ? fraction : <>
-              <span className="vzf-timebar-step">{explore.at === null ? 'No step' : `Step ${String(explore.at)}`}</span>
+              <span className="vzf-timebar-step">{stepPlaceWords(explore)}</span>
               <span className="vzf-timebar-of">of {count}</span>
             </>}
           </span>
@@ -185,7 +185,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
       {(!presenting || tight) && (
         <div className="vzf-timebar-position" data-short={narrow || undefined}>
           {where === null ? (
-            <span aria-hidden="true">{inView?.head ? 'Now' : '–'}{underNow}</span>
+            <span aria-hidden="true">{explore.behind === 0 ? 'Now' : '–'}{underNow}</span>
           ) : (
             <>
               <button type="button" className="vzf-control vzf-control-primary" data-vzf="return-now"
@@ -214,6 +214,7 @@ export function TimeTravelBar(props: TimeTravelBarProps): JSX.Element {
       <BookmarkModal
         open={bookmarkModalOpen && props.showBookmark !== false}
         commitId={model.cursor}
+        step={inView?.position}
         commitLabel={model.cursorLabel}
         defaultName={model.suggestedBookmarkName}
         onSave={(label) => props.onNameBookmark?.(label)}

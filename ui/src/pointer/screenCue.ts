@@ -56,7 +56,7 @@ export function screenCue(showCursor: boolean) {
       });
       // Only the actual element that supplied this frame can answer. A label never becomes a selector.
       const where = whereOnPage({ querySelector: () => element });
-      const stage = domStage({ fitNote: true, cursorOnHighlight: showCursor });
+      const stage = domStage({ cursorOnHighlight: showCursor });
       let anchor: ScreenBox;
       const pointer = createPointer({
         stage,

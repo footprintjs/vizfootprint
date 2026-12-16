@@ -316,8 +316,49 @@ describe('dispose after any interrupt, on the stage the pointer made', () => {
   });
 });
 
-it('keeps an opted-in bar note below or above its mark and clear of the right edge', () => {
-  const stage = domStage({ fitNote: true });
+/** A page of this size, for one test. */
+function onPage(width: number, height: number, run: () => void): void {
+  const sizes = [vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width), vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(height)];
+  try {
+    run();
+  } finally {
+    for (const size of sizes) size.mockRestore();
+  }
+}
+
+it('keeps the words beside the arrow inside the window: along the glide, and at the press', () => {
+  const stage = domStage();
+  stage.label(null);
+  stage.arrow({ x: 10, y: 10 });
+  const label = part('label');
+  label.getBoundingClientRect = () => ({ width: 200, height: 24 } as DOMRect);
+  onPage(390, 300, () => {
+    stage.label('Change the x axis to "airport".');
+    expect(label.style.transform).toBe('translate(26px, 32px)');
+    // near the right edge the words stop at it, and the arrow goes on
+    stage.arrow({ x: 360, y: 100 });
+    expect(part('arrow').style.transform).toBe('translate(360px, 100px)');
+    expect(label.style.transform).toBe('translate(182px, 122px)');
+    // at the foot of the window they go above the arrow
+    stage.press({ x: 360, y: 290 });
+    expect(label.style.transform).toBe('translate(182px, 260px)');
+  });
+  stage.remove();
+});
+
+it('a highlight whose host asks for no fit starts its words at the mark, wherever the window ends', () => {
+  const stage = domStage({ fitNote: false });
+  stage.highlight(null, 'pending');
+  part('note').getBoundingClientRect = () => ({ width: 140, height: 32 } as DOMRect);
+  onPage(390, 200, () => {
+    stage.highlight({ left: 330, top: 40, width: 40, height: 90 }, 'North');
+    expect(part('note').style.transform).toBe('translate(330px, 136px)');
+  });
+  stage.remove();
+});
+
+it('keeps a highlight’s words below or above its mark and clear of the right edge', () => {
+  const stage = domStage();
   stage.highlight(null, 'pending');
   const note = part('note');
   const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(200);

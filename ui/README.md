@@ -794,6 +794,9 @@ commit naming each (one step back has them all back; one live selection is
 the ordinary clear of it);
 `view.setPolarity(viewId, exclude)` flips a point (as a one-value set) or a
 match between keep and exclude. An interval or a cell has no polarity.
+Each takes a reason last, as `emit` does: `view.clear('bar', 'start over')`.
+It is recorded as `cause.intent`. Give none and none is recorded; the step
+still says what it did (`category = Formal`, `category (cleared)`).
 
 **Chips:** `<SelectionChips selections={state.selections} labels={…}
 onClear={(id) => view.clear(id)} onClearAll={() => view.clearAll()}
@@ -1477,7 +1480,7 @@ if (!done.ok) setNote(done.sentence);   // the SESSION's sentence, not one writt
 // the same two lines at every other door
 const cleared = await view.clear('scatter');
 const stepped = await view.stepBack();          // what `seek` said, one call out
-const encoded = await view.reencode('scatter', 'x', 'price');
+const encoded = await view.reencode('scatter', 'x', 'price');        // a reason may follow, as in `reencodeSet`
 ```
 
 The answer is ignorable — `void view.emit(…)` compiles exactly as it always
@@ -1488,9 +1491,9 @@ true` arm carries the half that did not land.
 `ok: true` means *the session refused nothing*, which is also the answer when a
 door had nothing to ask of it: `clear` on a view holding no clause, `stepBack`
 at the start of the log, `clearAll` with nothing selected. Those no-ops are each
-door's own documented contract, not a claim that a commit exists. A batch
-(`clearAll`, `setLayout`) still lands every part of itself and answers with the
-FIRST refusal.
+door's own documented contract, not a claim that a commit exists. `clearAll` is
+one act: every selection goes, or none does. A batch (`setLayout`) still lands
+every part of itself and answers with the FIRST refusal.
 
 **The doors that answer nothing, and why.** `refresh` is a read, not an act.
 `bookmark` and the eight path / trail actions (`switchPath`, `renamePath`,

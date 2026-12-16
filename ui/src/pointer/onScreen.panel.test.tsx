@@ -119,7 +119,7 @@ describe('a condition shown on its panel', () => {
     const r = rig();
     const result = await r.port.call('viz.dispatch', BELOW_THREE);
     expect(result).toMatchObject({ ok: true, shown: { status: 'no-place' } });
-    expect((result['shown'] as { says: string }).says).toBe('the condition panel for "score" has no place on screen: no element matches it.');
+    expect((result['shown'] as { says: string }).says).toBe('the condition panel for "score" has no place on screen: it is not on the page.');
   });
 
   it('a collapsed panel: the host\'s `reveal` opens it, and the panel is then highlighted', async () => {

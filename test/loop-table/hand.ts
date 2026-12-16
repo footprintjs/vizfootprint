@@ -68,7 +68,7 @@ export const proposalOf = (world: World): string => need(world.store.getState().
 /** The fixture with its one declared link set to the response a row is about. */
 export const linked = (response: string) => (): Promise<World> => openWorld({ ...DEFINITION, links: [{ source: 'sizes', kind: 'interval', target: 'products', response }] });
 export const dragSizes = (world: World): Promise<unknown> => world.store.emit('sizes' as never, { rawValue: [20, 40], encoding: { kind: 'interval', field: 'units' } }, 'big orders');
-export const agentDrag = (world: World, why: string): Promise<ToolResult> => dispatch(world, { verb: 'filter', viewId: 'sizes', field: 'units', range: [20, 40], intent: why });
+export const agentDrag = (world: World, why: string | undefined): Promise<ToolResult> => dispatch(world, { verb: 'filter', viewId: 'sizes', field: 'units', range: [20, 40], intent: why });
 
 export const words = (kind: 'human' | 'agent', text: string): Record<string, unknown> => ({ text, author: kind === 'human' ? { kind, by: 'the analyst' } : { kind }, levels: ['construction'], basis: { columns: ['units'] } });
 

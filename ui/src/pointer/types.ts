@@ -25,7 +25,7 @@ export type PointerTarget =
       readonly on: 'element';
       /** The control's stable hook, a CSS selector. */
       readonly selector: string;
-      /** How the pointer's sentences name it (`the condition panel for "score"`, `the axis title of "price"`). Absent: by its selector, `the control "<selector>"`. */
+      /** How the pointer's sentences name it (`the step back button`, `the axis title of "price"`). Every control the library places has one. Absent: by its selector, `the control "<selector>"`. */
       readonly name?: string;
     };
 

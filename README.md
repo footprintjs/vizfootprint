@@ -321,6 +321,7 @@ const writeNote = (id, commit) => session.dispatch({
 
 // A bookmark names a moment. A story tells the acts that led to each bookmark, and who made them.
 // A note is told beside the moment its refs cite: it cites the drag, so it is a beat of its own there.
+// The story tells the note itself, so writing it is not one of the steps.
 session.bookmark('Big orders in the South');
 await screen.refresh();
 const story = toStory(screen.getState());
@@ -329,7 +330,7 @@ const [noted, named] = story.bookmarks;
 noted.notes[0].words.caption; // → 'Both big orders in the South are coffee.'
 noted.notes[0].byline; // → 'by Sam'
 noted.steps.length; // → 1
-named.steps.length; // → 5
+named.steps.length; // → 4
 named.steps.filter((step) => step.actor === 'agent').map((step) => step.sentence); // → ['the South has more big orders']
 screen.dispose();
 ```

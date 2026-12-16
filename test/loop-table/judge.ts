@@ -53,10 +53,13 @@ function added(before: readonly string[], after: readonly string[]): Record<stri
 
 export const unique = (list: readonly string[]): string[] => [...new Set(list)];
 
-/** The reason on the last commit the gesture added, or one of the agent's own when it added none. */
-export function reasonOf(before: RecordNow, after: RecordNow): string {
-  const last = added(before.commits, after.commits).at(-1)?.['cause'] as { intent?: string } | undefined;
-  return last?.intent ?? 'worth a second look';
+/**
+ * The reason the agent's calls are handed, so that they leave the person's record: the one on the last commit the
+ * gesture added, none when the person gave none, or one of the agent's own when the gesture added no commit.
+ */
+export function reasonOf(before: RecordNow, after: RecordNow): string | undefined {
+  const last = added(before.commits, after.commits).at(-1);
+  return last === undefined ? 'worth a second look' : (last['cause'] as { intent?: string } | undefined)?.intent;
 }
 /** Everything the record every session keeps gained between two readings, as one text. */
 export const gained = (before: RecordNow, after: RecordNow): string =>
