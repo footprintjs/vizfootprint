@@ -210,12 +210,11 @@ describe('createSessionView — poll source with injected fetch', () => {
     await view.emit('heatmap', { rawValue: null, encoding: { kind: 'cell', fields: ['price', 'category'] } }, 'clear the cell');
     const posts = calls.filter((c) => c.body);
     expect(posts).toHaveLength(2); // one gesture = ONE dispatch, and the clear is one more
-    expect(posts[0]!.body).toMatchObject({
+    expect(posts[0]!.body).toEqual({
       verb: 'select',
       viewId: 'heatmap',
       fields: ['price', 'category'],
       values: [[100, 150], 'Formal'],
-      intent: 'cell price × category',
     });
     expect(posts[1]!.body).toMatchObject({ verb: 'select', viewId: 'heatmap', fields: ['price', 'category'], values: null, intent: 'clear the cell' });
     view.dispose();
@@ -426,8 +425,8 @@ describe('createSessionView — in-process session source', () => {
       viewId: 'heatmap',
       fields: ['price', 'category'],
       values: [[100, 150], 'Formal'],
-      cause: { requestedBy: 'user', intent: 'cell price × category' },
     });
+    expect(session.dispatched[0]!.cause).toEqual({ requestedBy: 'user', computedBy: 'user' }); // no reason was given, so none is written
     view.dispose();
   });
 
@@ -765,6 +764,21 @@ describe('createSessionView — REAL InteractionSession (UI-0 reencode end-to-en
     view.dispose();
   });
 
+  it('a press with no reason given records none: the step says itself, and a path it starts is named by its value', async () => {
+    const view = await liveView();
+    await view.refresh();
+    const press = (category: string) => view.emit('scatter', { rawValue: category, encoding: { kind: 'point', field: 'category' } });
+    await press('Formal');
+    const first = view.getState().commits[0]!;
+    expect(first).toMatchObject({ actor: 'user', label: 'category = Formal' });
+    expect(first.intent).toBeUndefined();
+    await press('Party');
+    await view.seek(first.id);
+    await press('Casual');
+    expect(view.getState().paths.list.map((p) => p.name)).toEqual(['main', 'category-casual']);
+    view.dispose();
+  });
+
   it('BR-2 full loop: fork-on-act names a path; rename/switch/compare/bringOver/undo all land end to end', async () => {
     const view = await liveView();
     await view.refresh();
@@ -845,9 +859,9 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     await view.emit('bar', { rawValue: { values: ['Formal', 'Party'] }, encoding: { kind: 'match', field: 'category' } });
     await view.emit('bar', { rawValue: { values: ['Formal'], exclude: true }, encoding: { kind: 'match', field: 'category' } }, 'all but Formal');
     await view.emit('bar', { rawValue: null, encoding: { kind: 'match', field: 'category' } });
-    expect(posts[0]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal', 'Party'], intent: 'match category' });
+    expect(posts[0]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal', 'Party'] });
     expect(posts[1]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: ['Formal'], exclude: true, intent: 'all but Formal' });
-    expect(posts[2]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: null, intent: 'match category' });
+    expect(posts[2]).toEqual({ verb: 'select', viewId: 'bar', field: 'category', values: null });
     view.dispose();
   });
   it('clear(viewId) is kind-faithful: a point clears with NO value on the wire, an interval with range null, a cell with values null, a match with values null; an unknown view is a no-op', async () => {
@@ -886,7 +900,7 @@ describe('SET-1 — emit(match), clear, clearAll, setPolarity', () => {
     // a walk clears by naming its FIRST endpoint with a null seed (the library's own `clearAction`)
     await view.clear('net~edges');
     expect(posts).toEqual([
-      { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu', intent: 'neighbourhood source' },
+      { verb: 'select', viewId: 'net~edges', field: 'source', seed: 'flu' },
       { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'let the neighbourhood go' },
       { verb: 'select', viewId: 'net~edges', field: 'source', seed: null, intent: 'clear net~edges' },
     ]);

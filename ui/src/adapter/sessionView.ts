@@ -1800,7 +1800,9 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     notify();
   };
 
-  const cause = (intent?: string): { requestedBy: Actor; computedBy: Actor; intent?: string } => ({ requestedBy: as, computedBy: as, intent });
+  /** Who asked, and why when someone said why. A reason nobody gave is left out, never written for them. */
+  const cause = (intent?: string): { requestedBy: Actor; computedBy: Actor; intent?: string } =>
+    ({ requestedBy: as, computedBy: as, ...(intent !== undefined && { intent }) });
 
   async function postJson(url: string, body: unknown): Promise<void> {
     try {
@@ -1929,18 +1931,19 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     refresh,
 
     async emit(viewId, emission, intent) {
+      // A press says itself: the session labels its step by the field and the value, and names a path it starts by
+      // them. So the act carries a reason only when the caller gave one.
+      const reason = intent === undefined ? {} : { intent };
       if (emission.encoding.kind === 'cell') {
         // D30: the compound cell rides the SELECT verb's cell form — one
         // gesture, ONE commit (fields + values; values null clears the cell).
         const fields = emission.encoding.fields;
         const values = emission.rawValue as CellValues;
-        const label = intent ?? `cell ${fields[0]} × ${fields[1]}`;
         return dispatch(
-          { verb: 'select', viewId, fields, values, cause: cause(label) },
-          { verb: 'select', viewId, fields, values, intent: label },
+          { verb: 'select', viewId, fields, values, cause: cause(intent) },
+          { verb: 'select', viewId, fields, values, ...reason },
         );
       }
-      const label = intent ?? `${emission.encoding.kind} ${emission.encoding.field}`;
       if (emission.encoding.kind === 'neighbourhood') {
         // protocol 1.3: the walk rides the SELECT verb's SEED form. The chart
         // asks — one node id, on one endpoint column — and the SESSION answers:
@@ -1955,8 +1958,8 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
         // renderer's emission lands the byte-identical act it always did.
         const walk = emission.encoding.walk === undefined ? {} : { walk: emission.encoding.walk };
         return dispatch(
-          { verb: 'select', viewId, field, seed, ...walk, cause: cause(label) },
-          { verb: 'select', viewId, field, seed, ...walk, intent: label },
+          { verb: 'select', viewId, field, seed, ...walk, cause: cause(intent) },
+          { verb: 'select', viewId, field, seed, ...walk, ...reason },
         );
       }
       if (emission.encoding.kind === 'match') {
@@ -1966,8 +1969,8 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
         const values = body === null ? null : body.values;
         const polarity = body?.exclude === true ? { exclude: true } : {};
         return dispatch(
-          { verb: 'select', viewId, field, values, ...polarity, cause: cause(label) },
-          { verb: 'select', viewId, field, values, ...polarity, intent: label },
+          { verb: 'select', viewId, field, values, ...polarity, cause: cause(intent) },
+          { verb: 'select', viewId, field, values, ...polarity, ...reason },
         );
       }
       if (emission.encoding.kind === 'interval') {
@@ -1975,14 +1978,14 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
         // not auto-narrow — assert the interval payload the guard guarantees
         const range = emission.rawValue as readonly [number, number] | null;
         return dispatch(
-          { verb: 'filter', viewId, field: emission.encoding.field, range, cause: cause(label) },
-          { verb: 'filter', viewId, field: emission.encoding.field, range, intent: label },
+          { verb: 'filter', viewId, field: emission.encoding.field, range, cause: cause(intent) },
+          { verb: 'filter', viewId, field: emission.encoding.field, range, ...reason },
         );
       } else {
         const value = emission.rawValue;
         return dispatch(
-          { verb: 'select', viewId, field: emission.encoding.field, value, cause: cause(label) },
-          { verb: 'select', viewId, field: emission.encoding.field, value, intent: label },
+          { verb: 'select', viewId, field: emission.encoding.field, value, cause: cause(intent) },
+          { verb: 'select', viewId, field: emission.encoding.field, value, ...reason },
         );
       }
     },

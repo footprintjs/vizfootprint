@@ -52,7 +52,7 @@ function server(answer: Record<string, unknown>) {
  * is the drift this packet exists to prevent.
  */
 const DOORS: readonly { name: string; run: (v: SessionView) => Promise<DescribeOutcome>; url: string; body: Record<string, unknown> }[] = [
-  { name: 'emit', url: '/api/dispatch', run: (v) => v.emit('scatter', { rawValue: 'A', encoding: { kind: 'point', field: 'category' } }), body: { verb: 'select', viewId: 'scatter', field: 'category', value: 'A', intent: 'point category' } },
+  { name: 'emit', url: '/api/dispatch', run: (v) => v.emit('scatter', { rawValue: 'A', encoding: { kind: 'point', field: 'category' } }), body: { verb: 'select', viewId: 'scatter', field: 'category', value: 'A' } },
   { name: 'clear', url: '/api/dispatch', run: (v) => v.clear('scatter'), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null, intent: 'clear scatter' } },
   { name: 'clearAll', url: '/api/dispatch', run: (v) => v.clearAll(), body: { verb: 'select', viewId: 'scatter', field: 'category', value: null, intent: 'clear all' } },
   { name: 'link', url: '/api/dispatch', run: (v) => v.link({ source: 'map', kind: 'point', target: 'bar', response: 'highlight' }), body: { verb: 'link', source: 'map', kind: 'point', target: 'bar', response: 'highlight', intent: 'map point → bar: highlight' } },
