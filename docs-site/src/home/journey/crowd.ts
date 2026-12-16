@@ -1,5 +1,5 @@
 /** People by the dozen, the cards they are handed, and confetti. Each kind is drawn in one go. */
-import { CapsuleGeometry, Color, Group, InstancedMesh, Matrix4, Object3D, SphereGeometry, Vector3, type BufferGeometry } from 'three';
+import { CapsuleGeometry, Color, Group, InstancedMesh, Matrix4, Object3D, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { rng } from '../film/math.ts';
 import { clamp, ease, lerp, paint } from './kit.ts';
@@ -33,14 +33,16 @@ export interface Someone {
 export class Crowd extends Group {
   private readonly parts: readonly InstancedMesh[];
 
-  constructor(readonly count: number, seed: number) {
+  /** In their own coats, or in suits with a white collar. */
+  constructor(readonly count: number, seed: number, coats: readonly string[] = COATS, collars = false) {
     super();
     this.parts = [
-      many(this, new CapsuleGeometry(0.27, 0.62, 6, 14), count, COATS, seed),
+      many(this, new CapsuleGeometry(0.27, 0.62, 6, 14), count, coats, seed),
       many(this, new SphereGeometry(0.25, 18, 14), count, SKINS, seed + 1),
       many(this, new SphereGeometry(0.275, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), count, HAIRS, seed + 2),
-      many(this, new CapsuleGeometry(0.075, 0.42, 4, 8), count, COATS, seed),
-      many(this, new CapsuleGeometry(0.075, 0.42, 4, 8), count, COATS, seed),
+      many(this, new CapsuleGeometry(0.075, 0.42, 4, 8), count, coats, seed),
+      many(this, new CapsuleGeometry(0.075, 0.42, 4, 8), count, coats, seed),
+      ...(collars ? [many(this, new TorusGeometry(0.16, 0.06, 8, 20).rotateX(Math.PI / 2), count)] : []),
     ];
   }
 
@@ -62,6 +64,7 @@ export class Crowd extends Group {
       put(0, 0, 0.58, 0);
       put(1, 0, 1.36, 0);
       put(2, 0, 1.39, -0.03, -0.5);
+      if (this.parts[5]) put(5, 0, 1.13, 0);
       for (const side of [-1, 1]) put(side < 0 ? 3 : 4, side * lerp(0.31, 0.36, arms), lerp(0.68, 1.22, arms), lerp(0.08, 0.1, arms), 0, side * lerp(0.2, -0.16, arms));
     }
     for (const part of this.parts) part.instanceMatrix.needsUpdate = true;

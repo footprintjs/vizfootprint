@@ -2,10 +2,10 @@
  * The film, directed. `draw(t, clock)` puts everything where it is at `t` seconds: nothing remembers the
  * moment before, so the film can be paused, scrubbed and tested at any point.
  *
- * Four places in one world, far apart: the meadow, the dashboard, the hall and the square. The board
+ * Four places in one world, far apart: the meadow, the dashboard, the boardroom and the square. The board
  * travels between them, and the camera goes with it.
  */
-import { AmbientLight, BufferGeometry, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, SphereGeometry, Vector2, Vector3, WebGLRenderer, ConeGeometry, CanvasTexture, Color, Euler, TubeGeometry, CatmullRomCurve3 } from 'three';
+import { AmbientLight, BufferGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, SphereGeometry, Vector2, Vector3, WebGLRenderer, CanvasTexture, Color, Euler, TubeGeometry, CatmullRomCurve3 } from 'three';
 import { Board, TALL, bar, coinAt, height } from './board.ts';
 import { overall } from '../flights.ts';
 import { FOOT, HEAD, MIDDLE } from './article.ts';
@@ -13,6 +13,9 @@ import { Cards, Confetti, Crowd } from './crowd.ts';
 import { Figure, type Reach } from './figure.ts';
 import { INK, SoftBox, clamp, during, ease, lerp, mixColour, paint, pop, ring, soft, win } from './kit.ts';
 import { motion, type Move } from './moves.ts';
+import { Room } from './room.ts';
+import { Screens } from './screens.ts';
+import { World, ground } from './world.ts';
 import { SKIES, T } from './script.ts';
 import { rng } from '../film/math.ts';
 
@@ -50,7 +53,7 @@ const agent: readonly Move[] = [
   { do: 'face', from: 15.2, turn: 0.1 },
   { do: 'hop', from: 19.25, to: 19.9, at: [16.4, DECK, 3.5], high: 0.9 },
 ];
-/** From the aha to the end both do the same, side by side. */
+/** From the wow to the end both do the same, side by side. */
 const together = (near: 1 | -1): readonly Move[] => [
   { do: 'hop', from: T.fold, to: T.grab, at: [14.68 + near * 0.42, DECK, near * 0.5], high: 3.1, turn: RIGHT },
   { do: 'hop', from: T.throw + 0.45, to: T.stage, at: [HALL - near * 6.2, STAGE, 0], high: 8.5, turn: RIGHT },
@@ -95,11 +98,11 @@ const EYE: readonly (readonly [number, V, V])[] = [
   [22.4, [15.9, -4.2, 14.5], [15.5, -4, 0]],
   [24.3, [15.2, -4.6, 13.2], [15.5, -4, 0]],
   [25.4, [36, 0, 17], [38, -0.4, 0]],
-  [26.8, [69.5, 2.4, 26], [70, 1.4, -5]],
-  [27.4, [HALL, 1.9, 25.6], [HALL, 1.2, -5]],
-  [32, [HALL + 2.2, 1.7, 23.4], [HALL, 1.4, -5]],
-  [34.6, [HALL - 0.6, 1.3, 23], [HALL, 1.2, -4]],
-  [36.3, [HALL, 0.8, 19], [HALL, 1.6, -3]],
+  [26.8, [69.5, 7.4, 30], [70, 0.4, -5]],
+  [27.4, [HALL, 7.2, 29.6], [HALL, 0.2, -5]],
+  [32, [HALL + 2.4, 6.6, 28.4], [HALL, 0.2, -5]],
+  [34.6, [HALL - 0.8, 5, 26.5], [HALL, 0.5, -4]],
+  [36.3, [HALL, 1.4, 20], [HALL, 1.6, -3]],
   [36.9, [HALL, 1, 19.5], [HALL, 1.8, -3]],
 ];
 const EYE2: readonly (readonly [number, V, V])[] = [
@@ -114,10 +117,13 @@ const EYE2: readonly (readonly [number, V, V])[] = [
   [47.2, [-1, HIGH - 9.6, SQUARE + 15.6], [0, HIGH - 9.7, SQUARE]],
   [48.2, [-0.8, HIGH - 10, SQUARE + 15.8], [0, HIGH - 10.1, SQUARE]],
   [49.8, [0.6, 4.4, SQUARE + 17.5], [0, 3.7, SQUARE]],
-  [51.6, [0, 9.4, SQUARE + 46], [0, 12.9, SQUARE]],
-  [53, [0, 13, SQUARE + 45], [0, 14.4, SQUARE]],
-  [55.2, [0, TOP + 0.3, SQUARE + 15], [0, TOP + 1.6, SQUARE]],
-  [T.end, [0, TOP + 0.7, SQUARE + 13.5], [0, TOP + 1.7, SQUARE]],
+  [51.7, [0, 16, SQUARE + 60], [0, 14.6, SQUARE]],
+  [52.6, [0, 16.2, SQUARE + 61], [0, 14.7, SQUARE]],
+  [54.6, [0, 16.5, SQUARE + 60], [0, 14.9, SQUARE]],
+  // and away, until it is the whole world
+  [T.zoom, [0, 16.6, SQUARE + 60], [0, 14.9, SQUARE]],
+  [T.rest, [0, 47, SQUARE + 178], [0, 12, SQUARE]],
+  [T.end, [0, 52, SQUARE + 188], [0, 14, SQUARE]],
 ];
 
 const SOLE = 'M22 15.5C30 15 36 18 35.5 25 35 30 29 31 28 36 27.5 40 33 43 32.5 50 32 56 27 59 22 58.5 17 58 14 54 13 48 12 41 9 33 9 27 9 20 15 16 22 15.5Z';
@@ -147,7 +153,7 @@ function footprints() {
 export class Film {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(32, 1, 0.1, 260);
+  private readonly camera = new PerspectiveCamera(32, 1, 0.1, 900);
   private readonly sun = new DirectionalLight('#fff6e8', 3);
   private readonly rim = new DirectionalLight('#cfc4ff', 1.2);
   private readonly sky = new HemisphereLight('#ffffff', '#cfc4ee', 1.5);
@@ -156,17 +162,16 @@ export class Film {
   private readonly agent = new Figure('agent');
   private readonly meadow = new Group();
   private readonly disc: Mesh;
-  private readonly hall = new Group();
+  private readonly hall = new Room();
+  private readonly world = new World();
+  private readonly screens = new Screens();
   private readonly square = new Group();
-  private readonly beams: Mesh<ConeGeometry, MeshBasicMaterial>[];
-  private readonly seats = new Crowd(70, 3);
   private readonly readers = new Crowd(74, 8);
   private readonly cards = new Cards(74);
   private readonly confetti = new Confetti(150);
   private readonly prints = footprints();
   private readonly arrow = new Group();
   private readonly clouds = new Group();
-  private readonly seatsAt: readonly { x: number; y: number; z: number; r: number }[];
   private readonly readersAt: readonly { x: number; z: number; from: number; r: number; way: number }[];
   private near = 1;
   private aspect = 1;
@@ -201,40 +206,12 @@ export class Film {
     this.disc.position.set(15.4, DECK - 0.25, 0);
     scene.add(this.disc);
 
-    // the hall
-    const dark = paint('#241f38', { roughness: 0.9 });
-    const stage = new SoftBox(paint('#3a2f63'), 0.2).size(27, 1.4, 8);
-    stage.position.set(HALL, STAGE - 0.7, -3);
-    const wall = new SoftBox(dark, 0.3).size(64, 52, 1);
-    wall.position.set(HALL, 5, -7.4);
-    const floor = new Mesh(new PlaneGeometry(58, 60).rotateX(-Math.PI / 2), paint('#17132a'));
-    floor.receiveShadow = true;
-    floor.position.set(HALL, STAGE - 1.3, 18);
-    const curtain = paint('#6747cb', { roughness: 0.9 });
-    for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
-      const fold = new Mesh(new CylinderGeometry(0.62, 0.72, 22, 14), curtain);
-      fold.position.set(HALL + side * (12.8 + i * 1.02), 6.5, -5.6 + (i % 2) * 0.4);
-      fold.castShadow = fold.receiveShadow = true;
-      hall.add(fold);
-    }
-    this.beams = [-1, 1].map((side) => {
-      const beam = new Mesh(new ConeGeometry(3.4, 26, 40, 1, true), new MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: 0.06, side: DoubleSide, depthWrite: false, toneMapped: false }));
-      beam.position.set(HALL + side * 12, 7, 2);
-      hall.add(beam);
-      return beam;
-    });
-    hall.add(stage, wall, floor, this.seats);
-    const random = rng(21);
-    this.seatsAt = Array.from({ length: 70 }, (_, i) => {
-      const row = Math.floor(i / 14);
-      return { x: HALL + ((i % 14) - 6.5) * 1.75 + (row % 2) * 0.8, y: STAGE - 1.3 + row * 0.16, z: 6 + row * 2.15, r: random() };
-    });
+    hall.position.x = HALL;
 
     // the square
-    const ground = new Mesh(new CylinderGeometry(44, 44, 1, 96), paint('#f7f2ff'));
-    ground.receiveShadow = true;
-    ground.position.set(0, -0.5, SQUARE);
-    square.add(ground, this.readers, this.cards);
+    this.world.position.z = this.screens.position.z = SQUARE;
+    square.add(this.world, this.screens, this.readers, this.cards);
+    const random = rng(21);
     this.readersAt = Array.from({ length: 74 }, (_, i) => {
       const round = ((i * 0.618034) % 1) * 2.5 - 1.25;
       const far = 7.4 + Math.sqrt((i + 0.5) / 74) * 8.4;
@@ -319,10 +296,11 @@ export class Film {
     }
     const shake = ring(T.land, t, 40, 7) * 0.12 + ring(T.wall, t, 46, 6) * 0.22 + ring(T.split + 0.1, t, 40, 6) * 0.06;
     // up close, and while the page is read, a narrow screen needs its own distance
-    const away = lerp(0.72, 1, soft(4.4, 6.4, t)) + during(T.press, T.share, t, 1.2) * 0.14;
+    const away = lerp(0.72, 1, soft(4.4, 6.4, t)) + during(T.press, T.share, t, 1.2) * 0.14 - soft(T.zoom, T.rest, t) * 0.28;
     eye.sub(to).multiplyScalar(Math.pow(this.near, away)).add(to);
     eye.x += Math.sin(clock * 0.5) * 0.12;
     eye.y += Math.sin(clock * 0.37) * 0.08 + shake;
+    this.camera.near = t < T.share ? 0.1 : 2; // far away, finer steps of depth
     this.camera.position.copy(eye);
     this.camera.lookAt(to);
     // Beside the slides and the article there is a column for the words; on a narrow screen they go on top.
@@ -397,7 +375,7 @@ export class Film {
       grown: (i) => (t < T.cut ? pop(T.bars + i * 0.05, t, 0.7) : 1),
       split,
       tick: (i) => (t < T.throw ? ticks(T.ticks, i, 0.36) : t < T.slide3 ? 0 : t < T.cut ? ticks(T.slide3, i, 0.16) : ticks(T.press + 0.75, i, 0.1)),
-      coin: (i) => coinAt([T.top, T.split + 0.5, T.aha][i]!, t),
+      coin: (i) => coinAt([T.top, T.split + 0.5, T.wow][i]!, t),
       active: t < T.slide2 ? 0 : t < T.slide3 ? 1 : t < T.cut ? 2 : -1,
       extras: pop(T.bars + 0.4, t, 0.7) * (1 - soft(T.fold - 0.1, T.fold + 0.5, t)),
       titles: [during(T.wall, T.slide2 + 0.1, t, 0.2), during(T.slide2 + 0.1, T.slide3 + 0.05, t, 0.2), t < T.cut ? soft(T.slide3 + 0.05, T.slide3 + 0.3, t) : 0, t < T.cut ? 0 : 1],
@@ -410,7 +388,7 @@ export class Film {
       },
       ripple: win(T.tap + 0.2, T.tap + 1.1, t),
       clock: t,
-      ink: t < T.aha ? '#ffffff' : INK,
+      ink: t < T.wow ? '#ffffff' : INK,
     });
     board.updateMatrixWorld(true);
   }
@@ -455,7 +433,7 @@ export class Film {
     const choose = (...all: (Reach | null | false)[]) => all.filter((one): one is Reach => !!one && one.much > 0.001).sort((x, y) => y.much - x.much)[0] ?? null;
     const by = (one: typeof p, x: number, y: number, z: number) => one.at.clone().add(new Vector3(x, y, z).multiplyScalar(size));
     const cheer = (one: typeof p, side: number, much: number, speed = 9): Reach => ({ to: by(one, side * 0.42, 1.95 + Math.sin(clock * speed + side) * 0.07, 0.1), much });
-    const aha = Math.max(during(T.aha - 0.05, T.down + 0.15, t, 0.15), during(T.down + 0.9, T.fold - 0.1, t, 0.2));
+    const wow = Math.max(during(T.wow - 0.05, T.down + 0.15, t, 0.15), during(T.down + 0.9, T.fold - 0.1, t, 0.2));
     const proud = during(T.top, T.tap + 0.1, t, 0.25);
     const wobble = during(T.split + 0.3, T.split + 1.9, t, 0.2);
     const present = during(T.stage + 0.5, T.pull - 0.1, t, 0.4);
@@ -469,20 +447,20 @@ export class Film {
       ...p, sit: last ? sit : 0, clock, size,
       lean: (p.stride > 1.3 ? 0.2 : 0) + p.air * 0.12 - clap * 0.04 + during(T.grab + 0.4, T.throw - 0.25, t, 0.4) * -0.28 + during(T.throw - 0.25, T.throw + 0.35, t, 0.12) * 0.42,
       tilt: mix(0.22) + proud * Math.sin(clock * 5) * 0.03,
-      look: [during(1.2, T.run, t) * 0.35 * (t > T.meet ? 1 : 0) + (last ? sit * 0.4 * (1 - wave) : 0) - present * 0.25, during(T.split + 0.2, T.aha, t) * -0.35 + during(T.land + 0.6, 9.9, t) * 0.25],
+      look: [during(1.2, T.run, t) * 0.35 * (t > T.meet ? 1 : 0) + (last ? sit * 0.4 * (1 - wave) : 0) - present * 0.25, during(T.split + 0.2, T.wow, t) * -0.35 + during(T.land + 0.6, 9.9, t) * 0.25],
       hands: [
-        choose(aha > 0 && cheer(p, -1, aha), proud > 0 && cheer(p, -1, proud * 0.9, 5), { to: by(p, -0.72, 1.28 + mix(0.35), 0), much: wobble }, { to: edge(1, -1), much: carried }, { to: rim(1, -1), much: lifted }, bow > 0 && cheer(p, -1, bow), wave > 0 && { to: by(p, -0.5 + Math.sin(clock * 8) * 0.12, 1.12, 0.1), much: wave }, sit > 0 && last && { to: by(p, -0.36, 0.12, 0.12), much: sit * 0.9 }),
-        choose({ to: five, much: clap }, { to: hold, much: held }, aha > 0 && cheer(p, 1, aha), proud > 0 && cheer(p, 1, proud * 0.9, 5), { to: by(p, 0.72, 1.28 - mix(0.35), 0), much: wobble }, { to: edge(1, 1), much: carried }, { to: rim(1, 1), much: lifted }, bow > 0 && cheer(p, 1, bow), { to: by(p, 0.62, 1.35 + Math.sin(clock * 2) * 0.04, 0), much: present }),
+        choose(wow > 0 && cheer(p, -1, wow), proud > 0 && cheer(p, -1, proud * 0.9, 5), { to: by(p, -0.72, 1.28 + mix(0.35), 0), much: wobble }, { to: edge(1, -1), much: carried }, { to: rim(1, -1), much: lifted }, bow > 0 && cheer(p, -1, bow), wave > 0 && { to: by(p, -0.5 + Math.sin(clock * 8) * 0.12, 1.12, 0.1), much: wave }, sit > 0 && last && { to: by(p, -0.36, 0.12, 0.12), much: sit * 0.9 }),
+        choose({ to: five, much: clap }, { to: hold, much: held }, wow > 0 && cheer(p, 1, wow), proud > 0 && cheer(p, 1, proud * 0.9, 5), { to: by(p, 0.72, 1.28 - mix(0.35), 0), much: wobble }, { to: edge(1, 1), much: carried }, { to: rim(1, 1), much: lifted }, bow > 0 && cheer(p, 1, bow), { to: by(p, 0.62, 1.35 + Math.sin(clock * 2) * 0.04, 0), much: present }),
       ],
     });
     this.agent.pose({
       ...a, sit: last ? sit : 0, clock: clock + 0.6, size,
       lean: (a.stride > 1.3 ? 0.2 : 0) + a.air * 0.12 - clap * 0.04 + during(T.grab + 0.4, T.throw - 0.25, t, 0.4) * -0.28 + during(T.throw - 0.25, T.throw + 0.35, t, 0.12) * 0.42,
       tilt: during(12.2, 13.3, t) * Math.sin(clock * 11) * 0.05,
-      look: [during(T.meet, T.run, t) * -0.35 + (last ? sit * -0.4 * (1 - wave) : 0) + present * 0.25, during(T.split + 0.6, T.aha, t) * 0.3 + during(T.land + 0.6, 9.9, t) * 0.25],
+      look: [during(T.meet, T.run, t) * -0.35 + (last ? sit * -0.4 * (1 - wave) : 0) + present * 0.25, during(T.split + 0.6, T.wow, t) * 0.3 + during(T.land + 0.6, 9.9, t) * 0.25],
       hands: [
-        choose({ to: five, much: clap }, { to: hold, much: held }, aha > 0 && cheer(a, -1, aha), { to: edge(-1, -1), much: carried }, { to: rim(-1, -1), much: lifted }, bow > 0 && cheer(a, -1, bow), { to: by(a, -0.5, 1.5, 0.15), much: present }),
-        choose({ to: arrowAt.clone().add(new Vector3(0.2, -0.9, 0)), much: tapping }, aha > 0 && cheer(a, 1, aha), { to: edge(-1, 1), much: carried }, { to: rim(-1, 1), much: lifted }, bow > 0 && cheer(a, 1, bow), wave > 0 && { to: by(a, 0.5 + Math.sin(clock * 8 + 1) * 0.12, 1.12, 0.1), much: wave }, sit > 0 && last && { to: by(a, 0.36, 0.12, 0.12), much: sit * 0.9 }),
+        choose({ to: five, much: clap }, { to: hold, much: held }, wow > 0 && cheer(a, -1, wow), { to: edge(-1, -1), much: carried }, { to: rim(-1, -1), much: lifted }, bow > 0 && cheer(a, -1, bow), { to: by(a, -0.5, 1.5, 0.15), much: present }),
+        choose({ to: arrowAt.clone().add(new Vector3(0.2, -0.9, 0)), much: tapping }, wow > 0 && cheer(a, 1, wow), { to: edge(-1, 1), much: carried }, { to: rim(-1, 1), much: lifted }, bow > 0 && cheer(a, 1, bow), wave > 0 && { to: by(a, 0.5 + Math.sin(clock * 8 + 1) * 0.12, 1.12, 0.1), much: wave }, sit > 0 && last && { to: by(a, 0.36, 0.12, 0.12), much: sit * 0.9 }),
       ],
     });
     this.mouths.person.copy(by(p, 0, 2.25, 0));
@@ -519,18 +497,10 @@ export class Film {
   }
 
   private people(t: number, clock: number) {
-    const { seats, readers, cards } = this;
-    if (this.hall.visible) {
-      const clap = during(T.slide3 + 0.8, T.hurl + 0.5, t, 0.35);
-      seats.draw((i) => {
-        const { x, y, z, r } = this.seatsAt[i]!;
-        const jolt = Math.max(0, ring(T.wall + 0.03 + (z - 6) * 0.02, t, 8, 3)) * 0.35;
-        const hop = clap * Math.abs(Math.sin(clock * (5 + r * 2) + r * 9)) * 0.24;
-        return { at: new Vector3(x, y, z), up: jolt + hop - 0.18 + clap * 0.3, arms: clamp(clap * (0.8 + r * 0.4) + (r > 0.86 ? during(T.slide2 + 1, T.slide3, t) : 0)), turn: Math.PI + (r - 0.5) * 0.3 + Math.atan2(x - HALL, 24) * 0.5, size: 1.12 };
-      });
-    }
+    const { readers, cards } = this;
+    if (this.hall.visible) this.hall.draw(t, clock);
     if (this.square.visible) {
-      const joy = during(T.share + 0.5, T.rest + 0.6, t, 0.5);
+      const joy = during(T.share + 0.5, T.zoom + 1.6, t, 0.5);
       const home = (i: number) => {
         const { x, z, from, r, way } = this.readersAt[i]!;
         const u = win(from, from + 1.5 + r * 0.6, t);
@@ -541,15 +511,17 @@ export class Film {
         const { x, z, going, here, r, way, face } = home(i);
         if (!here) return null;
         const hop = going ? Math.abs(Math.sin(t * 11 + r * 6)) * 0.22 : joy * Math.abs(Math.sin(clock * (4 + r * 2) + r * 9)) * 0.2 + Math.sin(clock * 1.8 + r * 8) * 0.01;
-        return { at: new Vector3(x, 0, z), up: hop, arms: joy * (r > 0.45 ? 1 : 0.2), turn: going ? (-way * Math.PI) / 2 : face, size: 0.95 + r * 0.2 };
+        return { at: new Vector3(x, ground(x, z - SQUARE), z), up: hop, arms: joy * (r > 0.45 ? 1 : 0.2), turn: going ? (-way * Math.PI) / 2 : face, size: 0.95 + r * 0.2 };
       });
       const source = this.on(MIDDLE, -17, 0.6);
+      this.world.draw(t - T.zoom, clock);
+      this.screens.draw(t - T.share - 0.2, clock, new Vector3(0, 12, 1.5), this.aspect <= 1.25 ? null : 17 * this.aspect * Math.pow(this.near, 0.86), soft(T.zoom + 0.9, T.zoom + 1.9, t));
       cards.draw((i) => {
         const { x, z, r, face } = home(i);
         const u = win(T.share + r * 0.9, T.share + 1.2 + r * 0.9, t);
         if (u <= 0) return null;
         const f = ease.inOut(u);
-        const inHand = new Vector3(x + Math.sin(face) * 0.42, 1.55 + r * 0.3 + joy * Math.abs(Math.sin(clock * (4 + r * 2) + r * 9)) * 0.2, z + Math.cos(face) * 0.42);
+        const inHand = new Vector3(x + Math.sin(face) * 0.42, ground(x, z - SQUARE) + 1.55 + r * 0.3 + joy * Math.abs(Math.sin(clock * (4 + r * 2) + r * 9)) * 0.2, z + Math.cos(face) * 0.42);
         const at = source.clone().lerp(inHand, f);
         at.y += Math.sin(Math.PI * f) * (2 + r * 3);
         at.z += Math.sin(Math.PI * f) * 2;
@@ -582,7 +554,7 @@ export class Film {
     this.meadow.visible = t < 11;
     this.hall.visible = t > T.throw + 0.9 && before;
     this.square.visible = !before;
-    this.clouds.visible = t < 8.4 || !before;
+    this.clouds.visible = t < 8.4 || (!before && t < T.zoom + 1.4);
     this.clouds.position.y = before ? soft(T.leap - 0.1, T.leap + 0.7, t) * 14 : 0;
     this.disc.visible = t > T.fold + 0.6 && t < 26;
     this.disc.scale.setScalar(Math.max(0.001, pop(T.fold + 0.6, t, 0.5)));
@@ -605,15 +577,15 @@ export class Film {
     this.people(t, clock);
     if (this.meadow.visible) this.walked(t);
     this.confetti.draw([
-      { at: new Vector3(DX, DECK + 1.5, 1.5), age: t - T.aha, wide: 15, high: 15 },
+      { at: new Vector3(DX, DECK + 1.5, 1.5), age: t - T.wow, wide: 15, high: 15 },
       { at: new Vector3(HALL, STAGE + 2, -1), age: t - T.slide3 - 0.9, wide: 26, high: 24 },
-      { at: this.square.visible ? this.on(MIDDLE, -2, 1) : new Vector3(), age: t - T.share - 0.2, wide: 24, high: 14 },
+      { at: this.square.visible ? this.on(MIDDLE, -2, 1) : new Vector3(), age: t - T.share - 2, wide: 30, high: 16 },
     ]);
 
-    // Light. In the hall the house lights go down and the stage is lit.
+    // Light. The boardroom is lit from inside, at dusk.
     const night = soft(25.3, 26.5, t) * (before ? 1 : 0);
     this.sun.intensity = lerp(2.7, 2.3, night);
-    this.sky.intensity = lerp(1.95, 0.6, night);
+    this.sky.intensity = lerp(1.95, 1.15, night);
     this.rim.intensity = lerp(0.9, 2.4, night);
     const focus = to.clone();
     if (night > 0.5) focus.set(HALL, 0, 1);
@@ -627,10 +599,6 @@ export class Film {
       Object.assign(lens, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
       lens.updateProjectionMatrix();
     }
-    this.beams.forEach((beam, i) => {
-      beam.rotation.z = (i ? -1 : 1) * (0.42 + Math.sin(clock * 0.8 + i) * 0.12);
-      beam.material.opacity = 0.07 * night;
-    });
     this.renderer.render(this.scene, this.camera);
   }
 }
