@@ -2,8 +2,36 @@
 .feature-mark {
   --hot: var(--agent);
   --on-hot: #ffffff;
-  width: min(230px, 56vw);
-  margin: 0 0 30px;
+  width: min(440px, 88vw);
+  margin: 0 0 18px -14px;
+}
+/* The feature's own scene from the road at the top, the same clay, its edges fading into the room's colour. */
+.feature-mark img {
+  display: block;
+  width: 100%;
+  height: auto;
+  --edge-x: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  --edge-y: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent);
+  -webkit-mask-image: var(--edge-x), var(--edge-y);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--edge-x), var(--edge-y);
+  mask-composite: intersect;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js .feature-mark img {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+    transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .js .feature-mark.on img {
+    opacity: 1;
+    transform: none;
+    animation: feature-float 6s ease-in-out 0.9s infinite;
+  }
+  @keyframes feature-float { 50% { transform: translateY(-6px); } }
+}
+@media print {
+  .js .feature-mark img { opacity: 1; transform: none; transition: none; animation: none; }
 }
 .feature:is(.black, .violet) .feature-mark {
   --hot: #ffc700;
