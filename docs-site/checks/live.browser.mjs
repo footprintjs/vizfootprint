@@ -1,0 +1,212 @@
+/**
+ * The live section of the built site, in a real browser. The guide's answers are compared with the
+ * flights. Then a person takes over in the middle of one, and nothing may be said about a picture
+ * the guide did not make. Run `npm run build` first.
+ */
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { preview } from 'astro';
+import { chromium } from 'playwright-core';
+import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
+
+const A = 'Alaska';
+const W = 'America West';
+const rate = (share) => percent(share.rate);
+const TOTAL = ['Which airline is late less often?', `In total, ${W} is late less often: ${rate(overall(W))} of its flights, against ${rate(overall(A))} for ${A}.`];
+const EACH = ['Is that true at every airport?', `No. ${A} is late less often at all five airports. The total said the opposite.`];
+const WHY = [
+  'Then why does the total say the opposite?',
+  `${percent(weight(W, 'Phoenix'), 0)} of ${W}’s flights used Phoenix, where both airlines are late least often. Only ${percent(weight(A, 'Phoenix'), 0)} of ${A}’s did.`,
+];
+const WITHOUT = ['What if we leave Phoenix out?', `Leave Phoenix out and ${A} is ahead in the total too: ${rate(without(A, 'Phoenix'))}, against ${rate(without(W, 'Phoenix'))} for ${W}.`];
+const ALL = [TOTAL, EACH, WHY, WITHOUT];
+
+/** What the story's small chart of the delays says to a screen reader. */
+const delays = (bars) => `Share of flights delayed. ${bars.map(([name, share]) => `${name} ${rate(share)}`).join(', ')}.`;
+const AT_EACH = delays(AIRPORTS.flatMap((airport) => [A, W].map((airline) => [`${airline} at ${airport}`, at(airline, airport)])));
+const WITHOUT_PHOENIX = delays([A, W].map((airline) => [airline, without(airline, 'Phoenix')]));
+
+const DESKTOP = { viewport: { width: 1440, height: 900 } };
+const PHONE = { viewport: { width: 390, height: 844 } };
+
+let site;
+let browser;
+before(async () => {
+  site = await preview({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'error', server: { host: '127.0.0.1', port: 4391 } });
+  browser = await chromium.launch({ executablePath: process.env.VZF_CHROME });
+});
+after(async () => {
+  await browser?.close();
+  await site?.stop();
+});
+
+/** The live section on a page of its own, closed when the test is over. */
+async function open(t, look = DESKTOP) {
+  const page = await browser.newPage(look);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/#try`);
+  const desk = page.locator('.desk');
+  await desk.waitFor();
+  const lead = desk.locator('.desk-next .is-next');
+  const live = {
+    page,
+    desk,
+    /** Presses the leading button, which has to offer this question. */
+    async ask([question]) {
+      assert.equal(await lead.textContent(), question);
+      await lead.click();
+    },
+    /** The guide has finished, or has been stopped. */
+    settled: () => page.locator('.desk[data-busy="false"]').waitFor({ timeout: 60_000 }),
+    async answer(one) {
+      await live.ask(one);
+      await live.settled();
+    },
+    /** Waits until this step is on the list. */
+    landed: (did) => desk.locator('.desk-go', { hasText: did }).last().waitFor(),
+    steps: () => desk.locator('.desk-go').evaluateAll((cards) => cards.map((card) => [...card.children].slice(1).map((part) => part.textContent).join(': '))),
+    notes: () => desk.locator('.desk-step .vzf-words').allInnerTexts(),
+    /** Presses a bar, by what it stands for. */
+    press: (chart, bar) => desk.locator(`[data-chart="${chart}"]`).getByRole('button', { name: bar }).first().click(),
+    focused: () => page.evaluate(() => document.activeElement?.textContent),
+    /** Opens the story, and reads its sections: what each is called, what it says, and what its picture shows. */
+    async story() {
+      await desk.getByRole('button', { name: 'Tell it as a story' }).click();
+      const sections = desk.locator('.desk-story li');
+      return {
+        titles: await sections.locator('h4').allInnerTexts(),
+        words: await sections.locator('p').allInnerTexts(),
+        pictures: await sections.getByRole('img').evaluateAll((all) => all.map((picture) => picture.getAttribute('aria-label'))),
+      };
+    },
+  };
+  return live;
+}
+
+for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE], ['a screen with less motion', { ...DESKTOP, reducedMotion: 'reduce' }]]) {
+  test(`the guide’s four answers say what the flights say, on ${name}`, async (t) => {
+    const live = await open(t, look);
+    for (const one of ALL) await live.answer(one);
+    const answers = ALL.map(([, answer]) => answer);
+    assert.deepEqual(await live.notes(), answers);
+    const { titles, words, pictures } = await live.story();
+    assert.deepEqual(titles, ['In total', 'At each airport', 'Why they differ', 'Without Phoenix']);
+    assert.deepEqual(words, answers);
+    assert.deepEqual([pictures[1], pictures[2].split('.')[0], pictures[3]], [AT_EACH, 'Number of flights', WITHOUT_PHOENIX]);
+  });
+}
+
+for (const [name, first] of [['splits the chart', []], ['picks an airport and splits the chart', [['flown', 'Los Angeles', 'Picked Los Angeles']]]]) {
+  test(`a visitor who ${name} gets the same answer, beside the picture it is about`, async (t) => {
+    const live = await open(t);
+    await live.answer(TOTAL);
+    for (const [chart, bar, did] of [...first, ['share', 'By airport', 'Split by airport']]) {
+      await live.press(chart, bar);
+      await live.landed(did);
+    }
+    await live.answer(EACH);
+    assert.deepEqual(await live.notes(), [TOTAL[1], EACH[1]]);
+    // the sentence stands on the step in view, and its linked words lead there
+    const card = live.desk.locator('.desk-step[aria-current="step"]');
+    assert.equal(await card.locator('.vzf-words').innerText(), EACH[1]);
+    const n = await card.locator('.desk-n').textContent();
+    await live.desk.locator('.desk-go').first().click();
+    await live.desk.getByRole('button', { name: 'at all five airports' }).click();
+    await live.desk.locator('.desk-step[aria-current="step"]', { has: live.page.locator('.desk-n', { hasText: new RegExp(`^${n}$`) }) }).waitFor();
+    const { titles, words, pictures } = await live.story();
+    assert.deepEqual(titles, ['In total', 'At each airport']);
+    assert.deepEqual(words, [TOTAL[1], EACH[1]]);
+    assert.equal(pictures[1], AT_EACH);
+  });
+}
+
+test('a visitor who goes back to the total first gets the last answer beside the total without Phoenix', async (t) => {
+  const live = await open(t);
+  for (const one of [TOTAL, EACH, WHY]) await live.answer(one);
+  await live.press('share', 'By airline');
+  await live.landed('Back to the total');
+  await live.answer(WITHOUT);
+  assert.equal((await live.notes()).at(-1), WITHOUT[1]);
+  assert.equal((await live.story()).pictures.at(-1), WITHOUT_PHOENIX);
+});
+
+test('the keyboard goes on from the next question when an answer ends under it', async (t) => {
+  const live = await open(t);
+  await live.ask(TOTAL);
+  await live.desk.getByRole('button', { name: 'Stop' }).focus();
+  await live.settled();
+  assert.equal(await live.focused(), EACH[0]);
+});
+
+test('Stop ends an answer, and the same question can be asked again', async (t) => {
+  const live = await open(t);
+  await live.ask(TOTAL);
+  await live.desk.getByRole('button', { name: 'Stop' }).click();
+  await live.settled();
+  assert.deepEqual(await live.notes(), []);
+  assert.equal(await live.focused(), TOTAL[0]);
+  await live.answer(TOTAL);
+  assert.deepEqual(await live.notes(), [TOTAL[1]]);
+});
+
+test('a step back while the guide works ends its answer, and no number is told about another picture', async (t) => {
+  const live = await open(t);
+  for (const one of [TOTAL, EACH, WHY]) await live.answer(one);
+  await live.ask(WITHOUT);
+  await live.landed('Left out Phoenix');
+  await live.desk.getByRole('button', { name: 'Step back' }).click();
+  await live.settled();
+  assert.deepEqual(await live.notes(), [TOTAL, EACH, WHY].map(([, answer]) => answer));
+  await live.answer(WITHOUT);
+  assert.deepEqual(await live.notes(), ALL.map(([, answer]) => answer));
+});
+
+test('a press of the person’s own ends the answer, and is the last step', async (t) => {
+  const live = await open(t);
+  await live.answer(TOTAL);
+  await live.ask(EACH); // the arrow is on its way to a bar
+  await live.press('flown', 'Seattle');
+  await live.settled();
+  assert.deepEqual(await live.steps(), [`Guide: Picked ${W}`, 'You: Picked Seattle']);
+  assert.deepEqual(await live.notes(), [TOTAL[1]]);
+  // the split never landed, so asked again the guide starts from the total once more
+  await live.answer(EACH);
+  assert.equal((await live.notes()).at(-1), EACH[1]);
+});
+
+test('a question asked again on a second path is answered there too', async (t) => {
+  const live = await open(t);
+  await live.press('flown', 'Seattle');
+  await live.landed('Picked Seattle');
+  await live.answer(TOTAL);
+  await live.desk.locator('.desk-go').first().click();
+  await live.press('flown', 'Los Angeles');
+  await live.landed('Picked Los Angeles');
+  await live.answer(TOTAL);
+  assert.deepEqual(await live.notes(), [TOTAL[1]]);
+  assert.deepEqual((await live.story()).titles, ['In total']);
+});
+
+test('asked first, a no changes nothing and a yes goes on', async (t) => {
+  const live = await open(t);
+  await live.desk.getByLabel('Ask me before you change a chart').check();
+  await live.ask(TOTAL);
+  const yes = live.desk.getByRole('button', { name: 'Yes' });
+  await yes.waitFor();
+  assert.equal(await live.focused(), 'Yes');
+  await live.desk.getByRole('button', { name: 'No', exact: true }).click();
+  await live.settled();
+  assert.deepEqual(await live.steps(), []);
+  assert.equal(await live.focused(), TOTAL[0]);
+  await live.ask(TOTAL);
+  await yes.click();
+  await live.settled();
+  assert.deepEqual(await live.notes(), [TOTAL[1]]);
+});

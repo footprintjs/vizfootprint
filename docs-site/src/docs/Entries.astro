@@ -1,0 +1,23 @@
+---
+import type { Entry } from './entries';
+interface Props {
+  of: readonly Entry[];
+  head: string;
+}
+const { of, head } = Astro.props;
+const words = (text: string) => text.split(/`([^`]+)`/);
+---
+
+<table>
+  <thead><tr><th>{head}</th><th>What it gives you</th></tr></thead>
+  <tbody>
+    {
+      of.map(({ from, what }) => (
+        <tr>
+          <td><code>{from}</code></td>
+          <td>{words(what).map((part, i) => (i % 2 ? <code>{part}</code> : part))}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>

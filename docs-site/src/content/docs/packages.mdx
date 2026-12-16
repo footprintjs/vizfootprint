@@ -1,0 +1,26 @@
+---
+title: Packages and imports
+description: The four packages, what each import gives you, and the versions they need.
+---
+
+import Entries from '../../docs/Entries.astro';
+import { ENTRIES, PACKAGES } from '../../docs/entries.ts';
+
+<Entries of={PACKAGES} head="Package" />
+
+The four share one version. Install the same version of each one you use.
+
+## Import only what you need
+
+Each layer has its own import, so a page that only draws charts does not load the agent’s tools.
+
+<Entries of={ENTRIES} head="Import" />
+
+The [library guide](https://github.com/footprintjs/vizfootprint/blob/main/src/library.md) and the [components guide](https://github.com/footprintjs/vizfootprint/blob/main/ui/README.md) list them all.
+
+## What they need
+
+- Node.js 22 or newer.
+- `footprintjs` 14 or 15. The packages run their analyses on it.
+- React 18 for `vizfootprint-ui`. The core needs no React.
+- DuckDB, Mosaic and the MCP package are optional. Install one only if you import what uses it.

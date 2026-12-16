@@ -1,0 +1,24 @@
+---
+import { FOUR } from './copy';
+---
+
+<section id="questions" class="band">
+  <h2>Four questions to ask of any AI chart.</h2>
+  <p class="band-lede">Ask them of this library too.</p>
+  <div class="four" role="table" aria-label="Four questions to ask of any AI chart">
+    <div role="row" class="four-head">
+      <span role="columnheader">Ask</span>
+      <span role="columnheader">A chart pasted in a chat</span>
+      <span role="columnheader">VizFootprint</span>
+    </div>
+    {
+      FOUR.map(({ ask, picture, here }) => (
+        <div role="row">
+          <h3 role="rowheader">{ask}</h3>
+          <p role="cell" data-of="A chart pasted in a chat">{picture}</p>
+          <p role="cell" data-of="VizFootprint">{here}</p>
+        </div>
+      ))
+    }
+  </div>
+</section>

@@ -376,6 +376,8 @@ The library is in Beta. Its four packages are `vizfootprint` (the library), `viz
 
 [Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
 
+The website's source, `docs-site/` in the repository, has checks of its own. They run every code sample on its pages and compare the import names, tools, links and numbers there with this checkout.
+
 ### Release notes and upgrades
 
 **New in 9.5.0** · [Try the bike share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/). Open the data table, then compare an empty station with an offline counter. [ChartAccess](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/src/accessibility/README.md) and an assistant can use the same authorized measurements. [Connect another chart library](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/src/binding/README.md) or [build your own history controls](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/src/history/README.md).

@@ -1,0 +1,24 @@
+---
+title: What it cannot do yet
+description: The gaps that matter when you plan a dashboard.
+---
+
+The library is in beta. It is tested hard, but its interface can still change between major versions, and the [changelog](https://github.com/footprintjs/vizfootprint/blob/main/CHANGELOG.md) says what to do about each change.
+
+These are the gaps you are most likely to meet:
+
+- **The screen does not refresh by itself after an agent acts.** Call `view.refresh()` when its call comes back.
+- **Rows cannot stream in.** You can replace a table. You cannot add to it while it is open.
+- **Zooming by hand works on scatters, and on lines over numbers.** On a line over dates, the host or the agent sets the range.
+- **A legend is a label.** You cannot press it.
+- **Going back is not a step.** The session does not keep who went back, or why.
+- **The arrow cannot find a mark on a canvas.** It needs SVG or another element for each mark.
+
+The [full list](https://github.com/footprintjs/vizfootprint#not-yet) is in the README.
+
+## What it will not do
+
+- It does not choose a model, and drawing a chart never calls one.
+- It does not check a person’s rights. Your app does that, before it hands over any rows.
+- It does not show a model’s private reasoning. It shows what the model did on the charts.
+- It does not make an answer right. It makes each step one you can check.

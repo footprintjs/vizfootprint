@@ -1,0 +1,9 @@
+---
+import { VIEWS } from './copy.ts';
+const { class: name } = Astro.props;
+---
+
+<div class:list={['views', name]} role="group" aria-label="View as">
+  <span>View as</span>
+  {VIEWS.map(({ key, label }, i) => <button type="button" data-view={key} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
+</div>

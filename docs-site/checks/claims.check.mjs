@@ -1,0 +1,89 @@
+/** What the pages say about the library and the flights is asked of the library and the flights. */
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ENTRIES } from '../src/docs/entries.ts';
+import { snippet } from './support/page.mjs';
+
+const site = join(dirname(fileURLToPath(import.meta.url)), '..');
+const repo = join(site, '..');
+const files = (folder) =>
+  readdirSync(join(site, folder), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+const docs = files('src/content/docs');
+const read = (path) => readFileSync(path, 'utf8');
+const json = (path) => JSON.parse(read(join(repo, path)));
+
+const PACKAGES = [json('package.json'), json('ui/package.json'), json('studio/package.json'), json('bridges/vega-lite/package.json')];
+const doors = new Set(PACKAGES.flatMap(({ name, exports }) => [name, ...Object.keys(exports).map((at) => name + at.slice(1))]));
+/** The packages a page can import by their own name. The studio is opened by its parts only. */
+const INSTALLED = PACKAGES.filter(({ exports }) => '.' in exports).map(({ name }) => ({ from: name }));
+/** Spelled like a package, and something else: the demos' repository, and where the page keeps your view. */
+const NOT_A_PACKAGE = ['vizfootprint-demos', 'vizfootprint-view'];
+
+test('every import a page names is one the packages have', () => {
+  const named = new Set();
+  for (const path of [...docs, ...files('src/home'), ...files('src/docs'), ...files('src/snippets')]) {
+    for (const [, name] of read(path).matchAll(/['"`](vizfootprint(?:-[a-z]+)*(?:\/[a-z0-9./-]+)?)['"`]/g)) named.add(name);
+  }
+  for (const name of NOT_A_PACKAGE) named.delete(name);
+  assert.ok(named.size > 15);
+  assert.deepEqual([...named].filter((name) => !doors.has(name)), []);
+});
+
+test('every import the packages page lists opens', async () => {
+  for (const { from } of [...INSTALLED, ...ENTRIES]) assert.ok(Object.keys(await import(from)).length > 0, from);
+});
+
+test('a name in code on a page is still the library’s name for it', () => {
+  const words = new Set(
+    ['dist', 'ui/types']
+      .flatMap((folder) => readdirSync(join(repo, folder), { recursive: true }).filter((name) => name.endsWith('.d.ts')).map((name) => read(join(repo, folder, name))))
+      .flatMap((types) => types.match(/\w+/g) ?? []),
+  );
+  const named = docs.flatMap((path) => [...read(path).matchAll(/`([^`\n]+)`/g)].flatMap(([, code]) => code.match(/[A-Za-z]+[a-z][A-Z]\w*/g) ?? []));
+  assert.ok(named.length >= 10);
+  assert.deepEqual([...new Set(named)].filter((name) => !words.has(name)), []);
+});
+
+test('every link from a docs page leads somewhere', () => {
+  const pages = new Set(docs.map((path) => path.replace(/^.*\/(.+)\.mdx?$/, '$1')));
+  const lost = [];
+  for (const path of docs) {
+    for (const [, to] of read(path).matchAll(/\]\(([^)\s]+)\)/g)) {
+      const here = to.match(/^\.\.\/([a-z-]+)\/(#.*)?$/);
+      const source = to.match(/^https:\/\/github\.com\/footprintjs\/vizfootprint\/blob\/main\/([^#]+)/);
+      if (here ? !pages.has(here[1]) : source ? !existsSync(join(repo, source[1])) : !to.startsWith('https://')) lost.push(`${path}: ${to}`);
+    }
+  }
+  assert.deepEqual(lost, []);
+});
+
+test('the README still has the list the limits page points to', () => {
+  assert.match(read(join(repo, 'README.md')), /^## Not yet$/m);
+});
+
+test('the tools in the docs are the tools the library gives', async () => {
+  const { vizAsTools } = await import('vizfootprint');
+  const { session } = await snippet('connect.ts');
+  const given = vizAsTools(session, { as: 'agent' }).tools().map(({ name }) => name);
+  const page = read(join(site, 'src/content/docs/agent.mdx'));
+  assert.deepEqual([...page.matchAll(/^\| `(viz\.[a-z_]+)` \|/gm)].map(([, name]) => name), given);
+  const { LAYERS } = await import('../src/home/copy.ts');
+  assert.match(LAYERS.find(({ name }) => name === 'Agent').does.technical, /^Nine tools/);
+  assert.equal(given.length, 9);
+});
+
+test('the flights say what the page says they do', async () => {
+  const { AIRPORTS, at, count, overall, percent, weight, without } = await import('../src/home/flights.ts');
+  const [alaska, west] = [overall('Alaska'), overall('America West')];
+  assert.deepEqual([count(alaska.flights), count(alaska.delayed), percent(alaska.rate)], ['3,775', '501', '13.3%']);
+  assert.deepEqual([count(west.flights), count(west.delayed), percent(west.rate)], ['7,225', '787', '10.9%']);
+  for (const airport of AIRPORTS) assert.ok(at('Alaska', airport).rate < at('America West', airport).rate, airport);
+  assert.ok(without('Alaska', 'Phoenix').rate < without('America West', 'Phoenix').rate);
+  assert.equal(percent(weight('America West', 'Phoenix'), 0), '73%');
+  assert.equal(percent(weight('Alaska', 'Phoenix'), 0), '6%');
+});

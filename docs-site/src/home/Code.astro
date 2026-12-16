@@ -1,0 +1,59 @@
+---
+/** The five steps again, this time as the code you write. Each snippet is a file that the checks run. */
+import { Code } from 'astro:components';
+import { STEPS } from './copy';
+import { shown } from '../snippets/shown';
+import connect from '../snippets/connect.ts?raw';
+import hook from '../snippets/hook.ts?raw';
+import adjust from '../snippets/adjust.tsx?raw';
+import retrace from '../snippets/retrace.ts?raw';
+import tell from '../snippets/tell.ts?raw';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const CARDS = [
+  { code: connect, lang: 'ts', h: 'Say what you have', s: 'Rows and charts, declared as data. From here on, a pick in one chart filters the others.' },
+  { code: hook, lang: 'ts', h: 'Hand your model the same charts', s: 'It makes the call. The arrow goes to the bar, and the step lands at the press.' },
+  { code: adjust, lang: 'tsx', h: 'Draw a chart a person can press', s: 'Their press is the same kind of step as the agent’s, in the same list.' },
+  { code: retrace, lang: 'ts', h: 'Read the path, or go back', s: 'Every step says who asked for it and why.' },
+  { code: tell, lang: 'ts', h: 'Turn the steps into a story', s: 'The story is plain data. Show it as a page, as slides or in your own layout.' },
+] as const;
+
+const NEXT = [
+  { href: 'start/', h: 'Get started', s: 'Install it and draw two linked charts.' },
+  { href: 'agent/', h: 'Give an agent the charts', s: 'The nine tools, and how to ask for a yes first.' },
+  { href: 'your-charts/', h: 'Keep your own charts', s: 'D3, visx, ECharts, Highcharts or your own drawing.' },
+] as const;
+---
+
+<section id="code" class="band">
+  <h2>What you write.</h2>
+  <p class="band-lede">The five steps as code. You bring the model, and the charts run without one.</p>
+  <ol class="code-cards">
+    {
+      CARDS.map(({ code, lang, h, s }, i) => (
+        <li>
+          <header>
+            <span class="letter" aria-hidden="true">{STEPS[i]!.letter}</span>
+            <div>
+              <h3>{h}</h3>
+              <p>{s}</p>
+            </div>
+          </header>
+          <Code code={shown(code)} lang={lang} themes={{ light: 'github-light', dark: 'github-dark' }} defaultColor={false} />
+        </li>
+      ))
+    }
+    <li class="code-next">
+      <h3>Where to go next</h3>
+      {
+        NEXT.map(({ href, h, s }) => (
+          <a href={`${base}/${href}`}>
+            <b>{h}</b>
+            <span>{s}</span>
+          </a>
+        ))
+      }
+    </li>
+  </ol>
+</section>

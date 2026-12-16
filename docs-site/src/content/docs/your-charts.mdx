@@ -1,0 +1,41 @@
+---
+title: Keep your own charts
+description: Connect charts drawn with D3, visx, ECharts, Highcharts or your own code.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import bind from '../../snippets/bind.ts?raw';
+
+You do not have to redraw anything. Keep the chart library you use and tell the dashboard what each chart shows once it has finished drawing. The agent reads that description, so it needs no screenshot.
+
+## Say what a chart shows
+
+<Snippet file={bind} />
+
+Commit again after each redraw. A redraw that changes nothing keeps the same description. Call `chart.invalidate()` before a slow redraw, so nobody reads the old picture in between.
+
+This is a description: names, axes, units and counts. Exact values are a separate read that your app turns on, because some numbers should not leave the page.
+
+## Let the agent point at a mark
+
+An adapter reads the marks your library has drawn, so the arrow can go to the right one.
+
+| Your library | Load this | It can point at |
+|---|---|---|
+| D3 | `vizfootprint-ui/binding/d3` | SVG bars, and points drawn as circles |
+| visx | `vizfootprint-ui/binding/visx` | SVG bars and points |
+| Highcharts | `vizfootprint-ui/binding/highcharts` | One bar or column series, or single points |
+| Apache ECharts | `vizfootprint-ui/binding/echarts` | One scatter series, drawn as SVG |
+| Anything else | `vizfootprint-ui/binding` | Marks you list yourself, one element for each |
+
+A chart drawn on a canvas can still say what it shows, but the arrow cannot find a mark in it.
+
+### Vega-Lite
+
+Vega-Lite works the other way round: `vizfootprint-vega-lite` draws your spec, as one chart of the dashboard. It takes a single view, over rows your app has already filtered and grouped. A spec with several views, or with transforms, bins or aggregates of its own, is refused with the reason. The chart can filter the others, but it does not describe itself to the agent yet, and the arrow cannot point in it.
+
+[Try the same data in four libraries](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/), or read the [binding guide](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/binding/README.md) for the code of each one.
+
+## Or use the built-in charts
+
+`vizfootprint-ui` has bars, lines, scatters, histograms, box plots, heatmaps, maps, networks, tables, candlesticks and more. They describe themselves and need no binding. To build your own chart from their parts, see [compose](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/compose/README.md).

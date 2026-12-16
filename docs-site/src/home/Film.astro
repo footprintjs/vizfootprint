@@ -1,0 +1,70 @@
+---
+import { CAPTIONS, LEDE, NEXT, STEPS } from './copy.ts';
+import { CHAPTER_IDS, LETTER, LINE, RAIL, T } from './film/timeline.ts';
+import ViewSwitch from './ViewSwitch.astro';
+import Say from './Say.astro';
+
+/** One word per span, so a headline can rise into place. */
+const words = (text: string) => text.split(' ');
+---
+
+<section class="film" id="film" aria-label="How a chain of thought lands on charts, as a film">
+  <div class="film-stage">
+    <canvas class="film-canvas" aria-hidden="true"></canvas>
+    <ViewSwitch class="film-views" />
+    <p class="film-line" aria-hidden="true">
+      {LINE.map(({ text, on }) => <><span data-lit={on.join(' ')}>{text}</span>{' '}</>)}
+    </p>
+    <div class="film-hero on">
+      <p class="kicker"><span aria-hidden="true"></span> Open-source TypeScript charts for people and agents</p>
+      <h1>Build charts you can <em>think with.</em></h1>
+      <p class="lede"><Say text={LEDE} /></p>
+      <div class="actions">
+        <button type="button" class="button main" data-film-play data-play-idle="Play to know more"><span data-play-label>Play to know more</span></button>
+        <a class="button" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
+      </div>
+      <p class="film-hint" aria-hidden="true"><span class="film-steps"><i></i><i></i></span> Scroll to see how</p>
+    </div>
+    <ol class="film-caps">
+      {CHAPTER_IDS.map((id) => {
+        const { h, s } = CAPTIONS[id];
+        const next = NEXT[id];
+        const step = next && STEPS[next.step]!;
+        return (
+          <li class="film-cap" data-chapter={id}>
+            {LETTER[id] && <span class="film-badge" aria-hidden="true">{LETTER[id]}</span>}
+            <h2>{words(h).map((word, i) => <><span class="w"><span style={`--i:${i}`}>{word}</span></span>{' '}</>)}</h2>
+            <p><Say text={s} /></p>
+            {step && <div class="film-next"><span>{step.line} {step.why}</span>{next.to && <b aria-hidden="true">{next.to}</b>}</div>}
+            {id === 'finale' && (
+              <div class="actions">
+                <a class="button main" href="#try">Try it yourself <span aria-hidden="true">↓</span></a>
+                <a class="button" href="#code">See the code <span aria-hidden="true">↓</span></a>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    <div class="film-rail">
+      <button type="button" class="film-play" data-film-play data-play-idle="Play" aria-pressed="false">
+        <span class="film-play-icon" aria-hidden="true"></span><span data-play-label>Play</span>
+      </button>
+      <div class="film-track">
+        <div class="film-track-line"><div class="film-track-fill"></div></div>
+        {RAIL.map(({ label, at, letter }) => (
+          <button type="button" class:list={['film-stop', { 'is-letter': letter }]} data-at={at} style={`left:${((at / T.last) * 100).toFixed(2)}%`} aria-label={`Jump to ${label}`}>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <a class="film-skip" href="#try">Skip to the demo <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { runFilm } from './film/live';
+  const root = document.querySelector<HTMLElement>('#film');
+  if (root) runFilm(root);
+</script>

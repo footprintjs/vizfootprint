@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="VizFootprint">
+  <rect width="64" height="64" rx="15" fill="#211e36"/>
+  <path d="M13 47V21m19 26v-9m19 9V15" stroke="#9b87ff" stroke-width="7" stroke-linecap="round"/>
+  <path d="m13 21 19 17 19-23" stroke="#fff" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
+  <circle cx="13" cy="21" r="4.5" fill="#fff"/>
+  <circle cx="32" cy="38" r="4.5" fill="#fff"/>
+  <circle cx="51" cy="15" r="7" fill="#f8c533" stroke="#211e36" stroke-width="2.5"/>
+</svg>

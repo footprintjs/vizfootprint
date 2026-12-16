@@ -1,0 +1,68 @@
+---
+title: Give an agent the charts
+description: The tools an agent gets, what it can read, and what is refused.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import model from '../../snippets/model.ts?raw';
+import look from '../../snippets/look.ts?raw';
+import refused from '../../snippets/refused.ts?raw';
+import note from '../../snippets/note.ts?raw';
+
+You bring the model. The library gives it a fixed set of tools for the dashboard you already have. It works with any model that can call tools.
+
+## Connect your model
+
+<Snippet file={model} />
+
+The list never changes while the dashboard runs, so you register it once. Everything the agent learns arrives as the answer to a call. `names: 'api-safe'` gives names without a dot, because some providers refuse one. Leave it out and the same tools are called `viz.whats_here`, `viz.dispatch` and so on.
+
+## The nine tools
+
+| Tool | What it does |
+|---|---|
+| `viz.whats_here` | Reads where the dashboard stands: its charts, filters, analyses and paths. |
+| `viz.dispatch` | Makes one change, such as a pick or a filter. |
+| `viz.declare_analysis` | Runs an analysis over the current rows, or declares one as data first. |
+| `viz.why` | Lists the steps and inputs behind a result, a pick or a chart. |
+| `viz.fork` | Goes back to an earlier step. The next change starts a new path. |
+| `viz.bookmark` | Names this moment. |
+| `viz.paths` | Lists, switches, renames and tidies paths. |
+| `viz.compare` | Compares two paths or steps. |
+| `viz.propose_chart` | Suggests a new chart, which your app checks before it is drawn. |
+
+A tenth tool, `viz.note`, is off until you turn it on.
+
+## Read only what changed
+
+A look at the whole dashboard is long. After the first one, the agent can ask for what moved:
+
+<Snippet file={look} />
+
+The answer also lists what did not change, so a gap is never mistaken for nothing.
+
+## What is refused
+
+A call that names a chart or a column that is not there changes nothing. The answer says what was wrong and gives the closest real name:
+
+<Snippet file={refused} />
+
+A value that no row holds is different. It is a fair question with an empty answer, so the step lands and the next look reports `selectedRowCount: 0`.
+
+## Write down what it found
+
+Turn on notes, and the agent can keep a finding whose words link to the steps it rests on:
+
+<Snippet file={note} />
+
+A note that cites a step the session does not hold is refused.
+
+## Over MCP
+
+`mcpServer(session)` from `vizfootprint/mcp` serves the same tools to any client that speaks the Model Context Protocol. It needs the optional package `@modelcontextprotocol/sdk`, and you choose the transport.
+
+## Your app stays in charge
+
+Your app picks the model, decides what each person may see and how long anything is kept. Check those rules where the call arrives. Drawing a chart never calls a model.
+
+Next: [show the agent’s work](../on-screen/) on the charts, and ask a person first.
