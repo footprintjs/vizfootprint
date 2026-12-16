@@ -315,7 +315,104 @@
   position: static;
 }
 
-/* While the article is read its own words are on screen. These are for a screen reader. */
-.js .journey-words li.read p {
+/* Where the two talk, or the article is read, the words are in the picture. These are for a screen reader. */
+.js .journey-words li:is(.jump, .ask, .look, .aha, .read) {
   opacity: 0 !important;
+}
+
+/* What they say. */
+.journey-says {
+  display: none;
+}
+.is-live .journey-says {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+.say {
+  --tail: 50%;
+  --long: 18px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  margin: 0;
+  padding: 0.42em 0.72em 0.5em;
+  border-radius: 0.85em;
+  background: var(--bubble);
+  color: var(--ink);
+  font-size: clamp(25px, 3.5vw, 60px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-align: center;
+  white-space: pre-line;
+  filter: drop-shadow(0 8px 18px rgb(20 10 50 / 0.2));
+  opacity: 0;
+  scale: 0.3;
+  transform-origin: var(--tail) calc(100% + var(--long));
+  transition: scale 0.14s ease-in, opacity 0.12s;
+}
+.say::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--tail);
+  width: 26px;
+  height: var(--long);
+  margin-left: -13px;
+  background: var(--bubble);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.say.on {
+  opacity: 1;
+  scale: 1;
+  transition: scale 0.42s cubic-bezier(0.2, 1.7, 0.4, 1), opacity 0.1s;
+}
+.say[data-side='right'] {
+  transform-origin: -20px 50%;
+}
+.say[data-side='left'] {
+  transform-origin: calc(100% + 20px) 50%;
+}
+.say:is([data-side='right'], [data-side='left'])::after {
+  top: 50%;
+  width: 20px;
+  height: 26px;
+  margin: -13px 0 0;
+}
+.say[data-side='right']::after {
+  left: -19px;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+.say[data-side='left']::after {
+  left: calc(100% - 1px);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.say.person {
+  --bubble: #cf2552;
+  --ink: #fff;
+}
+.say.agent {
+  --bubble: #fff;
+  --ink: #5236cf;
+}
+/* Both at once: whichever of the two stands out from the sky. */
+.say.both {
+  --bubble: #17161c;
+  --ink: #ffc91f;
+  font-size: clamp(31px, 4.6vw, 80px);
+}
+.is-dark .say.both {
+  --bubble: #ffc91f;
+  --ink: #17161c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .say,
+  .say.on {
+    scale: 1;
+    transition: none;
+  }
 }

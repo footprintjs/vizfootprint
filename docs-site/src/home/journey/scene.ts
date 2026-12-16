@@ -7,6 +7,7 @@
  */
 import { AmbientLight, BufferGeometry, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, SphereGeometry, Vector2, Vector3, WebGLRenderer, ConeGeometry, CanvasTexture, Color, Euler, TubeGeometry, CatmullRomCurve3 } from 'three';
 import { Board, TALL, bar, coinAt, height } from './board.ts';
+import { overall } from '../flights.ts';
 import { FOOT, HEAD, MIDDLE } from './article.ts';
 import { Cards, Confetti, Crowd } from './crowd.ts';
 import { Figure, type Reach } from './figure.ts';
@@ -169,6 +170,7 @@ export class Film {
   private readonly readersAt: readonly { x: number; z: number; from: number; r: number; way: number }[];
   private near = 1;
   private aspect = 1;
+  private readonly mouths = { person: new Vector3(), agent: new Vector3() };
   private readonly screen = new Vector2(1, 1);
   /** How far the board has come at each fortieth of its flight. */
   private readonly flown: number[];
@@ -284,6 +286,20 @@ export class Film {
     // a narrow screen stands further back
     this.near = this.aspect >= 1.5 ? 1 : Math.pow(1.5 / this.aspect, 0.8);
     this.screen.set(w, h);
+  }
+
+  /** Where on the screen, in pixels, the person or the agent speaks, and the height above which nothing is covered. */
+  above(who: 'person' | 'agent', t: number) {
+    const put = (at: Vector3) => {
+      const { x, y } = at.clone().project(this.camera);
+      return { x: ((x + 1) / 2) * this.screen.x, y: ((1 - y) / 2) * this.screen.y };
+    };
+    const from = put(this.mouths[who]);
+    const chart = t < T.bars - 0.5 ? null
+      : t < T.climb ? new Vector3(DX, DECK + height(overall('Alaska').rate) + 1.3, 0)
+      : t < T.fold ? this.mouths.person
+      : t < T.cut ? this.on(0, TALL / 2, 0.3) : null;
+    return { ...from, clear: Math.min(from.y, chart ? put(chart).y : from.y) };
   }
 
   dispose() {
@@ -469,6 +485,8 @@ export class Film {
         choose({ to: arrowAt.clone().add(new Vector3(0.2, -0.9, 0)), much: tapping }, aha > 0 && cheer(a, 1, aha), { to: edge(-1, 1), much: carried }, { to: rim(-1, 1), much: lifted }, bow > 0 && cheer(a, 1, bow), wave > 0 && { to: by(a, 0.5 + Math.sin(clock * 8 + 1) * 0.12, 1.12, 0.1), much: wave }, sit > 0 && last && { to: by(a, 0.36, 0.12, 0.12), much: sit * 0.9 }),
       ],
     });
+    this.mouths.person.copy(by(p, 0, 2.25, 0));
+    this.mouths.agent.copy(by(a, 0, 2.45, 0));
     this.person.visible = this.agent.visible = !last || t > T.sit - 1.1;
   }
 

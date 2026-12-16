@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
 import { PIECES } from '../src/gallery/list.ts';
-import { BEATS, T } from '../src/home/journey/script.ts';
+import { BEATS, SAYS, T } from '../src/home/journey/script.ts';
 import { AIRPORTS, at, overall, percent, weight, without } from '../src/home/flights.ts';
 
 const A = 'Alaska';
@@ -278,6 +278,14 @@ for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     for (const { id, from } of BEATS) {
       await at(from + 0.6);
       assert.deepEqual(await film.locator('[data-beat].on').evaluateAll((all) => all.map((one) => one.className.split(' ')[0])), [id]);
+    }
+    for (const { words, from, to } of SAYS) {
+      await at((from + to) / 2);
+      const bubble = film.locator('.say.on');
+      assert.deepEqual(await bubble.allInnerTexts(), [words]);
+      await page.waitForTimeout(500); // the bubble has opened
+      const { x, y, width, height } = await bubble.boundingBox();
+      assert.ok(x >= 0 && y >= 0 && x + width <= look.viewport.width && y + height <= look.viewport.height, `${words} is on the screen`);
     }
     await at(T.end);
     await film.getByRole('button', { name: 'Watch again' }).waitFor();

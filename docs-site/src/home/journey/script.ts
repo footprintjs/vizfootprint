@@ -19,7 +19,7 @@ export const BEATS = [
   { id: 'ask', name: 'Ask', from: 9.8, to: 13.6, h: 'Ask it something.', s: `Which airline is late less often? America West, says the total: ${percent(overall('America West').rate)} against ${percent(overall('Alaska').rate)}.` },
   { id: 'look', name: 'Look closer', from: 14, to: 18.5, h: 'Look closer.', s: 'The agent splits the total by airport, where you can see it happen.' },
   { id: 'aha', name: 'Aha', from: 18.9, to: 24.9, h: 'Aha!', s: 'Alaska is late less often at all five airports. The total said the opposite.' },
-  { id: 'room', name: 'Present', from: 27.2, to: 35.6, h: 'Throw it to the room.', s: 'The steps you took are the slides, and the chart on them still works.' },
+  { id: 'room', name: 'Present', from: 26.2, to: 28, h: 'Throw it to the room.', s: 'The steps you took are the slides, and the chart on them still works.' },
   { id: 'blog', name: 'Publish', from: 38.2, to: 41.1, h: 'Publish the story.', s: 'The same steps become an article.' },
   { id: 'read', name: 'Read', from: 43.2, to: 50, h: '', s: 'Each sentence stands beside its chart. Press a word, and the chart answers.' },
   { id: 'share', name: 'Share', from: 50.4, to: 53.4, h: 'Then to everyone.', s: 'It is still the same chart, so anyone can press it and check.' },
@@ -35,4 +35,20 @@ export const SKIES: readonly (readonly [from: number, to: number, colour: string
   [25.1, 25.8, '#121018', true],
   [36.88, 36.9, '#ddd3fb', false],
   [52.8, 54.4, '#f6f1e7', false],
+];
+
+/** What the two say to each other, in bubbles. The chart shows how; the words say what is going on. */
+export const SAYS: readonly { readonly who: 'person' | 'agent' | 'both'; readonly from: number; readonly to: number; readonly words: string; readonly side?: true }[] = [
+  { who: 'person', from: 1, to: 3, words: 'I need help!' },
+  { who: 'agent', from: 3.45, to: 5, words: 'I’ll help you.', side: true },
+  { who: 'both', from: 5.2, to: 7.1, words: 'Let’s investigate!' },
+  { who: 'person', from: 9, to: 11.3, words: 'Which airline is\nlate less often?' },
+  { who: 'agent', from: 11.7, to: 13.7, words: 'The total says America West.' },
+  { who: 'agent', from: 14.5, to: 17, words: 'Let me check each airport.' },
+  { who: 'person', from: 17.3, to: 18.9, words: 'It’s Alaska, every time!' },
+  { who: 'both', from: T.aha, to: 21.2, words: 'Aha! We found it!' },
+  { who: 'person', from: 21.6, to: 24.2, words: 'Let’s share it!' },
+  { who: 'person', from: 28.2, to: 30, words: 'The total said\none thing.', side: true },
+  { who: 'person', from: 32.4, to: 34.5, words: 'Every airport\nsaid another!', side: true },
+  { who: 'both', from: 34.9, to: 36.1, words: 'Now, to the world!' },
 ];

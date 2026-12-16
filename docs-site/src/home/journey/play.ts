@@ -1,5 +1,5 @@
 /** Plays the film in its stage: the clock, the words, the sky and the buttons. The film itself is in scene.ts. */
-import { BEATS, T } from './script.ts';
+import { BEATS, SAYS, T } from './script.ts';
 import { clamp } from '../film/math.ts';
 
 export async function play(root: HTMLElement) {
@@ -7,6 +7,7 @@ export async function play(root: HTMLElement) {
   const button = root.querySelector<HTMLButtonElement>('[data-play]')!;
   const label = button.querySelector('span')!;
   const beats = [...root.querySelectorAll<HTMLElement>('[data-beat]')];
+  const bubbles = [...root.querySelectorAll<HTMLElement>('[data-bubble]')];
   const stops = [...root.querySelectorAll<HTMLButtonElement>('[data-at]')];
   const line = root.querySelector<HTMLElement>('.journey-done')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,6 +41,26 @@ export async function play(root: HTMLElement) {
     const now = BEATS.findLastIndex(({ from }) => t >= from);
     beats.forEach((beat, i) => beat.classList.toggle('on', i === now && t <= BEATS[i]!.to));
     stops.forEach((stop, i) => stop.setAttribute('aria-current', String(i === now)));
+    bubbles.forEach((bubble, i) => {
+      const { who, from, to, side } = SAYS[i]!;
+      const on = t >= from && t < to;
+      bubble.classList.toggle('on', on);
+      if (!on) return;
+      const [p, a] = [film.above('person', t), film.above('agent', t)];
+      const { x, y, clear } = who === 'both' ? { x: (p.x + a.x) / 2, y: Math.min(p.y, a.y), clear: Math.min(p.clear, a.clear) } : who === 'person' ? p : a;
+      const { offsetWidth: w, offsetHeight: h } = bubble;
+      const { clientWidth: wide } = canvas;
+      // beside the head where there is room for it, or else over it, clear of the chart
+      const reach = who === 'agent' ? x + 52 + w : x - 52 - w;
+      const beside = side && wide > 1000 && reach > 12 && reach < wide - 12;
+      bubble.dataset['side'] = beside ? (who === 'agent' ? 'right' : 'left') : 'over';
+      const left = beside ? Math.min(reach, x + 52) : clamp(x - w / 2, 12, wide - w - 12);
+      const top = beside ? y : Math.max(12, clear - h - 18);
+      const gap = y - top - h - 4;
+      bubble.style.translate = `${left.toFixed(1)}px ${top.toFixed(1)}px`;
+      bubble.style.setProperty('--tail', `${clamp(x - left, 30, w - 30).toFixed(1)}px`);
+      bubble.style.setProperty('--long', `${(gap > 130 || t > T.fold ? 18 : Math.max(14, gap)).toFixed(1)}px`);
+    });
     line.style.transform = `scaleX(${clamp(t / T.end)})`;
   };
   const tick = (at: number) => {
