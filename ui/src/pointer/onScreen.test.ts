@@ -270,7 +270,7 @@ describe('a stop, and another act on the pointer', () => {
     expect(shown).toEqual({ x: [60, 90] });
 
     const reset = await settled(frames, port.call('viz.dispatch', { verb: 'navigate', viewId: 'scatter', window: { x: null } }));
-    expect(asked[1]).toEqual({ target: { on: 'element', selector: '#scatter [data-vzf="window-reset"]' }, gesture: 'press' });
+    expect(asked[1]).toEqual({ target: { on: 'element', selector: '#scatter [data-vzf="window-reset"]', name: 'the reset button of view "scatter"' }, gesture: 'press' });
     expect(reset).toMatchObject({ ok: true, shown: { status: 'pressed' } });
     expect(log.slice(-2)).toEqual(['press 40,40', 'land dispatch']);
     shown = await served();

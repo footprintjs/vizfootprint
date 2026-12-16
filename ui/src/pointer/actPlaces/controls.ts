@@ -1,6 +1,7 @@
 import { quote } from 'vizfootprint/def';
 import type { DispatchAction } from 'vizfootprint/session';
 import type { ViewOnScreen } from '../placementOf.js';
+import { plainName } from '../recordWords.js';
 import type { Placement } from '../types.js';
 
 type Change = Extract<DispatchAction, { verb: 'reencode' }>;
@@ -17,7 +18,8 @@ export function changePlace(act: Change, view: ViewOnScreen, css: Css): Placemen
   if (entries.length !== 1) return undefined;
   const [channel, field] = entries[0]!;
   if (!view.fieldControls?.includes(channel) || channel.includes('\0')) return undefined;
-  return control(view, `[role="button"][data-axis-channel=${css(channel)}]`, `the ${quote(channel)} field control for ${quote(field)}`, `Change ${quote(channel)} to ${quote(field)}.`);
+  const axis = `the ${plainName(channel)} axis`;
+  return control(view, `[role="button"][data-axis-channel=${css(channel)}]`, `the title of ${axis}`, `Change ${axis} to ${quote(field)}.`);
 }
 
 const DIRECTIONS: Readonly<Record<string, string>> = { asc: 'ascending', desc: 'descending' };

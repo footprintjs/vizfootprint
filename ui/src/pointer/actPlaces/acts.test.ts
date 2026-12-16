@@ -22,7 +22,11 @@ describe('a control is offered by its view', () => {
   });
   it('one binding and one key name a control, and a read-only header cannot match it', () => {
     const place = act({ verb: 'reencode', bindings: { x: 'size' } });
-    expect(place).toMatchObject({ placed: true, placement: { words: 'Change "x" to "size".' } });
+    expect(place).toMatchObject({ placed: true, placement: { target: { name: 'the title of the x axis' }, words: 'Change the x axis to "size".' } });
+    // a channel the host named itself is outside text, so anything but a plain word is quoted
+    const own = { ...host, fieldControls: ['row:1', 'category'] };
+    expect(act({ verb: 'reencode', channel: 'category', field: 'region' }, own)).toMatchObject({ placement: { target: { name: 'the title of the category axis' }, words: 'Change the category axis to "region".' } });
+    expect(act({ verb: 'reencode', channel: 'row:1', field: 'region' }, own)).toMatchObject({ placement: { target: { name: 'the title of the "row:1" axis' }, words: 'Change the "row:1" axis to "region".' } });
     expect(act({ verb: 'reencode', bindings: { x: 'a', y: 'b' } })).toMatchObject({ reason: 'no-place-known' });
     for (const sort of [[], [{ field: 'id', dir: 'desc' }]]) expect(act({ verb: 'navigate', sort })).toMatchObject({ reason: 'no-place-known' });
     document.body.innerHTML = '<div id="view"><table><thead><tr><th data-vzf="column-header" data-field="date">Date</th></tr></thead></table></div>';

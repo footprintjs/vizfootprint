@@ -54,8 +54,8 @@ const onChart = (view: string, question: LocateQuestion, gesture: 'press' | 'dra
   placed: true,
   placement: { target: { on: 'chart', locate: VIEWS[view]!.locate, question, element: VIEWS[view]!.element }, gesture },
 });
-const press = (selector: string): PlacementAnswer => ({ placed: true, placement: { target: { on: 'element', selector }, gesture: 'press' } });
-const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`);
+const press = (selector: string, name: string): PlacementAnswer => ({ placed: true, placement: { target: { on: 'element', selector, name }, gesture: 'press' } });
+const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`, `the clear button for the selection on "${view}"`);
 const cell = (x: LocateValue | readonly [LocateValue, LocateValue], y: LocateValue | readonly [LocateValue, LocateValue], xField: string, yField: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, xField, yField } });
 const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
 /** A window the chart's axis refuses to draw: no drag is offered, and the reason is the chart's own. */
@@ -143,15 +143,15 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a match cleared', act({ verb: 'select', viewId: 'bars', field: 'region', values: null }), chip('bars')],
   ['a cell cleared', act({ verb: 'select', viewId: 'heat', fields: ['a', 'b'], values: null }), chip('heat')],
   ['a walk cleared', act({ verb: 'select', viewId: 'net', field: 'source', seed: null }), chip('net')],
-  // a move back or forward, and a bookmark: the desk controls' hooks
-  ['a step back', { step: 'back' }, press('[data-step="back"]')],
-  ['a step forward', { step: 'forward' }, press('[data-step="forward"]')],
-  ['a bookmark', act({ verb: 'bookmark', label: 'here' }), press('[data-vzf="bookmark-open"]')],
+  // a move back or forward, and a bookmark: the desk controls' hooks, each with a name a person reads
+  ['a step back', { step: 'back' }, press('[data-step="back"]', 'the step back button')],
+  ['a step forward', { step: 'forward' }, press('[data-step="forward"]', 'the step forward button')],
+  ['a bookmark', act({ verb: 'bookmark', label: 'here' }), press('[data-vzf="bookmark-open"]', 'the bookmark button')],
   // a move to one commit: its chip on the commit rail
-  ['a move to a commit', { seek: 'c-7' }, press('[data-commit="c-7"]')],
+  ['a move to a commit', { seek: 'c-7' }, press('[data-commit="c-7"]', 'step "c-7"')],
   // the arrangement's notes: a preset by its option, the focused view by its thumbnail; any other note has no place
-  ['an arrangement preset', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus' }), press('[data-preset-option="focus"]')],
-  ['an arrangement focus', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 'scatter' }), press('[data-chart="scatter"] [data-vzf="focus-thumb"]')],
+  ['an arrangement preset', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus' }), press('[data-preset-option="focus"]', 'the "focus" layout button')],
+  ['an arrangement focus', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 'scatter' }), press('[data-chart="scatter"] [data-vzf="focus-thumb"]', 'the thumbnail of view "scatter"')],
   ['an arrangement order', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'order', value: 'a,b' }), none('no-place-known', 'the library knows no place on screen where an order note of the arrangement is made')],
   ['an arrangement preset with no value', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'preset' }), none('no-place-known', 'the library knows no place on screen where a preset note of the arrangement is made')],
   ['an arrangement focus on a value that is not a text', act({ verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', value: 3 }), none('no-place-known', 'the library knows no place on screen where a focus note of the arrangement is made')],
@@ -186,8 +186,8 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a box one side of which the chart refuses', act({ verb: 'navigate', viewId: 'plot', window: { x: [10, 20], y: [2, 1] } }), refused('plot', 'y', 'the two bounds do not run low to high')],
   ['a window that names no channel', act({ verb: 'navigate', viewId: 'plot', window: {} }), none('no-place-known', 'the library knows no place on screen where a navigate act is made')],
   // a reset: the chart's reset control, drawn only while the view shows a window, and it shows the whole range on every channel
-  ['a reset of both channels of a view that shows a window', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null, y: null } }), press('#zoomed [data-vzf="window-reset"]')],
-  ['a reset of the one channel a line shows a window on', act({ verb: 'navigate', viewId: 'trend', window: { x: null } }), press('[data-view-chart="trend"] [data-vzf="window-reset"]')],
+  ['a reset of both channels of a view that shows a window', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null, y: null } }), press('#zoomed [data-vzf="window-reset"]', 'the reset button of view "zoomed"')],
+  ['a reset of the one channel a line shows a window on', act({ verb: 'navigate', viewId: 'trend', window: { x: null } }), press('[data-view-chart="trend"] [data-vzf="window-reset"]', 'the reset button of view "trend"')],
   ['a reset of x that leaves the y window in place', act({ verb: 'navigate', viewId: 'zoomed', window: { x: null } }), none('no-place-known', 'the reset control of view "zoomed" shows the whole range on every channel, and this act leaves the y window in place')],
   ['a reset of y that leaves the x window in place', act({ verb: 'navigate', viewId: 'zoomed', window: { y: null } }), none('no-place-known', 'the reset control of view "zoomed" shows the whole range on every channel, and this act leaves the x window in place')],
   ['a reset of a view that shows no window: no reset control is drawn', act({ verb: 'navigate', viewId: 'plot', window: { x: null, y: null } }), none('no-place-known', 'view "plot" shows no window now, so it draws no reset control to press')],
@@ -201,10 +201,10 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   // the acts the library knows no place for
   ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
   // a clear of several selections in one act: the chips' clear-all button for every one; a list of one is that chip
-  ['a clear of every selection', act({ verb: 'select', viewId: 'selections:clear', clear: 'all' }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')],
+  ['a clear of every selection', act({ verb: 'select', viewId: 'selections:clear', clear: 'all' }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]', 'the clear all button')],
   ['a clear of the selection on one named view', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter'] }), chip('scatter')],
   // the chips' clear-all lands one clear naming each view they show: the act an agent's clear-all shows
-  ['a clear of the selections on named views', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter', 'bar'] }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]')],
+  ['a clear of the selections on named views', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter', 'bar'] }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]', 'the clear all button')],
   // the article by the written rule: "an" before a vowel letter
   ...([['annotate', 'an'], ['link', 'a'], ['describe', 'a'], ['navigate', 'a'], ['analyze', 'an'], ['fork', 'a'], ['reencode', 'a'], ['Edit', 'an']] as const).map(([verb, article]) => [`${article} ${verb} act`, act({ verb, viewId: 'scatter' }), none('no-place-known', `the library knows no place on screen where ${article} ${verb} act is made`)] as const),
 ];
