@@ -75,12 +75,12 @@ describe('tickTitle — a tick’s hover text', () => {
 });
 
 describe('flagTitle — a flag’s hover text', () => {
-  it('names every bookmark on the step and the commit they name', () => {
+  it('names the step and every bookmark on it', () => {
     const bookmarks = [
       { label: 'here', commitId: 'c3', ts: 1, by: 'user' as const, madeAt: '' },
       { label: 'again', commitId: 'c3', ts: 2, by: 'user' as const, madeAt: '' },
     ];
-    expect(flagTitle(at('c2', { bookmarks }).bars[2]!)).toBe('Bookmarked at #c3: “here”, “again”');
+    expect(flagTitle(at('c2', { bookmarks }).bars[2]!)).toBe('Bookmarked at step 3: “here”, “again”');
   });
 });
 

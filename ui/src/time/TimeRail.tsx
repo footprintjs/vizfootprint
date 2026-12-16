@@ -55,15 +55,18 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
   }
 
   const current = explore.at === null ? null : explore.at - 1;
+  /** The step that going to would change nothing: the one in view, unless words written at it are still ahead. */
+  const settled = explore.wordsAhead ? null : current;
   const ask = (index: number): void => {
-    onSeek?.(bars[index]!.target);
+    const { id, target = id } = bars[index]!;
+    onSeek?.(target);
   };
   const seekAt = (clientX: number): void => {
     const box = track.current!.getBoundingClientRect();
     if (box.width <= 0) return; // not laid out: no point on the rail can be named
     const index = railIndexAt((clientX - box.left) / box.width, count)!;
-    // the step this drag last asked for, else the step in view: asking for it again would change nothing
-    if (index === (dragged.current ?? current)) return;
+    // the step this drag last asked for, else the one in view: asking for it again would change nothing
+    if (index === (dragged.current ?? settled)) return;
     dragged.current = index;
     ask(index);
   };
@@ -77,7 +80,7 @@ export function TimeRail({ explore, shortHint, onSeek }: TimeRailProps): JSX.Ele
     if (to === null) return;
     event.preventDefault();
     event.stopPropagation(); // a host's own arrow-key handler does not also act on a key the rail took
-    if (to !== current) ask(to);
+    if (to !== settled) ask(to);
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>): void => {
     if (event.button !== 0) return;

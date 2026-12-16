@@ -37,13 +37,18 @@ export function visibleSteps(path: readonly CommitView[], cursor: string | null,
   const at = cursor === null ? undefined : barOf.get(cursor);
   const place = at ?? gap; // nothing when the cursor is not on this path
   const target = (index: number): string | null => steps[index]?.target ?? null;
+  const own = at === undefined ? null : target(at);
+  const wordsAhead = own !== null && own !== cursor;
   return {
     steps: steps as readonly VisibleStep[],
     /** The bar each step of the path is told on; a step with a place of its own is on none. */
     barOf: barOf as ReadonlyMap<string, number>,
     gap,
+    /** The cursor is on a step's bar and before words written at it: not yet where going to the step lands. */
+    wordsAhead,
     back: place === undefined ? null : target(place - 1),
-    forward: place === undefined ? null : target(at === undefined ? place : place + 1),
+    // past the last step there are only the words written at it, when the cursor is before them
+    forward: place === undefined ? null : target(at === undefined ? place : place + 1) ?? (wordsAhead ? own : null),
     hidden: path.length - steps.length,
   };
 }

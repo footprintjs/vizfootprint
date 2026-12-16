@@ -49,7 +49,7 @@ Use the commit ID for a direct seek. Positions change across branches.
 | Draw one rail or a bookmark tour | `timeTravelOf(state)` returns `explore` and `present`. For raw inputs use `timeTravelModel(input)`. |
 | Navigate | `historyActions(view)` provides `onSeek(id)`, `onStepBack()`, `onStepForward()` and `onReturnToNow()`. |
 | Save a place | `onNameBookmark(label)` uses the view's bookmark method. Legacy views may return no outcome. |
-| Omit steps from the rail | Recompute `timeTravelOf(state, { skip }).explore` on every update. Pass that result as the second argument to `historyActions` so the buttons seek visible neighbors. For a direct seek use the bar's `target`: the step, or the last note, caption or bookmark written at it that the rail leaves off. |
+| Omit steps from the rail | Recompute `timeTravelOf(state, { skip }).explore` on every update. Pass that result as the second argument to `historyActions` so the buttons seek visible neighbors. For a direct seek use `bar.target ?? bar.id`: `target` is there when the rail leaves off a note, caption or bookmark written at the step, and going there lands after it. |
 
 Filtering the rail is a display choice. Enforce access in the host before
 giving the view any records. Hovering or pointing alone adds no step.

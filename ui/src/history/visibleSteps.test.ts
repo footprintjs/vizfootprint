@@ -34,10 +34,18 @@ it('tells words left off the rail with the step they were written at: standing t
   });
   expect(at('split-note').cursorGap).toBeUndefined();
   for (const there of ['pick', 'pick-note', 'pick-flag']) expect(at(there)).toMatchObject({ at: 1, behind: 1, back: null, forward: 'split-note', stop: 'pick' });
-  expect(at('split')).toMatchObject({ at: 2, behind: 0, back: 'pick-flag', forward: null });
   expect(timeTravelModel({ ...written, cursor: 'split-note', skip: writing }).cursorLabel).toBe('x = region');
-  // with nothing left off, a step is gone to by its own id
-  expect(timeTravelModel(written).explore.bars.map(({ id, target }) => id === target)).toEqual([true, true, true, true, true]);
+  // with nothing left off, a step is gone to by its own id, and no bar names another place
+  expect(timeTravelModel(written).explore.bars.map((bar) => 'target' in bar)).toEqual([false, false, false, false, false]);
+  expect(timeTravelModel(written).explore).not.toHaveProperty('wordsAhead');
+});
+
+it('says when the cursor is on a step and before words written at it: those words are the next place to go, and it is not now', () => {
+  const at = (cursor: string) => timeTravelModel({ ...written, cursor, skip: writing }).explore;
+  expect(['pick', 'pick-note', 'pick-flag', 'split', 'split-note'].map((id) => at(id).wordsAhead)).toEqual([true, true, undefined, true, undefined]);
+  // on the newest step, before its note: the step is in view, now is after the note, and no step is between them
+  expect(at('split')).toMatchObject({ at: 2, behind: null, back: 'pick-flag', forward: 'split-note', stop: 'split' });
+  expect(at('split-note')).toMatchObject({ at: 2, behind: 0, forward: null });
 });
 
 it('words after a step that changed something and is left off too have no bar to stand on, nor have words before the first one', () => {

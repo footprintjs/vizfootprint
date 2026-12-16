@@ -53,6 +53,38 @@ it('standing on a note the rail leaves off, the bar shows the step it was writte
   expect(ask.mock.calls.flat()).toEqual(['pick-flag', 'pick-flag']); // after the note and the bookmark, so both stay with the step
 });
 
+it('before the words of the newest step, the bar does not say now, and every way forward goes after them', () => {
+  const ask = vi.fn();
+  const bar = (cursor: string) => <TimeTravelBar model={timeTravelOf({ ...written, cursor }, { skip: writing })} viewingPast={cursor !== 'split-note'} onSeek={ask} />;
+  const { container, rerender } = render(bar('split')); // a link names the step itself; its note is ahead
+  const words = (hook: string): string => container.querySelector(hook)!.textContent!;
+  const slider = screen.getByRole('slider');
+  expect(words('.vzf-timebar-step')).toBe('Step 2');
+  expect(words('.vzf-timebar-position')).toContain('Viewing the past');
+  expect(words('.vzf-timebar-position')).not.toContain('behind now'); // no step is between them, only words
+  expect(slider.getAttribute('aria-valuetext')).toBe('Step 2 of 2, by an agent: x = region');
+  const track = container.querySelector<HTMLElement>('.vzf-rail-track')!;
+  track.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 44, right: 100, bottom: 44, x: 0, y: 0, toJSON: () => ({}) });
+  const press = (): void => { slider.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, button: 0 })); };
+  fireEvent.click(screen.getByLabelText('Step forward'));
+  fireEvent.keyDown(slider, { key: 'End' });
+  press();
+  expect(ask.mock.calls.flat()).toEqual(['split-note', 'split-note', 'split-note']);
+  // after them there is nothing ahead, and the same press asks for nothing
+  rerender(bar('split-note'));
+  expect(words('.vzf-timebar-position')).toBe('Now');
+  expect(slider.getAttribute('aria-valuetext')).toBe('Step 2 of 2, by an agent: x = region, now');
+  fireEvent.keyDown(slider, { key: 'End' });
+  press();
+  expect(ask).toHaveBeenCalledTimes(3);
+});
+
+it('the bookmark dialog names the step in view, by its id and its label, also from the note written at it', () => {
+  render(<TimeTravelBar model={timeTravelOf(written, { skip: writing })} />);
+  fireEvent.click(screen.getByLabelText('Bookmark this step'));
+  expect(document.querySelector('.vzf-bookmark-target')?.textContent).toBe('marks commit #split — x = region');
+});
+
 it('routes hook actions through the projected targets and native bookmark acknowledgement', async () => {
   const seek = vi.fn(async () => ({ ok: true }));
   const view = {

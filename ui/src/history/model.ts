@@ -47,10 +47,10 @@ export function stepWriter(actor: unknown): StepWriter {
 export interface RailBar {
   readonly id: string;
   /**
-   * Where going to this step lands: the step itself, or the last note, caption or bookmark written at it when the rail
-   * leaves those out. They stay with the step, also when the next act starts a new path.
+   * Where going to this step lands when that is not the step itself: the last note, caption or bookmark written at it
+   * that the rail leaves out. They stay with the step, also when the next act starts a new path. Absent: `id`.
    */
-  readonly target: string;
+  readonly target?: string;
   readonly label: string;
   readonly actor: Actor;
   /** Who wrote this step ({@link stepWriter} of `actor`). */
@@ -96,8 +96,13 @@ export interface RailCoverage {
 export interface ExploreModel {
   /** The lineage the CURSOR stands on, root first. The head's lineage when the cursor is on it or there is no cursor. */
   readonly bars: readonly RailBar[];
-  /** Number of visible steps before a hidden cursor that changed something. No visible bar owns its position. */
+  /** Number of visible steps before a hidden cursor no bar owns: a step that changed something, or words before the first bar. */
   readonly cursorGap?: number;
+  /**
+   * The cursor is on a bar and before words written at that step (a link or a bookmark can name the step itself): the
+   * charts show the step, and an act here would leave the words on the old path. Going to the bar's `target` lands after them.
+   */
+  readonly wordsAhead?: true;
   /**
    * The ONE bar the keyboard enters the rail on: the cursor's when it is on the
    * rail, else the head's, else the last bar; null for an empty rail. A rail is
@@ -110,7 +115,7 @@ export interface ExploreModel {
    * How many steps the cursor stands behind now (the head) on this rail: 0 at
    * now, also when the rail leaves that step out. Null when it cannot be counted
    * here: the cursor or the head is on no bar of this rail (another lane, a
-   * cursor not in the log, no head).
+   * cursor not in the log, no head), or only words are between them (`wordsAhead`).
    */
   readonly behind: number | null;
   /** Where a step back lands, or null when there is nowhere to go. */
@@ -191,11 +196,13 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
     if (at >= 0) flags.set(at, [...(flags.get(at) ?? []), b.label]);
   }
   const headAt = placeOf(head);
+  const onlyWordsBehind = rail.wordsAhead && cursorAt === headAt;
   return {
     ...(gap !== undefined && { cursorGap: gap }),
+    ...(rail.wordsAhead && { wordsAhead: true as const }),
     bars: steps.map(({ step: c, target }, i) => ({
       id: c.id,
-      target,
+      ...(target !== c.id && { target }),
       label: c.label,
       actor: c.actor,
       writer: stepWriter(c.actor),
@@ -212,7 +219,7 @@ function exploreModel(input: TimeTravelInput, bookmarks: readonly BookmarkView[]
     stop: steps.at(cursorAt >= 0 ? cursorAt : headAt)?.step.id ?? null, // with neither on a bar, the last one
     at: cursorAt >= 0 ? cursorAt + 1 : null,
     // a hidden step that is now itself has nothing behind it: no bar is needed to count that
-    behind: cursorAt >= 0 && headAt >= cursorAt ? headAt - cursorAt : gap !== undefined && cursor === head ? 0 : null,
+    behind: cursorAt >= 0 && headAt >= cursorAt && !onlyWordsBehind ? headAt - cursorAt : gap !== undefined && cursor === head ? 0 : null,
     back: input.skip ? rail.back : stepBackTarget(commits, cursor),
     forward: input.skip ? rail.forward : stepForwardTarget(commits, cursor, head),
     coverage: {

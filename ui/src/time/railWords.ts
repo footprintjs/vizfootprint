@@ -43,7 +43,7 @@ export function stepValueText(explore: ExploreModel): string {
     return `${count === 0 ? '' : `${side} step ${step} of ${String(count)}. `}The current step is hidden on this rail`;
   }
   if (bar === undefined) return explore.coverage.cursorMissing ? 'No step in view: the cursor is not among the recorded steps' : 'No step in view';
-  return `Step ${String(bar.position)} of ${String(bar.of)}, ${writerWords(bar.writer)}: ${bar.label}${bookmarkWords(bar)}${bar.head ? ', now' : ''}`;
+  return `Step ${String(bar.position)} of ${String(bar.of)}, ${writerWords(bar.writer)}: ${bar.label}${bookmarkWords(bar)}${bar.head && !explore.wordsAhead ? ', now' : ''}`;
 }
 
 /** One tick's hover text. */
@@ -53,9 +53,9 @@ export function tickTitle(bar: RailBar): string {
   return `Step ${String(bar.position)} · ${writerWords(bar.writer)} · #${bar.id} ${bar.label}${intent}${flags}${bar.head ? ' · now' : ''}`;
 }
 
-/** A bookmark flag's hover text: the names, and the commit they name. */
+/** A bookmark flag's hover text: the step, and the names given at it. A name may mark words written there, so no commit is named. */
 export function flagTitle(bar: RailBar): string {
-  return `Bookmarked at #${bar.id}: ${bar.bookmarkNames.map((name) => `“${name}”`).join(', ')}`;
+  return `Bookmarked at step ${String(bar.position)}: ${bar.bookmarkNames.map((name) => `“${name}”`).join(', ')}`;
 }
 
 /**

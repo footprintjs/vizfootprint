@@ -14,7 +14,7 @@ const unconfirmed = 'The bookmark could not be confirmed. Check your bookmarks b
 
 export interface BookmarkModalProps {
   readonly open: boolean;
-  /** The commit the bookmark will mark (the current cursor). */
+  /** The commit shown as the one marked. The bar passes the step in view: a bookmark made on words written at it shows on that step. */
   readonly commitId: string | null;
   /** Optional short label of that commit, shown beside its id. */
   readonly commitLabel?: string;
