@@ -297,6 +297,7 @@
     padding: 7px 15px 8px;
     border-radius: 99px;
     background: rgb(24 18 44 / 74%);
+    color: #ffffff; /* a dark pill in both skies */
   }
   .js .road:not(.is-flat) .road-cards .start p {
     max-width: none;
@@ -365,8 +366,10 @@
   outline-color: var(--on-sky);
 }
 
-/* By day the last words stand dark on the light sky. */
-[data-theme='light'] .road.floor:not(.is-flat) .road-cards .party > div {
-  color: #1d1446;
-  text-shadow: 0 2px 22px rgb(255 255 255 / 85%);
+/* By day the last words stand dark on the light sky (only where they stand in the sky, not on a flat card). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme='light'].js .road.floor:not(.is-flat) .road-cards .party > div {
+    color: #1d1446;
+    text-shadow: 0 2px 22px rgb(255 255 255 / 85%);
+  }
 }

@@ -5,7 +5,7 @@ import { BEATS, LAST } from './floor/script.ts';
 const left = (i: number) => `left:${((i / LAST) * 100).toFixed(2)}%;top:9px`;
 ---
 
-<section class="road floor is-dark" style={`--stops:${LAST}`} aria-label="How a screen becomes context">
+<section class="road floor" style={`--stops:${LAST}`} aria-label="How a screen becomes context">
   <div class="road-stage">
     <canvas aria-hidden="true"></canvas>
     <ol class="road-cards">

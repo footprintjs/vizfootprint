@@ -17,6 +17,8 @@ type Act = (p: number, clock: number) => void;
 /** From when to when, within the beat before a stop. */
 const just = (stop: number, from: number, to: number, p: number) => win(stop - 1 + from, stop - 1 + to, p);
 
+const FOG = { day: new Color(DAY), night: new Color(SKY) } as const;
+
 export class Floor implements Picture {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -395,7 +397,7 @@ export class Floor implements Picture {
     this.camera.lookAt(to);
     this.camera.updateMatrixWorld();
     const day = isDay();
-    this.fog.color.set(day ? DAY : SKY); // the far land fades into whichever sky the page wears
+    this.fog.color.copy(day ? FOG.day : FOG.night); // the far land fades into whichever sky the page wears
     this.land.draw(x, clock, dawnAt(p), day);
     this.sunrise(p, clock, far);
     [this.fog.near, this.fog.far] = [far + 8, far + 90];
