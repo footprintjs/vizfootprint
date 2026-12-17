@@ -53,7 +53,7 @@ import type { TitledColumn } from 'vizfootprint/def';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useMemo } from 'react';
+import { useMemo, type JSX } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ColumnView, ViewEncoding, FitView } from '../adapter/types.js';
 import type { RenderSelection } from '../contract/types.js';

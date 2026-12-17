@@ -1,5 +1,5 @@
 /** Geometry of a brush in the plot's SVG coordinate system: one axis (a band) or both (a box). */
-import type { PointerEvent } from 'react';
+import type { JSX, PointerEvent } from 'react';
 import type { Continues } from './rangeInForce.js';
 
 export type BrushAxis = 'x' | 'y';

@@ -6,6 +6,7 @@
  * per-test table (a discovery row is tinted) and a plain-language headline for
  * the most recent test. Controlled by the adapter's `ledger` view.
  */
+import type { JSX } from 'react';
 import type { LedgerView } from '../adapter/types.js';
 import { pValueWords } from './format.js';
 

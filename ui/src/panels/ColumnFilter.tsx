@@ -42,7 +42,7 @@
  * it is not where a person makes one, and the pointer finds no place there.
  */
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { JSX, FormEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WordsOptions } from 'vizfootprint/session';
 import type { ColumnView, SelectionView } from '../adapter/types.js';

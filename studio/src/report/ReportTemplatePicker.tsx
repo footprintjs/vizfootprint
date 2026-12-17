@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type JSX } from 'react';
 
 const templates = [
   { id: 'scroll', label: 'Scroll', icon: 'M2 4h9M2 8h9M2 12h9M2 16h6M15 4h9v9h-9z' },

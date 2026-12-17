@@ -48,7 +48,8 @@ function run(label, executable, ...args) {
 
 function verifyTemporaryMetadata() {
   assert.deepEqual(parsed(readPair('package.json')), manifest);
-  for (const path of [...manifestPaths, 'demo-agent/package.json']) assert.equal(JSON.parse(readFileSync(path)).private, true, path);
+  for (const path of manifestPaths) assert.equal(JSON.parse(readFileSync(path)).publishConfig.access, 'public', path);
+  assert.equal(manifest.demo.private, true, 'demo-agent must stay private');
   return inspectSuiteLock(parsed(originalLock), parsed(readPair('package-lock.json')), manifest, profile);
 }
 

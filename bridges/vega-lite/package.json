@@ -1,13 +1,12 @@
 {
   "name": "vizfootprint-vega-lite",
-  "version": "9.5.0",
-  "private": true,
+  "version": "9.6.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
     "directory": "bridges/vega-lite"
   },
-  "description": "The one first-party renderer bridge for vizfootprint-ui: mounts a single-view Vega-Lite spec as a contract Renderer \u2014 handshake, capability derivation from the spec, host-owned data/selection mirroring, and a SYNTHESIZED brush-completion signal (one honest interval emission per completed gesture). Part of the footprintjs family.",
+  "description": "A Vega-Lite renderer bridge for VizFootprint dashboards.",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -40,8 +39,8 @@
     "vega-lite": "6.4.3"
   },
   "peerDependencies": {
-    "vizfootprint": "^9.5.0",
-    "vizfootprint-ui": "^9.5.0"
+    "vizfootprint": "^9.6.0",
+    "vizfootprint-ui": "^9.6.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -49,6 +48,22 @@
     "typescript": "^5.5.0",
     "vitest": "^4.0.0",
     "vizfootprint": "file:../..",
-    "vizfootprint-ui": "9.5.0"
+    "vizfootprint-ui": "9.6.0"
+  },
+  "keywords": [
+    "visualization",
+    "dashboard",
+    "charts",
+    "provenance",
+    "typescript",
+    "react"
+  ],
+  "homepage": "https://footprintjs.github.io/vizfootprint/",
+  "bugs": {
+    "url": "https://github.com/footprintjs/vizfootprint/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

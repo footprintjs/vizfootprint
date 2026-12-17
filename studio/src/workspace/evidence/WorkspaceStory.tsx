@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type JSX } from 'react';
 import { amountText } from 'vizfootprint/def';
 import { useEmphasis } from '../../report/emphasis.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';

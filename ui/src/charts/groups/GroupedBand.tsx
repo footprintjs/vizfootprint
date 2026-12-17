@@ -1,4 +1,4 @@
-import type { PointerEventHandler } from 'react';
+import type { JSX, PointerEventHandler } from 'react';
 import { unitSign } from '../../primitives/amount.js';
 import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
 import type { useMarkScreen } from '../markScreen.js';

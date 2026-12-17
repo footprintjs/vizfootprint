@@ -1,12 +1,11 @@
 {
   "name": "vizfootprint",
-  "version": "9.5.0",
-  "private": true,
+  "version": "9.6.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git"
   },
-  "description": "Experimental Beta: Causal/agent provenance layer for coordinated interactive visualization — cause-tagged clauses on a selection port (built-in, or Mosaic behind an optional adapter), append-only branching provenance, declared analyses with online FDR. Part of the footprintjs family.",
+  "description": "TypeScript sessions for linked charts, AI tools, evidence and replayable dashboard history.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -208,6 +207,18 @@
     }
   },
   "keywords": [
-    "beta"
-  ]
+    "visualization",
+    "dashboard",
+    "charts",
+    "provenance",
+    "typescript"
+  ],
+  "homepage": "https://footprintjs.github.io/vizfootprint/",
+  "bugs": {
+    "url": "https://github.com/footprintjs/vizfootprint/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

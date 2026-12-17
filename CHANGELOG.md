@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 9.6.0 — 2026-12-16
+
+- Install core, React UI, Studio and the Vega-Lite bridge as separate packages. AgentFootprint stays optional. GitHub archives remain available for offline use.
+- Use React 18 or 19 types when checking UI and Studio declarations in a TypeScript application.
+- Follow links in shipped guides through prereleases and stable releases. The guides now track the release tag in the packaged agent index too.
 
 - Read what a step did in its short label. A step with no reason now says `category = Formal`, not only `category`, on the time bar, the branch map, note links and stories. A long column name or value is cut to 60 characters.
 - Find a reason on a selection step only when someone gave one. Pressing a mark, brushing, clearing or leaving values out used to record words such as `point category` or `clear bar` for the person. Now `cause.intent` is absent. This holds for `emit`, `clear`, `clearAll` and `setPolarity` on the session view, and for an agent’s `clear_all`.

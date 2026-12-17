@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { atRelease, guideFiles, isGuide } from '../../scripts/guides/release-links.mjs';
 import { brokenLinks } from '../../scripts/release/consumer/readme-links.mjs';
 import { PACKAGES } from '../../scripts/release/lockstep.mjs';
 
@@ -29,6 +30,9 @@ describe('a guide that ships in a package', () => {
     it(`${pkg.name}: every link works once it is installed`, { timeout: 60_000 }, () => {
       const { files, version } = packed(pkg);
       expect(files).toContain('README.md');
+      const manifest = JSON.parse(readFileSync(join(ROOT, pkg.dir, 'package.json'), 'utf8'));
+      const inventory = guideFiles(pkg.dir, manifest.files);
+      expect(inventory).toEqual(expect.arrayContaining(files.filter(isGuide).map(file => posix.join(pkg.dir, file))));
       expect(brokenLinks({
         files,
         version,
@@ -37,6 +41,24 @@ describe('a guide that ships in a package', () => {
       })).toEqual([]);
     });
   }
+
+  it('retags guides, source folders and images through stable and preview releases', () => {
+    const guide = tag => [
+      `[checks](${REPOSITORY}/blob/v${tag}/.github/workflows/checks.yml#run)`,
+      `[UI](${REPOSITORY}/tree/v${tag}/ui)`,
+      `<img src="${REPOSITORY}/raw/v${tag}/chart.svg?raw=true">`,
+      `![Chart](https://raw.githubusercontent.com/footprintjs/vizfootprint/v${tag}/chart.svg)`,
+      `[Release archive](${REPOSITORY}/releases/tag/v1.1.0-beta.1)`,
+      `[Main](${REPOSITORY}/blob/main/README.md)`,
+      '[Other](https://github.com/other/vizfootprint/blob/v1.1.0/README.md)',
+    ].join('\n');
+    let text = guide('1.1.0');
+    for (const version of ['1.2.0', '1.3.0-beta.0', '1.3.0-beta.1', '1.3.0-rc.0+42', '1.3.0']) {
+      text = atRelease(text, version);
+      expect(text).toBe(guide(version));
+      expect(atRelease(text, version)).toBe(text);
+    }
+  });
 
   const REPOSITORY = 'https://github.com/footprintjs/vizfootprint';
   /** The wrong links of a package that holds these guides and `src/a.ts`, from a checkout that also holds `ui/README.md`. */

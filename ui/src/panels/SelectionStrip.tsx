@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react';
 
 /** The same controls live in the single-line track and its expanded view.
  * In particular, the agent and the keyboard always find one clear button per filter. */

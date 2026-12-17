@@ -26,6 +26,7 @@
  * span always counts the characters exactly as the author wrote them, markers
  * and all. Off by default.
  */
+import type { JSX } from 'react';
 import type { ProseRefView } from '../adapter/types.js';
 import { useLinkedPhrases } from '../linkedPhrases/useLinkedPhrases.js';
 import type { PhraseLinking } from '../linkedPhrases/savedRows.js';

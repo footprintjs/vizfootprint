@@ -37,7 +37,7 @@ import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
-import { useRef, type ReactNode } from 'react';
+import { useRef, type JSX, type ReactNode } from 'react';
 import { PAD, plotOf, mapStamp, ringPicture, type MapSpace } from './mapSpace.js';
 import { regionalFit } from './regionalFit.js';
 import { observeRecord } from './recordRef.js';

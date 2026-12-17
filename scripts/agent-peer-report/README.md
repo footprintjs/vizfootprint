@@ -11,7 +11,7 @@ installed dependency tree. This is the charts-only installation contract.
 Installer refusal is an observation, not a failed source gate. A spawn/transport
 failure aborts the report rather than inventing a compatibility verdict. The
 workflow uploads only the compact report/log files, not consumer installations.
-Viz remains private: a file install of its real pack is not npm publication.
+This report tests local archives. Only the release workflow publishes to npm.
 
 The same workflow runs the original whole-suite command list with two
 alternate Node 22 graphs. The AgentFootprint 16 row keeps the public engine

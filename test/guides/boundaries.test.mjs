@@ -31,11 +31,21 @@ describe('README boundaries', () => {
     for (const barrel of ['./src/agent/index.ts', './src/links/index.ts', './src/session/index.ts']) expect(read(barrel)).not.toContain('routeIntent');
   });
 
-  it('all four packages are private, so none can be published to npm', () => {
-    expect(notYet).toContain('**Not on npm.**');
-    for (const manifest of ['./package.json', './ui/package.json', './studio/package.json', './bridges/vega-lite/package.json']) {
-      expect(JSON.parse(read(manifest)).private, manifest).toBe(true);
+  it('documents the four public packages and keeps the agent demo and docs site private', () => {
+    const install = section('Status and install');
+    expect(install).toContain('The agent demo and docs site are private applications.');
+    expect(notYet).not.toContain('Not on npm');
+    expect(install).not.toContain('None is on npm');
+    const { workspaces } = JSON.parse(read('./package.json'));
+    expect(workspaces).toEqual(['ui', 'studio', 'bridges/vega-lite']);
+    for (const dir of ['.', ...workspaces]) {
+      const manifest = JSON.parse(read(`./${dir}/package.json`));
+      expect(manifest.private).not.toBe(true);
+      expect(manifest.publishConfig.access).toBe('public');
+      expect(install).toMatch(new RegExp('npm install [^`\\n]*\\b' + manifest.name + '(?=[` ])'));
     }
-    expect(JSON.parse(read('./package.json')).workspaces).toEqual(['ui', 'studio', 'bridges/vega-lite']);
+    for (const dir of ['demo-agent', 'docs-site']) {
+      expect(JSON.parse(read(`./${dir}/package.json`)).private).toBe(true);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from 'react';
+import { useContext, type JSX, type ReactNode } from 'react';
 import { storeFor, type DashboardContext } from './store.js';
 import { Registry } from './useChartDescription.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';

@@ -6,8 +6,10 @@ import { INSTALL, ON_NPM } from './packages';
 {
   !ON_NPM && (
     <p>
-      The packages are not on npm yet. Each <a href="https://github.com/footprintjs/vizfootprint/releases/latest">GitHub release</a> carries the package files and their checksums. Download all of them, check them and install the two you need:
+      Download all four packages and SHA256SUMS from the same <a href="https://github.com/footprintjs/vizfootprint/releases/latest">GitHub release</a>. Check that every file passes before installing core and UI.
     </p>
   )
 }
 <Code code={INSTALL} lang="sh" frame="none" />
+
+{ON_NPM && <p>For older versions, <a href="https://github.com/footprintjs/vizfootprint/releases">download the matching archives and checksums</a>.</p>}

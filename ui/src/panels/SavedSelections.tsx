@@ -12,6 +12,7 @@
  * A picture whose conditions are ALL live already reads as live and offers
  * nothing: there is nothing to apply.
  */
+import type { JSX } from 'react';
 import type { SavedSelectionView, SelectionView } from '../adapter/types.js';
 import { chipWords } from './SelectionChips.js';
 

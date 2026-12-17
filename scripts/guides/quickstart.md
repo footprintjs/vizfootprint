@@ -6,13 +6,15 @@ If you have the shareable ZIP, open **dashboard.html** directly in a browser. Cl
 
 ## Run a real tool twice
 
-Use Node 22 or 24. From the matching [GitHub release](https://github.com/footprintjs/vizfootprint/releases), download the core, UI and Studio archives. For a development checkout run `npm run pack:release` after installing dependencies and use the files in `release/`. In a fresh copy of this skill folder, put the three matching archives beside this README. npm fetches the remaining dependencies. No model key is needed.
+Use Node 22 or 24. Start in a fresh copy of this skill folder. Only this example uses AgentFootprint. No model key is needed.
 
 ```sh
 npm init -y
-npm install --save-exact --ignore-scripts --strict-peer-deps ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz agentfootprint@20.23.0 footprintjs@14.6.0 foottrace@2.3.2 react@18.3.1 react-dom@18.3.1
+npm install --save-exact --ignore-scripts --strict-peer-deps vizfootprint vizfootprint-ui vizfootprint-studio agentfootprint@21.8.0 footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1
 node examples/agent.mjs
 ```
+
+For an archive build, use the three matching packages from a [GitHub release](https://github.com/footprintjs/vizfootprint/releases) or from `npm run pack:release`. Replace the three VizFootprint names in the command with their local `.tgz` paths.
 
 The [runnable program](examples/agent.mjs) uses a scripted model and a real Viz session. It registers one read, asks which views are available and follows up with “Then do that.” The second request must contain the earlier question and delivered answer. The program checks that both calls reached the session.
 

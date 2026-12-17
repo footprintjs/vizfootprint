@@ -7,6 +7,7 @@
  * `scaleHueStyle`); the ring and the hover cue stay the brand's either way,
  * because they are about the click and not about the scale.
  */
+import type { JSX } from 'react';
 import { keyActivates } from './pointSelect.js';
 import { AXIS_LABEL_CHAR_PX, clipToWidth } from './scales.js';
 import { scaleHueStyle } from './scaleHue.js';

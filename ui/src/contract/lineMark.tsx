@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { VizLine, type VizLineProps } from '../charts/VizLine.js';
 import { hoverPort } from '../charts/hover/index.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';

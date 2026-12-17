@@ -16,10 +16,9 @@ describe('README.md: a count written as a word is the count in the code', () => 
     expect(section('Not yet')).toContain(`\`since\` works from the last ${word(LENS_MEMO_DEPTH)} positions the agent read`);
   });
 
-  it('the number of packages, in both places it is written', () => {
+  it('the number of packages in the install guide', () => {
     const count = word(1 + JSON.parse(read('./package.json')).workspaces.length);
-    expect(section('Not yet')).toContain(`The ${count} packages in this repository are marked \`private\``);
-    expect(section('Status and install')).toContain(`Its ${count} packages are`);
+    expect(section('Status and install')).toContain(`The ${count} packages share a version`);
   });
 });
 

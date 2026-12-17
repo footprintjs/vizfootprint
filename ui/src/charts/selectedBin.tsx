@@ -13,6 +13,7 @@
  */
 
 /** The least height a selected bin's outline is drawn at, in pixels: twice its 2 px stroke, so it reads as a box round the bin, not a line on the baseline. */
+import type { JSX } from 'react';
 export const MIN_SELECTED_HEIGHT = 4;
 
 export interface SelectedBinProps {

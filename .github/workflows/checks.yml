@@ -139,9 +139,8 @@ jobs:
           npm ls footprintjs foottrace --all
           npm ls --prefix demo-agent agentfootprint footprintjs foottrace --all
           node scripts/native-cohort.mjs identity
-      - name: Keep every workspace private
-        run: |
-          node --input-type=module -e "import {readFileSync} from 'node:fs'; for (const file of ['package.json', 'ui/package.json', 'studio/package.json', 'bridges/vega-lite/package.json']) { if (JSON.parse(readFileSync(file, 'utf8')).private !== true) throw new Error(file + ' must stay private'); }"
+      - name: Check release boundaries and the private demos
+        run: node --test scripts/release/publication/*.node-test.mjs
       - run: npm run typecheck:demo-agent
       # the figure-adapter example is typed against the BUILT ui package's public types, as a consumer's code is
       - run: npm run typecheck:examples
@@ -189,7 +188,7 @@ jobs:
   installed-examples:
     needs: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -206,17 +205,22 @@ jobs:
       - run: npm install --global npm@11.19.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: viz-pack-${{ matrix.node }}-${{ github.event.pull_request.head.sha || github.sha }}
+          # Qualify the same Node 24 archives on both consumer runtimes.
+          name: viz-pack-24-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/viz-pack
       - name: Bundle installed charts without optional agents or DuckDB
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
-        run: npm run check:consumer -- --online
+        run: npm run check:consumer -- --online --publication
       - name: Verify checksums and run examples with installed packages
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
-        run: npm run check:consumer -- --full --online
+        run: npm run check:consumer -- --full --online --publication
       - name: Trace a recorded value and a missing link in the packed core on FootPrintJS 15
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
         run: node scripts/release/consumer/engine-15.mjs --online
+      - name: Compile and render fresh applications with React 18 and 19
+        env:
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: node scripts/release/consumer/current.mjs --online

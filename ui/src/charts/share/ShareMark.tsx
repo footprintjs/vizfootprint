@@ -29,6 +29,7 @@
  * `pointer-events: auto` rule cannot override): the chart's own mark stays
  * the one target.
  */
+import type { JSX } from 'react';
 import { hatchPath } from './hatch.js';
 import type { Share } from './rule.js';
 

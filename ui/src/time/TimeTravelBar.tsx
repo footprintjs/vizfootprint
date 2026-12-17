@@ -27,7 +27,7 @@ import { createPortal } from 'react-dom';
 import { TimeMenu } from '../layout/timeMenu.js';
 import { useBarWidth } from './useBarWidth.js';
 import { timeBarLayout } from './timeBarLayout.js';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { requestStep } from '../history/actions.js';
 import type { TimeTravelModel } from '../history/model.js';
 import { railScope } from './rail.js';

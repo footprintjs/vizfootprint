@@ -55,7 +55,7 @@ import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes } from './frameWarnings/MarginNotes.js';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type JSX } from 'react';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';

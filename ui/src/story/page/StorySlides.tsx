@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 
 type Slide = { readonly id: string | number };
 

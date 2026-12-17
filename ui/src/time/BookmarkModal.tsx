@@ -6,7 +6,7 @@
  * step, or the commit where there is no step to name. An empty name falls back to
  * `defaultName` (the bar passes `bookmark-N`).
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import type { DescribeOutcome } from '../adapter/sessionView.js';
 import { VizModal } from '../layout/VizModal.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';

@@ -16,7 +16,7 @@
  *     responses its kind allows; null = back to the rule. Beneath them, the
  *     edges the map DECLINED, said as notes in the map's own words.
  */
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import { layerAddress } from 'vizfootprint/def';
 import type { DeclinedEdgeView, LinkGraphView, ProposalView, ProseStatusView, ViewView } from '../adapter/types.js';
 import type { LinkEdit } from '../adapter/sessionView.js';

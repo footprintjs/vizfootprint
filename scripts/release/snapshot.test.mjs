@@ -41,8 +41,9 @@ it('preserves the core receipt and binds the same four archives and both checksu
     writeSnapshot(target, dir, archives, source);
     const read = file => readFileSync(join(target, file));
     const files = [...archives.map(a => a.filename), ...Object.values(CHECKSUM_FILES)];
-    expect(readdirSync(target).sort()).toEqual([...files, 'source.json', 'npm-pack.json'].sort());
+    expect(readdirSync(target).sort()).toEqual([...files, 'source.json', 'npm-pack.json', 'npm-pack-all.json'].sort());
     expect(JSON.parse(read('npm-pack.json'))).toEqual([archives[0].report]);
+    expect(JSON.parse(read('npm-pack-all.json'))).toEqual(archives.map(a => a.report));
     const assets = files.map(filename => ({
       filename, bytes: read(filename).length, sha256: createHash('sha256').update(read(filename)).digest('hex'),
     }));

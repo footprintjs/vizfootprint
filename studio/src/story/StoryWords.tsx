@@ -47,7 +47,7 @@
  * pair of asterisks still reads bold. Nothing here records anything: a hover,
  * a pin and a seek are not acts.
  */
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { CitedLink, marksBetween, pieces, useLinkedPhrases, type CitedTarget, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
 import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint-ui/story';
 import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';

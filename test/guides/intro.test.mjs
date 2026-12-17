@@ -30,16 +30,18 @@ it('keeps local assets and links in the introduction usable from a checkout', ()
   }
 });
 
-it('starts with the runnable example and pins its runtime dependencies to the tested lock', () => {
+it('starts with a runnable example and documents both npm and the checkout lock', () => {
   const quick = section('Quick start');
   // The peer report temporarily replaces the working lock to exercise older
-  // hosts. The quick start always describes the authored release graph.
+  // hosts. The archive fallback also records the authored checkout versions.
   const lock = JSON.parse(process.env.SOURCE_HEAD
     ? execFileSync('git', ['show', 'HEAD:package-lock.json'], { cwd: here('./'), encoding: 'utf8' })
     : read('./package-lock.json'));
   for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
     expect(quick).toContain(name + '@' + lock.packages['node_modules/' + name].version);
   }
+  expect(quick).toContain('npm install vizfootprint vizfootprint-ui vizfootprint-studio ');
+  expect(quick).toContain('npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz');
   expect(quick).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
   expect(readme.indexOf('shasum -a 256')).toBeLessThan(readme.indexOf('Upgrading from 8.x'));
 });
@@ -53,4 +55,11 @@ it('points installed readers to the source examples at their release tag', () =>
     const url = new URL(`v${version}/${path}`, 'https://github.com/footprintjs/vizfootprint/blob/');
     expect(examples).toContain(`](${url.href})`);
   }
+});
+
+it('keeps the starter chart in both READMEs in sync with the installed example', () => {
+  const first = markdown => markdown.match(/^```tsx\n([\s\S]*?)^```/m)?.[1];
+  const chart = first(section('Quick start'));
+  expect(chart).toContain('export function FirstChart()');
+  expect(first(read('./ui/README.md'))).toBe(chart);
 });

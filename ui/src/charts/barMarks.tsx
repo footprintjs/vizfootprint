@@ -4,7 +4,7 @@
  * transparent pointer target over its slot column ({@link BarHit}) and the bar
  * itself, the one accessible button ({@link BarButton}).
  */
-import type { PointerEventHandler } from 'react';
+import type { JSX, PointerEventHandler } from 'react';
 import { observeRecord } from './recordRef.js';
 import type { RecordRef } from '../compose/links/types.js';
 import { MAX_SCREEN_ROWS } from '../contract/locate.js';

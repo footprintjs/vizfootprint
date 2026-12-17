@@ -2,6 +2,8 @@
 
 The home page and the guides of VizFootprint, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build). It is private and is in no package.
 
+Building this website requires Node.js 22.23.4 or newer for Astro and the checks that run TypeScript examples directly.
+
 ```sh
 npm ci                # in the repository's root first: builds the library the site imports
 cd docs-site

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { LEGEND_ROW, layoutLegend } from '../legend/layout.js';
 import { groupDash, groupInk, type GroupRead } from './groups.js';
 

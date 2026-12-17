@@ -19,7 +19,7 @@
  * Ordering: the current path first, then most recent activity first (the tip's
  * logical timestamp — never a fabricated wall-clock).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { VizModal } from '../layout/VizModal.js';
 import { HIDDEN_NOT_ERASED, type PathsView, type PathView } from '../adapter/types.js';
 

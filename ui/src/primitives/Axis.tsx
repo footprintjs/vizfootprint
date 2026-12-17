@@ -34,6 +34,7 @@
  *
  * It renders and nothing else: no state, no measuring, no data.
  */
+import type { JSX } from 'react';
 import { labelCentre, squeezedLength, TICK_SLANT_DEG, TICK_SLANT_DROP, type LabelEdges } from './scales.js';
 import { scaleHueStyle } from './scaleHue.js';
 

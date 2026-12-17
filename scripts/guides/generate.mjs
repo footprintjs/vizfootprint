@@ -2,7 +2,8 @@ import { readdirSync } from 'node:fs';
 import { deepStrictEqual } from 'node:assert/strict';
 import { checkedFile, document, read, snippet } from './document.mjs';
 import { foundationSummary } from './foundations.mjs';
-import { libraryIndex, releaseTag, sourceGuides } from './library.mjs';
+import { libraryIndex, releaseTag } from './library.mjs';
+import { atRelease, guideFiles } from './release-links.mjs';
 
 const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
@@ -17,18 +18,14 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
-// Cross-package guides, excluded examples and screenshots follow the release tag.
-const guides = ['PACKAGING.md', ...['', ...workspaces].flatMap(dir => {
-  const prefix = dir ? dir + '/' : '';
-  return [prefix + 'README.md', ...sourceGuides(prefix + 'src')];
-})];
+const guides = ['', ...workspaces].flatMap(dir =>
+  guideFiles(dir, JSON.parse(read(dir ? dir + '/package.json' : 'package.json')).files));
+const generated = ['src/library.md', 'examples/README.md', 'skills/vizfootprint/README.md', 'skills/vizfootprint/references/comparison.md'];
 for (const file of guides) {
+  if (generated.includes(file)) continue;
   const original = read(file);
   const text = file === 'README.md' ? foundationSummary(original) : original;
-  const tagged = text.replace(
-    /(https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/blob|raw\.githubusercontent\.com\/footprintjs\/vizfootprint)\/v)[\d.]+(?=\/)/g,
-    (_, prefix) => prefix + version,
-  );
+  const tagged = atRelease(text, version);
   if (tagged !== original) checkedFile(file, tagged, write);
 }
 document('src/library.md', libraryIndex(), write);
@@ -37,6 +34,7 @@ document('examples/README.md', [
   '# Runnable examples', '',
   'Find a [public import, source file or feature guide](../src/library.md) across all four packages.', '',
   'Run a file with Node 22 or 24 from a built checkout or an installed core package. For example, run `node examples/selection-history.mjs` from the package root.', '',
+  'The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1.1` in your app.', '',
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
   '[Run the complete browser walkthrough](' + exampleSource + 'host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
@@ -47,6 +45,6 @@ document('examples/README.md', [
 
 const dir = 'skills/vizfootprint/';
 const example = snippet(read(dir + 'examples/agent.mjs'), 'continue');
-const template = read('scripts/guides/quickstart.md');
+const template = atRelease(read('scripts/guides/quickstart.md'), version);
 deepStrictEqual(template.split('<!-- continue -->').length, 2);
 document(dir + 'README.md', template.replace('<!-- continue -->', () => example), write);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type JSX, type CSSProperties, type ReactNode } from 'react';
 
 /** A chart can stick only inside its own section and must leave room for reading. */
 export function StickySection({ id, title, body, figures, grid, inset = 0 }: {

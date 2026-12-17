@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { amountText } from '../../primitives/amount.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 import { edgeLabel, type BinGeom } from '../histogramBins.js';

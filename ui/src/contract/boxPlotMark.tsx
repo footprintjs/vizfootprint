@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { VizBoxPlot } from '../charts/VizBoxPlot.js';
 import { boundField } from '../charts/binding.js';
 import type { WarningPlacementOption } from '../charts/frameWarnings/WarningNotes.js';

@@ -34,7 +34,7 @@
  * the page already holds and records nothing.
  */
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { JSX, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ScrollyView, assemblePost } from 'storydeck';
 import type { Section } from 'storydeck';
@@ -149,7 +149,8 @@ export function StoryStage({ post, session, children, dwellMs = DEFAULT_DWELL_MS
     [],
   );
   figure.retell({ post, firstBeats, dwellMs });
-  const now = useSyncExternalStore(figure.subscribe, figure.now);
+  // The figure stays on its initial beat-free snapshot until the lens mounts.
+  const now = useSyncExternalStore(figure.subscribe, figure.now, figure.now);
 
   /** Put the reader's narrative on a beat, so the words follow the figure the citation just moved. */
   const scrollToBeat = useCallback((beatIndex: number): void => {

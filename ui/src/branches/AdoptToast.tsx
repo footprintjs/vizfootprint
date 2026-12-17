@@ -10,7 +10,7 @@
  * Same manners as the ForkToast: `role="status"` (polite), dismissible,
  * auto-hides, entrance animation obeys `prefers-reduced-motion` (CSS).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import type { AdoptSummaryView } from '../adapter/types.js';
 
 export interface AdoptToastProps {

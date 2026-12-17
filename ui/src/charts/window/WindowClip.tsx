@@ -7,7 +7,7 @@
  *
  * Only while a window is drawn: a whole chart's markup is exactly what it was.
  */
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 export interface WindowClipProps {
   readonly on: boolean;

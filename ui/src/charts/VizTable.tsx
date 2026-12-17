@@ -61,7 +61,7 @@
  */
 import { useId, useMemo, useRef, useState } from 'react';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
-import type { KeyboardEvent } from 'react';
+import type { JSX, KeyboardEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { numberText } from '../primitives/amount.js';

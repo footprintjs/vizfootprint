@@ -51,7 +51,14 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 - React renders a chart and a report picker on the server. The bridge accepts a supported chart and rejects
   an unsupported layer. Browser interaction and live model responses need their own tests.
 - TypeScript checks the public consumer, UI quick start, lazy chart, measured marks and both Sheet adapters
-  with the documented grid in strict NodeNext mode. The Studio BooksDesk and Story examples use bundler resolution. Optional Mosaic declarations are outside this gate.
+  with the documented grid in strict NodeNext mode. The Studio `desk`, `make` and `story` imports pass
+  NodeNext too. The separate bundler check compiles BooksDesk and compares the figure and beat types
+  with StoryDeck in both directions. A runtime test renders a real bookmark on the server and seeks
+  to the cited step without moving the session during the render.
+- The Mosaic check applies an interval on a real Selection. It checks client identity, SQL, and the
+  recorded cause. It also compiles the native client twice, first with only Mosaic and then with
+  VizFootprint. Only known upstream declaration errors are allowed in the baseline. Both diagnostics
+  must match exactly. `upstreamMosaicErrors` preserves the count in the JSON report.
 
 ## FootPrintJS 15 and the chart core
 
@@ -69,5 +76,7 @@ continues to exercise the original FootPrintJS 14 combination.
   AgentFootprint even under an alias or a nested dependency. Both profiles install the locked
   `storydeck` alias for `footprint-storydeck` to exercise Studio's desk, make and story entries.
   Each package must resolve the host's single physical engine and reader.
-- `--full --strict-adapters` adds strict NodeNext checks of StoryDeck and Mosaic, including upstream declarations.
-- `--publication` also refuses private manifests. The archive-only release process keeps them private.
+- `--full --strict-adapters` also requires zero errors from Mosaic’s own transitive declarations.
+  With Mosaic 0.28.1 or 0.35.1, this extra upstream diagnostic currently fails. The regular checks
+  keep TypeScript library checking enabled and fail on any extra error from the Viz adapter.
+- `--publication` also refuses private manifests. Both installed-example jobs require this before a release.
