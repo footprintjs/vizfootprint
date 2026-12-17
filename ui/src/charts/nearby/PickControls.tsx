@@ -14,7 +14,6 @@ export interface Controls {
   clear?: () => void;
   radius?: number;
   field?: string;
-  selected?: readonly unknown[];
 }
 const ink = 'var(--vzf-brand, currentColor)';
 
@@ -39,14 +38,13 @@ function Outline({ path, mode, radius }: { path: readonly Point[]; mode: PickMod
 }
 
 /** One keyboard stop even if thousands of observations coincide. Space pins a vertex. */
-export function PickControls({ draft, mode, marks, choose, clear, radius, field, selected }: Controls) {
+export function PickControls({ draft, mode, marks, choose, clear, radius, field }: Controls) {
   const { path } = useSyncExternalStore(draft.subscribe, draft.read, draft.read);
   const [focus, set] = useState<{ draft: Draft; index: number }>();
   const active = !!focus;
-  const points = active || selected?.length ? marks() : [];
+  const points = active ? marks() : [];
   const index = focus?.draft === draft ? focus.index : 0;
   const p = active ? points[index] : undefined;
-  const ids = new Set(selected?.map(String));
   const regionKeys = mode === 'box' || mode === 'lasso';
   const hint = regionKeys
     ? 'Space sets a vertex. Enter finishes. Escape cancels.'
@@ -93,11 +91,6 @@ export function PickControls({ draft, mode, marks, choose, clear, radius, field,
   return (
     <>
       <g aria-hidden="true" pointerEvents="none" stroke={ink} fill="none" strokeWidth={2}>
-        {ids.size > 0 &&
-          points
-            .filter((m) => m.rowIds?.some((id) => id !== undefined && ids.has(id)))
-            .slice(0, 256)
-            .map((m, i) => <circle key={i} cx={m.x} cy={m.y} r={6} />)}
         {p && <circle cx={p.x} cy={p.y} r={10} strokeDasharray="3 2" />}
         <g fill={ink} fillOpacity={0.08}>
           <Outline path={path} mode={mode} radius={radius} />

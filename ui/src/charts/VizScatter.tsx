@@ -842,6 +842,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {gestures.on && <WindowKeys channels={zoomed.map((c) => ({ channel: c.channel, label: c.channel === 'x' ? xLabel : yLabel }))} words={windowWords} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
         <WindowNote {...windowAt} right={width - pad.r} top={pad.t} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
+        {nearby.outlines}
         {nearby.controls}
       </svg>
       {nearby.status}

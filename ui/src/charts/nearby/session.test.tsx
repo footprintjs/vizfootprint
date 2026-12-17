@@ -145,8 +145,8 @@ it('keeps a nearby row key separate from an identically named line category on t
   const view = createSessionView(sessionSource(session), { as: 'user' });
   await view.refresh();
   const points = rows.map(({ id, category, value }) => ({ category, value, rowIds: [id] }));
-  function Board() {
-    const { chart } = useViewInteractions(view, 'line', { nearby: { createIndex: createPointIndex, field: 'id' } });
+  function Board({ readOnly = false }: { readOnly?: boolean }) {
+    const { chart } = useViewInteractions(view, 'line', { readOnly, nearby: { createIndex: createPointIndex, field: 'id' } });
     return <VizLine {...chart} data={points} dateField="category" />;
   }
   const app = render(<Board />);
@@ -162,6 +162,11 @@ it('keeps a nearby row key separate from an identically named line category on t
     fireEvent.pointerUp(svg, a);
   });
   expectRow();
+  app.rerender(<Board readOnly />);
+  expectRow();
+  expect(app.queryByRole('slider', { name: /Select by/ })).toBeNull();
+  expect(session.log.records).toHaveLength(1);
+  app.rerender(<Board />);
   const picked = session.cursor()!;
   await act(async () => {
     const blank = { ...b, clientY: 140 };

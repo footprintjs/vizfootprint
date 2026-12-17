@@ -32,7 +32,11 @@ Give each dashboard its own context. In an app, keep the data reference stable
 until its rows change. Here the declared view is `latency`, `id` holds stable
 string keys, and links listening for a `match` decide what other charts do.
 The session still decides whether to accept the action. Use
-`readOnly: true` in the binding for an inactive surface. [Studio cells](../../../../studio/src/desk/README.md)
+`readOnly: true` in the binding for an inactive surface. It keeps verified row outlines without
+enabling input. If your keys are numeric, supply a `cells` resolver that maps
+each text ID back to its original typed key. Return `undefined` on ambiguity.
+When two keys such as `1` and `"1"` share a label, the session keeps the original
+selection and the chart withholds ambiguous outlines. [Studio cells](../../../../studio/src/desk/README.md)
 can use the same hook with `desk.view`.
 
 | Mode | Pointer | Keyboard on the mark control |

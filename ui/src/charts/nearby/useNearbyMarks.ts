@@ -8,7 +8,8 @@ import { validateNearby } from './options.js';
 import { picker } from './pick.js';
 import { createPreview } from './region.js';
 import { PickControls, PickStatus } from './PickControls.js';
-import { emitPick, quantity, selectedKeys, type PickBinding } from './selection.js';
+import { RowOutlines } from './outlines.js';
+import { emitPick, outlineIds, quantity, selectedKeys, type PickBinding } from './selection.js';
 import type { NearbyMark, NearbyInput, NearbyPlot, PickRegion } from './types.js';
 
 export function useNearbyMarks(
@@ -42,6 +43,10 @@ export function useNearbyMarks(
   const draft = useMemo(createPreview, [pick, field, mode, options?.k, options?.maxDistance, binding.ready]);
   const inspection = useInspection(draft, enabled && !field);
   const selected = selectedKeys(field, binding.selection);
+  const ids = useMemo(
+    () => selected ? outlineIds(selected, options?.cells) : binding.selection?.rowOutline,
+    [selected, options?.cells, binding.selection?.rowOutline],
+  );
   useIsomorphicLayoutEffect(() => {
     draft.show();
   }, [selected]);
@@ -98,6 +103,9 @@ export function useNearbyMarks(
   const origin = binding.selection?.pickOrigin;
   return {
     ...gestures,
+    outlines: ids?.length && binding.ready !== false
+      ? createElement(RowOutlines, { ids, read, plot })
+      : null,
     controls:
       active &&
       createElement(PickControls, {
@@ -108,7 +116,6 @@ export function useNearbyMarks(
         clear: field && selected?.length && binding.onEmit
           ? () => binding.onEmit!(matchEmission(field, null))
           : undefined,
-        selected,
         field,
         radius: options?.maxDistance,
       }),

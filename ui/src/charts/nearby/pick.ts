@@ -3,7 +3,7 @@ import { distinctIds } from '../hover/index.js';
 import { rectHolds } from '../locate/index.js';
 import type { NearbyMark, NearbyInput, PickRegion } from './types.js';
 
-function inside(point: Point, box?: SearchBox): boolean {
+export function inside(point: Point, box?: SearchBox): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y) && (!box || rectHolds(box, point));
 }
 

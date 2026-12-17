@@ -1,5 +1,5 @@
 import { keyedActions } from './keyedActions.js';
-import { pickOrigin, selectedKeys } from '../charts/nearby/selection.js';
+import { outlineIds, pickOrigin, selectedKeys } from '../charts/nearby/selection.js';
 import type { NearbyInput } from '../charts/nearby/types.js';
 import { useMemo } from 'react';
 import type { DataViewId } from 'vizfootprint/branches';
@@ -74,7 +74,11 @@ export function useViewInteractions<Id extends string>(
   const intent =
     keys && source?.commitId ? state.commits.find((c) => c.id === source.commitId)?.intent : undefined;
   const origin = keys && pickOrigin(intent, keys.length);
-  const selection = origin ? { ...committed.selection, pickOrigin: origin } : committed.selection;
+  const rowOutline = useMemo(
+    () => readOnly && keys ? outlineIds(keys, nearby?.cells) : undefined,
+    [readOnly, keys, nearby?.cells],
+  );
+  const selection = origin || rowOutline ? { ...committed.selection, pickOrigin: origin, rowOutline } : committed.selection;
   // This bag alone is safe to spread on a chart. The view's domain is a navigation clause.
   const chart = {
     viewId: address,

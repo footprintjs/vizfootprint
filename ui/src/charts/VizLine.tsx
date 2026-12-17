@@ -671,7 +671,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // (the clause is read once per selection, so what it outlines is decided once per selection too)
   const selection = props.selection;
   // A series or row key can share a category's spelling without selecting that x slot.
-  const qualifyX = seriesField !== undefined || !!props.nearby?.field;
+  const qualifyX = seriesField !== undefined || !!props.nearby?.field || !!selection?.rowOutline;
   const xSelection = useMemo(() => (qualifyX ? forField(selection, dateField) : selection), [qualifyX, selection, dateField]);
   const set = useMemo(() => selectedSet(undefined, xSelection), [xSelection]);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
@@ -1113,6 +1113,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {gestures.on && <WindowKeys channels={[{ channel: 'x', label: xLabel }]} words={windowWords} left={pad.l} top={top} right={width - pad.r} bottom={bottom} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
         <WindowNote {...windowAt} right={width - pad.r} top={top} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
+        {nearby.outlines}
         {nearby.controls}
       </svg>
       {nearby.status}

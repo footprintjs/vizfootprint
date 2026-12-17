@@ -18,6 +18,18 @@ export function selectedKeys(field: string | undefined, selection?: RenderSelect
   if (!value?.exclude && Array.isArray(value?.values)) return value.values;
 }
 
+/** A text mark ID may name a number or a string. Require an exact round trip for the whole set. */
+export function outlineIds(values: readonly unknown[], cells?: NearbyInput['cells']): readonly string[] {
+  const ids: string[] = [];
+  for (const value of values) {
+    const id = rowIdOf(value);
+    if (id === undefined) return [];
+    ids.push(id);
+  }
+  const resolved = cells ? cells(ids) : ids;
+  return resolved?.length === ids.length && values.every((value, i) => value === resolved[i]) ? ids : [];
+}
+
 export function emitPick(options: NearbyInput, mode: PickMode, result: NearbyPick, binding: PickBinding) {
   const { field, cells } = options;
   const { rowIds } = result;
