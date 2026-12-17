@@ -1,11 +1,13 @@
 import { numberText } from 'vizfootprint/def';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
-import { colour, fieldName, header, line, secondary, table } from './marks.js';
+import type { DashboardPlotOptions } from './DashboardPlot.js';
+import { fieldName, header, line, panelColor, secondary, table } from './marks.js';
 
 type Reading = Extract<ChartData, { goal: 'distribution' }>;
 
 /** Shared bin edges and one shared vertical scale allow direct group comparisons. */
-export function Distribution({ data }: { data: Reading }) {
+export function Distribution({ data, colorOf }: { data: Reading; colorOf?: DashboardPlotOptions['colorOf'] }) {
+  const color = panelColor(data.groups, colorOf);
   const groups = data.groups.length ? data.groups : [undefined];
   const peak = Math.max(...data.buckets.map(bin => bin.count));
   const measure = fieldName(data.measure);
@@ -15,7 +17,7 @@ export function Distribution({ data }: { data: Reading }) {
       {groups.map(group => {
         const bins = data.buckets.filter(bin => bin.group === group);
         const last = bins.length - 1;
-        const tint = colour(data.groups, group);
+        const tint = color(group);
         return (
           <div key={group ?? ''} style={{ marginTop: 12 }}>
             {group !== undefined && <strong style={{ fontSize: 14 }}>{group}</strong>}

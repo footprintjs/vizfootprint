@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
+import { groupList } from 'vizfootprint/def';
+import { groupColor, slateLight } from 'vizfootprint/ui';
+import type { DashboardPlotOptions } from './DashboardPlot.js';
 
 type Field = Extract<ChartData, { goal: 'compare' }>['measure'];
 
@@ -19,16 +22,15 @@ export const header: CSSProperties = {
   padding: '6px 4px', fontSize: 12, color: secondary, fontWeight: 600, borderBottom: line,
 };
 
-// A mark's hue is redundant. Every group is also named in the accompanying text.
-const swatches = [
-  'var(--vzf-group-blue, #257de0)', 'var(--vzf-group-orange, #f47230)',
-  'var(--vzf-group-aqua, #00b894)', 'var(--vzf-group-violet, #6a4ce2)',
-  'var(--vzf-group-magenta, #ee7fac)', 'var(--vzf-group-green, #008a17)',
-  'var(--vzf-group-yellow, #f2a600)', 'var(--vzf-group-red, #ec4647)',
-];
-
-export function colour(groups: readonly string[], group?: string): string {
-  return group === undefined ? 'var(--vzf-brand-deep, #5b3fd6)' : swatches[groups.indexOf(group)]!;
+// The panel keeps first-seen row order. The plot assigns hues in groupList order.
+export function panelColor(groups: readonly string[], colorOf: DashboardPlotOptions['colorOf']) {
+  const names = groupList(groups);
+  return (group?: string, category?: string) => {
+    if (group !== undefined) return groupColor(names, group, colorOf, slateLight.colors);
+    // An ungrouped bar takes a category override. A plain bin has no category.
+    if (category !== undefined && colorOf) return colorOf(category);
+    return 'var(--vzf-brand, #7c5cff)';
+  };
 }
 
 // Keep small values significant, and use one rounding policy across the panel.

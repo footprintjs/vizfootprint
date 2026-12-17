@@ -170,7 +170,7 @@ describe('provenanceWords', () => {
 describe('the stylesheet', () => {
   it('styles the caption as a caption: small, in soft ink', () => {
     const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
-    expect(/\.vzf-picture-caption \{[^}]*font-size: 12px;[^}]*color: var\(--vzf-ink-soft\);/.test(css)).toBe(true);
+    expect(/\.vzf-picture-caption \{[^}]*font-size: calc\(12px \* var\(--vzf-text-scale, 1\)\);[^}]*color: var\(--vzf-ink-soft\);/.test(css)).toBe(true);
   });
 
   it('breaks a whole hash anywhere, so the disclosure never runs past the panel', () => {

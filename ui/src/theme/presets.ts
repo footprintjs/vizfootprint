@@ -147,7 +147,36 @@ export const slateDark: CompleteThemeTokens = frozen(
   }),
 );
 
+/** Stronger foregrounds for the default surfaces, including muted labels and thin marks. */
+export const accessibleLight = frozen(mergeTokens(slateLight, {
+  colors: {
+    ink: '#0b1323', inkSoft: '#26364b', inkFaint: '#46556c', line: '#637289',
+    brand: '#4c36b4', brandDeep: '#38248f', user: '#134ca1', userDeep: '#113d80',
+    agent: '#ffbc57', agentDeep: '#784000', ok: '#146337', okDeep: '#0b552b',
+    danger: '#ae1938', dangerDeep: '#8a0f33', clay: '#743000',
+    groupBlue: '#1459ad', groupOrange: '#ae4705', groupAqua: '#006c71', groupYellow: '#806100',
+    groupMagenta: '#ac2368', groupGreen: '#236120', groupViolet: '#6140bd', groupRed: '#b92a31',
+    scaleLeft: '#674d00', scaleRight: '#762396',
+  },
+  elevation: { focus: '0 0 0 3px #0e4297' },
+}));
+
+export const accessibleDark = frozen(mergeTokens(slateDark, {
+  colors: {
+    ink: '#ffffff', inkSoft: '#e1e9f5', inkFaint: '#b3c4dc', line: '#8799b3',
+    brand: '#c1b5ff', brandDeep: '#d0c8ff', onBrand: '#100d27',
+    user: '#89bfff', userDeep: '#acd4ff', onUser: '#001933',
+    agent: '#ffbe56', agentDeep: '#ffce89', onAgent: '#341c00',
+    ok: '#81de9f', okDeep: '#98e9b2', onOk: '#002311',
+    danger: '#ff93a1', dangerDeep: '#ffa6b3', onDanger: '#3a0713', clay: '#ffb968',
+    groupBlue: '#75baff', groupOrange: '#ff9d58', groupAqua: '#45dfdc', groupYellow: '#ffdc52',
+    groupMagenta: '#f297c6', groupGreen: '#85d45e', groupViolet: '#c4aeff', groupRed: '#ff8585',
+    scaleLeft: '#ffe77a', scaleRight: '#e8abff',
+  },
+  elevation: { focus: '0 0 0 3px #ffdc52' },
+}));
+
 /** Every shipped theme, by name. */
-export const themePresets = { slateLight, slateDark } as const;
+export const themePresets = { slateLight, slateDark, accessibleLight, accessibleDark } as const;
 
 export type ThemePresetName = keyof typeof themePresets;

@@ -19,7 +19,7 @@ export function noteLinesRoom(lines: number): number {
   return Math.max(0, lines - 1) * NOTE_STEP;
 }
 
-/** One line of the warning list: its 12px type at line-height 1.35 (`.vzf-frame-warnings` in the stylesheet). */
+/** The unscaled warning list line uses 12px type at line-height 1.35 (`.vzf-frame-warnings` in the stylesheet). */
 export const LIST_LINE = 12 * 1.35;
 /** The warning list's own padding above and below its lines (`.vzf-frame-warnings`, 4px each). */
 export const LIST_PADDING = 8;
@@ -31,9 +31,9 @@ export const LIST_PADDING = 8;
  * gives the same answer in static HTML, in jsdom and in a browser, needs no second render, and cannot
  * go stale when a font loads or the page is zoomed. The chart is drawn `height − listRoom(…)` tall.
  */
-export function listRoom(entries: number, height: number): number {
+export function listRoom(entries: number, height: number, scale = 1): number {
   if (entries === 0) return 0;
-  return Math.min(Math.floor(height / 3), Math.ceil(entries * LIST_LINE + LIST_PADDING));
+  return Math.min(Math.floor(height / 3), Math.ceil(entries * LIST_LINE * scale + LIST_PADDING));
 }
 
 /**

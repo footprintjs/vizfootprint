@@ -54,6 +54,11 @@ each measurement and inherits the existing `--vzf-*` theme with light defaults.
 No global style import is necessary. A figure exposes `data-vzf="dashboard-chart"`,
 `data-chart-id`, and `data-goal` for host styling and tests.
 
+The panel and plot assign the same colour to each group even when the
+table lists rows in a different order. Both layouts accept `colorOf`,
+which receives a group name for grouped bars and distributions or a
+category name for an ungrouped bar. Plain bins use the theme brand.
+
 ## Let an assistant propose a chart in your existing grid
 
 Import `useDashboardCharts` from `vizfootprint/studio/dashboard-charts` in the

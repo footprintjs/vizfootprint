@@ -4,7 +4,8 @@ import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 import { svgPoint, validPoint } from '../primitives/svgPoint.js';
 import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
-import { drawCanvas, drawWebGL, forRuns, ink } from './paint.js';
+import { ink, watchInk } from './ink.js';
+import { canvasPainter, forRuns, webglPainter } from './paint.js';
 import type { DenseMark, DensePlot } from './plot.js';
 
 // Shared layout for the two equal-size drawing surfaces even without host CSS.
@@ -57,13 +58,20 @@ const Marks = memo(function Marks({ plot, surface, fail }: {
     const lost = () => fail(surface);
     const event = surface === 'webgl' ? 'webglcontextlost' : 'contextlost';
     node.addEventListener(event, lost);
-    const draw = surface === 'webgl' ? drawWebGL : drawCanvas;
-    if (!draw(node, plot)) lost();
-    return () => node.removeEventListener(event, lost);
+    const painter = surface === 'webgl' ? webglPainter(node, plot) : canvasPainter(node, plot);
+    if (!painter) {
+      node.removeEventListener(event, lost);
+      return lost();
+    }
+    const stop = watchInk(node, painter, lost);
+    return () => {
+      stop();
+      node.removeEventListener(event, lost);
+    };
   }, [plot, surface, fail]);
   if (surface === 'svg') return <SVGMarks plot={plot} />;
   return <canvas ref={ref} key={surface} width={plot.width} height={plot.height} aria-hidden="true"
-    style={surfaceStyle} />;
+    style={{ ...surfaceStyle, color: ink }} />;
 });
 
 interface Drag { pointer: number; x: number; y: number; plot: DensePlot }

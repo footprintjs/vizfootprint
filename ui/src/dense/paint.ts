@@ -1,9 +1,5 @@
-import { slateLight } from '../theme/presets.js';
+import { channels, type Painter } from './ink.js';
 import type { DensePlot } from './plot.js';
-
-// One preset across backends. WebGL needs numeric channels in the shader.
-export const ink = slateLight.colors.groupBlue;
-const channels = [1, 3, 5].map(i => Number.parseInt(ink.slice(i, i + 2), 16) + '.0');
 
 /** Keep subpaths identical across SVG, Canvas and WebGL. Never connect across a gap. */
 export function forRuns(plot: DensePlot, draw: (start: number, length: number, dots: boolean) => void) {
@@ -13,25 +9,29 @@ export function forRuns(plot: DensePlot, draw: (start: number, length: number, d
   });
 }
 
-export function drawCanvas(canvas: HTMLCanvasElement, plot: DensePlot): boolean {
+export function canvasPainter(canvas: HTMLCanvasElement, plot: DensePlot): Painter | undefined {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-  ctx.clearRect(0, 0, plot.width, plot.height);
-  ctx.strokeStyle = ctx.fillStyle = ink;
-  forRuns(plot, (start, length, dots) => {
-    ctx.beginPath();
+  if (!ctx || typeof Path2D === 'undefined') return;
+  const dots = new Path2D(), lines = new Path2D();
+  forRuns(plot, (start, length, round) => {
     for (let i = start; i < start + length; i++) {
       const { x, y } = plot.points[i]!;
-      if (dots) {
-        ctx.moveTo(x + 2, y);
-        ctx.arc(x, y, 2, 0, 2 * Math.PI);
-      } else if (i === start) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      if (round) {
+        dots.moveTo(x + 2, y);
+        dots.arc(x, y, 2, 0, 2 * Math.PI);
+      } else if (i === start) lines.moveTo(x, y);
+      else lines.lineTo(x, y);
     }
-    if (dots) ctx.fill();
-    else ctx.stroke();
   });
-  return true;
+  return {
+    paint(color) {
+      ctx.clearRect(0, 0, plot.width, plot.height);
+      ctx.strokeStyle = ctx.fillStyle = color;
+      ctx.stroke(lines);
+      ctx.fill(dots);
+      return true;
+    },
+  };
 }
 
 const vertex = `
@@ -43,30 +43,37 @@ const vertex = `
 const fragment = `
   precision mediump float;
   uniform bool dots;
+  uniform vec4 ink;
   void main() {
     if (dots && distance(gl_PointCoord, vec2(0.5)) > 0.5) discard;
-    gl_FragColor = vec4(${channels.join(',')}, 255.0) / 255.0;
+    gl_FragColor = vec4(ink.rgb * ink.a, ink.a);
   }`;
 
-/** Clear stale pixels, check link and draw results, and release temporary GPU objects.
- * A false return requests a fresh surface, since a canvas cannot change context type. */
-export function drawWebGL(canvas: HTMLCanvasElement, plot: DensePlot): boolean {
+/** Each mounted plot owns one program and vertex buffer. Only the ink uniform
+ * changes on a theme switch. A failed draw needs a fresh fallback surface. */
+export function webglPainter(canvas: HTMLCanvasElement, plot: DensePlot): Painter | undefined {
   const gl = canvas.getContext('webgl');
-  if (!gl) return false;
+  if (!gl) return;
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
+  const dispose = () => {
+    gl.useProgram(null);
+    gl.deleteProgram(program);
+    gl.deleteBuffer(buffer);
+  };
+  let ready = false;
   try {
-    if (!program || !buffer) return false;
+    if (!program || !buffer) return;
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(kind);
-      if (!shader) return false;
+      if (!shader) return;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
       gl.deleteShader(shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
     gl.useProgram(program);
     const vertices = new Float32Array(plot.points.length * 2);
     plot.points.forEach(({ x, y }, i) => {
@@ -79,16 +86,24 @@ export function drawWebGL(canvas: HTMLCanvasElement, plot: DensePlot): boolean {
     gl.vertexAttribPointer(center, 2, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(center);
     const dots = gl.getUniformLocation(program, 'dots');
+    const ink = gl.getUniformLocation(program, 'ink');
     gl.viewport(0, 0, plot.width, plot.height);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    forRuns(plot, (start, length, round) => {
-      gl.uniform1i(dots, Number(round));
-      gl.drawArrays(round ? gl.POINTS : gl.LINE_STRIP, start, length);
-    });
-    return gl.getError() === gl.NO_ERROR;
+    ready = true;
+    return {
+      paint(color) {
+        const rgba = channels(canvas.ownerDocument, color);
+        if (!rgba) return false;
+        gl.uniform4fv(ink, rgba);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        forRuns(plot, (start, length, round) => {
+          gl.uniform1i(dots, Number(round));
+          gl.drawArrays(round ? gl.POINTS : gl.LINE_STRIP, start, length);
+        });
+        return gl.getError() === gl.NO_ERROR;
+      },
+      dispose,
+    };
   } finally {
-    gl.useProgram(null);
-    gl.deleteProgram(program);
-    gl.deleteBuffer(buffer);
+    if (!ready) dispose();
   }
 }

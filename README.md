@@ -733,7 +733,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 63 released · 10 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 63 released · 16 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -790,6 +790,8 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 <!-- /host-follow-ups -->
 
 ## Dashboard foundations
+
+**Themes and rendering (F64–F69, in testing).** Pick a [high-contrast theme](ui/src/theme/README.md#choose-a-higher-contrast-palette) and keep a [prepared plot](ui/src/dense/README.md) while the colors change. M4 preserves the first, last, lowest and highest observations in each occupied bucket.
 
 **Select and replay (F54–F63, in testing).** [Connect a chart](ui/src/charts/nearby/README.md) to the same session that drives history. Nearest, radius, box and lasso report one accepted selection. Explore [dense plots](ui/src/dense/README.md), [live updates](src/live/README.md) and [interval bands](ui/src/compose/xy/README.md).
 
@@ -859,6 +861,12 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F61 | Testing | Accessible selection | Keyboard and touch, typed keys, read-only views, incremental context and Studio replay passed locally. Manual speech testing is separate. |
 | F62 | Testing | Ordered data updates | The feed waited for a missing version and retired a drag on the old plot. |
 | F63 | Testing | Custom XY layers | A changed confidence bound updated the description at fixed scales. Point and edge tests passed. |
+| F64 | Testing | Theme consistency | All five checks passed in focused tests. Narrow layouts and keyboard focus were checked in Chromium. |
+| F65 | Testing | Repaint without a layout pass | Six palette states per renderer passed. One Canvas path build, one WebGL upload and link, selection retained. |
+| F66 | Testing | Prepared data and indexes | Prepared snapshots reuse geometry and the pick index. Both Node versions matched 1,600 reference plots. |
+| F67 | Testing | M4 time-series sampling | Each Node version passed 1,200 randomized M4 windows for order, exact source IDs, gaps and budget. |
+| F68 | Testing | Accessible presets | Light and dark presets passed tests for label, focus and series contrast. The interactive demo switched presets at 320, 390 and 1280 px. |
+| F69 | Testing | Browser and device measurements | The 764 chart updates, 180 paired updates and 80 live corrections completed. Apple Metal and emulated touch kept the selection. All three demo widths passed. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

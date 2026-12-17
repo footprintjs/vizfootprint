@@ -95,3 +95,16 @@ export function mount(renderer: DenseRenderer, redraw: boolean) {
     },
   };
 }
+
+/** Same prepared plot and selection on all three backends. The runner
+ * changes only the enclosing theme and measures the pixels actually shown. */
+export function mountThemes() {
+  const plot = prepareDensePlot({ version: 1, rows: [{ id: 'chosen', x: 1, y: 1 }] },
+    { width: 64, height: 32, kind: 'scatter' });
+  const host = document.body.appendChild(document.createElement('main'));
+  const root = createRoot(host);
+  const backends = ['svg', 'canvas', 'webgl'] as const;
+  flushSync(() => root.render(backends.map(renderer =>
+    <VizDense key={renderer} label={renderer} plot={plot} renderer={renderer} selected={['chosen']} />,
+  )));
+}

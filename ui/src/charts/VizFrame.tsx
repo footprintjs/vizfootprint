@@ -55,6 +55,7 @@ import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { dateTickLabel } from './line/timeLabels.js';
 import { referencePlot } from './frameReference.js';
 import type { JSX, ReactNode } from 'react';
+import { useTextScale } from '../theme/TextScale.js';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
@@ -370,10 +371,10 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
  * places itself by — so a tick and a bar's slot and a line's point for one
  * category are one x by construction, never by three charts agreeing.
  */
-function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number): readonly AxisTick[] {
+function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number, textScale: number): readonly AxisTick[] {
   const names = categories ?? [];
   const row = { band: bandWidth(from, to, names.length), from, room };
-  return namesTicks(names, slantsLabels(names, row), row);
+  return namesTicks(names, slantsLabels(names, row, textScale), row, textScale);
 }
 
 /**
@@ -383,8 +384,8 @@ function bandTicks(categories: readonly string[] | undefined, from: number, to: 
  * categorical Y is given none, and draws its line and no ticks rather than the
  * x's names down its side.
  */
-function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
-  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds);
+function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, textScale: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
+  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room, textScale) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds);
 }
 
 /**
@@ -430,16 +431,17 @@ function frameZeroes(frame: VizFrameProps, plot: FramePlotBox): { readonly x?: Z
  * and never run into the caption.
  */
 function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: FramePlotBox; readonly width: number; readonly height: number; readonly floor: number; readonly zeroes: { readonly x?: ZeroGuide; readonly y?: ZeroGuide } }): JSX.Element {
+  const textScale = useTextScale();
   const { frame, plot, floor, zeroes } = props;
   const domain = frame.domain ?? {};
   // a mounted frame holds these in its warning collection (`FrameWarnings` · `own`); static markup draws them here
   const zeroNotes = useMountedFrame() ? [] : zeroGuideNotes(zeroes.x, zeroes.y);
-  const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM));
+  const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM * textScale));
   // the drawing's two edges: a level x label stays between them, and a y label is squeezed into the room it has
   const bounds: LabelEdges = [0, props.width];
   // x runs left→right; y runs bottom→top (a value grows upwards), which is the only difference between them
-  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, curveOf(frame.x, domain.transform?.x), 'width', bounds);
-  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, curveOf(frame.y, domain.transform?.y), 'height');
+  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, textScale, curveOf(frame.x, domain.transform?.x), 'width', bounds);
+  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, textScale, curveOf(frame.y, domain.transform?.y), 'height');
   return (
     <svg className="vzf-chart vzf-frame-guide" viewBox={`0 0 ${props.width} ${props.height}`} aria-hidden="true">
       {/* the two axes (`Axis`, the one part every chart's axis is drawn by), under the zero guides */}

@@ -40,7 +40,11 @@ export interface ProseAnchors {
 export const authorTitle = (p: ProseStatusView): string =>
   `${p.author.kind}${p.author.by ? ' · ' + p.author.by : ''}${p.author.model ? ' · ' + p.author.model : ''}`;
 
-const slotName = { fontFamily: T.mono, fontSize: T.textXs, opacity: 0.6, marginRight: 4 } as const;
+const slotName = { fontFamily: T.mono, fontSize: T.textXs, marginRight: 4 } as const;
+const draftAction = {
+  font: 'inherit', fontSize: 11.5, cursor: 'pointer', color: T.ink,
+  background: T.paper, border: `1px solid ${T.rule}`, borderRadius: T.radius,
+} as const;
 
 /**
  * A view's visible words. `altShort`/`altLong` are the chart's ACCESSIBLE name
@@ -55,14 +59,14 @@ export function ProseLines({ lines, anchors }: { readonly lines: readonly ProseS
       {visible.map((p) => (
         <div
           key={p.slot}
-          style={{ color: p.status === 'stale' ? T.stale : undefined, opacity: p.status === 'derived' ? 0.7 : 0.9 }}
+          style={{ color: p.status === 'stale' ? T.stale : T.ink }}
           title={p.status === 'stale' ? `stale — moved: ${p.changed.join(', ')}` : authorTitle(p)}
         >
           <span style={slotName}>{p.slot}</span>{' '}
           <ProseText text={p.text} refs={p.refs} {...anchors} />
-          {p.status === 'stale' ? <span style={{ fontSize: T.textXs, opacity: 0.8 }}> stale · {p.changed.join(', ')} moved</span> : null}
-          {p.status === 'derived' ? <span style={{ fontSize: T.textXs, opacity: 0.7 }}> derived</span> : null}
-          {p.author.kind === 'agent' ? <span style={{ fontSize: T.textXs, opacity: 0.7 }}> by the analyst</span> : null}
+          {p.status === 'stale' ? <span style={{ fontSize: T.textXs }}> stale · {p.changed.join(', ')} moved</span> : null}
+          {p.status === 'derived' ? <span style={{ fontSize: T.textXs }}> derived</span> : null}
+          {p.author.kind === 'agent' ? <span style={{ fontSize: T.textXs }}> by the analyst</span> : null}
         </div>
       ))}
     </div>
@@ -99,21 +103,21 @@ export function DashboardSummary({ dashboard, readOnly, anchors, onAccept, onDec
   return (
     <div role="note" style={{ flexBasis: '100%', fontSize: T.textMd, lineHeight: 1.45, display: 'flex', flexWrap: 'wrap', gap: T.gap, alignItems: 'baseline' }} aria-label="dashboard summary">
       {caption !== undefined ? (
-        <span style={{ color: caption.status === 'stale' ? T.stale : undefined, opacity: 0.9 }} title={authorTitle(caption)}>
+        <span style={{ color: caption.status === 'stale' ? T.stale : T.ink }} title={authorTitle(caption)}>
           <span style={slotName}>summary</span>{' '}
           <ProseText text={caption.text} refs={caption.refs} {...anchors} />
-          {caption.status === 'stale' ? <span style={{ fontSize: T.textXs, opacity: 0.8 }}> stale · {caption.changed.join(', ')} moved</span> : null}
-          {caption.author.kind === 'agent' ? <span style={{ fontSize: T.textXs, opacity: 0.7 }}> by the analyst</span> : null}
+          {caption.status === 'stale' ? <span style={{ fontSize: T.textXs }}> stale · {caption.changed.join(', ')} moved</span> : null}
+          {caption.author.kind === 'agent' ? <span style={{ fontSize: T.textXs }}> by the analyst</span> : null}
         </span>
       ) : null}
       {drafts.map((p) => (
-        <span key={p.proposal} style={{ fontSize: T.textSm, background: T.draftBg, border: `1px solid ${T.draftLine}`, borderRadius: T.radius, padding: '2px 8px' }}>
-          <span style={{ opacity: 0.7, marginRight: 4 }}>proposed:</span>
+        <span key={p.proposal} style={{ fontSize: T.textSm, color: T.draftInk, background: T.draftBg, border: `1px solid ${T.draftLine}`, borderRadius: T.radius, padding: '2px 8px' }}>
+          <span style={{ fontWeight: 600, marginRight: 4 }}>proposed:</span>
           {p.text}
           {!readOnly ? (
             <>
               {' '}
-              <button type="button" onClick={() => onAccept(p.proposal)} style={{ font: 'inherit', fontSize: 11.5, marginLeft: 6, cursor: 'pointer' }}>
+              <button type="button" onClick={() => onAccept(p.proposal)} style={{ ...draftAction, marginLeft: 6 }}>
                 accept
               </button>
               <button
@@ -122,7 +126,7 @@ export function DashboardSummary({ dashboard, readOnly, anchors, onAccept, onDec
                   const reason = window.prompt('Decline because…');
                   if (reason) onDecline(p.proposal, reason);
                 }}
-                style={{ font: 'inherit', fontSize: 11.5, marginLeft: 4, cursor: 'pointer' }}
+                style={{ ...draftAction, marginLeft: 4 }}
               >
                 decline
               </button>

@@ -150,6 +150,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
 import { useCallback, useContext, useMemo, useRef, type JSX } from 'react';
+import { useTextScale } from '../theme/TextScale.js';
 import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
 import type { LocatePort, MarkScreen } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
@@ -449,6 +450,7 @@ const UNHOVERED = markHover(undefined);
  */
 export { PAD };
 export function VizLine(props: VizLineProps): JSX.Element {
+  const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
   const frameFormat = useFrameYFormat();
@@ -625,7 +627,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     // Visible legend entries sit ABOVE the plot: the band's rows are laid out first and the plot starts
     // below them, so a legend of nine regions cannot sit on top of nine spiky lines (identity is never colour-alone).
     const top = pad.t + legend.height;
-    const { bottom: padB, slanted, row } = namesMargin(bandLabels, { band: slotWidth, from: pad.l, pad: pad.b, height: h, top });
+    const { bottom: padB, slanted, row } = namesMargin(bandLabels, { band: slotWidth, from: pad.l, pad: pad.b, height: h, top }, textScale);
     return { margin, legend, dateLayout, pad, top, padB, slanted, row };
   };
   const { margin, legend, dateLayout, pad, top, padB, slanted, row } = layoutAt(width, height, noteRoom(groups), slot);
@@ -718,7 +720,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         tickPositions.length === 1 && first.key.length > 10)
     : undefined;
   const tickLabel = (p: typeof positions[number]): string => timeLabel ? timeLabel(p.at) : nameOf(p.key);
-  const xAxisTicks: AxisTick[] = [...namesTicks(bandLabels, slanted, row)];
+  const xAxisTicks: AxisTick[] = [...namesTicks(bandLabels, slanted, row, textScale)];
   if (!banded && first && last && painted) {
     const single = first.at === last.at;
     const leftLabel = tickLabel(first);

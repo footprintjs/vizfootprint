@@ -34,6 +34,7 @@ import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat } from '../primitives/yTarget.js';
 import { useRef, type JSX, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTextScale } from '../theme/TextScale.js';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, namesMargin } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { unitSign } from '../primitives/amount.js';
@@ -96,6 +97,7 @@ function drawsCount(count: unknown): boolean {
 const slotCompat = (_channel: string, column: ColumnView): Compatibility => defaultCompat('category', column);
 
 export function VizBar(props: VizBarProps): JSX.Element {
+  const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
   const frameFormat = useFrameYFormat();
@@ -206,7 +208,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // CATEGORY names are the frame's too — so giving up 40px of plot for labels this chart is not drawing
   // would move its baseline off every other layer's.
   /** The bottom margin and the row of names at a size (a function, so the room check reads the same law). */
-  const namesAt = (slot: number, h: number, at: number) => namesMargin(drawX ? categories : [], { band: slot, from: PAD.l, pad: PAD.b, height: h, top: at });
+  const namesAt = (slot: number, h: number, at: number) => namesMargin(drawX ? categories : [], { band: slot, from: PAD.l, pad: PAD.b, height: h, top: at }, textScale);
   const { bottom: padB, slanted, row } = namesAt(band, height, top);
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
@@ -219,7 +221,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const valueText = (count: number): string => `${totalText(count)}${unitSign(unit)}`;
   // value labels are all-or-nothing: omitting only the wide ones would keep the small numbers and drop the large
   const valueRoom = groupRead === undefined ? band : (band * 0.76) / Math.max(1, groupRead.names.length);
-  const showValues = data.every((d) => fitsBand(valueText(d.count), valueRoom, VALUE_CHAR_PX));
+  const showValues = data.every((d) => fitsBand(valueText(d.count), valueRoom, VALUE_CHAR_PX * textScale));
   // A MARK A READER IS MEANT TO PRESS MUST BE REACHABLE. A bar IS pressable, and the drawn rect is a
   // terrible target: 185 categories in a 940px pane make it ~5px wide, and a bar of 2 in a chart of 200
   // is ~3px tall. So each bar gets a TRANSPARENT POINTER TARGET over its whole slot column — full plot
@@ -322,7 +324,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   /** A band's name, written the way its row is and whole in a title where it is cut; none where the row leaves it out, or while the frame draws the guide. */
   const tickOf = (category: string, tx: number, i: number): JSX.Element | null => {
     if (!drawX) return null;
-    const tick = fitTick(category, slanted, row, i);
+    const tick = fitTick(category, slanted, row, i, textScale);
     if (tick === undefined) return null;
     const place = tick.rotate
       ? { y: axisY + 12, textAnchor: 'end' as const, transform: `rotate(-${String(TICK_ANGLE)} ${String(tx)} ${String(axisY + 12)})` }

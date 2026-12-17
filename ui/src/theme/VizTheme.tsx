@@ -17,6 +17,7 @@
  * means what it wraps inherits the theme's ink and type, as under any `.vzf`.
  */
 import type { JSX, ReactNode } from 'react';
+import { TextScale, useTextScale } from './TextScale.js';
 import type { ThemeMode } from './accent.js';
 import { tokensToCSSVars, type ThemeTokens } from './tokens.js';
 
@@ -31,9 +32,10 @@ export interface VizThemeProps {
 
 export function VizTheme(props: VizThemeProps): JSX.Element {
   const { tokens, mode, className, children } = props;
+  const scale = useTextScale(tokens?.typography?.scale);
   return (
     <div className={className === undefined ? 'vzf vzf-theme' : `vzf vzf-theme ${className}`} style={tokensToCSSVars(tokens)} data-theme={mode} data-vzf="theme">
-      {children}
+      <TextScale.Provider value={scale}>{children}</TextScale.Provider>
     </div>
   );
 }

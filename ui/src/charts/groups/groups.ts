@@ -10,6 +10,7 @@
 import { cellString } from 'vizfootprint/data';
 import { GROUP_CHANNEL, groupList, groupValueOf } from 'vizfootprint/def';
 import { numberText } from '../../primitives/amount.js';
+import { TOKEN_VARS, type CompleteThemeTokens } from '../../theme/tokens.js';
 
 /** The channel a mark's groups are bound on (the library's one name for it). */
 export { GROUP_CHANNEL };
@@ -27,16 +28,11 @@ export const MAX_GROUPS = 8;
  * The tokens are declared in the stylesheet and the theme presets with their
  * own dark values (`colors.groupBlue` … `colors.groupRed`).
  */
-export const GROUP_INKS: readonly string[] = Object.freeze([
-  'var(--vzf-group-blue)',
-  'var(--vzf-group-orange)',
-  'var(--vzf-group-aqua)',
-  'var(--vzf-group-yellow)',
-  'var(--vzf-group-magenta)',
-  'var(--vzf-group-green)',
-  'var(--vzf-group-violet)',
-  'var(--vzf-group-red)',
-]);
+const groupTokens = [
+  'groupBlue', 'groupOrange', 'groupAqua', 'groupYellow',
+  'groupMagenta', 'groupGreen', 'groupViolet', 'groupRed',
+] as const;
+export const GROUP_INKS: readonly string[] = Object.freeze(groupTokens.map(key => `var(${TOKEN_VARS.colors[key]})`));
 
 /**
  * THE DASHES AN OUTLINE TAKES, in order, so overlapping outlines are told
@@ -206,9 +202,20 @@ export function dashNote(read: GroupRead): string | undefined {
   return `${groupWords(past)} ${past.length === 1 ? 'is' : 'are'} drawn with a solid outline like ${read.names[0]!} — only ${GROUP_DASHES.length} dashes stay distinct; colour and the key tell them apart.`;
 }
 
-/** The ink a group wears: the host's `colorOf` where it gave one, the group palette's hue for its place otherwise. */
+/** CSS colour in drawing order. A standalone table may supply fallback colours for use without a stylesheet. */
+export function groupColor(
+  names: readonly string[], name: string, colorOf?: (name: string) => string, fallback?: CompleteThemeTokens['colors'],
+): string | undefined {
+  const index = names.indexOf(name);
+  const key = groupTokens[index];
+  if (!key) return undefined;
+  if (colorOf) return colorOf(name);
+  return fallback ? `var(${TOKEN_VARS.colors[key]}, ${fallback[key]})` : GROUP_INKS[index];
+}
+
+/** A chart has already checked the group limit and resolved this name. */
 export function groupInk(read: GroupRead, name: string, colorOf?: (name: string) => string): string {
-  return colorOf ? colorOf(name) : GROUP_INKS[read.names.indexOf(name)]!;
+  return groupColor(read.names, name, colorOf)!;
 }
 
 /** The dash a group's outline takes: its place's dash, solid past the last. */

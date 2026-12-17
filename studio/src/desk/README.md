@@ -12,9 +12,17 @@ map of the files, for whoever is about to change one.
 | `prose.tsx` | the words plane, drawn: a view's slots with their author and staleness, the dashboard summary, the drafts. |
 | `notes.tsx` | the Text tool: notes as cells, opened-not-committed. `Desk.tsx` hands them to the host's `notes(desk, own)` combinator when it passes one (the `reports` shape), so a host with its own notebook takes them out of the band (`() => []`, and the `text` item out of `menu`) rather than drawing each note twice. |
 | `figure.tsx` | the pinned figure — `pickFigureCells`, its refusal sentence, `FigureGrid`, `DeskFigure`. Shared by the Story tab and the story page. |
-| `tokens.ts` | the seventeen names, their defaults, and why they are inline rather than a stylesheet. |
+| `tokens.ts` | Desk colour and spacing defaults and local overrides. |
 | `WindowReadout.tsx` | the default status line — a screenshot that answers its own layout question. |
 | `panels/` | the four report bodies whose words are the desk's: `SilencesPanel`, `ProposalsPanel`, `DataPanel` (the workbook, and the two acts over it — add a column, cut a table), `PathsPanel`, plus `StoryPanel` and the post it memoizes. |
+
+## Desk colours
+
+The proposal chip reads the theme's ink and agent tint. Its buttons use
+ink on the control surface. Selected tabs use the same tint and foreground
+as Workspace. Supply matching pairs when customising just the Desk, for
+example `tokens={{ draftInk: '#301800', draftBg: '#ffe9cc' }}`. The
+other pairs are `ink` and `paper`, and `tabInk` and `tabOn`.
 
 ## Five rules for changing anything in here
 

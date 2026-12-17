@@ -335,7 +335,7 @@
 }
 :where(.vzf) .vzf-section-head {
   font-family: var(--vzf-font-display);
-  font-size: calc(0.82em * var(--vzf-text-scale));
+  font-size: 0.82em;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -416,7 +416,7 @@
   gap: 6px;
   flex: none;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--vzf-text-scale, 1));
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -492,7 +492,7 @@
   background: transparent;
   color: var(--vzf-ink-soft);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--vzf-text-scale, 1));
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 }
@@ -655,7 +655,7 @@
 /* the word that names such a row ("In force") */
 :where(.vzf) .vzf-strip-label {
   flex: none;
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   font-weight: 600;
   color: var(--vzf-ink-soft);
 }
@@ -905,7 +905,7 @@
   font-family: var(--vzf-font-mono);
   font-size: 0.8em;
   font-weight: 600;
-  color: var(--vzf-brand-deep);
+  color: var(--vzf-on-brand-tint, var(--vzf-ink));
   background: var(--vzf-brand-tint);
   border-radius: var(--vzf-r-pill);
   padding: 0 7px;
@@ -1034,12 +1034,12 @@
 :where(.vzf) .vzf-tick {
   fill: var(--vzf-scale-hue, var(--vzf-ink-soft));
   font-family: var(--vzf-font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
 }
 /* a chart with nothing to draw says why, in its plot (`primitives/nothingDrawn.tsx`) */
 :where(.vzf) .vzf-empty-note {
   fill: var(--vzf-ink-soft);
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
 }
 /* ZERO IS A PLACE ON THE AXIS, AND IT IS DECLARED (law 12) — one line inside the plot where a
    signed scale crosses zero, drawn by whoever draws that axis and carrying no tick and no label:
@@ -1062,7 +1062,7 @@
   overflow-wrap: anywhere;
   color: var(--vzf-ink, currentColor);
   background: var(--vzf-surface, white);
-  font: 12px/1.25 var(--vzf-font-mono, monospace);
+  font: calc(12px * var(--vzf-text-scale, 1))/1.25 var(--vzf-font-mono, monospace);
 }
 :where(.vzf) .vzf-zero {
   stroke: var(--vzf-zero, var(--vzf-ink-faint));
@@ -1075,7 +1075,7 @@
 :where(.vzf) .vzf-date-order-notes, :where(.vzf) .vzf-zero-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
 }
 /* …and the words for a value outside the extent the axis was DECLARED on (`outsideNotes`) — the same
    soft mono for the third time, because it is the third spelling of one fact: the chart was given a
@@ -1083,7 +1083,7 @@
 :where(.vzf) .vzf-outside-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
 }
 /* the words for what a transform (or an out-of-window date) could not place, IN THE PICTURE — the
    accessible name already carries this fact for a screen reader; a sighted reader meets it only here
@@ -1091,7 +1091,7 @@
 :where(.vzf) .vzf-excluded-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
   /* A NOTE MAY NOT EAT THE GESTURE IT DESCRIBES. Both of these are `<text>` drawn
      INSIDE the plot, so without this they sit over the marks and take the press:
      `elementFromPoint` at a mark's own centre answers the note, and a click lands
@@ -1106,7 +1106,7 @@
 :where(.vzf) .vzf-undated-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
   pointer-events: none;
 }
 /* …and the words for marks closer together than a pointer can separate (`crowdedMarksNote`) — the same
@@ -1116,7 +1116,7 @@
 :where(.vzf) .vzf-crowded-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
   pointer-events: none;
 }
 /* A DRAW IN SLICES SAYS WHERE IT IS (`charts/markLayers`). `.vzf-drawing-note` is the progress line a
@@ -1128,7 +1128,7 @@
 :where(.vzf) .vzf-drawing-note, :where(.vzf) .vzf-draw-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 9px;
+  font-size: calc(9px * var(--vzf-text-scale, 1));
   pointer-events: none;
 }
 :where(.vzf) .vzf-dot {
@@ -1136,7 +1136,7 @@
 }
 .vzf-line-end-label,
 .vzf-point-label {
-  font: 10px var(--vzf-font-mono, monospace);
+  font: calc(10px * var(--vzf-text-scale, 1)) var(--vzf-font-mono, monospace);
   fill: var(--vzf-ink, currentColor);
 }
 /* The alternate measurement applies on a live change of inherited direction. */
@@ -1189,7 +1189,7 @@
 :where(.vzf) .vzf-net-edge-label {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
   transition: opacity 0.15s ease;
 }
 :where(.vzf) .vzf-net-node-label.vzf-dim,
@@ -1248,7 +1248,7 @@
 :where(.vzf) .vzf-chart-refusal {
   margin: 0;
   padding: var(--vzf-space-4);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--vzf-text-scale, 1));
   line-height: 1.5;
   color: var(--vzf-clay);
 }
@@ -1301,7 +1301,7 @@
 :where(.vzf) .vzf-barval {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   /* furniture, not a mark: the value label stands INSIDE its bar's pointer target, and a press on the
      number is a press on the bar (`.vzf-mark-hit`) rather than a press on nothing */
   pointer-events: none;
@@ -1443,17 +1443,17 @@
 :where(.vzf) .vzf-map-minmax {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
 }
 :where(.vzf) .vzf-map-note {
   fill: var(--vzf-ink-soft);
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   font-style: italic;
 }
 :where(.vzf) .vzf-map-field {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-display);
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   font-weight: 600;
 }
 
@@ -1487,7 +1487,7 @@
   stroke-dasharray: none;
 }
 :where(.vzf) .vzf-heat-row {
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
 }
 
 /* ── VizBoxPlot (host-summarized quartiles/whiskers/outliers) ─ */
@@ -1526,14 +1526,14 @@
 /* ── the picture panel (`contract/image`): its caption, one paragraph per line ── */
 :where(.vzf) .vzf-picture-caption {
   padding-top: var(--vzf-space-1);
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   line-height: 1.4;
   color: var(--vzf-ink-soft);
 }
 :where(.vzf) .vzf-picture-version,
 :where(.vzf) .vzf-picture-moved,
 :where(.vzf) .vzf-picture-full-version {
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
 }
 /* a whole content hash is one long word: it breaks anywhere rather than run past the panel */
 :where(.vzf) .vzf-picture-full-hash {
@@ -1623,7 +1623,7 @@
    affordance ring and its hover cue stay the brand's, because they are about the click, not the scale */
 :where(.vzf) .vzf-axis-label {
   font-family: var(--vzf-font-display);
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   font-weight: 600;
   fill: var(--vzf-scale-hue, var(--vzf-ink-soft));
   cursor: pointer;
@@ -1658,7 +1658,7 @@
 
 /* a zoomed chart says so (`charts/window`): its words over the marks with a halo, and a reset control always outlined */
 :where(.vzf) .vzf-window-words {
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   fill: var(--vzf-ink);
   paint-order: stroke;
   stroke: var(--vzf-surface);
@@ -1845,7 +1845,7 @@
   display: flex;
   flex-direction: column;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--vzf-text-scale, 1));
   line-height: 1.25;
   color: var(--vzf-ink-soft);
   font-variant-numeric: tabular-nums;
@@ -1855,14 +1855,14 @@
   flex-flow: row wrap;
   justify-content: center;
   padding: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
 }
 :where(.vzf) .vzf-timebar-step {
   font-weight: 600;
   color: var(--vzf-ink);
 }
 :where(.vzf) .vzf-timebar-of {
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
 }
 :where(.vzf) .vzf-timebar-position {
   margin-left: 6px;
@@ -1870,7 +1870,7 @@
   align-items: center;
   width: 148px;
   text-align: center;
-  font-size: 13px;
+  font-size: calc(13px * var(--vzf-text-scale, 1));
   font-weight: 600;
   color: var(--vzf-ink-soft);
 }
@@ -1887,7 +1887,7 @@
 }
 :where(.vzf) .vzf-timebar[data-tight] .vzf-timebar-position .vzf-control {
   padding: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   flex-direction: column;
   gap: 1px;
 }
@@ -1898,7 +1898,7 @@
   justify-content: center;
   width: 34px;
   margin-inline: auto;
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
 }
@@ -1916,7 +1916,7 @@
   pointer-events: none;
   align-self: end;
   padding-bottom: 4px;
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   line-height: 1;
   font-weight: 400;
   color: var(--vzf-on-brand);
@@ -1942,7 +1942,7 @@
   min-width: 0;
 }
 :where(.vzf) .vzf-timebar-scope {
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   line-height: 1.3;
   color: var(--vzf-ink-soft);
   overflow-wrap: anywhere;
@@ -2174,7 +2174,7 @@
   align-items: center;
   gap: 6px;
   max-width: 180px;
-  color: var(--vzf-brand-deep);
+  color: var(--vzf-on-brand-tint, var(--vzf-ink));
   background: var(--vzf-brand-tint);
   border: 1px solid var(--vzf-brand);
   border-radius: var(--vzf-r-pill);
@@ -2556,7 +2556,7 @@
 /* named lane labels on the branch map */
 :where(.vzf) .vzf-bm-lane-label {
   font-family: var(--vzf-font-display);
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   font-weight: 600;
   fill: var(--vzf-ink-faint);
 }
@@ -2622,7 +2622,7 @@
 }
 :where(.vzf) .vzf-bm-flag {
   fill: var(--vzf-brand);
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
 }
 :where(.vzf) .vzf-bm-empty {
   color: var(--vzf-ink-faint);
@@ -2995,25 +2995,25 @@
 :where(.vzf).vzf-drawer,
 :where(.vzf) .vzf-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; background: var(--vzf-surface); color: var(--vzf-ink); border-left: 1px solid var(--vzf-line, #d8dee4); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08); max-width: 92vw; }
 :where(.vzf) .vzf-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--vzf-line, #d8dee4); font-weight: 600; }
-:where(.vzf) .vzf-drawer-close { border: 0; background: transparent; cursor: pointer; font-size: 14px; }
+:where(.vzf) .vzf-drawer-close { border: 0; background: transparent; cursor: pointer; font-size: calc(14px * var(--vzf-text-scale, 1)); }
 :where(.vzf) .vzf-drawer-body { overflow: auto; padding: 12px; flex: 1; }
 :where(.vzf) .vzf-editor-section { margin: 0 0 18px; }
-:where(.vzf) .vzf-editor-h { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+:where(.vzf) .vzf-editor-h { margin: 0 0 8px; font-size: calc(12px * var(--vzf-text-scale, 1)); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 :where(.vzf) .vzf-editor-row { margin: 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
-:where(.vzf) .vzf-editor-label { font-size: 12.5px; }
-:where(.vzf) .vzf-editor-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px; border: 1px solid var(--vzf-line, #d8dee4); border-radius: 4px; resize: vertical; }
-:where(.vzf) .vzf-editor-select { font: inherit; font-size: 13px; padding: 4px; max-width: 100%; }
+:where(.vzf) .vzf-editor-label { font-size: calc(12.5px * var(--vzf-text-scale, 1)); }
+:where(.vzf) .vzf-editor-text { width: 100%; box-sizing: border-box; font: inherit; font-size: calc(13px * var(--vzf-text-scale, 1)); padding: 6px; border: 1px solid var(--vzf-line, #d8dee4); border-radius: 4px; resize: vertical; }
+:where(.vzf) .vzf-editor-select { font: inherit; font-size: calc(13px * var(--vzf-text-scale, 1)); padding: 4px; max-width: 100%; }
 :where(.vzf) .vzf-editor-actions { display: flex; gap: 8px; }
-:where(.vzf) .vzf-editor-save, :where(.vzf) .vzf-editor-reset { font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
-:where(.vzf) .vzf-editor-derived { font-size: 13px; opacity: 0.75; font-style: italic; }
-:where(.vzf) .vzf-editor-note { font-size: 12px; color: #a8661a; }
-:where(.vzf) .vzf-editor-status { font-size: 11px; opacity: 0.7; }
+:where(.vzf) .vzf-editor-save, :where(.vzf) .vzf-editor-reset { font: inherit; font-size: calc(12px * var(--vzf-text-scale, 1)); padding: 3px 8px; cursor: pointer; }
+:where(.vzf) .vzf-editor-derived { font-size: calc(13px * var(--vzf-text-scale, 1)); opacity: 0.75; font-style: italic; }
+:where(.vzf) .vzf-editor-note { font-size: calc(12px * var(--vzf-text-scale, 1)); color: #a8661a; }
+:where(.vzf) .vzf-editor-status { font-size: calc(11px * var(--vzf-text-scale, 1)); opacity: 0.7; }
 :where(.vzf) .vzf-editor-stale { color: #a8661a; opacity: 1; }
-:where(.vzf) .vzf-editor-origin { font-size: 11px; opacity: 0.6; }
+:where(.vzf) .vzf-editor-origin { font-size: calc(11px * var(--vzf-text-scale, 1)); opacity: 0.6; }
 /* an edge the map DECLINED, said beneath the rows that exist: the caption register the selection chips'
    own notes use (soft ink, mono, small, dimmed) — a fact about an edge that is NOT here must never read
    as loud as the edges that are, and it carries no control because there is nothing here to edit. */
-:where(.vzf) .vzf-editor-declined { color: var(--vzf-ink-soft); font-family: var(--vzf-font-mono); font-size: 10px; opacity: 0.8; }
+:where(.vzf) .vzf-editor-declined { color: var(--vzf-ink-soft); font-family: var(--vzf-font-mono); font-size: calc(10px * var(--vzf-text-scale, 1)); opacity: 0.8; }
 
 /* ── the cockpit's push-aside: reserves its width beside the charts and animates it ── */
 :where(.vzf).vzf-cockpit-root,
@@ -3037,20 +3037,20 @@
 /* ── prose refs: the cited phrase IS the link (PhraseLink); what the record says is in words beside it, and every state differs by more than colour ── */
 :where(.vzf) .vzf-phrase { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; text-align: inherit; white-space: inherit; overflow-wrap: anywhere; display: inline; cursor: pointer; border-radius: 2px; text-decoration: underline dotted var(--vzf-brand); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 :where(.vzf) button.vzf-phrase:hover { text-decoration-thickness: 2px; }
-:where(.vzf) button.vzf-phrase:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) button.vzf-phrase:focus-visible { outline: 2px solid var(--vzf-ink); outline-offset: 1px; box-shadow: var(--vzf-focus); }
 :where(.vzf) .vzf-phrase-holds { text-decoration-style: solid; }
 :where(.vzf) .vzf-phrase-differs { text-decoration: underline wavy var(--vzf-clay); text-decoration-thickness: 1px; }
 :where(.vzf) .vzf-phrase-not-checked { text-decoration-style: dashed; text-decoration-color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-phrase-plain { cursor: text; text-decoration: none; }
-:where(.vzf) .vzf-phrase-here { background: var(--vzf-brand-tint); box-shadow: inset 0 -2px 0 var(--vzf-brand); } /* the cursor stands at the cited commit: a tint AND a bar, beside aria-current */
+:where(.vzf) .vzf-phrase-here { color: var(--vzf-on-brand-tint, var(--vzf-ink)); background: var(--vzf-brand-tint); box-shadow: inset 0 -2px 0 var(--vzf-brand); } /* the cursor stands at the cited commit: a tint AND a bar, beside aria-current */
 :where(.vzf) .vzf-phrase-status { font-size: 0.8em; color: var(--vzf-ink-soft); text-decoration: none; display: inline-block; -webkit-user-select: none; user-select: none; } /* not part of a copy: the text copies as the author wrote it */
 :where(.vzf) .vzf-phrase-differs .vzf-phrase-status { color: var(--vzf-clay); }
 :where(.vzf) .vzf-press-refusal { font-size: 0.8em; color: var(--vzf-clay); } /* a press the host's door refused: its sentence, until the next press */
 
-:where(.vzf) .vzf-editor-draft { font-size: 13px; padding: 6px 8px; border-left: 3px solid #0e6f69; background: rgba(14, 111, 105, 0.06); margin: 2px 0; }
+:where(.vzf) .vzf-editor-draft { font-size: calc(13px * var(--vzf-text-scale, 1)); padding: 6px 8px; border-left: 3px solid #0e6f69; background: rgba(14, 111, 105, 0.06); margin: 2px 0; }
 :where(.vzf) .vzf-editor-proposal-declined .vzf-editor-draft { border-left-color: #a8661a; opacity: 0.7; }
 :where(.vzf) .vzf-editor-proposal-accepted .vzf-editor-draft { opacity: 0.7; }
-:where(.vzf) .vzf-editor-reason { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--vzf-line, #d8dee4); border-radius: 4px; flex: 1; min-width: 80px; }
+:where(.vzf) .vzf-editor-reason { font: inherit; font-size: calc(12px * var(--vzf-text-scale, 1)); padding: 3px 6px; border: 1px solid var(--vzf-line, #d8dee4); border-radius: 4px; flex: 1; min-width: 80px; }
 
 /* layer 4 onClear: a cleared clause an edge still keeps in force — visible, not removable from here */
 .vzf-selchip-kept { border-style: dashed; opacity: 0.85; }
@@ -3065,7 +3065,7 @@
   flex-basis: 100%;
   color: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
   opacity: 0.8;
 }
 /* …and a consumer it reached THROUGH A RELATION (the session's `travelled`): the same register, the same
@@ -3077,13 +3077,13 @@
   flex-basis: 100%;
   color: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--vzf-text-scale, 1));
   opacity: 0.8;
 }
 
 /* saved selections */
 .vzf-saved-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.vzf-saved-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(0,0,0,.14); border-radius: 999px; padding: 2px 8px; font-size: 12.5px; }
+.vzf-saved-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(0,0,0,.14); border-radius: 999px; padding: 2px 8px; font-size: calc(12.5px * var(--vzf-text-scale, 1)); }
 .vzf-saved-live { border-style: double; }
 .vzf-saved-name { font-weight: 600; }
 .vzf-saved-conditions { display: inline-flex; align-items: center; gap: 6px; }
@@ -3091,30 +3091,30 @@
 .vzf-saved-condition { display: inline-flex; align-items: baseline; gap: 4px; }
 .vzf-saved-condition + .vzf-saved-condition::before { content: '·'; opacity: .4; }
 .vzf-saved-view, .vzf-saved-words { opacity: .75; }
-.vzf-saved-badge { font-size: 11px; opacity: .7; }
-.vzf-saved-apply, .vzf-selchip-save { font: inherit; font-size: 11px; border: 1px solid rgba(0,0,0,.2); border-radius: 999px; background: transparent; padding: 0 6px; cursor: pointer; }
+.vzf-saved-badge { font-size: calc(11px * var(--vzf-text-scale, 1)); opacity: .7; }
+.vzf-saved-apply, .vzf-selchip-save { font: inherit; font-size: calc(11px * var(--vzf-text-scale, 1)); border: 1px solid rgba(0,0,0,.2); border-radius: 999px; background: transparent; padding: 0 6px; cursor: pointer; }
 
 /* a commit true of a data version the table has since left */
-.vzf-data-moved { font-size: 10.5px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: rgba(168,102,26,.14); color: #a8661a; }
+.vzf-data-moved { font-size: calc(10.5px * var(--vzf-text-scale, 1)); margin-left: 6px; padding: 0 5px; border-radius: 999px; background: rgba(168,102,26,.14); color: #a8661a; }
 
 /* ── the Sources tab: one row per declared table, facts as a definition list ── */
-:where(.vzf) .vzf-sources { display: flex; flex-direction: column; gap: var(--vzf-space-3); font-size: 13px; }
+:where(.vzf) .vzf-sources { display: flex; flex-direction: column; gap: var(--vzf-space-3); font-size: calc(13px * var(--vzf-text-scale, 1)); }
 :where(.vzf) .vzf-sources-head { display: flex; align-items: center; gap: var(--vzf-space-3); }
 :where(.vzf) .vzf-sources-count { color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-sources-refresh { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-paper); cursor: pointer; }
+:where(.vzf) .vzf-sources-refresh { font: inherit; font-size: calc(12px * var(--vzf-text-scale, 1)); padding: 2px 10px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-paper); cursor: pointer; }
 :where(.vzf) .vzf-sources-refresh:disabled { cursor: default; opacity: 0.55; }
 :where(.vzf) .vzf-sources-refresh-one { margin-left: auto; }
 :where(.vzf) .vzf-sources-table { border: 1px solid var(--vzf-line); border-radius: 8px; padding: var(--vzf-space-2) var(--vzf-space-3); background: var(--vzf-paper); }
 :where(.vzf) .vzf-sources-title { display: flex; align-items: center; gap: var(--vzf-space-2); margin-bottom: var(--vzf-space-2); }
-:where(.vzf) .vzf-sources-badge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--vzf-brand-tint, #e8ecf8); color: var(--vzf-brand); }
+:where(.vzf) .vzf-sources-badge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(11px * var(--vzf-text-scale, 1)); padding: 1px 6px; border-radius: 4px; background: var(--vzf-brand-tint, #e8ecf8); color: var(--vzf-brand); }
 :where(.vzf) .vzf-sources-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--vzf-space-3); margin: 0; }
-:where(.vzf) .vzf-sources-facts dt { color: var(--vzf-ink-soft); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; padding-top: 2px; }
+:where(.vzf) .vzf-sources-facts dt { color: var(--vzf-ink-soft); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(11px * var(--vzf-text-scale, 1)); padding-top: 2px; }
 :where(.vzf) .vzf-sources-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 :where(.vzf) .vzf-sources-columns { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px var(--vzf-space-3); }
 :where(.vzf) .vzf-sources-refused { color: var(--vzf-clay); }
 :where(.vzf) .vzf-sources-lost { color: var(--vzf-clay); }
 :where(.vzf) .vzf-sources-checks { display: flex; gap: var(--vzf-space-3); align-items: baseline; }
-:where(.vzf) .vzf-sources-label { color: var(--vzf-ink-soft); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
+:where(.vzf) .vzf-sources-label { color: var(--vzf-ink-soft); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(11px * var(--vzf-text-scale, 1)); }
 :where(.vzf) .vzf-sources-check-list { margin: 0; padding-left: 18px; }
 /* a waiting or read-only refresh door: told to assistive tech by aria-disabled, shown to everyone else here */
 :where(.vzf) .vzf-sources-refresh[aria-disabled="true"] { cursor: default; opacity: 0.55; }
@@ -3125,13 +3125,13 @@
 /* ── the cockpit menu (⋯, a `.vzf-control`): the host's acts, one popover ── */
 :where(.vzf) .vzf-cockpit-menu { position: relative; flex: none; }
 :where(.vzf) .vzf-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; padding: 4px; background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); box-shadow: var(--vzf-shadow-md, 0 6px 24px rgba(0,0,0,.12)); }
-:where(.vzf) .vzf-menu-item { display: grid; grid-template-columns: 1.4em 1fr; align-items: center; column-gap: 6px; text-align: left; font: inherit; font-size: 13px; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--vzf-ink); cursor: pointer; }
+:where(.vzf) .vzf-menu-item { display: grid; grid-template-columns: 1.4em 1fr; align-items: center; column-gap: 6px; text-align: left; font: inherit; font-size: calc(13px * var(--vzf-text-scale, 1)); padding: 6px 8px; border: none; border-radius: 6px; background: transparent; color: var(--vzf-ink); cursor: pointer; }
 :where(.vzf) .vzf-menu-item:hover, :where(.vzf) .vzf-menu-item:focus-visible { background: var(--vzf-surface-2); outline: none; }
 :where(.vzf) .vzf-menu-item[aria-disabled="true"] { opacity: 0.5; cursor: default; } /* stays focusable and readable: the hint says why */
-:where(.vzf) .vzf-menu-hint { grid-column: 2; font-size: 11px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-menu-hint { grid-column: 2; font-size: calc(11px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
 
 /* ── the per-chart edit affordance: on the cell, shown on hover and focus, never floating over the cockpit ── */
-:where(.vzf) .vzf-cell-edit { position: absolute; top: 4px; right: 30px; z-index: 2; font: inherit; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); cursor: pointer; opacity: 0; transition: opacity 120ms; }
+:where(.vzf) .vzf-cell-edit { position: absolute; top: 4px; right: 30px; z-index: 2; font: inherit; font-size: calc(13px * var(--vzf-text-scale, 1)); line-height: 1; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); cursor: pointer; opacity: 0; transition: opacity 120ms; }
 :where(.vzf) .vzf-cockpit-cell:hover .vzf-cell-edit, :where(.vzf) .vzf-cockpit-cell:focus-within .vzf-cell-edit, :where(.vzf) .vzf-cell-edit:focus-visible { opacity: 0.95; }
 @media (hover: none) { :where(.vzf) .vzf-cell-edit { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { :where(.vzf) .vzf-cell-edit { transition: none; } }
@@ -3150,31 +3150,31 @@
 :where(.vzf) .vzf-slide-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vzf-ink-soft); }
 
 /* ── the Text tool: a note as a cockpit cell ── */
-:where(.vzf) .vzf-note { display: flex; flex-direction: column; gap: var(--vzf-space-2); height: 100%; min-height: 0; padding: var(--vzf-space-2) var(--vzf-space-3); overflow: auto; font-size: 14px; line-height: 1.5; }
-:where(.vzf) .vzf-note-title { margin: 0; font-size: 15px; font-weight: 600; }
+:where(.vzf) .vzf-note { display: flex; flex-direction: column; gap: var(--vzf-space-2); height: 100%; min-height: 0; padding: var(--vzf-space-2) var(--vzf-space-3); overflow: auto; font-size: calc(14px * var(--vzf-text-scale, 1)); line-height: 1.5; }
+:where(.vzf) .vzf-note-title { margin: 0; font-size: calc(15px * var(--vzf-text-scale, 1)); font-weight: 600; }
 :where(.vzf) .vzf-note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 :where(.vzf) .vzf-note-stale { color: var(--vzf-clay); }
-:where(.vzf) .vzf-note-meta { display: flex; align-items: center; gap: var(--vzf-space-2); font-size: 11.5px; color: var(--vzf-ink-soft); margin-top: auto; }
+:where(.vzf) .vzf-note-meta { display: flex; align-items: center; gap: var(--vzf-space-2); font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); margin-top: auto; }
 :where(.vzf) .vzf-note-tag-stale { color: var(--vzf-clay); }
 :where(.vzf) .vzf-note-actions { display: inline-flex; gap: 4px; margin-left: auto; }
-:where(.vzf) .vzf-note-btn { font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-paper); cursor: pointer; }
+:where(.vzf) .vzf-note-btn { font: inherit; font-size: calc(12px * var(--vzf-text-scale, 1)); padding: 2px 8px; border-radius: 6px; border: 1px solid var(--vzf-line); background: var(--vzf-paper); cursor: pointer; }
 :where(.vzf) .vzf-note-save { background: var(--vzf-brand); color: #fff; border-color: var(--vzf-brand); }
 :where(.vzf) .vzf-note-editor { display: flex; flex-direction: column; gap: var(--vzf-space-2); }
 :where(.vzf) .vzf-note-editor .vzf-note-actions { position: sticky; bottom: 0; margin-left: 0; justify-content: flex-start; gap: 4px; background: var(--vzf-surface); padding-top: 4px; } /* Save/Cancel stay reachable when the editor outgrows a non-scrolling cell — and stay at the LEFT edge of the column, not pushed right by the read-mode rule's `margin-left: auto` */
-:where(.vzf) .vzf-note-title-input, :where(.vzf) .vzf-note-textarea { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; background: var(--vzf-surface); color: var(--vzf-ink); }
+:where(.vzf) .vzf-note-title-input, :where(.vzf) .vzf-note-textarea { font: inherit; font-size: calc(13.5px * var(--vzf-text-scale, 1)); padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; background: var(--vzf-surface); color: var(--vzf-ink); }
 :where(.vzf) .vzf-note-textarea { resize: vertical; min-height: 4.5em; }
-:where(.vzf) .vzf-note-linker select { font: inherit; font-size: 12px; max-width: 100%; }
-:where(.vzf) .vzf-note-checks { margin: 0; padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; font-size: 12.5px; color: var(--vzf-ink); }
+:where(.vzf) .vzf-note-linker select { font: inherit; font-size: calc(12px * var(--vzf-text-scale, 1)); max-width: 100%; }
+:where(.vzf) .vzf-note-checks { margin: 0; padding: 4px 8px; border: 1px solid var(--vzf-line); border-radius: 6px; font-size: calc(12.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); }
 :where(.vzf) .vzf-note-checks legend { padding: 0 4px; color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-note-checks ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 :where(.vzf) .vzf-note-checks input { accent-color: var(--vzf-brand); }
-:where(.vzf) .vzf-note-problems { margin: 0; padding-left: 18px; color: var(--vzf-clay); font-size: 12.5px; }
+:where(.vzf) .vzf-note-problems { margin: 0; padding-left: 18px; color: var(--vzf-clay); font-size: calc(12.5px * var(--vzf-text-scale, 1)); }
 
 /* ── the Sheet: a read-only grid over a data session, virtualized in the DOM ──
    Fixed row height (a scroll position IS a row index), one 1px line, tabular
    numerals so a column of counts reads as a column, no shadows. Every colour is
    a token, so the dark theme is readable without a second rule. */
-:where(.vzf) .vzf-sheet { box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: 12.5px; color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); overflow: hidden; }
+:where(.vzf) .vzf-sheet { box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; height: 100%; font-size: calc(12.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); overflow: hidden; }
 :where(.vzf) .vzf-sheet-grid { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 :where(.vzf) .vzf-sheet-head { flex: none; background: var(--vzf-surface-2); border-bottom: 1px solid var(--vzf-line); overflow: hidden; }
 :where(.vzf) .vzf-sheet-body { flex: 1; position: relative; overflow: auto; min-height: 0; }
@@ -3190,48 +3190,48 @@
 :where(.vzf) .vzf-sheet-header > .vzf-sheet-cell.vzf-sheet-frozen { background: var(--vzf-surface-2); z-index: 2; }
 :where(.vzf) .vzf-sheet-colhead { border-right: 1px solid var(--vzf-line); padding: 0; }
 :where(.vzf) .vzf-sheet-colhead > .vzf-sheet-sort { flex: 1 1 0; width: auto; }
-:where(.vzf) .vzf-sheet-menubtn { flex: none; align-self: stretch; width: 16px; padding: 0; font: inherit; font-size: 11px; line-height: 1; color: var(--vzf-ink-soft); background: transparent; border: none; border-left: 1px solid var(--vzf-line-soft); cursor: pointer; }
+:where(.vzf) .vzf-sheet-menubtn { flex: none; align-self: stretch; width: 16px; padding: 0; font: inherit; font-size: calc(11px * var(--vzf-text-scale, 1)); line-height: 1; color: var(--vzf-ink-soft); background: transparent; border: none; border-left: 1px solid var(--vzf-line-soft); cursor: pointer; }
 :where(.vzf) .vzf-sheet-menubtn:hover, :where(.vzf) .vzf-sheet-menubtn[aria-expanded='true'] { color: var(--vzf-ink); background: var(--vzf-surface-3); }
 :where(.vzf) .vzf-sheet-sort { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 0 var(--vzf-space-2); font: inherit; text-align: left; color: var(--vzf-ink); background: transparent; border: none; cursor: pointer; overflow: hidden; }
 :where(.vzf) span.vzf-sheet-sort { cursor: default; flex-wrap: wrap; align-content: center; }
 /* the cannot-sort sentence is READ, on its own line under the name — a tooltip is not an answer */
-:where(.vzf) .vzf-sheet-cannot { flex-basis: 100%; font-size: 10px; line-height: 1.2; color: var(--vzf-clay); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where(.vzf) .vzf-sheet-role { font-size: 10px; padding: 0 4px; border-radius: 3px; color: var(--vzf-ink-soft); background: var(--vzf-surface-3); }
+:where(.vzf) .vzf-sheet-cannot { flex-basis: 100%; font-size: calc(10px * var(--vzf-text-scale, 1)); line-height: 1.2; color: var(--vzf-clay); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.vzf) .vzf-sheet-role { font-size: calc(10px * var(--vzf-text-scale, 1)); padding: 0 4px; border-radius: 3px; color: var(--vzf-ink-soft); background: var(--vzf-surface-3); }
 /* a number reads down its column: right-aligned, tabular figures (set on every cell above) */
 :where(.vzf) .vzf-sheet-num { justify-content: flex-end; }
 /* the row the session's own clause holds */
 :where(.vzf) .vzf-sheet-picked, :where(.vzf) .vzf-sheet-picked > .vzf-sheet-cell.vzf-sheet-frozen { background: var(--vzf-brand-tint); }
 :where(.vzf) .vzf-sheet-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :where(.vzf) .vzf-sheet-colname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-:where(.vzf) .vzf-sheet-type { font-family: var(--vzf-font-mono); font-size: 10px; color: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-sheet-type { font-family: var(--vzf-font-mono); font-size: calc(10px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-faint); }
 :where(.vzf) .vzf-sheet-arrow { margin-left: auto; color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-sheet-status { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 var(--vzf-space-2); font-size: 11.5px; color: var(--vzf-ink-soft); background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.vzf) .vzf-sheet-status { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 var(--vzf-space-2); font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(.vzf) .vzf-sheet-refused { color: var(--vzf-clay); }
 /* the find strip: a READ that moves where you stand — one line between the rows and the readout */
-:where(.vzf) .vzf-sheet-find { flex: none; display: flex; align-items: center; gap: var(--vzf-space-2); padding: 0 var(--vzf-space-2); font-size: 12px; background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); }
+:where(.vzf) .vzf-sheet-find { flex: none; display: flex; align-items: center; gap: var(--vzf-space-2); padding: 0 var(--vzf-space-2); font-size: calc(12px * var(--vzf-text-scale, 1)); background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); }
 :where(.vzf) .vzf-sheet-findinput { flex: 1 1 12em; min-width: 0; font: inherit; }
-:where(.vzf) .vzf-sheet-findnext, :where(.vzf) .vzf-sheet-findprev, :where(.vzf) .vzf-sheet-findclose { flex: none; font: inherit; font-size: 11.5px; padding: 1px 6px; color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-sm); cursor: pointer; }
+:where(.vzf) .vzf-sheet-findnext, :where(.vzf) .vzf-sheet-findprev, :where(.vzf) .vzf-sheet-findclose { flex: none; font: inherit; font-size: calc(11.5px * var(--vzf-text-scale, 1)); padding: 1px 6px; color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-sm); cursor: pointer; }
 /* the strip's refusal is READ in place of the input, so it is given the whole line */
 :where(.vzf) .vzf-sheet-find > .vzf-sheet-cannot { flex-basis: auto; }
-:where(.vzf) .vzf-sheet-arrange { flex: none; display: flex; align-items: center; gap: var(--vzf-space-2); padding: 0 var(--vzf-space-2); font-size: 12px; background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); overflow-x: auto; }
+:where(.vzf) .vzf-sheet-arrange { flex: none; display: flex; align-items: center; gap: var(--vzf-space-2); padding: 0 var(--vzf-space-2); font-size: calc(12px * var(--vzf-text-scale, 1)); background: var(--vzf-surface-2); border-top: 1px solid var(--vzf-line); overflow-x: auto; }
 :where(.vzf) .vzf-sheet-arrangename { flex: none; font-weight: 600; white-space: nowrap; }
-:where(.vzf) .vzf-sheet-arrangeitem, :where(.vzf) .vzf-sheet-arrangeclose, :where(.vzf) .vzf-sheet-showall { flex: none; font: inherit; font-size: 11.5px; padding: 1px 6px; white-space: nowrap; color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-sm); cursor: pointer; }
+:where(.vzf) .vzf-sheet-arrangeitem, :where(.vzf) .vzf-sheet-arrangeclose, :where(.vzf) .vzf-sheet-showall { flex: none; font: inherit; font-size: calc(11.5px * var(--vzf-text-scale, 1)); padding: 1px 6px; white-space: nowrap; color: var(--vzf-ink); background: var(--vzf-surface); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-sm); cursor: pointer; }
 :where(.vzf) .vzf-sheet-showall { margin: 0 var(--vzf-space-2); }
 
 /* ── Add a column: an ACT beside the read-only grid, never an edit inside it ── */
-:where(.vzf) .vzf-addcol { display: flex; flex-direction: column; gap: 2px; padding: var(--vzf-space-2); font-size: 12.5px; color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
+:where(.vzf) .vzf-addcol { display: flex; flex-direction: column; gap: 2px; padding: var(--vzf-space-2); font-size: calc(12.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
 :where(.vzf) .vzf-addcol-row { display: flex; align-items: center; gap: var(--vzf-space-2); flex-wrap: wrap; }
 :where(.vzf) .vzf-addcol-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
 :where(.vzf) .vzf-addcol-wide { flex: 1 1 16em; }
 :where(.vzf) .vzf-addcol-label { color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-addcol-name { width: 9em; }
 :where(.vzf) .vzf-addcol-formula { flex: 1; min-width: 0; font-family: var(--vzf-font-mono); }
-:where(.vzf) .vzf-addcol-hint { margin: 0; font-size: 11.5px; color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-addcol-said { margin: 0; min-height: 1.2em; font-size: 11.5px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-addcol-hint { margin: 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-addcol-said { margin: 0; min-height: 1.2em; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-addcol-refused { color: var(--vzf-clay); }
 
 /* ── Cut a table: the same act one level out — a table beside the rows, never a cell inside them ── */
-:where(.vzf) .vzf-addagg { display: flex; flex-direction: column; gap: var(--vzf-space-1); padding: var(--vzf-space-2); font-size: 12.5px; color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
+:where(.vzf) .vzf-addagg { display: flex; flex-direction: column; gap: var(--vzf-space-1); padding: var(--vzf-space-2); font-size: calc(12.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
 :where(.vzf) .vzf-addagg-row { display: flex; align-items: center; gap: var(--vzf-space-2); flex-wrap: wrap; }
 :where(.vzf) .vzf-addagg-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
 :where(.vzf) .vzf-addagg-label { color: var(--vzf-ink-soft); }
@@ -3243,26 +3243,26 @@
 :where(.vzf) .vzf-addagg-as { width: 8em; }
 :where(.vzf) .vzf-addagg-op, :where(.vzf) .vzf-addagg-of { font-family: var(--vzf-font-mono); }
 :where(.vzf) .vzf-addagg-drop { padding: 0 6px; line-height: 1.6; }
-:where(.vzf) .vzf-addagg-more { font-size: 11.5px; }
-:where(.vzf) .vzf-addagg-hint { flex-basis: 100%; margin: 0; font-size: 11.5px; color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-addagg-said { margin: 0; min-height: 1.2em; font-size: 11.5px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-addagg-more { font-size: calc(11.5px * var(--vzf-text-scale, 1)); }
+:where(.vzf) .vzf-addagg-hint { flex-basis: 100%; margin: 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-addagg-said { margin: 0; min-height: 1.2em; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-addagg-refused { color: var(--vzf-clay); }
 
 /* ── Take these rows with you: a READ beside the grid — no act, so no cause and no commit ── */
-:where(.vzf) .vzf-export { display: flex; flex-direction: column; gap: 2px; padding: var(--vzf-space-2); font-size: 12.5px; color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
+:where(.vzf) .vzf-export { display: flex; flex-direction: column; gap: 2px; padding: var(--vzf-space-2); font-size: calc(12.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); background: var(--vzf-surface-2); border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); }
 :where(.vzf) .vzf-export-row { display: flex; align-items: center; gap: var(--vzf-space-2); flex-wrap: wrap; }
 :where(.vzf) .vzf-export-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
 :where(.vzf) .vzf-export-label { color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-export-format { width: 6em; }
-:where(.vzf) .vzf-export-offer { margin: 0; font-size: 11.5px; color: var(--vzf-ink); }
-:where(.vzf) .vzf-export-hint { margin: 0; font-size: 11.5px; color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-export-said { margin: 0; min-height: 1.2em; font-size: 11.5px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-export-offer { margin: 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink); }
+:where(.vzf) .vzf-export-hint { margin: 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-export-said { margin: 0; min-height: 1.2em; font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-export-refused { color: var(--vzf-clay); }
 
 /* ── the Workbook: the data layer's two tabs ── */
 :where(.vzf) .vzf-workbook { display: flex; flex-direction: column; gap: var(--vzf-space-2); min-height: 0; height: 100%; }
 :where(.vzf) .vzf-workbook-tabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--vzf-line); }
-:where(.vzf) .vzf-workbook-tab { font: inherit; font-size: 12.5px; padding: 4px 12px; color: var(--vzf-ink-soft); background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: var(--vzf-r-sm) var(--vzf-r-sm) 0 0; margin-bottom: -1px; cursor: pointer; }
+:where(.vzf) .vzf-workbook-tab { font: inherit; font-size: calc(12.5px * var(--vzf-text-scale, 1)); padding: 4px 12px; color: var(--vzf-ink-soft); background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: var(--vzf-r-sm) var(--vzf-r-sm) 0 0; margin-bottom: -1px; cursor: pointer; }
 :where(.vzf) .vzf-workbook-tab-on { color: var(--vzf-ink); background: var(--vzf-surface); border-color: var(--vzf-line); }
 :where(.vzf) .vzf-workbook-panel { flex: 1; min-height: 0; overflow: auto; }
 :where(.vzf) .vzf-workbook-panel:focus-visible { outline: none; box-shadow: inset var(--vzf-focus); }
@@ -3285,27 +3285,27 @@
   --mono: var(--vzf-font-mono);
   color: var(--vzf-ink);
 }
-:where(.vzf) .vzf-story-empty { margin: 0; font-size: 13px; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-story-empty { margin: 0; font-size: calc(13px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-soft); }
 :where(.vzf) .vzf-story-figure { margin: 0; display: flex; flex-direction: column; gap: var(--vzf-space-2); }
 /* the live charts: their own surface, and INERT — the pause is in the code (capture-phase), this
    only says so on screen. No dimming: this is the figure, not a paused control panel. */
 :where(.vzf) .vzf-story-charts { min-width: 0; border: 1px solid var(--vzf-line); border-radius: var(--vzf-r-md); background: var(--vzf-surface); overflow: hidden; }
-:where(.vzf) .vzf-story-caption { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.45; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-story-caption { display: flex; flex-direction: column; gap: 4px; font-size: calc(12.5px * var(--vzf-text-scale, 1)); line-height: 1.45; color: var(--vzf-ink-soft); }
 /* the CITATION STRIP — what this beat's words rest on, never the words themselves (they are in
    the flow, once). Each cite is numbered and named; the ones the story landed are anchors. */
 :where(.vzf) .vzf-story-cites { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-:where(.vzf) .vzf-story-cites-lead { font-size: 11px; color: var(--vzf-ink-faint); }
-:where(.vzf) .vzf-story-cite { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 11.5px; line-height: 1.2; padding: 2px 8px 2px 3px; border-radius: 999px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-story-cite-n { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; font-size: 9.5px; font-family: var(--vzf-font-mono); border-radius: 999px; background: var(--vzf-surface-2); color: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-story-cites-lead { font-size: calc(11px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-story-cite { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: calc(11.5px * var(--vzf-text-scale, 1)); line-height: 1.2; padding: 2px 8px 2px 3px; border-radius: 999px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-story-cite-n { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; font-size: calc(9.5px * var(--vzf-text-scale, 1)); font-family: var(--vzf-font-mono); border-radius: 999px; background: var(--vzf-surface-2); color: var(--vzf-ink-faint); }
 /* an anchor GOES somewhere; a cite that stands at no moment on the spine does not, and says so by looking inert */
-:where(.vzf) .vzf-story-anchor { cursor: pointer; border-color: var(--vzf-brand); color: var(--vzf-brand-deep); }
-:where(.vzf) .vzf-story-anchor .vzf-story-cite-n { background: var(--vzf-brand-tint); color: var(--vzf-brand-deep); }
-:where(.vzf) .vzf-story-anchor:hover { background: var(--vzf-brand-tint); }
-:where(.vzf) .vzf-story-anchor:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-story-anchor { cursor: pointer; border-color: var(--vzf-brand); color: var(--vzf-ink); }
+:where(.vzf) .vzf-story-anchor .vzf-story-cite-n,
+:where(.vzf) .vzf-story-anchor:hover { background: var(--vzf-brand-tint); color: var(--vzf-on-brand-tint, var(--vzf-ink)); }
+:where(.vzf) .vzf-story-anchor:focus-visible { outline: 2px solid var(--vzf-ink); outline-offset: 1px; box-shadow: var(--vzf-focus); }
 :where(.vzf) .vzf-story-cite-nowhere { border-style: dashed; }
-:where(.vzf) button.vzf-story-cite-nowhere:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
-:where(.vzf) .vzf-story-dropped { font-size: 11px; color: var(--vzf-ink-faint); }
-:where(.vzf) .vzf-story-refusal { font-size: 11.5px; color: var(--vzf-clay); }
+:where(.vzf) button.vzf-story-cite-nowhere:focus-visible { outline: 2px solid var(--vzf-ink); outline-offset: 1px; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-story-dropped { font-size: calc(11px * var(--vzf-text-scale, 1)); color: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-story-refusal { font-size: calc(11.5px * var(--vzf-text-scale, 1)); color: var(--vzf-clay); }
 
 /* ── the STORY PAGE: one file, two lenses ──
    The front matter is the page's own honesty strip (where its data came from, what it cost, how
@@ -3314,24 +3314,31 @@
    the code (`studio/src/story/README.md`), and a stylesheet that implied it would be the wrong place. */
 :where(.vzf) .vzf-story-page { display: flex; flex-direction: column; min-height: 100%; color: var(--vzf-ink); background: var(--vzf-paper); }
 :where(.vzf) .vzf-story-page-status,
-:where(.vzf) .vzf-story-page-refusal { margin: 0; padding: var(--vzf-space-4); font-size: 13.5px; line-height: 1.5; }
+:where(.vzf) .vzf-story-page-refusal { margin: 0; padding: var(--vzf-space-4); font-size: calc(13.5px * var(--vzf-text-scale, 1)); line-height: 1.5; }
 :where(.vzf) .vzf-story-page-refusal { color: var(--vzf-clay); }
 :where(.vzf) .vzf-story-page-explore { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 :where(.vzf) .vzf-story-front { padding: var(--vzf-space-3) var(--vzf-space-4); border-bottom: 1px solid var(--vzf-line); background: var(--vzf-surface); }
 :where(.vzf) .vzf-story-front-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--vzf-space-2); }
-:where(.vzf) .vzf-story-front-title { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
-:where(.vzf) .vzf-story-front-line { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--vzf-ink-soft); }
-:where(.vzf) .vzf-story-front-note { margin: 4px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--vzf-ink-faint); }
-:where(.vzf) .vzf-story-front-refused { margin: 4px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--vzf-clay); }
+:where(.vzf) .vzf-story-front-title { margin: 0; font-size: calc(17px * var(--vzf-text-scale, 1)); font-weight: 650; letter-spacing: -0.01em; }
+:where(.vzf) .vzf-story-front-line { margin: 6px 0 0; font-size: calc(12px * var(--vzf-text-scale, 1)); line-height: 1.5; color: var(--vzf-ink-soft); }
+:where(.vzf) .vzf-story-front-note { margin: 4px 0 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); line-height: 1.5; color: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-story-front-refused { margin: 4px 0 0; font-size: calc(11.5px * var(--vzf-text-scale, 1)); line-height: 1.5; color: var(--vzf-clay); }
 :where(.vzf) .vzf-story-lenses { display: inline-flex; gap: 4px; }
-:where(.vzf) .vzf-story-lens { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); cursor: pointer; }
-:where(.vzf) .vzf-story-lens[aria-pressed='true'] { background: var(--vzf-brand-tint); border-color: var(--vzf-brand); color: var(--vzf-brand-deep); }
-:where(.vzf) .vzf-story-lens:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-story-lens { font: inherit; font-size: calc(12.5px * var(--vzf-text-scale, 1)); padding: 4px 12px; border-radius: 999px; border: 1px solid var(--vzf-line); background: var(--vzf-surface); color: var(--vzf-ink-soft); cursor: pointer; }
+:where(.vzf) .vzf-story-lens[aria-pressed='true'] { background: var(--vzf-brand-tint); border-color: var(--vzf-brand); color: var(--vzf-on-brand-tint, var(--vzf-ink)); }
+:where(.vzf) .vzf-story-lens:focus-visible { outline: 2px solid var(--vzf-ink); outline-offset: 1px; box-shadow: var(--vzf-focus); }
+@media (forced-colors: active) {
+  :where(.vzf) .vzf-story-lens[aria-pressed='true'],
+  :where(.vzf) .vzf-phrase-here { text-decoration: underline; text-underline-offset: 3px; }
+  :where(.vzf) button:is(.vzf-phrase,.vzf-story-cite,.vzf-story-lens,.vzf-story-explore):focus-visible {
+    outline-color: Highlight;
+  }
+}
 /* the DOOR on a beat — outside the charts' guard, because it is not a gesture on the charts */
 :where(.vzf) .vzf-story-door { display: inline-flex; }
-:where(.vzf) .vzf-story-explore { font: inherit; font-size: 11.5px; line-height: 1.2; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--vzf-brand); background: transparent; color: var(--vzf-brand-deep); cursor: pointer; }
-:where(.vzf) .vzf-story-explore:hover { background: var(--vzf-brand-tint); }
-:where(.vzf) .vzf-story-explore:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf) .vzf-story-explore { font: inherit; font-size: calc(11.5px * var(--vzf-text-scale, 1)); line-height: 1.2; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--vzf-brand); background: transparent; color: var(--vzf-ink); cursor: pointer; }
+:where(.vzf) .vzf-story-explore:hover { background: var(--vzf-brand-tint); color: var(--vzf-on-brand-tint, var(--vzf-ink)); }
+:where(.vzf) .vzf-story-explore:focus-visible { outline: 2px solid var(--vzf-ink); outline-offset: 1px; box-shadow: var(--vzf-focus); }
 
 :where(.vzf) .vzf-frame-warnings {
   max-height: max(2.5em, 33.333%);
@@ -3343,7 +3350,7 @@
   overflow-wrap: anywhere;
   color: var(--vzf-ink);
   background: var(--vzf-surface);
-  font-size: 12px;
+  font-size: calc(12px * var(--vzf-text-scale, 1));
   line-height: 1.35;
 }
 /* THE BADGE (`warningPlacement: 'badge'`): the same collection behind one button, laid over the
@@ -3373,7 +3380,7 @@
   background: var(--vzf-surface);
   color: var(--vzf-ink);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--vzf-text-scale, 1));
   line-height: 16px;
   cursor: pointer;
 }
@@ -3439,7 +3446,7 @@
 :where(.vzf-pointer) .vzf-pointer-arrow { width: 22px; height: 26px; will-change: transform; }
 :where(.vzf-pointer) .vzf-pointer-arrow svg { display: block; width: 22px; height: 26px; fill: var(--vzf-ink); stroke: var(--vzf-surface); stroke-width: 1.5px; stroke-linejoin: round; }
 /* the words take one line while the window has the room, and wrap inside it when it does not (`pointer/wordsPlace.ts` places them) */
-:where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { box-sizing: border-box; max-width: calc(100vw - 16px); font: 12px/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); overflow-wrap: anywhere; }
+:where(.vzf-pointer) :is(.vzf-pointer-label, .vzf-pointer-note) { box-sizing: border-box; max-width: calc(100vw - 16px); font: calc(12px * var(--vzf-text-scale, 1))/1.5 var(--vzf-font-body); padding: 2px 8px; border-radius: 10px; background: var(--vzf-ink); color: var(--vzf-surface); overflow-wrap: anywhere; }
 /* words with no place to stand beside: the top corner of the window */
 :where(.vzf-pointer) .vzf-pointer-note[data-alone] { transform: translate(8px, 8px); }
 :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: vzf-pointer-press 260ms ease-out; }
@@ -3447,7 +3454,7 @@
 @media (prefers-reduced-motion: reduce) { :where(.vzf-pointer[data-pointer='pressed']) .vzf-pointer-arrow svg { animation: none; } }
 
 /* Product-tour caption. Motion updates the visual only. */
-.vzf-step-caption { position: fixed; inset: 0 auto auto 0; z-index: 2147483647; max-width: min(28rem, 95vw); overflow-wrap: anywhere; color: var(--vzf-surface, white); background: var(--vzf-ink, #222); padding: 2px 8px; border-radius: 6px; font: 12px/1.5 var(--vzf-font-body, sans-serif); pointer-events: none; }
+.vzf-step-caption { position: fixed; inset: 0 auto auto 0; z-index: 2147483647; max-width: min(28rem, 95vw); overflow-wrap: anywhere; color: var(--vzf-surface, white); background: var(--vzf-ink, #222); padding: 2px 8px; border-radius: 6px; font: calc(12px * var(--vzf-text-scale, 1))/1.5 var(--vzf-font-body, sans-serif); pointer-events: none; }
 .vzf-step-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* SelectionChips in a desk. One slot at rest, while filtering and during replay.
@@ -3467,7 +3474,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--vzf-space-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--vzf-text-scale, 1));
 }
 :where(.vzf) .vzf-strip-toggle {
   gap: 5px;
@@ -3544,7 +3551,7 @@
 }
 @container (max-width: 520px) {
   :where(.vzf) .vzf-selection-strip { gap: 4px; }
-  :where(.vzf) .vzf-selection-strip .vzf-control { padding-inline: 6px; font-size: 12px; }
+  :where(.vzf) .vzf-selection-strip .vzf-control { padding-inline: 6px; font-size: calc(12px * var(--vzf-text-scale, 1)); }
   :where(.vzf) .vzf-strip-toggle .vzf-strip-label { display: none; }
 }
 
@@ -3582,4 +3589,12 @@
 :where(.vzf) .vzf-infographic-callout {
   padding-inline-start: var(--vzf-space-2);
   border-inline-start: 3px solid currentColor;
+}
+
+/* A shadow-only focus ring disappears when the system supplies the palette. */
+@media (forced-colors: active) {
+  :where(.vzf) :is(button, select, input, a, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

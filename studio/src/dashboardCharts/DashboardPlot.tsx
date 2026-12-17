@@ -12,7 +12,7 @@ export interface DashboardPlotOptions {
   readonly viewId?: string;
   /** Connect a comparison or histogram to the host's optional pointer port. */
   readonly markScreen?: VizBarProps['markScreen'];
-  /** Follow the same application palette as the other comparisons. */
+  /** Both layouts pass the group name, or the category for ungrouped bars. Plain bins use the brand. */
   readonly colorOf?: VizBarProps['colorOf'];
   /** Use the existing host handler and selection for linked bars and bins. */
   readonly onEmit?: VizBarProps['onEmit'];

@@ -27,6 +27,7 @@ export const TOKEN_VARS = {
     brandDeep: '--vzf-brand-deep',
     brandTint: '--vzf-brand-tint',
     onBrand: '--vzf-on-brand',
+    onBrandTint: '--vzf-on-brand-tint',
     user: '--vzf-user',
     userDeep: '--vzf-user-deep',
     userTint: '--vzf-user-tint',
@@ -111,11 +112,12 @@ export type TokenGroup = keyof typeof TOKEN_VARS;
  * inherit that result; declared on the root it would not follow anything.)
  */
 export const FOLLOWING_TOKENS = {
+  '--vzf-on-brand-tint': '--vzf-ink',
   '--vzf-zero': '--vzf-ink-faint',
   '--vzf-map-empty': '--vzf-surface-2',
 } as const;
 
-type Following = 'zero' | 'mapEmpty';
+type Following = 'onBrandTint' | 'zero' | 'mapEmpty';
 type Fields<G extends TokenGroup> = keyof (typeof TOKEN_VARS)[G];
 
 /** A theme, whole or in part. Every group and every field is optional; an omitted one keeps the value already in force. */

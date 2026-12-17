@@ -119,7 +119,7 @@ describe('the tokens', () => {
   it('writes them on its own root, so a card mounted outside a desk still has colours', () => {
     const { rerender } = render(<DemoCard surface={story} />);
     const card = (): HTMLElement => screen.getByLabelText('the library / story page');
-    expect(card().style.getPropertyValue(deskTokenVar('rule'))).toBe('#d8dee4');
+    expect(card().style.getPropertyValue(deskTokenVar('rule'))).toBe('var(--vzf-line, #d8dee4)');
     rerender(<DemoCard surface={story} tokens={{ rule: '#000000' }} />);
     expect(card().style.getPropertyValue(deskTokenVar('rule'))).toBe('#000000');
   });

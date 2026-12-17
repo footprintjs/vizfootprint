@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createLiveTable } from 'vizfootprint/live';
 import { createDashboardContext, DashboardContextProvider } from 'vizfootprint/ui/context';
 import { prepareDensePlot, VizDense } from './index.js';
-import { drawWebGL } from './paint.js';
+import { ink } from './ink.js';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const rows = [{ id: 'a', x: 1, y: 0 }, { id: 'b', x: 2, y: 10 }, { id: 'c', x: 2, y: 10 }];
 const options = { width: 100, height: 60, kind: 'scatter' } as const;
 const scatter = prepareDensePlot({ rows, version: 3 }, options);
@@ -143,14 +143,14 @@ function webgl() {
     linkProgram: vi.fn(), getProgramParameter: vi.fn(() => true), useProgram: vi.fn(),
     bindBuffer: vi.fn(), bufferData: vi.fn(), getAttribLocation: vi.fn(), vertexAttribPointer: vi.fn(),
     enableVertexAttribArray: vi.fn(), getUniformLocation: vi.fn(), viewport: vi.fn(), clear: vi.fn(),
-    uniform1i: vi.fn(), drawArrays: vi.fn(), getError: vi.fn(() => 0), deleteProgram: vi.fn(), deleteBuffer: vi.fn(),
+    uniform4fv: vi.fn(), uniform1i: vi.fn(), drawArrays: vi.fn(), getError: vi.fn(() => 0), deleteProgram: vi.fn(), deleteBuffer: vi.fn(),
   };
 }
 
 function canvasContext() {
-  return {
-    clearRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn(), fill: vi.fn(), stroke: vi.fn(),
-  };
+  const path = { moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn() };
+  vi.stubGlobal('Path2D', class { constructor() { Object.assign(this, path); } });
+  return { ...path, clearRect: vi.fn(), fill: vi.fn(), stroke: vi.fn(), fillStyle: '', strokeStyle: '' };
 }
 
 it('uses Canvas automatically above 2,000 points with no redraw on selection alone', () => {
@@ -165,12 +165,13 @@ it('uses Canvas automatically above 2,000 points with no redraw on selection alo
   expect(ctx.arc).toHaveBeenCalledTimes(2001);
   expect(container.querySelector('[data-highlight]')!.getAttribute('data-highlight')).toBe('172');
   rerender(<VizDense plot={line} label="Line" renderer="canvas" />);
-  expect(ctx.stroke).toHaveBeenCalledOnce();
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
   expect(ctx.lineTo).toHaveBeenCalledOnce();
   expect(ctx.arc).toHaveBeenCalledTimes(2002);
 });
 
 it('submits each WebGL run separately and falls back to a new canvas on context loss', () => {
+  theme();
   const gpu = webgl(), ctx = canvasContext();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValueOnce(gpu as unknown as WebGLRenderingContext)
     .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
@@ -178,9 +179,12 @@ it('submits each WebGL run separately and falls back to a new canvas on context 
   const surface = container.querySelector('[data-renderer]')!;
   const old = surface.querySelector('canvas')!;
   expect(gpu.drawArrays.mock.calls).toEqual([[gpu.POINTS, 0, 1], [gpu.LINE_STRIP, 1, 2]]);
+  expect(gpu.deleteProgram).not.toHaveBeenCalled();
+  expect(gpu.deleteBuffer).not.toHaveBeenCalled();
+  fireEvent(old, new Event('webglcontextlost'));
   expect(gpu.deleteProgram).toHaveBeenCalledOnce();
   expect(gpu.deleteBuffer).toHaveBeenCalledOnce();
-  fireEvent(old, new Event('webglcontextlost'));
+  fireEvent(old, new Event('webglcontextrestored'));
   expect(surface.getAttribute('data-renderer')).toBe('canvas');
   expect(surface.querySelector('canvas')).not.toBe(old);
   expect(ctx.stroke).toHaveBeenCalledOnce();
@@ -196,7 +200,110 @@ it('falls back through missing WebGL and 2D contexts to actual SVG marks', () =>
 it.each(['createProgram', 'createBuffer', 'createShader', 'getProgramParameter', 'getError'])(
   'refuses failed WebGL draw at %s', key => {
     const gpu = { ...webgl(), [key]: () => key === 'getError' ? 1 : null };
-    expect(drawWebGL({ getContext: () => gpu } as unknown as HTMLCanvasElement, line)).toBe(false);
+    theme();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValueOnce(gpu as unknown as WebGLRenderingContext)
+      .mockReturnValue(null);
+    const { container } = render(<VizDense plot={line} label="Chart" renderer="webgl" />);
+    expect(container.querySelector('[data-renderer]')!.getAttribute('data-renderer')).toBe('svg');
     expect(gpu.deleteProgram).toHaveBeenCalledOnce();
     expect(gpu.deleteBuffer).toHaveBeenCalledOnce();
   });
+
+// JSDOM keeps unresolved var() text. Simulate the computed property only on
+// the canvas. The Chromium check exercises actual inheritance and pixels.
+function theme() {
+  const computed = window.getComputedStyle;
+  const state = { color: 'rgb(37, 125, 224)' };
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((node, pseudo) =>
+    node instanceof HTMLCanvasElement ? state as CSSStyleDeclaration : computed(node, pseudo));
+  return state;
+}
+
+it('uses one theme token and a bare-chart fallback even before hydration', () => {
+  expect(ink).toBe('var(--vzf-group-blue, #257de0)');
+  const svg = renderToStaticMarkup(<VizDense plot={line} label="Chart" renderer="svg" />);
+  expect(svg).toContain(`fill="${ink}"`);
+  expect(svg).toContain(`stroke="${ink}"`);
+  const bitmap = renderToStaticMarkup(<VizDense plot={line} label="Chart" renderer="canvas" />);
+  expect(bitmap).toContain('color:' + ink);
+});
+
+it('reuses the canvas paths across ancestor changes and stops on context loss', async () => {
+  const ctx = canvasContext();
+  const state = theme();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+  const { container } = render(<VizDense plot={line} label="Chart" renderer="canvas" selected={['a']} />);
+  const canvas = container.querySelector('canvas')!;
+  const ring = container.querySelector('[data-highlight]')!;
+  expect(ctx.fillStyle).toBe(state.color);
+  state.color = 'rgba(80, 90, 20, 0.2)';
+  container.style.setProperty('--line', state.color);
+  await Promise.resolve();
+  expect(ctx.fillStyle).toBe(state.color);
+  expect(ctx.strokeStyle).toBe(state.color);
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  expect(ctx.stroke.mock.calls[1]![0]).toBe(ctx.stroke.mock.calls[0]![0]);
+  expect(ctx.fill.mock.calls[1]![0]).toBe(ctx.fill.mock.calls[0]![0]);
+  expect(ctx.lineTo).toHaveBeenCalledOnce();
+  expect(ctx.arc).toHaveBeenCalledOnce();
+  expect(container.querySelector('[data-highlight]')).toBe(ring);
+  fireEvent(canvas, new Event('contextlost'));
+  expect(container.querySelector('polyline')).not.toBeNull();
+  state.color = 'rgb(1, 2, 3)';
+  container.className = 'later';
+  await Promise.resolve();
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+});
+
+it('repaints WebGL only for a new ink, preserves the buffer and releases it on unmount', async () => {
+  const state = theme();
+  const mode = new EventTarget();
+  vi.stubGlobal('matchMedia', vi.fn(() => mode));
+  const gpu = webgl();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gpu as unknown as WebGLRenderingContext);
+  const { container, rerender, unmount } = render(<VizDense plot={scatter} label="Chart" renderer="webgl" />);
+  const canvas = container.querySelector('canvas')!;
+  expect(window.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
+  expect(gpu.uniform4fv.mock.calls[0]![1]).toEqual([37 / 255, 125 / 255, 224 / 255, 1]);
+  rerender(<VizDense plot={scatter} label="Chart" renderer="webgl" selected={['b']} />);
+  container.className = 'same-ink';
+  await Promise.resolve();
+  expect(gpu.drawArrays).toHaveBeenCalledOnce();
+  state.color = 'rgba(255, 0, 0, 0.25)';
+  mode.dispatchEvent(new Event('change'));
+  expect(gpu.uniform4fv.mock.calls[1]![1]).toEqual([1, 0, 0, 0.25]);
+  state.color = 'rgb(0, 0, 0)';
+  container.dataset.theme = 'light';
+  await Promise.resolve();
+  expect(gpu.uniform4fv.mock.calls[2]![1]).toEqual([0, 0, 0, 1]);
+  expect(gpu.bufferData).toHaveBeenCalledOnce();
+  expect(gpu.linkProgram).toHaveBeenCalledOnce();
+  expect(container.querySelector('canvas')).toBe(canvas);
+  expect(container.querySelector('[data-highlight]')!.getAttribute('data-highlight')).toBe('b');
+  unmount();
+  state.color = 'rgb(80, 0, 0)';
+  mode.dispatchEvent(new Event('change'));
+  expect(gpu.drawArrays).toHaveBeenCalledTimes(3);
+  expect(gpu.deleteBuffer).toHaveBeenCalledOnce();
+  expect(gpu.deleteProgram).toHaveBeenCalledOnce();
+});
+
+it('converts a non-sRGB CSS color through one browser pixel or falls back if unavailable', () => {
+  const gpu = webgl(), state = theme();
+  const mode = new EventTarget();
+  vi.stubGlobal('matchMedia', () => mode);
+  state.color = 'oklch(52% 0.19 55)';
+  const swatch = { fillStyle: '', fillRect: vi.fn(), getImageData: () => ({ data: [195, 68, 16, 255] }) };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValueOnce(gpu as unknown as WebGLRenderingContext)
+    .mockReturnValueOnce(swatch as unknown as CanvasRenderingContext2D)
+    .mockReturnValue(null);
+  const { container } = render(<VizDense plot={scatter} label="Chart" renderer="webgl" />);
+  expect(swatch.fillStyle).toBe(state.color);
+  expect(swatch.fillRect).toHaveBeenCalledWith(0, 0, 1, 1);
+  expect(gpu.uniform4fv.mock.calls[0]![1]).toEqual([195 / 255, 68 / 255, 16 / 255, 1]);
+  state.color = 'color(display-p3 1 0 0)';
+  fireEvent(mode as unknown as Element, new Event('change'));
+  expect(container.querySelectorAll('circle')).toHaveLength(3);
+  expect(gpu.deleteProgram).toHaveBeenCalledOnce();
+});

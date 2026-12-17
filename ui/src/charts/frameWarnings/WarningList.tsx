@@ -3,6 +3,7 @@ import { useMountedFrame, WarningLayer } from './markWarnings.js';
 import { useWarningReports, warningsInOrder, type Publish } from './reports.js';
 import { WarningNotes, type PlotBox, type WarningPlacement } from './WarningNotes.js';
 import { listRoom } from './MarginNotes.js';
+import { useTextScale } from '../../theme/TextScale.js';
 import { ViewRoomLayer } from '../refusal/viewRoom.js';
 
 const FramePublisher = createContext<Publish | null>(null);
@@ -66,14 +67,16 @@ export function FrameWarnings({ layers, label, className, own = [], afterPlot, .
  * is the markup it always was. The chart inside names itself, so the sibling has no role or name.
  *
  * A view stays inside the size its host gave it: a list takes its room from the CHART, which is drawn
- * `height − listRoom(entries, height)` tall (`children` is asked with that height), never from the page.
+ * `height − listRoom(entries, height, scale)` tall (`children` is asked with that height), never from the page.
  * The box's height is a rule (`listRoom`, the one owner), never a measurement; a badge takes no room.
  */
 export function ViewWarnings({ viewId, children, width, height, plot, placement = 'list' }: Omit<CollectionProps, 'layers' | 'children'> & {
   viewId: string; children: (height: number) => ReactNode;
 }) {
   const { publish, notes } = useCollection([{ layerId: viewId }], []);
-  const taken = placement === 'badge' ? 0 : listRoom(notes.length, height);
+  const scale = useTextScale();
+  const room = (entries: number, available: number) => placement === 'badge' ? 0 : listRoom(entries, available, scale);
+  const taken = room(notes.length, height);
   return (
     <FramePublisher.Provider value={publish}>
       {notes.length > 0 && (
@@ -87,7 +90,7 @@ export function ViewWarnings({ viewId, children, width, height, plot, placement 
       <MarkWarningLayer layer={viewId}>
         {/* the chart's size at any view size, by the rule above, for the entries the chart keeps in the list there:
             what a refusal for size is judged on and names (`../refusal/viewRoom.tsx`) */}
-        <ViewRoomLayer size={{ width, height }} chartAt={(view, entries) => ({ width: view.width, height: placement === 'badge' ? view.height : view.height - listRoom(entries, view.height) })}>
+        <ViewRoomLayer size={{ width, height }} chartAt={(view, entries) => ({ width: view.width, height: view.height - room(entries, view.height) })}>
           {children(height - taken)}
         </ViewRoomLayer>
       </MarkWarningLayer>

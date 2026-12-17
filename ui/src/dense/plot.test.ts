@@ -70,7 +70,7 @@ describe('gap-preserving line reduction', () => {
     expect(plot.detail('2')).toEqual(values.slice(1, 5));
   });
 
-  it.each(['minmax', 'lttb'] as const)('partitions the exact inputs across several reduced runs for %s', sampling => {
+  it.each(['minmax', 'lttb', 'm4'] as const)('partitions the exact inputs across several reduced runs for %s', sampling => {
     const values = Array.from({ length: 1000 }, (_, x) =>
       ({ id: String(x), x, y: x % 227 === 0 ? null : Math.sin(x * 17) }));
     for (const budget of [1, 13, 29, 61, 100, 250, 999, 1000]) {
@@ -78,7 +78,7 @@ describe('gap-preserving line reduction', () => {
       const observed = new Set(plot.points.flatMap(p => plot.detail(p.id).map(r => r.id)));
       expect([...observed]).toEqual(values.filter(v => v.y !== null).map(v => v.id));
       expect(plot.starts.map(i => plot.points[i]!.id)).toEqual(['1', '228', '455', '682', '909']);
-      expect(plot.points.length).toBeLessThanOrEqual(Math.max(budget, sampling === 'minmax' ? 20 : 15));
+      expect(plot.points.length).toBeLessThanOrEqual(Math.max(budget, sampling === 'lttb' ? 15 : 20));
     }
   });
 
@@ -90,7 +90,7 @@ describe('gap-preserving line reduction', () => {
     expect(plot.summary).toEqual({ version: 4, input: 10, drawn: 4, gaps: 0, runs: 1, maxBucket: 4, budget: 4, sampling: 'lttb' });
   });
 
-  it.each(['minmax', 'lttb', 'none'] as const)('preserves endpoints, breaks and singleton with %s', sampling => {
+  it.each(['minmax', 'lttb', 'm4', 'none'] as const)('preserves endpoints, breaks and singleton with %s', sampling => {
     const values = rows(null, 0, 1, 8, 0, 9, 1, null, NaN, 3, Infinity, 7, 3, null);
     const plot = series(values, { ...line, sampling, budget: 1 });
     const { points, starts } = plot;

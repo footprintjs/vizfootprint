@@ -3,6 +3,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
+import { checkThemes } from './themes.mjs';
 
 const { outputFiles: [bundle] } = await build({
   entryPoints: [fileURLToPath(new URL('picture.tsx', import.meta.url))],
@@ -46,6 +47,7 @@ async function liveDrag() {
 }
 try {
   console.log(JSON.stringify({ chromium: browser.version(), points: 100000, warmup: 2, measured: 9, time: 'pointerup to second frame callback (ms)' }));
+  await checkThemes(browser, bundle.text);
   await liveDrag();
   for (const renderer of ['svg', 'canvas', 'webgl']) {
     for (const redraw of [false, true]) {

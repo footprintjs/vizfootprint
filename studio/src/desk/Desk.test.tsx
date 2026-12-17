@@ -11,7 +11,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { SessionView } from 'vizfootprint/ui';
+import { VizTheme, type SessionView } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
 import { DeskFigure } from './figure.js';
 import { DESK_TOKENS, deskTokenVar } from './tokens.js';
@@ -132,6 +132,28 @@ describe('tokens', () => {
     expect(root.style.getPropertyValue(deskTokenVar('stale'))).toBe('#123456');
     expect(root.style.getPropertyValue(deskTokenVar('danger'))).toBe('rebeccapurple');
     expect(root.style.getPropertyValue(deskTokenVar('ok'))).toBe(DESK_TOKENS.ok);
+  });
+
+  it('follows theme pairs by default and restores them after a local override', async () => {
+    const { view } = openLibrary();
+    await view.refresh();
+    const themed = (tokens = {}) => <VizTheme mode="dark"><Desk view={view} charts={twoCells} tokens={tokens} /></VizTheme>;
+    const { container, rerender } = render(themed());
+    const root = container.querySelector<HTMLElement>('.vzfs')!;
+    const read = (key: keyof typeof DESK_TOKENS) => root.style.getPropertyValue(deskTokenVar(key));
+    const defaults = () => {
+      expect(read('ink')).toContain('--vzf-ink');
+      expect(read('paper')).toContain('--vzf-surface');
+      expect(read('draftInk')).toBe('var(--vzfs-ink)');
+      expect(read('draftBg')).toContain('--vzf-agent-tint');
+      expect(read('tabInk')).toContain('--vzf-on-brand-tint');
+      expect(read('tabOn')).toContain('--vzf-brand-tint');
+    };
+    defaults();
+    rerender(themed({ draftInk: '#202000', draftBg: '#fffed0', tabInk: 'white', tabOn: 'navy' }));
+    expect([read('draftInk'), read('draftBg'), read('tabInk'), read('tabOn')]).toEqual(['#202000', '#fffed0', 'white', 'navy']);
+    rerender(themed());
+    defaults();
   });
 });
 

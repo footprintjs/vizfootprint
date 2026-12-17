@@ -55,6 +55,8 @@
  *     cannot drift from the charts it wraps.
  */
 
+import { numericScale, TextScale } from '../theme/TextScale.js';
+import { TOKEN_VARS } from '../theme/tokens.js';
 import { mountContexts, storeFor } from '../chartContext/store.js';
 import { LayerIdentity, Registry } from '../chartContext/useChartDescription.js';
 import { placedEdge, placedNode } from '../charts/positions/network.js';
@@ -140,7 +142,9 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
           flushSync(() => {
             root.render(
               <div ref={paintReceiptRef(el)} className="vzf" style={state.theme as CSSProperties}>
-                <Registry.Provider value={registry}>{spec.render(state, handshake)}</Registry.Provider>
+                <TextScale.Provider value={numericScale(state.theme[TOKEN_VARS.typography.scale], 1)}>
+                  <Registry.Provider value={registry}>{spec.render(state, handshake)}</Registry.Provider>
+                </TextScale.Provider>
               </div>,
             );
           });

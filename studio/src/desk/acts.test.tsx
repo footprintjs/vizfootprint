@@ -226,8 +226,13 @@ describe('the side drawer', () => {
     const tabs = within(drawer()).getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual(['Analyst', '✎ Edit']);
     expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
+    const pairs = () => tabs.map(tab => [tab.style.color, tab.style.background]);
+    const off = ['var(--vzfs-ink)', 'var(--vzfs-paper)'];
+    const on = ['var(--vzfs-tab-ink)', 'var(--vzfs-tab-on)'];
+    expect(pairs()).toEqual([off, on]);
 
     fireEvent.click(tabs[0]!);
+    expect(pairs()).toEqual([on, off]);
     expect(screen.getByText(/on screen:/)).toBeTruthy();
   });
 
