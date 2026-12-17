@@ -218,11 +218,13 @@ describe('VizLine — date display formatting', () => {
     { date: '2026-04-01T16:05:00.000Z', value: 20 },
   ];
 
-  it('keeps the date-only default markup unchanged', () => {
+  it('shows the time on intraday readings while honoring a host choice to show only the day', () => {
     const plain = render(<VizLine data={intraday} />).container.innerHTML;
     const explicit = render(<VizLine data={intraday} formatDate={(iso) => iso.slice(0, 10)} />).container.innerHTML;
-    expect(explicit).toBe(plain);
-    expect(plain).toContain('2026-04-01 · mean value 10 (1 row)');
+    expect(explicit).toContain('2026-04-01 · mean value 10 (1 row)');
+    expect(plain).toContain('2026-04-01T16:00:00.000Z · mean value 10 (1 row)');
+    expect(plain).toContain('16:00Z');
+    expect(plain).toContain('16:05Z');
   });
 
   it('formats intraday ticks and tooltips without changing positions or emitted ISO bounds', () => {

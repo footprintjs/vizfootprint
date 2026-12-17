@@ -7,7 +7,7 @@
  * deliberately never assigns a row to — `VizMap`'s honest-absence state is on
  * screen by default, not just in a test.
  */
-import type { GeoFeatureCollection } from 'vizfootprint-ui';
+import type { GeoFeatureCollection } from 'vizfootprint/ui';
 
 /** The four INHABITED regions — must match gen-data.mjs's REGIONS (minus "Outer Isles"). */
 export const REGIONS = ['Northlands', 'Coastal Strip', 'Midlands', 'Southreach'] as const;

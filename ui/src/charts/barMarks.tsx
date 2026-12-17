@@ -86,6 +86,7 @@ interface BarButtonProps {
     readonly bind: NonNullable<ReturnType<typeof useMarkScreen>>;
     readonly category: string;
     readonly group?: string;
+    readonly min: number;
     readonly max: number;
   };
   /** The class the selection outline reads (`markClass`). */
@@ -107,7 +108,7 @@ interface BarButtonProps {
 /** THE BAR, drawn exactly as the data says, and the one accessible button for it: role, aria-pressed, aria-label, Enter/Space. */
 export function BarButton(props: BarButtonProps): JSX.Element {
   const { onPress, mark, count } = props;
-  const read = mark && props.height > 0 && count <= mark.max ? mark.bind({
+  const read = mark && props.height > 0 && count >= mark.min && count <= mark.max ? mark.bind({
     address: [mark.category, mark.group],
     label: (mark.group === undefined ? mark.category : `${mark.category} · ${mark.group}`) + shareTip(props.share),
     measure: Number(count),

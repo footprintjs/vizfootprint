@@ -288,7 +288,8 @@ function DeskBody(props: DeskProps): ReactNode {
                     role="tab"
                     aria-selected={openTab.id === t.id}
                     onClick={() => setAsideTab(t.id)}
-                    style={{ font: 'inherit', fontSize: T.textMd, padding: '4px 10px', borderRadius: T.radius, border: `1px solid ${T.rule}`, background: openTab.id === t.id ? T.tabOn : T.paper, cursor: 'pointer' }}
+                    style={{ font: 'inherit', fontSize: T.textMd, padding: '4px 10px', borderRadius: T.radius, border: `1px solid ${T.rule}`,
+                      color: openTab.id === t.id ? T.tabInk : T.ink, background: openTab.id === t.id ? T.tabOn : T.paper, cursor: 'pointer' }}
                   >
                     {t.label}
                   </button>

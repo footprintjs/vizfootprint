@@ -26,7 +26,7 @@ const renderer = layeredRenderer({ layers: { bars: { kind: 'bar' }, trend: { kin
 2. [Layer checks](layerRefusal.ts) apply to single charts and to each member of a stack. [Stack checks](stackRefusal.ts) also catch incompatible combinations, such as a numeric run drawn over category slots. [Counts](counts.ts) handles count baselines and shared spans. [Two scales](twoScales.ts) assigns independent y axes and explains their different units to the reader.
 3. [Axes](axes.ts) computes the common band order and labels. [Domains](domains.ts) passes the guide and each layer their bounds, transforms and zero guides. A layer receives only the scales it binds.
 
-[Policy tests](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/contract/layers/policy.test.ts) walk the two-layer example and its incompatible counterpart without mounting React. [Markup tests](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/contract/layers/markup.test.tsx) compare the rendered results.
+[Policy tests](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/ui/src/contract/layers/policy.test.ts) walk the two-layer example and its incompatible counterpart without mounting React. [Markup tests](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/ui/src/contract/layers/markup.test.tsx) compare the rendered results.
 
 ## The port
 

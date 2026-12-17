@@ -1,4 +1,4 @@
-import type { InteractionSession } from '../../session.js';
+import type { InteractionSession } from '../../contract.js';
 import { OriginPairs } from './pairs.js';
 
 export class OriginRecorder {

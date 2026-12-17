@@ -30,9 +30,4 @@ export function rowIdsOf(cell: unknown): readonly (string | undefined)[] {
   return Array.isArray(cell) ? cell.map(rowIdOf) : [];
 }
 
-/** Each id once, in first-seen order; a row with no id is skipped. What a mark SAYS on the `hover` verb. */
-export function distinctIds(ids: Iterable<string | undefined>): string[] {
-  const seen = new Set<string>();
-  for (const id of ids) if (id !== undefined) seen.add(id);
-  return [...seen];
-}
+export { distinctIds } from 'vizfootprint/data';

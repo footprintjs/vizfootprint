@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client';
 import {
   VizBar, VizBoxPlot, VizHeatmap, VizHistogram, VizLine, VizMap, VizNetwork,
   VizScatter, VizTable, selectionForView, createDashboardContext, DashboardContextProvider,
-} from 'vizfootprint-ui';
-import { createChartAccess, ChartAccess } from 'vizfootprint-ui/accessibility';
-import { IconArray, Headline } from 'vizfootprint-ui/infographic';
+} from 'vizfootprint/ui';
+import { createChartAccess, ChartAccess } from 'vizfootprint/ui/accessibility';
+import { IconArray, Headline } from 'vizfootprint/ui/infographic';
 
 const geo = {
   type: 'FeatureCollection',

@@ -19,7 +19,7 @@
  * release writes its next checkpoint.
  */
 import { parseAgentCall, type AgentCallIdentity } from '../../log/agentCall.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import type { Entry } from './types.js';
 
 type Calls = Map<string, AgentCallIdentity>;

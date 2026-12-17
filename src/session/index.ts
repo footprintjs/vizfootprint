@@ -4,8 +4,9 @@
  * A session is opened by `buildDashboard(def).createSession()` (see `../def`).
  */
 
+export { bindMarkPicker } from './bindMarkPicker.js';
 export { createInteractionSession } from './session.js';
-export type { InteractionSession } from './session.js';
+export type { InteractionSession } from './contract.js';
 export { GapLedger } from './gapLedger.js';
 // how a run's per-row values met the rows of ANOTHER table they landed on (`AnalysisCommit.placement`)
 export type { RewrittenPlacement, RowPlacement, RowPlacementCounts } from './rowPlacement.js';

@@ -17,6 +17,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { VizTheme } from '../../theme/VizTheme.js';
+import { useViewRoom } from '../refusal/viewRoom.js';
+import { ViewWarnings } from './WarningList.js';
+import { LayerWarnings } from './markWarnings.js';
 import { barRenderer, boxPlotRenderer, histogramRenderer, layeredRenderer, lineRenderer, scatterRenderer } from '../../contract/renderers.js';
 import { emptySelection } from '../../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RenderRow, type ResolvedChannel } from '../../contract/types.js';
@@ -65,10 +71,49 @@ it('the list box is one line per entry plus its padding, at most a third of the 
 it('the rule reads the stylesheet\'s own numbers for the list', () => {
   const css = readFileSync(process.cwd().endsWith('/ui') ? 'src/styles.css' : 'ui/src/styles.css', 'utf8');
   const rule = /:where\(\.vzf\) \.vzf-frame-warnings \{([^}]*)\}/.exec(css)![1]!;
-  const size = Number(/font-size: (\d+)px/.exec(rule)![1]), lineHeight = Number(/line-height: ([\d.]+);/.exec(rule)![1]);
+  const size = Number(/font-size: calc\((\d+)px \* var\(--vzf-text-scale, 1\)\);/.exec(rule)![1]);
+  const lineHeight = Number(/line-height: ([\d.]+);/.exec(rule)![1]);
   const [top, bottom] = /padding: (\d+)px \S+ (\d+)px/.exec(rule)!.slice(1, 3).map(Number);
   expect(LIST_LINE).toBe(size * lineHeight);
   expect(LIST_PADDING).toBe(top! + bottom!);
+});
+
+it('scales only the lines, keeps the cap, and reserves the same room in a size refusal', () => {
+  expect(listRoom(3, H, 1.25)).toBe(69);
+  expect(listRoom(4, H, 1.25)).toBe(80);
+
+  function Chart({ height }: { height: number }) {
+    const { chartAt, size } = useViewRoom()!;
+    return <>
+      <LayerWarnings texts={['Outside the axis']} />
+      <output data-drawn={height} data-predicted={chartAt(size, 1).height} />
+    </>;
+  }
+  const view = (scale: string) => (
+    <VizTheme tokens={{ typography: { scale } }}>
+      <ViewWarnings viewId="v" width={W} height={H} plot={{ left: 0, top: 0, right: W, bottom: H }}>
+        {height => <Chart height={height} />}
+      </ViewWarnings>
+    </VizTheme>
+  );
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  dispose.push(() => root.unmount());
+  for (const [scale, expected] of [['1', 25], ['1.25', 29], ['1', 25]] as const) {
+    flushSync(() => root.render(view(scale)));
+    const list = container.querySelector<HTMLElement>('.vzf-view-warnings')!;
+    const chart = container.querySelector('output')!;
+    expect(list.style.height).toBe(`${expected}px`);
+    expect(chart.dataset.drawn).toBe(String(H - expected));
+    expect(chart.dataset.predicted).toBe(chart.dataset.drawn);
+  }
+});
+
+it('a renderer root reserves scaled list height for its numeric theme token', () => {
+  const el = mount(scatterRenderer(), [{ id: 'a', x: 1, y: 12 }], { x: 'x', y: 'y' },
+    { frame: { y }, theme: { '--vzf-text-scale': '1.25' } });
+  expect(el.querySelector<HTMLElement>('.vzf-view-warnings')!.style.height).toBe('29px');
+  expect(drawn(el)).toEqual([W, H - 29]);
 });
 
 it.each(KINDS)('a $kind with a warning list keeps the given box: the chart is drawn shorter by the list', ({ make, rows, encodings }) => {

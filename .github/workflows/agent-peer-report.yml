@@ -50,7 +50,7 @@ jobs:
         run: node scripts/agent-peer-report/install.mjs
       - name: Preserve only source-bound results and raw installer output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: viz-agent-peer-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
           path: |
@@ -95,7 +95,7 @@ jobs:
           git diff --cached --exit-code
       - name: Preserve graph provenance and negative controls
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: viz-agent${{ matrix.agent }}-suite-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/viz-agent${{ matrix.agent }}-suite/

@@ -1,4 +1,4 @@
-import { selectionForView } from 'vizfootprint-ui';
+import { selectionForView } from 'vizfootprint/ui';
 import { areaChoice, areas, barLabel } from './selection.mjs';
 
 export function outline(viewId, field, values) {

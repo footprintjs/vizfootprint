@@ -40,7 +40,7 @@
  */
 import { compareSourceVersions } from '../source/version.js';
 import { cellOf, cellString, type Row, type SortSpec } from '../data/index.js';
-import type { InteractionSession } from './session.js';
+import type { InteractionSession } from './contract.js';
 import type { ReachingClause } from './types.js';
 
 // The text form is the data layer's, not this file's — see the header. Re-exported

@@ -47,10 +47,10 @@ function describe(data: ChartData): string {
 export function DashboardChart({ recipe, data, ...options }: DashboardChartProps) {
   if (!matches(recipe, data)) return <p role="status">The measurements do not match this chart.</p>;
   if (options.layout === 'plot') return <DashboardPlot data={data} {...options} />;
-  return <ApprovedChart data={data} />;
+  return <ApprovedChart data={data} colorOf={options.colorOf} />;
 }
 
-function ApprovedChart({ data }: Pick<DashboardChartProps, 'data'>) {
+function ApprovedChart({ data, colorOf }: Pick<DashboardChartProps, 'data' | 'colorOf'>) {
   const title = useId();
   useChartDescription(() => chartContext(data));
   const coverage = data.goal === 'correlation' ? 'contributed to at least one pair of distinct fields' : 'used';
@@ -65,8 +65,8 @@ function ApprovedChart({ data }: Pick<DashboardChartProps, 'data'>) {
           {numberText(data.rows - data.omitted)} of {numberText(data.rows)} rows {coverage} · {numberText(data.omitted)} omitted
         </div>
       </figcaption>
-      {data.goal === 'compare' ? <Comparison data={data} />
-        : data.goal === 'distribution' ? <Distribution data={data} /> : <Correlation data={data} />}
+      {data.goal === 'compare' ? <Comparison data={data} colorOf={colorOf} />
+        : data.goal === 'distribution' ? <Distribution data={data} colorOf={colorOf} /> : <Correlation data={data} />}
     </figure>
   );
 }

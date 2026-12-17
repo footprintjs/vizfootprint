@@ -2,22 +2,26 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { registry } from './verify.mjs';
 
-export function checkVersion(pack, metadata) {
+export function checkVersion(pack, metadata, propagating = false) {
   assert.equal(metadata.name, pack.name);
   assert.equal(metadata.version, pack.version);
   assert.equal(metadata.dist.integrity, pack.integrity, 'Published bytes differ for ' + pack.name);
   assert.equal(metadata.dist.tarball, registry + pack.name + '/-/' + pack.filename);
+  if (propagating && metadata.dist.attestations?.provenance == null) return false;
   assert.equal(metadata.dist.attestations?.provenance?.predicateType, 'https://slsa.dev/provenance/v1',
     'Missing npm provenance for ' + pack.name);
+  return true;
 }
 
-export async function existing(pack, request = fetch) {
+export async function existing(pack, request = fetch, propagating = false) {
   const response = await request(registry + pack.name + '/' + pack.version, { signal: AbortSignal.timeout(20000) });
   if (response.status === 404) return false;
   assert.equal(response.status, 200, pack.name + ' registry lookup failed');
   const metadata = await response.json();
-  checkVersion(pack, metadata);
+  // Only delay after our own publish. A pre-existing version can never be treated as absent.
+  if (!checkVersion(pack, metadata, propagating)) return false;
   const archive = await request(metadata.dist.tarball, { signal: AbortSignal.timeout(60000) });
+  if (propagating && archive.status === 404) return false;
   assert.equal(archive.status, 200);
   assert(pack.bytes.equals(Buffer.from(await archive.arrayBuffer())), pack.name + ' archive mismatch');
   return true;
@@ -33,7 +37,7 @@ export async function reconcile(packs, { dryRun, publish, present = existing }) 
   if (!publish) return;
   for (const pack of pending) {
     publish(pack);
-    for (let n = 0; !(await present(pack)); n++) {
+    for (let n = 0; !(await present(pack, undefined, true)); n++) {
       assert(n < 24, 'Registry visibility delayed for ' + pack.name + '. Resume the same release later.');
       await wait(5000);
     }

@@ -14,6 +14,7 @@ import type { UndrawnRows } from '../contract/marks/types.js';
 
 export interface BarDatum extends HoverRows {
   readonly category: string;
+  /** The signed value when `measure` is supplied. A negative row count is omitted with a warning. */
   readonly count: number;
   /**
    * How many rows this bar represents when its height measures something
@@ -63,7 +64,9 @@ export interface VizBarProps {
    * What a bar's height measures, when it is not a number of rows. The chart is named by it
    * (`Share delayed by airline`), and each value is written with its unit: a sign over the bar and in
    * its words (`13.3%`), a word in its name and tooltip only (`3,775 flights`). Absent = the bars
-   * count rows.
+   * count rows. A measurement may be negative. Its scale always includes zero,
+   * with a negative value extending down from the baseline. Set `rowCount`
+   * independently to tell hover how many rows contributed.
    */
   readonly measure?: TitledColumn;
   /**
@@ -123,7 +126,9 @@ export interface VizBarProps {
    * way. The BASELINE stays zero whatever is passed — a bar's height is read
    * from zero, which is the same law the def validator enforces on a shared
    * quantitative channel (`../../src/def/README.md`, "The frame", law 9). This
-   * chart has no quantitative x (its x is a band per category), so a `domain.x`
+   * chart uses both ends of `y` for a signed measurement, extending the
+   * domain to include zero and clipping measurements outside it. It has
+   * no quantitative x (its x is a band per category), so a `domain.x`
    * has nothing here to scale and is not read. Absent = the chart's own maximum,
    * and every bar is byte-identical to the chart before the prop existed.
    *

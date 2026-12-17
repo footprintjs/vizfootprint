@@ -83,7 +83,7 @@ jobs:
           writeFileSync(join(output, 'source.json'), JSON.stringify({ head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'), run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, baseline, committedLockSha256, hashes }, null, 2) + '\n');
           NODE
       - if: steps.changed.outputs.value == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: viz-lock-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/viz-lock/
@@ -163,7 +163,7 @@ jobs:
         run: node scripts/check-sheet-mutant.mjs
       - name: Preserve the single negative control and its source restoration
         if: always() && matrix.node == 22
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: viz-sheet-mutant-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
@@ -177,7 +177,7 @@ jobs:
           git diff --exit-code
           git diff --cached --exit-code
       - name: Retain the tested archive, both checksum lists and source metadata
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: viz-pack-${{ matrix.node }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/viz-pack/

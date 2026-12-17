@@ -25,7 +25,9 @@ import { VizHistogram } from './VizHistogram.js';
 import { VizHeatmap } from './VizHeatmap.js';
 import { VizBoxPlot } from './VizBoxPlot.js';
 import { boundField } from './binding.js';
+import { polyfillPointerEvent } from '../contract/pointerEvent.coverage.helpers.js';
 
+polyfillPointerEvent();
 afterEach(cleanup);
 
 /** The axis-label group's own accessible name — "Encode the x axis (currently price)". */

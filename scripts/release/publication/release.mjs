@@ -1,3 +1,4 @@
+import { verifyAssets } from './assets.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -15,7 +16,7 @@ assert.match(run, /^[1-9]\d*$/);
 const api = route => JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + '/' + route], { encoding: 'utf8' }));
 const git = ref => execFileSync('git', ['rev-parse', ref], { encoding: 'utf8' }).trim();
 assert.equal(git('HEAD'), head);
-assert.equal(api('commits/main').sha, head);
+assert.equal(api('git/ref/heads/main').object.sha, head);
 const path = 'actions/runs/' + run;
 const checks = api(path);
 checkRun(checks, api(path + '/jobs?per_page=100').jobs, head, run);
@@ -33,6 +34,9 @@ if (mode === 'publish') {
   const target = api('git/ref/tags/' + tag).object;
   assert.equal(target.type, 'commit');
   assert.equal(target.sha, head, 'Release requires a matching direct tag');
+  verifyAssets(api('releases/tags/' + tag), tag, packs, dir, id =>
+    execFileSync('gh', ['api', 'repos/' + repo + '/releases/assets/' + id, '-H', 'Accept: application/octet-stream'],
+      { maxBuffer: 64 * 1024 * 1024 }));
 }
 await reconcile(packs, {
   dryRun: pack => publish(pack, true),

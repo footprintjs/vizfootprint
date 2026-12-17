@@ -1,7 +1,7 @@
 import { verbOf } from '../../../branches/features.js';
 import type { CommitRecord } from '../../../log/log.js';
 import { recordById } from '../../../log/recordIndex.js';
-import type { InteractionSession } from '../../session.js';
+import type { InteractionSession } from '../../contract.js';
 import type { OrderedHistory } from '../journal.js';
 import { nativeHistoryOwners } from '../nativeEntries.js';
 import type { Entry } from '../types.js';

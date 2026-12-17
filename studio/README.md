@@ -18,7 +18,7 @@ export function ChooseLayout() {
 }
 ```
 
-[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
 
 [Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint/studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 
@@ -142,7 +142,7 @@ Two things follow that are easy to miss:
 
 Import a specific entry. For a report alone, load `vizfootprint/studio/report` on demand. It has no StoryDeck dependency.
 
-The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Pick the alias for the engine in your app.
+The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Use the alias for the engine in your app. The unaliased npm package `storydeck` is a different project.
 
 | Engine | Install |
 | --- | --- |
@@ -207,23 +207,16 @@ custom properties, and overridable one at a time:
 <Desk view={view} charts={charts} tokens={{ stale: '#8a5a00', danger: '#b3261e', mono: '"IBM Plex Mono", monospace' }} />
 ```
 
-They govern **only what the desk itself draws**: a view's words and their stale
-mark, the summary and its drafts, the aside's tabs, the notice
-line, and the two report panels whose words are the desk's.
+Wrap the dashboard in [`VizTheme`](../ui/src/theme/README.md) to set the
+palette once. The Desk uses the nearest theme for its ink, surfaces, proposal
+chips, status and tabs. It supplies light fallbacks outside a theme. Explicit
+Desk `tokens` override those defaults only inside the Desk. For example,
+`draftInk` and `draftBg` change the proposal chip together.
 
-They do **not** govern the charts, the cockpit shell, the modals, the time strip,
-the branch map or the sheet. That is `vizfootprint/ui`'s look, it wears
-`--vzf-*` from its own stylesheet, and it has its own `ThemeTokens`. This is not
-a design system and is not trying to become one; it is the smallest set of names
-that makes today's look a default rather than a hard-code.
-
-**The defaults are written inline on the root**, from one map in TypeScript, and
-not in a `studio/styles.css`. A host that forgot the stylesheet import would
-otherwise get a desk with no colours and a failure that looked like a bug in the
-desk. The cost of that choice is stated rather than hidden: an inline custom
-property beats a stylesheet, so a host restyles through the `tokens` prop (or by
-setting the variable on an element *inside* the desk), never by writing
-`.vzfs { … }` in its own CSS.
+The [dashboard panel](src/dashboardCharts/README.md) shares the plot's
+group color order even if its rows have another order. The chart itself
+uses UI tokens. Change `colors.onBrandTint` on the surrounding theme to
+control text on active workspace tabs and Story controls.
 
 ## The figure
 

@@ -6,8 +6,9 @@
  *   - the emission is the R3 interval shape `{ rawValue, encoding }` in DATA
  *     space (the chart's `snap` resolves pixels through its OWN scale — the
  *     hook never emits pixels and never builds a clause);
- *   - the completion discipline: a sub-4px release is a CLICK, not a drag —
- *     by default it emits the CLEARED interval (`rawValue: null`), releasing
+ *   - `brushRelease` in `vizfootprint/selection` treats movement under four
+ *     plot units on a measured axis as a tap. By default this emits the
+ *     CLEARED interval (`rawValue: null`), releasing
  *     the filter (the scatter/line gesture); a chart with its own tap
  *     semantics (the histogram's click-a-bucket) passes `onTap`;
  *   - snap-to-data honesty: `snap` returning `null` means there is nothing
@@ -57,7 +58,8 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react';
-import { BrushBand, brushPosition, type BandRange, type BrushAxis } from './brushAxis.js';
+import { BrushBand, type BandRange, type BrushAxis } from './brushAxis.js';
+import { brushPoint, releaseOnPlot } from './brushGesture.js';
 import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
 import type { Continues, HeldRange } from './rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -79,7 +81,7 @@ export interface HorizontalBrushOptions {
   readonly plotLeft: number;
   /** The plot's right pixel bound (viewBox units). */
   readonly plotRight: number;
-  /** The svg's viewBox width — pointer coordinates rescale by `width / rect.width`. */
+  /** The svg's viewBox width in chart units. */
   readonly width: number;
   /** The DATA field the interval emission names. */
   readonly field: string;
@@ -107,7 +109,7 @@ export interface HorizontalBrushOptions {
    */
   select?(loPx: number, hiPx: number): ChartEmission | null;
   /**
-   * A sub-4px release (a click, not a drag). Default: emit the CLEARED
+   * A release under four plot units. Default: emit the CLEARED
    * interval `{ rawValue: null }` — the scatter/line discipline. A chart
    * with its own tap gesture (the histogram's click-a-bucket) overrides it.
    */
@@ -257,9 +259,6 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     onEmit?.(clear());
   });
 
-  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): readonly number[] =>
-    axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
-
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     if (ev.button || heldByAnother(svgRef.current, dragRef.current?.pointer, ev)) return;
     // the axis labels live inside this svg — a click there opens the encoding
@@ -268,7 +267,8 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     if (typeof target.closest === 'function' && target.closest('.vzf-axis-group')) return;
     const draws = startsDrag(ev);
     if (draws && onEmit !== undefined) takeDrag(ev);
-    const px = pxFromEvent(ev);
+    const px = brushPoint(ev, axes);
+    if (!px) return drop();
     dragRef.current = { pointer: ev.pointerId, start: px, target: ev.target, draws, before: dragRef.current === null ? live : dragRef.current.before };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
     keys.drop();
@@ -277,24 +277,22 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
   const onPointerMove = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (drag === null || drag.pointer !== ev.pointerId || !drag.draws) return;
-    const px = pxFromEvent(ev);
+    const px = brushPoint(ev, axes);
+    if (!px) return drop();
     setLive(px.map((p, at) => ({ start: Math.min(drag.start[at]!, p), span: Math.abs(p - drag.start[at]!) })));
   };
   const onPointerUp = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (drag === null || drag.pointer !== ev.pointerId) return;
-    const px = pxFromEvent(ev);
-    const still = px.map((p, at) => Math.abs(p - drag.start[at]!) < 4);
-    // a press that draws nothing and moved is no click either: the range that stood is in force still
-    if (!drag.draws && still.includes(false)) return drop();
+    const release = releaseOnPlot(ev, axes, drag);
+    if (release.kind === 'drop') return drop();
     dragRef.current = null;
-    if (still.includes(true)) {
-      // a click, not a drag (on a box: no extent on one side) — the completion discipline's tap arm
+    if (release.kind === 'tap') {
       setLive(null);
-      tap(px, drag.target);
+      tap(release.at, drag.target);
       return;
     }
-    const spans = px.map((p, at): readonly [number, number] => [Math.min(drag.start[at]!, p), Math.max(drag.start[at]!, p)]);
+    const { spans } = release;
     const emission = complete(spans);
     // nothing to snap to, or no slot covered — never fabricate a selection; and a chart that draws the
     // range in force draws the record from here on, not the drag

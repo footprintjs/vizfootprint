@@ -45,6 +45,11 @@ export interface NamesRow {
   readonly room: number;
 }
 
+/** Fit in units of unscaled text. Keep the original band centers for drawing. */
+function textRoom(row: NamesRow, scale: number): NamesRow {
+  return { band: row.band / scale, from: row.from / scale, room: row.room / scale };
+}
+
 /** Whether `text` fits inside `band` pixels (at tick size unless `charPx` says otherwise). */
 export function fitsBand(text: string, band: number, charPx: number = TICK_CHAR_PX): boolean {
   return text.length * charPx <= band;
@@ -90,7 +95,8 @@ function lettersIn(label: string, px: number): number {
  * its own band holds. Where the bands are too narrow for even a cut label the
  * row turns, and writes as many of its names as have room ({@link namesEvery}).
  */
-export function slantsLabels(labels: readonly string[], row: NamesRow): boolean {
+export function slantsLabels(labels: readonly string[], box: NamesRow, scale = 1): boolean {
+  const row = textRoom(box, scale);
   let gained = 0;
   let cut = false;
   for (const [i, label] of labels.entries()) {
@@ -116,7 +122,8 @@ export const namesEvery = (slanted: boolean, { band }: NamesRow): number => (sla
  * slant, cut to what it holds there, or level, cut to its band. Nothing where the
  * row leaves that name out ({@link namesEvery}).
  */
-export function fitTick(label: string, slanted: boolean, row: NamesRow, i: number): TickFit | undefined {
+export function fitTick(label: string, slanted: boolean, box: NamesRow, i: number, scale = 1): TickFit | undefined {
+  const row = textRoom(box, scale);
   if (i % namesEvery(slanted, row) !== 0) return undefined;
   if (slanted) return { rotate: true, ...clipToWidth(label, slantHolds(row, i), TICK_CHAR_PX) };
   if (fitsBand(label, row.band)) return { rotate: false, text: label, clipped: false };
@@ -124,9 +131,9 @@ export function fitTick(label: string, slanted: boolean, row: NamesRow, i: numbe
 }
 
 /** A row as the axis part draws it (`Axis`): one tick at the centre of each band whose name is written, with the whole name kept for hover where it is cut. */
-export function namesTicks(labels: readonly string[], slanted: boolean, row: NamesRow): readonly AxisTick[] {
+export function namesTicks(labels: readonly string[], slanted: boolean, row: NamesRow, scale = 1): readonly AxisTick[] {
   return labels.flatMap((label, i) => {
-    const fit = fitTick(label, slanted, row, i);
+    const fit = fitTick(label, slanted, row, i, scale);
     return fit === undefined ? [] : [{ position: bandCentre(row.from, row.band, i), label: fit.text, ...(fit.rotate ? { slanted: true } : {}), ...(fit.clipped ? { title: label } : {}) }];
   });
 }
@@ -147,9 +154,9 @@ export interface NamesBox {
  * leaving it under {@link MIN_PLOT}: a short chart can give less, and the row
  * turns only if what it gives is enough ({@link slantsLabels}).
  */
-export function namesMargin(labels: readonly string[], { band, from, pad, height, top }: NamesBox): { readonly bottom: number; readonly slanted: boolean; readonly row: NamesRow } {
+export function namesMargin(labels: readonly string[], { band, from, pad, height, top }: NamesBox, scale = 1): { readonly bottom: number; readonly slanted: boolean; readonly row: NamesRow } {
   const slant = Math.min(pad + SLANT_PAD, Math.max(pad, height - top - MIN_PLOT));
-  const row = { band, from, room: Math.max(0, slant - TICK_SLANT_DROP - AXIS_LABEL_ROOM) };
-  const slanted = slantsLabels(labels, row);
+  const row = { band, from, room: Math.max(0, slant - TICK_SLANT_DROP - AXIS_LABEL_ROOM * scale) };
+  const slanted = slantsLabels(labels, row, scale);
   return { bottom: slanted ? slant : pad, slanted, row };
 }

@@ -12,7 +12,7 @@ import { isNoteSubject, type ProseRecord } from '../../prose/index.js';
 import { rowsAt, type DataReason, type TableData } from '../positionRows.js';
 import { SAVED_ROWS_LIMIT, type SavedRowsPlace } from '../savedRows.js';
 import { MAX_POLICY_REVISION_LENGTH, type SelectionHistoryGrant } from '../historyGrant.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 
 export { pointSource };
 

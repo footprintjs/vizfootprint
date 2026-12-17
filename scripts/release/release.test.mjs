@@ -43,15 +43,16 @@ describe('the committed checkout is one release', () => {
     expect(peers).toEqual([
       `vizfootprint-ui -> vizfootprint ^${version}`,
       `vizfootprint-studio -> vizfootprint ^${version}`,
-      `vizfootprint-studio -> vizfootprint-ui ^${version}`,
       `vizfootprint-vega-lite -> vizfootprint ^${version}`,
-      `vizfootprint-vega-lite -> vizfootprint-ui ^${version}`,
     ]);
   });
 
   it('builds one public package from the four named workspaces', () => {
     expect(FIRST_PARTY).toEqual(['vizfootprint', 'vizfootprint-ui', 'vizfootprint-studio', 'vizfootprint-vega-lite']);
     expect(committed.packages[0].manifest.workspaces).toEqual(PACKAGES.slice(1).map(p => p.dir));
+    for (const { manifest } of committed.packages.slice(2)) {
+      expect(manifest.devDependencies['vizfootprint-ui']).toBeUndefined();
+    }
     for (const dir of ['demo-agent', 'docs-site', 'demo/education/live']) {
       expect(JSON.parse(readFileSync(new URL('../../' + dir + '/package.json', import.meta.url), 'utf8')).private).toBe(true);
     }
@@ -106,8 +107,6 @@ describe('lockstepProblems names each break', () => {
       expected: [
         `the four packages must share one version; they have vizfootprint ${v}, vizfootprint-ui ${v}, vizfootprint-studio ${other}, vizfootprint-vega-lite ${v}`,
         `vizfootprint-studio names vizfootprint "^${v}" as a peer; it ships in ${other}, so the range is "^${other}"`,
-        `vizfootprint-studio names vizfootprint-ui "^${v}" as a peer; it ships in ${other}, so the range is "^${other}"`,
-        `vizfootprint-studio develops against vizfootprint-ui "${v}"; the workspace sibling is "${other}"`,
         `package-lock.json holds vizfootprint-studio at ${v}; its package.json says ${other}`,
       ],
     },
@@ -214,10 +213,8 @@ describe('lockstepProblems names each break', () => {
     expect(problems).toEqual([
       `package-lock.json's devDependencies for vizfootprint-ui differ from its package.json at vizfootprint-vega-lite; run npm install --package-lock-only`,
       `package-lock.json's peerDependencies for vizfootprint-ui differ from its package.json at vizfootprint; run npm install --package-lock-only`,
-      `package-lock.json's devDependencies for vizfootprint-studio differ from its package.json at vizfootprint-ui; run npm install --package-lock-only`,
-      `package-lock.json's peerDependencies for vizfootprint-studio differ from its package.json at vizfootprint, vizfootprint-ui; run npm install --package-lock-only`,
-      `package-lock.json's devDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint-ui; run npm install --package-lock-only`,
-      `package-lock.json's peerDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint, vizfootprint-ui; run npm install --package-lock-only`,
+      `package-lock.json's peerDependencies for vizfootprint-studio differ from its package.json at vizfootprint; run npm install --package-lock-only`,
+      `package-lock.json's peerDependencies for vizfootprint-vega-lite differ from its package.json at vizfootprint; run npm install --package-lock-only`,
     ]);
   });
 });
@@ -242,7 +239,8 @@ describe('checksumText', () => {
 
 describe('placement: where npm put the release, and what each package loads from there', () => {
   const pkg = (version, peers) => ({ version, ...(peers ? { peerDependencies: peers } : {}) });
-  const peersOf = (name) => committed.packages.find((p) => p.manifest.name === name).manifest.peerDependencies;
+  // Reproduce the former split packages independently of today's private build workspaces.
+  const splitPeers = { vizfootprint: '^5.5.0', 'vizfootprint-ui': '^5.5.0' };
   const V = '5.5.0';
   /** The fault a host met: the studio and bridge hoisted to the root, beside an old core and UI. */
   const hoisted = {
@@ -265,9 +263,9 @@ describe('placement: where npm put the release, and what each package loads from
       'node_modules/vizfootprint-ui': pkg('1.0.0'),
       'apps/new': pkg('1.0.0'),
       'apps/new/node_modules/vizfootprint': pkg(V),
-      'apps/new/node_modules/vizfootprint-ui': pkg(V, peersOf('vizfootprint-ui')),
-      'apps/new/node_modules/vizfootprint-studio': pkg(V, peersOf('vizfootprint-studio')),
-      'apps/new/node_modules/vizfootprint-vega-lite': pkg(V, peersOf('vizfootprint-vega-lite')),
+      'apps/new/node_modules/vizfootprint-ui': pkg(V, { vizfootprint: '^5.5.0' }),
+      'apps/new/node_modules/vizfootprint-studio': pkg(V, splitPeers),
+      'apps/new/node_modules/vizfootprint-vega-lite': pkg(V, splitPeers),
     },
   };
 

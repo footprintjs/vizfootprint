@@ -27,6 +27,7 @@ export const TOKEN_VARS = {
     brandDeep: '--vzf-brand-deep',
     brandTint: '--vzf-brand-tint',
     onBrand: '--vzf-on-brand',
+    onBrandTint: '--vzf-on-brand-tint',
     user: '--vzf-user',
     userDeep: '--vzf-user-deep',
     userTint: '--vzf-user-tint',
@@ -111,11 +112,12 @@ export type TokenGroup = keyof typeof TOKEN_VARS;
  * inherit that result; declared on the root it would not follow anything.)
  */
 export const FOLLOWING_TOKENS = {
+  '--vzf-on-brand-tint': '--vzf-ink',
   '--vzf-zero': '--vzf-ink-faint',
   '--vzf-map-empty': '--vzf-surface-2',
 } as const;
 
-type Following = 'zero' | 'mapEmpty';
+type Following = 'onBrandTint' | 'zero' | 'mapEmpty';
 type Fields<G extends TokenGroup> = keyof (typeof TOKEN_VARS)[G];
 
 /** A theme, whole or in part. Every group and every field is optional; an omitted one keeps the value already in force. */
@@ -132,7 +134,7 @@ export type CompleteThemeTokens = {
   readonly [G in TokenGroup]: { readonly [F in Exclude<Fields<G>, Following>]: string } & { readonly [F in Extract<Fields<G>, Following>]?: string };
 };
 
-/** The CSS custom properties a theme declares, ready to spread into a React `style`. */
+/** CSS custom property names and values ready for style.setProperty. */
 export type ThemeVars = Readonly<Record<string, string>>;
 
 const own = (o: object, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
@@ -176,7 +178,7 @@ function isOneCSSValue(value: unknown): value is string {
 }
 
 const refuse = (what: string): never => {
-  throw new TypeError(`vizfootprint-ui theme: ${what}`);
+  throw new TypeError(`vizfootprint/theme: ${what}`);
 };
 
 /**

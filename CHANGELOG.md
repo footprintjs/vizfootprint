@@ -1,11 +1,26 @@
 # Changelog
 
+## 10.1.0 — 2026-12-17
+
+- Bind plain JavaScript marks to a session with `bindMarkPicker`. The shared selection rules handle taps, brushes and typed keys. Automatic search scans a fresh picture on its first nearest query and chooses an index on reuse.
+- Use `vizfootprint/theme` to read presets and CSS tokens without React. React charts share the same presets.
+- Share one spatial grid between points and hit boxes. Nearest searches visit cells outward until the last tie is accounted for.
+- Allow compatible Vega and Vega-Lite 6 releases in the host. Explain how to install missing optional peers in Node. Only the add-on entries need them.
+- Restore the usual brush rules on flat or vertical drags, validate nearby options before a gesture and let keyboard users clear a selection on a crowded plot.
+- Prepare dense data once per snapshot. Reuse the latest plot and point index when the geometry stays the same. For lines, zoom into a window with `xRange` and choose `sampling: 'm4'` to keep bucket endpoints and extremes across gaps.
+- Repaint SVG, Canvas and WebGL when the theme changes. Apply text scaling once, keep group colors consistent and improve focus and contrast in Studio. The new `accessibleLight` and `accessibleDark` presets extend `ThemePresetName`. Include both in exhaustive theme maps.
+- Keep row-key selections distinct from axis categories with the same label. Existing `NearbyOptions` observers retain their callback and full point index. Use `NearbyInput` for row-key selection and custom search adapters.
+
+- Bind nearest, radius, lasso and box picks to the session. Keyboard, touch and pointer users share the same row identities, context updates and history. A custom index can supply the four search methods.
+- Fix transformed drag coordinates, gaps through logarithmic and missing values, signed bars, compensated line means and intraday tick labels.
+- Add exact shape and timestamp queries, optional dense charts, bounded live table updates and a custom XY plot with interval bands.
+
 ## 10.0.0 — 2026-12-16
 
 - Add `vizfootprint/interaction` for nearest, radius, box and lasso queries on projected marks. Automatic search chooses a scan, a grid or a k-d tree. Applications can pin the strategy.
 - Opt into nearby picks on scatter and line charts. Keep tied marks, report row IDs only when complete and leave existing brushes in charge of drags. Speed up repeated shape lookups and date snapping.
-- **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep any suffix, including `/styles.css`. Core imports stay the same.
-- React and React DOM are optional for server users. Dynamically import a chart or report to load it on demand. The Vega-Lite adapter requires `vega@6.2.0` and `vega-lite@6.4.3` only when selected. Studio's desk, editor and story entries still need the matching StoryDeck peer.
+- **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep module and stylesheet suffixes such as `/styles.css`. Read metadata at `vizfootprint/package.json`. See the [import migration table](README.md#release-notes-and-upgrades). Core imports stay the same.
+- React and React DOM are optional for server users. Dynamically import a chart or report to load it on demand. The Vega-Lite adapter requires `vega@6.2.0` and `vega-lite@6.4.3` only when selected. Studio's desk, make and story entries still need the matching StoryDeck peer.
 
 ## 9.6.0 — 2026-12-16
 

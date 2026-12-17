@@ -1,77 +1,140 @@
-import { useMemo, useRef, type PointerEvent } from 'react';
+import { createElement, useMemo } from 'react';
 import type { Point } from 'vizfootprint/interaction';
-import { brushPosition } from '../../primitives/brushAxis.js';
-import { heldByAnother } from '../../primitives/takeDrag.js';
+import { usePickGestures } from './usePickGestures.js';
+import { matchEmission } from '../../primitives/pointSelect.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
-import { picker } from './pick.js';
-import type { NearbyMark, NearbyOptions, NearbyPlot } from './types.js';
+import { useInspection } from './useInspection.js';
+import { createPreview } from './region.js';
+import { PickControls, PickStatus } from './PickControls.js';
+import { RowOutlines } from './outlines.js';
+import { picker, methodFor, validateNearby, emitPick, outlineIds, quantity, selectedKeys, type PickBinding } from './selection.js';
+import type { NearbyMark, NearbyInput, NearbyPlot, PickRegion } from './types.js';
 
-type Press = PointerEvent<SVGSVGElement>;
-type Anchor = { pointerId: number; start: Point; state: 'held' | 'moved' | 'released' };
-
-function project(ev: Press, plot?: NearbyPlot): Point {
-  const matrix = ev.currentTarget.getScreenCTM?.()?.inverse();
-  if (matrix) return {
-    x: matrix.a * ev.clientX + matrix.c * ev.clientY + matrix.e,
-    y: matrix.b * ev.clientX + matrix.d * ev.clientY + matrix.f,
-  };
-  return plot
-    ? { x: brushPosition('x', ev, plot.width), y: brushPosition('y', ev, plot.height) }
-    : { x: ev.clientX, y: ev.clientY };
-}
-
-/** Capture never selects. The chart's existing brush decides if a release is a tap. */
 export function useNearbyMarks(
-  options: NearbyOptions | undefined,
+  options: NearbyInput | undefined,
   read: () => readonly NearbyMark[],
   plot?: NearbyPlot,
   dropBrush?: () => void,
+  binding: PickBinding = {},
 ) {
-  // A release belongs to the mode that took the press. Brush callbacks change
-  // on ordinary renders, so only a change in tap ownership retires the drag.
+  if (options) validateNearby(options);
+  const mode = options?.mode ?? 'nearest';
+  const field = options?.field;
   const enabled = options !== undefined;
-  useIsomorphicLayoutEffect(() => { dropBrush?.(); }, [enabled]);
-  const pick = useMemo(() => options && picker(read, plot, options),
-    [read, options?.createIndex, options?.strategy, plot?.left, plot?.right, plot?.top, plot?.bottom, plot?.width, plot?.height]);
-  const anchor = useRef<Anchor | null>(null);
-  useIsomorphicLayoutEffect(() => { anchor.current = null; }, [pick, options?.k, options?.maxDistance]);
   useIsomorphicLayoutEffect(() => {
-    if (!options?.bind || !pick) return;
-    const { bind } = options;
+    dropBrush?.();
+  }, [enabled, mode, field]);
+  const pick = useMemo(
+    () => options && picker(read, plot, options),
+    [
+      read,
+      options?.createIndex,
+      options?.strategy,
+      plot?.left,
+      plot?.right,
+      plot?.top,
+      plot?.bottom,
+      plot?.width,
+      plot?.height,
+    ],
+  );
+  const draft = useMemo(createPreview, [pick, field, mode, options?.k, options?.maxDistance, binding.ready]);
+  const inspection = useInspection(draft, enabled && !field);
+  const selected = selectedKeys(field, binding.selection);
+  const ids = useMemo(
+    () => selected ? outlineIds(selected, options?.cells) : binding.selection?.rowOutline,
+    [selected, options?.cells, binding.selection?.rowOutline],
+  );
+  useIsomorphicLayoutEffect(() => {
+    draft.show();
+  }, [selected]);
+  function request(target: string | Point | PickRegion) {
+    if (!pick || !options || (field && binding.ready === false)) return 'unavailable';
+    const method = methodFor(target);
+    let delivered = false;
+    const hit = pick(target, {
+      ...options,
+      onPick(result) {
+        const outcome = emitPick(options, method, result, binding);
+        delivered = outcome !== 'Unavailable';
+        draft.show(
+          [],
+          delivered
+            ? outcome + ', ' + quantity(result.markIds.length, 'mark') + ' by ' + method
+            : 'Selection unavailable. No change.',
+        );
+        inspection.show(method, result);
+        options.onPick?.(result);
+      },
+    });
+    if (hit !== 'hit') {
+      inspection.show(method);
+      draft.show([], hit === 'miss' ? 'No matching marks.' : 'Selection unavailable. No change.');
+      if (hit === 'miss') return 'miss';
+    }
+    return delivered ? 'delivered' : 'unavailable';
+  }
+  const choose = (target: string | PickRegion) => request(target) === 'delivered';
+  useIsomorphicLayoutEffect(() => {
+    if (!options || !pick) return;
+    const { bind, bindRegion } = options;
     let active = true;
-    bind(id => active && pick(id, options));
-    return () => { active = false; bind(null); };
-  }, [pick, options?.bind, options?.k, options?.maxDistance, options?.onPick]);
+    bind?.((id) => active && choose(id));
+    bindRegion?.((shape) => active && shape.mode === mode && choose(shape));
+    return () => {
+      active = false;
+      bind?.(null);
+      bindRegion?.(null);
+    };
+  }, [
+    draft,
+    inspection.scope,
+    options?.bind,
+    options?.bindRegion,
+    options?.cells,
+    options?.onPick,
+    binding.onEmit,
+  ]);
 
-  function begin(ev: Press) {
-    if (ev.button || heldByAnother(ev.currentTarget, anchor.current?.pointerId, ev)) return;
-    anchor.current = { pointerId: ev.pointerId, start: project(ev, plot), state: 'held' };
-  }
-  // A vertical movement is still a drag on an x-only brush. Never pick a neighbor in its place.
-  function move(ev: Press) {
-    const down = anchor.current;
-    if (down?.pointerId !== ev.pointerId || down.state !== 'held') return;
-    const { x, y } = project(ev, plot);
-    if (Math.max(Math.abs(x - down.start.x), Math.abs(y - down.start.y)) >= 4) down.state = 'moved';
-    else if (ev.type === 'pointerup') down.state = 'released';
-  }
-  function cancel(ev: Press) {
-    if (anchor.current?.pointerId === ev.pointerId) anchor.current = null;
-  }
-  function tap(target: EventTarget, dotsOnly: boolean): boolean {
-    if (!options || !pick) return false;
-    const id = (target as Element).closest('[data-vzf-nearby]')?.getAttribute('data-vzf-nearby');
-    const down = anchor.current;
-    anchor.current = null;
-    if (dotsOnly && id == null) return false;
-    if (down?.state !== 'released') return true;
-    if (id == null) return pick(down.start, options);
-    pick(id, options);
-    return true;
-  }
+  const gestures = usePickGestures(options, plot, mode, draft, request, dropBrush);
+  const active = !!pick && binding.ready !== false;
+  const origin = binding.selection?.pickOrigin;
   return {
-    capture: pick ? { onPointerDownCapture: begin, onPointerMoveCapture: move, onPointerUpCapture: move, onPointerCancelCapture: cancel } : {},
-    onMarkTap: (target: EventTarget) => tap(target, false),
-    onDotTap: (target: EventTarget) => tap(target, true),
+    ...gestures,
+    outlines: ids?.length && binding.ready !== false
+      ? createElement(RowOutlines, { ids, read, plot })
+      : null,
+    controls:
+      active &&
+      createElement(PickControls, {
+        draft,
+        mode,
+        marks: pick.marks,
+        choose,
+        clear: field && selected?.length && binding.onEmit
+          ? () => binding.onEmit!(matchEmission(field, null))
+          : undefined,
+        field,
+        radius: options?.maxDistance,
+      }),
+    status: active && createElement(PickStatus, { draft, selected, field, origin }),
+    actions: active ? [mode] : [],
+    details: !enabled
+      ? {}
+      : {
+          ...inspection.details,
+          pickMode: mode,
+          pickReady: active,
+          pickCommits: !!field && !!binding.onEmit && active,
+          ...(mode === 'nearest' && { neighborCount: options?.k ?? 1 }),
+          ...(selected && {
+            selectedRows: selected.length,
+            ...(origin && {
+              recordedPick: origin.method,
+              pickedMarks: origin.marks,
+              cutoffTies: origin.tied,
+            }),
+          }),
+        },
   };
 }

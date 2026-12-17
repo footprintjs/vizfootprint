@@ -39,3 +39,14 @@ test('inspect all packages before a write and resume only absent packages in ord
   await reconcile(candidates, { dryRun, publish, present });
   assert.deepEqual(calls, ['preview studio', 'preview bridge', 'studio', 'bridge']);
 });
+
+test('wait for post-publish visibility only, without weakening conflict checks', async () => {
+  const lag = async url => url === dist.tarball ? new Response('', { status: 404 }) : Response.json(metadata);
+  for (const request of [host({ attestations: {} }), lag]) {
+    assert.equal(await existing(pack, request, true), false);
+    await assert.rejects(existing(pack, request));
+  }
+  await assert.rejects(existing(pack, host({ attestations: {}, integrity: 'conflict' }), true));
+  await assert.rejects(existing(pack, host({ attestations: { provenance: { predicateType: 'invalid' } } }), true));
+  await assert.rejects(existing(pack, host({}, 'different'), true));
+});

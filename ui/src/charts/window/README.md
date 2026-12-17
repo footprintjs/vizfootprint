@@ -3,7 +3,7 @@
 One job: draw a view's window, and take a person's zoom on it. The window is
 the range of x and / or y the view shows, as the session serves it
 (`ViewInfo.window`; the act and its rules are in
-[`../../../../src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/session/README.md),
+[`../../../../src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/session/README.md),
 "A view's window is a layout note"). A window filters nothing.
 
 | file | owns |
@@ -73,14 +73,19 @@ that the window is not recorded yet.
   state, the same with and without a window (`windowedCharts.test.tsx`).
 - **No window, no change.** Without one, and without `onWindow`, the markup is
   what it was, byte for byte. A chart that can record a window (`onWindow`, on a
-  scatter or a line over a run of numbers) adds its keyboard control and
+  scatter or a line over numbers or timestamps) adds its keyboard control and
   nothing else, and its root is a `group` (an image's children are
   presentational, so a root that holds a control cannot be one).
 
 ## Gestures
 
-A person zooms a `VizScatter` (x and y) and a `VizLine` on a run of numbers
-(x) that were handed `onWindow`. No other chart takes a gesture.
+Provide `onWindow` to zoom a `VizScatter` (x and y) or a `VizLine` over
+numbers or timestamps (x). A line with only calendar dates still reads
+and resets supplied windows. With at least one timestamp, the [instant
+helper](instantWindow.ts) records the zoom as UTC ISO strings rounded to
+milliseconds so the live window and replay agree. The full range needs
+more than one millisecond between its ends and must fit years 0001–9999.
+A gesture leaves at least one millisecond between its two bounds.
 
 | gesture | what it does |
 |---|---|
@@ -128,7 +133,7 @@ draws and records nothing. With the key held the wheel is always the chart's,
 also at the end of its range, so the browser does not zoom the page under a
 person who is zooming the chart. That holds over the whole chart, its margins
 included: there the zoom is about the nearest edge of the plot. A chart that
-takes no gesture (no `onWindow`, a bar, a line over dates or a band) never
+takes no gesture (no `onWindow`, a bar, a date-only line or a band) never
 takes the wheel.
 
 **One act per gesture.** The chart draws the gesture as it runs and calls
@@ -216,9 +221,6 @@ control in its charts so and takes it out of the tab order, and its
 
 ## Not yet
 
-- **A line over dates takes no gesture.** Its window is drawn and reset as
-  before; a gesture would have to write its bounds as dates under the one date
-  rule, which is not done here.
 - **A linked window.** A link whose response is `navigate` hands a view the
   range another view selected (`navigateDomain`, `../../contract`). No chart
   draws it as a window yet: it needs words of its own in the core, a rule for a

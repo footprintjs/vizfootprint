@@ -19,7 +19,6 @@ import {
   DerivedColumnStore,
   DerivedTableStore,
   FilledTableStore,
-  isPairKind,
   isStubEngine,
   LandedColumns,
   memoryProvider,
@@ -36,13 +35,13 @@ import {
   type RowsInput,
   type SqlConnection,
   type StubEngine,
+  isRejection,
+  type ColumnFacet,
+  type ColumnInfo,
 } from '../data/index.js';
-// This build's ONE wasm backend: where a def's bytes meet a SQL connection (./wasmBackend.ts).
 import { engineInfo } from './wasmStartup.js';
 import { wasmBackend, wasmBytesOf, wasmRowBytes, type WasmBackend } from './wasmBackend.js';
-// GUARD 2 of "a document is never a table by accident": the declaration a landing is judged against (./declaredTable.ts).
 import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
-// The OTHER way a table's rows arrive: declared with no carrier, filled by an act (./actFilled.ts).
 import { unfilledTableRefusal, withdrawnTableRefusal } from './actFilled.js';
 import { createAlphaInvesting, createLordPlusPlus } from '../fdr/index.js';
 import { absenceByTable, keysByTable } from './builtinAnalyses.js';
@@ -65,15 +64,12 @@ import {
   type RestorableSaved,
   type RestorableBookmark,
   type RestoreResult,
-  type SavedClause,
   type SavedSelection,
   type SavedStore,
   type Bookmark,
   type BookmarkStore,
   type CommitIdStore,
 } from './types.js';
-import { COMMIT_ID_PREFIX, PICTURE_ID_PREFIX, BOOKMARK_ID_PREFIX, raiseMinted, restoredRecordId } from './recordIds.js';
-import { bookmarkChanged } from './bookmarkChanges.js';
 import { AsyncResourceBytes } from './asyncResourceBytes.js';
 import { sealDefinition } from './seal.js';
 import { layerLinkViewOf, layerSurfaceOf, ownRowsOf } from './layers.js';
@@ -81,21 +77,48 @@ import { layerAddress } from './layerAddress.js';
 import { tableReachOf } from './tableReach.js';
 import { createInteractionSession, type InteractionSession } from '../session/session.js';
 import type { SessionOptions } from '../session/types.js';
-import { EMISSION_KINDS, materializeLinks, voiceOf } from '../links/index.js';
-import { lintEncodings, pageBindings, resolveFacet, resolveFacets } from '../encoding/index.js';
-import type { Bindings, EncodingPorts, EncodingProblem, FrameNote } from '../encoding/index.js';
-import { frameLint } from '../encoding/index.js';
-import { validateProseRecord } from '../prose/index.js';
-import type { ProseProblem } from '../prose/index.js';
-import { isRejection } from '../data/index.js';
+import { materializeLinks, voiceOf } from '../links/index.js';
+import {
+  lintEncodings,
+  pageBindings,
+  resolveFacet,
+  resolveFacets,
+  type Bindings,
+  type EncodingPorts,
+  type EncodingProblem,
+  type FrameNote,
+  frameLint,
+} from '../encoding/index.js';
+import { validateProseRecord, type ProseProblem } from '../prose/index.js';
 import { DEFAULT_RELATION_KIND } from './relations.js';
-import { decodeRows, inlineResource, inlineVersion, isResourceRefusal, isSourceRefusal, isUnchanged, openResource, openSource, resourceBytes, SourceRefusal } from '../source/index.js';
+import {
+  decodeRows,
+  inlineResource,
+  inlineVersion,
+  isResourceRefusal,
+  isSourceRefusal,
+  isUnchanged,
+  openResource,
+  openSource,
+  resourceBytes,
+  SourceRefusal,
+  type ResourceDecl,
+  type ResourceInfo,
+  type ResourceProgressObserver,
+  type ResourceSnapshot,
+  type ResourceSnapshotOptions,
+  type SourceAdapter,
+  type SourceDecl,
+  type SourceInfo,
+  type SourceSnapshot,
+  type SourceVia,
+} from '../source/index.js';
 import { openResourceVia } from '../source/open.js';
 import { resourceInfoFromCarrier } from '../source/resource.js';
 import { notGrowing, prefixOf, type LandedPrefix } from './growing.js';
-import type { RefreshDelta, ResourceDecl, ResourceInfo, ResourceProgressObserver, ResourceSnapshot, ResourceSnapshotOptions, SourceAdapter, SourceDecl, SourceInfo, SourceRefusalReason, SourceSnapshot, SourceVia } from '../source/index.js';
-import type { ColumnFacet, ColumnInfo } from '../data/index.js';
 import { deepFreeze } from '../detach/index.js';
+import type { RefreshOutcome, ResourceRefreshOutcome, RefreshOptions, RefreshResult, RefreshRecord } from './refresh.js';
+import { restoreSavedInto, restoreBookmarksInto } from './restore.js';
 
 /** The offline dashboard handle. `createSession()` opens one live, stateful session. */
 export interface Dashboard {
@@ -211,124 +234,7 @@ export interface Dashboard {
   close(): Promise<void>;
 }
 
-/** One table's answer to a refresh. */
-export type RefreshOutcome =
-  | { readonly unchanged: true; readonly version: string }
-  | {
-      readonly changed: true;
-      readonly from: string;
-      readonly to: string;
-      readonly retrievedAt: string;
-      readonly rows: number;
-      readonly delta: RefreshDelta;
-      /** Columns an analysis had materialised on the old rows, gone with them — re-run the analysis. */
-      readonly materialisedLost?: readonly string[];
-      /**
-       * Derived TABLES an aggregate had cut from the old rows, gone with them —
-       * and every table cut from those in turn. Reported by the names a person
-       * knows, like `materialisedLost`, and for its reason: a table whose
-       * parent moved cannot be replayed from its record against the new bytes
-       * and still claim the version it was cut from.
-       */
-      readonly derivedLost?: readonly string[];
-      /**
-       * ACT-FILLED tables computed from the old rows, gone with them — the
-       * twin of `derivedLost` at the other door (`./actFilled.ts`). Reported by
-       * the names a person knows, and each is still DECLARED: it is simply
-       * UNLANDED again, refusing every read in the words that name the act to
-       * perform a second time.
-       */
-      readonly filledLost?: readonly string[];
-    }
-  | {
-      readonly refused: true;
-      /**
-       * Why nothing moved: the carrier's own reason, `no-source` (nothing to
-       * re-read), `not-reloadable` (there IS a source and it was read, but
-       * the table's engine could not re-land the rows: it has no `replaceRows`
-       * at all — a stub — or its backend refused the act, in the engine's own
-       * words; see `refresh`), or `not-the-declared-table` (the source answered,
-       * and what it answered carries none of the columns this table declares —
-       * `./declaredTable.ts`; the rows in place are untouched), or `not-growing`
-       * (the table declares `arrival: 'growing'` and this reading did not EXTEND
-       * the one already landed — a row removed, changed, or no longer where it
-       * was; `./growing.ts`. The rows in place are untouched here too, and the
-       * declaration is what was false, not the data).
-       */
-      readonly reason: SourceRefusalReason | 'no-source' | 'not-reloadable' | 'not-the-declared-table' | 'not-growing';
-      readonly message: string;
-    };
-
-/**
- * One RESOURCE's answer to a refresh. Three arms, not four: bytes either moved
- * or they did not, and there is no delta to report — a resource has no rows, so
- * nothing about it is addressable (the row-key law has nothing to say here).
- * `no-resource` is the one reason of its own: nothing to re-read under that
- * name, or a landing this build already refused.
- */
-export type ResourceRefreshOutcome =
-  | { readonly unchanged: true; readonly version: string }
-  | { readonly changed: true; readonly from: string; readonly to: string; readonly retrievedAt: string; readonly bytes: number }
-  | { readonly refused: true; readonly reason: SourceRefusalReason | 'no-resource'; readonly message: string };
-
-/**
- * What a host may say when it asks for a refresh: **tell me how it is going**,
- * and **stop**.
- *
- * Both are for the case the resources packet deferred and this one answers — a
- * body large enough that a reader deserves to be told (the measured one: 169 MB,
- * still arriving after 60 s). Passing neither is byte-identical to a refresh
- * written before this type existed: no report is made and no signal is passed
- * to any carrier.
- */
-export interface RefreshOptions {
-  /**
-   * Told as each declared RESOURCE's bytes arrive — a REPORT and never a record
-   * (`../source/progress.ts`): nothing on it reaches the journal, the commit or
-   * an answer, and an observer that throws cannot change what the refresh
-   * reports. The progress names its own resource, so one observer serves them
-   * all.
-   *
-   * A SYNCHRONOUS dashboard makes no report at all, and that is the truth rather
-   * than a gap: it holds inline resources only, and an inline payload is the
-   * def's own text — it never arrives over anything.
-   */
-  readonly onResourceProgress?: ResourceProgressObserver;
-  /**
-   * Cut this refresh off. A read in flight is refused `cancelled` by its
-   * carrier, and **what is held stands**: a resource keeps yesterday's bytes and
-   * its version, a table keeps its rows. A partially arrived resource lands no
-   * version — that is the law, not a policy of this door (`../source/README.md`).
-   */
-  readonly signal?: AbortSignal;
-}
-
-export interface RefreshResult {
-  readonly tables: Readonly<Record<string, RefreshOutcome>>;
-  /**
-   * The declared RESOURCES this refresh asked. ABSENT when it asked none (a def
-   * that declares no resource, or a call that named only tables), so a result
-   * from a def without resources is byte-identical to one written before they
-   * existed.
-   */
-  readonly resources?: Readonly<Record<string, ResourceRefreshOutcome>>;
-}
-
-/**
- * One refresh as the DATA JOURNAL keeps it: a dashboard-level act (a refresh
- * swaps a table's rows for every session at once, so it is never a branch-scoped
- * commit), with when it ran and what every table answered. The journal lives
- * beside the commit log; `Overview.journal` serves it to every session.
- */
-export interface RefreshRecord {
-  /** When the refresh ran (ISO). */
-  readonly at: string;
-  /** The names asked, in the order asked — every table AND every declared resource when none was named. */
-  readonly asked: readonly string[];
-  readonly tables: Readonly<Record<string, RefreshOutcome>>;
-  /** What each RESOURCE asked answered; absent when none was asked (see {@link RefreshResult.resources}). */
-  readonly resources?: Readonly<Record<string, ResourceRefreshOutcome>>;
-}
+export type { RefreshOutcome, ResourceRefreshOutcome, RefreshOptions, RefreshResult, RefreshRecord } from './refresh.js';
 
 /** The async builder's options: the source adapters the host brought (`inline` is always known). */
 export interface BuildDashboardAsyncOptions extends BuildDashboardOptions {
@@ -1255,98 +1161,6 @@ function noSuchName(name: string, def: DashboardDef): string {
   return resources.length === 0 ? `no table "${name}" is declared — ${tables}` : `no table or resource "${name}" is declared — ${tables}; the resources are ${resources.join(', ')}`;
 }
 
-/** The kinds a saved condition may name — the emission kinds themselves, projected (`../links/types.ts`), never a second list to keep in step. */
-const SAVED_CONDITION_KINDS: readonly string[] = EMISSION_KINDS;
-
-/** Restore saved selections into the store: a whole record each, judged (a name, at least one condition on a declared view with a field or pair and a value, an author, a time), never re-stamped, refused in words. A record keeps the id it arrives with when no other record holds it; otherwise the store names it and says so in `reidentified`. */
-export function restoreSavedInto(store: SavedStore, list: readonly RestorableSaved[], views: ReadonlySet<string>, commitIds: CommitIdStore): RestoreResult {
-  const restored: string[] = [];
-  const refused: { name: string; rejected: string }[] = [];
-  const reidentified: { name: string; id: string; was?: string }[] = [];
-  for (const r of list) {
-    const name = typeof r?.name === 'string' ? r.name.trim() : '';
-    const say = (rejected: string): void => { refused.push({ name: name.length > 0 ? name : '(unnamed)', rejected }); };
-    if (name.length === 0) { say('a saved selection needs a name'); continue; }
-    if (store.list.some((c) => c.name === name)) { say(`"${name}" is already saved — rename or forget it first`); continue; }
-    if (!Array.isArray(r.conditions) || r.conditions.length === 0) { say('a saved selection needs at least one condition'); continue; }
-    if (typeof r.by !== 'string' || typeof r.at !== 'string') { say('a saved selection carries who saved it and when'); continue; }
-    if (r.id !== undefined && (typeof r.id !== 'string' || r.id.trim().length === 0)) { say('a saved selection\'s id, when it carries one, is a short name'); continue; }
-    if ((r.editedBy !== undefined && typeof r.editedBy !== 'string') || (r.editedAt !== undefined && typeof r.editedAt !== 'string')) { say('a saved selection that was edited carries who edited it and when'); continue; }
-    const seen = new Set<string>();
-    let bad: string | undefined;
-    for (const c of r.conditions) {
-      if (typeof c?.viewId !== 'string' || !views.has(c.viewId)) { bad = `no declared view "${String(c?.viewId)}"`; break; }
-      if (seen.has(c.viewId)) { bad = `the picture already has a condition on "${c.viewId}" — one condition per view`; break; }
-      seen.add(c.viewId);
-      if (!SAVED_CONDITION_KINDS.includes(c.kind as string)) { bad = `"${String(c.kind)}" is not a condition kind`; break; }
-      // the two-column kinds are judged on their PAIR (their `field` is a joint label); every other kind on its field
-      const pair = isPairKind(c.kind as string);
-      if (pair ? !Array.isArray(c.fields) || c.fields.length !== 2 : typeof c.field !== 'string' || c.field.length === 0) { bad = pair ? `a ${c.kind} condition on "${c.viewId}" needs its two fields` : `a ${c.kind} condition on "${c.viewId}" needs a field`; break; }
-      // `null` is the one spelling of CLEARED (src/session/README.md, beside law 6) — never a value a picture holds
-      if (c.value === undefined || c.value === null) { bad = `the condition on "${c.viewId}" needs a value`; break; }
-    }
-    if (bad !== undefined) { say(bad); continue; }
-    const named = restoredRecordId(PICTURE_ID_PREFIX, r.id, store);
-    if (named.assigned) reidentified.push({ name, id: named.id, ...(r.id !== undefined ? { was: r.id } : {}) });
-    // field by field, like the bookmark restore: a host's extra properties stay out of the store (and out of every `saved()` a consumer reads)
-    store.list.push({
-      id: named.id,
-      name,
-      conditions: structuredClone(r.conditions) as SavedClause[],
-      by: r.by,
-      at: r.at,
-      ...(r.on !== undefined ? { on: structuredClone(r.on) } : {}),
-      ...(r.from !== undefined ? { from: [...r.from] } : {}),
-      ...(r.editedBy !== undefined ? { editedBy: r.editedBy } : {}),
-      ...(r.editedAt !== undefined ? { editedAt: r.editedAt } : {}),
-    });
-    // the commits this picture was saved from are now pointed at: their numbers are spent
-    raiseMinted(COMMIT_ID_PREFIX, r.from ?? [], commitIds);
-    restored.push(name);
-  }
-  return { restored, refused, reidentified };
-}
-
-/** Restore bookmarks into the store: a whole record each, judged (a name, a commit id, who, when), never re-stamped, refused in words. `hasCommit` lets a session refuse a commit its log does not hold. A record keeps the id it arrives with when no other record holds it; otherwise the store names it and says so in `reidentified`. */
-export function restoreBookmarksInto(store: BookmarkStore, list: readonly RestorableBookmark[], commitIds: CommitIdStore, hasCommit?: (id: string) => boolean): RestoreResult {
-  const restored: string[] = [];
-  const added: string[] = [];
-  const refused: { name: string; rejected: string }[] = [];
-  const reidentified: { name: string; id: string; was?: string }[] = [];
-  for (const t of list) {
-    const name = typeof t?.name === 'string' ? t.name.trim() : '';
-    const say = (rejected: string): void => { refused.push({ name: name.length > 0 ? name : '(unnamed)', rejected }); };
-    if (name.length === 0) { say('a bookmark needs a name'); continue; }
-    if (name.length > 200) { say('a bookmark name is at most 200 characters'); continue; }
-    if (store.list.some((c) => c.name === name)) { say(`"${name}" is already a bookmark — rename or forget it first`); continue; }
-    if (typeof t.commitId !== 'string' || t.commitId.length === 0) { say('a bookmark names a commit'); continue; }
-    if (hasCommit !== undefined && !hasCommit(t.commitId)) { say(`no commit "${t.commitId}" in the log`); continue; }
-    if (typeof t.by !== 'string' || typeof t.at !== 'string') { say('a bookmark carries who made it and when'); continue; }
-    if (t.description !== undefined && typeof t.description !== 'string') { say('a bookmark\'s description is words'); continue; }
-    if (t.id !== undefined && (typeof t.id !== 'string' || t.id.trim().length === 0)) { say('a bookmark\'s id, when it carries one, is a short name'); continue; }
-    if ((t.editedBy !== undefined && typeof t.editedBy !== 'string') || (t.editedAt !== undefined && typeof t.editedAt !== 'string')) { say('a bookmark that was edited carries who edited it and when'); continue; }
-    const named = restoredRecordId(BOOKMARK_ID_PREFIX, t.id, store);
-    if (named.assigned) reidentified.push({ name, id: named.id, ...(t.id !== undefined ? { was: t.id } : {}) });
-    store.list.push({
-      id: named.id,
-      name,
-      commitId: t.commitId,
-      ...(t.description !== undefined ? { description: t.description } : {}),
-      by: t.by,
-      at: t.at,
-      ...(t.editedBy !== undefined ? { editedBy: t.editedBy } : {}),
-      ...(t.editedAt !== undefined ? { editedAt: t.editedAt } : {}),
-    });
-    // the moment this bookmark names is now pointed at: its number is spent
-    raiseMinted(COMMIT_ID_PREFIX, [t.commitId], commitIds);
-    restored.push(name);
-    added.push(named.id);
-  }
-  // Observers see the complete batch, even when a saved finding cites several of its targets.
-  for (const id of added) bookmarkChanged(store, id);
-  return { restored, refused, reidentified };
-}
-
 /**
  * The two things a derived table's slot IS, minted and dropped together: a row
  * provider registered under the act's physical name, and the registry entry
@@ -1654,7 +1468,7 @@ function assemble(def: DashboardDef, revision: string, options: BuildDashboardOp
     commitIds,
     derived,
     derivedTables: derivedTables.store,
-    landedColumns, // written by the two doors above and the refresh door; read by the session's synchronous judges (`../session/session.ts` · `tableReachAt`)
+    landedColumns, // written by the two doors above and the refresh door; read by the session's synchronous judges (`../session/runtime/read/reach.ts` · `tableReachAt`)
     landDerivedTable: (table, rows) => derivedTables.land(table, rows),
     filledTables: filled.store,
     landFilledTable: (table, rows) => filled.land(table, rows),

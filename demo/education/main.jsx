@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import 'vizfootprint-ui/styles.css';
+import 'vizfootprint/ui/styles.css';
 import './page.css';
 import { Story } from './story/Story.jsx';
 import { Explorer } from './Explorer.jsx';

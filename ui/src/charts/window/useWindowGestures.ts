@@ -44,10 +44,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import type { BrushHandlers } from '../../primitives/brush.js';
-import { brushPosition, type OnSvg } from '../../primitives/brushAxis.js';
+import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import { logDomain, type ScaleKind } from '../../primitives/scales.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import type { ChartWindow } from './chartWindow.js';
+import { instantBounds, instantSpan } from './instantWindow.js';
 import { gestureSpan, sameSpan, type Span, type SpanMove } from './gestureSpan.js';
 
 /** How long after the last wheel event or key a gesture ends, in ms: d3-zoom's `wheelDelay`. */
@@ -70,6 +71,8 @@ export interface GestureChannel {
   readonly full: Span;
   /** The recorded window as the axis draws it; `undefined` when it shows the whole range. */
   readonly recorded: Span | undefined;
+  /** A time axis shows integer milliseconds and records UTC timestamps. */
+  readonly instants?: boolean;
 }
 
 /**
@@ -195,7 +198,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   // THE RECORD MOVED under a gesture or a held picture (read here, in the render that brings it, so no frame is drawn
   // from spans of another record): this chart's own act landing lets a running gesture go on from it; anything else
   // (an agent's act, a step back, another column) is the record's, and the record is drawn
-  const record = JSON.stringify(channels.map((c) => [c.channel, c.kind, c.full, c.recorded]));
+  const record = JSON.stringify(channels.map((c) => [c.channel, c.kind, c.full, c.recorded, c.instants]));
   if (g.record !== record) {
     g.record = record;
     if (g.live !== null) {
@@ -214,11 +217,15 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined): void => {
     show(Object.fromEntries(channels.map((c) => {
       const m = moveOf(c);
-      return [c.channel, m === undefined ? from[c.channel]! : gestureSpan(from[c.channel]!, c.full, c.kind, m)];
+      const next = m === undefined ? from[c.channel]! : gestureSpan(from[c.channel]!, c.full, c.kind, m);
+      return [c.channel, c.instants ? instantSpan(next, c.full) : next];
     })));
   };
   /** The whole window the chart should show next: a channel on its whole range is left out. */
-  const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => (whole(c, spans[c.channel]!) ? [] : [[c.channel, spans[c.channel]!]])));
+  const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => {
+    const span = spans[c.channel]!;
+    return whole(c, span) ? [] : [[c.channel, c.instants ? instantBounds(span) : span]];
+  }));
   /** The gesture ends: one act when it ended somewhere else than it began, and the record is drawn again. */
   const end = (): void => {
     clearTimeout(g.timer);
@@ -284,10 +291,6 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     if (windowed || pending) onWindow!({});
   };
 
-  const pointOf = (ev: OnSvg): Point => {
-    const { box } = g.place;
-    return { x: brushPosition('x', ev, box.width), y: brushPosition('y', ev, box.height) };
-  };
   /** The share of the way along a channel a point stands at: 0 at the low value's end of the plot, 1 at the high one's. */
   const shareOf = (c: GestureChannel, at: Point): number => {
     const { box } = g.place;
@@ -302,7 +305,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     // d3-zoom's `wheelDelta` (lines ×0.05, pages ×1, pixels ×0.002; ×10 under Ctrl, where a pinch's deltas are small), one event capped
     const delta = -ev.deltaY * (ev.deltaMode === 1 ? 0.05 : ev.deltaMode ? 1 : 0.002) * (ev.ctrlKey ? 10 : 1);
     const k = 2 ** Math.max(-WHEEL_STEP, Math.min(WHEEL_STEP, delta));
-    const at = pointOf({ currentTarget: g.wheelOn!, clientX: ev.clientX, clientY: ev.clientY });
+    const at = svgPoint({ currentTarget: g.wheelOn!, clientX: ev.clientX, clientY: ev.clientY });
+    if (!validPoint(at)) return;
     move(begin(), (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
     settle();
   };
@@ -341,8 +345,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       if (heldByAnother(ev.currentTarget, g.pan?.pointerId, ev)) return;
       if (ev.pointerType === 'touch') {
         // the chart hears a finger until it lifts, wherever that is: the dot it pressed may leave the picture meanwhile
+        const at = svgPoint(ev);
+        if (!validPoint(at)) return;
         ev.currentTarget.setPointerCapture?.(ev.pointerId);
-        g.touches.set(ev.pointerId, pointOf(ev));
+        g.touches.set(ev.pointerId, at);
         if (g.touches.size === 2) {
           // the second finger makes it a pinch: the drag the first one began is dropped, and nothing of it lands
           dropBrush();
@@ -356,7 +362,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       } else if (ev.shiftKey) {
         // a press with Shift is the pan's: where it starts none (another button, Ctrl), it is no click of the brush's either
         if (!startsDrag(ev)) return;
-        const at = pointOf(ev);
+        const at = svgPoint(ev);
+        if (!validPoint(at)) return;
         g.pan = { pointerId: ev.pointerId, at, now: at, from: begin() };
         clearTimeout(g.timer);
         g.timer = undefined;
@@ -369,11 +376,20 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     onPointerMove(ev) {
       if (g.pan !== null && ev.pointerId === g.pan.pointerId) {
         const { at, from } = g.pan;
-        const now = pointOf(ev);
+        const now = svgPoint(ev);
+        if (!validPoint(now)) return drop();
         g.pan = { ...g.pan, now };
         return move(from, (c) => ({ from: shareOf(c, at), to: shareOf(c, now), k: 1 }));
       }
-      if (g.touches.has(ev.pointerId)) g.touches.set(ev.pointerId, pointOf(ev));
+      if (g.touches.has(ev.pointerId)) {
+        const now = svgPoint(ev);
+        if (!validPoint(now)) {
+          g.touches.clear();
+          dropBrush();
+          return drop();
+        }
+        g.touches.set(ev.pointerId, now);
+      }
       if (g.pinch !== null && g.pinch.ids.includes(ev.pointerId)) {
         const { ids, middle, apart, from } = g.pinch;
         const now = pinchOf(ids);

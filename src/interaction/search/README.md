@@ -4,12 +4,18 @@ Use `createPointIndex` from `vizfootprint/interaction`. The [public entry](../po
 copies the projected coordinates and validates the query. Reuse that index while the
 picture stays fixed. Rebuild it after a filter, zoom, resize or projection change.
 
-[Selection](index.ts) chooses which candidates to examine. The same inclusive box
+[Selection](choose.ts) chooses which candidates to examine. The same inclusive box
 and [Euclidean distance](nearest.ts) tests run in all modes. The original array
 position breaks ties in output order. A tie at the kth distance returns every
 matching position, even if that means returning the whole set.
 
 ## Automatic selection
+
+If the first query on a new snapshot is `nearest`, automatic mode scans once.
+This avoids building a grid or tree for a single tap after a redraw. The next
+query can pay the cost of building an index. A region first uses the table
+immediately, so a later nearest search can reuse its index. An explicit
+`scan`, `grid` or `kd-tree` strategy applies from the first query.
 
 | Query | Choice | Reason |
 | --- | --- | --- |
@@ -24,9 +30,8 @@ Coverage measures the fraction of the data extent overlapped along each axis,
 multiplied together. An axis with zero span contributes one when covered and zero
 otherwise. Radius and lasso searches refine a box in the public entry.
 
-The thresholds are heuristics for repeated queries. In a local comparison on
-32,768 uniform points, a grid won for boxes covering 1% of the area and a scan
-won at 25%. The 1/8 cutoff sits between those cases. The density check divides
+The thresholds are heuristics for repeated queries. Run the [comparison](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
+on your data size to compare cold and repeated queries. The density check divides
 the extent into 8 × 8 cells. At 512 points that averages eight per cell.
 Fewer than half the cells occupied, or more than 1/8 of all points in a single
 cell, favors the tree. Both grid cells and tree leaves target 16 points to keep

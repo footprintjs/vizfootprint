@@ -52,8 +52,10 @@
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
 import { useChartDescription } from '../chartContext/useChartDescription.js';
+import { dateTickLabel } from './line/timeLabels.js';
 import { referencePlot } from './frameReference.js';
 import type { JSX, ReactNode } from 'react';
+import { useTextScale } from '../theme/TextScale.js';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';
@@ -67,7 +69,7 @@ import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote }
 import { AXIS_LABEL_ROOM, namesTicks, slantsLabels } from './tickFit.js';
 import { LINE_PAD, BAR_PAD, POINT_PAD, HISTOGRAM_PAD, BOXPLOT_PAD } from './chartPads.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
-import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { AXIS_LABEL_CHAR_PX, clipToWidth, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { zeroGuideFor, zeroGuideNotes, type ZeroGuide } from '../primitives/zeroGuide.js';
 
@@ -333,7 +335,7 @@ function drawnSpan(layers: readonly VizFrameLayer[], channel: 'x' | 'y'): DrawnS
  *     to a tenth: a span of 0 … 20 read "0 6.7 13.3 20".
  *   - A LOGARITHMIC axis: its decades, thinned to those that have room
  *     (`ticksThatFit`).
- *   - DATES: three even steps, each read back as its day, thinned the same
+ *   - DATES: three even steps, read as UTC days or times, thinned the same
  *     way. (Ticks at round days and months are a date axis's job, not yet done.)
  *
  * A span that is not two finite numbers is not a span — no ticks, rather than
@@ -352,12 +354,13 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
   const [lo, hi] = drawn(span, kind);
   const at = scaleFor(kind)(lo, hi, from, to);
   const said = (values: readonly number[], label: (value: number) => string): RoundTick[] => values.map((value) => ({ value, label: label(value) }));
-  const fitted =
-    scale === 'temporal'
-      ? ticksThatFit(said(ticks(lo, hi, FRAME_TICK_STEPS), (value) => dayOf(new Date(value).toISOString())), at, along, bounds)
-      : kind === 'log'
-        ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), logTickLabel), at, along, bounds)
-        : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds);
+  if (scale === 'temporal') {
+    const values = [...new Set(ticks(lo, hi, FRAME_TICK_STEPS).map(Math.round))];
+    return placeTicks(ticksThatFit(said(values, dateTickLabel(values)), at, along, bounds), at);
+  }
+  const fitted = kind === 'log'
+    ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), logTickLabel), at, along, bounds)
+    : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds);
   return placeTicks(fitted, at);
 }
 
@@ -368,10 +371,10 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
  * places itself by — so a tick and a bar's slot and a line's point for one
  * category are one x by construction, never by three charts agreeing.
  */
-function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number): readonly AxisTick[] {
+function bandTicks(categories: readonly string[] | undefined, from: number, to: number, room: number, textScale: number): readonly AxisTick[] {
   const names = categories ?? [];
   const row = { band: bandWidth(from, to, names.length), from, room };
-  return namesTicks(names, slantsLabels(names, row), row);
+  return namesTicks(names, slantsLabels(names, row, textScale), row, textScale);
 }
 
 /**
@@ -381,8 +384,8 @@ function bandTicks(categories: readonly string[] | undefined, from: number, to: 
  * categorical Y is given none, and draws its line and no ticks rather than the
  * x's names down its side.
  */
-function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
-  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds);
+function axisTicks(axis: FrameAxis, categories: readonly string[] | undefined, span: readonly [number, number] | undefined, drawn: DrawnSpan, from: number, to: number, room: number, textScale: number, kind: ScaleKind | undefined, along: 'width' | 'height', bounds?: LabelEdges): readonly AxisTick[] {
+  return axis.scale === 'categorical' ? bandTicks(categories, from, to, room, textScale) : spanTicks(axis.scale, span, drawn, from, to, kind, along, bounds);
 }
 
 /**
@@ -428,16 +431,17 @@ function frameZeroes(frame: VizFrameProps, plot: FramePlotBox): { readonly x?: Z
  * and never run into the caption.
  */
 function FrameGuide(props: { readonly frame: VizFrameProps; readonly plot: FramePlotBox; readonly width: number; readonly height: number; readonly floor: number; readonly zeroes: { readonly x?: ZeroGuide; readonly y?: ZeroGuide } }): JSX.Element {
+  const textScale = useTextScale();
   const { frame, plot, floor, zeroes } = props;
   const domain = frame.domain ?? {};
   // a mounted frame holds these in its warning collection (`FrameWarnings` · `own`); static markup draws them here
   const zeroNotes = useMountedFrame() ? [] : zeroGuideNotes(zeroes.x, zeroes.y);
-  const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM));
+  const room = Math.max(0, floor - plot.bottom - TICK_SLANT_DROP - (frame.x?.label === undefined ? 0 : AXIS_LABEL_ROOM * textScale));
   // the drawing's two edges: a level x label stays between them, and a y label is squeezed into the room it has
   const bounds: LabelEdges = [0, props.width];
   // x runs left→right; y runs bottom→top (a value grows upwards), which is the only difference between them
-  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, curveOf(frame.x, domain.transform?.x), 'width', bounds);
-  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, curveOf(frame.y, domain.transform?.y), 'height');
+  const xTicks = frame.x === undefined ? [] : axisTicks(frame.x, domain.categories, domain.x, drawnSpan(frame.layers, 'x'), plot.left, plot.right, room, textScale, curveOf(frame.x, domain.transform?.x), 'width', bounds);
+  const yTicks = frame.y === undefined ? [] : axisTicks(frame.y, undefined, domain.y, drawnSpan(frame.layers, 'y'), plot.bottom, plot.top, 0, textScale, curveOf(frame.y, domain.transform?.y), 'height');
   return (
     <svg className="vzf-chart vzf-frame-guide" viewBox={`0 0 ${props.width} ${props.height}`} aria-hidden="true">
       {/* the two axes (`Axis`, the one part every chart's axis is drawn by), under the zero guides */}

@@ -2,7 +2,7 @@ import type { Dashboard } from '../../def/buildDashboard.js';
 import { stableJson } from '../../source/stableJson.js';
 import { digest, restoreOrderedHistory, restoreVerifiedColumnHistory, type OrderedHistory, type Checkpoint } from '../orderedHistory/journal.js';
 import { commitCounter, restoreCommitCounter, type NativeNavigation } from '../orderedHistory/recording.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import type { StreamIdentity } from '../orderedHistory/types.js';
 import type { EarlierReaderRecords } from '../orderedHistory/readerRecords.js';
 import { MAX_CHECKPOINT, MAX_HISTORY, requireProof, verifyInlineRows, type FixedProfile } from './profile.js';

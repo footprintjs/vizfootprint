@@ -3,7 +3,7 @@ import type { LinkDecl } from '../../links/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { isActor } from '../../cause/index.js';
 import type { BranchRefs } from '../../branches/index.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import type { Entry, SideAct, UndoWitness } from './types.js';
 
 import { pathRecorder } from './pathOrigin/state.js';

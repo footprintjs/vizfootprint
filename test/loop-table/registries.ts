@@ -237,8 +237,8 @@ export function readRegistries(journal: OrderedHistory): Readonly<Record<string,
     },
     session: {
       what: "the session's own doors",
-      where: 'src/session/session.ts · interface InteractionSession',
-      members: membersOf(join(ROOT, 'src', 'session', 'session.ts'), 'InteractionSession').map((member) => `session.${member}`),
+      where: 'src/session/contract.ts · interface InteractionSession',
+      members: membersOf(join(ROOT, 'src', 'session', 'contract.ts'), 'InteractionSession').map((member) => `session.${member}`),
       unreadable: [],
     },
     callback: {

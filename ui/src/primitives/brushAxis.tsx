@@ -1,28 +1,9 @@
 /** Geometry of a brush in the plot's SVG coordinate system: one axis (a band) or both (a box). */
-import type { JSX, PointerEvent } from 'react';
+import type { JSX } from 'react';
 import type { Continues } from './rangeInForce.js';
 
 export type BrushAxis = 'x' | 'y';
 export interface BrushRange { start: number; span: number }
-
-/** What a position is read from: the svg the event is on, and where on the page it is (a pointer event, or a wheel's). */
-export type OnSvg = Pick<PointerEvent<SVGSVGElement>, 'currentTarget' | 'clientX' | 'clientY'>;
-
-export function brushPosition(axis: BrushAxis, event: OnSvg, extent: number): number {
-  const svg = event.currentTarget;
-  if (axis === 'x') {
-    const rect = svg.getBoundingClientRect();
-    return (event.clientX - rect.left) * (extent / (rect.width || extent));
-  }
-  // Use the y row of the screen-to-SVG transform, including rotation and letterboxing.
-  const matrix = svg.getScreenCTM?.();
-  if (matrix) {
-    const { b, d, f } = matrix.inverse();
-    return b * event.clientX + d * event.clientY + f;
-  }
-  const rect = svg.getBoundingClientRect();
-  return (event.clientY - rect.top) * (extent / (rect.height || extent));
-}
 
 /**
  * A drawn range on one axis; `continues` names the end (in data terms) that goes on past the plot, and

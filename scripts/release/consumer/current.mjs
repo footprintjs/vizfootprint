@@ -1,4 +1,4 @@
-/** Run without checkout dependencies. The three fresh apps use the same verified archive. */
+/** Run without checkout dependencies. The four fresh apps use the same verified archive. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,9 +26,24 @@ inHost(options, host => {
   noExtras(react, { react: true });
   host.verify(react, { defaults: true });
   checkRuntime(host);
+  runExample(host, 'missing-addons.mjs');
   host.verify(host.install(host.vegaPeers), { defaults: true });
   runExample(host, 'vega.mjs');
   console.log('Headless install, then React and optional Vega peers, both module formats passed.');
+});
+
+// Reproduce an application with the current Vega pair *before* it adds Viz.
+// Optional peers must not displace the app's compatible engines.
+inHost(options, host => {
+  const before = host.install(['vega', 'vega-lite', 'react', 'react-dom'], { fresh: true });
+  const after = host.install([host.archive]);
+  host.verify(after, { defaults: true });
+  for (const name of ['vega', 'vega-lite']) {
+    const path = 'node_modules/' + name;
+    assert.equal(after.packages[path].integrity, before.packages[path].integrity);
+    console.log('Kept ' + name + '@' + before.packages[path].version);
+  }
+  runExample(host, 'vega.mjs');
 });
 
 const apps = [

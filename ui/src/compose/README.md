@@ -1,5 +1,7 @@
 # Compose measured marks
 
+For a line with a confidence ribbon and custom point markers, use [XYPlot](xy/README.md).
+
 For coordinated views, start with [the shared period control](period/README.md), [record and group previews](links/README.md) or [reopening a geographic finding](geography/README.md).
 
 Import this entry when a dashboard needs a custom quantitative chart. It draws

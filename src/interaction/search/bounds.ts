@@ -4,6 +4,7 @@ export type Bounds = { readonly x0: number; readonly y0: number; readonly x1: nu
 /** Every index supplies candidates. Only the query decides which points match. */
 export interface Query {
   readonly area: Bounds;
+  readonly focus?: Point;
   /** Lower bound on distance to a node. The nearest query tightens limit as points arrive. */
   readonly limit: number;
   lowerBound(bounds: Bounds): number;

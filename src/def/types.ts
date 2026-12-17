@@ -25,7 +25,7 @@
 
 import type { YTarget } from './yTarget.js';
 import type { Actor, Cause } from '../cause/index.js';
-import type { RefreshRecord } from './buildDashboard.js';
+import type { RefreshRecord } from './refresh.js';
 import type { EmissionKind, LinkDecl, LinkDefault, LinkGraph } from '../links/types.js';
 import type { ColumnDecl, EncodingPorts, EncodingRules } from '../encoding/types.js';
 import type { ProseDecl } from '../prose/types.js';

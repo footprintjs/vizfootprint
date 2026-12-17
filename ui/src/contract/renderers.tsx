@@ -55,6 +55,7 @@
  *     cannot drift from the charts it wraps.
  */
 
+import { rendererTextScale, TextScale } from '../theme/TextScale.js';
 import { mountContexts, storeFor } from '../chartContext/store.js';
 import { LayerIdentity, Registry } from '../chartContext/useChartDescription.js';
 import { placedEdge, placedNode } from '../charts/positions/network.js';
@@ -140,7 +141,9 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
           flushSync(() => {
             root.render(
               <div ref={paintReceiptRef(el)} className="vzf" style={state.theme as CSSProperties}>
-                <Registry.Provider value={registry}>{spec.render(state, handshake)}</Registry.Provider>
+                <TextScale.Provider value={rendererTextScale(state.theme)}>
+                  <Registry.Provider value={registry}>{spec.render(state, handshake)}</Registry.Provider>
+                </TextScale.Provider>
               </div>,
             );
           });
@@ -264,7 +267,7 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       canHighlight: true,
       canReencode: true,
       canPanZoom: true, // a window on x and y (`../charts/window`)
-      emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups),
+      emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups, options.nearby?.field),
     },
     render(state, handshake) {
       return plainView(state, handshake, pointLayer, (draw) => pointMark(draw, options), options.warningPlacement);

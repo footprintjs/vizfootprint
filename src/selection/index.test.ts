@@ -17,11 +17,15 @@ describe('vizfootprint/selection barrel', () => {
         'SelectionPortError',
         'SourceRegistry',
         'SourceRegistryError',
+        'brushRelease',
         'builtinSelection',
         'causeClauseFromEmission',
         'causeClauseSpecFromEmission',
         'isRejection',
+        'markPicking',
+        'matchEmission',
         'reject',
+        'withinTap',
       ].sort(),
     );
   });

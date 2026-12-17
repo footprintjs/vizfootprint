@@ -2,7 +2,7 @@ import type { Point } from './search/index.js';
 
 /** Every finite double is a multiple of 2^-1074. Only use this exact representation
  * when a near-collinear edge cannot be classified by floating-point products. */
-function units(value: number): bigint {
+export function units(value: number): bigint {
   const view = new DataView(new ArrayBuffer(8));
   view.setFloat64(0, Math.abs(value));
   const bits = view.getBigUint64(0);
@@ -24,17 +24,22 @@ function side(p: Point, a: Point, b: Point): number {
 }
 
 /** Even-odd fill on projected coordinates. Both ends and the closing edge count. */
-export function inRing(p: Point, vertices: readonly Point[]): boolean {
+export function ringPosition(p: Point, vertices: readonly Point[]): 'inside' | 'edge' | 'outside' {
   let inside = false;
   let a = vertices[vertices.length - 1]!;
   for (const b of vertices) {
     if (p.y >= Math.min(a.y, b.y) && p.y <= Math.max(a.y, b.y)) {
       const horizontal = a.y === b.y;
       const direction = horizontal ? 0 : side(p, a, b);
-      if (direction === 0 && p.x >= Math.min(a.x, b.x) && p.x <= Math.max(a.x, b.x)) return true;
+      if (direction === 0 && p.x >= Math.min(a.x, b.x) && p.x <= Math.max(a.x, b.x)) return 'edge';
       if ((a.y > p.y) !== (b.y > p.y) && (direction < 0) === (b.y > a.y)) inside = !inside;
     }
     a = b;
   }
-  return inside;
+  return inside ? 'inside' : 'outside';
+}
+
+// Unlike renderer fill in ui/src/charts/locate/press.ts, a lasso includes its boundary.
+export function inRing(p: Point, vertices: readonly Point[]): boolean {
+  return ringPosition(p, vertices) !== 'outside';
 }

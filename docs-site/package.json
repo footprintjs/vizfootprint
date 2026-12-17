@@ -8,6 +8,7 @@
     "build": "astro build && node scripts/third-party-notices.mjs && node --test checks/pages.built.mjs",
     "preview": "astro preview",
     "check": "node --test checks/*.check.mjs",
+    "verify:public": "node scripts/verify-public-install.mjs",
     "check:live": "node --test checks/live.browser.mjs",
     "typecheck": "tsc --noEmit"
   },

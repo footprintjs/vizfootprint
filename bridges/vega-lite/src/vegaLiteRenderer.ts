@@ -43,9 +43,10 @@
  *     (titles.ts). With nothing declared a title is what Vega-Lite prints.
  */
 
-import { compile } from 'vega-lite';
+import { compile } from '#viz-vega-lite';
 import type { TopLevelSpec } from 'vega-lite';
-import { changeset, parse, View, type Spec } from 'vega';
+import { changeset, parse, View } from '#viz-vega';
+import type { Spec, View as VegaView } from 'vega';
 import type { Renderer, RenderRow, RenderSelection } from 'vizfootprint/ui';
 import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
 import { deriveCapabilities } from './capabilities.js';
@@ -80,7 +81,7 @@ export interface VegaLiteRendererOptions {
   /** How temporal bounds are written onto the host wire (see emission.ts). Default 'date'. */
   readonly dateFormat?: DateFormat;
   /** Receive the live vega View at mount — the tooling/test seam (tooltips, programmatic drives). */
-  readonly onView?: (view: View) => void;
+  readonly onView?: (view: VegaView) => void;
 }
 
 /**

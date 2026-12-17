@@ -2,7 +2,7 @@ import type { DashboardDef } from '../../def/types.js';
 import { canonicalText } from '../../name/canonical.js';
 import { stableJson } from '../../source/stableJson.js';
 import { keyedRowId } from '../rowIdentity.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import { digest } from '../orderedHistory/journal.js';
 
 export const MAX_ROWS = 256;

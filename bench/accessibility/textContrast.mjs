@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { contrast } from '../../ui/src/theme/accent.ts';
+import { contrast } from '../../src/theme/accent.ts';
 
 const rgb = value => {
   expect(value).toMatch(/^rgb\(\d+, \d+, \d+\)$/);

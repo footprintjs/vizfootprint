@@ -1,7 +1,7 @@
 import type { SavedSelection, SavedStore } from '../../def/types.js';
 import { contentName } from '../../name/index.js';
 import type { ProseRecord } from '../../prose/index.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 
 type Owner = Pick<InteractionSession, 'revision' | 'defaultTable'>;
 

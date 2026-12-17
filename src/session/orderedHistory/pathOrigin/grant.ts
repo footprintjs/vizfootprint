@@ -2,7 +2,7 @@ import type { OrderedHistory } from '../journal.js';
 import { nativeHistoryOwners } from '../nativeEntries.js';
 import type { Entry } from '../types.js';
 import type { PathsState } from '../../types.js';
-import type { InteractionSession } from '../../session.js';
+import type { InteractionSession } from '../../contract.js';
 import { completeNative } from '../recording.js';
 import { pathRecorder, type OriginRecorder } from './state.js';
 

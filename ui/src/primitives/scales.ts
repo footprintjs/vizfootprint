@@ -11,6 +11,18 @@ export interface LinearScale {
 
 export function linearScale(d0: number, d1: number, r0: number, r1: number): LinearScale {
   const m = (r1 - r0) / (d1 - d0 || 1);
+  // A finite value can span more than Number.MAX_VALUE from the opposite
+  // extreme, or two subnormal values can overflow the ordinary multiplier.
+  // Normalize in domain units before scaling, retaining the usual rounding
+  // on ordinary axes.
+  if (!Number.isFinite(d1 - d0) || !Number.isFinite(m)) {
+    const unit = Number.isFinite(d1 - d0) ? 1 : 2;
+    const low = d0 / unit;
+    const span = d1 / unit - low;
+    const scale = (v: number) => r0 + ((v / unit - low) / span) * (r1 - r0);
+    const invert = (px: number) => (low + ((px - r0) / (r1 - r0)) * span) * unit;
+    return Object.assign(scale, { domain: [d0, d1] as const, range: [r0, r1] as const, invert });
+  }
   const f = ((v: number) => r0 + (v - d0) * m) as ((v: number) => number) & {
     invert(px: number): number;
     domain: [number, number];

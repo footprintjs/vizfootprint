@@ -1,8 +1,8 @@
 /** Names accepted by each built-in UI renderer factory. The UI contract test checks every key and its requiredness. */
-const scatter = { brushAxis: 'optional', idField: 'optional', labelField: 'optional', colorOf: 'optional', legend: 'optional', legendLimit: 'optional', selectGroups: 'optional', warningPlacement: 'optional' } as const;
+const scatter = { brushAxis: 'optional', idField: 'optional', labelField: 'optional', colorOf: 'optional', legend: 'optional', legendLimit: 'optional', selectGroups: 'optional', nearby: 'optional', warningPlacement: 'optional' } as const;
 
 export const rendererOptions = {
-  line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', idField: 'optional', warningPlacement: 'optional' },
+  line: { colorOf: 'optional', dots: 'optional', legend: 'optional', selectSeries: 'optional', endLabels: 'optional', nearby: 'optional', idField: 'optional', warningPlacement: 'optional' },
   scatter,
   point: scatter,
   bar: { recordRef: 'optional', countField: 'optional', measure: 'optional', highlightCountField: 'optional', colorOf: 'optional', rowIdsField: 'optional', warningPlacement: 'optional' },

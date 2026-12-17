@@ -2,7 +2,7 @@ import type { Actor } from '../../../cause/index.js';
 import { recordById, recordCount } from '../../../log/recordIndex.js';
 import type { CommitRecord } from '../../../log/index.js';
 import type { DispatchAction } from '../../types.js';
-import type { InteractionSession } from '../../session.js';
+import type { InteractionSession } from '../../contract.js';
 import type { Entry, UndoWitness } from '../types.js';
 import { equalRange, matchesUndo, undoPrefix } from './proof.js';
 

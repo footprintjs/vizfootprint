@@ -50,7 +50,7 @@ import {
   type ViewView,
   type SessionView,
   type SessionViewState,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 import { CATEGORIES, categoryColor, el, replaceChildren } from '../../demo/src/common.js';
 import { loadRows, type DemoRow } from './rows.js';
 import { DEMO_GEO, REGIONS } from './geo.js';

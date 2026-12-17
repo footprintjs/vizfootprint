@@ -7,7 +7,7 @@ import { recordById } from '../../log/log.js';
 import { COMMIT_VERBS, verbOf } from '../../branches/features.js';
 import { isClearedSelection } from '../../branches/fold.js';
 import { isPairKind } from '../../data/index.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
 import { declinedCallsPart, keepDeclinedCalls, keepMoveCalls, moveCallsPart, restoreDeclinedCalls, restoreMoveCalls } from './moveCalls.js';

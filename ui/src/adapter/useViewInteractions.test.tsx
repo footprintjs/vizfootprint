@@ -84,3 +84,41 @@ it('applies each onClear rule and restores the original point on seek', async ()
   expect(session.log.records).toHaveLength(2);
   close();
 });
+
+it('keeps the same state and refuses every entry to a read-only chart', async () => {
+  const { session, store, close } = await start();
+  const { result, unmount } = renderHook(() => useViewInteractions(store, 'A', {readOnly:true}));
+  const lock = result.current;
+  expect(lock.chart).not.toHaveProperty('onEmit');
+  expect(lock.byKey('id').single.onSelect).toBeUndefined();
+  expect(lock.byKey('id').multiple.onPick).toBeUndefined();
+  expect(await lock.onEmit({encoding:{kind:'match',field:'id'},rawValue:{values:['r1']}})).toMatchObject({ok:false});
+  expect(await lock.clear()).toMatchObject({ok:false});
+  expect(await lock.select('id','r1')).toMatchObject({ok:false});
+  expect(session.log.records).toHaveLength(0);
+  unmount();
+  close();
+});
+
+it('binds single and multi-key controls to one accepted match per operation, including seek', async () => {
+  const { session, result, store, close } = await start();
+  const read = () => result.current.a.byKey('id');
+  expect(read().single.selectedKey).toBeNull();
+  await act(async () => {await read().single.onSelect!('r1');});
+  expect(read().single.selectedKey).toBe('r1');
+  expect(read().multiple.selected).toEqual(['r1']);
+  const first = session.cursor()!;
+  await act(async () => {await read().multiple.onPick!(['r1','r2']);});
+  expect(read().single.selectedKey).toBeNull();
+  expect(read().multiple.selected).toEqual(['r1','r2']);
+  await act(async () => {await read().multiple.onPick!([]);});
+  expect(read().multiple.selected).toEqual([]);
+  await act(async () => {await read().single.onSelect!(2);});
+  expect(read().single.selectedKey).toBe(2);
+  expect(read().multiple.selected).toEqual([]);
+  await act(async () => {await read().single.onSelect!(null);});
+  await act(async () => {await store.seek(first);});
+  expect(read().single.selectedKey).toBe('r1');
+  expect(session.log.records).toHaveLength(5);
+  close();
+});

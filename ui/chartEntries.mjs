@@ -1,16 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { buildEntries } from '../scripts/release/unified/buildEntries.mjs';
 
-// Package names, declaration paths and emitted files must agree even on a fresh install.
-const { exports: entries } = JSON.parse(readFileSync(new URL('package.json', import.meta.url)));
-const sources = Object.entries(entries).filter(([name, entry]) =>
-  entry.types?.startsWith('./types/binding/') || name === './history' ||
-  ['.', './context', './facets', './candlestick', './reference', './accessibility', './infographic', './compose', './geo'].includes(name) || entry.types?.startsWith('./types/entries/'));
+// Standalone applications must remain independent of the shared chart chunks.
+// Only the server adapter has a separate CommonJS build and no runtime imports.
+const entries = buildEntries(new URL('package.json', import.meta.url));
+export const screen = entries.find(entry => entry.commonJS);
+const standalone = ({ source }) => /^src\/(phrases|links|editor|story|scheduler|pointer)\//.test(source);
+const browser = entries.filter(entry => !entry.commonJS);
+export const standaloneEntries = browser.filter(standalone);
 
 export const chartEntries = {
-  entryPoints: Object.fromEntries(sources.map(([, entry]) => [
-    entry.import.slice('./dist/'.length, -3),
-    entry.types.replace('./types/', 'src/').replace('.d.ts', '.ts'),
-  ])),
+  entryPoints: Object.fromEntries(browser.filter(entry => !standalone(entry))
+    .map(({ source, output }) => [output.slice('dist/'.length, -3), source])),
   outdir: 'dist',
   splitting: true,
   // Flat paths keep the optional scheduler next to each importer.

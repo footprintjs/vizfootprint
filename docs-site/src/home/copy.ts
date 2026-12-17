@@ -234,6 +234,6 @@ export const QUESTIONS: readonly { readonly q: string; readonly a: string }[] = 
   },
   {
     q: 'Is it ready to use?',
-    a: 'It is in beta and it is tested hard, but the interface can still change between major versions. Each change is listed in the changelog with what to do about it.',
+    a: 'Yes. One package includes linked charts, session history and Studio reports. Start with two charts and add the features you need. Check the changelog before upgrading across major versions.',
   },
 ];

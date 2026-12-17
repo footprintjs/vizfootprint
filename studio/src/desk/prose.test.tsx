@@ -94,7 +94,13 @@ describe('the dashboard summary', () => {
         {...props}
       />,
     );
-    expect(screen.getByText('a better line')).toBeTruthy();
+    const draft = screen.getByText('a better line');
+    expect(draft.style.color).toBe('var(--vzfs-draft-ink)');
+    expect(draft.style.background).toBe('var(--vzfs-draft-bg)');
+    for (const button of draft.querySelectorAll('button')) {
+      expect(button.style.color).toBe('var(--vzfs-ink)');
+      expect(button.style.background).toBe('var(--vzfs-paper)');
+    }
     expect(screen.queryByText('not this slot')).toBeNull(); // another slot's draft is another slot's business
     expect(screen.queryByText('already answered')).toBeNull(); // a draft already answered is not on the table
 

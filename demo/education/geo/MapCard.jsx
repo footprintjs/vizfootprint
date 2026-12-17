@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { VizMap } from 'vizfootprint-ui';
+import { VizMap } from 'vizfootprint/ui';
 import { geo, attribution, source } from './boundaries.mjs';
 import { institutions, mapSource } from './institutions.mjs';
 import { areaChoice, areas, groupLabel, regions, unspecified as missing } from './selection.mjs';

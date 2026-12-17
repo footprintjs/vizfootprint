@@ -18,7 +18,7 @@
  * | a flat span (a constant column)          | one value four times, at the edge    | the span the layers draw on: value ± 1       |
  * | a span given backwards                   | mirrored against the marks           | in order, as the layers draw it              |
  * | a stack with bars, a column of zeroes    | "0" four times on the floor          | 0 0.2 … 1.0, zero on the floor under the bars|
- * | a flat date span                         | one day four times at the edge       | four places reading as two days              |
+ * | a flat date span                         | one day four times at the edge       | three distinct millisecond labels              |
  * | bands                                    | one tick per band                    | the same                                     |
  * | a tick                                   | placed by the frame's scale          | placed by the frame's scale                  |
  */
@@ -169,17 +169,14 @@ describe('the frame’s guide — dates, decades and bands', () => {
     expect(labels(draw({ x: t, y: q, domain: { x: month, y: [0, 10] }, width: 300 }), 'bottom')).toHaveLength(4);
   });
 
-  it('a flat date span is ticked on the span the layers draw on; its ticks are distinct places that read as the same days', () => {
-    // one instant widened by a millisecond each side: four even steps, which a day label cannot tell
-    // apart. Ticks at round hours and days are a date axis's job, which this is not yet.
+  it('labels every distinct millisecond across midnight on the same widened span the layers draw', () => {
+    // One instant widened by a millisecond on each side has just three representable instants.
     const day = Date.parse('2026-01-04');
     const root = draw({ x: t, y: q, domain: { x: [day, day], y: [0, 10] } });
-    expect(labels(root, 'bottom')).toEqual(['2026-01-03', '2026-01-03', '2026-01-04', '2026-01-04']);
+    expect(labels(root, 'bottom')).toEqual(['01-03 23:59:59.999Z', '01-04 00:00:00.000Z', '01-04 00:00:00.001Z']);
     const at = marks(root, 'bottom');
     const plot = framePlotBox(framePad(['line']), 400, 300);
-    expect(new Set(at).size).toBe(4);
-    // the instant itself is the middle of the plot, where the layers draw it
-    expect((at[1]! + at[2]!) / 2).toBeCloseTo((plot.left + plot.right) / 2, 6);
+    expect(at).toEqual([plot.left, (plot.left + plot.right) / 2, plot.right]);
   });
 
   it('a logarithmic axis shows the decades that have room', () => {

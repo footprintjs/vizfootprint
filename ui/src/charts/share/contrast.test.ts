@@ -18,8 +18,7 @@
  * | NOT claimed: where the part ends at 3:1 on the dark theme's SUNKEN surface     | worst there is 2.98:1; the light theme's sunken surface holds (3.18) |
  */
 import { describe, expect, it } from 'vitest';
-import { slateDark, slateLight } from '../../theme/presets.js';
-import { TOKEN_VARS } from '../../theme/tokens.js';
+import { slateDark, slateLight, TOKEN_VARS } from 'vizfootprint/theme';
 import { CONTEXT_OPACITY, SHARE_INK } from './ShareMark.js';
 
 type Rgb = readonly [number, number, number];

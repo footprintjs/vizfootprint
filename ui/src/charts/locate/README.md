@@ -210,9 +210,10 @@ Through the renderer contract no first-party renderer passes a port on yet.
 - **"Can it be seen there?" is not the chart's question.** Inside the window,
   not covered by another element: ask `seenAt(element, point)`
   ([`../../onScreen`](../../onScreen/README.md)). No chart imports that folder,
-  and this folder imports nothing but the port, the scales, React and three
+  and this folder reads the port, the scales, React, the shared grid and three
   named rules of the definition door, `quote`, `momentOf` and `rowIdText`
-  (`../../layers.test.ts`, rule 4).
+  (`../../layers.test.ts`, rule 4). Only the grid adapter reads `createBoundsCandidates`
+  from `vizfootprint/interaction`. The chart retains the final hit test and draw order.
 - **A row is asked by the one reading of a row id.** `{ by: 'row', id }` is
   read by `rowIdText` (`namesRow`), as each mark's own ids were, so a host in
   plain JavaScript that asks for the number `7` finds the row the hover names

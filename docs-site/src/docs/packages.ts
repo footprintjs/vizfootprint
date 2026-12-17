@@ -6,8 +6,12 @@ export const RELEASES = 'https://github.com/footprintjs/vizfootprint/releases';
 export const DOWNLOAD = `${RELEASES}/download/${TAG}`;
 export const ARCHIVE = `${library.name}-${VERSION}.tgz`;
 
-/** Switch only once this version passes a public install by name. */
-export const ON_NPM = false;
+/** Only the manual Website build receives a version from the successful public install check. */
+export function useNpm(env: NodeJS.ProcessEnv): boolean {
+  return env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === 'refs/heads/main' &&
+    env.VIZ_VERIFIED_NPM_VERSION === VERSION;
+}
+export const ON_NPM = useNpm(process.env);
 
 export function installCommand(onNpm: boolean): string {
   return onNpm

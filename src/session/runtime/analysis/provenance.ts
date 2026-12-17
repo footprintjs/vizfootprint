@@ -1,0 +1,49 @@
+import type { LiveSession } from '../state.js';
+import type { WhyProvenance } from './record.js';
+import { branchPath } from '../navigation/lineage.js';
+
+/**
+ * Index one act's landed columns for `why({kind:'column'})`.
+ *
+ * Keyed by the SLOT, not the name: two branches computing `risk` are two
+ * acts, and each must answer `why` with its own. The kernel key stays the
+ * logical NAME — that is the key the analysis kernel wrote into committed
+ * state. The twin of {@link noteAnalysisProvenance}, for the columns channel.
+ */
+export function noteColumnProvenance(session: LiveSession, slots: ReadonlyMap<string, string>, prov: WhyProvenance): void {
+  for (const [name, slot] of slots) {
+    session.whyByColumn.set(slot, { ...prov, kernelKey: name });
+    const made = session.whyColumnSlots.get(name);
+    if (made) made.push(slot);
+    else session.whyColumnSlots.set(name, [slot]);
+  }
+}
+
+/** File one invocation's provenance under its analysis id, appended — a re-run never erases the run before it (they may be on different branches). */
+export function noteAnalysisProvenance(session: LiveSession, analysisId: string, prov: WhyProvenance): void {
+  const made = session.whyByAnalysisId.get(analysisId);
+  if (made) made.push(prov);
+  else session.whyByAnalysisId.set(analysisId, [prov]);
+}
+
+/**
+ * The invocation a hypothesis NAME asks about at a position — the exact law
+ * {@link slotForColumn} states for a column name, and for the same reason.
+ * The run on the branch in front of you is the one you mean (the LAST of
+ * them, since a re-run supersedes). Off every such branch the name still
+ * answers IF exactly one act in this session ever ran it, which is what keeps
+ * `why()` working after the branch that ran it is archived or switched away
+ * from (TL-1: parking a path must not destroy the statistics). Only when
+ * SEVERAL runs made that name and none is here is there no answer, because
+ * any one of them would be a guess.
+ */
+export function provenanceForAnalysis(session: LiveSession, analysisId: string, at: string | null): WhyProvenance | undefined {
+  const made = session.whyByAnalysisId.get(analysisId);
+  if (made === undefined) return undefined;
+  const onPath = new Set(branchPath(session, at).map((r) => r.id));
+  for (let i = made.length - 1; i >= 0; i--) {
+    const prov = made[i] as WhyProvenance;
+    if (onPath.has(prov.declaringCommitId)) return prov;
+  }
+  return made.length === 1 ? made[0] : undefined;
+}

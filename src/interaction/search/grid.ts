@@ -1,55 +1,43 @@
-import type { Bounds, Point, Visit } from './bounds.js';
+import { radiusBounds, type Bounds, type Point, type Visit } from './bounds.js';
+import { buckets } from './cells.js';
 
-// Divide before multiplying so even a subnormal span keeps distinct endpoints.
-// Monotonicity and the same mapping on both sides keep edge cells inclusive.
-function slot(value: number, lo: number, hi: number, side: number): number {
-  if (value <= lo) return 0;
-  if (value >= hi) return side - 1;
-  // A value just below hi can round to the whole span after subtraction.
-  return Math.min(side - 1, Math.floor((value - lo) / (hi - lo) * side));
-}
-
-function cells(bounds: Bounds, side: number) {
-  return {
-    col: (x: number) => slot(x, bounds.x0, bounds.x1, side),
-    row: (y: number) => slot(y, bounds.y0, bounds.y1, side),
-  };
-}
-
-/** Use a fixed-size density sketch before deciding whether to build the grid. */
-export function clustered(points: readonly Point[], bounds: Bounds): boolean {
-  const { col, row } = cells(bounds, 8);
-  const counts = new Uint32Array(64);
-  let occupied = 0;
-  for (const p of points) {
-    const key = row(p.y) * 8 + col(p.x);
-    const count = counts[key]! + 1;
-    counts[key] = count;
-    if (count === 1) occupied++;
-    if (count > points.length / 8) return true;
-  }
-  return occupied < 32;
-}
-
-/** Only occupied cells allocate point lists. A forced infinite-radius search
- * still walks a bounded number of cells, independent of coordinate magnitude. */
+/** Visit the center first for nearest queries. Grow a square ring at a time
+ * until even the padded distance of the last tie fits inside it. The ring
+ * coordinates are integers. No inverse coordinate rounding can skip a tie. */
 export function grid(points: readonly Point[], bounds: Bounds): Visit {
   const side = Math.max(1, Math.ceil(Math.sqrt(points.length / 16)));
-  const { col, row } = cells(bounds, side);
-  const buckets = new Map<number, number[]>();
-  points.forEach((point, index) => {
-    const key = row(point.y) * side + col(point.x);
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(index);
-    else buckets.set(key, [index]);
-  });
+  const { col, row, add, get } = buckets<number>(bounds, side);
+  points.forEach((point, index) => add(col(point.x), row(point.y), index));
   return query => {
-    const { x0, y0, x1, y1 } = query.area;
-    const right = col(x1), bottom = row(y1), left = col(x0);
-    for (let y = row(y0); y <= bottom; y++) {
-      for (let x = left; x <= right; x++) {
-        const bucket = buckets.get(y * side + x);
-        if (bucket) for (const index of bucket) query.visit(index);
+    function visit(x: number, y: number) {
+      const list = get(x, y);
+      if (list) for (const index of list) query.visit(index);
+    }
+    if (!query.focus) {
+      const { x0, x1, y0, y1 } = query.area;
+      const left = col(x0), right = col(x1), bottom = row(y1);
+      for (let y = row(y0); y <= bottom; y++) {
+        for (let x = left; x <= right; x++) visit(x, y);
+      }
+      return;
+    }
+
+    const { x, y } = query.focus;
+    const cx = col(x), cy = row(y);
+    visit(cx, cy);
+    for (let d = 1; ; d++) {
+      const area = radiusBounds(x, y, query.limit);
+      const left = col(area.x0), right = col(area.x1);
+      const top = row(area.y0), bottom = row(area.y1);
+      if (cx - d < left && cx + d > right && cy - d < top && cy + d > bottom) return;
+      // Horizontal sides own the corners. Vertical sides exclude them.
+      for (let i = Math.max(left, cx - d); i <= Math.min(right, cx + d); i++) {
+        if (cy - d >= top) visit(i, cy - d);
+        if (cy + d <= bottom) visit(i, cy + d);
+      }
+      for (let j = Math.max(top, cy - d + 1); j <= Math.min(bottom, cy + d - 1); j++) {
+        if (cx - d >= left) visit(cx - d, j);
+        if (cx + d <= right) visit(cx + d, j);
       }
     }
   };

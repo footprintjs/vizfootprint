@@ -11,6 +11,8 @@ import { bandSlots } from './bandSlots.js';
 import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, firstOfEach, groupDash, groupFieldOf, groupInk, groupOf, groupOrder, groupRefusal, groupWords, groupedName, readGroups, repeatNote, unplacedNotes } from './groups.js';
 import { binOverlap, groupedBars, overlaidBins } from './plan.js';
 import { sharedBins, stepPath } from './steps.js';
+import { groupColor } from '../index.js';
+import { slateLight } from 'vizfootprint/theme';
 
 /** The groups of these cells, as a chart reads them. */
 const read = (cells: readonly unknown[], given?: readonly string[]) => readGroups('year', cells, given);
@@ -167,6 +169,16 @@ describe('the sentences', () => {
 
 describe('ink and dash', () => {
   const groups = read(['a', 'b', 'c', 'd', 'e']);
+
+  it('resolves a named group in the supplied order with a light fallback and never cycles', () => {
+    const names = ['H', 'A', 'G', 'B', 'F', 'C', 'E', 'D'];
+    expect(groupColor(names, 'B')).toBe('var(--vzf-group-yellow)');
+    expect(groupColor(names, 'E')).toBe('var(--vzf-group-violet)');
+    expect(groupColor(names, 'B', undefined, slateLight.colors)).toBe('var(--vzf-group-yellow, #f2a600)');
+    expect(groupColor(names, 'H', name => `var(--host-${name})`)).toBe('var(--host-H)');
+    expect(groupColor(names, 'missing', () => 'red')).toBeUndefined();
+    expect(groupColor([...names, 'I'], 'I')).toBeUndefined();
+  });
 
   it('a group wears the hue of its place, or the host\'s colour', () => {
     expect(groups.names.map((name) => groupInk(groups, name))).toEqual(GROUP_INKS.slice(0, 5));

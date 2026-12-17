@@ -22,7 +22,7 @@
  *     clickable marks (`role="button"` + `tabIndex` stay the chart's job).
  */
 import type { KeyboardEvent } from 'react';
-import type { ChartEmission } from 'vizfootprint/selection';
+import { matchEmission, type ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';
 
 /** The R3 point emission for a DATA value on a field. */
@@ -50,10 +50,7 @@ export function togglePointEmission(field: string, value: unknown, selected: str
     : { rawValue: value, encoding: { kind: 'point', field } };
 }
 
-/** The R3 match emission (SET-1): many DATA values on a field — or `null` to clear the match. */
-export function matchEmission(field: string, values: readonly unknown[] | null, exclude = false): ChartEmission {
-  return { rawValue: values === null ? null : exclude ? { values, exclude: true } : { values }, encoding: { kind: 'match', field } };
-}
+export { matchEmission };
 
 /**
  * Shift-click semantics: toggle `value` in the view's own set (`current` —

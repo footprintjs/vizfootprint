@@ -1,5 +1,7 @@
 # Charts
 
+[Select nearby marks](nearby/README.md) with a pointer, keyboard or authorized command. Follow context changes and replay a selection by row key.
+
 The React charts draw the data and encodings a caller supplies. For example, give the bar a count for each category. If a linked view highlights part of a bar, pass the separately computed highlighted count in `highlight`.
 
 ```tsx
@@ -15,6 +17,8 @@ import 'vizfootprint/ui/styles.css';
 `VizTheme` is the root the stylesheet looks for. Outside a root (it, a cockpit, or an element of yours with `className="vzf"`) a chart has no colours and no layout. One root around a whole page is enough.
 
 A bar counts rows until you say what it measures. Give it a `measure`, and the chart is named by it and its values carry the unit: `measure={{ field: 'delayed_share', label: 'Share delayed', unit: '%' }}` is named `Share delayed by region` and writes `13.3%` over a bar. A unit that is a word stays out of the plot and is said in each bar's name and tooltip (`3,775 flights`). A bar drawn through the renderer contract is told the same way: `barRenderer({ countField: 'delayed_share', measure: { … } })`.
+
+For a signed change, pass `measure={{ field: 'change', unit: 'ms' }}` and a datum such as `{ category: 'A', count: -5, rowCount: 1 }`. The bar starts at zero and extends downward. The separate `rowCount` tells hover how many rows it represents. A fixed measurement domain includes zero and clips the visible bar at the plot edge. The chart warns about clipped measurements and withholds them from screen tools. Without `measure`, a negative row count leaves an empty slot and a warning.
 
 To let a teammate read and point at an ungrouped bar, pass `screen={tools.bar('requests')}` with the registered `viewId="requests"` and category field. The tool reads the rendered count and outline directly. The [two-tool example](../pointer/README.md#let-a-teammate-read-a-bar-chart-and-point-at-it) shows how to share the chart and retire its snapshot.
 

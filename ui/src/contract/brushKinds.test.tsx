@@ -13,6 +13,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
+import { createPointIndex } from 'vizfootprint/interaction';
 import { polyfillPointerEvent } from './pointerEvent.coverage.helpers.js';
 import { emptySelection } from './selection.js';
 import {
@@ -107,5 +108,51 @@ describe('every kind a brush can land is in its hello', () => {
     for (const name of ['a plain scatter, brushAxis undefined', 'a plain scatter, brushAxis z', 'a point layer, brushAxis y']) {
       expect(helloOf(DOORS.find((d) => d.name === name)!)).toEqual(['interval']);
     }
+  });
+});
+
+describe.each(['scatter', 'point layer', 'line', 'line layer'])('row-key region selection on %s', (kind) => {
+  function draw(field: string, first: unknown, last: unknown) {
+    // The source key differs from the display id. The outside rows establish
+    // the plot extents, and one of them has no key at all.
+    const rows = [
+      { id: 'left', x: 10, y: 1 },
+      { id: 'middle-a', ticket: first, x: 20, y: 5 },
+      { id: 'middle-b', ticket: last, x: 25, y: 6 },
+      { id: 'right', ticket: 42, x: 40, y: 9 },
+    ];
+    const encoding = { x: 'x', y: 'y' };
+    const onPick = vi.fn();
+    const options = { idField: 'ticket', nearby: { field, createIndex: createPointIndex, mode: 'box' as const, onPick } };
+    const mount = kind === 'scatter' ? plain(scatterRenderer(options), rows, encoding)
+      : kind === 'line' ? plain(lineRenderer(options), rows, encoding)
+      : layer({ ...options, kind: kind === 'point layer' ? 'point' : 'line' }, rows, encoding);
+    const emitted: ChartEmission[] = [];
+    const { declared, svg } = mount(emitted);
+    const dots = svg.querySelectorAll('.vzf-dot,.vzf-line-dot');
+    expect(dots).toHaveLength(4);
+    const point = (i: number, pad: number) => ({
+      pointerId: 1, clientX: Number(dots[i]!.getAttribute('cx')) + pad, clientY: Number(dots[i]!.getAttribute('cy')) - pad,
+    });
+    fireEvent.pointerDown(svg, point(1, -4));
+    fireEvent.pointerMove(svg, point(2, 4));
+    expect(emitted).toEqual([]);
+    fireEvent.pointerUp(svg, point(2, 4));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    return { declared, emitted, rowIds: onPick.mock.calls[0]![0].rowIds };
+  }
+
+  it('declares and sends one match with the actual number and distinct text cell', () => {
+    const { declared, emitted, rowIds } = draw('ticket', 7, '07');
+    expect(declared).toContain('match');
+    expect(rowIds).toEqual(['7', '07']);
+    expect(emitted).toEqual([{ encoding: { kind: 'match', field: 'ticket' }, rawValue: { values: [7, '07'] } }]);
+  });
+
+  it('never borrows a different field, incomplete key, ambiguous spelling or bigint to form a match', () => {
+    expect(draw('id', 7, '07')).toMatchObject({ rowIds: ['7', '07'], emitted: [] });
+    expect(draw('ticket', 7, undefined)).toMatchObject({ rowIds: undefined, emitted: [] });
+    expect(draw('ticket', 7, '7')).toMatchObject({ rowIds: ['7'], emitted: [] });
+    expect(draw('ticket', 7, 8n)).toMatchObject({ rowIds: ['7', '8'], emitted: [] });
   });
 });

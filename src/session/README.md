@@ -10,19 +10,14 @@ Six laws govern this folder, and the sections below are them in order: **1** an 
 
 ## Where the code lives
 
-`session.ts` is the SESSION: one class that owns the state and every door onto
-it. That is deliberate and it is not going to change — the doors move the log,
-the cursor, the head, the folds, the memos and the stores, often several of
-them in one act, and law 1 below is a claim about the ORDER those moves happen
-in. A door split across two objects is a door whose order you have to
-reconstruct by reading both.
+The [session factory](session.ts) wires the [public interface](contract.ts)
+to a single [session state](runtime/state.ts). The [operation map](runtime/README.md)
+links directly to the handler for each task. Use [types.ts](types.ts) to find the
+declaration of an action, query, result or refusal.
 
-What has been lifted out is everything beside it that is a RULE rather than
-session state. The pure rules are plain functions over their arguments;
-`publicationScope.ts` is the invocation-local writer/finalizer that owns only
-the records and effects explicitly handed to that invocation. None can reach
-the session, which is the property that makes them safe to hold apart, and
-each file's own header carries the reasoning:
+Each action uses the same cursor, commit log and stores. The order of validation,
+commit, projection and notification is part of the contract. The table below
+lists the helpers that each operation reuses.
 
 | file | what it owns |
 |---|---|
@@ -60,30 +55,10 @@ each file's own header carries the reasoning:
 | `orderedHistory/sentence/` | the words of one commit and one act (`commitWords`, `actSentence`, `groupedSentences`): one owner for a person's log and an agent's read. A host may hand them a view's label (the chart an act was made on is named by it) and how many values a list names before it says how many more (`WordsOptions`); an act that adds a computed column says the column and what its record holds about how it was made. See [`orderedHistory/sentence/README.md`](orderedHistory/sentence/README.md) |
 | `publicationScope.ts` | one invocation's exact landed records and queued effects; its shared synchronous/asynchronous finalizer attempts cleanup and publishes those records once on every exit, preserving the original completion error. It holds the position its invocation opened at (`readAt`, a commit id as data) and owns no cursor, fold, refs or session state |
 
-The memos stayed behind with everything else that is state: a cache key is
-session state, so `effectiveEncodings` and `fitsOfView` still hold theirs and
-call out to the computation. **The rule for the next cut is the one that
-produced these:** move the thing that only reads its arguments, and leave the
-thing that owns a session field. Invocation-local publication bookkeeping is
-the narrow exception, passed explicitly rather than inferred from ambient
-session state. A judge and its apply phase are one act, and moving half of one
-across a file boundary is how law 1 breaks without a test noticing.
-
-Law 6's `replay` is the rule applied twice in one change, in both directions.
-The door itself stayed in `session.ts` and adds no row above: it moves the log,
-the cursor, the head, the refs, the derived registry, the dashboard's id
-counter and every fold, in an order law 1 is a claim about. What went the other
-way is the one piece of it that only reads its argument — the translation from
-a landed record back to the input that re-lands it — and it did not go to a
-file beside this one. It went to `../log/log.ts`, beside `replayLog`, which was
-already spelling that translation out. Two hand-kept copies of "how a record
-re-lands" would agree until a field was added to `CommitRecord`, and then one
-of the two replays would silently drop it.
-
-Nothing here changed what `rebuildFold` can do, so the expiry condition stated
-at the end of law 1 still stands exactly as written: `probeClause` moved to
-`wire.ts` and is as total as it was, and every operation the fold performs over
-a record is still a string or `Map` write.
+The session keeps its cache keys. [Encoding reads](runtime/read/encodings.ts)
+resolve the current bindings and reuse computed fits. [Replay](runtime/replay/restore.ts)
+restores the log, cursor, refs, derived registry and folds in order. Replay and
+the standalone log reader share the record conversion in [log.ts](../log/log.ts).
 
 ## Law 1 — the all-or-nothing law: an act either fully happens, or it does not happen at all
 
@@ -99,8 +74,7 @@ dashboard that is quietly no longer explaining itself. Every other law here
 (the fold is detached, the trace is append-only, replay equals the walk) rests
 on this one.
 
-Three rules keep it. Each `doX` in `session.ts` already obeyed the first; the
-second and third are what this section added.
+Every operation follows the three rules below.
 
 ### 1. JUDGE FIRST — every refusal happens before anything moves
 
@@ -396,7 +370,7 @@ built into fresh maps and swapped in.
 
 ## The view-query port (`viewQuery`, `clausesFor`)
 
-The optional [point facet grid](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/facets/README.md) compares two host-permitted reads. Its `observeFacetQuery` callback forwards the issued query to `session.viewQuery` and returns the result. The session records the originating request and the membership at that cursor and table version. `sameFacetQueryOwner` checks whether both results carried that membership through the host handoff from one session. These observations live in process. An ordinary window retains its existing public shape.
+The optional [point facet grid](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/ui/src/facets/README.md) compares two host-permitted reads. Its `observeFacetQuery` callback forwards the issued query to `session.viewQuery` and returns the result. The session records the originating request and the membership at that cursor and table version. `sameFacetQueryOwner` checks whether both results carried that membership through the host handoff from one session. These observations live in process. An ordinary window retains its existing public shape.
 
 A sheet window is ONE call: `viewQuery({ table?, viewId?, columns?, sort?, limit?, offset? })` answers `{ columns, rows, rowIds, positional, key?, count, start, version, cursor, clauses }` or a typed refusal with a sentence. `clausesFor(viewId)` is the engine-side twin of the renderer's crossfilter law — which gestures reach a view through the link graph (own clause excluded, each edge's response and mapping applied, a cleared source remembered per its `onClear`). With no view, the count is exactly what `Overview.selectedRowCount` counts. The engine keeps one sort permutation per (table, sort spec); a brush never rebuilds a sort. The version is read beside the provider and re-checked after the rows: a refresh in between is `version-moved`, never a misdated window.
 
@@ -529,7 +503,7 @@ keyed by the CONSUMER's address — a viewId, or `view~layer` — and holds
 `ReachingClause.narrowed`'s own two words plus the consumer's declared name
 (`label`, by `labelAt`'s order, absent when nothing declares one — omit, never
 invent). It is the SAME judgement `why({ kind: 'chart' })` makes wherever the
-DEFINITION speaks: `session.ts` · `reachedBySource` stands at every
+DEFINITION speaks: [`reachedBySource`](runtime/explain/reach.ts) stands at every
 address on the map (`layers.ts` · `addressesOf`) and asks `narrowedByDef` over
 `clausesFor(address)`, exactly as `reachingCommits` does for one view — one
 `tableReachAt()` reading for the whole walk, so a dashboard whose clauses are
@@ -543,7 +517,7 @@ overview, `why()` and the Sheet's read door (`viewClauses`/`narrowToJudgeable`
 · `effectiveColumnsOf`, which still asks the engine live, because a read must
 see its current state) judge the same clause on the same table from ONE
 knowledge. `why()` is synchronous and reads it as easily as the overview does:
-the three judges no longer part ways, and `session.ts` · `narrowedAt` is the
+the three judges no longer part ways, and [`narrowedAt`](runtime/read/reach.ts) is the
 one judgement both synchronous doors ask — including the exemption for an aim
 that missed (a `mapping`-named column, next paragraph), which holds wherever a
 landing is the only reason a miss was found, so an author's error is never
@@ -570,7 +544,7 @@ as a frame (`LinkView.frame: ['radius~bins']`, `../def/README.md` "Layers", law
 is `[]`, `why({ kind: 'chart', viewId: 'radius' })` credits no reaching-clause
 commit, and `radius` is never a `narrowedFor` key — the same walk, the same map,
 nothing inferred. The ONE thing the session ADDS for a frame is the emission
-door: a gesture landed AT a frame is refused (`session.ts` · `probeGuard`, before
+door: a gesture landed AT a frame is refused ([`probeGuard`](runtime/actions/capabilities.ts), before
 the capability, under `guard-failed` — what refuses it is what the view
 DECLARES) in words naming the layers that read for it, because the address
 would hold a clause no edge can carry and no fold reads — a gesture the desk
@@ -682,7 +656,7 @@ after a replay; `travelReplay.session.test.ts` holds the case table and a
 generated property over both paths.)
 
 **Where it runs, and what it costs.** The engine is asked at dispatch — the
-three probe doors (`session.ts` · `doProbe`, `doCellProbe`,
+three probe doors ([`doProbe`](runtime/selection/probe.ts), `doCellProbe`,
 `doNeighbourhoodProbe`), through ONE step (`travelFor` → `foldTravel`), AFTER
 the clause is judged and BEFORE the commit is written, so the log's cursor and
 the folds move together and `clausesFor` is right the moment the act's promise
@@ -729,8 +703,7 @@ A table no relation touches asks nothing, as before; a relation whose edge is
 it cost none.
 
 **The travel is a strategy per clause kind, and a walk's is identity.** A
-point, interval, match or cell clause travels by SEMI-JOIN (`session.ts` ·
-`travelBySemiJoin`, the paragraph above). A NEIGHBOURHOOD clause travels by
+point, interval, match or cell clause travels by SEMI-JOIN ([`travelBySemiJoin`](runtime/relations/travel.ts), the paragraph above). A NEIGHBOURHOOD clause travels by
 IDENTITY (`travelByIdentity`): its `ids` are already keys of the far table —
 the walk was taken over the edge two declared relations make
 (`../def/relations.ts` · `neighbourhoodEndpoints`, law 7) and RECORDED the
@@ -812,7 +785,7 @@ s.clausesFor('by_year~references');
 ```
 
 **The sets move with the log, and no synchronous read asks an engine.** The
-near values are held per LANDING COMMIT (`session.ts` · `travelledByCommit`,
+near values are held per LANDING COMMIT ([`travelledByCommit`](runtime/state.ts),
 a `TravelRecord`: near column → values, no consumer in it), and the live sets
 are derived from the records of the live commits at the cursor
 (`travelledSets`: a live source through `activeFilterCommits`, a cleared one
@@ -1553,7 +1526,7 @@ A note (`note:<id>`) commits under the lane `prose:note:<id>`, and every commit 
 
 ## Bookmarks are names on moments (`bookmarks`, `bookmark`, `describeBookmark`, `renameBookmark`, `forgetBookmark`, `restoreBookmarks`)
 
-A bookmark is a name (and a description) on a commit, plus who made it and when — kept beside the log, never in it. Bookmarking lands no commit, starts no branch and saves no state; several bookmarks may sit on one commit; a name points at one moment. The `bookmark` dispatch verb is the same act. `bookmarkViews()` is the wire's view of the same bookmarks — the bookmark's `id`, its `label`, the bookmarked `commitId` (also `at`), the commit's position `ts` (`-1` when the bookmark names a moment this log does not hold), and the CREATION stamp: `by`, and the time under the name `madeAt`, because this view already spends `at` on the moment a bookmark NAMES (a place in the history) and the store spends it on a time on the clock. The stamp is there because `restoreBookmarks` requires it: a projection that drops a fact the store holds and a restore needs leaves its consumer stamping a provenance it cannot vouch for, which is a door discarding its own answer one field over ([`../../ui/src/adapter/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/adapter/README.md), law 3). `whats_here` carries the records as `Overview.bookmarks`. Every bookmark carries its own short id (`b1`, `b2`, …), minted by the store — which never mints a number twice, for the reason a picture's never is — and that is what a note's `@[bookmark]` ref links: renaming is FREE, even under a link. `by`/`at` are the CREATION stamp and never move; a rename and `describeBookmark` (which is how a bookmark's words change) record `editedBy`/`editedAt` beside them, so the list never reorders. Forgetting IS still refused while words on screen link the bookmark — that link really would break. `restoreBookmarks` puts bookmarks back whole for a host's persistence, keeping a free id and naming any record it had to re-id (`reidentified`), and refusing a commit the session's log does not hold — `dashboard.restoreBookmarks` has no log to check against, so a host's own record is taken as it stands.
+A bookmark is a name (and a description) on a commit, plus who made it and when — kept beside the log, never in it. Bookmarking lands no commit, starts no branch and saves no state; several bookmarks may sit on one commit; a name points at one moment. The `bookmark` dispatch verb is the same act. `bookmarkViews()` is the wire's view of the same bookmarks — the bookmark's `id`, its `label`, the bookmarked `commitId` (also `at`), the commit's position `ts` (`-1` when the bookmark names a moment this log does not hold), and the CREATION stamp: `by`, and the time under the name `madeAt`, because this view already spends `at` on the moment a bookmark NAMES (a place in the history) and the store spends it on a time on the clock. The stamp is there because `restoreBookmarks` requires it: a projection that drops a fact the store holds and a restore needs leaves its consumer stamping a provenance it cannot vouch for, which is a door discarding its own answer one field over ([`../../ui/src/adapter/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/ui/src/adapter/README.md), law 3). `whats_here` carries the records as `Overview.bookmarks`. Every bookmark carries its own short id (`b1`, `b2`, …), minted by the store — which never mints a number twice, for the reason a picture's never is — and that is what a note's `@[bookmark]` ref links: renaming is FREE, even under a link. `by`/`at` are the CREATION stamp and never move; a rename and `describeBookmark` (which is how a bookmark's words change) record `editedBy`/`editedAt` beside them, so the list never reorders. Forgetting IS still refused while words on screen link the bookmark — that link really would break. `restoreBookmarks` puts bookmarks back whole for a host's persistence, keeping a free id and naming any record it had to re-id (`reidentified`), and refusing a commit the session's log does not hold — `dashboard.restoreBookmarks` has no log to check against, so a host's own record is taken as it stands.
 
 ## A layout note is an ACT, and it is INERT by construction (`layout:${scope}`, LY-1)
 
@@ -1797,7 +1770,7 @@ parent chain and hands back the root→cursor prefix — everything this positio
 could have seen — and `rebuildFold` refills the fold from exactly that.
 
 The commit log, though, is not a line. It is a tree, and `this.log.records` is
-every commit on every branch of it. Roughly twenty reads in `session.ts` reach
+every commit on every branch of it. The [runtime reads](runtime/README.md) reach
 for that array, and until this section they were not marked: some of them were
 asking a question the whole tree answers, and some were asking a question only
 the cursor's prefix answers, and nothing in the code said which was which.
@@ -1898,7 +1871,7 @@ written and is not checked when it is read. A symbol survives every move that a
 line number does not, and if a symbol is gone the reader learns something true
 rather than landing in the middle of something else.
 
-| read (`session.ts`) | side | why |
+| read ([operations](runtime/README.md)) | side | why |
 |---|---|---|
 | `seek` — commit exists | whole | you seek TO other branches; that is navigation |
 | `branchPath` — the id map | whole | the substrate the scoping is computed FROM; a parent chain crosses no branch |
@@ -2551,8 +2524,7 @@ commits, the tables, the rows and the analyses registered
 the act until its commit: the act runs the module it was handed, and nothing
 is registered where another act could see it. It is judged before it runs and
 again at its own commit, against what is in force THEN; the judgement, the
-commit and the registration are one synchronous step (`session.ts` ·
-`agentAct`). If a person's or the host's act took the id or a name meanwhile,
+commit and the registration are one synchronous step ([`agentAct`](runtime/analysis/authority.ts)). If a person's or the host's act took the id or a name meanwhile,
 it is refused in words; a run of a declaration that was declared again while
 the run ran is refused too (its commit would carry a record no longer in
 force). Against another agent's act there is no name refusal: the later commit

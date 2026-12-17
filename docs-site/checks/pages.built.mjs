@@ -47,6 +47,14 @@ test('features and demos both link to the nearest neighbors experiment', () => {
   assert.ok(JSDOM.fragment(read('neighbors/index.html')).querySelector('button#compare'));
 });
 
+test('the demos page links to the selection example and its live view', () => {
+  const demos = JSDOM.fragment(read('demos/index.html'));
+  const links = [...demos.querySelectorAll('.also a')];
+  const recipe = 'https://footprintjs.github.io/vizfootprint-demos/recipes/selections/';
+  assert.equal(links.find((a) => a.textContent === 'Selection, context and replay')?.href, recipe);
+  assert.equal(links.find((a) => a.textContent === 'Themes and M4 sampling')?.href, recipe + '#live');
+});
+
 test('both install guides use the selected distribution and its matching commands', () => {
   const releases = 'https://github.com/footprintjs/vizfootprint/releases';
   const tag = `v${version}`;

@@ -1,6 +1,6 @@
 import { barControls } from '../geo/outline.mjs';
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { VizBar } from 'vizfootprint-ui';
+import { VizBar } from 'vizfootprint/ui';
 import { extraChartPort } from './catalog.mjs';
 import { location } from '../geo/picture.mjs';
 import './panel.css';

@@ -40,6 +40,13 @@ export function notices(entries) {
         read('../node_modules/flatbuffers/LICENSE'));
     }
   }
+  // Astro emits code highlighting CSS and JavaScript outside Vite's graph.
+  for (const name of ['astro-expressive-code', 'expressive-code', '@expressive-code/core',
+    '@expressive-code/plugin-frames', '@expressive-code/plugin-shiki', '@expressive-code/plugin-text-markers']) {
+    if (entries.some(entry => entry.name === name)) continue;
+    const { version } = JSON.parse(read('node_modules/' + name + '/package.json'));
+    parts.push(name + '@' + version, read('node_modules/' + name + '/LICENSE'));
+  }
   // Pagefind writes its own assets after Vite runs. Its UI also embeds code
   // from the following packages. See @pagefind/default-ui/npm_dist/mjs/ui-core.mjs
   // and https://github.com/sveltejs/svelte/blob/svelte@4.2.20/LICENSE.md.

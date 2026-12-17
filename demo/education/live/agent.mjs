@@ -1,6 +1,6 @@
 import { promptScreen } from './screen.mjs';
 import { answerIssue } from './presentation.mjs';
-import { visualAnswerInstructions } from 'vizfootprint-ui/pointer';
+import { visualAnswerInstructions } from 'vizfootprint/ui/pointer';
 import { chartTools } from './chartTools.mjs';
 import { comparisons, focusFor, grounded } from './comparisons.mjs';
 import { Agent, defineTool, isSaidByPerson } from 'agentfootprint';

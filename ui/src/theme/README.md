@@ -1,8 +1,9 @@
 # theme — the look, as data a consumer can replace
 
-The components draw with CSS custom properties and nothing else. This folder is
-the one place those properties are named, given default values, and handed to a
-consumer to change.
+Use `VizTheme` to apply a theme to a React subtree. The
+[JavaScript and D3 guide](../../../src/theme/README.md) shows how to use the
+same palettes, tokens and colors directly through `vizfootprint/theme`.
+The helpers remain available from `vizfootprint/ui`.
 
 ## Why it is built this way
 
@@ -25,7 +26,8 @@ consumer to change.
 - **The theme rules have zero specificity.** Every part of their selectors sits
   in `:where()`, so any host rule that names `.vzf` or `.vzf-theme` wins,
   whatever the load order and whichever mode is in force.
-- **Two tokens follow another.** `colors.zero` follows `inkFaint` and
+- **Three tokens follow another.** `colors.zero` follows `inkFaint`,
+  `colors.onBrandTint` follows `ink` and
   `colors.mapEmpty` follows `surfaceRaised` (`FOLLOWING_TOKENS`). They have no
   value by default and are read with a fallback, so they track their source
   through a forced mode or a nested theme. A theme that names one pins it.
@@ -58,6 +60,34 @@ import 'vizfootprint/ui/styles.css';
 
 Your own complete theme has the type `CompleteThemeTokens`; the compiler tells
 you which token is missing.
+
+## Choose a higher-contrast palette
+
+```tsx
+import { VizTheme, accessibleLight, accessibleDark, mergeTokens } from 'vizfootprint/ui';
+
+const theme = mergeTokens(dark ? accessibleDark : accessibleLight, {
+  typography: { scale: '1.25' },
+});
+<VizTheme tokens={theme}><Dashboard /></VizTheme>
+```
+
+The two opt-in presets strengthen muted text, focus rings and group colors.
+Contrast tests check the text pairs at 4.5∶1 and
+series, focus and rule colors at 3∶1 against the four base backgrounds.
+Check your own fills, transparency and overlapping marks. Keep text labels
+or shapes available alongside color. A palette alone cannot establish accessibility.
+
+Use a positive numeric string for `typography.scale`. A 1.25 multiplier turns
+an 11 px label into 13.75 px. Relative headings inherit the multiplier.
+Bar, line and frame category fitting and the frame warning list also use
+this value to calculate room. CSS-only overrides and expressions can resize
+the text after layout. Use the numeric token for layout estimates.
+
+`colors.onBrandTint` supplies text on active tabs and Story choices. If
+omitted it follows the current ink. Set `colors.onBrand` for solid buttons.
+Change a dense series with `colors.groupBlue`. [Dense plots](../dense/README.md)
+keep their geometry when the palette changes.
 
 ## `VizTheme` is a root
 
@@ -178,7 +208,7 @@ root.
 |---|---|
 | `colors` | the ground and surfaces, ink, lines, the five accents (each with deep, tint and on-colour), the honesty line (`clay`), the magnitude ramp, the group palette (`groupBlue` … `groupRed`, one hue per group of a grouped bar or overlaid histogram, in that order), the two y-scale hues, the modal's glass |
 | `fontFamily` | `display`, `body`, `mono` |
-| `typography` | `scale`, a multiplier on every text size |
+| `typography` | `scale`, a multiplier for theme text |
 | `spacing` | `xxs` to `xxl` |
 | `radii` | `sm`, `md`, `lg`, `pill` |
 | `elevation` | `sm`, `md`, `lg` shadows and the `focus` ring |
@@ -194,7 +224,7 @@ root.
   still written in the stylesheet. `COMPONENT_VARS` in `theme.test.tsx` lists
   the properties a component still declares or reads for itself; the list only
   shrinks.
-- **The shipped inks are not all at 4.5:1.** White on the light theme's brand,
+- **Some Slate text falls below 4.5∶1.** White on the light theme's brand,
   user, ok and danger fills, and on the dark theme's agent fill, is below it.
   These are the values the library already shipped; this layer names them and
   does not change them.
@@ -202,6 +232,6 @@ root.
   sets `display` on the same element with equal or higher specificity changes it.
 - **`accentColors` and the presets can disagree on ink.** Over the shipped
   user, ok and danger bases the helper picks the dark ink, which has the higher
-  contrast; the presets keep the white the library already shipped.
+  contrast; the Slate presets keep the white the library already shipped.
 - **Host global rules still leak in.** The scoping is zero-specificity, as the
   package README explains.

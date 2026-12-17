@@ -1,5 +1,5 @@
 import type { Actor } from '../cause/index.js';
-import type { InteractionSession } from './session.js';
+import type { InteractionSession } from './contract.js';
 
 /**
  * The longest policy revision a grant may carry, in UTF-16 units. The reader

@@ -21,7 +21,7 @@
 import { buildDashboard, type BuildDashboardOptions, type Dashboard } from './buildDashboard.js';
 import { DashboardDefError, parseDashboardDef } from './validate.js';
 import type { DashboardDef } from './types.js';
-import type { InteractionSession } from '../session/session.js';
+import type { InteractionSession } from '../session/contract.js';
 import type { SessionOptions } from '../session/types.js';
 import { quoted } from '../prose/quoted.js';
 

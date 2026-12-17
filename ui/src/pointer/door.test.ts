@@ -6,7 +6,7 @@
  * | a dynamic `import()` of the door | resolves, with exactly the public names below                               |
  * | the root barrel                | exports none of them                                                        |
  * | who imports the folder         | nobody outside it, by any form (`../layers.test.ts`, rule 5)                 |
- * | the package door               | `vizfootprint-ui/pointer`, built from `src/pointer/index.ts` into `dist/pointer.js` |
+ * | the package door               | `vizfootprint/ui/pointer`, built from `src/pointer/index.ts` into `dist/pointer.js` |
  *
  * That the main entry's BUILT file carries none of it is checked where the
  * bundles are built, in `../../packaging.test.mjs`.
@@ -32,9 +32,15 @@ describe('the door', () => {
     expect(NAMES.filter((name) => name in root)).toEqual([]);
   });
 
-  it('is the package door vizfootprint-ui/pointer, built into its own file', () => {
+  it('is the package door vizfootprint/ui/pointer, built into its own file', async () => {
     const pkg = JSON.parse(readFileSync(path.join(UI, 'package.json'), 'utf8')) as { exports: Record<string, unknown> };
     expect(pkg.exports['./pointer']).toEqual({ types: './types/pointer/index.d.ts', import: './dist/pointer.js', default: './dist/pointer.js' });
-    expect(readFileSync(path.join(UI, 'build.mjs'), 'utf8')).toMatch(/entryPoints: \['src\/pointer\/index\.ts'\],\s*format: 'esm',\s*outfile: 'dist\/pointer\.js'/);
+    const { standaloneEntries } = await import(new URL('../../chartEntries.mjs', import.meta.url).href);
+    expect(standaloneEntries).toContainEqual(expect.objectContaining({
+      key: './pointer', source: 'src/pointer/index.ts', output: 'dist/pointer.js',
+    }));
+    const map = JSON.parse(readFileSync(path.join(UI, 'dist/pointer.js.map'), 'utf8'));
+    expect(map.sources.some((source: string) => source.startsWith('../src/pointer/'))).toBe(true);
+    expect(readFileSync(path.join(UI, 'dist/pointer.js'), 'utf8')).toContain('export{');
   });
 });

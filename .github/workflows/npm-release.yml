@@ -42,6 +42,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: npm install --global npm@11.19.0 --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: viz-pack-24-${{ github.sha }}
@@ -72,6 +73,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - run: npm install --global npm@11.19.0 --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: viz-pack-24-${{ github.sha }}
@@ -100,13 +102,14 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - run: npm install --global npm@11.19.0 --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: viz-pack-24-${{ github.sha }}
           path: ${{ runner.temp }}/viz-pack
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
-      - name: Install by exact version, verify signatures and replay the README
+      - name: Install by exact version, verify signatures and run the history example
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
         run: node scripts/release/publication/installed.mjs
