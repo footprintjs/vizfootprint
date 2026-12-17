@@ -62,3 +62,11 @@ it('propagates NaN through finite and infinite observations', () => {
   expect(sum.total()).toBeNaN();
   expect(sum.mean(4)).toBeNaN();
 });
+
+it('rejects non-number JavaScript inputs without changing the previous sum', () => {
+  const sum = accumulate(4);
+  // @ts-expect-error Untyped JavaScript callers can pass a numeric string.
+  expect(() => sum.add('2')).toThrow(TypeError);
+  sum.add(3);
+  expect(sum.total()).toBe(7);
+});

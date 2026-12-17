@@ -1,4 +1,4 @@
-import type { DenseReading as Reading, DenseGeometry } from './view.js';
+import type { DenseReading as Reading, DenseGeometry } from './geometry.js';
 
 type Run = readonly Reading[];
 type Retain = (index: number, start: number, end: number) => void;

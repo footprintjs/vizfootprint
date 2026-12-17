@@ -1,5 +1,6 @@
+import { checkDenseGeometry, type DenseGeometry, type DenseReading } from './geometry.js';
 import { BLOCK, sortLine } from './order.js';
-import { defaultDenseBudget, denseViews, projectDense, type DenseGeometry, type DenseReading } from './view.js';
+import { denseViews, projectDense } from './view.js';
 
 export interface DenseInput {
   /** Interleaved x,y pairs in source order. Nonfinite y values represent gaps. */
@@ -22,24 +23,6 @@ export interface DenseResult {
   readonly members: Uint32Array;
 }
 
-export function checkDenseGeometry({ width, height, kind, budget, sampling, left, right }: DenseGeometry) {
-  if (![width, height].every(n => Number.isSafeInteger(n) && n >= 16 && n <= 8192)) {
-    throw new RangeError('Expected integer drawing dimensions between 16 and 8192');
-  }
-  if (!Number.isSafeInteger(budget) || budget < 1) throw new RangeError('Invalid sample budget');
-  if (!['none', 'minmax', 'lttb', 'm4', 'm4-pixel'].includes(sampling) ||
-      (kind !== 'line' && !(kind === 'scatter' && sampling === 'none'))) {
-    throw new TypeError('Expected line sampling or exact scatter');
-  }
-  if (sampling === 'm4-pixel' && budget !== defaultDenseBudget(width, sampling)) {
-    throw new RangeError('Omit budget for m4-pixel or use m4 for a custom target');
-  }
-  if ((left !== undefined || right !== undefined) && (kind !== 'line' ||
-    !Number.isFinite(left) || !Number.isFinite(right) || left! > right!)) {
-    throw new RangeError('Expected inclusive finite x bounds for a line');
-  }
-}
-
 /** CPU-only entry for a worker or an inline executor. No identifying fields cross the boundary. */
 export function runDense(input: DenseInput): DenseResult {
   const steps = prepare(input, false);
@@ -53,8 +36,11 @@ export function denseSteps(input: DenseInput): Generator<void, DenseResult, void
   return prepare(input, true);
 }
 
-function* prepare({ xy, options }: DenseInput, sliced: boolean): Generator<void, DenseResult, void> {
-  checkDenseGeometry(options);
+function prepare({ xy, options }: DenseInput, sliced: boolean) {
+  return project(xy, checkDenseGeometry(options), sliced);
+}
+
+function* project(xy: Float64Array, options: DenseGeometry, sliced: boolean): Generator<void, DenseResult, void> {
   if (!(xy instanceof Float64Array) || xy.length % 2) throw new TypeError('Expected pairs of dense coordinates');
   let rows: DenseReading[] = [];
   let ordered = true, previous = -Infinity;

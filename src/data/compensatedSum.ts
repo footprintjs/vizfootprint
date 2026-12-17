@@ -9,6 +9,7 @@ export class CompensatedSum {
   private scale: number | undefined;
 
   add(value: number): void {
+    if (typeof value !== 'number') throw new TypeError('Expected a numeric observation');
     // Never normalize an explicit infinity by itself. Once the input contains
     // an infinity or NaN, plain addition handles all later observations.
     if (!Number.isFinite(value) || !Number.isFinite(this.sum)) {

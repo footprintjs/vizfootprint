@@ -1,29 +1,5 @@
+import { checkDenseGeometry, INSET, span, type DenseGeometry, type DenseReading } from './geometry.js';
 import { sample, unit, type Projection } from './sample.js';
-
-export interface DenseReading {
-  readonly x: number;
-  readonly y: number | null;
-  readonly ordinal: number;
-}
-
-/** Validated plotting options, with sampling and budget defaults resolved. */
-export interface DenseGeometry {
-  readonly width: number;
-  readonly height: number;
-  readonly kind: 'line' | 'scatter';
-  readonly sampling: 'none' | 'minmax' | 'lttb' | 'm4' | 'm4-pixel';
-  readonly budget: number;
-  readonly left?: number;
-  readonly right?: number;
-}
-
-const INSET = 6;
-const span = (size: number) => size - 2 * INSET;
-
-/** Pixel M4 reserves four positions per drawable column. Gaps can split a column. */
-export function defaultDenseBudget(width: number, sampling: DenseGeometry['sampling']): number {
-  return sampling === 'm4-pixel' ? 4 * span(width) : width;
-}
 
 export interface DenseView<T extends DenseReading> {
   readonly input: number;
@@ -96,9 +72,10 @@ export function denseViews<T extends DenseReading>(input: T[], ordered: boolean)
 /** Visit displayed centers and their half-open source ranges in drawing order. */
 export function projectDense<T extends DenseReading>(
   { runs, xDomain, yDomain }: DenseView<T>,
-  { width, height, sampling, budget }: DenseGeometry,
+  geometry: DenseGeometry,
   visit: (run: readonly T[]) => (row: T, x: number, y: number, start: number, end: number) => void,
 ) {
+  const { width, height, sampling, budget } = checkDenseGeometry(geometry);
   const [left, right] = xDomain ?? [], [low, high] = yDomain ?? [];
   const columns = span(width);
   const x = (value: number) => INSET + columns * unit(value, left!, right!);

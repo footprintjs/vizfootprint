@@ -1,4 +1,4 @@
-import type { DenseReading } from './view.js';
+import type { DenseReading } from './geometry.js';
 
 /** Each native sort handles at most one block. Merge adjacent blocks left-first
  * on ties so runs and their source identities match the native stable order. */

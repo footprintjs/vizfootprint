@@ -12,6 +12,6 @@ Keep source IDs, the snapshot and its authorization in the caller. The result co
 
 ## Cooperative execution
 
-`denseSteps(input)` returns a generator for the sliced executor. It yields during numeric row preparation and between phases. Unordered lines use stable sorts of at most 16,384 rows and merge adjacent runs left-first on ties. Pauses preserve source order, gaps and bucket membership. The inline and worker paths use a single native sort when ordering is needed.
+`denseSteps(input)` captures the geometry at job creation. Treat the coordinate buffer as owned by the job until it completes. This function returns a generator for the sliced executor. It yields during numeric row preparation and between phases. Unordered lines use stable sorts of at most 16,384 rows and merge adjacent runs left-first on ties. Pauses preserve source order, gaps and bucket membership. The inline and worker paths use a single native sort when ordering is needed.
 
 Cancellation takes effect between steps. Windowing, each individual sort, reduction and projection still run synchronously within their steps. Caller-side snapshot capture and the final construction of the interactive plot also run on the calling thread. Use a worker when those compute steps are too long for the page.
