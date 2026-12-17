@@ -36,8 +36,14 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 
 ## Choosing an install command
 
-The site links only to the root package. The snippets import the same public paths as a consumer, including the lazy chart and Studio report in [the package guide](src/content/docs/packages.mdx). Keep `ON_NPM` in [packages.ts](src/docs/packages.ts) false until the package passes a clean installation from npm. The default instructions verify one release archive. Once the registry checks pass, enable the flag, run the site checks again and confirm both install pages show `npm install vizfootprint`.
+Both [Get started](src/content/docs/start.mdx) and [Install and imports](src/content/docs/packages.mdx) use one package. Local previews, pull requests, pushes and manual runs with **show_npm** unchecked show the versioned GitHub archive and its checksum. The site's own dependency stays linked to the checkout so the examples exercise the current code.
+
+After [publishing and promoting the release to `latest`](../scripts/release/publication/README.md), run **Website** from `main` with **show_npm** checked. The [public install check](scripts/verify-public-install.mjs) runs an unpinned `npm install vizfootprint` from the public registry in a fresh directory with an empty cache and install scripts disabled. It checks the installed name, version, registry URL and lockfile integrity against the SHA-512 digest of that version’s public GitHub archive. The temporary project and cache are removed on success or failure.
+
+Only a successful check enables `npm install vizfootprint` for that build. A failed check stops deployment. Check the release assets and npm propagation before retrying. No source edit is needed to switch modes. `npm run check` uses local fixtures for the verifier, and `npm run build` checks the rendered command in both guides.
 
 ## Going public
 
 [`website.yml`](../.github/workflows/website.yml) builds and checks the site on every pull request and on `main`. It publishes only when someone runs it by hand from `main` (Actions, Website, Run workflow). Do that after a release, because the pages describe what a reader can install. GitHub Pages must be turned on once in the repository's settings, with GitHub Actions as the source.
+
+After deployment, check [Get started](https://footprintjs.github.io/vizfootprint/start/) and [Install and imports](https://footprintjs.github.io/vizfootprint/packages/) for the selected command. From [Demos](https://footprintjs.github.io/vizfootprint/demos/), open **Selection, context and replay** and **Themes and M4 sampling**. The site tests verify both links in the rendered page. Confirm the second reaches the live example in the separate demos deployment.

@@ -3,12 +3,12 @@ title: What it cannot do yet
 description: The gaps that matter when you plan a dashboard.
 ---
 
-The library is in beta. It is tested hard, but its interface can still change between major versions, and the [changelog](https://github.com/footprintjs/vizfootprint/blob/main/CHANGELOG.md) says what to do about each change.
+One [VizFootprint package](../packages/) includes the session, charts and Studio. Check the [changelog](https://github.com/footprintjs/vizfootprint/blob/main/CHANGELOG.md) for migration steps before upgrading across major versions.
 
 These are the gaps you are most likely to meet:
 
 - **The screen does not refresh by itself after an agent acts.** Call `view.refresh()` when its call comes back.
-- **Rows cannot stream in.** You can replace a table. You cannot add to it while it is open.
+- **Your app supplies live updates.** [`vizfootprint/live`](https://github.com/footprintjs/vizfootprint/blob/main/src/live/README.md) accepts numbered batches of inserts, replacements and deletes within a row limit. Your app connects to the source and requests missing batches.
 - **Zooming by hand works on scatters, and on lines over numbers.** On a line over dates, the host or the agent sets the range.
 - **A legend is a label.** You cannot press it.
 - **Going back is not a step.** The session does not keep who went back, or why.

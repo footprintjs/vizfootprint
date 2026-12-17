@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      show_npm:
+        description: Show npm install only after verifying the public default install against this GitHub release
+        type: boolean
+        default: false
 
 # Read-only by default. `build` runs the dependencies' install scripts and gets nothing more; only
 # `deploy`, which runs no code of theirs, may write to Pages.
@@ -36,6 +41,10 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm install --global npm@11.19.0
+      - name: Verify the default npm install against the public release archive
+        id: public_npm
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.show_npm
+        run: npm run verify:public --prefix docs-site
       - name: Install and build the library the pages import
         run: npm ci --strict-peer-deps --ignore-scripts=false
       - name: Install the website
@@ -43,6 +52,8 @@ jobs:
       - name: Run the code samples and compare the pages with the library
         run: npm run check --prefix docs-site
       - name: Build the pages
+        env:
+          VIZ_VERIFIED_NPM_VERSION: ${{ steps.public_npm.outputs.version }}
         run: npm run build --prefix docs-site
       - run: npm run typecheck --prefix docs-site
       - name: Install the browser

@@ -15,6 +15,11 @@ test('the public notices retain complete licenses, including the atlas and searc
     assert.ok(output.includes(`${name}@${version}`), name);
     assert.ok(output.includes(text), name);
   }
+  for (const name of ['astro-expressive-code', '@expressive-code/core', '@expressive-code/plugin-frames']) {
+    const { version } = JSON.parse(read('../node_modules/' + name + '/package.json'));
+    assert.ok(output.includes(name + '@' + version));
+    assert.ok(output.includes(read('../node_modules/' + name + '/LICENSE')));
+  }
   assert.ok(output.includes(read('../../LICENSE')));
   assert.ok(output.includes(read('../node_modules/pagefind/LICENSE/LICENSE')));
 });

@@ -24,10 +24,12 @@ test('the lazy imports resolve the same bar as the dashboard and a separate repo
   assert.equal(typeof (await loadReport()).ReportReader, 'function');
 });
 
-test('the optional renderer guide follows the exact Vega peers', () => {
+test('the renderer guide follows the supported Vega peer ranges', () => {
   const { peerDependencies, peerDependenciesMeta } = manifest('../../package.json');
   const guide = readFileSync(new URL('../src/content/docs/packages.mdx', import.meta.url), 'utf8');
+  const { dependencies } = manifest('../../bridges/vega-lite/package.json');
   for (const name of ['vega', 'vega-lite']) {
+    assert.equal(peerDependencies[name], '^' + dependencies[name]);
     assert.equal(peerDependenciesMeta[name].optional, true);
     assert.ok(guide.includes(`${name}@${peerDependencies[name]}`));
   }
