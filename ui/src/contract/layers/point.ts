@@ -23,7 +23,7 @@ export const pointLayer = reactLayer<LayeredLayerSpec>({
     brush: true,
     point: false,
     highlight: true,
-    emissionKinds: pointEmissionKinds(spec.brushAxis),
+    emissionKinds: pointEmissionKinds(spec.brushAxis, false, spec.nearby?.field),
     ySide: 'either',
     brushScales: brushScalesOf('point'),
     zeroGuideChannels: zeroGuideChannelsOf('point', CHANNELS),

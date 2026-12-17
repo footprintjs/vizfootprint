@@ -28,7 +28,7 @@ it('loads one chart at a time and builds one copy of each context owner', async 
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;
   expect(closure(outputs, 'context').filter(file => component.test(file))).toEqual([]);
-  for (const [name, source] of [['candlestick', 'VizCandlestick'], ['reference', 'ReferenceLine'], ['infographic', 'Summary']]) {
+  for (const [name, source] of [['candlestick', 'VizCandlestick'], ['reference', 'ReferenceLine'], ['infographic', 'Summary'], ['dense', 'VizDense']]) {
     const files = closure(outputs, name);
     expect(files).toContain('src/' + name + '/' + source + '.tsx');
     expect(files).toContain('src/chartContext/useChartDescription.ts');

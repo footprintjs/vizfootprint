@@ -264,7 +264,7 @@ export function scatterRenderer(options: ScatterRendererOptions = {}): Renderer 
       canHighlight: true,
       canReencode: true,
       canPanZoom: true, // a window on x and y (`../charts/window`)
-      emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups),
+      emissionKinds: pointEmissionKinds(options.brushAxis, options.selectGroups, options.nearby?.field),
     },
     render(state, handshake) {
       return plainView(state, handshake, pointLayer, (draw) => pointMark(draw, options), options.warningPlacement);

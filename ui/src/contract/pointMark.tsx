@@ -1,3 +1,4 @@
+import { bindPickCells } from './pickCells.js';
 import type { JSX } from 'react';
 import { VizScatter, scatterBrushMode, type VizScatterProps } from '../charts/VizScatter.js';
 import { boundField } from '../charts/binding.js';
@@ -12,7 +13,7 @@ import { windowProps } from './windowProps.js';
 import { epochOf } from '../primitives/scales.js';
 import { slotName } from '../primitives/slotValues.js';
 
-export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups'>, WarningPlacementOption {
+export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis' | 'legend' | 'legendLimit' | 'selectGroups' | 'nearby'>, WarningPlacementOption {
   /** Source field containing the optional visible and accessible point name. */
   readonly labelField?: string;
   /** The row field carrying a stable point id. Default `'id'`. */
@@ -24,10 +25,13 @@ export interface ScatterRendererOptions extends Pick<VizScatterProps, 'brushAxis
  * What a scatter can land, by its brush: a box (`brushAxis: 'xy'`) lands one `cell` on its two fields, any
  * other mode one `interval`. Both doors declare it in their hello (`scatterRenderer`, `pointLayer`).
  */
-export function pointEmissionKinds(brushAxis: unknown, selectGroups?: unknown): readonly EmissionKind[] {
+export function pointEmissionKinds(brushAxis: unknown, selectGroups?: unknown, field?: string): readonly EmissionKind[] {
   const brush: EmissionKind = scatterBrushMode(brushAxis) === 'xy' ? 'cell' : 'interval';
   // a legend press selects one group: the point a bar press lands (`selectGroups`)
-  return selectGroups === true ? [brush, 'point'] : [brush];
+  const kinds: EmissionKind[] = [brush];
+  if (selectGroups === true) kinds.push('point');
+  if (field) kinds.push('match');
+  return kinds;
 }
 
 /** Use the same instant as the temporal domain. An unreadable date has no position. */
@@ -70,6 +74,7 @@ export function pointMark(d: MarkDraw, options: ScatterRendererOptions, screen?:
       // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
       {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
+      nearby={bindPickCells(options.nearby, d.rows, options.idField)}
       screen={screen}
       labelField={options.labelField} brushAxis={options.brushAxis}
       {...(color === undefined ? {} : { colorField: color })}

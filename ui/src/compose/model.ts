@@ -21,10 +21,10 @@ export function address(view: string, layer: string): string {
   return id;
 }
 
-function cell(row: object, field: string): unknown {
+export function cell(row: object, field: string): unknown {
   return Object.getOwnPropertyDescriptor(row, field)?.value;
 }
-function token(value: unknown): value is RecordKey {
+export function token(value: unknown): value is RecordKey {
   return typeof value === 'string' ? !!value.trim() : typeof value === 'number' && Number.isFinite(value);
 }
 

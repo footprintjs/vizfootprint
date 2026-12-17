@@ -223,7 +223,10 @@ describe('a mark at a position that is not a number is never drawn, and is count
     expect(nan(svg)).toEqual([]);
     expect(svg.querySelectorAll('circle.vzf-line-dot')).toHaveLength(3);
     const d = [...svg.querySelectorAll('path.vzf-line-path')].map((p) => p.getAttribute('d')!).join(' ');
-    expect(d.match(/M/g)).toHaveLength(2);
+    // The isolated first dot needs no empty path. Only the last two dots connect.
+    const [start, end] = [...svg.querySelectorAll('circle.vzf-line-dot')].slice(1)
+      .map(dot => `${dot.getAttribute('cx')},${dot.getAttribute('cy')}`);
+    expect(d).toBe(`M${start} L${end}`);
     expect(svg.getAttribute('aria-label')).toBe(`value over date — ${words}`);
   });
   it('a line: a missing value is no part of a mean (never averaged in as 0), and every kind is counted in one sentence', () => {

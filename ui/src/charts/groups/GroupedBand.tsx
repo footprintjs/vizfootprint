@@ -2,6 +2,7 @@ import type { JSX, PointerEventHandler } from 'react';
 import { unitSign } from '../../primitives/amount.js';
 import { BarButton, BarHit, barHover, type BarPress } from '../barMarks.js';
 import type { useMarkScreen } from '../markScreen.js';
+import { visibleShare, type BarExtent } from '../barGeometry.js';
 import type { BarDatum, VizBarProps } from '../barProps.js';
 import { hoverWords, type HoverPort, type HoverVoice } from '../hover/index.js';
 import { ShareMark, countWords, totalText, type MarkPart } from '../share/index.js';
@@ -16,8 +17,8 @@ interface GroupedBandProps {
   readonly parts: readonly MarkPart[];
   /** The pointer target over the band's column, or none for a band with no bar. */
   readonly hit: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
-  readonly axisY: number;
-  readonly plot: number;
+  readonly extentOf: (value: number) => BarExtent;
+  readonly min: number;
   readonly max: number;
   readonly selectedClass: string;
   /** The category is in the view's own keep-set (drawn pressed) or its exclude-set (said excluded). */
@@ -53,18 +54,17 @@ export function GroupedBand(props: GroupedBandProps): JSX.Element {
         const d = slot.datum;
         if (d === undefined) return null;
         const { share, label } = props.parts[k]!;
-        const h = (d.count / props.max) * props.plot;
-        const barY = props.axisY - h;
+        const { y: barY, height: h, visible } = props.extentOf(d.count);
         const colour = props.inkOf(slot.group);
         const hovered = barHover(props.hover, d);
         const said = hoverWords(hovered);
         const count = countWords(share, d.count, props.unit);
         return (
           <g key={slot.group} {...props.voice.both(hovered, `${category} · ${slot.group}`)}>
-            <ShareMark share={share} x={slot.x} y={barY} width={slot.width} height={h} rx={3} colour={colour} />
+            <ShareMark share={visibleShare(share, visible)} x={slot.x} y={barY} width={slot.width} height={h} rx={3} colour={colour} />
             <BarButton count={d.count}
               recordRef={props.recordRef?.(d)}
-              mark={props.markRef && { bind: props.markRef, category, group: slot.group, max: props.max }}
+              mark={props.markRef && { bind: props.markRef, category, group: slot.group, min: props.min, max: props.max }}
               selectedClass={props.selectedClass}
               hovered={hovered}
               share={share}

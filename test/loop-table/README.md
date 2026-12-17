@@ -627,7 +627,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | session: the session's own doors | `src/session/session.ts · interface InteractionSession` | 59 | 21 | 38 | 0 |
 | callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 139 | 104 | 29 | 6 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 142 | 104 | 30 | 8 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
@@ -636,6 +636,7 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are not an act
 
+- A hit reports which point or interval the person inspected. Selecting a point uses the separate onSelect callback: `prop.XYPlotProps.onHit`
 - moving the map sketch updates a draft. The selection stays unchanged until the person chooses Apply filter and the host accepts the request: `prop.SketchProps.onChange`
 - the slider reports a temporary period as the thumb moves, with no change to the session until confirmation: `prop.DataTimeProps.onPreview`
 - a read: it answers and changes nothing: `store.getState`, `store.subscribe`, `store.refresh`, `store.compare`, `store.dispose`, `session.log`, `session.id`, `session.revision`, `session.defaultTable`, `session.defaultActor`, `session.head`, `session.cursor`, `session.branches`, `session.paths`, `session.compare`, `session.charts`, `session.hasAnalysis`, `session.analysisDeclaredBy`, `session.analysisIds`, `session.why`, `session.commits`, `session.gaps`, `session.gapLedger`, `session.ledger`, `session.bookmarkViews`, `session.selectedRows`, `session.clausesFor`, `session.viewQuery`, `session.findInView`, `session.tablesAt`, `session.saved`, `session.savedRows`, `session.rowsAt`, `session.bookmarks`, `session.viewEncodings`, `session.overview`, `session.countMark`, `session.countRows`, `tool.viz.whats_here`, `tool.viz.why`, `tool.viz.compare`, `tool.viz.selection_changes`, `tool.viz.recent_acts`, `viz.paths.action.list`, `viz.selection_changes.mode.changes`, `viz.selection_changes.mode.rebaseline`, `prop.CompareModalProps.onCompare`, `prop.BranchMapProps.onCompare`
@@ -647,6 +648,8 @@ Rows with no registry member filed under them (see "Parts with no registry"): `v
 
 ### Registry members that are an act this table does not measure yet
 
+- Composed marks request a record key or a clear. To measure a session change, bind the key to a fixture field and dispatch the accepted selection: `prop.LayerProps.onSelect`
+- A dense plot reports record IDs and a snapshot version. To measure a session change, validate the version in a live fixture and dispatch a match on the accepted IDs: `prop.VizDenseProps.onPick`
 - An infographic requests a record key or a clear. The host chooses whether to change a session. To measure that choice, map the record key to a field in the fixture and dispatch the accepted change: `prop.ObservationProps.onSelect`
 - A candlestick asks its host to select or clear a period. The host decides whether to commit it. To measure a session change, bind the fixture to a period field and dispatch the accepted request: `prop.VizCandlestickProps.onSelect`, `prop.CandleGlyphProps.onSelect`
 - Apply filter sends a spatial request to the host. To measure it, give the fixture an authorized map layer and a row that follows the request through spatialKeySelection and view.emit: `prop.SpatialBrushProps.onApply`

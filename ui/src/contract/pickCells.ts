@@ -1,0 +1,27 @@
+import type { RenderRow } from './types.js';
+import type { NearbyOptions } from '../charts/nearby/types.js';
+import { rowIdOf } from '../charts/hover/index.js';
+import { cellOf } from './rowValues.js';
+
+/** Preserve the declared key type. A hover id that names two cells cannot authorize a selection. */
+export function bindPickCells(options: NearbyOptions | undefined, rows: readonly RenderRow[], idField = 'id') {
+  if (!options?.field) return options;
+  return {
+    ...options,
+    cells(ids: readonly string[]) {
+      if (options.field !== idField) return;
+      const cells = new Map<string, string | number | undefined>();
+      for (const row of rows) {
+        const cell = cellOf(row, idField);
+        const id = rowIdOf(cell);
+        if (id !== undefined)
+          cells.set(
+            id,
+            cells.has(id) || (typeof cell !== 'string' && typeof cell !== 'number') ? undefined : cell,
+          );
+      }
+      const result = ids.map((id) => cells.get(id));
+      return result.every((v): v is string | number => v !== undefined) ? result : undefined;
+    },
+  };
+}

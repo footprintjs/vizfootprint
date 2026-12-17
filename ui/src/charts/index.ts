@@ -56,4 +56,4 @@ export { MAX_GROUPS } from './groups/groups.js';
 // ChartFrame / AxisLabel / scales / defaultCompat moved to the public
 // primitives tier (../primitives) — re-exported from the package root there.
 export type { DateOrderReading, DateOrderNote } from '../dateOrder/index.js';
-export type { NearbyOptions, NearbyPick, NearbyPickById } from './nearby/index.js';
+export type { NearbyOptions, NearbyPick, NearbyPickById, PickMode, PickRegion } from './nearby/index.js';

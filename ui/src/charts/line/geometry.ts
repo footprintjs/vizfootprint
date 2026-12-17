@@ -1,5 +1,6 @@
+import { CompensatedSum } from 'vizfootprint/data';
 import { lineXMissing, lineSections } from '../positions/line.js';
-import { epochOf, bandOrder } from '../../primitives/scales.js';
+import { epochOf, bandOrder, placeable, type ScaleKind } from '../../primitives/scales.js';
 import type { SlotRow } from '../../primitives/slotValues.js';
 import type { BandLinePoint, NumericLinePoint, LinePoint } from '../VizLine.js';
 
@@ -110,7 +111,7 @@ export function bandOf(given: readonly string[] | undefined, data: readonly Line
 
 /** A missing x ends one section. Equal x values share a mean only inside that section. */
 export const sectionKey = (section: number, key: string): string => JSON.stringify([section, key]);
-interface Bucket { key: string; sum: number; n: number; allContributorsNamed: boolean; ids: (string | undefined)[]; section: number }
+interface Bucket { key: string; sum: number | CompensatedSum; n: number; allContributorsNamed: boolean; ids: (string | undefined)[]; section: number }
 function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, Bucket>> {
   const bySeries = new Map<string | undefined, Map<string, Bucket>>();
   const sections = lineSections();
@@ -124,13 +125,23 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
     }
     const key = keyOf(p);
     const id = sectionKey(section, key);
-    const b = buckets.get(id) ?? { key, sum: 0, n: 0, allContributorsNamed: true, ids: [], section };
+    const b: Bucket = buckets.get(id) ?? { key, sum: Number.NaN, n: 0, allContributorsNamed: true, ids: [], section };
     buckets.set(id, b);
     // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
     // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
     // position stays, with no mean where it holds no other value, so the line breaks there (d3's `line.defined`)
     if (!Number.isFinite(p.value)) continue;
-    b.sum += p.value;
+    // Allocate an accumulator only for repeated positions. A lone reading
+    // already is its mean, and an empty bucket stays a break in the path.
+    if (b.n === 0) b.sum = p.value;
+    else {
+      if (typeof b.sum === 'number') {
+        const first = b.sum;
+        b.sum = new CompensatedSum();
+        b.sum.add(first);
+      }
+      b.sum.add(p.value);
+    }
     b.n += 1;
     if (!p.rowIds?.length) b.allContributorsNamed = false;
     // one at a time: a point can stand for more rows than one call takes arguments
@@ -146,7 +157,7 @@ function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): 
     name,
     points: [...buckets.values()].flatMap((b) => {
       const pos = byKey.get(b.key);
-      return pos ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, allContributorsNamed: b.allContributorsNamed, section: b.section }] : [];
+      return pos ? [{ ...pos, mean: typeof b.sum === 'number' ? b.sum : b.sum.mean(b.n), n: b.n, ids: b.ids, allContributorsNamed: b.allContributorsNamed, section: b.section }] : [];
     }).sort((a, b) => a.section - b.section || a.at - b.at),
   }));
 }
@@ -173,19 +184,32 @@ export function bandGeometry(data: readonly LinePoint[], band: readonly string[]
 }
 
 /**
- * THE RUNS OF ONE SERIES' PATH. On a run of dates every consecutive pair
- * connects — the line joins the data dates it has, as it always did. On a band a
- * slot with no point is a GAP: the segments on either side stop at their own
- * points, because a line does not invent a value for an empty slot, and on a
- * band there is no between for a connector to claim. `adjacent` is that law,
- * spelled by the caller for the x it is on.
+ * Split before removing unplaceable buckets. Keep the original section and
+ * key for picking. Each slice, path and endpoint mask indexes exactly the
+ * same flattened sequence, with no phantom points at missing positions.
  */
-export function segmentsOf(points: readonly SeriesPoint[], adjacent: (a: SeriesPoint, b: SeriesPoint) => boolean): readonly (readonly SeriesPoint[])[] {
-  const out: SeriesPoint[][] = [];
-  for (const p of points) {
-    const last = out[out.length - 1];
-    if (last !== undefined && adjacent(last[last.length - 1]!, p)) last.push(p);
-    else out.push([p]);
-  }
-  return out;
+export function projectSeries(series: readonly SeriesGeom[], band: boolean, x: ScaleKind | undefined, y: ScaleKind | undefined) {
+  let excluded = 0;
+  let contributors = 0;
+  const placed = series.map(({ name, points }) => {
+    const runs: SeriesPoint[][] = [];
+    let prev: SeriesPoint | undefined;
+    let complete = true;
+    for (const p of points) {
+      if (!placeable(x, p.at) || !placeable(y, p.mean)) {
+        // Only the log scale can refuse a finite position or mean. A missing
+        // observation is already counted in the chart's missing-value note.
+        if (p.n || !placeable(x, p.at)) excluded++;
+        complete = false;
+        prev = undefined;
+        continue;
+      }
+      if (prev && p.section === prev.section && (!band || p.at === prev.at + 1)) runs[runs.length - 1]!.push(p);
+      else runs.push([p]);
+      contributors += p.n;
+      prev = p;
+    }
+    return { name, runs, points: complete ? points : runs.flat() };
+  });
+  return { placed, contributors, excluded };
 }

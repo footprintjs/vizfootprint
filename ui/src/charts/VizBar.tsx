@@ -32,14 +32,14 @@ import { missingPosition, missingSlot } from './positions/missing.js';
 
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
-import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
+import { drawYTarget, useFrameYFormat } from '../primitives/yTarget.js';
 import { useRef, type JSX, type PointerEvent as ReactPointerEvent } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, namesMargin } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { unitSign } from '../primitives/amount.js';
 import { AxisLabel } from '../primitives/AxisLabel.js';
 import { axisTitleOf, measureTitle } from './axisTitle.js';
-import { bandOrder, bandWidth, bandStart, bandCentre, countSpan, linearScale, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
+import { bandOrder, bandWidth, bandStart, bandCentre, type OutsideAsk, labelsFit, roundTicksThatFit, slotAt, pointerTargetWidth, crowdedMarksNote } from '../primitives/scales.js';
 import { clickEmission, matchEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { slotValues, slotPress } from '../primitives/slotValues.js';
 import { heldByAnother, startsDrag, takeDrag } from '../primitives/takeDrag.js';
@@ -56,6 +56,8 @@ import { ShareMark, countWords, highlightedParts, shareTip, totalText } from './
 import { EncodingPicker } from './EncodingPicker.js';
 import { hoverWords, useHoverVoice } from './hover/index.js';
 import { BarButton, BarHit, barHover, barMarkRefusal } from './barMarks.js';
+import { barDomain, barExtent, barScale, visibleShare } from './barGeometry.js';
+import { svgPoint } from '../primitives/svgPoint.js';
 import { bandSlots } from './groups/bandSlots.js';
 import { GroupedBand } from './groups/GroupedBand.js';
 import { GroupKey, groupKeyLayout } from './groups/GroupKey.js';
@@ -131,9 +133,13 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // THE BARS IT CAN DRAW: a count that is a finite number (a host's numeric text, `'4'`, is read as its number, as the bar always sized it). A count with no value (`null` / `undefined`) or one
   // that is not a finite number draws no bar and no value label (its band stays, as a band with no bar does),
   // and is counted apart, in the doors' words, in the chart's name
-  const counted = data.filter((d) => drawsCount(d.count));
+  const isMeasure = props.measure !== undefined;
+  const finite = data.filter((d) => drawsCount(d.count));
+  const counted = isMeasure ? finite : finite.filter(d => d.count >= 0);
+  const rejected = finite.length - counted.length;
   const noCount = given.reduce((n, d) => n + (missingPosition(d.count) ? 1 : 0), 0);
-  const uncounted = undrawnWords({ filtered: 0, noValue: noCount + absentSlot, notANumber: data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length, outside: 0 }, { takes: 'number' });
+  const missing = undrawnWords({ filtered: 0, noValue: noCount + absentSlot, notANumber: data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length, outside: 0 }, { takes: 'number' });
+  const uncounted = rejected === 0 ? missing : [missing, `${rejected} negative row ${rejected === 1 ? 'count omitted' : 'counts omitted'}`].filter(Boolean).join('. ');
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -144,13 +150,13 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const voice = useHoverVoice(props.hover);
 
-  // the frame's ceiling when a frame gave one (never below 1, so a band always has height), this chart's own
-  // maximum otherwise. Through `countSpan` (zero up to the ceiling, never below one; `domainOr` inside it holds the guard): a ceiling that is
-  // not a finite number is not a ceiling, and dividing by it would draw every bar at NaN.
-  const max = countSpan(props.domain?.y, withYTarget([0, Math.max(...counted.map((d) => d.count))], props.domain?.yTarget, 'count'))[1];
-  // …and the words for a bar taller than the ceiling it was GIVEN (`outsideNotes`, the one owner): it is
-  // drawn at its true length, which runs past the plot's top, so the count is what says it is there
-  const outsideAxes: OutsideAsk[] = [{ channel: 'y', given: props.domain?.y, values: counted.map((d) => d.count), count: true, noun: ['bar', 'bars'], undeclared: true }];
+  const values = counted.map(d => Number(d.count));
+  const span = barDomain(values, props.domain, isMeasure);
+  const [min, max] = span;
+  const outsideAxes: OutsideAsk[] = [{
+    channel: 'y', given: isMeasure ? span : props.domain?.y, values,
+    ...(!isMeasure && { count: true as const }), noun: ['bar', 'bars'], undeclared: true,
+  }];
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its COUNT
   // axis alone (`'y'` — one scale of a two-scale frame whose x the frame draws once). Two flags, so the
   // category-side markup below reads one word and the count-side another.
@@ -205,7 +211,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const plot = Math.max(0, height - top - padB);
   const axisY = height - padB;
   /** Where a COUNT lands on the count axis — the BARS' own arithmetic (`h` below), so a tick and a bar can never be folded from two different numbers. */
-  const countY = (value: number): number => axisY - (value / max) * plot;
+  const countY = barScale(span, axisY, top);
+  const extentOf = (value: number) => barExtent(countY, value, isMeasure);
+  const baseline = countY(0);
   // what a bar is measured in, when the host said (`measure`): its sign is written with every value (`13.3%`)
   const unit = props.measure?.unit;
   const valueText = (count: number): string => `${totalText(count)}${unitSign(unit)}`;
@@ -253,9 +261,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     onEmit?.(additive ? toggleInSetEmission(field, pressed.value, set) : clickEmission(field, pressed.value, set));
   };
   /** The band index under a pointer event, from its x over the svg (viewBox units; identity when unmeasured); -1 for an event without a position. */
-  const bandAt = (e: { clientX: number }): number => {
-    const box = svgRef.current?.getBoundingClientRect();
-    const sx = box !== undefined && box.width > 0 ? (e.clientX - box.left) * (width / box.width) : e.clientX;
+  const bandAt = (e: ReactPointerEvent<SVGSVGElement>): number => {
+    const sx = svgPoint(e).x;
     if (!Number.isFinite(sx)) return -1;
     // WHICH SLOT ONE PIXEL IS INSIDE is `slotAt`'s question, not this chart's (../primitives/scales.ts,
     // the one owner) — `VizLine`'s band tap asks the very same one, so a bar's slot and a line's slot
@@ -271,7 +278,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const beginRun = (category: string, e: ReactPointerEvent): void => {
     if (run.current === null && startsDrag(e)) run.current = { pointer: e.pointerId, start: category, end: category };
   };
-  const moveRun = (e: { clientX: number; pointerId: number }): void => {
+  const moveRun = (e: ReactPointerEvent<SVGSVGElement>): void => {
     if (run.current === null || run.current.pointer !== e.pointerId || bands.length === 0) return;
     const idx = bandAt(e);
     if (idx < 0) return; // a pointer event with no position says nothing about where the pointer is
@@ -311,7 +318,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     if (run.current?.pointer === e.pointerId) run.current = null;
   };
 
-  const target = drawYTarget(props.domain?.yTarget, [0, max], countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
+  const target = drawYTarget(props.domain?.yTarget, span, countY, PAD.l, width - PAD.r, COUNT_TICK_STEPS, undefined, frameFormat);
   /** A band's name, written the way its row is and whole in a title where it is cut; none where the row leaves it out, or while the frame draws the guide. */
   const tickOf = (category: string, tx: number, i: number): JSX.Element | null => {
     if (!drawX) return null;
@@ -331,7 +338,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // A bar's box is the rect it is drawn as; a grouped band's is the box round its drawn bars, and a row's
   // is the one bar whose datum names it.
   const geometry = (): PlotGeometry => {
-    const barBox = (left: number, width: number, count: number): SvgBox => rectBox(left, axisY - (count / max) * plot, width, (count / max) * plot);
+    const barBox = (left: number, width: number, count: number): SvgBox => {
+      const { y, height } = extentOf(count);
+      return rectBox(left, y, width, height);
+    };
     const plainBar = (i: number, d: BarDatum): SvgBox => barBox(bandStart(PAD.l, band, i) + band * 0.12, band * 0.76, d.count);
     const bandBox = (i: number): MarkAnswer => {
       const drawn = slots?.[i]!.filter((slot) => slot.datum !== undefined);
@@ -342,7 +352,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
       // an empty band draws no bar, so it is no mark
       if (drawn.length === 0) return { missing: 'no-mark' };
       const boxes = drawn.map((slot) => barBox(slot.x, slot.width, slot.datum!.count));
-      return drawnBox({ left: boxes[0]!.left, right: boxes[boxes.length - 1]!.right, top: Math.min(...boxes.map((b) => b.top)), bottom: axisY });
+      return drawnBox({ left: boxes[0]!.left, right: boxes[boxes.length - 1]!.right, top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) });
     };
     const rowBox = (id: string): MarkAnswer => {
       for (let i = 0; i < bands.length; i++) {
@@ -358,7 +368,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
       plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
       x: { type: 'band', categories, from: PAD.l, to: width - PAD.r, field },
       // a placeholder ceiling is no scale, so a count asked there has no place (the histogram's rule)
-      ...(tickY ? { y: { type: 'number' as const, scale: linearScale(0, max, axisY, top) } } : {}),
+      ...(tickY ? { y: { type: 'number' as const, scale: countY, field: props.measure?.field } } : {}),
       mark: (name) => {
         if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);
@@ -368,7 +378,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     };
   };
   usePlotLocator(props.locate, svgRef, geometry);
-  useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, max, geometry });
+  useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, min, max, rejected, geometry });
   // A grouped bar has its own visible rectangle, distinct from the band's shared press target.
   const markRef = useMarkScreen(props.markScreen, svgRef, ['bar', viewId, field, props.groupField, props.measure?.field], input.length,
     props.markScreen && barMarkRefusal(categories, slotRows, counted, grouping !== undefined));
@@ -387,7 +397,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
       return { plot: { width: at.width - PAD.l - PAD.r, height: at.height - t - namesAt(slot, at.height, t).bottom }, entries: lines.entries };
     },
     // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
-    ...(drawY ? { labelsFit: { height: (length: number) => { const at = (value: number): number => length - (value / max) * length; return labelsFit(roundTicksThatFit(0, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
+    ...(drawY ? { labelsFit: { height: (length: number) => { const at = barScale(span, length, 0); return labelsFit(roundTicksThatFit(min, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
   const measured = measureTitle(props.measure);
   const name = props.ariaLabel ?? `${measured} by ${label}`;
@@ -396,7 +406,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     channels: {
       x: { field, label, scale: 'band', domain: categories },
       y: { field: props.measure?.field, label: measured,
-        unit, scale: 'linear', domain: tickY ? [0, max] : undefined },
+        unit, scale: 'linear', domain: tickY ? span : undefined },
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
     marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
@@ -430,19 +440,18 @@ export function VizBar(props: VizBarProps): JSX.Element {
       >
         {/* the axis line — absent while the FRAME draws one merged guide for the stack, and while the
             frame draws the x of a two-scale figure once (`axes="y"`): a bar's zero baseline IS that x */}
-        {drawX && <line className="vzf-axis" x1={PAD.l} y1={axisY} x2={width - PAD.r} y2={axisY} />}
+        {drawX && <line className="vzf-axis" x1={PAD.l} y1={baseline} x2={width - PAD.r} y2={baseline} />}
         {/* THE COUNT AXIS, on the LEFT edge and from ZERO — this layer's own scale on a two-scale frame,
             in the hue that frame handed it (`Axis`, the one part every chart's axis is drawn by). Its ticks
             are ROUND values from the baseline up to the ceiling the bars are drawn against (`max`), placed
             by the bars' own scale, so a tick and a bar can never be folded from two different numbers.
             Zero is always one of them while the ceiling is a number: a bar's length is read from it. */}
         {drawY && (
-          <Axis orient="left" ticks={tickY ? placeTicks(roundTicksThatFit(0, max, COUNT_TICK_STEPS, countY, 'height'), countY) : []} at={PAD.l} range={[top, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
+          <Axis orient="left" ticks={tickY ? placeTicks(roundTicksThatFit(min, max, COUNT_TICK_STEPS, countY, 'height'), countY) : []} at={PAD.l} range={[top, axisY]} labelBounds={[0, width]} hue={props.scaleHue} />
         )}
         {bands.map(({ category, datum: d }, i) => {
           const cx = bandStart(PAD.l, band, i);
-          const h = d === undefined ? 0 : (d.count / max) * plot;
-          const barY = axisY - h;
+          const { y: barY, height: h, visible } = extentOf(d?.count ?? 0);
           const isSel = inSet(category, set);
           const tx = bandCentre(PAD.l, band, i);
           if (slots !== undefined) {
@@ -456,8 +465,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
                   slots={slots[i]!}
                   parts={hl.parts.slice(i * n, (i + 1) * n)}
                   hit={slots[i]!.some((slot) => slot.datum !== undefined) ? { x: tx - hitWidth / 2, y: top, width: hitWidth, height: plot } : null}
-                  axisY={axisY}
-                  plot={plot}
+                  extentOf={extentOf}
+                  min={min}
                   max={max}
                   selectedClass={markClass(category, set)}
                   pressed={isSel && !set.exclude}
@@ -489,10 +498,10 @@ export function VizBar(props: VizBarProps): JSX.Element {
                 <BarHit x={tx - hitWidth / 2} y={top} width={hitWidth} height={plot} tip={tip} onPress={(additive) => emit(category, additive)} onPointerDown={(e) => beginRun(category, e)} />
               )}
               {/* the highlighted part, UNDER the bar: the bar then wears no fill and stays the one button, its outline on top */}
-              <ShareMark share={share} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
+              <ShareMark share={visibleShare(share, visible)} x={cx + band * 0.12} y={barY} width={band * 0.76} height={h} rx={3} colour={colour} />
               {d === undefined ? null : <BarButton count={d.count}
                 recordRef={props.recordRef?.(d)}
-                mark={markRef && { bind: markRef, category, max }}
+                mark={markRef && { bind: markRef, category, min, max }}
                 selectedClass={markClass(category, set)}
                 hovered={hovered}
                 share={share}

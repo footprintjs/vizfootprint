@@ -57,7 +57,8 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react';
-import { BrushBand, brushPosition, type BandRange, type BrushAxis } from './brushAxis.js';
+import { BrushBand, type BandRange, type BrushAxis } from './brushAxis.js';
+import { svgPoint } from './svgPoint.js';
 import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
 import type { Continues, HeldRange } from './rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -79,7 +80,7 @@ export interface HorizontalBrushOptions {
   readonly plotLeft: number;
   /** The plot's right pixel bound (viewBox units). */
   readonly plotRight: number;
-  /** The svg's viewBox width — pointer coordinates rescale by `width / rect.width`. */
+  /** The svg's viewBox width in chart units. */
   readonly width: number;
   /** The DATA field the interval emission names. */
   readonly field: string;
@@ -257,8 +258,12 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     onEmit?.(clear());
   });
 
-  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): readonly number[] =>
-    axes.map(({ axis, min, max, extent }) => Math.max(min, Math.min(max, brushPosition(axis, ev, extent))));
+  const pxFromEvent = (ev: ReactPointerEvent<SVGSVGElement>): readonly number[] | null => {
+    // Read one transform for both axes, afresh at each end of a gesture.
+    const point = svgPoint(ev);
+    if (axes.some(({ axis }) => !Number.isFinite(point[axis]))) return null;
+    return axes.map(({ axis, min, max }) => Math.max(min, Math.min(max, point[axis])));
+  };
 
   const onPointerDown = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     if (ev.button || heldByAnother(svgRef.current, dragRef.current?.pointer, ev)) return;
@@ -269,6 +274,7 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     const draws = startsDrag(ev);
     if (draws && onEmit !== undefined) takeDrag(ev);
     const px = pxFromEvent(ev);
+    if (!px) return drop();
     dragRef.current = { pointer: ev.pointerId, start: px, target: ev.target, draws, before: dragRef.current === null ? live : dragRef.current.before };
     svgRef.current?.setPointerCapture?.(ev.pointerId);
     keys.drop();
@@ -278,12 +284,14 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     const drag = dragRef.current;
     if (drag === null || drag.pointer !== ev.pointerId || !drag.draws) return;
     const px = pxFromEvent(ev);
+    if (!px) return drop();
     setLive(px.map((p, at) => ({ start: Math.min(drag.start[at]!, p), span: Math.abs(p - drag.start[at]!) })));
   };
   const onPointerUp = (ev: ReactPointerEvent<SVGSVGElement>): void => {
     const drag = dragRef.current;
     if (drag === null || drag.pointer !== ev.pointerId) return;
     const px = pxFromEvent(ev);
+    if (!px) return drop();
     const still = px.map((p, at) => Math.abs(p - drag.start[at]!) < 4);
     // a press that draws nothing and moved is no click either: the range that stood is in force still
     if (!drag.draws && still.includes(false)) return drop();

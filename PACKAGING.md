@@ -20,6 +20,7 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/analysis` | the declared analyses |
 | `vizfootprint/source` | the data-source layer: formats, vias, the adapter port, and the inline and http carriers |
 | `vizfootprint/source/file` | **the one non-barrel door** — see Law 3 |
+| `vizfootprint/live` | Apply bounded keyed updates and validate selections against the committed version. No chart or session dependencies. |
 | `vizfootprint/data` | the query port, the clause predicate, the one-pass recorders, CSV, and `describeTable` (what is in a table, before there is a dashboard) |
 | `vizfootprint/cause` | `Cause`, `Actor`, and the cause gate |
 | `vizfootprint/meaning` | the meaning table: what each kind of act on each view means for the data, in the app's words — `readMeanings`, `meaningWords` and the bounds; free of the session (it takes `ViewActs`, which `ViewInfo` satisfies) |

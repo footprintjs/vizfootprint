@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Bind nearest, radius, lasso and box picks to the session. Keyboard, touch and pointer users share the same row identities, context updates and history. A custom index can supply the four search methods.
+- Fix transformed drag coordinates, gaps through logarithmic and missing values, signed bars, compensated line means and intraday tick labels.
+- Add exact shape and timestamp queries, optional dense charts, bounded live table updates and a custom XY plot with interval bands.
+
 ## 10.0.0 — 2026-12-16
 
 - Add `vizfootprint/interaction` for nearest, radius, box and lasso queries on projected marks. Automatic search chooses a scan, a grid or a k-d tree. Applications can pin the strategy.

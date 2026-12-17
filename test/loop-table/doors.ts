@@ -109,6 +109,10 @@ export interface Aside {
 /** Members that are not a gesture and not an act, each group with its reason. */
 export const NOT_ACTS: readonly Aside[] = [
   {
+    why: 'A hit reports which point or interval the person inspected. Selecting a point uses the separate onSelect callback',
+    members: ['prop.XYPlotProps.onHit'],
+  },
+  {
     why: 'moving the map sketch updates a draft. The selection stays unchanged until the person chooses Apply filter and the host accepts the request',
     members: ['prop.SketchProps.onChange'],
   },
@@ -162,6 +166,14 @@ export const NOT_ACTS: readonly Aside[] = [
 
 /** Acts the table does not measure yet: the reason, and the smallest change that would measure each. */
 export const NOT_MEASURED: readonly Aside[] = [
+  {
+    why: 'Composed marks request a record key or a clear. To measure a session change, bind the key to a fixture field and dispatch the accepted selection',
+    members: ['prop.LayerProps.onSelect'],
+  },
+  {
+    why: 'A dense plot reports record IDs and a snapshot version. To measure a session change, validate the version in a live fixture and dispatch a match on the accepted IDs',
+    members: ['prop.VizDenseProps.onPick'],
+  },
   {
     why: 'An infographic requests a record key or a clear. The host chooses whether to change a session. To measure that choice, map the record key to a field in the fixture and dispatch the accepted change',
     members: ['prop.ObservationProps.onSelect'],

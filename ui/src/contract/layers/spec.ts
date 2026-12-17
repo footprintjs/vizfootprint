@@ -13,7 +13,7 @@ import type { MarkScreen } from '../locate.js';
  * the same defaults the single-mark renderers use, in one bag so a spec can be
  * handed straight to whichever mark the kind names.
  */
-export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
+export interface LayeredLayerSpec extends Pick<HistogramRendererOptions, 'highlightColor'>, Pick<ScatterRendererOptions, 'labelField' | 'brushAxis' | 'nearby'>, Pick<LineRendererOptions, 'dots' | 'legend' | 'selectSeries' | 'endLabels'> {
   /** The def's `chartKind`. A kind no frame can draw (map, network, heatmap, table) is REFUSED in words, never dropped. */
   readonly kind: string;
   /** point only. Opt in to the committed scatter marks of this layer. Disabled with includeValues: false. */

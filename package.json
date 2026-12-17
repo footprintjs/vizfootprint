@@ -52,6 +52,10 @@
       "types": "./dist/source/file.d.ts",
       "default": "./dist/source/file.js"
     },
+    "./live": {
+      "types": "./dist/live/index.d.ts",
+      "default": "./dist/live/index.js"
+    },
     "./data": {
       "types": "./dist/data/index.d.ts",
       "default": "./dist/data/index.js"
@@ -179,6 +183,11 @@
       "types": "./ui/types/compose/index.d.ts",
       "import": "./ui/dist/compose.js",
       "default": "./ui/dist/compose.js"
+    },
+    "./ui/dense": {
+      "types": "./ui/types/dense/index.d.ts",
+      "import": "./ui/dist/dense.js",
+      "default": "./ui/dist/dense.js"
     },
     "./ui/history": {
       "types": "./ui/types/history/index.d.ts",

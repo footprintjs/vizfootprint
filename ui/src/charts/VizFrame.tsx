@@ -52,6 +52,7 @@
  * The pointer law that follows is in styles.css at `.vzf-frame-layer`.
  */
 import { useChartDescription } from '../chartContext/useChartDescription.js';
+import { dateTickLabel } from './line/timeLabels.js';
 import { referencePlot } from './frameReference.js';
 import type { JSX, ReactNode } from 'react';
 import { frameKeys } from './lineLegend/FrameKeys.js';
@@ -67,7 +68,7 @@ import { dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderNote }
 import { AXIS_LABEL_ROOM, namesTicks, slantsLabels } from './tickFit.js';
 import { LINE_PAD, BAR_PAD, POINT_PAD, HISTOGRAM_PAD, BOXPLOT_PAD } from './chartPads.js';
 import { FrameYFormat } from '../primitives/yTarget.js';
-import { AXIS_LABEL_CHAR_PX, clipToWidth, dayOf, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
+import { AXIS_LABEL_CHAR_PX, clipToWidth, ticks, domainOr, countSpan, scaleFor, logTicks, logTickLabel, roundTicksThatFit, ticksThatFit, TICK_SLANT_DROP, bandWidth, padOnSide, type ChartDomain, type ScaleKind, type AxisSide, type LabelEdges, type RoundTick } from '../primitives/scales.js';
 import { Axis, placeTicks, type AxisTick } from '../primitives/Axis.js';
 import { zeroGuideFor, zeroGuideNotes, type ZeroGuide } from '../primitives/zeroGuide.js';
 
@@ -333,7 +334,7 @@ function drawnSpan(layers: readonly VizFrameLayer[], channel: 'x' | 'y'): DrawnS
  *     to a tenth: a span of 0 … 20 read "0 6.7 13.3 20".
  *   - A LOGARITHMIC axis: its decades, thinned to those that have room
  *     (`ticksThatFit`).
- *   - DATES: three even steps, each read back as its day, thinned the same
+ *   - DATES: three even steps, read as UTC days or times, thinned the same
  *     way. (Ticks at round days and months are a date axis's job, not yet done.)
  *
  * A span that is not two finite numbers is not a span — no ticks, rather than
@@ -352,12 +353,13 @@ function spanTicks(scale: FrameAxis['scale'], span: readonly [number, number] | 
   const [lo, hi] = drawn(span, kind);
   const at = scaleFor(kind)(lo, hi, from, to);
   const said = (values: readonly number[], label: (value: number) => string): RoundTick[] => values.map((value) => ({ value, label: label(value) }));
-  const fitted =
-    scale === 'temporal'
-      ? ticksThatFit(said(ticks(lo, hi, FRAME_TICK_STEPS), (value) => dayOf(new Date(value).toISOString())), at, along, bounds)
-      : kind === 'log'
-        ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), logTickLabel), at, along, bounds)
-        : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds);
+  if (scale === 'temporal') {
+    const values = [...new Set(ticks(lo, hi, FRAME_TICK_STEPS).map(Math.round))];
+    return placeTicks(ticksThatFit(said(values, dateTickLabel(values)), at, along, bounds), at);
+  }
+  const fitted = kind === 'log'
+    ? ticksThatFit(said(logTicks(at.domain[0], at.domain[1], FRAME_TICK_STEPS + 1), logTickLabel), at, along, bounds)
+    : roundTicksThatFit(lo, hi, FRAME_TICK_TARGET, at, along, bounds);
   return placeTicks(fitted, at);
 }
 

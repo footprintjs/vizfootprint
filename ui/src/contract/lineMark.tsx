@@ -1,3 +1,4 @@
+import { bindPickCells } from './pickCells.js';
 import type { JSX } from 'react';
 import { VizLine, type VizLineProps } from '../charts/VizLine.js';
 import { hoverPort } from '../charts/hover/index.js';
@@ -8,7 +9,7 @@ import { lineData } from './lineData.js';
 import { sharedScaleOf } from './sharedChannel.js';
 import { windowProps } from './windowProps.js';
 
-export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels'>, WarningPlacementOption {
+export interface LineRendererOptions extends Pick<VizLineProps, 'colorOf' | 'dots' | 'legend' | 'selectSeries' | 'endLabels' | 'nearby'>, WarningPlacementOption {
   /** The row field carrying a row's id, which a point and its series say on the `hover` verb and are drawn hovered by. Default `'id'`. */
   readonly idField?: string;
 }
@@ -56,6 +57,7 @@ export function lineMark(d: MarkDraw, options: LineRendererOptions, input?: Retu
       // the words declared for the fields it draws (2.3): the chart titles its axes with them, as when mounted directly
       {...(d.fieldLabels === undefined ? {} : { fieldLabels: d.fieldLabels })}
       data={data}
+      nearby={bindPickCells(options.nearby, d.rows, options.idField)}
       dots={options.dots}
       legend={options.legend}
       seriesField={d.encodings.color}

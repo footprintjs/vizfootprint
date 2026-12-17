@@ -42,11 +42,20 @@ it('computes the statistic on the supplied population before placing it, includi
   expect(reference({ ...plot, value: 20, axis: 'x' }).at).toBe(320);
 });
 
+it('places both ends of a subnormal span on their actual screen edges without an overflowing slope', () => {
+  const domain = [0, Number.MIN_VALUE] as const;
+  for (const value of domain) {
+    expect(reference({ ...plot, domain, value })).toMatchObject({ data: { value }, at: value === 0 ? 180 : 0 });
+    expect(reference({ ...plot, domain, axis: 'x', value })).toMatchObject({ data: { value }, at: value === 0 ? 0 : 320 });
+  }
+});
+
 it('refuses invalid sizes, ambiguous inputs, non-numeric cells and unavailable positions', () => {
   for (const input of [
     { axis: 'z' }, { width: 0 }, { height: 0 }, { height: NaN }, { viewId: ' ' }, { label: '' },
     { scale: 'sqrt' }, { value: Infinity }, { value: NaN }, { value: null }, { values: [1] }, { statistic: 'mean' },
-    { domain: [0, Number.MIN_VALUE], value: Number.MIN_VALUE },
+    // A finite size and domain can still yield an unrepresentable screen coordinate.
+    { axis: 'x', width: Number.MAX_VALUE, domain: [0, 1.3], value: 1.3 },
     { domain: [10, 10 + Number.EPSILON * 8], scale: 'log', value: 10 },
   ]) expect(check({ ...plot, value: 3, ...input }).unavailable, JSON.stringify(input)).toBeTruthy();
   for (const values of [null, [null], [], ['42'], [false], [0, undefined], [5, NaN], [Infinity]]) {

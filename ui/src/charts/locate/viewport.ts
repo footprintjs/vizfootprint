@@ -12,47 +12,23 @@
  * A chart that takes no room on the page (hidden, detached, of no size) has no
  * screen position, and says so.
  */
+import { boxTransform, type MeasuredSvg } from './viewBox.js';
+export type { MeasuredSvg } from './viewBox.js';
 import type { Place, ScreenBox } from '../../contract/locate.js';
 import type { SvgBox, SvgPlace } from './answer.js';
 
 /** A user-space point to a viewport point. */
 export type ScreenMap = (x: number, y: number) => { readonly x: number; readonly y: number };
 
-/** The parts of an SVG element this reads, so a test can hand a plain object. */
-export interface MeasuredSvg {
-  getBoundingClientRect(): { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
-  getAttribute(name: string): string | null;
-  getScreenCTM?: () => { readonly a: number; readonly b: number; readonly c: number; readonly d: number; readonly e: number; readonly f: number } | null;
-}
-
-const ALIGN = /^(none|x(Min|Mid|Max)Y(Min|Mid|Max))(?:\s+(meet|slice))?$/;
-const SHARE = { Min: 0, Mid: 0.5, Max: 1 } as const;
-
-/** The map from the element's box, its viewBox and its `preserveAspectRatio` (SVG 2, "the equivalent transform of an SVG viewport"). */
-function boxMap(svg: MeasuredSvg, rect: ReturnType<MeasuredSvg['getBoundingClientRect']>): ScreenMap {
-  const numbers = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number);
-  const [vx, vy, vw, vh] = numbers.length === 4 && numbers.every(Number.isFinite) && numbers[2]! > 0 && numbers[3]! > 0 ? numbers as [number, number, number, number] : [0, 0, rect.width, rect.height];
-  const ratio = ALIGN.exec((svg.getAttribute('preserveAspectRatio') ?? 'xMidYMid meet').trim()) ?? ALIGN.exec('xMidYMid meet')!;
-  let sx = rect.width / vw;
-  let sy = rect.height / vh;
-  let tx = 0;
-  let ty = 0;
-  if (ratio[1] !== 'none') {
-    const s = ratio[4] === 'slice' ? Math.max(sx, sy) : Math.min(sx, sy);
-    sx = s;
-    sy = s;
-    tx = (rect.width - vw * s) * SHARE[ratio[2] as keyof typeof SHARE];
-    ty = (rect.height - vh * s) * SHARE[ratio[3] as keyof typeof SHARE];
-  }
-  return (x, y) => ({ x: rect.left + tx + (x - vx) * sx, y: rect.top + ty + (y - vy) * sy });
-}
-
 /** The element's map to the viewport, or `undefined` when it takes no room on the page. */
 export function screenMapOf(svg: MeasuredSvg): ScreenMap | undefined {
   const rect = svg.getBoundingClientRect();
   if (!(rect.width > 0 && rect.height > 0)) return undefined;
   const m = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
-  if (m === null) return boxMap(svg, rect);
+  if (m === null) {
+    const { vx, vy, sx, sy, left, top } = boxTransform(svg, rect);
+    return (x, y) => ({ x: left + (x - vx) * sx, y: top + (y - vy) * sy });
+  }
   return (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
 }
 

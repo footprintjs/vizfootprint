@@ -733,7 +733,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 62 released · 1 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 63 released · 10 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -791,6 +791,8 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 
 ## Dashboard foundations
 
+**Select and replay (F54–F63, in testing).** [Connect a chart](ui/src/charts/nearby/README.md) to the same session that drives history. Nearest, radius, box and lasso report one accepted selection. Explore [dense plots](ui/src/dense/README.md), [live updates](src/live/README.md) and [interval bands](ui/src/compose/xy/README.md).
+
 **[Find nearby marks](https://footprintjs.github.io/vizfootprint/neighbors/)** · Pin a point, select a region and compare automatic search with a scan, a grid and a k-d tree. The [interaction guide](src/interaction/README.md) shows how to load `vizfootprint/interaction` on demand and use it with a line, scatterplot or custom renderer.
 
 **Accessible chart summaries and infographics (F49–F52, 9.5.0)** · [Add a table and polite updates](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/accessibility/README.md) to a chart. The reader and an authorized assistant share the same committed marks. [Show a proportion or comparison](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/infographic/README.md) with a keyboard-selectable observation and a short callout.
@@ -845,8 +847,18 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F49 | Released | Shared chart reader | 9.5.0. Both readers got 4 → 6 on fixed D3 axes. Scroll, horizontal units, omissions and focus during redraw passed on Nodes 22 and 24. |
 | F50 | Released | Infographic blocks | 9.5.0. Icon arrays and comparison figures passed keyboard, unit and point-only checks. |
 | F51 | Released | Accessibility benchmark | 9.5.0. 15 Chromium scenarios and a count check passed. Manual speech checks remain open. |
-| F53 | Testing | Nearby marks and region selection | 9,528 ordered results matched a scan across 232 cases. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
 | F52 | Released | Shared reader demo | 9.5.0. At 320 and 1,120 px, the table and assistant agreed on measured zero, unavailable values and recovery. |
+| F53 | Released | Nearby marks and region selection | 10.0.0. 9,528 ordered results matched a scan across 232 cases. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
+| F54 | Testing | Project gestures in SVG coordinates | Eight transformed drags returned 20–80. Replaying after a resize restored the same keys. |
+| F55 | Testing | Preserve gaps and endpoints | Both missing and log-excluded observations split the test line into two runs with four endpoints. |
+| F56 | Testing | Signed measures | Negative and positive bars extend from zero. Invalid counts are disclosed. |
+| F57 | Testing | Stable mean | Cancellation permutations agree with the profiler. Two 1e308 inputs retain a finite mean. |
+| F58 | Testing | Intraday axes | Tests cover UTC labels, repeated local times, narrow axes and timestamp windows. |
+| F59 | Testing | Dense plots | Tested 100,000 observations in SVG, Canvas and WebGL with a linked chart and context. |
+| F60 | Testing | Geometry and timestamps | A scan and a packed tree found the same 512 hits across 300 queries. Time search kept ties. |
+| F61 | Testing | Accessible selection | Keyboard and touch, typed keys, read-only views, incremental context and Studio replay passed locally. Manual speech testing is separate. |
+| F62 | Testing | Ordered data updates | The feed waited for a missing version and retired a drag on the old plot. |
+| F63 | Testing | Custom XY layers | A changed confidence bound updated the description at fixed scales. Point and edge tests passed. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

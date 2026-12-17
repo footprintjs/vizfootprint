@@ -22,6 +22,8 @@
  */
 import type { JSX } from 'react';
 import { windowWordsNow, type WindowShown } from './chartWindow.js';
+import { wrapWords } from '../../primitives/nothingDrawn.js';
+import { squeezedLength } from '../../primitives/scales.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 
 export interface WindowNoteProps extends WindowShown {
@@ -41,9 +43,19 @@ export function WindowNote(props: WindowNoteProps): JSX.Element | null {
   const onReset = props.shown.length > 0 ? props.onReset : undefined;
   const resetWidth = 44;
   const textRight = onReset === undefined ? right - 4 : right - resetWidth - 8;
+  // A pair of complete ISO instants can exceed the chart width. Wrap at
+  // spaces and fit an individual timestamp even when the reset takes room.
+  const room = textRight - 6;
+  const lines = props.shown.some(s => typeof s.lo === 'string' && s.lo.length > 10)
+    ? wrapWords(words, room) : [words];
   return (
     <g className="vzf-window-note" data-window-note="">
-      <text className="vzf-window-words" x={textRight} y={top + 13} textAnchor="end">{words}</text>
+      <text className="vzf-window-words" x={textRight} y={top + 13} textAnchor="end">
+        {lines.length === 1 ? words : lines.map((line, i) =>
+          <tspan key={i} x={textRight} dy={i ? 13 : 0} textLength={squeezedLength(line, room)} lengthAdjust="spacingAndGlyphs">
+            {i ? ' ' : ''}{line}
+          </tspan>)}
+      </text>
       {onReset !== undefined && (
         <g
           className="vzf-axis-group vzf-window-reset"

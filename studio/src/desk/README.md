@@ -58,3 +58,50 @@ a bar press, a time brush, disclosure, clear and replay. It compares the
 chart grid and both cells on desktop and phone. To repeat the test against
 the built core, UI and Studio packages, run
 `node test/native-mark-browser/selection.mjs` from the repository root.
+
+## Select the records behind a plotted mean
+
+A host cell can use `useViewInteractions` with the desk's session view.
+Pass the chart props first and the desk's hover port last so the chart
+shares previews with notes and respects the highlighted rows in a
+[report figure](../report/README.md). Forward `desk.readOnly` on every
+render. Present mode and pinned figures keep the recorded selection
+while withholding the picker and emitter.
+
+This example uses a view named `years` with numeric fields `year` and
+`pages`, and a unique string field `id`. The rows supplied to the plot
+and the session must use the same keys.
+
+```tsx
+import { createPointIndex } from 'vizfootprint/interaction';
+import { VizLine, useViewInteractions, type SessionView } from 'vizfootprint/ui';
+import { Desk, type DeskCharts } from 'vizfootprint/studio/desk';
+
+const books = [
+  { id: 'b1', year: 1955, pages: 120 },
+  { id: 'b2', year: 1971, pages: 96 },
+  { id: 'b3', year: 1971, pages: 400 },
+  { id: 'b4', year: 1988, pages: 210 },
+];
+const data = books.map(book => ({ at: book.year, value: book.pages, rowIds: [book.id] }));
+const nearby = { field: 'id', createIndex: createPointIndex };
+
+const charts: DeskCharts = desk => {
+  const { chart } = useViewInteractions(desk.view, 'years', {
+    nearby, readOnly: desk.readOnly,
+  });
+  return [{ id: 'years', render: size => <VizLine {...size} {...chart}
+    data={data} encoding={desk.shown.years} hover={desk.hoverPortOf('years')} /> }];
+};
+
+export function BookDesk({ view }: { view: SessionView }) {
+  return <Desk view={view} charts={charts} />;
+}
+```
+
+Focus **Select by nearest**, then press Right once to preview 1971.
+That dot represents the mean of two books, 248 pages. Press Enter to
+record one match on `b2` and `b3`. Seeking back to the step restores
+both IDs. Hover and arrow movement alone leave the journal unchanged.
+For numeric keys, supply `nearby.cells` to resolve the plotted IDs back
+to their original typed values.

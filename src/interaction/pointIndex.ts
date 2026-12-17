@@ -1,3 +1,4 @@
+import { coordinate, copy } from './coordinates.js';
 import { pointSearch, radiusBounds, type Point, type Strategy } from './search/index.js';
 import { inRing } from './ring.js';
 
@@ -22,10 +23,8 @@ export interface PointIndexOptions {
   readonly strategy?: Strategy;
 }
 
-/** All results are positions in the original array, including coincident marks. */
-export interface PointIndex {
-  readonly size: number;
-  readonly lastStrategy: Exclude<Strategy, 'auto'>;
+/** Adapter contract. Positions refer to the supplied snapshot, including coincident marks. */
+export interface PointQueries {
   /** Euclidean distance first, then source order. */
   nearest(at: Point, options?: NearestOptions): readonly number[];
   /** Boxes, circles and lassos include their boundaries and return source order. */
@@ -34,13 +33,12 @@ export interface PointIndex {
   lasso(vertices: readonly Point[]): readonly number[];
 }
 
-function coordinate(value: number): number {
-  if (!Number.isFinite(value) || Math.abs(value) > 1e9) throw new RangeError('Expected a finite plot coordinate within ±1 billion');
-  return value;
-}
+/** A renderer supplies projected coordinates only. No row or session access is required. */
+export type PointIndexFactory = (points: readonly Point[], options: PointIndexOptions) => PointQueries;
 
-function copy(p: Point): Point {
-  return { x: coordinate(p.x), y: coordinate(p.y) };
+export interface PointIndex extends PointQueries {
+  readonly size: number;
+  readonly lastStrategy: Exclude<Strategy, 'auto'>;
 }
 
 function checkDistance(value: number): void {

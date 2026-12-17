@@ -45,6 +45,7 @@ export const DOORS = {
   analysis: 'analysis/index.ts',
   source: 'source/index.ts',
   'source/file': 'source/file.ts',
+  live: 'live/index.ts',
   data: 'data/index.ts',
   cause: 'cause/index.ts',
   meaning: 'meaning/index.ts',

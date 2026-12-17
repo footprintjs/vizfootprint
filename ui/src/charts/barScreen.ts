@@ -17,13 +17,15 @@ interface BarPlot {
   readonly bands: readonly { readonly category: string; readonly datum: BarDatum | undefined }[];
   readonly slotRows: readonly SlotRow[];
   readonly set: SelfSelectedSet;
+  readonly rejected: number;
+  readonly min: number;
   readonly max: number;
   readonly geometry: () => PlotGeometry;
 }
 
 /** A category locator must address exactly one rendered bar and one unambiguous slot. */
-function screenBars({ grouped, total, data, bands, slotRows, set, max }: BarPlot, bound: number): BarFrame['bars'] {
-  if (grouped) return 'unsupported';
+function screenBars({ grouped, total, data, bands, slotRows, set, min, max, rejected }: BarPlot, bound: number): BarFrame['bars'] {
+  if (grouped || rejected > 0) return 'unsupported';
   if (total > bound || bands.length > bound || slotRows.length > bound || set.values.length > bound) return 'context_too_large';
   // A frame can collapse duplicate input categories or repeat a position of its own.
   if (new Set(data.map(d => d.category)).size !== data.length || new Set(bands.map(b => b.category)).size !== bands.length) return 'ambiguous';
@@ -33,7 +35,7 @@ function screenBars({ grouped, total, data, bands, slotRows, set, max }: BarPlot
     if (typeof category !== 'string' || (typeof datum.count !== 'number' && typeof datum.count !== 'string')) return 'unsupported';
     if (slotValues([category], slotRows).length !== 1) return 'ambiguous';
     const measure = Number(datum.count);
-    if (measure < 0 || measure > max) return 'unsupported';
+    if (measure < min || measure > max) return 'unsupported';
     const outline = inSet(category, set) ? (set.exclude ? 'excluded' : 'selected') : 'none';
     bars.push({ label: category, measure, outline });
   }

@@ -1,4 +1,4 @@
-import { useContext, type JSX, type ReactNode } from 'react';
+import { useSyncExternalStore, useContext, type JSX, type ReactNode } from 'react';
 import { storeFor, type DashboardContext } from './store.js';
 import { Registry } from './useChartDescription.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
@@ -26,19 +26,25 @@ export function DashboardContextScope({ context, children }: {
 }
 
 /** Scope a group of charts to one live dashboard. Use null to exclude a nested story or preview. */
-export function DashboardContextProvider({ context, children, cursor, dataVersion, expectedCharts }: {
+export function DashboardContextProvider({ context, children, cursor, session, dataVersion, expectedCharts }: {
   readonly context: DashboardContext | null;
   readonly children: ReactNode;
+  /** Follow the authorized session cursor automatically. */
+  readonly session?: { subscribe(fn: () => void): () => void; getState(): {readonly cursor: string | null} };
   readonly cursor?: string | number | null;
   readonly dataVersion?: string | number;
   /** Live views or full layer addresses. Missing descriptions increase omittedCharts. */
   readonly expectedCharts?: readonly string[];
 }): JSX.Element {
   const store = context && storeFor(context);
+  const read = () => session?.getState().cursor;
+  const position = useSyncExternalStore(session?.subscribe ?? idle, read, read);
   useCoverage(store, expectedCharts);
   useIsomorphicLayoutEffect(() => {
-    store?.setPosition({ cursor, dataVersion });
+    store?.setPosition({ cursor: session ? position : cursor, dataVersion });
     return () => store?.setPosition({});
-  }, [store, cursor, dataVersion]);
+  }, [store, session, position, cursor, dataVersion]);
   return <Registry.Provider value={store}>{children}</Registry.Provider>;
 }
+
+const idle = () => () => {};

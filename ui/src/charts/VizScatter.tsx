@@ -662,7 +662,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     }
     return marks;
   }, [drawable, draw.marks, paints, x, y, viewId, xField, yField]);
-  const nearby = useNearbyMarks(props.nearby, readNearby, { left, right, top, bottom, width, height }, dropBrush);
+  const nearby = useNearbyMarks(props.nearby, readNearby, { left, right, top, bottom, width, height }, dropBrush, { onEmit, selection, ready: draw.status === 'whole' && painted > 0 });
   // A PRESS ON AN ENTRY is the act a press on that category's bar makes (`VizBar` · `emit`): the value the group
   // names (`slotPress`, the one owner; a group standing for `7` and `"7"` lands nothing and says why), read
   // against the view's own set on the colour field (`clickEmission`: the selected entry clears it)
@@ -729,8 +729,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     marks: draw.status === 'whole' && !windowX && !windowY && !hasOutside ? painted : undefined,
     partial: draw.status !== 'whole' ? true : undefined,
     omitted: data.length - painted,
-    details: { draw: draw.status, zoomed: !!(windowX || windowY), brushAxis: mode, filtered: props.undrawn?.filtered },
+    details: { ...nearby.details, draw: draw.status, zoomed: !!(windowX || windowY), brushAxis: mode, filtered: props.undrawn?.filtered },
     actions: [
+      ...nearby.actions,
       ...(onEmit && painted ? ['brush'] : []),
       ...(press && legendOn ? ['select'] : []),
       ...(gestures.on ? ['zoom'] : []),
@@ -775,10 +776,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         className={`vzf-chart vzf-scatter${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
-        role={labels || brushEdges !== null || legendOn || gestures.on ? 'group' : 'img'}
+        role={labels || brushEdges !== null || legendOn || gestures.on || nearby.controls ? 'group' : 'img'}
         aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
-        {...gestures.over(handlers, dropBrush)}
+        {...gestures.over(nearby.over(handlers), dropBrush)}
         {...nearby.capture}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
@@ -841,7 +842,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {gestures.on && <WindowKeys channels={zoomed.map((c) => ({ channel: c.channel, label: c.channel === 'x' ? xLabel : yLabel }))} words={windowWords} left={pad.l} top={pad.t} right={width - pad.r} bottom={height - pad.b} waiting={gestures.waiting} onKeyDown={gestures.onKeyDown} />}
         <WindowNote {...windowAt} right={width - pad.r} top={pad.t} waiting={gestures.waiting} {...(onWindow === undefined ? {} : { onReset: gestures.reset })} />
         {report}
+        {nearby.controls}
       </svg>
+      {nearby.status}
       <EncodingPicker
         open={pickerChannel !== null}
         viewId={viewId}

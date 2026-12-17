@@ -11,6 +11,8 @@ export { amountText, numberText, unitSign, withUnit } from 'vizfootprint/def';
 
 /** A mean a chart worked out, to two decimals, or to three digits below one, so a small mean is never read as zero. */
 function roundedMean(mean: number): number {
+  // Larger representable values are already whole numbers. Scaling can overflow.
+  if (Number.isInteger(mean)) return mean;
   return Math.abs(mean) < 1 ? Number(mean.toPrecision(3)) : Math.round(mean * 100) / 100;
 }
 

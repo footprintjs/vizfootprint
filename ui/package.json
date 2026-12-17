@@ -99,6 +99,11 @@
       "import": "./dist/compose.js",
       "default": "./dist/compose.js"
     },
+    "./dense": {
+      "types": "./types/dense/index.d.ts",
+      "import": "./dist/dense.js",
+      "default": "./dist/dense.js"
+    },
     "./history": {
       "types": "./types/history/index.d.ts",
       "import": "./dist/history.js",

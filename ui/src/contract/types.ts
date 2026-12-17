@@ -545,6 +545,8 @@ export interface SelectionClauseView {
  * address, and the frame's own fold has the view's.
  */
 export interface RenderSelection {
+  /** Method named by this selection's recorded intent. Values come only from the live clause. */
+  readonly pickOrigin?: { readonly method: 'nearest' | 'radius' | 'box' | 'lasso'; readonly marks: number; readonly tied: boolean };
   /** sourceViewId → its live clause. One clause per view (the session's own rule). */
   readonly clauses: ReadonlyMap<string, SelectionClauseView>;
   /** How multiple clauses combine. Crossfilter is 'intersect' (AND). */
