@@ -30,14 +30,17 @@ function open() {
     investigation: 'compare',
   });
   const locators = createViewLocators([ID]);
+  // stops an act on its way when the rows change under it: the pointer does not land on an old chart
+  const halt = { stop: new AbortController() };
   const tools = onScreen(vizAsTools(session, { as: 'agent' }), {
     pointer: createPointer(),
+    signal: () => halt.stop.signal,
     views: (viewId) => {
       const locate = locators.get(viewId);
       return locate && { locate, element: '#pipes-chart', shows: { x: 'drink' }, bands: ['x'] };
     },
   });
-  return { session, view: createSessionView(sessionSource(session), { as: 'user' }), dashboard, now, assistant, locators, tools };
+  return { session, view: createSessionView(sessionSource(session), { as: 'user' }), dashboard, now, assistant, locators, tools, halt };
 }
 type Turn = Awaited<ReturnType<ReturnType<typeof open>['assistant']['prepareWithMeasurements']>>;
 type Known = NonNullable<ReturnType<typeof applyMeasurementUpdate>>;
@@ -77,7 +80,7 @@ function Module({ id, name, says, children }: { id: string; name: string; says?:
 }
 
 export function Machine() {
-  const [{ session, view, dashboard, now, assistant, locators, tools }] = useState(open);
+  const [{ session, view, dashboard, now, assistant, locators, tools, halt }] = useState(open);
   const board = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(WAITS);
   const [drawn, setDrawn] = useState({ rows: WAITS, version: 1 });
@@ -86,6 +89,7 @@ export function Machine() {
   const [moved, setMoved] = useState(0);
   const [busy, setBusy] = useState(false);
   const [unread, setUnread] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
   const turn = useRef<Turn | null>(null);
   const known = useRef<Known | undefined>(undefined);
   const count = useRef(0);
@@ -115,18 +119,37 @@ export function Machine() {
 
   // A change of the rows goes both ways at once. The straight one is the longer way, so both arrive together: the context
   // is not called fresh before the new rows are drawn.
+  // Only the version goes the straight way; the values reach the context through the dashboard, once drawn.
   const sent = useRef(WAITS);
+  const versions = useRef(1);
+  // Changes of the rows not drawn yet. The agent waits for them before it reads or acts.
+  const moving = useRef(0);
   useEffect(() => {
     if (rows === sent.current) return;
+    moving.current += 1;
+    halt.stop.abort();
+    let fired = false;
     const wait = setTimeout(() => {
+      fired = true;
       const what = rows.find(({ count }, i) => count !== sent.current[i]!.count);
       sent.current = rows;
-      const says = what ? `${what.category} ${what.count.toFixed(1)}` : 'rows';
-      void send('direct', says, { slow: true });
-      void send('data', says).then(() => setDrawn(({ version }) => ({ rows, version: version + 1 })));
+      const version = (versions.current += 1);
+      void send('direct', `version ${version}`, { slow: true });
+      void send('data', what ? `${what.category} ${what.count.toFixed(1)}` : 'rows').then(() => {
+        setDrawn({ rows, version });
+        moving.current -= 1;
+      });
     }, 160); // while a slider moves, only where it rests
-    return () => clearTimeout(wait);
+    return () => {
+      clearTimeout(wait);
+      if (!fired) moving.current -= 1;
+    };
   }, [rows]);
+  /** Resolves once no change of the rows is on its way and the screen has drawn the last one. */
+  const rested = async () => {
+    while (moving.current > 0) await new Promise((done) => setTimeout(done, 60));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  };
 
   // What was drawn comes from the screen, after the chart is on the page. The version and the step come from the source.
   const step = state.commits.find(({ id }) => id === state.cursor);
@@ -203,22 +226,28 @@ export function Machine() {
       setAnswers((all) => [...all, { n: all.length + 1, all: measurements.kind === 'full', readings }]);
     }
   };
-  // It never acts on an old answer: it asks first if the answer is old, and looks again just before it acts.
+  // It never acts on an old answer: it waits for rows on their way, asks first if the answer is old, looks again just
+  // before it acts, and a change of the rows while the pointer moves stops the act.
   const act = async () => {
-    for (let tries = 0; tries < 3; tries++) {
-      if (!turn.current?.current()) await ask();
-      setBusy(true);
-      try {
+    setGaveUp(false);
+    setBusy(true);
+    try {
+      for (let tries = 0; tries < 3; tries++) {
+        await rested();
+        if (!turn.current?.current()) await asked();
         const longest = [...(known.current?.marks ?? [])].sort((a, b) => Number(b.measure) - Number(a.measure))[0];
         if (!longest) return;
         await send('act', `pick ${longest.label}`);
-        if (!turn.current?.current()) continue; // something changed on the way: ask again
+        if (moving.current > 0 || !turn.current?.current()) continue; // something changed on the way: ask again
+        halt.stop = new AbortController();
         await tools.call('viz.dispatch', { verb: 'select', viewId: ID, field: 'drink', value: String(longest.label), intent: 'it waits longest' });
+        if (halt.stop.signal.aborted) continue; // the rows changed while the pointer moved: nothing landed, ask again
         await view.refresh();
         return;
-      } finally {
-        setBusy(false);
       }
+      setGaveUp(true); // the screen kept changing: it says so, and does not pick
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -278,6 +307,7 @@ export function Machine() {
               <ul>{readings.map(({ label, measure, picked }) => <li key={label}>{label} <strong>{measure.toFixed(1)}</strong>{picked && <em> picked</em>}</li>)}{!readings.length && <li>nothing new</li>}</ul>
             </div>
           ))}
+          {gaveUp && <p>The screen kept changing, so it did not pick. Try again once it rests.</p>}
           {unread ? <p>It could not read the chart yet. Ask again once it is drawn.</p> : !last && <p>It has not asked yet.</p>}
         </div>
         <p className="pl-doors">
