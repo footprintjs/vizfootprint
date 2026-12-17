@@ -1,7 +1,31 @@
 import { expect, it } from 'vitest';
 import { pointSearch } from './index.js';
+import { createPointIndex } from '../pointIndex.js';
 
 const lattice = (n: number) => Array.from({ length: n * n }, (_, i) => ({ x: i % n, y: Math.floor(i / n) }));
+
+it.each([[1, 'grid'], [Infinity, 'kd-tree']] as const)(
+  'scans the first nearest query with distance %s and indexes the next on the same snapshot',
+  (maxDistance, next) => {
+    const points = lattice(32).slice(0, 512);
+    const at = { x: 0, y: 0 };
+    const options = { exclude: 0, maxDistance };
+    const index = createPointIndex(points);
+    for (const expected of ['scan', next, next]) {
+      expect(index.nearest(at, options)).toEqual([1, 32]);
+      expect(index.lastStrategy).toBe(expected);
+    }
+    const redraw = createPointIndex(points);
+    expect(redraw.nearest(at, options)).toEqual([1, 32]);
+    expect(redraw.lastStrategy).toBe('scan');
+  },
+);
+
+it.each(['scan', 'grid', 'kd-tree'] as const)('honors a pinned %s on the first nearest query', strategy => {
+  const index = createPointIndex(lattice(32), { strategy });
+  expect(index.nearest({ x: 0, y: 0 })).toEqual([0]);
+  expect(index.lastStrategy).toBe(strategy);
+});
 
 it('routes the same snapshot by the requested work and records the last query', () => {
   const points = lattice(32);
@@ -49,6 +73,8 @@ it('keeps all equal-distance positions even when every point coincides', () => {
   const tied = search.nearest(0, 0, 1, 0, 0);
   expect(tied).toHaveLength(points.length - 1);
   expect(tied.every((id, i) => id === i + 1)).toBe(true);
+  expect(search.lastStrategy).toBe('scan');
+  expect(search.nearest(0, 0, 1, 0, 0)).toEqual(tied);
   expect(search.lastStrategy).toBe('kd-tree');
   expect(search.box(1, 1, 2, 2)).toEqual([]);
   expect(search.box(0, 0, 0, 0)).toHaveLength(points.length);

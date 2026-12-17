@@ -1,4 +1,4 @@
-import type { Bounds, Point } from './bounds.js';
+import type { Bounds, Point, Query } from './bounds.js';
 import { clustered } from './density.js';
 
 export type Strategy = 'auto' | 'scan' | 'grid' | 'kd-tree';
@@ -25,9 +25,16 @@ function manyHits(points: readonly Point[], area: Bounds): boolean {
 // The policy only chooses a traversal. Keep its density decision per snapshot.
 export function searchPolicy(points: readonly Point[], strategy: Strategy, domain: () => Bounds) {
   let skewed: boolean | undefined;
-  return function choose(area: Bounds, wanted: number): Selected {
+  let fresh = true;
+  return function choose({ area, focus }: Query, wanted: number): Selected {
     if (strategy !== 'auto') return strategy;
     if (points.length < 512) return 'scan';
+    // A single tap after a redraw need not pay for an index. A region
+    // can already have built one, so defer only on a fresh snapshot.
+    if (fresh) {
+      fresh = false;
+      if (focus) return 'scan';
+    }
     const { x0, x1, y0, y1 } = domain();
     const coverage = fraction(area.x0, area.x1, x0, x1) * fraction(area.y0, area.y1, y0, y1);
     // A nearest query can narrow its own search even when the radius is infinite.

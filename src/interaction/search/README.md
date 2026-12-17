@@ -11,6 +11,12 @@ matching position, even if that means returning the whole set.
 
 ## Automatic selection
 
+If the first query on a new snapshot is `nearest`, automatic mode scans once.
+This avoids building a grid or tree for a single tap after a redraw. The next
+query can pay the cost of building an index. A region first uses the table
+immediately, so a later nearest search can reuse its index. An explicit
+`scan`, `grid` or `kd-tree` strategy applies from the first query.
+
 | Query | Choice | Reason |
 | --- | --- | --- |
 | Fewer than 512 points | Scan | Avoid building an index over a short array. |

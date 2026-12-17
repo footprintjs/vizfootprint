@@ -18,7 +18,7 @@ export function pointSearch(points: readonly Point[], strategy: Strategy = 'auto
   const choose = searchPolicy(points, strategy, domain);
 
   function visit(query: Query, wanted: number) {
-    last = choose(query.area, wanted);
+    last = choose(query, wanted);
     if (last === 'grid') (buckets ??= grid(points, domain()))(query);
     else if (last === 'kd-tree') (tree ??= kdTree(points))(query);
     else for (let i = 0; i < points.length; i++) query.visit(i);
