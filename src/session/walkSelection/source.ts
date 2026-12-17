@@ -1,7 +1,7 @@
 import type { CauseSelectionSession, CommitRecord } from '../../log/index.js';
 import { recordById } from '../../log/recordIndex.js';
 import { NEIGHBOURHOOD_ID_CEILING } from '../neighbourhood.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import { readWalkId } from './indexed.js';
 
 interface WalkSource {

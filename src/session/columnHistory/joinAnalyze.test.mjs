@@ -124,6 +124,29 @@ describe('the vouch', () => {
   });
 });
 
+// Check the named exports and one level of their own data, including
+// namespace objects and symbol keys. Never evaluate a consumer getter.
+function exposesVouch(name, value) {
+  const matches = (key, item) => /vouch/i.test(String(key)) || item === vouchRowsFixed || item === takeVouch;
+  if (matches(name, value)) return true;
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return false;
+  for (const key of Reflect.ownKeys(value)) {
+    const entry = Object.getOwnPropertyDescriptor(value, key);
+    if (entry?.enumerable && 'value' in entry && matches(key, entry.value)) return true;
+  }
+  return false;
+}
+
+it('finds renamed helpers on exported objects without invoking getters or scanning prototypes', () => {
+  expect(exposesVouch('openRows', takeVouch)).toBe(true);
+  expect(exposesVouch('screenHelpers', { open: takeVouch })).toBe(true);
+  expect(exposesVouch('screenHelpers', { [Symbol('open')]: vouchRowsFixed })).toBe(true);
+  expect(exposesVouch('screenHelpers', { renamedVouch: true })).toBe(true);
+  const helpers = Object.create({ inherited: takeVouch });
+  Object.defineProperty(helpers, 'open', { enumerable: true, get() { throw new Error('getter invoked'); } });
+  expect(exposesVouch('screenHelpers', helpers)).toBe(false);
+});
+
 it('is on no package entry: no barrel the exports map names hands it out', async () => {
   const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
   // The UMD bundle has the same source as ./ui. The remaining untyped entries are assets.
@@ -134,8 +157,7 @@ it('is on no package entry: no barrel the exports map names hands it out', async
   for (const { path } of entries) {
     const module = await import(new URL('../../../' + path, import.meta.url).href);
     for (const [name, value] of Object.entries(module)) {
-      expect(name).not.toMatch(/vouch/i);
-      expect(value === vouchRowsFixed || value === takeVouch).toBe(false);
+      expect(exposesVouch(name, value), path + ' · ' + name).toBe(false);
     }
   }
 });

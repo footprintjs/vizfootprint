@@ -2,7 +2,7 @@ import type { BranchRefs } from '../../../branches/refs.js';
 import { detachEvent, switchEvent } from '../../../branches/switchEvent.js';
 import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/agentCall.js';
-import type { InteractionSession } from '../../session.js';
+import type { InteractionSession } from '../../contract.js';
 import { side } from '../recording.js';
 import { rememberMoveCall } from '../moveCalls.js';
 import type { OriginPairs } from './pairs.js';

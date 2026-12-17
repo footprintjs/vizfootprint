@@ -1,7 +1,7 @@
 import type { Cause } from '../../cause/index.js';
 import { guardNativeAppend, type NativeAppendGuard } from '../../log/appendGuard.js';
 import type { AgentCallIdentity, Approval, CommitInput } from '../../log/log.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 
 export interface AttachedTip {
   readonly ref: string;

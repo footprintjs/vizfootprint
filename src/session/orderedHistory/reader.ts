@@ -1,5 +1,5 @@
 import { nativeEntries, nativeHistoryOwners } from './nativeEntries.js';
-import type { InteractionSession } from '../session.js';
+import type { InteractionSession } from '../contract.js';
 import type { OrderedHistory } from './journal.js';
 import { annotateReversals } from './reversal.js';
 import { undoRows } from './recording.js';
