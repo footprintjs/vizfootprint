@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHECKSUM_FILES, checksumText } from '../checksums.mjs';
-import { PACKAGES, lockstepProblems, readRelease, releaseVersion } from '../lockstep.mjs';
+import { lockstepProblems, readRelease, releaseVersion } from '../lockstep.mjs';
 import { verifyPackedFiles } from '../snapshot.mjs';
 
 export const repo = 'footprintjs/vizfootprint';
@@ -71,7 +71,7 @@ export function verifiedPacks(dir, version, origin) {
   const source = json(join(dir, 'source.json'));
   checkOrigin(source, origin);
   const reports = json(join(dir, 'npm-pack-all.json'));
-  assert.deepEqual(reports.map(r => r.name), PACKAGES.map(p => p.name));
+  assert.deepEqual(reports.map(r => r.name), ['vizfootprint']);
   assert.deepEqual(json(join(dir, 'npm-pack.json')), [reports[0]]);
-  return checkInventory(dir, reports, source.assets, release.packages, version);
+  return checkInventory(dir, reports, source.assets, [release.packages[0]], version);
 }

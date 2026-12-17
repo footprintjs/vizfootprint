@@ -8,12 +8,9 @@ const here = path => new URL('../../' + path, import.meta.url);
 const read = path => readFileSync(here(path), 'utf8');
 const index = here('./src/library.md');
 const guide = read('./src/library.md');
-const { workspaces, version } = JSON.parse(read('./package.json'));
-const releaseTag = `v${version}`;
-const source = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/`;
-const roots = ['', ...workspaces.map(dir => dir + '/')];
-
-const checkout = path => path.startsWith(source) ? here(path.slice(source.length)) : new URL(path, index);
+const manifest = JSON.parse(read('./package.json'));
+const roots = ['', ...manifest.workspaces.map(dir => dir + '/')];
+const checkout = path => new URL(path, index);
 
 const rows = guide.split('\n').filter(line => line.startsWith('| [')).map(line => {
   const [, name, link, sample] = line.split(' | ');
@@ -26,8 +23,7 @@ it('reaches every source guide from the packaged example index and resolves all 
   const links = new Set();
   for (const [, path] of guide.matchAll(/\]\(([^)]+)\)/g)) {
     const target = checkout(path);
-    const sibling = workspaces.some(dir => target.href.startsWith(here(dir + '/').href));
-    expect(path.startsWith(source), path).toBe(sibling);
+    expect(target.href.startsWith(here('./').href), path).toBe(true);
     expect(statSync(target).isFile(), path).toBe(true);
     links.add(target.href);
   }
@@ -40,18 +36,16 @@ it('reaches every source guide from the packaged example index and resolves all 
 });
 
 it('names every typed import once and offers a real export from each entry', async () => {
-  const expected = roots.flatMap(root => {
-    const pkg = JSON.parse(read('./' + root + 'package.json'));
-    return Object.entries(pkg.exports).filter(([, target]) => target.types).map(([key, target]) => {
-      const name = pkg.name + key.slice(1);
-      // UI and Studio bundle modules. Core and Vega preserve their directory structure.
-      let runtime = target.types.replace(/\.d\.ts$/, '.js');
-      if (root === 'ui/') runtime = './dist/' + (key === '.' ? pkg.name : key.slice(2).replaceAll('/', '-')) + '.js';
-      if (root === 'studio/') runtime = './dist/' + target.types.split('/')[2] + '.js';
-      expect(target.default, name).toBe(runtime);
-      if (target.import) expect(target.import, name).toBe(runtime);
-      return name;
-    });
+  const expected = Object.entries(manifest.exports).filter(([, target]) => target.types).map(([key, target]) => {
+    const name = manifest.name + key.slice(1);
+    // UI and Studio bundle modules. Core and Vega preserve their directory structure.
+    let runtime = target.types.replace(/\.d\.ts$/, '.js');
+    if (key === './ui') runtime = './ui/dist/vizfootprint-ui.js';
+    if (key.startsWith('./ui/')) runtime = './ui/dist/' + key.slice(5).replaceAll('/', '-') + '.js';
+    if (key.startsWith('./studio/')) runtime = './studio/dist/' + target.types.split('/')[3] + '.js';
+    expect(target.default, name).toBe(runtime);
+    if (target.import) expect(target.import, name).toBe(runtime);
+    return name;
   });
   expect(rows.map(row => row.name).sort()).toEqual(expected.sort());
 

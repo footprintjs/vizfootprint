@@ -40,8 +40,10 @@ it('starts with a runnable example and documents both npm and the checkout lock'
   for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
     expect(quick).toContain(name + '@' + lock.packages['node_modules/' + name].version);
   }
-  expect(quick).toContain('npm install vizfootprint vizfootprint-ui vizfootprint-studio ');
-  expect(quick).toContain('npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz');
+  expect(quick).toMatch(/^npm install vizfootprint$/m);
+  expect(quick).toContain('npm install vizfootprint footprintjs@');
+  expect(quick).toContain('npm install ./vizfootprint-[0-9]*.tgz footprintjs@');
+  expect(quick).not.toMatch(/vizfootprint-(?:ui|studio|vega-lite)/);
   expect(quick).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
   expect(readme.indexOf('shasum -a 256')).toBeLessThan(readme.indexOf('Upgrading from 8.x'));
 });
@@ -64,7 +66,18 @@ it('keeps the starter chart in both READMEs in sync with the installed example',
   expect(first(read('./ui/README.md'))).toBe(chart);
 });
 
-it('keeps the release archives, contribution guide and private reporting path discoverable', () => {
+it('shows real lazy chart and report paths, separate from the first render', () => {
+  const quick = section('Quick start');
+  const { exports } = JSON.parse(read('./package.json'));
+  for (const name of ['ui/bar', 'studio/report']) {
+    expect(exports['./' + name]?.types).toBeDefined();
+    expect(quick).toContain(`import('vizfootprint/${name}')`);
+  }
+  expect(quick).toContain('lazy(() => import(');
+  expect(quick).toContain('<Suspense fallback=');
+});
+
+it('keeps the release archive, contribution guide and private reporting path discoverable', () => {
   const { version } = JSON.parse(read('./package.json'));
   const repo = 'https://github.com/footprintjs/vizfootprint';
   const archive = section('Quick start').split('### Install from GitHub')[1];

@@ -4,13 +4,13 @@ Run one host in Chromium with two synthetic service desks. The comparison includ
 
 ## Run
 
-Use Node 22 or 24 and npm. Set `CHROME` to the full path of your Chrome executable, or use Chromium installed by Playwright 1.61.1. Put the core, UI and Studio archives in one directory. The runner reads the version from the [root manifest](../../package.json) and uses only those matching filenames. From the source checkout run
+Use Node 22 or 24 and npm. Set `CHROME` to the full path of your Chrome executable, or use Chromium installed by Playwright 1.61.1. Pass the directory containing the single `vizfootprint-<version>.tgz` archive. The runner reads the version from the [root manifest](../../package.json). From the source checkout run
 
 ```sh
 node examples/host-walkthrough/run.mjs /path/to/archives
 ```
 
-[The runner](run.mjs) installs the archives and pinned dependencies in a temporary directory, bundles [the host](host.jsx), checks the page and removes the temporary project. npm may download dependencies. The last line should read `Replayed North · row n · waits`.
+[The runner](run.mjs) installs the archive and pinned dependencies in a temporary directory, bundles [the host](host.jsx), checks the page and removes the temporary project. npm may download dependencies. The last line should read `Replayed North · row n · waits`.
 
 ## Follow the session
 
@@ -25,4 +25,4 @@ The example keeps the two exchanges and checkpoint in memory. Only the proposal 
 
 The [README illustration](../../skills/vizfootprint/turns.svg) condenses the two turns. The host keeps the first delivered description, sends no model requests on a click, then prepares the second request with the new question. Watch for `full · Wait by desk · Tickets by desk` followed by `delta · Wait by desk`. A small dashboard may send a full update when a diff saves too little. This example checks both the chart outline and the separate measurement reader before saving the note.
 
-For your own host, load `vizfootprint-ui/styles.css` and put the charts inside the `vzf` style scope. Keep the chart changes and the human question together. See [retained context](../../skills/vizfootprint/references/turns.md) for a lost conversation, a new grant or a different dataset.
+For your own host, load `vizfootprint/ui/styles.css` and put the charts inside the `vzf` style scope. Keep the chart changes and the human question together. See [retained context](../../skills/vizfootprint/references/turns.md) for a lost conversation, a new grant or a different dataset.

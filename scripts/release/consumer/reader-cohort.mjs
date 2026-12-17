@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registryEntry } from '../../native-cohort/registry-lock.mjs';
 
-// The candidate is an explicit consumer of the archives. It never participates
+// The candidate is an explicit consumer of the archive. It never participates
 // in the checkout install, release lock or the stable registry checker.
 const stable = { agentfootprint: '20.23.0', footprintjs: '14.6.0', foottrace: '2.3.2' };
 const candidate = { agentfootprint: '21.0.0-rc.0', footprintjs: '14.11.0', foottrace: '3.3.1' };

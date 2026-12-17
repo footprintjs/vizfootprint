@@ -26,4 +26,4 @@ Across both runs and all three renderers, Enter and Space selected or cleared th
 
 Each example produced 871 bytes of chart context. With the same generated IDs, all three produced identical requests. With independent IDs, the [Claude token counter](https://platform.claude.com/docs/en/build-with-claude/token-counting) estimated 342, 349 and 348 input tokens respectively for one question plus the displayed data on Claude Haiku 4.5 (`claude-haiku-4-5-20251001`). These three samples used the same eight bars. The difference came from opaque identifiers. There was no generation and no billing measurement. A conversation with system instructions, history and tools will have a different total.
 
-[Reproduce the browser checks](README.md#run-from-local-packages) with the local core and UI archives. The browser runner makes no provider calls. Its output includes the normalized context digest so you can check parity independently.
+[Reproduce the browser checks](README.md#run-from-local-packages) with the local VizFootprint archive. The browser runner makes no provider calls. Its output includes the normalized context digest so you can check parity independently.

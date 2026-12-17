@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registryEntry } from '../../native-cohort/registry-lock.mjs';
+import { assertUnified } from './isolated.mjs';
 import { archivesFor } from './archives.mjs';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
@@ -23,8 +24,9 @@ export function inHost({ archives, online }, check) {
   });
   const write = (name, text) => writeFileSync(join(scratch, name), text);
   try {
-    const { packs } = archivesFor({ root, archives, scratch, run, report: {} });
-    const files = Object.fromEntries(packs.map(p => [p.name, './' + p.filename]));
+    const { packs, lock } = archivesFor({ root, archives, scratch, run, report: {} });
+    const archive = './' + packs[0].filename;
+    const vegaPeers = ['vega', 'vega-lite'].map(name => name + '@' + lock['node_modules/' + name].version);
     const host = createRequire(join(scratch, 'package.json'));
     write('package.json', JSON.stringify({ private: true, name: 'viz-current-host', type: 'module' }));
 
@@ -35,28 +37,21 @@ export function inHost({ archives, online }, check) {
       return JSON.parse(readFileSync(join(scratch, 'package-lock.json'), 'utf8'));
     }
 
-    function verify(lock, { defaults = false, agent = false, libraries = Object.keys(files) } = {}) {
+    function verify(lock, { defaults = false, agent = false } = {}) {
+      assertUnified(lock);
       for (const name of ['footprintjs', 'foottrace']) registryEntry(lock, name, defaults ? undefined : pins[name]);
       if (agent) registryEntry(lock, 'agentfootprint', pins.agentfootprint);
-      for (const { name, integrity } of packs.filter(p => libraries.includes(p.name))) {
+      for (const { name, integrity } of packs) {
         assert.equal(lock.packages['node_modules/' + name]?.integrity, integrity, name + ' archive changed');
       }
-      for (const name of [...libraries, 'footprintjs', ...(agent ? ['agentfootprint'] : [])]) {
+      for (const name of ['vizfootprint', 'footprintjs', ...(agent ? ['agentfootprint'] : [])]) {
         const owner = createRequire(join(scratch, 'node_modules', name, 'package.json'));
         for (const key of ['footprintjs', 'foottrace']) assert.equal(owner.resolve(key), host.resolve(key));
       }
     }
 
-    check({ scratch, files, run, install, verify, write });
+    check({ scratch, archive, vegaPeers, run, install, verify, write });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
-// Also inspect nested and aliased installs, which a top-level import test could miss.
-export function noExtras(lock) {
-  const forbidden = new Set(['agentfootprint', 'storydeck', 'footprint-storydeck']);
-  for (const [path, pkg] of Object.entries(lock.packages)) {
-    assert(!forbidden.has(path.split('/').at(-1)) && !forbidden.has(pkg.name), 'unexpected peer at ' + path);
   }
 }

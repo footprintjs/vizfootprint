@@ -8,8 +8,8 @@ first commit is theirs. Then it publishes as one HTML file that opens with no
 server.
 
 ```tsx
-import { Make } from 'vizfootprint-studio/make';
-import 'vizfootprint-ui/styles.css';
+import { Make } from 'vizfootprint/studio/make';
+import 'vizfootprint/ui/styles.css';
 
 <Make />;
 ```
@@ -86,7 +86,7 @@ Four things about that offer, and none of them are this package's ideas:
   a number stays a number, so the chart stands on a run of numbers and its drag
   emits an interval of numbers (`lineData`; the justification recorded here used
   to say *dated points only*, which was true of the code and was the same defect
-  the library's own line carried — see `vizfootprint-ui/README.md`, "A run over
+  the library's own line carried — see `ui/README.md`, "A run over
   numbers emits numbers"). The one constant rides the offer, the picker and the made
   definition alike, so the three doors cannot disagree about it.
 - **Nothing is chosen.** No offer is selected, pre-taken or defaulted; pressing
@@ -149,7 +149,7 @@ The file `make` hands over is **a copy of the page the wizard is running in**,
 with a payload block written into it and its mount emptied. Opening that file,
 the same bundle finds a payload where it found none and becomes the desk rather
 than the wizard. The desk mounts through
-[`vizfootprint-ui/story/page`'s `DashboardPage`](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/story/page/README.md)
+[`vizfootprint/ui/story/page`'s `DashboardPage`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/story/page/README.md)
 — the same boot sequence the story page walks, one lens instead of two.
 
 A story page has to be a BUILD because a definition's analyses are code and code
@@ -188,7 +188,7 @@ flow that can only be driven by a screen is a flow nobody can test, script or
 hand to an agent:
 
 ```ts
-import { assembleDef, emptyDraft, judgeStep, openDesk, proposalsFor, readTable, viewFromProposal } from 'vizfootprint-studio/make';
+import { assembleDef, emptyDraft, judgeStep, openDesk, proposalsFor, readTable, viewFromProposal } from 'vizfootprint/studio/make';
 
 const read = readTable(csv);                       // step 1's own door
 if (!read.ok) return refuse(read.refusals);
@@ -230,7 +230,7 @@ called "null", never a point at zero.
 
 The fold is not this package's. The made cells call the library's marks doors
 (`barMarks`, `lineMarks` with `combine: 'sum'`, `tableMarks` from
-`vizfootprint-ui`), the same doors any host mounting a declared view calls, so a
+`vizfootprint/ui`), the same doors any host mounting a declared view calls, so a
 made chart and a host's chart cannot fold one table two ways.
 `cells.test.tsx` keeps the fold this file used to hold as the oracle and checks
 the doors draw the same bars and points over generated tables.

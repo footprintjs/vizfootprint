@@ -1,8 +1,8 @@
 /**
  * THE PAGE ENTRY — the loans story as one file, through the library's story page.
  *
- * `StoryPage` (`vizfootprint-studio/story`) reads the payload block the build
- * wrote, and walks the one ordered boot (`vizfootprint-ui/story/page`): the saved
+ * `StoryPage` (`vizfootprint/studio/story`) reads the payload block the build
+ * wrote, and walks the one ordered boot (`vizfootprint/ui/story/page`): the saved
  * selections first, then the log replayed verbatim, then the bookmarks, then
  * `toStory`. This file does only what the page cannot: build the dashboard from
  * the payload's data (the definition is this example's, so only it can), and
@@ -12,11 +12,11 @@
 import { createRoot } from 'react-dom/client';
 import { buildDashboard } from 'vizfootprint/def';
 import { parseCSVTyped } from 'vizfootprint/data';
-import { StoryPage, type StoryLens } from 'vizfootprint-studio/story';
-import { TimeTravelBar, useTimeTravel } from 'vizfootprint-ui';
-import type { StoryPageSession } from 'vizfootprint-ui/story/page';
-import type { StoryPayload } from 'vizfootprint-ui/story/payload';
-import 'vizfootprint-ui/styles.css';
+import { StoryPage, type StoryLens } from 'vizfootprint/studio/story';
+import { TimeTravelBar, useTimeTravel } from 'vizfootprint/ui';
+import type { StoryPageSession } from 'vizfootprint/ui/story/page';
+import type { StoryPayload } from 'vizfootprint/ui/story/payload';
+import 'vizfootprint/ui/styles.css';
 import 'storydeck/storydeck.css';
 import './page.css';
 import { DECLARED, storyDef } from './def.mjs';

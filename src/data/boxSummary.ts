@@ -8,7 +8,7 @@
  *
  * PLACEMENT (the bins.ts precedent, applied identically): src/data, not ui.
  * The renderer contract refuses a chart that declares its own transforms
- * (`transforms-not-owned`), and `vizfootprint-ui`'s own rule is "import src
+ * (`transforms-not-owned`), and `vizfootprint/ui`'s own rule is "import src
  * TYPES, never src values" — so quantile math belongs where the host's row
  * semantics already live, UI-free, reachable by every consumer tier (gallery
  * host, demo hosts, agent-side analyses) without pulling React.

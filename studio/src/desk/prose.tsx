@@ -13,7 +13,7 @@
  *      goes on the title attribute, and an agent's line says so out loud.
  */
 import type { ReactNode } from 'react';
-import { ProseText, type ProseStatusView, type SessionViewState } from 'vizfootprint-ui';
+import { ProseText, type ProseStatusView, type SessionViewState } from 'vizfootprint/ui';
 import { T } from './tokens.js';
 
 /**

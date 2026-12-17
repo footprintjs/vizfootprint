@@ -1,9 +1,9 @@
 # A sequence logo, as a layer adapter from outside the library
 
-`sequenceLogo` draws a sequence logo as a layer of a frame: each position is a band slot on x, and its letters are stacked on y by information content in bits, the convention of WebLogo and logomaker. It is written only against the package's public exports (`vizfootprint-ui`), with plain SVG text and no dependency of its own, the way any consumer's adapter would be. It is an example, not part of the package.
+`sequenceLogo` draws a sequence logo as a layer of a frame: each position is a band slot on x, and its letters are stacked on y by information content in bits, the convention of WebLogo and logomaker. It is written only against the package's public exports (`vizfootprint/ui`), with plain SVG text and no dependency of its own, the way any consumer's adapter would be. It is an example, not part of the package.
 
 ```ts
-import { defaultLayerAdapters, layeredRenderer } from 'vizfootprint-ui';
+import { defaultLayerAdapters, layeredRenderer } from 'vizfootprint/ui';
 import { sequenceLogo } from './sequenceLogo.js';
 
 // the logo's options ride in the spec bag beside its kind, built as a value
@@ -20,7 +20,7 @@ const renderer = layeredRenderer({ layers: { motif }, adapters: [...defaultLayer
 - A position whose frequencies do not sum to 1, or that holds a letter outside the alphabet, is not drawn and is said in the frame's warning list, naming the position. A gap (a missing position, or one with no frequencies) is drawn empty and said.
 - A host hover outlines a position through the library's own hover rule (`markHover`, `hoverAttrs`); the pointer says the position's row id on the `hover` verb; a click selects the position as a point.
 
-Its test runs the layer port's conformance check, `checkLayerAdapter`, and passes every step. The test resolves `vizfootprint-ui` to the built package and `npm run typecheck:examples` types it against the built declarations, so the example can only use what the package exports.
+Its test runs the layer port's conformance check, `checkLayerAdapter`, and passes every step. The test resolves `vizfootprint/ui` to the built package and `npm run typecheck:examples` types it against the built declarations, so the example can only use what the package exports.
 
 ## Writing a layer adapter
 

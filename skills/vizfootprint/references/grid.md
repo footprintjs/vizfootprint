@@ -1,6 +1,6 @@
 # Place an approved chart in the existing grid
 
-Load `useDashboardCharts` from `vizfootprint-studio/dashboard-charts` on the dashboard route.
+Load `useDashboardCharts` from `vizfootprint/studio/dashboard-charts` on the dashboard route.
 Register only the measurements this person can read. Pair a stable id with a title and a typed recipe.
 
 ```tsx

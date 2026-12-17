@@ -54,7 +54,7 @@ A case that does not draw is not judged by the steps that look at the screen, an
 ## Example
 
 ```ts
-import { checkLayerAdapter } from 'vizfootprint-ui';
+import { checkLayerAdapter } from 'vizfootprint/ui';
 
 const report = await checkLayerAdapter(myLayer, [
   { name: 'three dots', spec: { kind: 'dot' }, rows, encodings: { x: 'x', y: 'y' }, frame, hover: { keys: ['a'], all: 1, some: 0 } },
@@ -63,7 +63,7 @@ const report = await checkLayerAdapter(myLayer, [
 expect(report.steps.filter((step) => !step.ok)).toEqual([]); // each failure is a sentence naming its case
 ```
 
-It needs a DOM: a browser, or jsdom in a test runner. The library's own five kinds and the notes layer pass it (`firstParty.test.tsx`), and the point, line, bar and histogram pass it again on rows from the real path (`buildDashboard` → store → the session's row door → `frameFor`), typed and untyped. The worked example from outside the library is the sequence logo in [examples/figure-adapters](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/examples/figure-adapters/sequenceLogo/README.md).
+It needs a DOM: a browser, or jsdom in a test runner. The library's own five kinds and the notes layer pass it (`firstParty.test.tsx`), and the point, line, bar and histogram pass it again on rows from the real path (`buildDashboard` → store → the session's row door → `frameFor`), typed and untyped. The worked example from outside the library is the sequence logo in [examples/figure-adapters](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/examples/figure-adapters/sequenceLogo/README.md).
 
 ## Files
 

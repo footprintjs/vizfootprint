@@ -1,5 +1,5 @@
 /**
- * `vizfootprint-studio/make` — the wizard, and the pure logic under it.
+ * `vizfootprint/studio/make` — the wizard, and the pure logic under it.
  *
  * Mount `Make` and a person with a spreadsheet ends, in four steps, with a desk
  * whose first commit is theirs — and one HTML file they can send. That is the

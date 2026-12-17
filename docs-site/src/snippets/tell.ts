@@ -1,4 +1,4 @@
-import { toStory } from 'vizfootprint-ui/story';
+import { toStory } from 'vizfootprint/ui/story';
 import { session } from './connect.ts';
 import './retrace.ts';
 import { view } from './view.ts';

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ENTRIES } from '../src/docs/entries.ts';
+import { ENTRIES, LAYERS } from '../src/docs/entries.ts';
 import { snippet } from './support/page.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,16 +17,14 @@ const docs = files('src/content/docs');
 const read = (path) => readFileSync(path, 'utf8');
 const json = (path) => JSON.parse(read(join(repo, path)));
 
-const PACKAGES = [json('package.json'), json('ui/package.json'), json('studio/package.json'), json('bridges/vega-lite/package.json')];
-const doors = new Set(PACKAGES.flatMap(({ name, exports }) => [name, ...Object.keys(exports).map((at) => name + at.slice(1))]));
-/** The packages a page can import by their own name. The studio is opened by its parts only. */
-const INSTALLED = PACKAGES.filter(({ exports }) => '.' in exports).map(({ name }) => ({ from: name }));
+const library = json('package.json');
+const doors = new Set(Object.keys(library.exports).map((at) => library.name + at.slice(1)));
 /** Spelled like a package, and something else: the demos' repository, and where the page keeps your view. */
 const NOT_A_PACKAGE = ['vizfootprint-demos', 'vizfootprint-view'];
 
-test('every import a page names is one the packages have', () => {
+test('every import a page names is exported by the one package', () => {
   const named = new Set();
-  for (const path of [...docs, ...files('src/home'), ...files('src/docs'), ...files('src/snippets')]) {
+  for (const path of [...docs, ...files('src/home'), ...files('src/gallery'), ...files('src/pipes'), ...files('src/docs'), ...files('src/snippets')]) {
     for (const [, name] of read(path).matchAll(/['"`](vizfootprint(?:-[a-z]+)*(?:\/[a-z0-9./-]+)?)['"`]/g)) named.add(name);
   }
   for (const name of NOT_A_PACKAGE) named.delete(name);
@@ -34,8 +32,8 @@ test('every import a page names is one the packages have', () => {
   assert.deepEqual([...named].filter((name) => !doors.has(name)), []);
 });
 
-test('every import the packages page lists opens', async () => {
-  for (const { from } of [...INSTALLED, ...ENTRIES]) assert.ok(Object.keys(await import(from)).length > 0, from);
+test('every entry listed on the install page opens', async () => {
+  for (const { from } of [...LAYERS, ...ENTRIES]) assert.ok(Object.keys(await import(from)).length > 0, from);
 });
 
 test('a name in code on a page is still the library’s name for it', () => {

@@ -1,6 +1,6 @@
 /** One made-up table behind every example: orders at a cafe with three shops. */
 import { buildDashboard } from 'vizfootprint';
-import { createSessionView, sessionSource, type SessionView } from 'vizfootprint-ui';
+import { createSessionView, sessionSource, type SessionView } from 'vizfootprint/ui';
 
 export interface Order extends Readonly<Record<string, unknown>> {
   readonly id: number;

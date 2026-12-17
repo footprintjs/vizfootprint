@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useViewInteractions } from 'vizfootprint-ui';
-import { GeoMap, type GeoFrame } from 'vizfootprint-ui/geo';
+import { useViewInteractions } from 'vizfootprint/ui';
+import { GeoMap, type GeoFrame } from 'vizfootprint/ui/geo';
 import { countBy, roads, shopsAt, town, waitOf, type ExampleProps } from '../cafe.ts';
 
 const NAMES = { roads: 'Roads', shops: 'Shops, by wait', names: 'Names' };

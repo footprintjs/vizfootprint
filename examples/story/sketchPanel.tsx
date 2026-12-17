@@ -13,8 +13,8 @@
  * It says no hover: it holds no rows to name.
  */
 import { useEffect, useRef, useState } from 'react';
-import { bindRenderer, emptySelection, imageRenderer, renderHoverOn, useDashboardHover } from 'vizfootprint-ui';
-import type { BoundRenderer, DashboardHover, RenderResource, RendererCallbacks } from 'vizfootprint-ui';
+import { bindRenderer, emptySelection, imageRenderer, renderHoverOn, useDashboardHover } from 'vizfootprint/ui';
+import type { BoundRenderer, DashboardHover, RenderResource, RendererCallbacks } from 'vizfootprint/ui';
 import type { PictureDecl } from 'vizfootprint/def';
 
 /** What the panel needs from the opened dashboard: the declaration and its bytes. */

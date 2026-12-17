@@ -16,7 +16,7 @@ import {
   useSessionView,
   useTimeTravel,
   useViewInteractions,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 import { ROWS, flightBars, shareBars, type SplitBy } from './bars.ts';
 import { openDesk, type Asked } from './desk.ts';
 import { glideTo } from './glideTo.ts';

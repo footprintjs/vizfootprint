@@ -22,8 +22,8 @@
  * hover is never recorded; the picture holds no rows and stays unlit.
  */
 import { useMemo, type ReactNode } from 'react';
-import { ChartFrame, VizBar, VizHistogram, hoverPortOn, keepPredicate, selectionForView, useDashboardHover, useSessionView } from 'vizfootprint-ui';
-import type { BarDatum, DashboardHover, HistogramBinDatum, SessionView, SessionViewState } from 'vizfootprint-ui';
+import { ChartFrame, VizBar, VizHistogram, hoverPortOn, keepPredicate, selectionForView, useDashboardHover, useSessionView } from 'vizfootprint/ui';
+import type { BarDatum, DashboardHover, HistogramBinDatum, SessionView, SessionViewState } from 'vizfootprint/ui';
 import { equalWidthBins, recountBins, type Row } from 'vizfootprint/data';
 import { groupList } from 'vizfootprint/def';
 import { KEY, TABLE } from './def.mjs';

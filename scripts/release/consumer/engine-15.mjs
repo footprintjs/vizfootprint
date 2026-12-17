@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registryEntry } from '../../native-cohort/registry-lock.mjs';
+import { noExtras } from './isolated.mjs';
 import { archivesFor } from './archives.mjs';
 
 const engine = {
@@ -36,6 +37,7 @@ try {
   const lockPath = join(scratch, 'package-lock.json');
   const bytes = readFileSync(lockPath);
   const consumer = JSON.parse(bytes);
+  noExtras(consumer);
   registryEntry(consumer, 'footprintjs', engine);
   registryEntry(consumer, 'foottrace', reader);
   assert.equal(consumer.packages['node_modules/vizfootprint'].integrity, core.integrity);

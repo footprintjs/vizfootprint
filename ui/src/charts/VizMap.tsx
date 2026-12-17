@@ -78,7 +78,7 @@ export interface RegionDatum {
 }
 
 export interface VizMapProps {
-  /** Optional projected camera and clip, shared with the layers in vizfootprint-ui/geo. */
+  /** Optional projected camera and clip, shared with the layers in vizfootprint/ui/geo. */
   readonly mapSpace?: MapSpace;
   readonly overlay?: ReactNode;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */

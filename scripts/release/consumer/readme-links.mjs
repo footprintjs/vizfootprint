@@ -34,7 +34,7 @@ export function brokenLinks({ files, version, read, inRepository }) {
   });
 }
 
-/** The rule, on the packages as they are installed. */
+/** Apply the rule to the installed package. */
 export function checkReadmeLinks({ root, scratch, report }) {
   const broken = report.packs.flatMap(({ name, version }) => {
     const pkg = join(scratch, 'node_modules', name);

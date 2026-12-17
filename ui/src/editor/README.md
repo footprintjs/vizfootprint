@@ -1,9 +1,9 @@
 # editor — edit where the interaction happened
 
-`vizfootprint-ui/editor` is its own entry point: a **chart editor** with one chart's editable fields, and a floating **side drawer** for a host without a cockpit. Inside the cockpit, prefer its `aside` prop: the panel pushes the dashboard aside and animates, so the charts stay in view and a change is seen happening — never a modal. Every edit is an act the **host** lands as a commit — the component never talks to a session, the same law as the link matrix — so undo, time travel and compare carry the edits for free.
+`vizfootprint/ui/editor` is its own entry point: a **chart editor** with one chart's editable fields, and a floating **side drawer** for a host without a cockpit. Inside the cockpit, prefer its `aside` prop: the panel pushes the dashboard aside and animates, so the charts stay in view and a change is seen happening — never a modal. Every edit is an act the **host** lands as a commit — the component never talks to a session, the same law as the link matrix — so undo, time travel and compare carry the edits for free.
 
 ```tsx
-import { EditorDrawer, ChartEditor } from 'vizfootprint-ui/editor';
+import { EditorDrawer, ChartEditor } from 'vizfootprint/ui/editor';
 
 <EditorDrawer open={editing !== null} title={`Edit ${editing}`} onClose={() => setEditing(null)}>
   <ChartEditor

@@ -5,8 +5,8 @@ the same dashboard. Match stable source keys, even when views translate,
 abbreviate or reorder the displayed labels.
 
 ```tsx
-import type { BarDatum } from 'vizfootprint-ui';
-import { createRecordLinks } from 'vizfootprint-ui/compose';
+import type { BarDatum } from 'vizfootprint/ui';
+import { createRecordLinks } from 'vizfootprint/ui/compose';
 
 const links = createRecordLinks();
 const regionIds = new Map([['Ras Al Khaimah', 'RK'], ['Ajman', 'AJ']]);
@@ -46,8 +46,8 @@ both the count and its members. Bind the destination once per row. Here
 each detail bar represents one order.
 
 ```tsx
-import type { BarDatum, HistogramBinDatum } from 'vizfootprint-ui';
-import { createRecordLinks } from 'vizfootprint-ui/compose';
+import type { BarDatum, HistogramBinDatum } from 'vizfootprint/ui';
+import { createRecordLinks } from 'vizfootprint/ui/compose';
 
 const links = createRecordLinks();
 const binRef = (bin: HistogramBinDatum) => links.bindGroup('sizes', bin.x0, {
@@ -62,7 +62,7 @@ and `orderRef` to `VizBar` or `barRenderer`. Hovering or focusing the
 bin outlines all its orders. After verifying a pointer landing,
 `links.point('sizes', bin.x0)` uses that same group. A press still
 emits one interval through the normal selection port. Use
-`useViewInteractions(view, 'sizes', { hover })` from `vizfootprint-ui`
+`useViewInteractions(view, 'sizes', { hover })` from `vizfootprint/ui`
 to get the histogram's `onEmit`, `selection` and `hover` props.
 The detail chart can apply its own `useViewInteractions` result's
 `keep` predicate to follow the filter and replay.

@@ -11,7 +11,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { SessionView } from 'vizfootprint-ui';
+import type { SessionView } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
 import { DeskFigure } from './figure.js';
 import { DESK_TOKENS, deskTokenVar } from './tokens.js';

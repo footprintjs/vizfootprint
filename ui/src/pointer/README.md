@@ -11,12 +11,12 @@ made the act: the host hands it a **placement** (plain data) and a `land`
 callback, and lands the act itself when `land` is called. For an agent's tool
 calls, `onScreen` does that joining (below, "A tool call on screen").
 
-The renderer has its own entry, `vizfootprint-ui/pointer`. A server can import
-the tool menu and instructions from `vizfootprint-ui/screen` without loading
+The renderer has its own entry, `vizfootprint/ui/pointer`. A server can import
+the tool menu and instructions from `vizfootprint/ui/screen` without loading
 the renderer. See [follow-up questions and sequential points](FOLLOW_UPS.md).
 
 ```ts
-const { createPointer, placementOf } = await import('vizfootprint-ui/pointer');
+const { createPointer, placementOf } = await import('vizfootprint/ui/pointer');
 
 const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
 const stop = new AbortController();
@@ -41,9 +41,9 @@ to the **same** direct `VizBar` that receives the authorized aggregates.
 Keep the port outside the render function. Import the UI stylesheet once.
 
 ```tsx
-import 'vizfootprint-ui/styles.css';
-import { VizBar } from 'vizfootprint-ui';
-import { createVizScreenTools, vizScreenInstructions } from 'vizfootprint-ui/pointer';
+import 'vizfootprint/ui/styles.css';
+import { VizBar } from 'vizfootprint/ui';
+import { createVizScreenTools, vizScreenInstructions } from 'vizfootprint/ui/pointer';
 
 const systemInstructions = vizScreenInstructions();
 const screen = createVizScreenTools({
@@ -145,7 +145,7 @@ the same two schemas and validate arguments against them before routing.
 For example, the host can supply these executors for the port above.
 
 ```ts
-import { createVizScreenContext } from 'vizfootprint-ui/pointer';
+import { createVizScreenContext } from 'vizfootprint/ui/pointer';
 
 const context = createVizScreenContext(screen);
 const instructions = vizScreenInstructions({ changes: true });
@@ -197,7 +197,7 @@ detaches it. For visx, keep `const refs = attachVisx(screen.marks(id))`
 stable per chart. Bind `ref={refs.root}` on the SVG and use
 `innerRef={refs.bar({ key, label, measure })}` on each approved `Bar`
 or `innerRef={refs.point({ key, label, measure })}` on each drawn `Circle`.
-The [renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/examples/renderer-bridge/README.md)
+The [renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/examples/renderer-bridge/README.md)
 (source checkout only, `examples/renderer-bridge/`) runs the same two
 bar charts through all three renderers and tests line and scatter points
 in both external renderers in Chromium.
@@ -224,8 +224,8 @@ Mount the authorized charts inside `DashboardContextProvider` with this
 `assistant.bar(id)` or `assistant.marks(id)` to the chart as above.
 
 ```ts
-import { createDashboardContext } from 'vizfootprint-ui';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createDashboardContext } from 'vizfootprint/ui';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 const dashboard = createDashboardContext({ includeValues: false, includeHover: false });
 const assistant = createVizDashboardAssistant(dashboard, {
@@ -265,7 +265,7 @@ The host must independently validate browser inputs before trusting them.
 
 For descriptions first and values only on demand, use the synchronous
 `assistant.prepare(completeHistoryRetained)`. It exposes the same tools.
-All new turns retire old mark IDs. The [host example](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/skills/vizfootprint/examples/chat.mjs)
+All new turns retire old mark IDs. The [host example](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/skills/vizfootprint/examples/chat.mjs)
 demonstrates both paths.
 
 The optional investigation (`compare`, `trend` or `distribution`) changes
@@ -337,7 +337,7 @@ approval. The host keeps the data and the full session result locally.
 
 ```ts
 import { vizAsTools } from 'vizfootprint/agent';
-import { createVizChartActions } from 'vizfootprint-ui/pointer';
+import { createVizChartActions } from 'vizfootprint/ui/pointer';
 
 const actions = createVizChartActions(vizAsTools(session, { gestures: ['hover'] }), {
   pointer, views, hover: dashboardHover.set, revision, signal: controller.signal,
@@ -551,7 +551,7 @@ band of categories, `rowField` the field its rows or nodes are named by, and
 map's `regionField`, and `colorField` the field it shows as colour with a
 legend a press acts on, a scatter's `color` with `selectGroups`; `zooms` names
 the channels its chart can draw a window on, its renderer's `canPanZoom`
-(`panZoomChannels`, `vizfootprint-ui/contract`), each with how its axis places
+(`panZoomChannels`, `ui/src/contract`), each with how its axis places
 values now, `{ kind: 'numbers' | 'dates', transform?: 'linear' | 'log' }` (a
 scatter: `{ x: { kind: 'numbers' }, y: { kind: 'numbers' } }`, with
 `transform: 'log'` on an axis drawn so; a line over dates: `{ x: { kind:
@@ -691,7 +691,7 @@ and the tool's result says how it was shown:
 
 ```ts
 import { buildDashboard, vizAsTools } from 'vizfootprint/agent';
-const { createPointer, onScreen } = await import('vizfootprint-ui/pointer');
+const { createPointer, onScreen } = await import('vizfootprint/ui/pointer');
 
 const session = buildDashboard(def).createSession();
 const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
@@ -932,7 +932,7 @@ being shown, so its play may end `no-place` and land by the default `landOn`.
 **`hover(state, actor)`**, when given, lights rows on the host's other charts.
 The rows are lit for the agent's look, so `actor` is always `'agent'` (the
 session's word for that actor). A host that passes its dashboard hover's `set`
-itself (`vizfootprint-ui` · `createDashboardHover().set`) is right with no
+itself (`vizfootprint/ui` · `createDashboardHover().set`) is right with no
 change: that store holds one transient hover per actor, so the agent's lit
 rows never overwrite the hover of the person and ending them never wipes it.
 A host that wraps `set` must pass the actor on: `(state, actor) =>

@@ -33,9 +33,9 @@
  * which the host draws in the figure's caption. The read-only guard and the
  * caption are the host's (React, in `./StoryStage.tsx`); nothing here draws.
  */
-import type { DescribeOutcome } from 'vizfootprint-ui';
-import { landRef, refName, refusalOf, replayPath, sectionIndexOf } from 'vizfootprint-ui/story';
-import type { StoryPost, StoryRef, StoryRefAt } from 'vizfootprint-ui/story';
+import type { DescribeOutcome } from 'vizfootprint/ui';
+import { landRef, refName, refusalOf, replayPath, sectionIndexOf } from 'vizfootprint/ui/story';
+import type { StoryPost, StoryRef, StoryRefAt } from 'vizfootprint/ui/story';
 
 /**
  * Plain coordinates at the Studio boundary. Importing StoryDeck's declaration

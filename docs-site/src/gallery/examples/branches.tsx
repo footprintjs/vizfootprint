@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ExampleProps } from '../cafe.ts';
-import { BranchMap, useSessionView } from 'vizfootprint-ui';
+import { BranchMap, useSessionView } from 'vizfootprint/ui';
 
 export default function Example({ view, session }: ExampleProps) {
   const { commits, cursor, head, bookmarks, paths } = useSessionView(view);

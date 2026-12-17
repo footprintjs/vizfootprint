@@ -4,7 +4,7 @@ This example mounts real bars and lines through the public React components. The
 one dashboard context and lets `ChartFrame` observe its container. The [host](host.jsx)
 also supplies each line's y binding to `VizFrame` and places an SVG decoration over the bars.
 
-From a consumer with `vizfootprint`, `vizfootprint-ui`, React, React DOM, esbuild,
+From a consumer with `vizfootprint`, React, React DOM, esbuild,
 `playwright-core` and a local Chromium installation, run
 
 ```sh

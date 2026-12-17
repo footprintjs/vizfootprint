@@ -13,7 +13,7 @@ export const isGuide = file => file.endsWith('.md') && file !== 'CHANGELOG.md';
 // Include every shipped guide, even files outside the navigation index such as AGENTS.md.
 export function guideFiles(dir, files) {
   const paths = files.flatMap(file => {
-    if (file !== 'src' && !file.startsWith('skills/')) return [file];
+    if (file !== 'src' && !file.endsWith('/src') && !file.startsWith('skills/')) return [file];
     const folder = new URL('../../' + posix.join(dir, file) + '/', import.meta.url);
     return readdirSync(folder, { recursive: true }).map(name => posix.join(file, name.replaceAll('\\', '/')));
   });

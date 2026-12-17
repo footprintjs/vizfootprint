@@ -11,7 +11,7 @@ Give it `onChange` and every cell becomes a select; the host receives one edge
 per change and lands it as a `link` commit. The component never talks to a
 session, so undo and time travel come from the log like every other act.
 
-Own entry point: `import { LinkMatrix } from 'vizfootprint-ui/links'`. An app
+Own entry point: `import { LinkMatrix } from 'vizfootprint/ui/links'`. An app
 that never edits links never bundles it.
 
 | file | one job |

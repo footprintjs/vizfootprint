@@ -5,7 +5,7 @@ label and source-row count. When two charts have the same title and category,
 only the registered view identifies the subject.
 
 ```ts
-import { createVizDashboardAssistant, SCREEN_FOCUS_LIMIT } from 'vizfootprint-ui/pointer';
+import { createVizDashboardAssistant, SCREEN_FOCUS_LIMIT } from 'vizfootprint/ui/pointer';
 
 const assistant = createVizDashboardAssistant(dashboard, {
   charts,
@@ -38,7 +38,7 @@ When possible the tool also returns refreshed focus within its byte limit.
 `turn.leaders(chart)` compares all visible measurements in that current chart,
 even after a delta. It refuses pages, omissions, empty charts and expired turns.
 A server with a verified full measurement can call
-`screenLeaders(read, chart)` from `vizfootprint-ui/screen`. The host remains
+`screenLeaders(read, chart)` from `vizfootprint/ui/screen`. The host remains
 responsible for checking freshness and authority. An unavailable measurement
 cannot support a ranking.
 

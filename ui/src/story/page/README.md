@@ -1,6 +1,6 @@
 # story/page — the whole desk, its story and its data, as ONE file
 
-`toStory` writes a post. The stage (`vizfootprint-studio/story` · `StoryStage`, the app's — this
+`toStory` writes a post. The stage (`vizfootprint/studio/story` · `StoryStage`, the app's — this
 library imports no StoryDeck) mounts that post over a live session inside a running cockpit. This is
 the third thing: a host runs a build and gets **one HTML file** a person can
 send or drop on a static host. It opens from `file://` with no server, and it carries the definition,
@@ -13,7 +13,7 @@ the reader's own acts land on their own branch and never on the author's.
 
 ```tsx
 // the host's page entry — file one of the recipe
-import { StoryPage } from 'vizfootprint-studio/story';   // the story-shaped page is the app's; this door is its boot + payload
+import { StoryPage } from 'vizfootprint/studio/story';   // the story-shaped page is the app's; this door is its boot + payload
 
 <StoryPage
   open={(payload) => buildDashboard(myDef(tablesFrom(payload.data))).createSession()}
@@ -36,7 +36,7 @@ or advance on a timer. For a story that drives a live session, use the
 
 ```tsx
 import { useState } from 'react';
-import { StorySlides } from 'vizfootprint-ui/story/page';
+import { StorySlides } from 'vizfootprint/ui/story/page';
 
 type Finding = { id: string; title: string; detail: string };
 
@@ -157,12 +157,12 @@ with the sizes measured off the file itself rather than written down:
 
 `StoryPage` is for something a reader walks through. `DashboardPage` is its sibling for
 something a person was simply *sent*: the desk, in one file, with whatever acts were on it when it
-was published. An authoring wizard publishes through this one — `vizfootprint-studio/make` writes a
+was published. An authoring wizard publishes through this one — `vizfootprint/studio/make` writes a
 definition, opens a desk, and hands the file to whoever asked for it — and so does any host that
 wants the desk without the narrative.
 
 ```tsx
-import { DashboardPage } from 'vizfootprint-ui/story/page';
+import { DashboardPage } from 'vizfootprint/ui/story/page';
 
 <DashboardPage
   open={(payload) => buildDashboard(myDef(payload.data)).createSession()}
@@ -192,8 +192,8 @@ anything to say about.
 
 | door | what it is | who loads it |
 |---|---|---|
-| `vizfootprint-ui/story/page` | `DashboardPage`, `bootStory` / `bootSession`, and the ports they drive (`StoryPage`, built on them, is `vizfootprint-studio/story`'s) | the browser |
-| `vizfootprint-ui/story/payload` | the codec: `encodeStoryPayload` / `decodeStoryPayload` / `storyPayloadScript` / `readStoryPayload` | the BUILD, in plain Node — and the page |
+| `vizfootprint/ui/story/page` | `DashboardPage`, `bootStory` / `bootSession`, and the ports they drive (`StoryPage`, built on them, is `vizfootprint/studio/story`'s) | the browser |
+| `vizfootprint/ui/story/payload` | the codec: `encodeStoryPayload` / `decodeStoryPayload` / `storyPayloadScript` / `readStoryPayload` | the BUILD, in plain Node — and the page |
 
 The build writes what the page reads, so both need the codec and only one of them can load a
 renderer. `story/page` pulls React (and the story page built on it, a scroll lens); a Vite config runs
@@ -213,8 +213,8 @@ on Vite** — the recipe is documentation, and the demo is its test.
 ```tsx
 import { createRoot } from 'react-dom/client';
 import { buildDashboard } from 'vizfootprint/agent';
-import { StoryPage } from 'vizfootprint-studio/story';
-import 'vizfootprint-ui/styles.css';
+import { StoryPage } from 'vizfootprint/studio/story';
+import 'vizfootprint/ui/styles.css';
 import 'storydeck/storydeck.css';
 import { myDef, DECLARED } from '../../src/def.js';
 import { tablesFromCsv } from '../../src/etl.js';   // pure — a browser runs this ETL
@@ -240,7 +240,7 @@ createRoot(document.getElementById('root')!).render(
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { encodeStoryPayload, formatBytes, storyPayloadScript } from 'vizfootprint-ui/story/payload';
+import { encodeStoryPayload, formatBytes, storyPayloadScript } from 'vizfootprint/ui/story/payload';
 
 function storyPayload(): Plugin {
   return {

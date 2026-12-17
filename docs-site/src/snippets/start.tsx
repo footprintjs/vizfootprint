@@ -7,8 +7,8 @@ import {
   sessionSource,
   useTimeTravel,
   useViewInteractions,
-} from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+} from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 const orders = [
   { id: 1, region: 'North', product: 'Tea', units: 12 },

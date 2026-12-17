@@ -1,10 +1,10 @@
 /** The board at work. A real session, a real chart, its real context, and an agent that reads only what it is given. */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { buildDashboard, vizAsTools } from 'vizfootprint';
-import { DashboardContextProvider, VizBar, createDashboardContext, createSessionView, createViewLocators, sessionSource, useSessionView, useViewInteractions } from 'vizfootprint-ui';
-import { createPointer, createVizDashboardAssistant, onScreen } from 'vizfootprint-ui/pointer';
-import { applyMeasurementUpdate } from 'vizfootprint-ui/screen';
-import 'vizfootprint-ui/styles.css';
+import { DashboardContextProvider, VizBar, createDashboardContext, createSessionView, createViewLocators, sessionSource, useSessionView, useViewInteractions } from 'vizfootprint/ui';
+import { createPointer, createVizDashboardAssistant, onScreen } from 'vizfootprint/ui/pointer';
+import { applyMeasurementUpdate } from 'vizfootprint/ui/screen';
+import 'vizfootprint/ui/styles.css';
 import { Tubes, type Parcel, type PipeId } from './Tubes.tsx';
 import { WAITS, byShop } from './cafe.ts';
 

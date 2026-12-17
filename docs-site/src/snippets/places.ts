@@ -1,5 +1,5 @@
-import { createViewLocators } from 'vizfootprint-ui';
-import type { ViewLookup } from 'vizfootprint-ui/pointer';
+import { createViewLocators } from 'vizfootprint/ui';
+import type { ViewLookup } from 'vizfootprint/ui/pointer';
 
 // show
 export const locators = createViewLocators(['share', 'flown']);

@@ -1,7 +1,7 @@
 import { createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import 'vizfootprint-ui/styles.css';
+import 'vizfootprint/ui/styles.css';
 import { mountAssistant } from './dashboard.mjs';
 import { connect } from './chat.mjs';
 import { scripted, show, change, start } from './model.mjs';

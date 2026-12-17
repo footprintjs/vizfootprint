@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { SelectionChips, TimeTravelBar, VizBar, VizCockpit, VizLine, useSessionView, useTimeTravel, useViewInteractions } from 'vizfootprint-ui';
+import { SelectionChips, TimeTravelBar, VizBar, VizCockpit, VizLine, useSessionView, useTimeTravel, useViewInteractions } from 'vizfootprint/ui';
 import { countBy, waitByDay } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

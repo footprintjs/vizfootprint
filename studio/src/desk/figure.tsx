@@ -11,7 +11,7 @@
  * story asked for four is a figure that has lied about what it is.
  */
 import { useState, type ReactNode } from 'react';
-import { ChartFrame, createDashboardHover, hoverPort, useSessionView, viewTableOf, type DashboardHover, type SessionView } from 'vizfootprint-ui';
+import { ChartFrame, createDashboardHover, hoverPort, useSessionView, viewTableOf, type DashboardHover, type SessionView } from 'vizfootprint/ui';
 import { useDeskProjection } from './projection.js';
 import { deskTokenStyle, T, type DeskTokens } from './tokens.js';
 import type { DeskChart, DeskCharts } from './types.js';

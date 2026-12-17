@@ -14,6 +14,7 @@
  * | no screen                              | `window`, `document` undefined             | the door opens and the session dispatches            |
  * | nothing it imports reaches a screen    | the import graph, read by the TS parser    | no React, no `.tsx`, no `window`/`document` name      |
  */
+import { screenPackages } from '../screenPackages.fixture.js';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -219,8 +220,6 @@ describe('openSession — no screen', () => {
 // ── the import graph, read by the TypeScript parser ─────────────────────────────
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** A screen package or a test-DOM package: a module the door, or anything it imports, must never name. */
-const SCREEN_PACKAGES = /^(react|react-dom|vizfootprint-ui|jsdom|@testing-library)(\/|$)/;
 const SCREEN_GLOBALS = new Set(['window', 'document']);
 
 /** Every module a file names: `import`, `export … from`, `import()` and `require()`. */
@@ -291,7 +290,7 @@ describe('openSession — nothing it reaches is screen code', () => {
   });
 
   it('names no React, no screen package and no test DOM, at any depth', () => {
-    const offending = [...reached].flatMap(([file, tree]) => specifiersOf(tree).filter((spec) => SCREEN_PACKAGES.test(spec)).map((spec) => `${name(file)} → ${spec}`));
+    const offending = [...reached].flatMap(([file, tree]) => specifiersOf(tree).filter((spec) => screenPackages.test(spec)).map((spec) => `${name(file)} → ${spec}`));
     expect(offending).toEqual([]);
   });
 

@@ -9,7 +9,7 @@
  * `vizfootprint` library must be able to gate an agent's proposed chart with
  * ZERO charting dependency installed — an agent pre-flights a spec, the session
  * ledgers it as a hypothesis, all before any bridge exists. The actual RENDER
- * is a bridge/UI concern (`bridges/vega-lite`, `vizfootprint-ui`). So the
+ * is a bridge/UI concern (`bridges/vega-lite`, `vizfootprint/ui`). So the
  * SHAPE RULE (what counts as a host-owned transform, what counts as
  * unsupported multi-view composition, what a single-view spec is) is defined
  * HERE and CONSUMED by the bridge (`bridges/vega-lite/src/specGate.ts` calls

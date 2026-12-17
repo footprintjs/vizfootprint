@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { PACKAGES } from '../lockstep.mjs';
 import { CHECKSUM_FILES, checksumText } from '../checksums.mjs';
 import { writeSnapshot } from '../snapshot.mjs';
 import { checkInventory, checkOrigin, checkRun, json, repo } from './verify.mjs';
 
+const targets = [{ name: 'vizfootprint' }];
 const jobs = ['Node 22', 'Node 24', 'installed-examples (22)', 'installed-examples (24)']
   .map(name => ({ name, conclusion: 'success' }));
 const run = { repository: { full_name: repo }, path: '.github/workflows/checks.yml', event: 'push',
@@ -32,13 +32,13 @@ test('source, tree, run and attempt must match the tested Node 24 snapshot', () 
   for (const key of Object.keys(source)) assert.throws(() => checkOrigin({ ...source, [key]: 'different' }, origin));
 });
 
-test('only the specified four archives and their matching reports qualify', t => {
+test('only one matching root archive and its checksums qualify', t => {
   const root = mkdtempSync(join(tmpdir(), 'viz-inventory-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, 'snapshot');
-  const packages = PACKAGES.map(({ name }) => ({ manifest: { name, exports: { '.': './index.js' } } }));
+  const packages = targets.map(({ name }) => ({ manifest: { name, exports: { '.': './index.js' } } }));
   const version = '1.0.0';
-  const archives = PACKAGES.map(({ name }) => {
+  const archives = targets.map(({ name }) => {
     const filename = name + '-' + version + '.tgz';
     const bytes = Buffer.from(name);
     const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
@@ -51,7 +51,8 @@ test('only the specified four archives and their matching reports qualify', t =>
   const reports = json(join(dir, 'npm-pack-all.json'));
   const { assets } = json(join(dir, 'source.json'));
   const check = (items = reports) => checkInventory(dir, items, assets, packages, version);
-  assert.equal(check().length, 4);
+  assert.equal(check().length, 1);
+  assert.throws(() => check([...reports, ...reports]));
   assert.throws(() => check(reports.slice(1)));
   for (const change of [{ version: 'wrong' }, { integrity: 'different' }, { name: 'extra' }, { files: [] }]) {
     assert.throws(() => check([{ ...reports[0], ...change }, ...reports.slice(1)]));

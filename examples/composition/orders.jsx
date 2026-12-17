@@ -4,8 +4,8 @@ import { buildDashboard } from 'vizfootprint/def';
 import {
   createDashboardContext, createDashboardHover, createSessionView, DashboardContextProvider,
   histogramMarks, sessionSource, useViewInteractions, VizBar, VizHistogram,
-} from 'vizfootprint-ui';
-import { createRecordLinks, DataTime } from 'vizfootprint-ui/compose';
+} from 'vizfootprint/ui';
+import { createRecordLinks, DataTime } from 'vizfootprint/ui/compose';
 
 const rows = [
   { id: 'a', year: 2024, cost: 2 }, { id: 'b', year: 2024, cost: 6 }, { id: 'c', year: 2024, cost: 10 },

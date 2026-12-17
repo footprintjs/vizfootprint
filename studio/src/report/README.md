@@ -7,17 +7,17 @@ dashboard's filters, timeline and history alone.
 
 ## Load only when the reader opens
 
-The `vizfootprint-studio/report` entry is independent of the dashboard editor
-and the scrolling story player. It needs the matching core and UI libraries
-and React. It does not load StoryDeck. Use a dynamic import at the point where
+The `vizfootprint/studio/report` entry is independent of the dashboard editor
+and the scrolling story player. It needs React and React DOM.
+It does not load StoryDeck. Use a dynamic import at the point where
 the reader opens. Import types separately so they add no runtime dependency.
 
 ```tsx
 import { lazy, Suspense } from 'react';
-import type { FindingReportProps } from 'vizfootprint-studio/report';
+import type { FindingReportProps } from 'vizfootprint/studio/report';
 
 const Report = lazy(async () => ({
-  default: (await import('vizfootprint-studio/report')).FindingReport,
+  default: (await import('vizfootprint/studio/report')).FindingReport,
 }));
 
 function ReportPane({ open, ...props }: FindingReportProps & { open: boolean }) {
@@ -40,7 +40,7 @@ Try [the complete saved group example](saved-group.md) to write a note,
 restore a checkpoint and export the cited bars without a running dashboard.
 
 ```tsx
-import { reportFromNotes, ReportReader } from 'vizfootprint-studio/report'
+import { reportFromNotes, ReportReader } from 'vizfootprint/studio/report'
 
 const paragraphs = reportFromNotes(session, access)
 const reader = <ReportReader session={session} paragraphs={paragraphs}
@@ -70,7 +70,7 @@ For a group enable `recordNoteGroups: true` at authoring time and
 the ordered checkpoint. Verify that all projected IDs are present on
 distinct marks in the chart at the saved version and extent. The default
 point reader still refuses multiple filters. See the
-[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
+[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
 for the table limit and the difference between a saved rule and a position.
 
 ## Save the words with the evidence
@@ -89,7 +89,7 @@ for the table limit and the difference between a saved rule and a position.
    authorized storage. Reopen it with the same dashboard definition,
    session options and data revision. Give the reader the restored session
    and a fresh immutable grant for that reader. See the
-   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/session/noteCitation/README.md).
+   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/session/noteCitation/README.md).
 
 Two sources can cite exactly the same words, as when a note comes from
 `noteFromMarkers('Both reached 83 [1][2].', steps)`. If spans coincide,
@@ -107,8 +107,8 @@ grant stable when changing the layout.
 
 ```tsx
 import { useState } from 'react';
-import { FindingReport, ReportTemplatePicker } from 'vizfootprint-studio/report';
-import type { FindingReportProps, ReportTemplate } from 'vizfootprint-studio/report';
+import { FindingReport, ReportTemplatePicker } from 'vizfootprint/studio/report';
+import type { FindingReportProps, ReportTemplate } from 'vizfootprint/studio/report';
 
 export function Reader(props: FindingReportProps) {
   const [template, setTemplate] = useState<ReportTemplate>('scroll');
@@ -142,7 +142,7 @@ findings as a continuous report or one paragraph per slide.
 
 ```tsx
 import { useState } from 'react';
-import { ReportReader, type FindingReportProps } from 'vizfootprint-studio/report';
+import { ReportReader, type FindingReportProps } from 'vizfootprint/studio/report';
 
 export function Presentation(props: FindingReportProps) {
   const [mode, setMode] = useState<'read' | 'slides'>('read');
@@ -159,7 +159,7 @@ export function Presentation(props: FindingReportProps) {
 
 In `read` mode only the `FindingReport` props are needed. The host supplies
 the scroll container. In `slides` mode the reader loads `StorySlides` from
-the matching `vizfootprint-ui/story/page` package. Give the slide page a
+the `vizfootprint/ui/story/page` entry. Give the slide page a
 height in CSS to scroll longer findings. Previous, Next, and the focused
 page's arrow, Home and End keys request a zero-based index. The host
 controls when the new slide appears. Extra actions sit beside navigation
@@ -175,7 +175,7 @@ session or edits its filters.
 ## Choose the layout per paragraph
 
 ```tsx
-import type { InlineChart, ReportParagraph } from 'vizfootprint-studio/report';
+import type { InlineChart, ReportParagraph } from 'vizfootprint/studio/report';
 import { layerAddress } from 'vizfootprint/def';
 
 const charts = new Map<string, InlineChart>([
@@ -269,7 +269,7 @@ be empty in a static export.
 
 ```tsx
 import { renderToStaticMarkup } from 'react-dom/server'
-import { renderStaticReport } from 'vizfootprint-studio/report'
+import { renderStaticReport } from 'vizfootprint/studio/report'
 
 const html = await renderStaticReport({ session, access, charts, paragraphs }, renderToStaticMarkup)
 ```

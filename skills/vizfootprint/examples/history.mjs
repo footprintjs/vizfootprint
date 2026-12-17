@@ -5,8 +5,8 @@ import { buildDashboard } from 'vizfootprint/def';
 import { dashboardChartTools } from 'vizfootprint/dashboard-charts';
 import { vizAsTools } from 'vizfootprint/agent';
 import { openOrderedHistory, readNoteCitation, restoreOrderedHistory } from 'vizfootprint/session';
-import { createSessionView, sessionSource, timeTravelOf } from 'vizfootprint-ui';
-import { createDashboardChartHistory } from 'vizfootprint-studio/dashboard-charts';
+import { createSessionView, sessionSource, timeTravelOf } from 'vizfootprint/ui';
+import { createDashboardChartHistory } from 'vizfootprint/studio/dashboard-charts';
 
 const rows = [{ id: 'n', desk: 'North', wait: 8 }, { id: 's', desk: 'South', wait: 3 }];
 const definition = {

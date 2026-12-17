@@ -12,7 +12,7 @@ So each built-in kind has one door here. A host mounts a declared view without
 writing a fold, and the studio's wizard calls the same doors.
 
 ```ts
-import { barMarks, histogramMarks, selectionForView, undrawnWords } from 'vizfootprint-ui';
+import { barMarks, histogramMarks, selectionForView, undrawnWords } from 'vizfootprint/ui';
 
 const selection = selectionForView(state.selections, 'prices', 'intersect', state.links, state.cleared);
 const { marks, drawn, undrawn } = histogramMarks({ rows, encodings: { x: 'price' }, selection, idField: 'id' });

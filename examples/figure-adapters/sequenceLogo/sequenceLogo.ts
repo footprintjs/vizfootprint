@@ -1,6 +1,6 @@
 /**
  * A SEQUENCE LOGO, as a layer adapter written from outside the library: it
- * imports only the package's public exports (`vizfootprint-ui`), the way any
+ * imports only the package's public exports (`vizfootprint/ui`), the way any
  * consumer would, and draws plain SVG with no dependency of its own.
  *
  * - x: one band slot per position, in the frame's band order when the frame
@@ -15,7 +15,7 @@
  * - a position it cannot draw, and a gap, are warnings in the frame's list
  *   (`context.report`), never drawn in the picture.
  */
-import { hoverAttrs, hoverPort, hoverWords, markHover, type LayerAdapter, type LayerFacts, type MarkDraw } from 'vizfootprint-ui';
+import { hoverAttrs, hoverPort, hoverWords, markHover, type LayerAdapter, type LayerFacts, type MarkDraw } from 'vizfootprint/ui';
 import { bitsWords, logoPlan, logoWords, type LogoColumn, type LogoSpec } from './plan.js';
 
 export type { LogoSpec } from './plan.js';

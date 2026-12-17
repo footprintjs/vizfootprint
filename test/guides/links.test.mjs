@@ -16,9 +16,14 @@ describe('README.md: a count written as a word is the count in the code', () => 
     expect(section('Not yet')).toContain(`\`since\` works from the last ${word(LENS_MEMO_DEPTH)} positions the agent read`);
   });
 
-  it('the number of packages in the install guide', () => {
-    const count = word(1 + JSON.parse(read('./package.json')).workspaces.length);
-    expect(section('Status and install')).toContain(`The ${count} packages share a version`);
+  it('the single package in the install guide', () => {
+    const { name, workspaces } = JSON.parse(read('./package.json'));
+    const install = section('Status and install').split('### Release notes and upgrades')[0];
+    expect(install).toContain('One package supplies');
+    expect(install).toContain('`npm install ' + name + '`');
+    for (const dir of workspaces) {
+      expect(install).not.toContain(JSON.parse(read('./' + dir + '/package.json')).name);
+    }
   });
 });
 

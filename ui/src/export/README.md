@@ -1,9 +1,9 @@
 # Export one stock chart as SVG or PNG
 
-Bind the stock renderer to a dedicated mount with `bindChartExport` from `vizfootprint-ui`. For each exportable update, the host supplies the authorized drawing state and its matching provenance together. The renderer issues a handle after that update commits a supported drawing. Use the handle with the same bound view to save the file.
+Bind the stock renderer to a dedicated mount with `bindChartExport` from `vizfootprint/ui`. For each exportable update, the host supplies the authorized drawing state and its matching provenance together. The renderer issues a handle after that update commits a supported drawing. Use the handle with the same bound view to save the file.
 
 ```ts
-import { bindChartExport, exportView, readViewExport, scatterRenderer } from 'vizfootprint-ui';
+import { bindChartExport, exportView, readViewExport, scatterRenderer } from 'vizfootprint/ui';
 
 const result = bindChartExport(scatterRenderer, chartMount, { viewId, callbacks });
 if (!result.ok) throw new Error(result.gap.detail);

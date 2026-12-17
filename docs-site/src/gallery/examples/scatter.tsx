@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizScatter, useViewInteractions } from 'vizfootprint-ui';
+import { VizScatter, useViewInteractions } from 'vizfootprint/ui';
 import { colourOf, orders } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

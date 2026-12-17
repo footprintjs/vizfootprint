@@ -1,5 +1,5 @@
 import type { ChartData } from 'vizfootprint/dashboard-charts';
-import type { ChartDescriptionInput } from 'vizfootprint-ui';
+import type { ChartDescriptionInput } from 'vizfootprint/ui';
 
 /** Only describe the host-approved reading. Even the matrix needs no raw rows. */
 export function chartContext(data: ChartData): ChartDescriptionInput {

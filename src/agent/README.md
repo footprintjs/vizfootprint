@@ -474,7 +474,7 @@ look like a rewrite. The rule is *state a fact once, at the level it is true
 at*, and the two fixes below are the same rule applied at two levels.
 
 Both are measured, checked in, and reproducible: `node bench/surface/run.mjs`
-(see [`bench/surface/README.md`](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/bench/surface/README.md)).
+(see [`bench/surface/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/bench/surface/README.md)).
 
 **Worked example (a) — one position, not N stamps.** Every offer used to carry
 its own `offerId`, minted from `(position, viewId, kind)`. Because the position is in
@@ -804,7 +804,7 @@ delta.omitted;  // [{ part: 'defaultTable', reason: 'unchanged-since' },
 ```
 
 **Why `views` narrows per view and `rules` does not.** The churn arm of
-[`bench/surface`](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/bench/surface/README.md) measured it: one rebind leaves
+[`bench/surface`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/bench/surface/README.md) measured it: one rebind leaves
 99.5% of a realistic answer unchanged at any depth and only 57.7% unchanged at
 top-level KEY granularity — because the moved bytes are inside `views`, and
 `views` is 39.7% of the answer. A key-level delta after a rebind therefore saves
@@ -1198,7 +1198,7 @@ the session as it is then.
 
 The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request
-to a person. `vizfootprint-ui/pointer`'s `onScreen(port, …)` is built on
+to a person. `vizfootprint/ui/pointer`'s `onScreen(port, …)` is built on
 `prepare`: it shows each act where a person would make it, then lands it.
 
 A tool that is not one dispatch (the optional [gesture tools](./gestures/README.md))
@@ -1247,7 +1247,7 @@ recorded on the commit an act lands, and it lands none), and a plain land
 lands nothing, as before. On a session the library did not build a call that lands a commit
 is still `approvable: true`, though its approval and decline answer
 `NOTHING_TO_APPROVE`: a host that asks a person first must still ask
-(`vizfootprint-ui/pointer` · `onScreen` with `ask` does).
+(`vizfootprint/ui/pointer` · `onScreen` with `ask` does).
 
 Every port the library builds (`vizAsTools`, the approval port) hands `stale`
 and `decline` on every ready call. They are optional in the type because a

@@ -49,7 +49,7 @@ describe('the committed checkout is one release', () => {
     ]);
   });
 
-  it('limits publication to the four named libraries', () => {
+  it('builds one public package from the four named workspaces', () => {
     expect(FIRST_PARTY).toEqual(['vizfootprint', 'vizfootprint-ui', 'vizfootprint-studio', 'vizfootprint-vega-lite']);
     expect(committed.packages[0].manifest.workspaces).toEqual(PACKAGES.slice(1).map(p => p.dir));
     for (const dir of ['demo-agent', 'docs-site', 'demo/education/live']) {
@@ -62,8 +62,15 @@ describe('the committed checkout is one release', () => {
     ['publishConfig', { access: 'public', registry: 'https://example.org/' }], ['publishConfig', undefined],
   ])('refuses an unsafe %s setting before packing', (field, value) => {
     const release = structuredClone(committed);
-    release.packages[1].manifest[field] = value;
-    expect(lockstepProblems(release)).toContain('vizfootprint-ui must be public on the npm registry');
+    release.packages[0].manifest[field] = value;
+    expect(lockstepProblems(release)).toContain('vizfootprint must be public on the npm registry');
+  });
+
+  it.each([1, 2, 3])('refuses a publishable internal workspace %s', index => {
+    const r = structuredClone(committed);
+    const { manifest } = r.packages[index];
+    delete manifest.private;
+    expect(lockstepProblems(r)).toContain(manifest.name + ' must be a private workspace');
   });
 
   it('refuses renamed, extra and missing publish targets', () => {

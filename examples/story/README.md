@@ -2,9 +2,9 @@
 
 **Example data, generated.** Every loan here comes from a seeded generator (`gen-data.mjs`, seed 20261206). The pattern the story finds was planted by that generator. Nothing here describes a real library, town or person.
 
-This example builds a scrolling data story as ONE self-contained HTML file. The words of each beat sit beside four live charts, and the charts move to that beat's state as the reader scrolls. The page is made with the library's story page door: `StoryPage` (from the studio workspace's `story` entry) and the payload codec (`vizfootprint-ui/story/payload`). The log, the bookmarks and the saved selections are recorded by a real session, not written by hand.
+This example builds a scrolling data story as ONE self-contained HTML file. The words of each beat sit beside four live charts, and the charts move to that beat's state as the reader scrolls. The page is made with the library's story page door: `StoryPage` (from `vizfootprint/studio/story`) and the payload codec (`vizfootprint/ui/story/payload`). The log, the bookmarks and the saved selections are recorded by a real session, not written by hand.
 
-It lives in `examples/`, beside the other consumer-side examples. It uses only the packages' public entry points. The one exception is the story page itself, which it reads from `studio/src`, because CI does not build that workspace.
+Like a consumer app, this example imports the session, chart and story code through public entries of `vizfootprint`.
 
 ## The question and the beats
 
@@ -49,7 +49,7 @@ A saved-selection citation in the strip has no anchor. This is by the story lens
 ## Build it
 
 ```sh
-npm run build && npm run build:ui     # the packages resolve to their built dist, as a consumer's would
+npm run build && npm run build:ui && npm run build -w vizfootprint-studio
 npm run build:story                    # writes examples/story/dist/index.html (ignored by git)
 npm run build:story -- path/to/out.html
 node examples/story/gen-data.mjs       # regenerate data/loans.csv (--verify checks it)

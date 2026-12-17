@@ -6,7 +6,7 @@ outlines. The host checks its grant before sharing either. The reader
 never derives a row count from a mark’s height.
 
 ```ts
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 const assistant = createVizDashboardAssistant(dashboard, {
   charts: [{ viewId: 'teams', field: 'size', title: 'Teams by size', unit: 'teams',
@@ -142,7 +142,7 @@ entire call without a receipt. Recheck the turn before delivery.
 For a server with the same menu use `vizScreenToolsMenu({ pages: true, pairedPoints: true })`
 and `measuredInstructions({ focus: true, investigation: 'compare',
 pointBeforeAnswer: true, onePointPerMessage: true, pairedPoints: true })` from
-`vizfootprint-ui/screen`. These settings provide guidance. The provider
+`vizfootprint/ui/screen`. These settings provide guidance. The provider
 and host still control dispatch. Check answer accuracy and target choice
 separately on a real provider before enabling a new policy.
 

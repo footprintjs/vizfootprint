@@ -11,7 +11,7 @@
  */
 import { openSession, buildRefusals, parseDashboardDef, type Dashboard, type DashboardDef, type OpenSessionOptions } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
-import { createSessionView, sessionSource, type SessionView } from 'vizfootprint-ui';
+import { createSessionView, sessionSource, type SessionView } from 'vizfootprint/ui';
 import { planFromDef, type MadePlan } from './cells.js';
 
 /** A desk that is open: the dashboard, its session, the store the cockpit reads, and what the cells need. */

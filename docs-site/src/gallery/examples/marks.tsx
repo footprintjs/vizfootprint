@@ -1,4 +1,4 @@
-import { Dot, Layer, Plot, Rule, Stem } from 'vizfootprint-ui/compose';
+import { Dot, Layer, Plot, Rule, Stem } from 'vizfootprint/ui/compose';
 
 const onTime = [
   { id: 'n', shop: 'North', share: 73 },

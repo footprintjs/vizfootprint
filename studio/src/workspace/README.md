@@ -11,13 +11,13 @@ workspace and the chart load when the page first renders `Sales`.
 
 ```tsx
 import { lazy, Suspense, useState } from 'react';
-import type { BarDatum } from 'vizfootprint-ui/bar';
-import type { WorkspaceSplit } from 'vizfootprint-studio/workspace';
-import 'vizfootprint-ui/styles.css';
+import type { BarDatum } from 'vizfootprint/ui/bar';
+import type { WorkspaceSplit } from 'vizfootprint/studio/workspace';
+import 'vizfootprint/ui/styles.css';
 
-const Bar = lazy(() => import('vizfootprint-ui/bar'));
+const Bar = lazy(() => import('vizfootprint/ui/bar'));
 const Boards = lazy(async () => {
-  const { DashboardWorkspace } = await import('vizfootprint-studio/workspace');
+  const { DashboardWorkspace } = await import('vizfootprint/studio/workspace');
   return { default: DashboardWorkspace<readonly BarDatum[]> };
 });
 

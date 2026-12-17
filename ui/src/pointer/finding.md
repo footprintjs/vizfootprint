@@ -14,7 +14,7 @@ host still controls who may see the data and which tools can run.
 On the server, import the contract separately from the page.
 
 ```ts
-import { screenFindingInstructions, screenFindingTool } from 'vizfootprint-ui/screen';
+import { screenFindingInstructions, screenFindingTool } from 'vizfootprint/ui/screen';
 
 const decision = screenFindingTool();
 const request = {
@@ -95,7 +95,7 @@ definition, the server check and the page handler. Keep it outside the
 model's arguments.
 
 ```js
-import { checkFindingArgs, screenFindingTool } from 'vizfootprint-ui/screen';
+import { checkFindingArgs, screenFindingTool } from 'vizfootprint/ui/screen';
 
 const options = { histograms: true };
 const tool = screenFindingTool(options);

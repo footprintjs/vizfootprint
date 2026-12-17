@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, DashboardDefError, openSession, parseDashboardDef, type Dashboard, type DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
-import { createSessionView, sessionSource } from 'vizfootprint-ui';
+import { createSessionView, sessionSource } from 'vizfootprint/ui';
 import { openDesk, type OpenedDesk } from './open.js';
 import { planFromDef } from './cells.js';
 import { assembleDef } from './steps.js';

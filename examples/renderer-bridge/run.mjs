@@ -11,7 +11,7 @@ import { measure } from './measure.mjs';
 
 const html = readFileSync('page.html', 'utf8');
 const navigation = html + '<link rel="stylesheet" href="/ui.css"><script src="/app.js"></script>';
-const css = readFileSync(new URL(import.meta.resolve('vizfootprint-ui/styles.css')), 'utf8');
+const css = readFileSync(new URL(import.meta.resolve('vizfootprint/ui/styles.css')), 'utf8');
 const size = bytes => ({ bytes: Buffer.byteLength(bytes), gzip: gzipSync(bytes, { level: 9 }).length });
 
 async function bundle(renderer, screen) {

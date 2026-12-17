@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { noExtras } from '../consumer/isolated.mjs';
 import { json, registry, verifiedPacks } from './verify.mjs';
 
 const { VIZ_ARCHIVES: dir, RELEASE_VERSION: version, GITHUB_SHA: head, CHECK_RUN: run } = process.env;
@@ -13,7 +14,7 @@ const runCommand = (command, args) => execFileSync(command, args, { cwd, stdio: 
 try {
   writeFileSync(join(cwd, 'package.json'), '{"name":"viz-public-check","private":true}');
   runCommand('npm', ['install', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit',
-    '--registry=' + registry, ...packs.map(pack => pack.name + '@' + version)]);
+    '--registry=' + registry, '--save-exact', ...packs.map(pack => pack.name + '@' + version)]);
   const { packages } = json(join(cwd, 'package-lock.json'));
   for (const pack of packs) {
     const installed = packages['node_modules/' + pack.name];
@@ -21,9 +22,18 @@ try {
     assert.equal(installed.integrity, pack.integrity);
   }
   runCommand('npm', ['audit', 'signatures', '--registry=' + registry]);
+  noExtras({ packages });
+  runCommand(process.execPath, ['--input-type=module', '-e',
+    "import 'vizfootprint'; import 'vizfootprint/session'"]);
+  runCommand('npm', ['install', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit',
+    '--registry=' + registry, 'react@19', 'react-dom@19']);
+  noExtras(json(join(cwd, 'package-lock.json')), { react: true });
   runCommand(process.execPath, ['node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs']);
   runCommand(process.execPath, ['--input-type=module', '-e',
-    "import 'vizfootprint-ui'; import 'vizfootprint-studio/workspace'; import 'vizfootprint-studio/report'; import 'vizfootprint-vega-lite'"]);
+    "import 'vizfootprint/ui'; import 'vizfootprint/studio/workspace'; import 'vizfootprint/studio/report'"]);
+  runCommand('npm', ['install', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit',
+    '--registry=' + registry, 'vega@6.2.0', 'vega-lite@6.4.3']);
+  runCommand(process.execPath, ['--input-type=module', '-e', "import 'vizfootprint/vega-lite'"]);
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }

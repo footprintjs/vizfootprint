@@ -4,7 +4,7 @@ import { foldStateAt, PROSE_VIEW_PREFIX } from 'vizfootprint/branches';
 import { isNoteSubject, type ProseRecord } from 'vizfootprint/prose';
 import * as sessionApi from 'vizfootprint/session';
 import type { InteractionSession } from 'vizfootprint/session';
-import { noteByline, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint-ui/phrases';
+import { noteByline, sameAuthor, slotsByline, type ProseRefView } from 'vizfootprint/ui/phrases';
 import { reportSpans } from './reportSpans.js';
 
 export interface ChartCitation {

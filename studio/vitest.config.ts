@@ -13,12 +13,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // workspace) runs them in jsdom too — this suite therefore ADDS to the root
 // count instead of breaking it, exactly as `ui/vitest.config.ts` explains.
 //
-// `vizfootprint-ui` is NOT aliased to source. It is a dependency of this
-// package, resolved through its own exports map to `ui/dist` — which is the
-// point: the desk is the first consumer of that surface outside the checkout's
-// own component tree, and a test that reached into `ui/src` would prove the
-// composition works against files no installed consumer can see. Run
-// `npm run build -w vizfootprint-ui` before this suite.
+// The shared aliases resolve public UI subpaths to source. The installed
+// consumer suite exercises those paths against the packed build.
 export default defineConfig({
   // `dedupe`: the story stage renders StoryDeck's components inside ours; React is
   // a peer of both, and one copy is the contract — two break the hooks.

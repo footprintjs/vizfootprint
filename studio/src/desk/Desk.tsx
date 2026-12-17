@@ -33,8 +33,8 @@ import {
   type CockpitMenuItem,
   type CockpitReport,
   type SessionView,
-} from 'vizfootprint-ui';
-import { ChartEditor } from 'vizfootprint-ui/editor';
+} from 'vizfootprint/ui';
+import { ChartEditor } from 'vizfootprint/ui/editor';
 import { WindowReadout } from './WindowReadout.js';
 import { DashboardSummary } from './prose.js';
 import { useDeskLinking } from './linking.js';

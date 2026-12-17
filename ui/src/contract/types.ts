@@ -1,5 +1,5 @@
 /**
- * The Renderer Contract — vizfootprint-ui's framework-agnostic renderer
+ * The Renderer Contract — vizfootprint/ui's framework-agnostic renderer
  * protocol (RP-1). ANY charting stack (the first-party SVG charts, a canvas
  * renderer, a wrapped external library) can join the coordinated,
  * cause-tagged dashboard by implementing ONE small surface:
@@ -59,7 +59,7 @@ import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
 import type { ViewSort, ViewWindow } from 'vizfootprint/session';
 
 /**
- * The protocol version this build of vizfootprint-ui speaks. 1.1 ADDED the
+ * The protocol version this build of vizfootprint/ui speaks. 1.1 ADDED the
  * optional `'cell'` emission kind (D30 — a compound two-field selection, one
  * gesture = one commit) and the conformance kit's optional cell arm; a 1.0
  * renderer never declares or emits cells, so the minor stays compatible

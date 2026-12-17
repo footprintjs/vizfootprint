@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noteFromMarkers } from 'vizfootprint/agent';
 import { buildDashboard, layerAddress } from 'vizfootprint/def';
-import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
+import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint/ui/story/payload';
 import { readNoteCitation, type InteractionSession, type NoteCitationGrant } from 'vizfootprint/session';
 import { StoryPage } from '../story/index.js';
 import { useLayoutEffect, useState } from 'react';

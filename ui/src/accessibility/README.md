@@ -7,13 +7,13 @@ the mounted marks. It makes no data query or model request.
 
 ## A bar chart with a table
 
-Load this component on demand. Include `vizfootprint-ui/styles.css` once in
+Load this component on demand. Include `vizfootprint/ui/styles.css` once in
 the host for focus styles and visually hidden announcements.
 
 ```tsx
 import { useState } from 'react';
-import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
-import { ChartAccess, createChartAccess } from 'vizfootprint-ui/accessibility';
+import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint/ui';
+import { ChartAccess, createChartAccess } from 'vizfootprint/ui/accessibility';
 
 export function Orders() {
   const [context] = useState(createDashboardContext);

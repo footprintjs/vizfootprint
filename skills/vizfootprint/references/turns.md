@@ -14,7 +14,7 @@ Use the [assistant example](../examples/chat.mjs) with `{ withMeasurements: true
 
 For dashboard deltas, replace each changed slot by index, replace the cursor even when cleared, and advance the revision. Slots follow registration order. The payload describes chart structure. After authenticating the sender and verifying the contents against your data, use `applyDashboardUpdate(prior, packet)` to reconstruct the description. An undefined result requires a full read.
 
-Measurements have their own history. Use `applyMeasurementUpdate(previous, turn.measurements)` from `vizfootprint-ui/screen` to rebuild one authorized picture. Each successful read replaces every pointing ID, including unchanged bars. Discard the base on `undefined` and request a fresh full read. Keep one chain per viewer, conversation, sheet, dataset and grant.
+Measurements have their own history. Use `applyMeasurementUpdate(previous, turn.measurements)` from `vizfootprint/ui/screen` to rebuild one authorized picture. Each successful read replaces every pointing ID, including unchanged bars. Discard the base on `undefined` and request a fresh full read. Keep one chain per viewer, conversation, sheet, dataset and grant.
 
 When using `createVizScreenContext(port)`, pass the private scope and only an acknowledged `retained` snapshot ID to `read`. Use `point` on the same context. Forget both chains on loss of scope. See the [server adapter](../examples/server.mjs).
 

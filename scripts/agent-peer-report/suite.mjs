@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { manifestPaths } from '../native-cohort/manifests.mjs';
+import { publicationProblems, readRelease } from '../release/lockstep.mjs';
 import { inspectAlternate } from '../native-cohort/published.mjs';
 import { checkSheetMutant } from '../sheet-mutant.mjs';
 import { inspectCoreLock, inspectSuiteLock, requireSameSuiteLock, suiteManifest, suiteProfile } from './profiles.mjs';
@@ -48,7 +48,7 @@ function run(label, executable, ...args) {
 
 function verifyTemporaryMetadata() {
   assert.deepEqual(parsed(readPair('package.json')), manifest);
-  for (const path of manifestPaths) assert.equal(JSON.parse(readFileSync(path)).publishConfig.access, 'public', path);
+  assert.deepEqual(publicationProblems(readRelease(root)), []);
   assert.equal(manifest.demo.private, true, 'demo-agent must stay private');
   return inspectSuiteLock(parsed(originalLock), parsed(readPair('package-lock.json')), manifest, profile);
 }

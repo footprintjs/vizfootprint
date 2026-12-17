@@ -2,8 +2,8 @@
 // two lines and grouped chart supply marks. The second dots coincide exactly.
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createDashboardContext, DashboardContextProvider, VizBar, VizFrame, VizLine } from 'vizfootprint-ui';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createDashboardContext, DashboardContextProvider, VizBar, VizFrame, VizLine } from 'vizfootprint/ui';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 export async function frames() {
   const host = document.querySelector('main');

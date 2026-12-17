@@ -5,9 +5,9 @@ The home page and the guides of VizFootprint, built with [Astro](https://astro.b
 Building this website requires Node.js 22.23.4 or newer for Astro and the checks that run TypeScript examples directly.
 
 ```sh
-npm ci                # in the repository's root first: builds the library the site imports
+npm ci                # in the repository root first to build every public entry
 cd docs-site
-npm ci
+npm ci --install-links=false --ignore-scripts
 npm run dev           # http://localhost:4321/vizfootprint/
 npm run check         # runs every code sample and compares the pages with the library
 npm run build         # writes dist/, collects third-party notices and checks the built pages
@@ -32,6 +32,10 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 - **A number on a page is computed from the rows.** The flights are in `src/home/flights.ts`, with their source.
 - **The agent on the home page is scripted.** It uses the same tools a model gets, and the page says that no model is called.
 - **Motion is optional.** With reduced motion a reader gets one still picture per chapter. With no JavaScript the whole story is text.
+
+## Choosing an install command
+
+The site links only to the root package. The snippets import the same public paths as a consumer, including the lazy chart and Studio report in [the package guide](src/content/docs/packages.mdx). Keep `ON_NPM` in [packages.ts](src/docs/packages.ts) false until the package passes a clean installation from npm. The default instructions verify one release archive. Once the registry checks pass, enable the flag, run the site checks again and confirm both install pages show `npm install vizfootprint`.
 
 ## Going public
 

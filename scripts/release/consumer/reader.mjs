@@ -1,4 +1,4 @@
-// Run against the installed archives. Both records have the same visible value.
+// Run against the installed archive. Both records have the same visible value.
 // A number alone cannot identify which stage wrote it.
 import assert from 'node:assert/strict';
 import { flowChart } from 'footprintjs';

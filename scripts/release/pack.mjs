@@ -1,21 +1,10 @@
-/**
- * `npm run pack:release` — builds the four packages and packs each into `release/` (git-ignored),
- * beside `SHA256SUMS` and `SHA512SUMS`. A release attaches those six files; a host vendors the
- * archives and checks them against the sums.
- *
- * It refuses, before building anything, when the checkout breaks the lockstep (`lockstep.mjs`):
- * four versions that differ, a first-party peer that does not name the release, a missing LICENSE,
- * or a lock that disagrees.
- *
- *   npm run pack:release                  build, then pack
- *   npm run pack:release -- --no-build    pack what is already built (a check that just built it)
- */
+/** One public archive. Private workspaces supply the UI, Studio and renderer builds. */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKSUM_FILES, checksumText } from './checksums.mjs';
-import { PACKAGES, lockstepProblems, readRelease, releaseVersion } from './lockstep.mjs';
+import { lockstepProblems, readRelease, releaseVersion } from './lockstep.mjs';
 import { verifyPackedFiles, writeSnapshot } from './snapshot.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -42,23 +31,20 @@ function main(argv) {
   if (!argv.includes('--no-build')) {
     npm(['run', 'build']);
     npm(['run', 'postprepare']);
-    npm(['run', 'build', '-w', 'vizfootprint-studio']);
   }
 
   rmSync(RELEASE_DIR, { recursive: true, force: true });
   mkdirSync(RELEASE_DIR);
-  const archives = PACKAGES.map(({ dir, name }, index) => {
-    const where = dir === '.' ? ['--workspaces=false'] : ['-w', name];
-    const reports = JSON.parse(npm(['pack', ...where, '--json', '--ignore-scripts', '--pack-destination', RELEASE_DIR], true));
-    if (reports.length !== 1) throw new Error(`Expected exactly one archive for ${name}`);
-    const [report] = reports;
-    const expected = `${name}-${version}.tgz`;
-    if (report.filename !== expected) throw new Error(`npm packed ${report.filename} for ${name}; expected ${expected}`);
-    verifyPackedFiles(release.packages[index].manifest, report);
-    const bytes = readFileSync(join(RELEASE_DIR, report.filename));
-    if (bytes.length !== report.size) throw new Error(`${expected} is ${bytes.length} bytes; npm reported ${report.size}`);
-    return { filename: report.filename, bytes, report };
-  });
+  const manifest = release.packages[0].manifest;
+  const reports = JSON.parse(npm(['pack', '--workspaces=false', '--json', '--ignore-scripts', '--pack-destination', RELEASE_DIR], true));
+  if (reports.length !== 1) throw new Error('Expected exactly one VizFootprint archive');
+  const [report] = reports;
+  const filename = 'vizfootprint-' + version + '.tgz';
+  if (report.filename !== filename) throw new Error('Unexpected npm archive ' + report.filename);
+  verifyPackedFiles(manifest, report);
+  const bytes = readFileSync(join(RELEASE_DIR, filename));
+  if (bytes.length !== report.size) throw new Error('Size mismatch for ' + filename);
+  const archives = [{ filename, bytes, report }];
   for (const [algorithm, file] of Object.entries(CHECKSUM_FILES)) {
     writeFileSync(join(RELEASE_DIR, file), checksumText(archives, algorithm));
   }

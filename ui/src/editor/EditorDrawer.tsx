@@ -2,7 +2,7 @@
  * `<EditorDrawer>` — a side panel, not a modal: it sits at the edge of the
  * page over nothing, takes no layout space, and never blocks the dashboard,
  * so a change made in it is seen happening on the charts. Escape closes it.
- * Ships in the `vizfootprint-ui/editor` entry.
+ * Ships in the `vizfootprint/ui/editor` entry.
  */
 import { useEffect, type JSX, type ReactNode } from 'react';
 

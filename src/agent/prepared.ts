@@ -125,7 +125,7 @@ function statedApproval(options: unknown): ReturnType<typeof parseApproval> {
 /**
  * What a host stated at `land`, read once as plain data: the approval, or the refusal `land` answers when it cannot
  * be read (`PAYLOAD_INVALID`, nothing done, the call still open). The one reader. The port's own `land` asks it, and
- * so does a port that lands for it after showing the call (`vizfootprint-ui/pointer` · `onScreen`), so a statement
+ * so does a port that lands for it after showing the call (`vizfootprint/ui/pointer` · `onScreen`), so a statement
  * that cannot be read is refused in the same words before anything is shown or landed.
  */
 export function readLandOptions(options: unknown): { readonly ok: true; readonly approval: Approval | undefined } | { readonly ok: false; readonly refusal: VizHeldRefusal } {

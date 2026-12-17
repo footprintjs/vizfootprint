@@ -3,7 +3,7 @@
  *
  * ## Why a copy of THIS page, and not a build
  *
- * A story page is a build (`vizfootprint-ui/story/page`, "Why it is a BUILD and
+ * A story page is a build (`vizfootprint/ui/story/page`, "Why it is a BUILD and
  * not a button in the cockpit"): a definition whose analyses are code cannot
  * ride in a script block, so a host entry has to import it and a bundler has to
  * bundle it. A MADE definition has no code in it — that is the whole point of
@@ -26,7 +26,7 @@
  * ordinary law of this library applied to itself: a refusal is a sentence
  * naming the thing, and a page that says what it carries has to be able to.
  */
-import { STORY_PAYLOAD_ID, storyPayloadScript, type StoryPayload } from 'vizfootprint-ui/story/payload';
+import { STORY_PAYLOAD_ID, storyPayloadScript, type StoryPayload } from 'vizfootprint/ui/story/payload';
 import { numberText, type DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import type { MadeData } from './types.js';

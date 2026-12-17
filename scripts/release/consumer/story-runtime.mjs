@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isStoryFigure } from 'storydeck';
-import { mapPollState } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
-import { StoryStage, sessionAsStoryFigure } from 'vizfootprint-studio/story';
+import { mapPollState } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
+import { StoryStage, sessionAsStoryFigure } from 'vizfootprint/studio/story';
 
 const cause = { requestedBy: 'user' };
 const state = mapPollState({

@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizBoxPlot, useViewInteractions } from 'vizfootprint-ui';
+import { VizBoxPlot, useViewInteractions } from 'vizfootprint/ui';
 import { waitBoxes } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

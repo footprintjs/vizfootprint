@@ -48,8 +48,8 @@ A preset names every token, so it replaces the theme whatever the operating
 system prefers.
 
 ```tsx
-import { VizTheme, slateDark } from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+import { VizTheme, slateDark } from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 <VizTheme tokens={slateDark}>
   <Dashboard />
@@ -120,7 +120,7 @@ Each accent is drawn four ways: the base, a deeper shade, a tint and the ink
 placed over it. `accentColors` derives the other three from one hex.
 
 ```tsx
-import { accentColors } from 'vizfootprint-ui';
+import { accentColors } from 'vizfootprint/ui';
 
 <VizTheme tokens={{ colors: accentColors('brand', '#0a7d5a') }}>…</VizTheme>
 ```
@@ -137,7 +137,7 @@ the ink keep their current values unless you name them or use this helper.
 ## Derive a variant from a preset
 
 ```ts
-import { mergeTokens, slateLight } from 'vizfootprint-ui';
+import { mergeTokens, slateLight } from 'vizfootprint/ui';
 
 const compact = mergeTokens(slateLight, { spacing: { md: '12px', lg: '16px' } });
 ```

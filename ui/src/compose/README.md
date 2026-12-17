@@ -8,7 +8,7 @@ layer. For overlaid series, shared axes and independent y scales, use the
 [layer renderer](../contract/layers/README.md).
 
 ```tsx
-import { Plot, Layer, Stem, Dot, Rule } from 'vizfootprint-ui/compose';
+import { Plot, Layer, Stem, Dot, Rule } from 'vizfootprint/ui/compose';
 
 export function Routes() {
   const data = [{ id: 'north', route: 'North', rate: 73 },
@@ -32,7 +32,7 @@ function that draws one visible, centred SVG shape at the origin. The
 wrapper owns the measurement, keyboard target and accessible name.
 Arbitrary SVG outside this contract contributes no evidence.
 
-Use ChartFrame from `vizfootprint-ui/frame` for a responsive cell. Allow
+Use ChartFrame from `vizfootprint/ui/frame` for a responsive cell. Allow
 at least 180 pixels wide and 54 plus 24 pixels per row high. Each drawn
 observation takes one row. An empty layer uses a single row to show its
 name and omission count while the remaining layers stay readable.

@@ -402,7 +402,7 @@ describe('the made cells draw what their own fold drew', () => {
   }
 
   it('bars and summed line points, over 200 seeded tables', async () => {
-    const { barMarks, lineMarks, selectionForView } = await import('vizfootprint-ui');
+    const { barMarks, lineMarks, selectionForView } = await import('vizfootprint/ui');
     for (let seed = 1; seed <= 200; seed++) {
       const rand = seeded(seed);
       const dates = rand() < 0.5;

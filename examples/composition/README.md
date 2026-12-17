@@ -1,6 +1,6 @@
 # Compare observed and expected waits
 
-The [React host](host.jsx) loads `vizfootprint-ui/compose` on demand beside
+The [React host](host.jsx) loads `vizfootprint/ui/compose` on demand beside
 a built-in trip-count chart. A stem and dot show an observed wait. An SVG
 diamond shows a forecast on the same scale. Focus an observation to preview
 both marks for that route. Press Enter to select it.
@@ -15,8 +15,7 @@ viewer, dataset or authorization changes.
 
 ## Run the browser check
 
-From an installed consumer with matching `vizfootprint` and `vizfootprint-ui`
-packages, React, React DOM, esbuild, `playwright-core` and Chromium, run
+From a consumer with `vizfootprint`, React, React DOM, esbuild, `playwright-core` and Chromium, run
 
 ```sh
 node /path/to/vizfootprint/examples/composition/check.mjs
@@ -45,7 +44,7 @@ summary stays out of those updates. Discard the retained snapshot when
 the conversation, authorized viewer or grant changes.
 
 Run the [browser check](interactions.mjs) from the same installed project
-as above, with packages built from this revision.
+as above, with VizFootprint built from this revision.
 
 ```sh
 node /path/to/vizfootprint/examples/composition/interactions.mjs

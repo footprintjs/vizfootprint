@@ -3,7 +3,7 @@
 Sources, then the Sheet, then one more sheet for every table an act cut: where the rows come from, the rows, and the rows an act made out of them. Excel's shape, because it is the shape every analyst arrives with — one table's case is simply two tabs.
 
 ```tsx
-import { Sheet, Sources, Workbook } from 'vizfootprint-ui';
+import { Sheet, Sources, Workbook } from 'vizfootprint/ui';
 
 <Workbook
   sources={<Sources tables={state.tables ?? []} sources={state.sources} columns={state.columns} />}

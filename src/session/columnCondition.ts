@@ -1,6 +1,6 @@
 /**
  * A CONDITION ON A COLUMN, AS A CHART'S OWN ACT — one rule for every host:
- * the screen's `<ColumnFilter>` (`vizfootprint-ui`), an agent's tool and any
+ * the screen's `<ColumnFilter>` (`vizfootprint/ui`), an agent's tool and any
  * headless host read it here, from `vizfootprint/session`, and none of them
  * loads screen code to do it.
  *

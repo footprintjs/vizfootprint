@@ -15,7 +15,7 @@ For vertical error bars from row fields, pass the [error-bar adapter](errorBars/
 For a bar and a trend over the same months, declare the two marks through the public renderer. The frame must bind both horizontal channels to categories. A month added by either layer gets the same slot in both marks and in the guide.
 
 ```ts
-import { layeredRenderer } from 'vizfootprint-ui';
+import { layeredRenderer } from 'vizfootprint/ui';
 
 const renderer = layeredRenderer({ layers: { bars: { kind: 'bar' }, trend: { kind: 'line' } } });
 ```
@@ -26,7 +26,7 @@ const renderer = layeredRenderer({ layers: { bars: { kind: 'bar' }, trend: { kin
 2. [Layer checks](layerRefusal.ts) apply to single charts and to each member of a stack. [Stack checks](stackRefusal.ts) also catch incompatible combinations, such as a numeric run drawn over category slots. [Counts](counts.ts) handles count baselines and shared spans. [Two scales](twoScales.ts) assigns independent y axes and explains their different units to the reader.
 3. [Axes](axes.ts) computes the common band order and labels. [Domains](domains.ts) passes the guide and each layer their bounds, transforms and zero guides. A layer receives only the scales it binds.
 
-[Policy tests](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/contract/layers/policy.test.ts) walk the two-layer example and its incompatible counterpart without mounting React. [Markup tests](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/contract/layers/markup.test.tsx) compare the rendered results.
+[Policy tests](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/contract/layers/policy.test.ts) walk the two-layer example and its incompatible counterpart without mounting React. [Markup tests](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/contract/layers/markup.test.tsx) compare the rendered results.
 
 ## The port
 
@@ -111,7 +111,7 @@ Any other adapter is mounted into its `<g>` in a layout effect, once, updated wi
 A dot layer in plain DOM, beside the library's own kinds:
 
 ```ts
-import { defaultLayerAdapters, layeredRenderer, type LayerAdapter } from 'vizfootprint-ui';
+import { defaultLayerAdapters, layeredRenderer, type LayerAdapter } from 'vizfootprint/ui';
 
 const dots: LayerAdapter<{ radius: number }> = {
   kind: 'dot',

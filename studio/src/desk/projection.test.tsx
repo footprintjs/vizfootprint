@@ -13,8 +13,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { buildDashboard, layerAddress } from 'vizfootprint/def';
-import { createDashboardHover, createSessionView, sessionSource } from 'vizfootprint-ui';
-import type { FitView } from 'vizfootprint-ui';
+import { createDashboardHover, createSessionView, sessionSource } from 'vizfootprint/ui';
+import type { FitView } from 'vizfootprint/ui';
 import { useDeskProjection } from './projection.js';
 import type { DeskProjection } from './types.js';
 

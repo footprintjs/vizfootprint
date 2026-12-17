@@ -3,7 +3,7 @@
 The data layer's first tab: one row per table VISIBLE AT THE CURSOR — the declared ones, and the ones an act cut — read from records that already exist. Nothing is inferred from the rows.
 
 ```tsx
-import { Sources } from 'vizfootprint-ui';
+import { Sources } from 'vizfootprint/ui';
 
 <Sources tables={state.tables ?? []} sources={state.sources} columns={state.columns} journal={state.journal} journalTotal={state.journalTotal} checks={checks} checksError={checksError} onRefresh={(t) => post('/api/refresh', { tables: t })} />
 ```

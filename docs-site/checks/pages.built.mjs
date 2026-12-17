@@ -8,8 +8,7 @@ import { ON_NPM } from '../src/docs/packages.ts';
 const root = 'https://footprintjs.github.io/vizfootprint/';
 const dist = new URL('../dist/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, dist), 'utf8');
-const packages = ['.', 'ui', 'studio', 'bridges/vega-lite'].map((dir) => JSON.parse(read(`../../${dir}/package.json`)));
-const { version } = packages[0];
+const { version } = JSON.parse(read('../../package.json'));
 const locations = (file) => [...new JSDOM(read(file), { contentType: 'text/xml' }).window.document.querySelectorAll('loc')].map((el) => el.textContent);
 
 test('every public page appears once in the sitemap and shares its canonical URL and preview', () => {
@@ -44,21 +43,22 @@ test('the homepage identifies the source project and the version the guides desc
 test('both install guides use the selected distribution and its matching commands', () => {
   const releases = 'https://github.com/footprintjs/vizfootprint/releases';
   const tag = `v${version}`;
-  const files = packages.map(({ name, version }) => `${name}-${version}.tgz`);
+  const archive = `vizfootprint-${version}.tgz`;
   for (const path of ['start/index.html', 'packages/index.html']) {
     const guide = JSDOM.fragment(read(path));
     const links = [...guide.querySelectorAll('a')].map((link) => link.href);
     const code = guide.querySelector('pre[data-language="sh"]').textContent.replace(/\s+/g, ' ');
+    const downloads = links.filter((url) => url.startsWith(releases + '/download/')).sort();
+    assert.doesNotMatch(guide.textContent, /vizfootprint-(?:studio|ui|vega-lite)\b/);
     if (ON_NPM) {
-      assert.equal(code, 'npm install vizfootprint vizfootprint-ui footprintjs@^15 foottrace@^3.1');
+      assert.equal(code, 'npm install vizfootprint');
+      assert.deepEqual(downloads, [], path);
       assert.ok(links.includes(releases), path);
       continue;
     }
     assert.ok(links.includes(`${releases}/tag/${tag}`), path);
-    for (const file of [...files, 'SHA256SUMS']) {
-      assert.ok(links.includes(`${releases}/download/${tag}/${file}`), file);
-    }
-    assert.equal(code, `shasum -a 256 -c SHA256SUMS && npm install ./${files[0]} ./${files[1]} footprintjs@^15 foottrace@^3.1`);
+    assert.deepEqual(downloads, ['SHA256SUMS', archive].map((file) => `${releases}/download/${tag}/${file}`), path);
+    assert.equal(code, `shasum -a 256 -c SHA256SUMS && npm install ./${archive}`);
     assert.doesNotMatch(guide.textContent, /npm install vizfootprint/);
   }
 });

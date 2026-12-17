@@ -44,7 +44,7 @@ The live test suite uses Chromium and a local provider fixture. It checks both o
 - The [Ministry geospatial dashboard](https://www.mohesr.gov.ae/EN/OpenData/Pages/Geospatial-Dashboard.aspx) lists 96 institutions in October 2026. Its filters give 93 an emirate. There were 89 visible address popups and 10 branch notes. Keep an absent field unknown. A branch note does not add an institution. The [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) shapes show emirate totals. They do not locate campuses or distribute national graduates.
 - [Directory queries](query/README.md) use the VizFootprint DuckDB-WASM adapter. The live server compares every field with the snapshot before a map answer. It returns individual details only on request. From the project root, `node demo/education/query/export.mjs .` compares all rows with the memory engine and writes CSV and JSON.
 
-The reusable features are available through `vizfootprint-ui/pointer`, `vizfootprint/dashboard-charts` and `vizfootprint-ui/story/page`. The host owns its data, authorization, permitted chart recipes, saved evidence and layout. See the [integration guide](../../skills/vizfootprint/references/integration.md).
+The reusable features are available through `vizfootprint/ui/pointer`, `vizfootprint/dashboard-charts` and `vizfootprint/ui/story/page`. The host owns its data, authorization, permitted chart recipes, saved evidence and layout. See the [integration guide](../../skills/vizfootprint/references/integration.md).
 
 ## Linked previews
 

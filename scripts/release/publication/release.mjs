@@ -30,7 +30,9 @@ function publish(pack, dry) {
 }
 if (mode === 'publish') {
   const tag = `v${version}`;
-  assert.equal(api('git/ref/tags/' + tag).object.sha, head, 'Release requires a matching direct tag');
+  const target = api('git/ref/tags/' + tag).object;
+  assert.equal(target.type, 'commit');
+  assert.equal(target.sha, head, 'Release requires a matching direct tag');
 }
 await reconcile(packs, {
   dryRun: pack => publish(pack, true),

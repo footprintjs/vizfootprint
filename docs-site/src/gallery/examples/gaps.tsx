@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VizMap } from 'vizfootprint-ui';
+import { VizMap } from 'vizfootprint/ui';
 import { town } from '../cafe.ts';
 
 export default function Example() {

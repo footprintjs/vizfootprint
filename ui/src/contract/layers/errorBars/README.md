@@ -5,7 +5,7 @@ Use this layer when a table supplies a lower and an upper bound for each observa
 For example, a table can contain `{ time: 2, mean: 3, low: 0, high: 7 }`. Bind a point layer to `time` and `mean`. Add the following layer to the same view’s definition and pass its adapter to the renderer.
 
 ```ts
-import { defaultLayerAdapters, errorBarLayer, layeredRenderer } from 'vizfootprint-ui';
+import { defaultLayerAdapters, errorBarLayer, layeredRenderer } from 'vizfootprint/ui';
 
 const range = {
   layerId: 'range', table: 'samples', chartKind: 'errorbar',
@@ -34,8 +34,8 @@ that same address in `charts` instead, with the y unit and x field. Replace
 `errorBarLayer` in the adapter list with the result of this function.
 
 ```ts
-import { createErrorBarsAdapter, layerAddress } from 'vizfootprint-ui';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createErrorBarsAdapter, layerAddress } from 'vizfootprint/ui';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 function measuredRanges(assistant: ReturnType<typeof createVizDashboardAssistant>, viewId: string) {
   const granted = layerAddress(viewId, 'range');

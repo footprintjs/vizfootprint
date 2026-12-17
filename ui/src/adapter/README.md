@@ -19,7 +19,7 @@ past this folder, to the doors the library owes it.
 
 ## Connect a view to the session
 
-Call `useViewInteractions(view, address, { hover })` from `vizfootprint-ui` in
+Call `useViewInteractions(view, address, { hover })` from `vizfootprint/ui` in
 each React chart or control. Pass the same session view and, optionally,
 the same dashboard hover owner. Use the dashboard's declared links to
 assign a response to each receiving view.
@@ -254,7 +254,7 @@ pattern is what you are meant to recognise, not the individual fix:
 | the demo's `landedBy` / `actLabel`, walking four result shapes for "what id did this act land" — **twice, and the two disagreed about a refusal** | `VizToolResult` is `Record<string, unknown>`, so there was nothing to read a field off | `whatLanded(result)`, plus real types for the act results (`vizfootprint/agent`) |
 | three demo reads of `session.log.records`, and `readonly log: { records }` baked into `SessionLike` itself | the session served the raw trace and no scoped list | `session.commits('path' \| 'anywhere')` — the scope is REQUIRED, so the signature says which question was asked |
 | the demo's `filtersHere`, restating which link response NARROWS a view | `keepPredicate` folded by that rule and never exported it | `filtersHere` (`contract/selection.ts`), which `keepPredicate` now calls |
-| the demo's `storyDroppedNote`, turning a section's `dropped` rows into the one quiet line a reader sees | `toStory` carried the rows and named no sentence for them, so the first surface to show them wrote one | `storyDroppedNote` (`vizfootprint-ui/story`), beside the rows it reads — moved the day a SECOND surface (the story stage) needed the same words, which is the moment a helper stops being a local convenience |
+| the demo's `storyDroppedNote`, turning a section's `dropped` rows into the one quiet line a reader sees | `toStory` carried the rows and named no sentence for them, so the first surface to show them wrote one | `storyDroppedNote` (`vizfootprint/ui/story`), beside the rows it reads — moved the day a SECOND surface (the story stage) needed the same words, which is the moment a helper stops being a local convenience |
 | the demo's story capture, stamping `by: 'user'` and `new Date()` onto every bookmark it carried — and printing a note on the page saying it vouched for neither | `bookmarkViews()` served the id, the label and the moment and dropped the store's CREATION stamp, which is exactly what `restoreBookmarks` requires | `by` and `madeAt` on `BookmarkView`, at both ends. The consumer stopped stamping, and the page's front matter has nothing to confess — the note was the honest report of a door that had not been finished, not a fix for it |
 | a story stage about to ask `state.commits` "does this session hold that commit?" before every seek | `SessionView.seek` returned `Promise<void>`: the session's own `SeekResult` — judged before anything moved, with its sentence — was read and dropped on the floor here | `seek` ANSWERS now, over both sources, with the same `{ ok } \| { ok, sentence }` every other gesture speaks. The consumer stopped judging and started printing what the session said |
 
@@ -297,7 +297,7 @@ key is absent where the wire carries none) and ships one door for the rows,
 asked by ADDRESS and nothing else:
 
 ```ts
-import { layerRowsFor, layerAddress } from 'vizfootprint-ui';
+import { layerRowsFor, layerAddress } from 'vizfootprint/ui';
 
 const edges = await layerRowsFor(session, layerAddress('net', 'edges'), { limit: 500 });
 // { ok: true, columns: ['source', 'target', 'weight'], rows: [...], count: 2, clauses: [] }
@@ -343,7 +343,7 @@ projected (`ViewView.frame`, straight off `overview.views[].frame` — words, ne
 numbers) and the FOLD is a door:
 
 ```ts
-import { frameFor } from 'vizfootprint-ui';
+import { frameFor } from 'vizfootprint/ui';
 
 const frame = await frameFor(session, { viewId: 'trend', layers, columns: state.columns, frame: view.frame });
 // { y: { mode: 'shared', basis: 'table', guide: 'merged', scale: 'quantitative', domain: [0, 90] }, … }
@@ -374,7 +374,7 @@ single-mark renderers honour what the frame holds for a channel they bind. But
 never reached the renderer.
 
 ```ts
-import { viewFrameFor } from 'vizfootprint-ui';
+import { viewFrameFor } from 'vizfootprint/ui';
 
 const frame = await viewFrameFor(session, { viewId: 'dots', table: 'planets', chartKind: 'point', encodings: state.encodings.dots, columns: state.columns, frame: view.frame });
 // the definition declared `y: { transform: 'log' }` and nothing about x:
@@ -582,7 +582,7 @@ fresh frame. A refused reply carries an empty map, which clears any previous
 group span. Start every publication from the current views’ local frames.
 
 ```ts
-import { lineScaleGroup } from 'vizfootprint-ui';
+import { lineScaleGroup } from 'vizfootprint/ui';
 
 const group = { id: 'volume', views: ['near', 'far'] };
 const result = lineScaleGroup(group, currentCut, preparedMembers);
@@ -618,7 +618,7 @@ instance of the dashboard. A layer uses its full address such as
 
 ```tsx
 import { useMemo } from 'react';
-import { createViewLocators, VizScatter } from 'vizfootprint-ui';
+import { createViewLocators, VizScatter } from 'vizfootprint/ui';
 
 const ports = useMemo(() => createViewLocators(['scatter', 'trend~points']), []);
 const chart = <VizScatter viewId="scatter" data={points} locate={ports.get('scatter')} />;

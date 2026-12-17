@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizLine, useViewInteractions } from 'vizfootprint-ui';
+import { VizLine, useViewInteractions } from 'vizfootprint/ui';
 import { colourOf, waitByDay } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

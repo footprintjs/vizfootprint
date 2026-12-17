@@ -23,7 +23,7 @@
  * refusal shows is the session's own.
  */
 import { useMemo, useRef, type ReactNode } from 'react';
-import { AddAggregate, AddColumn, ExportRows, Sheet, Sources, Workbook, arrangeColumns, sheetFrozenOf, sheetHiddenOf, sheetOrderOf, sheetSortOf, type AddColumnOutcome, type AggregatePick, type SessionView, type SessionViewState, type SheetArrangementProp, type SheetArrangementValues, type SheetColumn, type SheetData } from 'vizfootprint-ui';
+import { AddAggregate, AddColumn, ExportRows, Sheet, Sources, Workbook, arrangeColumns, sheetFrozenOf, sheetHiddenOf, sheetOrderOf, sheetSortOf, type AddColumnOutcome, type AggregatePick, type SessionView, type SessionViewState, type SheetArrangementProp, type SheetArrangementValues, type SheetColumn, type SheetData } from 'vizfootprint/ui';
 import type { SortSpec } from 'vizfootprint/data';
 import { T } from '../tokens.js';
 import type { DeskData } from '../types.js';

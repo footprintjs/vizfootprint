@@ -169,7 +169,7 @@ export interface VizCockpitProps {
    * drawer): it reserves its width inside the cockpit instead of floating over
    * it, animates open and closed (no motion under prefers-reduced-motion), and
    * never blocks the charts — so an edit made in it is seen happening. Use it
-   * for the chart editor; use `EditorDrawer` from `vizfootprint-ui/editor`
+   * for the chart editor; use `EditorDrawer` from `vizfootprint/ui/editor`
    * when there is no cockpit to push.
    */
   readonly aside?: CockpitAside;

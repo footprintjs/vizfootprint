@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Axis, linearScale, placeTicks, roundTicks, useCustomChart } from 'vizfootprint-ui';
+import { Axis, linearScale, placeTicks, roundTicks, useCustomChart } from 'vizfootprint/ui';
 
 export default function Example() {
   const [longest, change] = useState(14);

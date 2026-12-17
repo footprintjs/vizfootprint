@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { createDashboardHover } from 'vizfootprint-ui';
+import { createDashboardHover } from 'vizfootprint/ui';
 import { DeskFigure } from '../desk/figure.js';
 import { openLibrary } from '../desk/desk.fixture.js';
 import { renderStaticReport, reportFromNotes, ReportReader, type InlineChart } from './index.js';

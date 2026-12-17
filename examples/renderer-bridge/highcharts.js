@@ -1,5 +1,5 @@
 import Highcharts from 'highcharts';
-import { attachHighcharts } from 'vizfootprint-ui/pointer';
+import { attachHighcharts } from 'vizfootprint/ui/pointer';
 
 export function mount(element, viewId, rows, tools) {
   const chart = Highcharts.chart(element, {

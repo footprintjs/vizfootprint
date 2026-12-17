@@ -7,7 +7,7 @@ from `sheets` to unmount it. Renaming or reordering leaves its state intact.
 
 ```tsx
 import { useState, type ReactNode } from 'react';
-import { Workspace } from 'vizfootprint-studio/workspace';
+import { Workspace } from 'vizfootprint/studio/workspace';
 
 export function Comparison({ render }: {
   render: (id: string, active: boolean, visible: boolean) => ReactNode;

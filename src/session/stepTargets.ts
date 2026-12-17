@@ -20,7 +20,7 @@
  * every log), so "earliest-created" is the first child in the list. Ids are
  * the log's own, never empty; an empty cursor or head reads as none. The walk
  * is the session's own (`./branchPath.ts`), cycle-guarded like every walk there.
- * The screen's adapter (`vizfootprint-ui`, `adapter/stepNav.ts`) calls these.
+ * The screen's adapter (`vizfootprint/ui`, `adapter/stepNav.ts`) calls these.
  */
 import { branchPathOf } from './branchPath.js';
 

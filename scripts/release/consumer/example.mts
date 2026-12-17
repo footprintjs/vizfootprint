@@ -1,7 +1,7 @@
 import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { createElement } from 'react';
-import { VizBar } from 'vizfootprint-ui';
-import { ReportTemplatePicker } from 'vizfootprint-studio/report';
+import { VizBar } from 'vizfootprint/ui';
+import { ReportTemplatePicker } from 'vizfootprint/studio/report';
 
 const session = await buildDashboard({
   data: { sales: { rows: [{ units: 2 }] } }, defaultTable: 'sales',

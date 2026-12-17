@@ -20,9 +20,9 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import type { JSX } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
 import type { CommitRecord } from 'vizfootprint/log';
-import { useDashboardHover } from 'vizfootprint-ui';
-import type { StoryPageSession } from 'vizfootprint-ui/story/page';
-import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint-ui/story/payload';
+import { useDashboardHover } from 'vizfootprint/ui';
+import type { StoryPageSession } from 'vizfootprint/ui/story/page';
+import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint/ui/story/payload';
 import { makeDashboardDef, SAMPLE_ROWS } from '../../../src/session/dashboard.fixture.js';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
 import { StoryPage, type StoryLens } from './StoryPage.js';

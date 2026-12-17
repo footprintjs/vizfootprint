@@ -7,10 +7,10 @@ const read = path => readFileSync(path, 'utf8');
 export const fixture = name => read(new URL('./' + name, import.meta.url));
 const names = ['field-namespace', 'group-profile-data', 'measure-data', 'profile-assertion', 'profile-data', 'profile-semantics', 'selection-history'];
 
-export function namedImports(scratch, packs) {
+export function namedImports(scratch) {
   const named = [];
-  for (const { name } of packs) {
-    const text = read(join(scratch, 'node_modules', name, 'README.md'));
+  for (const dir of ['.', 'ui', 'studio', 'bridges/vega-lite']) {
+    const text = read(join(scratch, 'node_modules/vizfootprint', dir, 'README.md'));
     for (const [, symbols, source] of text.matchAll(/^import \{([^}]+)\} from ['"]([^'"]+)['"]/gm)) {
       if (source.startsWith('.')) continue;
       for (const symbol of symbols.split(',').map(s => s.trim())) {

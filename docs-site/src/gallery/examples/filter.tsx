@@ -1,5 +1,5 @@
 import { countBy, type ExampleProps } from '../cafe.ts';
-import { ColumnFilter, VizBar, useSessionView, useViewInteractions } from 'vizfootprint-ui';
+import { ColumnFilter, VizBar, useSessionView, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view }: ExampleProps) {
   const { columns } = useSessionView(view);

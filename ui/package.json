@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-ui",
-  "version": "9.6.0",
+  "version": "10.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
@@ -215,7 +215,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
-    "vizfootprint": "^9.6.0"
+    "vizfootprint": "^10.0.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -231,7 +231,7 @@
     "vega-lite": "6.4.3",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-vega-lite": "9.6.0"
+    "vizfootprint-vega-lite": "10.0.0"
   },
   "keywords": [
     "visualization",
@@ -245,8 +245,5 @@
   "bugs": {
     "url": "https://github.com/footprintjs/vizfootprint/issues"
   },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  }
+  "private": true
 }

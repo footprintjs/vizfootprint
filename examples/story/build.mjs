@@ -4,31 +4,27 @@
  *   1. author: act the six beats on a real session in Node (`author.mjs`), so
  *      the log, the bookmarks and the saved selections are the library's own;
  *   2. payload: encode them with the data through the library's codec
- *      (`vizfootprint-ui/story/payload`, gzip then base64, refused past its
+ *      (`vizfootprint/ui/story/payload`, gzip then base64, refused past its
  *      ceiling) into the block the page reads on load;
  *   3. bundle: esbuild the page entry (React, the engine, the charts, the story
  *      stage and storydeck's scroll lens) into one script and one stylesheet;
  *   4. inline all three into one HTML document. No file beside it, no network.
  *
- * esbuild rather than the page README's Vite recipe: this repository already
- * bundles its demo and gallery with esbuild, and an inline script is all a
- * single-file page needs. The library packages resolve as a consumer resolves
- * them (their built `dist/`); the story page itself is the app layer's, read
- * from `studio/src` because CI does not build that workspace.
+ * The charts and the story page resolve through the same public exports
+ * that an installed app uses. Build the workspaces first with npm ci.
  *
- * Usage: npm run build:story [-- <out.html>]   (needs `npm run build && npm run build:ui` first)
+ * Usage: npm run build:story [-- <out.html>]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import esbuild from 'esbuild';
-import { encodeStoryPayload, formatBytes, storyPayloadScript } from 'vizfootprint-ui/story/payload';
+import { encodeStoryPayload, formatBytes, storyPayloadScript } from 'vizfootprint/ui/story/payload';
 import { authorStory } from './author.mjs';
 import { DECLARED, SYNTHETIC_SENTENCE } from './def.mjs';
 import { SEED } from './loans.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO = path.resolve(HERE, '..', '..');
 export const DEFAULT_OUT = path.join(HERE, 'dist', 'index.html');
 /** A single file that can still be mailed: the whole page, not only its payload, stays under this. */
 export const PAGE_CEILING_BYTES = 10 * 1024 * 1024;
@@ -43,18 +39,6 @@ const stubDuckDb = {
   setup(build) {
     build.onResolve({ filter: /^@duckdb\/duckdb-wasm$/ }, (args) => ({ path: args.path, namespace: 'duckdb-stub' }));
     build.onLoad({ filter: /.*/, namespace: 'duckdb-stub' }, () => ({ contents: 'export default {};', loader: 'js' }));
-  },
-};
-
-/**
- * The story page door, from the studio workspace's source.
- *
- * @type {import('esbuild').Plugin}
- */
-const studioStory = {
-  name: 'studio-story-source',
-  setup(build) {
-    build.onResolve({ filter: /^vizfootprint-studio\/story$/ }, () => ({ path: path.join(REPO, 'studio', 'src', 'story', 'index.ts') }));
   },
 };
 
@@ -87,7 +71,7 @@ export async function bundlePage() {
     legalComments: 'none',
     define: { 'process.env.NODE_ENV': '"production"' },
     logLevel: 'silent',
-    plugins: [stubDuckDb, studioStory],
+    plugins: [stubDuckDb],
   });
   const js = result.outputFiles.find((f) => f.path.endsWith('.js'));
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'));

@@ -1,14 +1,14 @@
 # Load charts when needed
 
-Use one installed copy of `vizfootprint-ui`. The main entry and chart imports share the same chart registry, React providers and layer identities. Pass the same dashboard to the assistant. Each chart entry supports both a named import and a default component for React.lazy.
+Use one installed copy of `vizfootprint`. The main entry and chart imports share the same chart registry, React providers and layer identities. Pass the same dashboard to the assistant. Each chart entry supports both a named import and a default component for React.lazy.
 
 ```tsx
 import { lazy, Suspense, useState } from 'react';
-import { createDashboardContext, DashboardContextProvider } from 'vizfootprint-ui/context';
-import { ChartFrame } from 'vizfootprint-ui/frame';
-import 'vizfootprint-ui/styles.css';
+import { createDashboardContext, DashboardContextProvider } from 'vizfootprint/ui/context';
+import { ChartFrame } from 'vizfootprint/ui/frame';
+import 'vizfootprint/ui/styles.css';
 
-const Bars = lazy(() => import('vizfootprint-ui/bar'));
+const Bars = lazy(() => import('vizfootprint/ui/bar'));
 
 export function Results({ visible }: { visible: boolean }) {
   const [dashboard] = useState(() => createDashboardContext());
@@ -27,7 +27,7 @@ export function Results({ visible }: { visible: boolean }) {
 }
 ```
 
-Use `/candlestick`, `/bar`, `/line`, `/scatter`, `/map`, `/table`, `/histogram`, `/boxplot`, `/heatmap` or `/network` for a single chart. The `/frame` default is VizFrame for overlays. Its named ChartFrame measures its own flex box. Give its parent a height, a flex layout and the `.vzf` class as above. The `/facets` entry provides mountFacetGrid, which loads the stock renderer.
+Under `vizfootprint/ui`, use `/candlestick`, `/bar`, `/line`, `/scatter`, `/map`, `/table`, `/histogram`, `/boxplot`, `/heatmap` or `/network` for a single chart. The `/frame` default is VizFrame for overlays. Its named ChartFrame measures its own flex box. Give its parent a height, a flex layout and the `.vzf` class as above. The `/facets` entry provides mountFacetGrid, which loads the stock renderer.
 
 Use [ReferenceLine](../reference/README.md) from `/reference` for a fixed, mean or median guide. A guide can load independently of its chart.
 

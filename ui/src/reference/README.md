@@ -5,8 +5,8 @@ rule shows the reference. Its diamond gives the assistant one visible mark to
 point to, separate from the observations in the chart.
 
 ```tsx
-import { ReferenceLine } from 'vizfootprint-ui/reference';
-import type { MarkScreen } from 'vizfootprint-ui/pointer';
+import { ReferenceLine } from 'vizfootprint/ui/reference';
+import type { MarkScreen } from 'vizfootprint/ui/pointer';
 
 export function PriceGuide({ screen }: { screen?: MarkScreen }) {
   return <svg width={400} height={220} role="group" aria-label="Closing price">
@@ -49,8 +49,8 @@ in shared plot coordinates. Use a numeric span only when it is present.
 On a frame with separate y axes, put each y reference on its own layer.
 
 ```tsx
-import type { VizFrameProps } from 'vizfootprint-ui/frame';
-import { ReferenceLine } from 'vizfootprint-ui/reference';
+import type { VizFrameProps } from 'vizfootprint/ui/frame';
+import { ReferenceLine } from 'vizfootprint/ui/reference';
 
 export const atFive: VizFrameProps['guides'] = ({ width, height, domain }) =>
   domain.x && <ReferenceLine viewId="elapsed" axis="x" label="Five seconds" unit="s"

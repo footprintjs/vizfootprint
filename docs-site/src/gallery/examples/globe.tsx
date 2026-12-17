@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { geoCentroid, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
-import { useCustomChart } from 'vizfootprint-ui';
+import { useCustomChart } from 'vizfootprint/ui';
 import { LEGEND, daylight, shade } from '../daylight.ts';
 
 const countries = (feature(world as never, world.objects.countries as never) as unknown as GeoJSON.FeatureCollection<GeoJSON.Geometry, { name: string }>).features

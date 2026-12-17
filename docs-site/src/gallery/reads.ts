@@ -1,5 +1,5 @@
 /** What the agent is told, as short lines. Every word comes from the library's own context. */
-import type { DashboardContext, SessionViewState } from 'vizfootprint-ui';
+import type { DashboardContext, SessionViewState } from 'vizfootprint/ui';
 
 export interface Line {
   readonly key: string;

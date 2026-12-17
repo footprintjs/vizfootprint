@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VizCandlestick, type Candle } from 'vizfootprint-ui/candlestick';
+import { VizCandlestick, type Candle } from 'vizfootprint/ui/candlestick';
 
 const beans: readonly Candle[] = [
   { period: 'Mon', open: 24, high: 33, low: 23, close: 30 },

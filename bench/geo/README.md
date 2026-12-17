@@ -8,7 +8,7 @@ npm run build:ui
 NODE_ENV=production node bench/geo/run.mjs > geo-results.json
 ```
 
-The script uses the package exports `vizfootprint/data` and `vizfootprint-ui/map`. It runs each case once as a warm-up and three more times, prints raw milliseconds and the median, and checks each result outside the timed interval. The inputs are synthetic. Timings depend on the machine and competing work.
+The script uses the package exports `vizfootprint/data` and `vizfootprint/ui/map`. It runs each case once as a warm-up and three more times, prints raw milliseconds and the median, and checks each result outside the timed interval. The inputs are synthetic. Timings depend on the machine and competing work.
 
 ## Counting
 

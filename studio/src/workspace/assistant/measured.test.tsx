@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { DashboardContextProvider, createDashboardContext } from 'vizfootprint-ui/context';
-import { VizBar } from 'vizfootprint-ui/bar';
+import { DashboardContextProvider, createDashboardContext } from 'vizfootprint/ui/context';
+import { VizBar } from 'vizfootprint/ui/bar';
 import { createWorkspaceAssistant, type WorkspaceAssistant } from './index.js';
 
 afterEach(() => {

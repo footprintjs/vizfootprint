@@ -19,7 +19,7 @@ import { vizAsTools } from 'vizfootprint/agent'
 import {
   openOrderedHistory, restoreOrderedHistory, readNoteCitation, type NoteCitationGrant,
 } from 'vizfootprint/session'
-import { reportFromNotes, renderStaticReport, type InlineChart } from 'vizfootprint-studio/report'
+import { reportFromNotes, renderStaticReport, type InlineChart } from 'vizfootprint/studio/report'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 

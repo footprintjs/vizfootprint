@@ -5,7 +5,7 @@
  * Public entry points          | Root plus ten subpaths          | The same exports and built entry points
  * The frame scheduler          | Its own entry, used by nothing | Loaded by a big chart with import(): kept out of every ESM bundle, inlined in none
  * The pointer                  | Its own entry, used by nothing | Loaded by a host with import(): its built file holds it, the main entry's does not
- * Release identity             | 0.0.0, no LICENSE in the archive | The core's version, and the LICENSE, in the ui, studio and bridge archives
+ * Release identity             | 0.0.0, no LICENSE in the archive | One public version and one root LICENSE for all entries
  *
  * npm runs with its own cache in a temporary folder, so a host whose home cache it cannot write still packs.
  */
@@ -21,16 +21,19 @@ import { afterAll, expect, it } from 'vitest';
 const cache = mkdtempSync(join(tmpdir(), 'vzf-pack-cache-'));
 afterAll(() => rmSync(cache, { recursive: true, force: true }));
 /** What `npm pack` would put in the archive of the package in `cwd`, without writing it. */
+let packed;
 const dryPack = (cwd) => {
+  if (packed) return packed;
   const env = { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false' };
-  const [archive] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd, encoding: 'utf8', env }));
+  const [archive] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd, encoding: 'utf8', env, maxBuffer: 4 * 1024 * 1024 }));
+  packed = archive;
   return archive;
 };
 
 it('packs the UI implementation and leaves test-only sources and declarations in the repository', () => {
   const cwd = fileURLToPath(new URL('.', import.meta.url));
-  const archive = dryPack(cwd);
-  const paths = archive.files.map(file => file.path);
+  const archive = dryPack(join(cwd, '..'));
+  const paths = archive.files.map(file => file.path).filter(p => p.startsWith('ui/')).map(p => p.slice(3));
   const sources = readdirSync(join(cwd, 'src'), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile() && !/\.(?:test|fixture|coverage\.helpers)\./.test(entry.name))
     .map(entry => relative(cwd, join(entry.parentPath, entry.name)).split(sep).join('/'));
@@ -43,7 +46,7 @@ it('packs the UI implementation and leaves test-only sources and declarations in
   }
   expect(paths.filter(path => path.startsWith('src/')).sort()).toEqual(sources.sort());
   expect(paths.filter(path => /\.(?:test|fixture|coverage\.helpers)\./.test(path))).toEqual([]);
-});
+}, 30_000);
 
 it('keeps the frame scheduler a lazy import of its own built file in an ESM bundle, and inlines it without the plugin', async () => {
   const cwd = fileURLToPath(new URL('.', import.meta.url));
@@ -85,30 +88,33 @@ it('builds the pointer into its own file, and the main entry\'s built file carri
   expect(main).not.toContain('pointer.js');
 });
 
-it('packs the ui, studio and bridge at the core\'s version, each with the LICENSE', () => {
+it('ships all private workspaces under the root license and manifest', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
   const license = readFileSync(join(root, 'LICENSE'), 'utf8');
+  const archive = dryPack(root);
+  expect(archive.version).toBe(version);
+  expect(archive.filename).toBe(`vizfootprint-${version}.tgz`);
+  const files = archive.files.map(file => file.path);
+  expect(files.filter(file => file.endsWith('package.json'))).toEqual(['package.json']);
+  expect(files.filter(file => /\.(?:test|fixture|coverage\.helpers)\./.test(file))).toEqual([]);
+  expect(files).toEqual(expect.arrayContaining(['LICENSE', 'ui/dist/vizfootprint-ui.js',
+    'studio/dist/report.js', 'bridges/vega-lite/dist/index.js', 'bridges/vega-lite/dist/index.d.ts']));
   for (const dir of ['ui', 'studio', 'bridges/vega-lite']) {
-    const archive = dryPack(join(root, dir));
-    expect(archive.version, dir).toBe(version);
-    expect(archive.filename, dir).toBe(`${archive.name}-${version}.tgz`);
-    expect(archive.files.map((file) => file.path), dir).toContain('LICENSE');
+    const input = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
+    expect(input.private).toBe(true);
+    expect(input.version).toBe(version);
     expect(readFileSync(join(root, dir, 'LICENSE'), 'utf8'), dir).toBe(license);
-    if (dir === 'bridges/vega-lite') {
-      const files = archive.files.map(file => file.path);
-      expect(files).toEqual(expect.arrayContaining(['dist/index.js', 'dist/index.d.ts']));
-      expect(files.filter(file => /\.(?:test|fixture|coverage\.helpers)\./.test(file))).toEqual([]);
-    }
+    expect(files).toContain(dir + '/README.md');
   }
-});
+}, 30_000);
 
 it('loads the bridge with Node directly, outside the test runner’s TypeScript loader', () => {
   const cwd = fileURLToPath(new URL('..', import.meta.url));
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
-    import { validateVegaLiteSpec } from 'vizfootprint-vega-lite';
-    assert.match(import.meta.resolve('vizfootprint-vega-lite'), /\\/dist\\/index\\.js$/);
+    import { validateVegaLiteSpec } from 'vizfootprint/vega-lite';
+    assert.match(import.meta.resolve('vizfootprint/vega-lite'), /\\/dist\\/index\\.js$/);
     const result = validateVegaLiteSpec({
       mark: 'circle',
       params: [{ name: 'picked', select: { type: 'point', fields: ['id'] } }],

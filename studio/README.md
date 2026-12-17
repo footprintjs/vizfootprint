@@ -1,16 +1,16 @@
-# vizfootprint-studio
+# VizFootprint Studio
 
 Add independent dashboards, slides and reports to a React 18 or 19 app. Import the Studio entry you need.
 
 ```sh
-npm install vizfootprint vizfootprint-ui vizfootprint-studio footprintjs@^15 foottrace@^3.1
+npm install vizfootprint
 ```
 
 ```tsx
 import { useState } from 'react';
-import { VizTheme } from 'vizfootprint-ui';
-import { ReportTemplatePicker, type ReportTemplate } from 'vizfootprint-studio/report';
-import 'vizfootprint-ui/styles.css';
+import { VizTheme } from 'vizfootprint/ui';
+import { ReportTemplatePicker, type ReportTemplate } from 'vizfootprint/studio/report';
+import 'vizfootprint/ui/styles.css';
 
 export function ChooseLayout() {
   const [value, setValue] = useState<ReportTemplate>('scroll');
@@ -18,11 +18,11 @@ export function ChooseLayout() {
 }
 ```
 
-[Use release archives](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
 
-[Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint-studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
+[Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint/studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 
-For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint-studio/report`. It works without the dashboard editor or the scrolling player.
+For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint/studio/report`. It works without the dashboard editor or the scrolling player.
 
 ## Build a desk
 
@@ -44,9 +44,9 @@ and supply a function that derives the shelf counts and yearly points from your
 rows at the current bindings and selections.
 
 ```tsx
-import { Desk, type DeskProjection } from 'vizfootprint-studio/desk';
-import { createSessionView, pollingSource, VizBar, VizLine, type BarDatum, type LinePoint } from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+import { Desk, type DeskProjection } from 'vizfootprint/studio/desk';
+import { createSessionView, pollingSource, VizBar, VizLine, type BarDatum, type LinePoint } from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 type Derive = (desk: DeskProjection) => { counts: readonly BarDatum[], trend: readonly LinePoint[] };
 
@@ -108,7 +108,7 @@ the inputs.
 
 Inside a `charts` callback, use the host's `countBy` to count the rows that
 reach the shelves chart. Import `useMemo` from React and `keepPredicate` from
-`vizfootprint-ui`.
+`vizfootprint/ui`.
 
 ```tsx
 const sel = desk.selFor('shelves');
@@ -132,16 +132,15 @@ Two things follow that are easy to miss:
 
 | door | what it is |
 |---|---|
-| `vizfootprint-studio/desk` | `Desk`, `DeskFigure`, the contract types, the tokens |
-| `vizfootprint-studio/make` | `Make`, the wizard — and the pure step logic under it |
-| `vizfootprint-studio/cards` | `DemoGallery`, `DemoCard` — what a demo covers, read off the demo |
-| `vizfootprint-studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
-| `vizfootprint-studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
-| `vizfootprint-studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
-| `vizfootprint-studio/workspace` | [`DashboardWorkspace`, `WorkspaceStory` and `createWorkspaceAssistant`](src/workspace/README.md) for independent sheets, split views, saved evidence and active-sheet actions |
-| `vizfootprint-studio/package.json` | the convention |
+| `vizfootprint/studio/desk` | `Desk`, `DeskFigure`, the contract types, the tokens |
+| `vizfootprint/studio/make` | `Make`, the wizard — and the pure step logic under it |
+| `vizfootprint/studio/cards` | `DemoGallery`, `DemoCard` — what a demo covers, read off the demo |
+| `vizfootprint/studio/story` | `StoryStage`, `StoryPage`, `sessionAsStoryFigure` — a story over a live session in StoryDeck's scroll lens (`src/story/README.md`) |
+| `vizfootprint/studio/report` | [`ReportReader`, `FindingReport`, `InlineFinding` and `ReportTemplatePicker`](src/report/README.md) for linked findings, slides and scrolling reports |
+| `vizfootprint/studio/dashboard-charts` | [`useDashboardCharts`, `createDashboardChartHistory` and `DashboardChart`](src/dashboardCharts/README.md) for approved charts and replay |
+| `vizfootprint/studio/workspace` | [`DashboardWorkspace`, `WorkspaceStory` and `createWorkspaceAssistant`](src/workspace/README.md) for independent sheets, split views, saved evidence and active-sheet actions |
 
-Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.
+Import a specific entry. For a report alone, load `vizfootprint/studio/report` on demand. It has no StoryDeck dependency.
 
 The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Pick the alias for the engine in your app.
 
@@ -213,7 +212,7 @@ mark, the summary and its drafts, the aside's tabs, the notice
 line, and the two report panels whose words are the desk's.
 
 They do **not** govern the charts, the cockpit shell, the modals, the time strip,
-the branch map or the sheet. That is `vizfootprint-ui`'s look, it wears
+the branch map or the sheet. That is `vizfootprint/ui`'s look, it wears
 `--vzf-*` from its own stylesheet, and it has its own `ThemeTokens`. This is not
 a design system and is not trying to become one; it is the smallest set of names
 that makes today's look a default rather than a hard-code.
@@ -245,15 +244,12 @@ asked for four has lied about what it is.
 
 `npm run build` → `node build.mjs`: one esbuild pass per door, plus `tsc -p
 tsconfig.build.json` for the declarations. React, `vizfootprint`,
-`vizfootprint-ui` and `storydeck` are all **external**, for the reason
+`vizfootprint/ui` and `storydeck` are all **external**, for the reason
 `ui/build.mjs` externalizes the library: the app resolves one of each, once. Two
 copies of the commit-id counter meeting in one page is the failure that rule
 exists to prevent.
 
-The package carries the core's version, and names the core and the ui of its own
-release as peers (`^<version>`), so npm places it beside them even where an app's
-root holds older ones. Its archive ships the `LICENSE`. See the
-[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md).
+The [single release archive](../README.md#install-from-github) includes the core and UI modules used by Studio, their declarations and the MIT license.
 
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.
@@ -263,7 +259,7 @@ The `desk`, `make` and `story` entries load it statically, even if the host neve
 opens that tab. Install the alias above before importing those entries.
 The integration lives in `src/story/`. See [the adapter](src/story/README.md)
 for how `sessionAsStoryFigure` supplies a framework-neutral `StoryFigure`.
-The UI package can render charts independently of StoryDeck.
+The UI can render charts independently of StoryDeck.
 
 ## Tests
 
@@ -277,7 +273,7 @@ session, not with a constant), that a missing figure id is refused in a sentence
 that the tokens default and override, and that a `front` slot opens no session
 until the reader goes in.
 
-The suite resolves `vizfootprint-ui` through **its exports map, to `ui/dist`** —
+The suite resolves `vizfootprint/ui` through **its exports map, to `ui/dist`** —
 not aliased back to source like the library's own doors. That is deliberate: the
 desk is the first consumer of that surface from outside the component tree, and a
 test that reached into `ui/src` would prove a composition against files no
@@ -309,12 +305,12 @@ callback looks like when the table is 90,300 rows and the memos matter.
 ## The other half: `make`
 
 A desk needs a definition, and until now somebody had to write one in
-TypeScript. `vizfootprint-studio/make` is the four steps that get a person from
+TypeScript. `vizfootprint/studio/make` is the four steps that get a person from
 a spreadsheet to a definition — Datawrapper's steps, each mapped onto a door
 this library already had:
 
 ```tsx
-import { Make } from 'vizfootprint-studio/make';
+import { Make } from 'vizfootprint/studio/make';
 <Make />;
 ```
 
@@ -349,11 +345,11 @@ in [`src/make/README.md`](src/make/README.md).
 ## The third: `cards`
 
 A gallery of demos has to say what each one covers, and every such list ever
-written by hand has gone stale. `vizfootprint-studio/cards` reads the tags off
+written by hand has gone stale. `vizfootprint/studio/cards` reads the tags off
 the demo instead — chips grouped by which reader vouched for them:
 
 ```tsx
-import { DemoGallery } from 'vizfootprint-studio/cards';
+import { DemoGallery } from 'vizfootprint/studio/cards';
 import { buildDashboard, defFeatures } from 'vizfootprint/def';
 import { logFeatures } from 'vizfootprint/branches';
 

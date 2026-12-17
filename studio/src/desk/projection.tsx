@@ -12,7 +12,7 @@
  * The one exception is named: the dashboard's HOVER (`hover`, `setHover`,
  * `hoverPortOf`). It is neither, because it is never recorded — the rows a
  * pointer is over, on a named table, held once for every cell
- * (`vizfootprint-ui` · `createDashboardHover`).
+ * (`vizfootprint/ui` · `createDashboardHover`).
  *
  * Nothing here re-derives a fact from the commit log. That is the adapter's law
  * one tier up (`ui/src/adapter/README.md`, law 1), and it is the same law: if
@@ -34,7 +34,7 @@ import {
   type RenderSelection,
   type SessionView,
   type SessionViewState,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 // the layer marker's one owner — an address is JOINED, never spelled here
 import { layerAddress } from 'vizfootprint/def';
 import { ProseLines, type ProseAnchors } from './prose.js';

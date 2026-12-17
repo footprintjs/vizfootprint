@@ -46,7 +46,7 @@
 import { compile } from 'vega-lite';
 import type { TopLevelSpec } from 'vega-lite';
 import { changeset, parse, View, type Spec } from 'vega';
-import type { Renderer, RenderRow, RenderSelection } from 'vizfootprint-ui';
+import type { Renderer, RenderRow, RenderSelection } from 'vizfootprint/ui';
 import { UNSUPPORTED_IN_BRIDGE, validateVegaLiteSpec, VegaLiteSpecError, type GatedSpec } from './specGate.js';
 import { deriveCapabilities } from './capabilities.js';
 import { createGestureCompletion, type GestureCompletion } from './completion.js';

@@ -1,5 +1,5 @@
 /**
- * vizfootprint-ui — the designed, reusable component library for vizfootprint.
+ * vizfootprint/ui — the designed, reusable component library for vizfootprint.
  *
  * Layered, each module consumable alone:
  *   • theme/    — the typed design tokens, the shipped themes and `<VizTheme>`
@@ -27,7 +27,7 @@
  *   • onScreen/ — `seenAt(element, point)`: can an element be seen there
  *                 (the page's question, beside the charts' locate port).
  *
- * The stylesheet ships separately: `import 'vizfootprint-ui/styles.css'`.
+ * The stylesheet ships separately: `import 'vizfootprint/ui/styles.css'`.
  */
 
 export * from './theme/index.js';

@@ -1,7 +1,7 @@
 /*
  * Builds dist/ from the TypeScript source — one bundle per DOOR, plus the
  * .d.ts types (the `ui/build.mjs` pattern, one step smaller):
- *   dist/desk.js       ESM, React + `vizfootprint` + `vizfootprint-ui` externalized  → bundler users
+ *   dist/desk.js       ESM, React + `vizfootprint` + `vizfootprint/ui` externalized  → bundler users
  *   dist/make.js       the wizard, the same way — its own door because a host
  *                      that only mounts a desk should not bundle an authoring flow
  *   dist/cards.js      the demo card and its filter — a gallery's program, and
@@ -20,7 +20,7 @@
  * to project, which means a server or a bundled definition either way — so the
  * one artifact worth shipping is the one a bundler resolves.
  *
- * No stylesheet either. The desk wears `vizfootprint-ui/styles.css` (the host
+ * No stylesheet either. The desk wears `vizfootprint/ui/styles.css` (the host
  * already imports it for the charts) and writes its own tokens as inline CSS
  * custom properties on its root — see `src/desk/tokens.ts` for why the defaults
  * live in TypeScript rather than in a second stylesheet a host could forget.
@@ -35,7 +35,7 @@ mkdirSync('dist', { recursive: true });
 // keeps one library and one component library in the app — the same reason
 // `ui/build.mjs` externalizes `vizfootprint` (two copies of the commit-id
 // counter, meeting in one page, is the failure that rule exists to prevent).
-const LIBRARY = ['vizfootprint', 'vizfootprint/*', 'vizfootprint-ui', 'vizfootprint-ui/*'];
+const LIBRARY = ['vizfootprint', 'vizfootprint/*'];
 const REACT = ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
 // storydeck is an OPTIONAL peer and reaches us only through `src/story/` (the
 // Story tab and the story page); external here for the same reason as the rest.

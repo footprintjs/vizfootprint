@@ -1,7 +1,7 @@
 # Draw or type a map filter
 
 Pass `brush={{ layers: ['sites'], predicate: 'intersects', onApply }}`
-to `GeoMap` from `vizfootprint-ui/geo`. The controls show the chosen
+to `GeoMap` from `vizfootprint/ui/geo`. The controls show the chosen
 predicate and target layers. Only **Apply filter** sends a
 [spatial request](../spatial/README.md). The host decides whether to
 apply it and reports the result. Moving the map alone sends no request.

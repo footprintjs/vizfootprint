@@ -141,7 +141,7 @@ export type VizPrepared =
        * What a look at a whole view, or at one whole column of it (`field`), points at: `hover` with no value sets
        * it instead of `act` and `shows`, as a deeply frozen copy. It selects nothing, lands nothing and names no
        * row. A host that shows it points at the column where the view names it (an axis title, a legend, a header)
-       * or at the view itself (`onScreen` in `vizfootprint-ui/pointer`); a host that does not know it lands the call
+       * or at the view itself (`onScreen` in `vizfootprint/ui/pointer`); a host that does not know it lands the call
        * as a read.
        */
       readonly looksAt?: VizLooksAt;

@@ -7,7 +7,7 @@ the charts. No chart imports this folder, and it imports nothing from the
 library (`../layers.test.ts`, rule 4).
 
 ```ts
-import { seenAt } from 'vizfootprint-ui';
+import { seenAt } from 'vizfootprint/ui';
 
 const place = port.locate({ kind: 'mark', mark: { by: 'row', id: 'r7' } });
 if (place.found && place.kind === 'box') {

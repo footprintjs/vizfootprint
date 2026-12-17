@@ -124,7 +124,7 @@ export type ResolvedChannel =
       /** Which rows the caller folded — echoed from the declaration, never decided here. */
       readonly basis: 'table' | 'rows';
       readonly guide: 'merged' | 'per-layer';
-      /** WHICH SCALE A RENDERER MUST BUILD. Echoed from the declaration and absent unless one was declared, so a linear axis carries no key at all (`scaleFor`, `vizfootprint-ui/primitives/scales.ts`, is the one owner of the answer on the chart side). */
+      /** WHICH SCALE A RENDERER MUST BUILD. Echoed from the declaration and absent unless one was declared, so a linear axis carries no key at all (`scaleFor`, `ui/src/primitives/scales.ts`, is the one owner of the answer on the chart side). */
       readonly transform?: 'linear' | 'log';
       /** WHETHER A LINE IS DRAWN WHERE THIS AXIS CROSSES ZERO. Echoed from the declaration, exactly as `transform` is, and absent unless one was declared — see {@link ChannelResolution.zeroGuide} for why the fold does not decide it. */
       readonly zeroGuide?: boolean;
@@ -137,7 +137,7 @@ export type ResolvedChannel =
        * claims: `domain` is what this data reaches, `bounds` is what the
        * quantity can reach, and a reader that has both can see a table covering
        * a third of its own axis. The CHART prefers it when it draws (`spanOf`,
-       * `vizfootprint-ui/contract/renderers.tsx`).
+       * `ui/src/contract/renderers.tsx`).
        */
       readonly bounds?: readonly [number, number];
       /**
@@ -219,7 +219,7 @@ const MAY_TAKE_THE_FIRST_SCALE: readonly string[] = Object.freeze(['bar']);
 
 /**
  * The channel a frame's two edges ARE: its y. Left and right are y edges
- * (`AxisSide`, `vizfootprint-ui/primitives/scales.ts`), so a bar's own scale
+ * (`AxisSide`, `ui/src/primitives/scales.ts`), so a bar's own scale
  * on any OTHER magnitude channel — a `size` legend, an independent x — is no
  * edge of anything and keeps law 9's original refusal.
  */
@@ -229,7 +229,7 @@ const FIRST_SCALE_CHANNEL = 'y';
  * MAY THIS MARK TAKE A SCALE OF ITS OWN HERE, as the FIRST one? The one owner
  * of that question, asked by BOTH twins of law 9 — the def door
  * (`../def/layers.ts` · `judgeChannelLaws`) and the frame that draws it
- * (`vizfootprint-ui/contract/renderers.tsx` · `twoScalesRefusal`) — so a def
+ * (`ui/src/contract/renderers.tsx` · `twoScalesRefusal`) — so a def
  * the door accepts is never a frame the renderer refuses.
  *
  * The kind is not optional here, where {@link zeroAnchorsChannel}'s is: that
@@ -266,7 +266,7 @@ export function firstScaleTakenRefusal(subject: string, chartKind: string, holde
 /**
  * WHICH MARKS DRAW A ZERO GUIDE, AND ON WHICH CHANNELS — the one owner of that
  * question, asked by the def door (`../def/layers.ts` · `judgeZeroGuide`) and
- * by the frame that has to draw it (`vizfootprint-ui/contract/renderers.tsx` ·
+ * by the frame that has to draw it (`ui/src/contract/renderers.tsx` ·
  * `zeroGuideRefusal`), so a def the door accepts is never a frame the renderer
  * refuses.
  *
@@ -408,7 +408,7 @@ export function zeroGuideKindRefusal(subject: string, chartKind: string, channel
  * and the ONE owner of those words. The def door says it of a declared `zero`
  * (law 11a) and of a declared `zeroGuide` (law 12), and the CHART says it of a
  * `zeroGuide` it was handed on a log axis
- * (`vizfootprint-ui/primitives/zeroGuide.ts`) — three refusals, one vocabulary,
+ * (`ui/src/primitives/zeroGuide.ts`) — three refusals, one vocabulary,
  * which is what the packet asked for: a log axis has no zero at all, so the
  * answer there is the sentence the logarithm already had and not a new one
  * about a domain.
@@ -424,7 +424,7 @@ export function noZeroOnALogAxis(key: string): string {
 /**
  * IS ZERO A PLACE ON THIS AXIS? The one owner of that inequality, asked by the
  * chart that has the domain it actually drew on
- * (`vizfootprint-ui/primitives/zeroGuide.ts`).
+ * (`ui/src/primitives/zeroGuide.ts`).
  *
  * The domain is a CLOSED interval, so zero AT AN END is inside it and the guide
  * is drawn — coincident with the axis line, which is exactly where zero is. The
@@ -447,7 +447,7 @@ export function zeroOnAxis(lo: number, hi: number): boolean {
  * THE MARKS THAT DRAW A HORIZONTAL INTERVAL BRUSH — one drag, one `interval`
  * emission over the x channel. A SCATTER (a point, under both its names), a
  * LINE and a HISTOGRAM: the three that hand `useHorizontalBrush` a `snap`
- * (`vizfootprint-ui/primitives/brush.tsx`).
+ * (`ui/src/primitives/brush.tsx`).
  *
  * Nobody else, and each for its own reason. A BAR's x is a band by
  * construction — one slot per category — so its drag is a run of slots and
@@ -465,7 +465,7 @@ const INTERVAL_BRUSH_KINDS: ReadonlySet<string> = new Set(['scatter', 'point', '
  * DOES THIS MARK DRAW AN INTERVAL BRUSH ON AN X OF THIS SCALE KIND? The
  * predicate both twins of law 13 ask — the def door
  * (`../def/layers.ts` · `validateDeclaredGestures`) and the frame that has to
- * draw it (`vizfootprint-ui/contract/renderers.tsx` · `intervalBrushRefusal`)
+ * draw it (`ui/src/contract/renderers.tsx` · `intervalBrushRefusal`)
  * — so a def this door accepts is never a gesture the renderer refuses (the
  * law 9 and 12 arrangement).
  *
@@ -511,7 +511,7 @@ export function intervalGestureRefusal(subject: string, chartKind: string, scale
  *
  * It is not a taste: it is the interval evaluator's own no-cross-type-coercion
  * law read backwards (`../data/predicate.ts` · `resolveIntervalSQL`'s memory
- * twin, which `vizfootprint-ui/contract/selection.ts` compiles too,
+ * twin, which `ui/src/contract/selection.ts` compiles too,
  * which returns FALSE for every row whose value is not the same kind as the
  * bounds). A QUANTITATIVE axis holds numbers, so only numeric bounds can ever
  * keep a row; a CATEGORICAL axis holds strings; a TEMPORAL one is addressed by
@@ -919,7 +919,7 @@ function foldDomain(binding: readonly FrameLayer[], channel: string, scale: Reso
  * When NOTHING is placeable there is no domain at all — the existing "nothing
  * folds" arm, because an invented domain is a drawn lie. The count has no
  * domain to ride on then, and the CHART is where a reader meets the number
- * (`excludedNote`, `vizfootprint-ui/primitives/scales.ts`): it is the picture
+ * (`excludedNote`, `ui/src/primitives/scales.ts`): it is the picture
  * the marks are missing from.
  */
 function quantitative(cells: readonly unknown[], zero: boolean, transform?: 'linear' | 'log'): ResolvedDomain | undefined {

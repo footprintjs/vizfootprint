@@ -110,7 +110,7 @@ export function tabularText(columns: readonly string[], rows: readonly Row[], fo
  * The structural shape the walk needs from one window — satisfied by
  * `ViewQueryResult`'s `ok: true` arm, and by any mirror of it a host builds.
  *
- * `clauses` is OPTIONAL because a mirror over a door (the `vizfootprint-ui`
+ * `clauses` is OPTIONAL because a mirror over a door (the `vizfootprint/ui`
  * sheet port speaking to an HTTP endpoint) may not carry them. The receipt then
  * says the clauses were empty — which is the honest reading of "this window did
  * not tell me", since a receipt names what it KNOWS.

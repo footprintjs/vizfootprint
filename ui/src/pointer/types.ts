@@ -161,7 +161,7 @@ export interface PointerStage {
 
 /**
  * When a frame comes, and the clock motion is timed by: the shape of the frame
- * scheduler's `FrameSource` (`vizfootprint-ui/scheduler`), so its
+ * scheduler's `FrameSource` (`vizfootprint/ui/scheduler`), so its
  * `animationFrame()` or `manual()` can be handed in as they are.
  */
 export interface FrameSource {

@@ -26,8 +26,8 @@
  * is why `Make` is the only export a host needs to mount.
  */
 import { useState, type ReactNode } from 'react';
-import { readStoryPayloadText, encodeStoryPayload, formatBytes } from 'vizfootprint-ui/story/payload';
-import type { CockpitMenuItem } from 'vizfootprint-ui';
+import { readStoryPayloadText, encodeStoryPayload, formatBytes } from 'vizfootprint/ui/story/payload';
+import type { CockpitMenuItem } from 'vizfootprint/ui';
 import type { ChartProposal } from 'vizfootprint/def';
 import { Desk } from '../desk/Desk.js';
 import { T, type DeskTokens } from '../desk/tokens.js';
@@ -59,7 +59,7 @@ export interface MakeProps {
    * The refusal then names the number that actually applies rather than one
    * nobody is holding to — a page meant to travel as an attachment has a
    * smaller budget than one dropped on a static host. See
-   * `vizfootprint-ui/story/payload`.
+   * `vizfootprint/ui/story/payload`.
    */
   readonly ceiling?: number;
 }
@@ -242,7 +242,7 @@ interface DeskStepProps {
 /**
  * STEP FOUR — the desk, and the one act this wizard adds to it.
  *
- * The desk is `vizfootprint-studio/desk`, unchanged and unconfigured: this
+ * The desk is `vizfootprint/studio/desk`, unchanged and unconfigured: this
  * definition has a session, so it has a time strip, an editor, notes, paths and
  * a commit log without anybody asking. What the wizard adds is two menu items —
  * publish, and go back and write it again.

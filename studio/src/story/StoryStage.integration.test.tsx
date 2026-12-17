@@ -18,8 +18,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef, SAMPLE_ROWS } from '../../../src/session/dashboard.fixture.js';
-import { createSessionView, sessionSource, VizFrame, VizScatter } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
+import { createSessionView, sessionSource, VizFrame, VizScatter } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
 import { StoryStage } from './StoryStage.js';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
 

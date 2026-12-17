@@ -1,4 +1,4 @@
-# Test the installed packages
+# Test the installed package
 
 Use an unprivileged job without credentials. This check executes candidate programs against a clean install.
 It never publishes. The default is offline. Add `--online` to fetch missing public dependencies.
@@ -6,16 +6,16 @@ It never publishes. The default is offline. Add `--online` to fetch missing publ
 From the root of the matching checkout with Node 22 or 24 and npm 11.19.0, run either command.
 
 ```sh
-# Use the four archives already built by the release job.
+# Use the single archive already built by the release job.
 VIZ_ARCHIVES=release npm run check:consumer -- --full --online
 
-# Or pack the built core, UI, Studio and Vega-Lite bridge into a temporary directory.
+# Or pack the built core, UI, Studio and Vega-Lite bridge into one release archive.
 npm run check:consumer -- --full --online
 ```
 
 ## Check both reader versions
 
-Use the same four archives for each consumer. The ordinary full check uses
+Use the same archive for each consumer. The ordinary full check uses
 AgentFootprint 20.23.0, FootPrintJS 14.6.0 and Foottrace 2.3.2. The separate
 candidate check pins AgentFootprint 21.0.0-rc.0, FootPrintJS 14.11.0 and
 Foottrace 3.3.1 with their registry SHA-512 digests. It requires `--full`.
@@ -30,15 +30,15 @@ exactly one copy of the requested engine, reader and agent. The candidate
 exception applies only to this temporary consumer. Passing this check does
 not qualify a later stable AgentFootprint release.
 
-With `VIZ_ARCHIVES`, both SHA-256 and SHA-512 lists must match. Every run generates a separate
+Both SHA-256 and SHA-512 lists must match. Every run generates a separate
 consumer lock, installs with `npm ci --strict-peer-deps --ignore-scripts`, verifies the locked integrity
-of each archive and removes the temporary install. The JSON report lists package hashes, package
+of the archive and removes the temporary install. The JSON report lists package hashes, package
 contents, the host versions and each result. Any failure gives a nonzero exit status.
 
 ## What the full check covers
 
 - It imports the public ES modules in Node and resolves every public asset, including the browser UMD entry.
-  It checks named imports in all four package guides and runs the root README as one script with 25 assertions.
+  It checks named imports in the core, UI, Studio and Vega-Lite guides and runs the root README as one script with 25 assertions.
   Every link and picture of an installed guide must lead to a file in the same package or to its address at the matching source tag.
   An address of this repository at a branch is refused: the branch moves on, and the installed guide does not.
   The check reads `[words](address)`, `[words]: address`, `href="address"` and `src="address"`. It does not read an address written alone in the text.
@@ -60,22 +60,35 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
   VizFootprint. Only known upstream declaration errors are allowed in the baseline. Both diagnostics
   must match exactly. `upstreamMosaicErrors` preserves the count in the JSON report.
 
+## One installation and deferred loading
+
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test three fresh apps.
+A headless app installs only the tarball. Its reader and CommonJS entry run without React.
+Adding React enables the chart and report. Vega and Vega-Lite are explicit optional peers.
+The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
+in both NodeNext and bundler mode. These isolated hosts reject legacy packages and duplicate copies
+of VizFootprint, including nested and aliased dependencies.
+
+The smoke test bundles the installed README lazy chart and a report import. The stylesheet must survive
+the build. Each feature needs its own dynamic entry outside the startup imports. The server rendering
+check verifies identity between the direct chart and context imports and their UI exports.
+
 ## FootPrintJS 15 and the chart core
 
 Run `VIZ_ARCHIVES=release node scripts/release/consumer/engine-15.mjs --online`
-to check the same core archive in a separate host. Omit `--online` to use the
+to check the same archive in a separate host. Omit `--online` to use the
 local npm cache. Both checksum lists and the registry pins are checked before
 the program runs. The installed reader probe checks an exact writer and a
-missing link through the session and tool. This host excludes Studio, the
-legacy StoryDeck alias and AgentFootprint. The full example check above
+missing link through the session and tool. This host requires no React,
+Vega-Lite, StoryDeck or AgentFootprint. The full example check above
 continues to exercise the original FootPrintJS 14 combination.
 
 ## Separate diagnostics
 
 - Without `--full` the host omits AgentFootprint, ContextFootprint, MCP and Mosaic. It rejects an installed
   AgentFootprint even under an alias or a nested dependency. Both profiles install the locked
-  `storydeck` alias for `footprint-storydeck` to exercise Studio's desk, make and story entries.
-  Each package must resolve the host's single physical engine and reader.
+  Vega peers and the `storydeck` alias for `footprint-storydeck` to exercise Studio's desk, make and story entries.
+  The library must resolve the host's single physical engine and reader.
 - `--full --strict-adapters` also requires zero errors from Mosaic’s own transitive declarations.
   With Mosaic 0.28.1 or 0.35.1, this extra upstream diagnostic currently fails. The regular checks
   keep TypeScript library checking enabled and fail on any extra error from the Viz adapter.

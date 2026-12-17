@@ -1,5 +1,5 @@
 import { countBy, type ExampleProps } from '../cafe.ts';
-import { SelectionChips, VizBar, useSessionView, useViewInteractions } from 'vizfootprint-ui';
+import { SelectionChips, VizBar, useSessionView, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view }: ExampleProps) {
   const { selections } = useSessionView(view);

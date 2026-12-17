@@ -34,7 +34,7 @@
  * pinned there by the src/data string-interval path.
  */
 
-import type { NavigateViewState } from 'vizfootprint-ui';
+import type { NavigateViewState } from 'vizfootprint/ui';
 import type { GatedNavigateChannel } from './specGate.js';
 
 /** How temporal bounds are written onto the host wire. Default `'date'`. */

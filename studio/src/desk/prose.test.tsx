@@ -10,7 +10,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ProseStatusView } from 'vizfootprint-ui';
+import type { ProseStatusView } from 'vizfootprint/ui';
 import { DashboardSummary, ProseLines, authorTitle } from './prose.js';
 
 afterEach(() => {

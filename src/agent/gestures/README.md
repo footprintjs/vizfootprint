@@ -170,7 +170,7 @@ way, by a port given `attention` (`../attention/README.md`).
 A tool that is not one dispatch hands its prepared call a list,
 `VizPrepared.shows`, instead of `act`. Each item is a `VizShowing`: an act, a
 step (`direction` `back`, `forward` or `to`), or a look. `onScreen` in
-`vizfootprint-ui/pointer` points at each item in order and lands the call once,
+`vizfootprint/ui/pointer` points at each item in order and lands the call once,
 at the last.
 
 A look at a whole column or a whole view is not a `VizShowing` (a new kind

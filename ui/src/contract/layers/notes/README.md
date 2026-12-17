@@ -11,7 +11,7 @@ The conventions are the known ones: Vega-Lite's `text`, `rule` and `rect` marks 
 ## Example
 
 ```ts
-import { bindRenderer, layeredRenderer } from 'vizfootprint-ui';
+import { bindRenderer, layeredRenderer } from 'vizfootprint/ui';
 
 const view = store.getState().views.find((v) => v.viewId === 'sales')!;
 const bound = bindRenderer(layeredRenderer({ layers: { sold: { kind: 'line' } } }), el, { viewId: 'sales', callbacks });

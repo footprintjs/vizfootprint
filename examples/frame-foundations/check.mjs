@@ -18,7 +18,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', request => request.abort());
   await page.setContent('<body class="vzf" style="margin:0"><button>Start</button><main style="display:flex;flex-direction:column;width:0;height:330px"></main></body>');
-  await page.addStyleTag({ path: require.resolve('vizfootprint-ui/styles.css') });
+  await page.addStyleTag({ path: require.resolve('vizfootprint/ui/styles.css') });
   await page.addScriptTag({ type: 'module', content: bundle.outputFiles[0].text });
   await page.waitForSelector('.vzf-chart-frame', { state: 'attached' });
 

@@ -3,8 +3,8 @@
 The React charts draw the data and encodings a caller supplies. For example, give the bar a count for each category. If a linked view highlights part of a bar, pass the separately computed highlighted count in `highlight`.
 
 ```tsx
-import { VizBar, VizTheme } from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+import { VizBar, VizTheme } from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 <VizTheme>
   <VizBar field="region" data={[{ category: 'East', count: 3 }]}

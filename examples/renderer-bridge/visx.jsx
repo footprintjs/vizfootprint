@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { scaleBand, scaleLinear } from '@visx/scale';
 import { Bar } from '@visx/shape';
-import { attachVisx } from 'vizfootprint-ui/pointer';
+import { attachVisx } from 'vizfootprint/ui/pointer';
 
 export function mount(element, viewId, rows, tools) {
   const root = createRoot(element);

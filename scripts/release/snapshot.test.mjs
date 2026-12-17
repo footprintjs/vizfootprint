@@ -26,10 +26,10 @@ describe('release package contents', () => {
   });
 });
 
-it('preserves the core receipt and binds the same four archives and both checksum lists', () => {
+it('preserves the core receipt and binds the unified archive and both checksum lists', () => {
   const dir = mkdtempSync(join(tmpdir(), 'viz-pack-proof-'));
   try {
-    const archives = packages.map(({ manifest: { name, version } }) => {
+    const archives = packages.slice(0, 1).map(({ manifest: { name, version } }) => {
       const filename = `${name}-${version}.tgz`;
       return { filename, bytes: Buffer.from(name), report: { filename, version, name } };
     });

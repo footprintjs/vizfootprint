@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizHistogram, useViewInteractions } from 'vizfootprint-ui';
+import { VizHistogram, useViewInteractions } from 'vizfootprint/ui';
 import { waitBins } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

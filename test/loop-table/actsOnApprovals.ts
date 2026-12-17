@@ -1,7 +1,7 @@
 /**
  * ROWS ABOUT A PERSON'S YES OR NO on an act an agent asked for. The host holds the agent's call
  * (`prepare`), shows it to the person where it would happen (`onScreen` with `ask`,
- * `vizfootprint-ui/pointer`), and the person's answer to the ask lands it with their approval or
+ * `vizfootprint/ui/pointer`), and the person's answer to the ask lands it with their approval or
  * declines it.
  *
  * Neither row has an agent performance, by law: an approval is the host's statement about a

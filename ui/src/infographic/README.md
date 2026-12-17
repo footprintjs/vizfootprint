@@ -1,13 +1,13 @@
 # Show a share and a comparison
 
-Load `vizfootprint-ui/infographic` in the chart that needs it. Both components
-work without a dashboard. Import `vizfootprint-ui/styles.css` for the themed
+Load `vizfootprint/ui/infographic` in the chart that needs it. Both components
+work without a dashboard. Import `vizfootprint/ui/styles.css` for the themed
 layout and focus indicators. This example renders two observations
 and lets readers select the first one using a click, Enter or Space.
 
 ```tsx
 import { useState } from 'react';
-import { IconArray, Headline } from 'vizfootprint-ui/infographic';
+import { IconArray, Headline } from 'vizfootprint/ui/infographic';
 
 export function Visits() {
   const [selection, select] = useState<string | number | null>(null);

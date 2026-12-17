@@ -22,8 +22,8 @@
  * section being the active beat, as for the beat's words.
  */
 import type { JSX } from 'react';
-import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint-ui';
-import type { StoryNote, StoryRef, StoryRefAt } from 'vizfootprint-ui/story';
+import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint/ui';
+import type { StoryNote, StoryRef, StoryRefAt } from 'vizfootprint/ui/story';
 import { CitedWords } from './StoryWords.js';
 
 export interface StoryNotesProps {

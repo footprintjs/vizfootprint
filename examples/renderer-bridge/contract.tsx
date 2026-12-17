@@ -1,5 +1,5 @@
 // Compile against the consumer's actual renderer types.
-import { createVizScreenTools, attachVisx, attachHighcharts } from 'vizfootprint-ui/pointer';
+import { createVizScreenTools, attachVisx, attachHighcharts } from 'vizfootprint/ui/pointer';
 import Highcharts from 'highcharts';
 import { Bar, Circle } from '@visx/shape';
 

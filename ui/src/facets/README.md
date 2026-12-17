@@ -1,6 +1,6 @@
 # Small multiples for a point view
 
-Use `mountFacetGrid` from `vizfootprint-ui` for an opted-in single-table point or scatter view. Its cells use the stock point layer. A brush in any cell writes to the original view, so a linked view can include matching rows from multiple groups. Echo the same selection and hover state into the grid on each update.
+Use `mountFacetGrid` from `vizfootprint/ui` for an opted-in single-table point or scatter view. Its cells use the stock point layer. A brush in any cell writes to the original view, so a linked view can include matching rows from multiple groups. Echo the same selection and hover state into the grid on each update.
 
 Declare the grouping field with the view. The declaration seeds the existing facet encoding. Pass the current bindings on update so a re-encoding or replay uses the field at that cursor.
 
@@ -15,7 +15,7 @@ const view = {
 The default shares both numeric scales across the visible rows. Equal distances then represent equal changes in every cell. To compare shapes within each group, set either axis to independent, for example `scales: { y: 'independent' }` inside `facet`. If you declare a separate frame policy on x or y, it must fold the visible rows with `mode: 'shared', basis: 'rows'`. Each plotted row must carry two finite numbers and a usable discrete group value.
 
 ```ts
-import { mountFacetGrid, type FacetSource } from 'vizfootprint-ui';
+import { mountFacetGrid, type FacetSource } from 'vizfootprint/ui';
 
 // The host owns this scope. Retire it whenever the grant, session, cursor or data version changes.
 let permitted: FacetSource | undefined = {
@@ -44,7 +44,7 @@ This follows the faceting and scale-resolution conventions of Vega-Lite, Observa
 Each cell mounts in its own React root. Pass the same authorized `dashboardContext` used by the rest of the dashboard to include the grid. Wrapping the container in a provider alone leaves the grid out.
 
 ```ts
-import { createDashboardContext, mountFacetGrid } from 'vizfootprint-ui';
+import { createDashboardContext, mountFacetGrid } from 'vizfootprint/ui';
 
 const dashboardContext = createDashboardContext();
 const grid = mountFacetGrid(element, {
@@ -68,7 +68,7 @@ Replace the source object and call `update` when access changes. Unmounting remo
 A point can move from 15 to 20 without changing either domain or any panel count. For exact values, authorize the grid summary in `facets`, register the same view in `charts`, and pass its mark reader at mount. This example replaces the mount above.
 
 ```ts
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 const assistant = createVizDashboardAssistant(dashboardContext, {
   facets: ['dots'],

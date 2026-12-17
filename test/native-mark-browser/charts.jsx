@@ -2,8 +2,8 @@
 // plausible label or a ring in the right chart cannot satisfy the check.
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { VizBoxPlot, VizHeatmap, VizHistogram, VizLine, VizMap, VizNetwork, VizScatter, VizTable } from 'vizfootprint-ui';
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { VizBoxPlot, VizHeatmap, VizHistogram, VizLine, VizMap, VizNetwork, VizScatter, VizTable } from 'vizfootprint/ui';
+import { createVizScreenTools } from 'vizfootprint/ui/pointer';
 import { frames } from './frames.jsx';
 
 window.verifyFrames = frames;

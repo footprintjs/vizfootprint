@@ -1,9 +1,9 @@
 /**
- * `vizfootprint-studio/story` — a story told over a LIVE session, in StoryDeck's
+ * `vizfootprint/studio/story` — a story told over a LIVE session, in StoryDeck's
  * scroll lens.
  *
  * The app layer is where the two meet, and the only place: the component
- * library (`vizfootprint-ui`) imports no StoryDeck, StoryDeck imports no
+ * library (`vizfootprint/ui`) imports no StoryDeck, StoryDeck imports no
  * vizfootprint, and they meet through StoryDeck's framework-neutral
  * `StoryFigure`. `sessionAsStoryFigure` is the session's side of that seam;
  * `StoryStage` joins it to the lens; `StoryPage` is the one-file page with the

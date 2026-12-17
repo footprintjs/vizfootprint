@@ -1,5 +1,5 @@
 import { colourOf, countBy, type ExampleProps } from '../cafe.ts';
-import { useCustomChart, useViewInteractions } from 'vizfootprint-ui';
+import { useCustomChart, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view }: ExampleProps) {
   const chart = useViewInteractions(view, 'drinks');

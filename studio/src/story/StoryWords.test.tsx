@@ -35,10 +35,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { JSX } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
-import { VizBar, VizScatter, createDashboardHover, createSessionView, hoverPortOn, savedRowsWhen, sessionSource, useDashboardHover, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
-import { toStory, type StoryPost } from 'vizfootprint-ui/story';
+import { VizBar, VizScatter, createDashboardHover, createSessionView, hoverPortOn, savedRowsWhen, sessionSource, useDashboardHover, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint/ui';
+import { toStory, type StoryPost } from 'vizfootprint/ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
-import { ROWS_BEING_READ as READING } from 'vizfootprint-ui';
+import { ROWS_BEING_READ as READING } from 'vizfootprint/ui';
 import { StoryStage } from './StoryStage.js';
 
 polyfillPointerEvent();

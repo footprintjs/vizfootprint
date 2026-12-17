@@ -16,7 +16,7 @@ it('keeps the two Sheet data adapters independently copyable', () => {
   expect(adapters).toHaveLength(2);
   for (const name of ['sessionSheetData', 'httpSheetData']) {
     const snippet = adapters.find(code => code.includes(name + '('));
-    expect(snippet).toContain(`import { ${name} } from 'vizfootprint-ui'`);
+    expect(snippet).toContain(`import { ${name} } from 'vizfootprint/ui'`);
     expect(snippet.match(/const data =/g)).toHaveLength(1);
   }
 });
