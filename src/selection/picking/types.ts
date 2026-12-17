@@ -32,6 +32,8 @@ export interface MarkPickerOptions extends PointIndexOptions {
   readonly mode?: PickMode;
   /** Emit a single match on this stable row key. Without it the callback only inspects hits. */
   readonly field?: string;
+  /** Field whose cells supplied rowIds. Direct charts default to 'id'. Sessions bind the declared key, or null if absent. */
+  readonly idField?: string | null;
   /** Resolve a chart's text row keys to the actual selection cells. Return undefined to decline. */
   readonly cells?: (ids: readonly string[]) => readonly (string | number)[] | undefined;
   /** Optional observer. Supplying field also routes the choice through onEmit. */

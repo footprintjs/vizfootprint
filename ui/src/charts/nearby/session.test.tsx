@@ -214,3 +214,41 @@ it('announces a confirmed region separately from a preview and withholds its key
   app.unmount();
   view.dispose();
 });
+
+it('takes the key from the addressed layer and refuses the bare frame and a conflicting declaration', async () => {
+  const rows = [{ id: 'a', ticket: 'b', x: 1, y: 2 }, { id: 'b', ticket: 'a', x: 2, y: 3 }];
+  const session = buildDashboard({
+    data: { source: { rows, key: 'id' }, more: { rows, key: 'ticket' } },
+    defaultTable: 'source',
+    actors: { plot: { actor: 'user' }, sheet: { actor: 'user' } },
+    encodings: [{ viewId: 'plot', chartKind: 'point', channels: ['x', 'y'], layers: [
+      { layerId: 'details', table: 'more', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'x', y: 'y' } },
+    ] }],
+  }).createSession();
+  const view = createSessionView(sessionSource(session), { as: 'user' });
+  await view.refresh();
+  const points = rows.map(({ x, y, ticket }) => ({ id: 'mark-' + x, x, y, rowIds: [ticket] }));
+  function Board({ address, field }: { address: string; field: string }) {
+    const { chart } = useViewInteractions(view, address, {
+      nearby: { createIndex: createPointIndex, field, idField: field, cells: ids => ids },
+    });
+    return <VizScatter {...chart} data={points} width={500} height={300} />;
+  }
+  const app = render(<Board address="plot" field="id" />);
+  const press = () => act(async () => {
+    const dot = app.container.querySelector('.vzf-dot')!;
+    fireEvent.pointerDown(dot, at(dot));
+    fireEvent.pointerUp(dot.closest('svg')!, at(dot));
+  });
+  await press();
+  app.rerender(<Board address="plot~details" field="id" />);
+  await press();
+  expect(session.log.records).toHaveLength(0);
+  expect(session.gaps()).toEqual([]);
+  app.rerender(<Board address="plot~details" field="ticket" />);
+  await press();
+  expect(session.log.records).toHaveLength(1);
+  expect(await session.selectedRows('more')).toEqual([rows[0]]);
+  app.unmount();
+  view.dispose();
+});

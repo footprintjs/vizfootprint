@@ -1,7 +1,7 @@
 import type { RenderSelection } from '../../contract/types.js';
 import { markPicking, type ChartEmission } from 'vizfootprint/selection';
 
-export const { emitPick, outlineIds, quantity, pickOrigin, methodFor, inside, validateNearby, picker } = markPicking;
+export const { bindRowKey, pickField, emitPick, outlineIds, quantity, pickOrigin, methodFor, inside, validateNearby, picker } = markPicking;
 
 export interface PickBinding {
   readonly onEmit?: (value: ChartEmission, intent?: string) => void;

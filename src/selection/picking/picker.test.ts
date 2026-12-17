@@ -56,3 +56,36 @@ it('preserves exclusions and clearing', async () => {
   expect(matchEmission('id', [1], true).rawValue).toEqual({ values: [1], exclude: true });
   expect(matchEmission('id', null).rawValue).toBeNull();
 });
+
+it('requires the field that supplied row IDs and keeps typed cells on a declared alternate key', () => {
+  const onEmit = vi.fn();
+  const hit = { markIds: ['mark'], rowIds: ['7'] };
+  const options = { createIndex: createPointIndex, field: 'ticket', cells: () => [7] };
+  expect(markPicking.emitPick(options, 'nearest', hit, { onEmit })).toBe('Unavailable');
+  expect(markPicking.emitPick({ ...options, idField: null }, 'nearest', hit, { onEmit })).toBe('Unavailable');
+  expect(onEmit).not.toHaveBeenCalled();
+  const declared = { ...options, idField: 'ticket' };
+  expect(markPicking.emitPick(declared, 'nearest', hit, { onEmit })).toBe('Requested');
+  expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: { values: [7] }, encoding: { kind: 'match', field: 'ticket' } });
+});
+
+it('filters impossible centers before binding IDs and rejects malformed regions without clipping', () => {
+  const createIndex = vi.fn(createPointIndex);
+  const onPick = vi.fn();
+  const edge = { x: 1e9, y: -1e9 };
+  const outside = { x: edge.x + 1, y: edge.y };
+  const pick = markPicking.picker(() => [
+    { ...marks[0]!, ...outside },
+    { ...marks[0]!, ...edge },
+    { ...marks[1]!, x: 0, y: -1e9 - 1 },
+  ], undefined, { createIndex, onPick });
+  expect(pick('left')).toBe('hit');
+  expect(createIndex.mock.calls[0]![0]).toEqual([edge]);
+  expect(pick('right')).toBe('miss');
+  expect(pick(outside)).toBe('miss');
+  expect(pick({ mode: 'radius', center: outside, radius: 1 })).toBe('invalid');
+  expect(pick({ mode: 'box', box: { left: 0, top: 0, right: outside.x, bottom: 1 } })).toBe('invalid');
+  expect(pick({ mode: 'lasso', vertices: [edge, outside, marks[0]!] })).toBe('invalid');
+  expect(onPick).toHaveBeenCalledOnce();
+  expect(onPick).toHaveBeenCalledWith({ markIds: ['left'], rowIds: ['A'] });
+});

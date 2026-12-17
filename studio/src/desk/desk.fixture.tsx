@@ -24,10 +24,10 @@ export const BOOKS = [
 export type LibrarySession = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 
 /** A live session over the books, and the cockpit's view of it. */
-export function openLibrary(): { readonly view: SessionView; readonly session: LibrarySession } {
+export function openLibrary(key?: 'id'): { readonly view: SessionView; readonly session: LibrarySession } {
   const dash = buildDashboard({
     meta: { title: 'the library' },
-    data: { books: { source: { format: 'rows', via: 'inline', at: BOOKS } } },
+    data: { books: { ...(key && { key }), source: { format: 'rows', via: 'inline', at: BOOKS } } },
     // `readout` carries no label on purpose: a view the def did not name is called by its id
     // `readout` carries no label on purpose: a view the def did not name is called by its id.
     // `sheet` is the data workbook's own view — a desk that shows its rows declares it, like the NNDSS desk does.

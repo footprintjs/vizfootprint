@@ -1,13 +1,22 @@
 /** Neumaier summation on ordinary inputs. If a partial sum would overflow,
  * retain the same two-term expansion relative to a finite scale instead.
  * This keeps an unrequested overflowing sum from destroying a finite mean.
- * All arithmetic remains IEEE-754 Number arithmetic, not arbitrary precision. */
+ * An explicit infinity retains its sign. Opposing infinities or NaN yield NaN.
+ * All arithmetic uses IEEE-754 Numbers. */
 export class CompensatedSum {
   private sum = 0;
   private correction = 0;
   private scale: number | undefined;
 
   add(value: number): void {
+    // Never normalize an explicit infinity by itself. Once the input contains
+    // an infinity or NaN, plain addition handles all later observations.
+    if (!Number.isFinite(value) || !Number.isFinite(this.sum)) {
+      this.sum += value;
+      this.correction = 0;
+      this.scale = undefined;
+      return;
+    }
     if (this.scale !== undefined) { this.addScaled(value); return; }
     const next = this.sum + value;
     const error = Number.isFinite(next) ? (Math.abs(this.sum) >= Math.abs(value)
@@ -42,6 +51,7 @@ export class CompensatedSum {
     return this.scale === undefined ? total : total * this.scale;
   }
 
+  /** Supply the positive number of observations passed to add. */
   mean(count: number): number {
     const total = this.total();
     if (Number.isFinite(total)) return total / count;

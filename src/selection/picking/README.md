@@ -38,6 +38,14 @@ request may still be refused. Only an accepted selection belongs in the history.
 Read the session after dispatch to draw the result. The session records one match
 including all ties. The actor remains responsible for the cause on each call.
 
+- The session checks `field` against the declared key of the addressed
+  table, including a layer's own table. A missing or mismatched key returns
+  `unavailable` for a hit. A host exposing only `dispatch` must supply
+  `idField` naming the field from which it built `rowIds`. A `cells` resolver
+  preserves types and cannot change this binding.
+- Keep both coordinates within ±1,000,000,000 inclusive. The picker skips
+  non-finite and out-of-range marks before indexing. A point outside this
+  range misses. A region with out-of-range coordinates returns `invalid`.
 - Create one binding per picture. Rebind after a filter, resize or projection
   changes the marks. The first lookup reads them. Custom indexes receive only
   coordinates. Reuse the binding for later queries on the same picture.
@@ -46,6 +54,8 @@ including all ties. The actor remains responsible for the cause on each call.
   distinguish numeric `1` from string `"1"`.
 - For a custom transport, [`markPicking`](index.ts) in `vizfootprint/selection`
   exposes [lookup](pick.ts), [validation](options.ts) and [emission](emission.ts).
+  Direct `emitPick` uses `idField: 'id'` by default. Set `idField` and
+  `field` to the same alternate key when the source uses another column.
   An observer alone can preview a hit. Connect a session to commit it.
 - [Brush release](../brushRelease.ts) accepts projected positions without
   browser events. The [React binding](../../../ui/src/charts/nearby/README.md)

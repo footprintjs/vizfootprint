@@ -1,6 +1,6 @@
 import { createPointIndex, type Point, type SearchBox } from 'vizfootprint/interaction';
 import { capture, observation, type DenseSnapshot, type DenseSource, type DenseView, type Reading } from './data.js';
-import { checkDenseGeometry, projectDense, type DenseGeometry as Geometry } from 'vizfootprint/execution/dense';
+import { checkDenseGeometry, defaultDenseBudget, projectDense, type DenseGeometry as Geometry } from 'vizfootprint/execution/dense';
 
 export interface DenseRow {
   readonly id: string;
@@ -13,7 +13,8 @@ export interface DenseOptions {
   readonly height: number;
   readonly kind: 'line' | 'scatter';
   readonly sampling?: DenseSampling;
-  /** Target across all runs. Retaining gaps and endpoints takes priority. */
+  /** Target across all runs. Omit for m4-pixel, whose grid follows the plot width.
+   * Retaining gaps and endpoints takes priority. */
   readonly budget?: number;
   /** Inclusive line window. Counts, y extent and run sampling use only rows inside it. */
   readonly xRange?: readonly [number, number];
@@ -57,7 +58,7 @@ export interface DenseData {
   plot(options: DenseOptions): DensePlot;
 }
 
-export function geometry({ width, height, kind, sampling = 'none', budget = width, xRange }: DenseOptions): Geometry {
+export function geometry({ width, height, kind, sampling = 'none', budget = defaultDenseBudget(width, sampling), xRange }: DenseOptions): Geometry {
   const left = xRange?.[0], right = xRange?.[1];
   if (xRange !== undefined && (!Array.isArray(xRange) || xRange.length !== 2 || left === undefined)) {
     throw new RangeError('Expected inclusive finite x bounds for a line');

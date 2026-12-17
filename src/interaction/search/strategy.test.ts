@@ -4,7 +4,7 @@ import { createPointIndex } from '../pointIndex.js';
 
 const lattice = (n: number) => Array.from({ length: n * n }, (_, i) => ({ x: i % n, y: Math.floor(i / n) }));
 
-it.each([[1, 'grid'], [Infinity, 'kd-tree']] as const)(
+it.each([[1, 'grid'], [Infinity, 'grid']] as const)(
   'scans the first nearest query with distance %s and indexes the next on the same snapshot',
   (maxDistance, next) => {
     const points = lattice(32).slice(0, 512);
@@ -36,7 +36,7 @@ it('routes the same snapshot by the requested work and records the last query', 
   expect(search.nearest(0, 0, 1, 1, 0)).toEqual([1, 32]);
   expect(search.lastStrategy).toBe('grid');
   expect(search.nearest(15.5, 15.5, 1, Infinity, -1)).toEqual([495, 496, 527, 528]);
-  expect(search.lastStrategy).toBe('kd-tree');
+  expect(search.lastStrategy).toBe('grid');
   expect(search.box(0, 0, 15, 15)).toHaveLength(256);
   expect(search.lastStrategy).toBe('scan');
   expect(search.nearest(2, 3, 256, Infinity, 98).length).toBeGreaterThanOrEqual(256);
@@ -51,6 +51,8 @@ it('detects a dense cluster even when outliers fill the other cells', () => {
   expect(search.box(0, 0, 1, 1)).toHaveLength(504);
   expect(search.lastStrategy).toBe('scan');
   expect(search.box(2, 2, 3, 3)).toEqual([66, 67, 98, 99]);
+  expect(search.lastStrategy).toBe('kd-tree');
+  expect(search.nearest(1, 1, 1, Infinity, 33)).toHaveLength(500);
   expect(search.lastStrategy).toBe('kd-tree');
   expect(search.nearest(1, 1, 1, 0, 33)).toHaveLength(500);
   expect(search.lastStrategy).toBe('kd-tree');

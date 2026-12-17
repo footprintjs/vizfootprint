@@ -1,5 +1,5 @@
 import { BLOCK, sortLine } from './order.js';
-import { denseViews, projectDense, type DenseGeometry, type DenseReading } from './view.js';
+import { defaultDenseBudget, denseViews, projectDense, type DenseGeometry, type DenseReading } from './view.js';
 
 export interface DenseInput {
   /** Interleaved x,y pairs in source order. Nonfinite y values represent gaps. */
@@ -27,9 +27,12 @@ export function checkDenseGeometry({ width, height, kind, budget, sampling, left
     throw new RangeError('Expected integer drawing dimensions between 16 and 8192');
   }
   if (!Number.isSafeInteger(budget) || budget < 1) throw new RangeError('Invalid sample budget');
-  if (!['none', 'minmax', 'lttb', 'm4'].includes(sampling) ||
+  if (!['none', 'minmax', 'lttb', 'm4', 'm4-pixel'].includes(sampling) ||
       (kind !== 'line' && !(kind === 'scatter' && sampling === 'none'))) {
     throw new TypeError('Expected line sampling or exact scatter');
+  }
+  if (sampling === 'm4-pixel' && budget !== defaultDenseBudget(width, sampling)) {
+    throw new RangeError('Omit budget for m4-pixel or use m4 for a custom target');
   }
   if ((left !== undefined || right !== undefined) && (kind !== 'line' ||
     !Number.isFinite(left) || !Number.isFinite(right) || left! > right!)) {
@@ -74,9 +77,13 @@ function* prepare({ xy, options }: DenseInput, sliced: boolean): Generator<void,
   yield;
   const { input, gaps, xDomain, yDomain } = view;
   const starts: number[] = [], buckets: number[] = [], members: number[] = [];
-  // The sampler can exceed a small target to preserve endpoints across interrupted runs.
-  const capacity = options.sampling === 'none' ? input - gaps :
-    Math.min(input - gaps, Math.max(options.budget, 4 * view.runs.length));
+  // Each retained bucket either advances to a new drawing column or starts
+  // another sorted run. Each gap can therefore cost four extra positions.
+  const runCount = view.runs.length;
+  const target = options.sampling === 'm4-pixel'
+    ? options.budget + 4 * Math.max(0, runCount - 1)
+    : Math.max(options.budget, 4 * runCount);
+  const capacity = options.sampling === 'none' ? input - gaps : Math.min(input - gaps, target);
   const centers = new Float64Array(2 * capacity), ordinals = new Uint32Array(capacity);
   let count = 0;
   projectDense(view, options, run => {

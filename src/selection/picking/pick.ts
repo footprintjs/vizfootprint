@@ -1,12 +1,13 @@
 import type { Point } from '../../interaction/search/bounds.js';
 import type { SearchBox } from '../../interaction/pointIndex.js';
+import { isCoordinate } from '../../interaction/coordinates.js';
 import { rectHolds } from '../../interaction/contains.js';
 import { distinctIds } from '../../data/rowId.js';
 import { validateNearby } from './options.js';
 import type { NearbyMark, MarkPickerOptions, PickRegion } from './types.js';
 
 export function inside(point: Point, box?: SearchBox): boolean {
-  return Number.isFinite(point.x) && Number.isFinite(point.y) && (!box || rectHolds(box, point));
+  return isCoordinate(point.x) && isCoordinate(point.y) && (!box || rectHolds(box, point));
 }
 
 function verified(mark: NearbyMark): boolean {
@@ -49,11 +50,19 @@ export function picker(
     const { marks, ids, index } = current();
     let hits: readonly number[];
     if (typeof target !== 'string' && 'mode' in target) {
-      if (target.mode === 'radius') hits = index.radius(coordinates(target.center), target.radius);
-      else if (target.mode === 'box') {
+      // A region can extend beyond the plot. Reject bad coordinates without
+      // clipping a shape or asking the index to select a different region.
+      if (target.mode === 'radius') {
+        if (!inside(target.center)) return 'invalid';
+        hits = index.radius(coordinates(target.center), target.radius);
+      } else if (target.mode === 'box') {
         const { left, top, right, bottom } = target.box;
+        if (![left, top, right, bottom].every(isCoordinate)) return 'invalid';
         hits = index.box({ left, top, right, bottom });
-      } else hits = index.lasso(target.vertices.map(coordinates));
+      } else {
+        if (!target.vertices.every(point => inside(point))) return 'invalid';
+        hits = index.lasso(target.vertices.map(coordinates));
+      }
     } else {
       const center = typeof target === 'string' ? ids.get(target) : target;
       if (!center || !inside(center, box)) return 'miss';

@@ -14,6 +14,7 @@ import type { ClaimCheck, ProseStatus, ProposalStatus } from '../prose/index.js'
 import type { Bindings } from '../encoding/index.js';
 import { messageOf } from './gapLedger.js';
 import { PublicationScope } from './publicationScope.js';
+import { registerMarkSession } from './markKey.js';
 import { registerWalkSession } from './walkSelection/source.js';
 import { registerPointSession } from './pointApproval/native.js';
 import type { ReadRefusal, ViewReach, ViewReachRefused } from './viewReadTypes.js';
@@ -100,6 +101,7 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
       clausesFor: (viewId) => this.clausesFor(viewId),
       landedParentOf: (table) => derivedTablesAt(this).get(table)?.of ?? filledTablesAt(this).get(table)?.of,
     });
+    registerMarkSession(this);
     registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
     registerCitationSource(this, {
       bookmarkStore: runtime.bookmarks,

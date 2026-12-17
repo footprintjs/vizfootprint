@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Validate picked fields against the chart row key. A dispatch-only adapter must supply `idField`. Direct charts use `id` unless configured otherwise. Pending scatter plots accept background clears, and invalid coordinates no longer disable nearby valid marks.
+- Use the grid for repeated nearest searches on evenly spread data. Retain the initial scan and choose the tree for clustered neighborhoods.
+- Preserve extrema per plot column with `sampling: 'm4-pixel'`. The budgeted `m4` setting keeps its existing behavior.
+- Increase agent mark contrast in the accessible light theme. Preserve signed infinity in the standalone compensated sum.
+
 - Bound startup fallback to 64 MiB of input per dashboard by default. Use `wasmLimits` to change that limit and manage database operations. Release owned resources on failed opens and loads.
 - Add lazy execution adapters for preparing dense plots and point indexes. Auto can move numeric work to a module worker. The existing synchronous calls remain available.
 - Opt into OffscreenCanvas on dense charts. The host keeps selection and keyboard behavior. Canvas handles unavailable worker rendering.

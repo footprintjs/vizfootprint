@@ -55,7 +55,9 @@ You can also observe that same hit with `onPick`. The session records the
 accepted keys and an intent naming the method, mark count, ties and row count.
 An unavailable identity or a malformed index result leaves the selection alone.
 
-A scatter background tap that misses clears the brush. A blank line-chart
+A scatter background tap that misses clears the brush. This also applies
+while the selectable picture is still drawing or no dots were painted.
+A stale or duplicate dot ID misses without snapping to a neighbor. A blank line-chart
 tap keeps its usual axis behavior. A pick must stay within four SVG units
 of the press on both axes, excluding the boundary. A range needs at least
 four units on each brushed axis. A vertical flick on an x brush or a flat
@@ -85,6 +87,11 @@ With `onPick` alone a hit is an inspection. Its count and revision follow
 `includeHover`. The preview summary carries no row identifiers. Add `field`
 to route the hit through `onEmit`. If a mark represents several rows, list
 every contributor. An unknown contributor prevents the whole selection.
+The session binding uses the declared key for each view or layer. A missing
+key or a conflicting `field` prevents a selection and its row outlines.
+Direct charts default to `nearby.idField: 'id'`. For a different source key
+use, for example, `nearby={{ createIndex: createPointIndex, idField: 'ticket', field: 'ticket' }}`
+when `rowIds` comes from the ticket column.
 For direct charts with numeric keys, use `cells` to resolve text IDs to
 their original cells. Stock line and scatter renderers resolve `idField`
 from the source rows and reject ambiguous keys.

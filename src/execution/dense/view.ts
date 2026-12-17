@@ -11,10 +11,18 @@ export interface DenseGeometry {
   readonly width: number;
   readonly height: number;
   readonly kind: 'line' | 'scatter';
-  readonly sampling: 'none' | 'minmax' | 'lttb' | 'm4';
+  readonly sampling: 'none' | 'minmax' | 'lttb' | 'm4' | 'm4-pixel';
   readonly budget: number;
   readonly left?: number;
   readonly right?: number;
+}
+
+const INSET = 6;
+const span = (size: number) => size - 2 * INSET;
+
+/** Pixel M4 reserves four positions per drawable column. Gaps can split a column. */
+export function defaultDenseBudget(width: number, sampling: DenseGeometry['sampling']): number {
+  return sampling === 'm4-pixel' ? 4 * span(width) : width;
 }
 
 export interface DenseView<T extends DenseReading> {
@@ -92,9 +100,13 @@ export function projectDense<T extends DenseReading>(
   visit: (run: readonly T[]) => (row: T, x: number, y: number, start: number, end: number) => void,
 ) {
   const [left, right] = xDomain ?? [], [low, high] = yDomain ?? [];
+  const columns = span(width);
+  const x = (value: number) => INSET + columns * unit(value, left!, right!);
   const scale: Projection = {
-    x: value => 6 + (width - 12) * unit(value, left!, right!),
-    y: value => height - 6 - (height - 12) * unit(value, low!, high!),
+    x,
+    y: value => height - INSET - span(height) * unit(value, low!, high!),
+    // Every run shares the plot's grid. The inclusive right bound belongs to its last column.
+    column: value => Math.min(columns - 1, Math.floor(x(value)) - INSET),
   };
   sample(runs, sampling, budget, scale, run => {
     const emit = visit(run);

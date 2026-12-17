@@ -7,6 +7,26 @@ thresholds. A host adapter can run the aggregate at the source. The response
 carries one value, its unit, scope and counts. See the
 [installed example](../../examples/measure-data.mjs).
 
+## Accumulate numbers in a loop
+
+`CompensatedSum` keeps a running correction for rounding error. Supply the
+positive number of observations to `mean(count)`. The accumulator keeps no count.
+
+```js
+import { CompensatedSum } from 'vizfootprint/data'
+
+const values = [1e100, 1, -1e100]
+const sum = new CompensatedSum()
+for (const value of values) sum.add(value)
+sum.total()             // 1
+sum.mean(values.length) // 1 / 3
+```
+
+Two copies of `Number.MAX_VALUE` produce an infinite total but a finite
+mean of `Number.MAX_VALUE`. An explicit `Infinity` or `-Infinity` in the
+input gives both results that sign. Adding infinities of opposite signs or
+any `NaN` makes both results `NaN`. The accumulator uses JavaScript numbers.
+
 ## Qualified fields over the native column port
 
 `createFieldNamespace` is a standalone metadata compiler from `vizfootprint/data`.

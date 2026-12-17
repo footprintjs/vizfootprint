@@ -37,8 +37,9 @@ export function searchPolicy(points: readonly Point[], strategy: Strategy, domai
     }
     const { x0, x1, y0, y1 } = domain();
     const coverage = fraction(area.x0, area.x1, x0, x1) * fraction(area.y0, area.y1, y0, y1);
-    // A nearest query can narrow its own search even when the radius is infinite.
-    if (coverage >= 1 / 8) return wanted >= points.length / 8 ? 'scan' : 'kd-tree';
+    // A nearest search can stop after its first occupied rings even with no
+    // radius limit. Only broad requests for many results warrant a full scan.
+    if (coverage >= 1 / 8 && wanted >= points.length / 8) return 'scan';
     skewed ??= clustered(points, domain());
     if (!skewed) return 'grid';
     return wanted === points.length && manyHits(points, area) ? 'scan' : 'kd-tree';

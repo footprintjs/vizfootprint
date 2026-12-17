@@ -1,5 +1,5 @@
 import { keyedActions } from './keyedActions.js';
-import { outlineIds, pickOrigin, selectedKeys } from '../charts/nearby/selection.js';
+import { bindRowKey, pickField, outlineIds, pickOrigin, selectedKeys } from '../charts/nearby/selection.js';
 import type { NearbyInput } from '../charts/nearby/types.js';
 import { useMemo } from 'react';
 import type { DataViewId } from 'vizfootprint/branches';
@@ -70,7 +70,14 @@ export function useViewInteractions<Id extends string>(
   );
 
   const source = nearby && state.selections.find((s) => s.viewId === address);
-  const keys = selectedKeys(nearby?.field, committed.selection);
+  // A frame has no rows of its own. Only its layer addresses name tables.
+  const bound = nearby && bindRowKey(nearby,
+    state.links?.views.find(v => v.viewId === address)?.frame ||
+    state.views.find(v => v.viewId === address)?.silent?.reason === 'picture'
+      ? undefined
+      : state.tables?.find(t => t.name === table)?.key,
+  );
+  const keys = selectedKeys(bound && pickField(bound), committed.selection);
   const intent =
     keys && source?.commitId ? state.commits.find((c) => c.id === source.commitId)?.intent : undefined;
   const origin = keys && pickOrigin(intent, keys.length);
@@ -84,7 +91,7 @@ export function useViewInteractions<Id extends string>(
     viewId: address,
     selection,
     hover: port,
-    ...(readOnly ? {} : { onEmit: actions.onEmit, nearby }),
+    ...(readOnly ? {} : { onEmit: actions.onEmit, nearby: bound }),
   };
   const byKey = (field: string) => keyedActions(field, selection, chart.onEmit);
   return { ...committed, ...actions, selection, hover: port, chart, byKey };

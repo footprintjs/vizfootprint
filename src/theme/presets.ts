@@ -152,7 +152,8 @@ export const accessibleLight = frozen(mergeTokens(slateLight, {
   colors: {
     ink: '#0b1323', inkSoft: '#26364b', inkFaint: '#46556c', line: '#637289',
     brand: '#4c36b4', brandDeep: '#38248f', user: '#134ca1', userDeep: '#113d80',
-    agent: '#ffbc57', agentDeep: '#784000', ok: '#146337', okDeep: '#0b552b',
+    agent: '#915100', agentDeep: '#784000', onAgent: '#ffffff',
+    ok: '#146337', okDeep: '#0b552b',
     danger: '#ae1938', dangerDeep: '#8a0f33', clay: '#743000',
     groupBlue: '#1459ad', groupOrange: '#ae4705', groupAqua: '#006c71', groupYellow: '#806100',
     groupMagenta: '#ac2368', groupGreen: '#236120', groupViolet: '#6140bd', groupRed: '#b92a31',

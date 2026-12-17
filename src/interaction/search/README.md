@@ -21,10 +21,9 @@ immediately, so a later nearest search can reuse its index. An explicit
 | --- | --- | --- |
 | Fewer than 512 points | Scan | Avoid building an index over a short array. |
 | Envelope covers at least 1/8 of the data extent, and a box or k ≥ 1/8 of all points | Scan | A broad result already needs many positions. A scan gives source order for free on boxes. |
-| Broad or unbounded nearest query with smaller k | [KD-tree](kdTree.ts) | After k hits, the current kth distance can rule out whole subtrees. |
 | Narrow region on clustered data with at least 16 of 128 sampled marks inside | Scan | Avoid sorting a large share of the original positions. The sample decides only how to search. |
-| Narrow envelope on clustered data | KD-tree | A fixed grid can put almost every point in the same cell. |
-| Other narrow envelopes | [Sparse grid](grid.ts) | Visit the cells that overlap the query. |
+| Other queries on clustered data | [KD-tree](kdTree.ts) | A fixed grid can put almost every point in the same cell. |
+| Remaining queries, including unbounded nearest on evenly spread data | [Sparse grid](grid.ts) | Stop when the rings contain every possible tie or cover the query. |
 
 Coverage measures the fraction of the data extent overlapped along each axis,
 multiplied together. An axis with zero span contributes one when covered and zero

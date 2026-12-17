@@ -26,7 +26,7 @@ function libraryCell() {
 }
 
 it('previews a shared mean on the desk, records both source IDs in one step and replays that choice', async () => {
-  const { session, view } = openLibrary();
+  const { session, view } = openLibrary('id');
   const { charts, binding } = libraryCell();
   const hover = createDashboardHover();
   try {
@@ -62,7 +62,7 @@ it('previews a shared mean on the desk, records both source IDs in one step and 
 });
 
 it('retires the live command in Present and withholds both chart handlers and dispatch in a pinned figure', async () => {
-  const { session, view } = openLibrary();
+  const { session, view } = openLibrary('id');
   const { charts, binding, bind } = libraryCell();
   try {
     await view.refresh();

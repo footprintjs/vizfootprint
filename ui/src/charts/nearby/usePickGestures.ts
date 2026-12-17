@@ -104,9 +104,7 @@ export function usePickGestures(
     // A flat box drag or a flick across the brush axis belongs to the brush.
     // Only a genuine miss should clear. A hit with unavailable keys must not.
     if (down?.state !== 'released') return false;
-    if (id == null) return request(down.path[0]!) !== 'miss';
-    request(id);
-    return true;
+    return request(id ?? down.path[0]!) !== 'miss';
   }
   return {
     over,

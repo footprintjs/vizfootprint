@@ -55,9 +55,9 @@ function pointCase(n) {
     prepare: (executor, mode) => executor ? preparePointIndex(points, { executor }) :
       createPointIndex(points, { strategy: mode === 'sync-tree' ? 'kd-tree' : 'auto' }),
     query,
-    check(index, hit) {
+    check(index, hit, mode) {
       equal(index.size, n);
-      equal(index.lastStrategy, 'kd-tree');
+      equal(index.lastStrategy, mode === 'sync-auto' ? 'grid' : 'kd-tree');
       equal(hit, expected);
       equal(index.box(box), inside);
     },
@@ -99,7 +99,7 @@ async function measure(test, mode, executor) {
   const hit = test.query(output);
   const totalMs = performance.now() - start;
   const timerMs = await timer;
-  test.check(output, hit);
+  test.check(output, hit, mode);
   return { launchMs, readyMs, totalMs, timerMs };
 }
 

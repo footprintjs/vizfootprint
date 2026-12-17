@@ -24,8 +24,25 @@ export function outlineIds(values: readonly unknown[], cells?: MarkPickerOptions
   return resolved?.length === ids.length && values.every((value, i) => value === resolved[i]) ? ids : [];
 }
 
+/**
+ * The host knows which field supplied a projected mark's rowIds. A session or
+ * renderer also knows the source key. Conflicting declarations cannot select.
+ */
+export function bindRowKey<T extends MarkPickerOptions>(
+  options: T, key: string | undefined,
+): Omit<T, 'idField'> & { readonly idField: string | null } {
+  const { idField = key } = options;
+  return { ...options, idField: idField === key && key !== undefined ? key : null };
+}
+
+/** Use the same key check for picking and highlighting an accepted selection. */
+export function pickField({ field, idField = 'id' }: MarkPickerOptions) {
+  return field === idField ? field : undefined;
+}
+
 export function selectedRows(options: MarkPickerOptions, mode: PickMode, result: NearbyPick) {
-  const { field, cells } = options;
+  const field = pickField(options);
+  const { cells } = options;
   const { rowIds } = result;
   if (!field || !rowIds?.length) return;
   const values = cells ? cells(rowIds) : rowIds;
