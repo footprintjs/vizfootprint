@@ -978,7 +978,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(noPlot || cramped !== undefined ? null : plan, layer, drawEnd, { ...props.draw, scope: svgRef });
   const readNearby = useCallback(() => lineMarks(placed, layer, draw.marks, place), [placed, layer, draw.marks, place, viewId, dateField, valueField, colorField]);
-  const nearby = useNearbyMarks(nearbyOptions, readNearby, { left, right, top, bottom, width, height });
+  const nearby = useNearbyMarks(nearbyOptions, readNearby, { left, right, top, bottom, width, height }, dropBrush);
   drawnMark.current = (mark) => {
     // the chart's two names: `['series', name]` and `['dot', name, key]`
     const [what, name, key] = JSON.parse(mark) as readonly [string, string | null, string];

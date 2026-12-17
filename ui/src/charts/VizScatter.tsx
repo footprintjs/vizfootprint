@@ -662,7 +662,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     }
     return marks;
   }, [drawable, draw.marks, paints, x, y, viewId, xField, yField]);
-  const nearby = useNearbyMarks(props.nearby, readNearby, { left, right, top, bottom, width, height });
+  const nearby = useNearbyMarks(props.nearby, readNearby, { left, right, top, bottom, width, height }, dropBrush);
   // A PRESS ON AN ENTRY is the act a press on that category's bar makes (`VizBar` · `emit`): the value the group
   // names (`slotPress`, the one owner; a group standing for `7` and `"7"` lands nothing and says why), read
   // against the view's own set on the colour field (`clickEmission`: the selected entry clears it)

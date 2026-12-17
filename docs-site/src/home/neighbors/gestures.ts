@@ -42,7 +42,8 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
   }
 
   canvas.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
+    // Mouse and pen can both be primary. The first press owns this gesture.
+    if (active !== undefined || !e.isPrimary || e.button !== 0) return;
     reset();
     active = e.pointerId;
     canvas.setPointerCapture(active);
@@ -51,6 +52,7 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
   };
   canvas.onpointermove = e => {
     if (!e.isPrimary || (e.pointerType === 'touch' && active === undefined)) return;
+    if (active !== undefined && e.pointerId !== active) return;
     if (keys) reset();
     update(position(e));
   };
@@ -59,7 +61,11 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
     update(position(e));
     finish();
   };
-  canvas.onpointercancel = reset;
+  function cancel(e: PointerEvent) {
+    if (e.pointerId === active) reset();
+  }
+  canvas.onpointercancel = cancel;
+  canvas.onlostpointercapture = cancel;
   canvas.onpointerleave = () => { if (!keys && !start) reset(); };
   canvas.onblur = () => { if (keys) reset(); };
 

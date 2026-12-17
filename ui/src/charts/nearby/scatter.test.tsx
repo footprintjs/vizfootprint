@@ -180,3 +180,18 @@ it('stops reading pointer geometry after a completed drag', () => {
   expect(measure).not.toHaveBeenCalled();
   expect(onPick).not.toHaveBeenCalled();
 });
+
+it('cancels a held pick when nearby mode ends, then accepts a fresh tap', () => {
+  const onPick = vi.fn(), onEmit = vi.fn();
+  const { container, rerender } = render(<VizScatter {...chart} onEmit={onEmit}
+    nearby={{ createIndex: createPointIndex, onPick }} />);
+  const dot = container.querySelector('.vzf-dot')!;
+  const svg = dot.closest('svg')!;
+  fireEvent.pointerDown(dot, here(dot));
+  rerender(<VizScatter {...chart} onEmit={onEmit} />);
+  fireEvent.pointerUp(svg, here(dot));
+  expect(onPick).not.toHaveBeenCalled();
+  expect(onEmit).not.toHaveBeenCalled();
+  tap(dot, svg);
+  expect(onEmit).toHaveBeenCalledOnce();
+});

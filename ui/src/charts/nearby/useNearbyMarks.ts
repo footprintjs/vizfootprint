@@ -21,7 +21,16 @@ function project(ev: Press, plot?: NearbyPlot): Point {
 }
 
 /** Capture never selects. The chart's existing brush decides if a release is a tap. */
-export function useNearbyMarks(options: NearbyOptions | undefined, read: () => readonly NearbyMark[], plot?: NearbyPlot) {
+export function useNearbyMarks(
+  options: NearbyOptions | undefined,
+  read: () => readonly NearbyMark[],
+  plot?: NearbyPlot,
+  dropBrush?: () => void,
+) {
+  // A release belongs to the mode that took the press. Brush callbacks change
+  // on ordinary renders, so only a change in tap ownership retires the drag.
+  const enabled = options !== undefined;
+  useIsomorphicLayoutEffect(() => { dropBrush?.(); }, [enabled]);
   const pick = useMemo(() => options && picker(read, plot, options),
     [read, options?.createIndex, options?.strategy, plot?.left, plot?.right, plot?.top, plot?.bottom, plot?.width, plot?.height]);
   const anchor = useRef<Anchor | null>(null);

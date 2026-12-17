@@ -112,3 +112,18 @@ it('retires a keyboard command on a new view or field even at identical coordina
   expect(choose!(id)).toBe(true);
   expect(onPick).toHaveBeenCalledTimes(1);
 });
+
+it('does not hand a held nearby press to the band selection on a mode change', () => {
+  const onPick = vi.fn(), onEmit = vi.fn();
+  const band = { data: [{ category: 'a', value: 4 }, { category: 'b', value: 8 }], width: 480, height: 280, onEmit };
+  const { container, rerender } = render(<VizLine {...band} nearby={{ createIndex: createPointIndex, onPick }} />);
+  const dot = container.querySelector('.vzf-line-dot')!;
+  const svg = dot.closest('svg')!;
+  fireEvent.pointerDown(dot, here(dot));
+  rerender(<VizLine {...band} />);
+  fireEvent.pointerUp(svg, here(dot));
+  expect(onPick).not.toHaveBeenCalled();
+  expect(onEmit).not.toHaveBeenCalled();
+  tap(dot);
+  expect(onEmit).toHaveBeenCalledOnce();
+});

@@ -8,7 +8,7 @@ Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-The table lists the nineteen core module entries and the manifest. The [package guide](src/library.md) lists all typed imports, including charts, Studio and the Vega-Lite bridge.
+The table lists the core module entries and the manifest. The [package guide](src/library.md) lists all typed imports, including charts, Studio and the Vega-Lite bridge.
 
 | door | what it is |
 |---|---|

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compare } from '../src/home/neighbors/benchmark.ts';
+import { gestures } from '../src/home/neighbors/gestures.ts';
 import { sample } from '../src/home/neighbors/sample.ts';
 import { outline, stroke } from '../src/home/neighbors/region.ts';
 
@@ -53,4 +54,49 @@ test('a long lasso always includes its start and live endpoint and fits the publ
     assert.ok(region.path.length <= 512);
     assert.equal(draw({ ...end }), region);
   }
+});
+
+test('only the captured pointer can draw, finish or cancel a region', t => {
+  // Two device types can each have a primary pointer. A stray move would
+  // leave a vertex in the lasso even after the pen returned to the canvas.
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const captures = [], selections = [];
+  const canvas = {
+    closest: () => ({ addEventListener() {} }),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    setPointerCapture: id => captures.push(id),
+  };
+  gestures(canvas, {
+    tool: () => 'lasso',
+    preview() {},
+    select: (point, region) => selections.push(region?.path ?? point),
+  });
+  const pen = { pointerId: 1, pointerType: 'pen', isPrimary: true, button: 0, clientX: 10, clientY: 10 };
+  const mouse = { ...pen, pointerId: 2, pointerType: 'mouse', clientX: 90 };
+  const touch = { ...pen, pointerId: 3, pointerType: 'touch', isPrimary: false };
+  canvas.onpointerdown(pen);
+  canvas.onpointerdown(mouse);
+  assert.deepEqual(captures, [1]);
+  canvas.onpointermove(mouse);
+  canvas.onpointermove({ ...pen, clientX: 20 });
+  canvas.onpointercancel(touch);
+  canvas.onpointerup(mouse);
+  assert.deepEqual(selections, []);
+  canvas.onpointerup({ ...pen, clientY: 30 });
+  assert.deepEqual(selections, [[{ x: 10, y: 10 }, { x: 20, y: 10 }, { x: 10, y: 30 }]]);
+
+  for (const stop of ['onpointercancel', 'onlostpointercapture']) {
+    canvas.onpointerdown(pen);
+    canvas[stop](pen);
+    canvas.onpointerup(pen);
+  }
+  assert.equal(selections.length, 1);
+  canvas.onpointerdown(mouse);
+  canvas.onpointerup(mouse);
+  assert.deepEqual(selections[1], { x: 90, y: 10 });
 });

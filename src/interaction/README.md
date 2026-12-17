@@ -56,6 +56,9 @@ Press a scatter dot or a nearby blank position. A line requires a drawn dot
 and gives series selection priority. Drags keep the normal brush. Supply
 `bind` to connect the current mark-ID command to a keyboard action. The command
 returns false for a stale or ambiguous anchor and is retired on replacement.
+Use the scatter datum’s ID or the exact ID from a previous pick’s `markIds`.
+For a line, the current dot also exposes this ID as `data-vzf-nearby`.
+Treat these IDs as opaque. Changing modes during a press cancels the gesture.
 
 `onPick` receives mark IDs and, only when all contributors are known, distinct
 row IDs. A chart can aggregate several rows into one dot. The host decides
