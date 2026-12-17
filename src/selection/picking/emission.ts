@@ -24,8 +24,25 @@ export function outlineIds(values: readonly unknown[], cells?: MarkPickerOptions
   return resolved?.length === ids.length && values.every((value, i) => value === resolved[i]) ? ids : [];
 }
 
+/**
+ * The host knows which field supplied a projected mark's rowIds. A session or
+ * renderer also knows the source key. Conflicting declarations cannot select.
+ */
+export function bindRowKey<T extends MarkPickerOptions>(
+  options: T, key: string | undefined,
+): Omit<T, 'idField'> & { readonly idField: string | null } {
+  const { idField = key } = options;
+  return { ...options, idField: idField === key && key !== undefined ? key : null };
+}
+
+/** Use the same key check for picking and highlighting an accepted selection. */
+export function pickField({ field, idField = 'id' }: MarkPickerOptions) {
+  return field === idField ? field : undefined;
+}
+
 export function selectedRows(options: MarkPickerOptions, mode: PickMode, result: NearbyPick) {
-  const { field, cells } = options;
+  const field = pickField(options);
+  const { cells } = options;
   const { rowIds } = result;
   if (!field || !rowIds?.length) return;
   const values = cells ? cells(rowIds) : rowIds;
@@ -46,13 +63,13 @@ export function emitPick(options: MarkPickerOptions, mode: PickMode, result: Nea
   return 'Requested';
 }
 
-export function quantity(count: number, unit: 'mark' | 'row') {
+export function pickQuantity(count: number, unit: 'mark' | 'row') {
   return count + ' ' + unit + (count === 1 ? '' : 's');
 }
 
 export function pickIntent(mode: PickMode, marks: number, rows: number, k = 1) {
   const tie = mode === 'nearest' && marks > k ? ' including ties' : '';
-  return 'Select by ' + mode + ' · ' + quantity(marks, 'mark') + tie + ' · ' + quantity(rows, 'row');
+  return 'Select by ' + mode + ' · ' + pickQuantity(marks, 'mark') + tie + ' · ' + pickQuantity(rows, 'row');
 }
 
 /** Only the fixed vocabulary in our own intent format is eligible. No user prose is copied into context. */

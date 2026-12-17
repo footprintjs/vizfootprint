@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * vizfootprint/ui/story/page — a whole dashboard and its data as ONE HTML file.
  *

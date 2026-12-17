@@ -15,7 +15,7 @@ export function mount(n: number, renderer: 'canvas' | 'webgl') {
   });
   const context = createDashboardContext();
   const root = createRoot(document.querySelector('main')!);
-  const options = { kind: 'line', width: innerWidth - 24, height: 270, sampling: 'm4', budget: 800 } as const;
+  const options = { kind: 'line', width: innerWidth - 24, height: 270, sampling: 'bucket-envelope', budget: 800 } as const;
   let snapshot = feed.read();
   let data = prepareDenseData(snapshot);
   let plot = data.plot(options);
@@ -39,7 +39,7 @@ export function mount(n: number, renderer: 'canvas' | 'webgl') {
   function check(version: number) {
     const chart = context.read().charts[0]!;
     if (selected.length !== 1 || selected[0] !== id || chart.outline?.values[0] !== id ||
-      chart.details?.version !== version || chart.details?.sampling !== 'm4' ||
+      chart.details?.version !== version || chart.details?.sampling !== 'bucket-envelope' ||
       chart.details?.renderer !== renderer || plot.summary.runs !== 2 ||
       document.querySelector('[data-highlight]')?.getAttribute('data-highlight') !== id ||
       data.plot(options) !== plot) throw Error('Selection, context or geometry drift');

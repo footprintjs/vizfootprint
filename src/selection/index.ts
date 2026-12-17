@@ -41,5 +41,12 @@ export type {
   PointEncoding,
 } from './emission.js';
 export { markPicking } from './picking/index.js';
+export { picker, pickInside, pickMethod } from './picking/pick.js';
+export { bindRowKey, pickField, emitPick, outlineIds, pickOrigin, pickQuantity } from './picking/emission.js';
+export { validateNearby } from './picking/options.js';
+export { pressTracker, type PickPress, type PressOptions } from './picking/press.js';
+export { pickKeys, type PickKey, type PickKeyState, type PickKeyAction } from './picking/keys.js';
+export { pickRegion, tracePick } from './picking/region.js';
+export { createPickPreview } from './picking/preview.js';
 export { matchEmission, type PickTarget } from './picking/emission.js';
 export type { MarkPickerOptions, NearbyMark, NearbyPick, PickMode, PickRegion } from './picking/types.js';

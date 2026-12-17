@@ -4,10 +4,10 @@ import { usePickGestures } from './usePickGestures.js';
 import { matchEmission } from '../../primitives/pointSelect.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 import { useInspection } from './useInspection.js';
-import { createPreview } from './region.js';
+import { createPickPreview } from 'vizfootprint/selection';
 import { PickControls, PickStatus } from './PickControls.js';
 import { RowOutlines } from './outlines.js';
-import { picker, methodFor, validateNearby, emitPick, outlineIds, quantity, selectedKeys, type PickBinding } from './selection.js';
+import { picker, pickField, pickMethod, validateNearby, emitPick, outlineIds, pickQuantity, selectedKeys, type PickBinding } from './selection.js';
 import type { NearbyMark, NearbyInput, NearbyPlot, PickRegion } from './types.js';
 
 export function useNearbyMarks(
@@ -20,10 +20,11 @@ export function useNearbyMarks(
   if (options) validateNearby(options);
   const mode = options?.mode ?? 'nearest';
   const field = options?.field;
+  const key = options && pickField(options);
   const enabled = options !== undefined;
   useIsomorphicLayoutEffect(() => {
     dropBrush?.();
-  }, [enabled, mode, field]);
+  }, [enabled, mode, field, key]);
   const pick = useMemo(
     () => options && picker(read, plot, options),
     [
@@ -38,9 +39,9 @@ export function useNearbyMarks(
       plot?.height,
     ],
   );
-  const draft = useMemo(createPreview, [pick, field, mode, options?.k, options?.maxDistance, binding.ready]);
+  const draft = useMemo(createPickPreview, [pick, field, key, mode, options?.k, options?.maxDistance, binding.ready]);
   const inspection = useInspection(draft, enabled && !field);
-  const selected = selectedKeys(field, binding.selection);
+  const selected = selectedKeys(key, binding.selection);
   const ids = useMemo(
     () => selected ? outlineIds(selected, options?.cells) : binding.selection?.rowOutline,
     [selected, options?.cells, binding.selection?.rowOutline],
@@ -49,8 +50,9 @@ export function useNearbyMarks(
     draft.show();
   }, [selected]);
   function request(target: string | Point | PickRegion) {
-    if (!pick || !options || (field && binding.ready === false)) return 'unavailable';
-    const method = methodFor(target);
+    // No selectable picture yet. Let a tap take the ordinary brush path.
+    if (!pick || !options || (field && binding.ready === false)) return 'miss';
+    const method = pickMethod(target);
     let delivered = false;
     const hit = pick(target, {
       ...options,
@@ -60,8 +62,10 @@ export function useNearbyMarks(
         draft.show(
           [],
           delivered
-            ? outcome + ', ' + quantity(result.markIds.length, 'mark') + ' by ' + method
-            : 'Selection unavailable. No change.',
+            ? outcome + ', ' + pickQuantity(result.markIds.length, 'mark') + ' by ' + method
+            : options.idField === null
+              ? 'Selection unavailable. Declare a table key that matches the pick field. No change.'
+              : 'Selection unavailable. No change.',
         );
         inspection.show(method, result);
         options.onPick?.(result);
@@ -125,7 +129,7 @@ export function useNearbyMarks(
           ...inspection.details,
           pickMode: mode,
           pickReady: active,
-          pickCommits: !!field && !!binding.onEmit && active,
+          pickCommits: !!key && !!binding.onEmit && active,
           ...(mode === 'nearest' && { neighborCount: options?.k ?? 1 }),
           ...(selected && {
             selectedRows: selected.length,

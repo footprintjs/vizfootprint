@@ -1,6 +1,9 @@
-import { emitPick, outlineIds, pickOrigin, quantity } from './emission.js';
+import { bindRowKey, pickField, emitPick, outlineIds, pickOrigin, pickQuantity } from './emission.js';
 import { validateNearby } from './options.js';
-import { inside, methodFor, picker } from './pick.js';
+import { pickInside, pickMethod, picker } from './pick.js';
 
-/** Plain JavaScript selection rules. Renderers supply projected marks and a session emitter. */
-export const markPicking = Object.freeze({ picker, inside, methodFor, emitPick, outlineIds, pickOrigin, quantity, validateNearby });
+/** Keep the original grouped API. New renderers can import just the rules they use. */
+export const markPicking = /* @__PURE__ */ Object.freeze({
+  picker, bindRowKey, pickField, inside: pickInside, methodFor: pickMethod,
+  emitPick, outlineIds, pickOrigin, quantity: pickQuantity, validateNearby,
+});

@@ -22,6 +22,22 @@ export function FirstChart() {
 
 [Connect a session](#quick-start) · [Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/README.md#install-from-github)
 
+## Load one feature
+
+| Task | Import | Start with |
+| --- | --- | --- |
+| Query dense marks in plain JavaScript | `vizfootprint/dense` | `prepareDenseData` |
+| Connect to a live or polling session without React | `vizfootprint/ui/session` | `createSessionView` |
+| Share a React theme | `vizfootprint/ui/theme` | `VizTheme` |
+| Compose your own axes | `vizfootprint/ui/primitives` | `Axis` |
+| Arrange dashboard panels | `vizfootprint/ui/layout` | `VizCockpit` |
+| Open a virtual grid | `vizfootprint/ui/sheet` | `Sheet` |
+| Replay the session | `vizfootprint/ui/time` | `TimeTravelBar` |
+
+The [entry guide](../src/library.md) lists individual charts. Existing imports from
+`vizfootprint/ui` still work. Load a feature at the point of use with a dynamic
+import such as `const { Sheet } = await import('vizfootprint/ui/sheet')`.
+
 ## Add interaction and context
 
 Use [Context Binding](src/binding/README.md) for charts drawn by Highcharts, visx, D3, ECharts or your own renderer. Load just the adapter you need.

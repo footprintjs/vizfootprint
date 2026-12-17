@@ -97,6 +97,7 @@ export const ABILITIES: readonly { readonly title: string; readonly items: reado
 export const ALSO: readonly (readonly [name: string, at: string])[] = [
   ['Selection, context and replay', 'recipes/selections/'],
   ['Themes and M4 sampling', 'recipes/selections/#live'],
+  ['Chart execution lab', 'recipes/execution/'],
   ['Sales by month', 'recipes/'],
   ['Low to high', 'recipes/ranges/'],
   ['Map examples', 'nndss/?example=counts'],

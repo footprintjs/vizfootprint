@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 import { strict as assert } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 
@@ -62,7 +63,7 @@ export async function checkThemes(browser, bundle) {
     await expectInk('restored', '#257de0');
     const resources = await page.evaluate(() => window.resources());
     assert.deepEqual(resources, { arc: 1, bufferData: 1, linkProgram: 1, retained: 6 });
-    console.log(JSON.stringify({ renderers, themes: results, resources }));
+    record({ renderers, themes: results, resources });
   } finally {
     await page.close();
   }

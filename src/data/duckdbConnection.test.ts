@@ -27,6 +27,7 @@ import {
   rowOf,
   rowsOf,
   sqlConnectionOver,
+  startNodeBindings,
   NO_DUCKDB_HOST,
   type DuckDBBundles,
   type DuckDBDatabase,
@@ -109,6 +110,13 @@ describe('an Arrow result becomes plain rows', () => {
 });
 
 describe('the port over an open handle', () => {
+  it('terminates the database even when disconnect fails', async () => {
+    const database = fakeDatabase();
+    const connection = sqlConnectionOver(database, { ...fakeHandle(), async close() { throw new Error('disconnect failed'); } });
+    await expect(connection.close!()).rejects.toThrow('disconnect failed');
+    expect(database.terminated()).toBe(1);
+  });
+
   it('reads: the statement goes to the handle, the rows come back plain', async () => {
     const handle = fakeHandle([arrowRow({ n: 3n })]);
     const connection = sqlConnectionOver(fakeDatabase(), handle);
@@ -234,6 +242,20 @@ describe('the node bundle is four files, named once', () => {
 });
 
 describe('the port over the node bundle is the SAME port, promised', () => {
+  it('resets partial bindings on startup cancellation and preserves the original error if reset fails', async () => {
+    const bindings = fakeBindings();
+    const controller = new AbortController();
+    const start = startNodeBindings(bindings, controller.signal);
+    controller.abort(new Error('cancelled'));
+    await expect(start).rejects.toThrow('cancelled');
+    expect(bindings.ended()).toEqual(['reset']);
+    const reset = vi.fn(() => { throw new Error('no database'); });
+    await expect(startNodeBindings({
+      ...bindings, reset, connect() { throw new Error('could not connect'); },
+    })).rejects.toThrow('could not connect');
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
   /** The blocking bindings, faked: every call synchronous, and each one written down. */
   function fakeBindings(result: readonly unknown[] = []): DuckDBNodeBindings & { readonly asked: string[]; readonly registered: [string, Uint8Array][]; readonly ended: () => string[] } {
     const asked: string[] = [];

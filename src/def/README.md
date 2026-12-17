@@ -2,6 +2,11 @@
 
 `buildDashboard(def)` takes a `DashboardDef` — a Mosaic-spec superset — validates it against a strict allowlist, resolves each table's engine, promotes each declared analysis, and hands back a `Dashboard`. Everything the def states is inert data: a hostile string in a label or an analysis id is stored and echoed verbatim, never interpreted.
 
+## Where each rule lives
+
+[Declarations](declarations/README.md) → [validation](validation/README.md) → [dashboard assembly](build/README.md).
+The same [layer rules](layer/README.md) and [built-in analysis specifications](builtin/README.md) serve both builders.
+
 ## An analysis can be named, not written
 
 Read key by key, a `DashboardDef` is **data** — except two keys. `fdr.gamma` is an optional developer-authored sequence, and `analyses` used to be code in both of its forms: `AnalysisDef` requires `build` / `toRunInput` / `readOutput` functions, and `AnalysisModule` is *detected* by its `run` function. The built-in analyses are factories over plain options, but nothing resolved a NAME to one — so a definition could not name an analysis without someone writing TypeScript, and `JSON.parse(text)` could never produce one.
@@ -289,7 +294,42 @@ buildDashboard(def).notes;
 //    buildDashboardAsync to have them landed before the dashboard is returned' ]
 ```
 
-ONE connection serves every wasm table in a build — two databases could not see each other's tables — it is opened at most once, and a def with no wasm table never opens one at all. If DuckDB-WASM cannot start, every table waiting on that connection uses its own declared or fetched data in memory. Read `dashboard.engines` and `dashboard.notes` after the async build, or after the first backend read on a synchronous dashboard. One note lists the affected tables and the startup error. A custom connection's refusal and a failed load into an open database retain their usual refusal. See the [browser policy and bundle requirements](../data/README.md#browser-content-security-policy).
+All WASM tables in a dashboard share one connection. If DuckDB-WASM cannot start, the dashboard checks their combined input size before it creates any memory provider. Read `dashboard.engines` and `dashboard.notes` after the async build or after the first backend read on a synchronous dashboard. A startup error produces one note describing the fallback or refusal. See the [browser policy and bundle requirements](../data/README.md#browser-content-security-policy).
+
+#### WASM limits
+
+Pass `wasmLimits` in the options to either builder. The host can set each field independently.
+
+```ts
+import { buildDashboardAsync, type WasmLimits } from 'vizfootprint/def';
+
+const wasmLimits: WasmLimits = {
+  maxFallbackBytes: 8 * 1024 * 1024,
+  startupTimeoutMs: 10_000,
+  operationTimeoutMs: 5_000,
+  maxConcurrentOperations: 4,
+};
+const dashboard = await buildDashboardAsync(def, { wasmLimits });
+try {
+  const session = dashboard.createSession();
+  await session.overview();
+} finally {
+  await dashboard.close();
+}
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `maxFallbackBytes` | 64 MiB | Counts UTF-8 bytes of CSV text and JSON row arrays across all tables sharing the failed startup. Zero disables fallback. |
+| `startupTimeoutMs` | 20,000 | Bounds the time to open the owned database, including the optional import, worker setup and connection. |
+| `operationTimeoutMs` | No deadline | Applies separately to each load and SQL statement. |
+| `maxConcurrentOperations` | No cap | Refuses excess simultaneous operations before dispatch. The next request can use a freed slot. |
+
+The fallback budget measures input size. Rows are detached before use. Big integers count as quoted decimal text and keep their original type. Undefined values count as null so their property names still count. Non-JSON containers such as maps and named properties on arrays are refused. JavaScript heap use, parsed rows, query results and later refreshes have separate costs. If one input cannot be measured or the total exceeds the limit, every affected table refuses reads. Other tables remain available. If DuckDB cannot start, including when the owned startup deadline expires, pending and later reads use the same admitted snapshots. The engine and notes report the switch. Explicit close, ordinary host errors, load failures and query timeouts never trigger a switch.
+
+The SQL connection owns its lifetime and refuses excess operations immediately. A query can hold state in that connection, so the chart queue cannot replace it with a newer job or retry it on another worker. If a SQL slot is busy, inspect the refusal's `detail` for `maxConcurrentOperations`. The broader `no-backend-connection` category also covers a temporarily refused operation.
+
+An expired dashboard deadline retires the entire owned connection and rejects its pending work. Open a fresh dashboard to retry. In browsers the worker can be terminated. Blocking Node calls can only reject a late result once control returns to JavaScript. A host providing `openSqlConnection` manages its own deadlines, concurrency and shutdown. The fallback budget still applies if that host supplies the library's DuckDB opener.
 
 A landing that FAILS is a build note *and* a `no-backend-connection` refusal on the first read of that table, never a throw past the door: a def with two wasm tables must not lose the one that landed because the other did not.
 
@@ -305,7 +345,7 @@ const theirs = await buildDashboardAsync(def, { openSqlConnection: () => myPool.
 await theirs.close();                                   // opens nothing, closes nothing: not ours to release
 ```
 
-A dashboard with no wasm table has nothing to close and says so by doing nothing — as does a sync-door build whose lazy wasm table nobody ever read, because nothing was opened. `refresh()` on a wasm table re-lands it in the same database (below); only a table on an engine that cannot re-land at all is refused, and its remedy is this pair of acts: close, then build again.
+Closing a lazy dashboard before its first WASM read prevents the library from opening a database later. Closing during startup cancels that attempt and releases any connection that arrives late. If an async build fails after opening its database, the builder closes it before reporting the original error. Normal `refresh()` loads new rows in the same database.
 
 ### A source table and the wasm engine
 

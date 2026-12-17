@@ -74,7 +74,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <details>
         <summary>How the comparison works</summary>
         <p>Each setting uses the same synthetic points and query. First includes building the index. Repeat shows the median time per search across five batches using the same index. Plotting time is excluded. A dash means the browser clock didn’t advance during the measurement.</p>
-        <p>Auto considers the number of points, their distribution and the search area. A pin asks for the nearest other points at any distance. Hover searches within 18 pixels and can use a different strategy.</p>
+        <p>Auto scans fewer than 512 points and builds a KD-tree for 512 or more. The strategy stays the same as you move from a pin to a region. A pin finds neighbors at any distance. Hover searches within 18 pixels.</p>
         <p>Drag from the center to set a radius. A lasso closes when you release. Long paths are sampled to at most 512 vertices. The comparison uses the same outline you see.</p>
       </details>
     </section>

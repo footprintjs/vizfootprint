@@ -16,8 +16,11 @@ charts' side of it.
 | `answer.ts` | the answer in the chart's own SVG units: a chart describes its scales and marks as drawn (`PlotGeometry`), and `answerIn` applies them to a question; `findMark` is the usual mark lookup (drawn, not drawn yet, not drawn, no such mark), and `drawnBox` says a box with a side that is not finite is not drawn |
 | `dateValue.ts` | a value asked on a date axis: a number is an epoch; a string only when it names a moment by the library's one reader of a date cell (`momentOf`, the rule a range compares its ends by and the charts place their rows by) |
 | `inView.ts` | where a table row is, as a part of it a person can see (`rowInView`, a pure read): the frame's view below the header cells stuck to its top, and the first cell the view shows at least `MIN_PRESS_WIDTH` (24 px, WCAG 2.2's minimum target size) wide, else the widest part shown, cut to the view; `scrolled-out` when no part of the row is in the view vertically, `not-laid-out` when the frame has no room, `not-drawn` when no cell of the row shows. `revealRow` is the separate step the port's `reveal` runs: the least vertical scroll of the frame that shows the row whole (never sideways) |
-| `viewport.ts` | from SVG units to viewport CSS pixels: the element's screen matrix (`getScreenCTM`) where there is one, otherwise its box, `viewBox` and `preserveAspectRatio` by the SVG rule; an element of no size has no map |
-| `press.ts` | where a press at a box's middle lands: inside the plot (`insidePlot`), on the mark drawn last there (`topmostAt`), and the hit tests of a rect, a circle and even-odd rings; `boundsOf` bounds any number of points by a loop |
+| `viewport.ts` | Map SVG units to viewport CSS pixels with `getScreenCTM` or the [shared viewBox transform](../../primitives/viewBox.ts). A zero-sized element has no map. |
+| `press.ts` | Check the plot boundary (`insidePlot`) and reverse paint order (`topmostAt`). The [shared shape tests](../../../../src/interaction/contains.ts) handle rectangles, circles and even-odd ring fills. |
+| [boundsIndex.ts](boundsIndex.ts) | `boundsIndex` finds the last drawn shape at a point. `categoryIndex` finds the first mark with a given name. For at least 128 marks, the third question (`BUILD_ON`) triggers an index build. |
+| [boundsIndexGrid.ts](boundsIndexGrid.ts) | Narrow the search with the shared candidate grid. Fall back to scanning if the boxes overlap too much. Exact shape tests and paint order decide the hit in both cases. |
+| [boundsIndexMap.ts](boundsIndexMap.ts) | `regionIndex` looks up names in the mapped regions but tests presses only against visible regions. It caches polygon bounds per region. |
 | `useLocate.ts` | the chart's side of the port: `useLocator` attaches an answerer while the chart is mounted with a port and answers from its last COMMITTED render; `usePlotLocator` is the same for a chart drawn in SVG |
 | `index.ts` | the one door the charts import |
 
@@ -212,8 +215,10 @@ Through the renderer contract no first-party renderer passes a port on yet.
   ([`../../onScreen`](../../onScreen/README.md)). No chart imports that folder,
   and this folder reads the port, the scales, React, the shared grid and three
   named rules of the definition door, `quote`, `momentOf` and `rowIdText`
-  (`../../layers.test.ts`, rule 4). Only the grid adapter reads `createBoundsCandidates`
-  from `vizfootprint/interaction`. The chart retains the final hit test and draw order.
+  (`../../layers.test.ts`, rule 4). The grid adapter reads `createBoundsCandidates`
+  from `vizfootprint/interaction`. The press adapter uses that entry’s shape
+  tests. A map follows the rendered even-odd fill while a [lasso](../../../../src/interaction/ring.ts)
+  includes every boundary. The chart retains the final hit test and draw order.
 - **A row is asked by the one reading of a row id.** `{ by: 'row', id }` is
   read by `rowIdText` (`namesRow`), as each mark's own ids were, so a host in
   plain JavaScript that asks for the number `7` finds the row the hover names

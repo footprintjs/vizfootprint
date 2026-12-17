@@ -10,7 +10,7 @@
 import { cellString } from 'vizfootprint/data';
 import { GROUP_CHANNEL, groupList, groupValueOf } from 'vizfootprint/def';
 import { numberText } from '../../primitives/amount.js';
-import { TOKEN_VARS, type CompleteThemeTokens } from 'vizfootprint/theme';
+import { GROUP_TOKEN_VARS, type CompleteThemeTokens } from 'vizfootprint/theme';
 
 /** The channel a mark's groups are bound on (the library's one name for it). */
 export { GROUP_CHANNEL };
@@ -28,11 +28,8 @@ export const MAX_GROUPS = 8;
  * The tokens are declared in the stylesheet and the theme presets with their
  * own dark values (`colors.groupBlue` … `colors.groupRed`).
  */
-const groupTokens = [
-  'groupBlue', 'groupOrange', 'groupAqua', 'groupYellow',
-  'groupMagenta', 'groupGreen', 'groupViolet', 'groupRed',
-] as const;
-export const GROUP_INKS: readonly string[] = Object.freeze(groupTokens.map(key => `var(${TOKEN_VARS.colors[key]})`));
+const groupTokens = Object.keys(GROUP_TOKEN_VARS) as (keyof typeof GROUP_TOKEN_VARS)[];
+export const GROUP_INKS: readonly string[] = Object.freeze(groupTokens.map(key => `var(${GROUP_TOKEN_VARS[key]})`));
 
 /**
  * THE DASHES AN OUTLINE TAKES, in order, so overlapping outlines are told
@@ -210,7 +207,7 @@ export function groupColor(
   const key = groupTokens[index];
   if (!key) return undefined;
   if (colorOf) return colorOf(name);
-  return fallback ? `var(${TOKEN_VARS.colors[key]}, ${fallback[key]})` : GROUP_INKS[index];
+  return fallback ? `var(${GROUP_TOKEN_VARS[key]}, ${fallback[key]})` : GROUP_INKS[index];
 }
 
 /** A chart has already checked the group limit and resolved this name. */

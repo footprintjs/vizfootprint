@@ -623,7 +623,7 @@ describe('vizfootprint/mosaic — the door, and the only importer of the peers',
     expect(Object.keys(barrel).sort()).toEqual(['MosaicRegisteredSource', 'causeOf', 'mosaicSelection']);
   });
 
-  it('no shipped module under src/ imports @uwdata except src/mosaic/mosaicSelection.ts', () => {
+  it('no shipped module under src/ imports @uwdata except src/mosaic/mosaicSelection/peers.ts', () => {
     const src = fileURLToPath(new URL('..', import.meta.url));
     const importers: string[] = [];
     const walk = (dir: string): void => {
@@ -634,6 +634,6 @@ describe('vizfootprint/mosaic — the door, and the only importer of the peers',
       }
     };
     walk(src);
-    expect(importers).toEqual(['mosaic/mosaicSelection.ts']);
+    expect(importers).toEqual(['mosaic/mosaicSelection/peers.ts']);
   });
 });

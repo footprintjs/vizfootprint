@@ -2,10 +2,10 @@ import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { Point } from 'vizfootprint/interaction';
 import type { NearbyMark, PickMode, PickRegion } from './types.js';
 import type { RenderSelection } from '../../contract/types.js';
-import { quantity } from './selection.js';
-import { region, trace, type createPreview } from './region.js';
+import { pickQuantity, pickKeys, pickRegion } from './selection.js';
+import type { createPickPreview } from 'vizfootprint/selection';
 
-type Draft = ReturnType<typeof createPreview>;
+type Draft = ReturnType<typeof createPickPreview>;
 export interface Controls {
   draft: Draft;
   mode: PickMode;
@@ -19,7 +19,7 @@ const ink = 'var(--vzf-brand, currentColor)';
 
 function Outline({ path, mode, radius }: { path: readonly Point[]; mode: PickMode; radius?: number }) {
   if (!path.length) return null;
-  const shape = region(mode, path, radius);
+  const shape = pickRegion(mode, path, radius);
   if (shape?.mode === 'radius' && Number.isFinite(shape.radius)) {
     return <circle cx={shape.center.x} cy={shape.center.y} r={shape.radius} />;
   }
@@ -51,40 +51,18 @@ export function PickControls({ draft, mode, marks, choose, clear, radius, field 
     : 'Enter or Space picks. Escape cancels.';
   const label = field ? 'Select by ' + mode : 'Inspect by ' + mode;
   function keys(e: KeyboardEvent) {
-    const points = marks();
-    if (e.currentTarget.closest('[aria-disabled="true"]') || !points.length || e.altKey || e.ctrlKey || e.metaKey)
-      return;
-    const last = points.length - 1;
-    const at = points[index]!;
-    const moves: Record<string, number> = {
-      ArrowLeft: index - 1,
-      ArrowUp: index - 1,
-      ArrowRight: index + 1,
-      ArrowDown: index + 1,
-      Home: 0,
-      End: last,
-    };
-    if (clear && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
-      if (!e.repeat) {
+    if (e.currentTarget.closest('[aria-disabled="true"]')) return;
+    const action = pickKeys({ mode, marks: marks(), index, path, radius, canClear: !!clear }, e);
+    if (!action) return;
+    switch (action.kind) {
+      case 'move': set({ draft, index: action.index }); break;
+      case 'pick': choose(action.target); break;
+      case 'preview': draft.show(action.path, action.message); break;
+      case 'clear':
         draft.show();
-        clear();
-      }
-    } else if (Object.hasOwn(moves, e.key)) set({ draft, index: Math.max(0, Math.min(last, moves[e.key]!)) });
-    else if (e.key === 'Escape') draft.show();
-    else if (e.key === 'Enter' || e.key === ' ') {
-      if (!e.repeat) {
-        if (mode === 'nearest') choose(at.id);
-        else {
-          const next = path.length ? trace(mode, path, at) : [at];
-          if (e.key === ' ' && regionKeys) draft.show(next, 'Vertex ' + next.length);
-          else {
-            const target = region(mode, next, radius);
-            if (target) choose(target);
-            else draft.show(next, 'Choose another vertex');
-          }
-        }
-      }
-    } else return;
+        clear!();
+        break;
+    }
     e.preventDefault();
     e.stopPropagation();
   }
@@ -102,7 +80,7 @@ export function PickControls({ draft, mode, marks, choose, clear, radius, field 
         aria-label={label + '. Arrow keys move between marks. ' + hint + (clear ? ' Delete clears selected rows.' : '')}
         aria-valuemin={1}
         aria-valuemax={Math.max(1, points.length)}
-        aria-valuenow={index + 1}
+        aria-valuenow={Math.min(index + 1, Math.max(1, points.length))}
         aria-valuetext={
           p
             ? 'Mark ' + (index + 1) + ' of ' + points.length + ', ' + (p.rowIds?.join(', ') || p.id).slice(0, 160)
@@ -127,7 +105,7 @@ export function PickStatus({ draft, selected, origin, field }: {
 }) {
   const { message } = useSyncExternalStore(draft.subscribe, draft.read, draft.read);
   const method = origin ? ' by ' + origin.method + (origin.tied ? ', including ties' : '') : '';
-  const accepted = selected?.length ? quantity(selected.length, 'row') + ' selected' + method : '';
+  const accepted = selected?.length ? pickQuantity(selected.length, 'row') + ' selected' + method : '';
   return (
     <span role="status" aria-atomic="true" className="vzf-sr-only">
       {message || accepted || (field ? 'No rows selected by this control' : '')}

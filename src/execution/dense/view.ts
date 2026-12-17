@@ -1,0 +1,87 @@
+import { bound } from '../../interaction/bound.js';
+import { checkDenseGeometry, INSET, span, type DenseGeometry, type DenseReading } from './geometry.js';
+import { sample, unit, type Projection } from './sample.js';
+
+export interface DenseView<T extends DenseReading> {
+  readonly input: number;
+  readonly gaps: number;
+  readonly runs: readonly (readonly T[])[];
+  readonly xDomain?: readonly number[];
+  readonly yDomain?: readonly number[];
+}
+
+const byX = (row: DenseReading) => row.x;
+
+function domain(lo: number, hi: number) {
+  return lo <= hi ? Object.freeze([lo, hi]) : undefined;
+}
+
+// Keep a single array for the common gap-free case. A scatter need not break
+// into separate runs, even when some source observations are missing.
+function partition<T extends DenseReading>(rows: T[], line: boolean, gaps: number) {
+  if (rows.length === gaps) return [];
+  if (!gaps) return [rows];
+  const runs: T[][] = [];
+  let run: T[] | undefined;
+  for (const row of rows) {
+    if (Number.isFinite(row.y)) {
+      if (!run) runs.push(run = []);
+      run.push(row);
+    } else if (line) run = undefined;
+  }
+  return runs;
+}
+
+/** Keep a stable line order across windows without disturbing scatter order. */
+export function denseViews<T extends DenseReading>(input: T[], ordered: boolean) {
+  let sorted = ordered ? input : undefined;
+
+  function view(kind: DenseGeometry['kind'], left?: number, right?: number): DenseView<T> {
+    const line = kind === 'line';
+    let visible = line ? (sorted ??= input.slice().sort((a, b) => a.x - b.x)) : input;
+    if (left !== undefined) {
+      visible = visible.slice(bound(visible, byX, left, false), bound(visible, byX, right!, true));
+    }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, gaps = 0;
+    for (const { x, y } of visible) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      if (y === null || !Number.isFinite(y)) gaps++;
+      else {
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+    }
+    return {
+      input: visible.length, gaps, runs: partition(visible, line, gaps),
+      xDomain: domain(left ?? x0, right ?? x1), yDomain: domain(y0, y1),
+    };
+  }
+
+  return view;
+}
+
+/** Visit displayed centers and their half-open source ranges in drawing order. */
+export function projectDense<T extends DenseReading>(
+  { runs, xDomain, yDomain }: DenseView<T>,
+  geometry: DenseGeometry,
+  visit: (run: readonly T[]) => (row: T, x: number, y: number, start: number, end: number) => void,
+) {
+  const { width, height, sampling, budget } = checkDenseGeometry(geometry);
+  const [left, right] = xDomain ?? [], [low, high] = yDomain ?? [];
+  const columns = span(width);
+  const x = (value: number) => INSET + columns * unit(value, left!, right!);
+  const scale: Projection = {
+    x,
+    y: value => height - INSET - span(height) * unit(value, low!, high!),
+    // Every run shares the plot's grid. The inclusive right bound belongs to its last column.
+    column: value => Math.min(columns - 1, Math.floor(x(value)) - INSET),
+  };
+  sample(runs, sampling, budget, scale, run => {
+    const emit = visit(run);
+    return (index, start, end) => {
+      const row = run[index]!;
+      emit(row, scale.x(row.x), scale.y(row.y!), start, end);
+    };
+  });
+}

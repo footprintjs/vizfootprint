@@ -1,113 +1,78 @@
-import { useRef, type PointerEvent } from 'react';
+import { useMemo, type PointerEvent } from 'react';
 import type { Point } from 'vizfootprint/interaction';
+import { pressTracker, type createPickPreview } from 'vizfootprint/selection';
 import type { BrushHandlers } from '../../primitives/brush.js';
-import { withinTap } from 'vizfootprint/selection';
-import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
+import { svgPoint } from '../../primitives/svgPoint.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
-import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
-import { contains, region, trace, type createPreview } from './region.js';
 import type { NearbyInput, NearbyPlot, PickMode, PickRegion } from './types.js';
 
 type Press = PointerEvent<SVGSVGElement>;
-type Anchor = { pointerId: number; path: readonly Point[]; state: 'held' | 'moved' | 'released'; area: boolean };
 
-// Coordinate one press with window gestures. A changed picture cancels its anchor.
+// Project pointer events into one tracker per committed picture.
 export function usePickGestures(
   options: NearbyInput | undefined, plot: NearbyPlot | undefined, mode: PickMode,
-  draft: ReturnType<typeof createPreview>,
+  draft: ReturnType<typeof createPickPreview>,
   request: (target: string | Point | PickRegion) => 'delivered' | 'unavailable' | 'miss',
   dropBrush?: () => void,
 ) {
-  const anchor = useRef<Anchor | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    anchor.current = null;
-  }, [draft]);
+  // Renderers can recreate the plot object on each render. Retire a press
+  // on actual geometry, mode or radius changes, not a new object identity.
+  const radius = options?.maxDistance;
+  const press = useMemo(
+    () => pressTracker({ mode, plot, radius, preview: draft }),
+    [draft, mode, radius, plot?.left, plot?.top, plot?.right, plot?.bottom],
+  );
+
   function begin(ev: Press) {
-    const held = heldByAnother(ev.currentTarget, anchor.current?.pointerId, ev);
-    // A second finger retires the region, even on a chart without zoom.
-    // Without pointer capture, track the held region until release or cancel.
-    if (
-      mode !== 'nearest' &&
-      ev.pointerType === 'touch' &&
-      (held ||
-        ev.isPrimary === false ||
-        (!ev.currentTarget.hasPointerCapture && anchor.current?.area && anchor.current.pointerId !== ev.pointerId))
-    ) {
-      anchor.current = null;
-      draft.show();
-      dropBrush?.();
-      return;
-    }
-    if (ev.button || held) return;
-    const start = svgPoint(ev);
-    if (!validPoint(start)) return;
-    const area =
-      mode !== 'nearest' &&
-      !!plot &&
-      contains(start, plot) &&
-      !ev.shiftKey &&
-      startsDrag(ev) &&
-      !(ev.target as Element).closest('.vzf-axis-group,[role="button"]');
-    anchor.current = { pointerId: ev.pointerId, path: [start], state: 'held', area };
-    if (area) {
-      dropBrush?.();
+    const chart = ev.currentTarget;
+    const action = press.down(ev.pointerId, svgPoint(ev), {
+      held: typeof chart.hasPointerCapture === 'function' ? heldByAnother(chart, press.pointerId, ev) : undefined,
+      touch: ev.pointerType === 'touch',
+      primary: ev.isPrimary,
+      button: ev.button,
+      draws: mode !== 'nearest' && !ev.shiftKey && startsDrag(ev)
+        && !(ev.target as Element).closest('.vzf-axis-group,[role="button"]'),
+    });
+    if (action === 'draw' || action === 'pinch') dropBrush?.();
+    if (action === 'draw') {
       takeDrag(ev);
-      ev.currentTarget.setPointerCapture?.(ev.pointerId);
-      draft.show([start]);
+      chart.setPointerCapture?.(ev.pointerId);
     }
   }
-  // Both touches must reach the zoom handler. Only the ordinary brush below
-  // it should miss the press that started a region or turned into a pinch.
+
+  // Both touches must reach zoom. Only the ordinary brush misses a pinch or region.
   function over(brush: BrushHandlers): BrushHandlers {
     if (mode === 'nearest') return brush;
     return {
       ...brush,
       'data-vzf-drag': 'xy',
       onPointerDown(ev) {
-        if (anchor.current?.pointerId === ev.pointerId && !anchor.current.area) brush.onPointerDown(ev);
+        if (press.drawsBrush(ev.pointerId)) brush.onPointerDown(ev);
       },
     };
   }
+
   function move(ev: Press) {
-    const down = anchor.current;
-    if (!down || down.pointerId !== ev.pointerId || down.state !== 'held') return;
+    if (!press.tracking(ev.pointerId)) return;
     const point = svgPoint(ev);
-    if (!validPoint(point)) return cancel(ev);
-    if (down.area) {
-      down.path = trace(mode, down.path, point);
-      if (ev.type !== 'pointerup') return draft.show(down.path);
-      anchor.current = null;
-      const shape = region(mode, down.path, options?.maxDistance);
-      if (shape) request(shape);
-      else draft.show([], 'Draw a region. No change.');
-    } else {
-      const start = down.path[0]!;
-      if (!withinTap(start.x, point.x) || !withinTap(start.y, point.y)) down.state = 'moved';
-      else if (ev.type === 'pointerup') down.state = 'released';
-    }
+    if (ev.type !== 'pointerup') return press.move(ev.pointerId, point);
+    const shape = press.up(ev.pointerId, point);
+    if (shape) request(shape);
   }
+
   function cancel(ev: Press) {
-    // A dot can lose implicit touch capture to its own chart. Only the
-    // chart losing capture ends a region.
-    if (ev.type === 'lostpointercapture' && (ev.target !== ev.currentTarget || !anchor.current?.area)) return;
-    if (anchor.current?.pointerId === ev.pointerId) {
-      anchor.current = null;
-      draft.show();
-    }
+    // Ignore a dot handing implicit touch capture to its own chart.
+    const lost = ev.type === 'lostpointercapture';
+    if (!lost || ev.target === ev.currentTarget) press.cancel(ev.pointerId, lost);
   }
+
   function tap(target: EventTarget, dotsOnly: boolean): boolean {
     if (!options) return false;
     const id = (target as Element).closest('[data-vzf-nearby]')?.getAttribute('data-vzf-nearby');
-    const down = anchor.current;
-    anchor.current = null;
-    if (dotsOnly && id == null) return false;
-    // A flat box drag or a flick across the brush axis belongs to the brush.
-    // Only a genuine miss should clear. A hit with unavailable keys must not.
-    if (down?.state !== 'released') return false;
-    if (id == null) return request(down.path[0]!) !== 'miss';
-    request(id);
-    return true;
+    const hit = press.takeTap(id, dotsOnly);
+    return hit !== undefined && request(hit) !== 'miss';
   }
+
   return {
     over,
     capture: options

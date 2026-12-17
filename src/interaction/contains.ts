@@ -1,8 +1,20 @@
 import type { SearchBox } from './pointIndex.js';
-import type { Point } from './search/bounds.js';
+import type { Bounds, Point } from './search/bounds.js';
+
+// Internal search bounds and public plot boxes share one inclusive test.
+// Keep the hot path free of per-point allocations.
+function between(at: Point, left: number, top: number, right: number, bottom: number): boolean {
+  return at.x >= left && at.x <= right && at.y >= top && at.y <= bottom;
+}
+
+export function boundsHold(box: Bounds, at: Point): boolean {
+  return between(at, box.x0, box.y0, box.x1, box.y1);
+}
 
 /** Whether a rect holds a point, its edges included. */
-export const rectHolds = (box: SearchBox, at: Point): boolean => at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+export function rectHolds(box: SearchBox, at: Point): boolean {
+  return between(at, box.left, box.top, box.right, box.bottom);
+}
 
 /** Whether a circle holds a point, its edge included. */
 export const circleHolds = (cx: number, cy: number, r: number, at: Point): boolean => Math.hypot(at.x - cx, at.y - cy) <= r;

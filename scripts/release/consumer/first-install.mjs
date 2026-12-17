@@ -24,6 +24,8 @@ if (process.argv[2] === 'with-db') {
 
 async function chartImports() {
   const entries = [
+    ['vizfootprint/dense', 'prepareDensePlot, prepareDensePlotAsync'],
+    ['vizfootprint/ui/session', 'createSessionView'],
     ['vizfootprint/ui/bar', 'VizBar', 26000],
     ['vizfootprint/ui', 'VizBar', 32000],
     ['vizfootprint/ui', 'ChartFrame, Axis, linearScale', 8000],
@@ -38,11 +40,15 @@ async function chartImports() {
   ];
   // In-memory hosts must resolve all these imports without any database workaround.
   for (const [path, names, budget] of entries) {
+    const headless = path === 'vizfootprint/dense' || path === 'vizfootprint/ui/session';
     const { outputFiles, metafile } = await build({
       stdin: { contents: 'export {' + names + '} from ' + JSON.stringify(path), resolveDir: process.cwd() },
       write: false, bundle: true, format: 'esm', platform: 'browser', minify: true,
-      metafile: true, external: ['react', 'react-dom'], logLevel: 'silent',
+      metafile: true, external: headless ? [] : ['react', 'react-dom'], logLevel: 'silent',
     });
+    if (headless) {
+      assert(!Object.keys(metafile.inputs).some(file => /node_modules\/react(-dom)?\//.test(file)), path);
+    }
     const bytes = gzipSync(outputFiles[0].contents).length;
     if (budget) assert(bytes <= budget, path + ' ' + names + ' grew to ' + bytes + ' gzip bytes');
     assert(!Object.keys(metafile.inputs).some(key => key.includes('/agentfootprint/')), path);

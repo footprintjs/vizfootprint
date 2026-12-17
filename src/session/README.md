@@ -12,8 +12,8 @@ Six laws govern this folder, and the sections below are them in order: **1** an 
 
 The [session factory](session.ts) wires the [public interface](contract.ts)
 to a single [session state](runtime/state.ts). The [operation map](runtime/README.md)
-links directly to the handler for each task. Use [types.ts](types.ts) to find the
-declaration of an action, query, result or refusal.
+links directly to the handler for each task. Use the [type map](types/README.md) to find an
+action, query, result or refusal in [types.ts](types.ts).
 
 Each action uses the same cursor, commit log and stores. The order of validation,
 commit, projection and notification is part of the contract. The table below
@@ -1532,7 +1532,7 @@ A bookmark is a name (and a description) on a commit, plus who made it and when 
 
 An arrangement — which preset the cockpit is in, which cell is focused, what order the cells are in, how a sheet is sorted, where a third-party desk's panes sit — lands through the `navigate` verb under the synthetic identity `layout:${scope}`, with `field` = the prop and `value` = a plain string. **No verb was added for any of it.** The commit is recorded, cause-tagged and fold-carried (`rebuildFold` → `activeLayouts`, last-wins per (scope, prop)), so a seek, a path switch and a bookmark all restore the arrangement that was in force — and branch-on-act gives each path its own.
 
-**THE LAW, said out loud because it is what makes the whole tier safe: after any layout act, no row's standing changes anywhere.** A layout note has no state key at all (`../branches/fold.ts` · `keyOf` returns `null` for this namespace), so it never enters `activeFilters`, never moves a row count and never reaches `foldDiff`. If rearranging cells could move a number, that would be catastrophic — so it is a test over the rows themselves and not a sentence (`layout.test.ts`, *"AFTER A LAYOUT ACT, EVERY ROW'S STANDING IS UNCHANGED"*).
+**THE LAW, said out loud because it is what makes the whole tier safe: after any layout act, no row's standing changes anywhere.** A layout note has no state key at all (`../branches/fold.ts` · `keyOf` returns `null` for this namespace), so it never enters `activeFilters`, never moves a row count and never reaches `foldDiff`. If rearranging cells could move a number, that would be catastrophic — so it is a test over the rows themselves and not a sentence (`runtime/layout/layout.test.ts`, *"AFTER A LAYOUT ACT, EVERY ROW'S STANDING IS UNCHANGED"*).
 
 That inertness is now **checkable as well as true**. `../branches/fold.ts` exports `LayoutViewId` (`` `layout:${string}` ``) and `DataViewId<Id>`, which resolves a layout identity to `never`; a filter door typed `Id & DataViewId<Id>` refuses one at COMPILE time (`ui/src/adapter` · `SessionView.emit` / `clear`), and the run-time half is the namespace reservation — no view can be declared under `layout:`, so a probe there is a typed `needs-view` gap. The type lives beside `keyOf` deliberately: one owner, so a namespace added to the inert list is a namespace the type learns about in the same edit.
 

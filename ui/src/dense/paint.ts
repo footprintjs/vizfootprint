@@ -1,37 +1,13 @@
 import { channels, type Painter } from './ink.js';
-import type { DensePlot } from './plot.js';
+import type { DensePlot } from 'vizfootprint/dense';
+import { pathPainter, forRuns } from './paths.js';
 
-/** Keep subpaths identical across SVG, Canvas and WebGL. Never connect across a gap. */
-export function forRuns(plot: DensePlot, draw: (start: number, length: number, dots: boolean) => void) {
-  plot.starts.forEach((start, i) => {
-    const length = (plot.starts[i + 1] ?? plot.points.length) - start;
-    draw(start, length, plot.kind === 'scatter' || length === 1);
-  });
-}
-
-export function canvasPainter(canvas: HTMLCanvasElement, plot: DensePlot): Painter | undefined {
-  const ctx = canvas.getContext('2d');
-  if (!ctx || typeof Path2D === 'undefined') return;
-  const dots = new Path2D(), lines = new Path2D();
-  forRuns(plot, (start, length, round) => {
-    for (let i = start; i < start + length; i++) {
-      const { x, y } = plot.points[i]!;
-      if (round) {
-        dots.moveTo(x + 2, y);
-        dots.arc(x, y, 2, 0, 2 * Math.PI);
-      } else if (i === start) lines.moveTo(x, y);
-      else lines.lineTo(x, y);
-    }
-  });
-  return {
-    paint(color) {
-      ctx.clearRect(0, 0, plot.width, plot.height);
-      ctx.strokeStyle = ctx.fillStyle = color;
-      ctx.stroke(lines);
-      ctx.fill(dots);
-      return true;
-    },
-  };
+export function canvasPainter(canvas: HTMLCanvasElement, plot: DensePlot) {
+  try {
+    return pathPainter(canvas.getContext('2d'), plot);
+  } catch {
+    return;
+  }
 }
 
 const vertex = `

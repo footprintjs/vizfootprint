@@ -68,6 +68,26 @@
       "types": "./dist/meaning/index.d.ts",
       "default": "./dist/meaning/index.js"
     },
+    "./dense": {
+      "types": "./dist/dense/index.d.ts",
+      "default": "./dist/dense/index.js"
+    },
+    "./execution": {
+      "types": "./dist/execution/index.d.ts",
+      "default": "./dist/execution/index.js"
+    },
+    "./execution/dense": {
+      "types": "./dist/execution/dense/index.d.ts",
+      "default": "./dist/execution/dense/index.js"
+    },
+    "./execution/browser": {
+      "types": "./dist/execution/browser/index.d.ts",
+      "default": "./dist/execution/browser/index.js"
+    },
+    "./execution/points": {
+      "types": "./dist/execution/points/index.d.ts",
+      "default": "./dist/execution/points/index.js"
+    },
     "./interaction": {
       "types": "./dist/interaction/index.d.ts",
       "default": "./dist/interaction/index.js"
@@ -283,6 +303,36 @@
       "import": "./ui/dist/frame.js",
       "default": "./ui/dist/frame.js"
     },
+    "./ui/session": {
+      "types": "./ui/types/adapter/sessionView.d.ts",
+      "import": "./ui/dist/session.js",
+      "default": "./ui/dist/session.js"
+    },
+    "./ui/theme": {
+      "types": "./ui/types/theme/index.d.ts",
+      "import": "./ui/dist/theme.js",
+      "default": "./ui/dist/theme.js"
+    },
+    "./ui/primitives": {
+      "types": "./ui/types/primitives/index.d.ts",
+      "import": "./ui/dist/primitives.js",
+      "default": "./ui/dist/primitives.js"
+    },
+    "./ui/sheet": {
+      "types": "./ui/types/sheet/public.d.ts",
+      "import": "./ui/dist/sheet.js",
+      "default": "./ui/dist/sheet.js"
+    },
+    "./ui/layout": {
+      "types": "./ui/types/layout/index.d.ts",
+      "import": "./ui/dist/layout.js",
+      "default": "./ui/dist/layout.js"
+    },
+    "./ui/time": {
+      "types": "./ui/types/time/index.d.ts",
+      "import": "./ui/dist/time.js",
+      "default": "./ui/dist/time.js"
+    },
     "./studio/desk": {
       "types": "./studio/types/desk/index.d.ts",
       "import": "./studio/dist/desk.js",
@@ -351,6 +401,8 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/nearby.mjs",
+    "examples/dense.mjs",
+    "examples/execution.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
     "examples/field-namespace.mjs",

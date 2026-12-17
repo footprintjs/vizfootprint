@@ -73,8 +73,10 @@ const theme = mergeTokens(dark ? accessibleDark : accessibleLight, {
 ```
 
 The two opt-in presets strengthen muted text, focus rings and group colors.
-Contrast tests check the text pairs at 4.5∶1 and
-series, focus and rule colors at 3∶1 against the four base backgrounds.
+Contrast tests check text pairs at 4.5∶1, including `onAgent` over `agent`.
+They also check series, focus, rules and actor marks against the four base
+backgrounds at 3∶1. The `agent` color appears on branch dots, commit chip
+borders and bookmark flags.
 Check your own fills, transparency and overlapping marks. Keep text labels
 or shapes available alongside color. A palette alone cannot establish accessibility.
 
@@ -224,10 +226,12 @@ root.
   still written in the stylesheet. `COMPONENT_VARS` in `theme.test.tsx` lists
   the properties a component still declares or reads for itself; the list only
   shrinks.
-- **Some Slate text falls below 4.5∶1.** White on the light theme's brand,
-  user, ok and danger fills, and on the dark theme's agent fill, is below it.
-  These are the values the library already shipped; this layer names them and
-  does not change them.
+- **Slate keeps its original colors.** Examples below 4.5∶1 include white on
+  the light theme's brand, user, ok and danger fills and on the dark theme's
+  agent fill. In `slateLight`, `inkFaint` and `scaleLeft` on `surface` and
+  `agentDeep` on `agentTint` also fall below 4.5∶1. The translucent focus
+  ring on `slateDark` can fall below 3∶1. Choose the opt-in presets above
+  for stronger contrast.
 - **The wrapper's `display: contents` is one class rule.** A host rule that
   sets `display` on the same element with equal or higher specificity changes it.
 - **`accentColors` and the presets can disagree on ink.** Over the shipped

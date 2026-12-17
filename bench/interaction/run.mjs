@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 // After npm run build, run node bench/interaction/run.mjs [point-count] [nearest].
 import { deepEqual, ok } from 'node:assert/strict';
 import { createPointIndex } from 'vizfootprint/interaction';
@@ -13,10 +14,11 @@ const targets = Array.from({ length: 51 }, () => ({ x: value() * .4 + .3, y: val
 const taps = targets.map(() => points[Math.floor(value() * count)]);
 const box = r => (index, { x, y }) => index.box({ left: x-r, right: x+r, top: y-r, bottom: y+r });
 const nearest = (index, at) => index.nearest(at);
+const tap = (index, at) => index.nearest(at, { maxDistance: .012 });
 const queries = process.argv[3] === 'nearest' ? {
-  nearest, tap: (index, at) => index.nearest(at, { maxDistance: .012 }),
+  nearest, tap,
 } : {
-  nearest,
+  nearest, tap,
   box01: box(.05), box25: box(.25),
   radius: (index, at) => index.radius(at, .05),
   lasso: (index, { x, y }) => index.lasso([{ x, y }, { x: x+.1, y }, { x, y: y+.1 }]),
@@ -39,13 +41,16 @@ for (const distribution of ['uniform', 'clustered']) {
       const first = run(index, probes[0]);
       const firstMs = performance.now() - start;
       const firstStrategy = index.lastStrategy;
+      if (strategy === 'auto') deepEqual(firstStrategy, count < 512 ? 'scan' : 'kd-tree');
       deepEqual(first, reference[0]);
       const timings = [];
+      const visits = { [firstStrategy]: 1 };
       let secondStrategy;
       for (let i = 1; i < probes.length; i++) {
         const start = performance.now();
         const actual = run(index, probes[i]);
         timings.push(performance.now() - start);
+        visits[index.lastStrategy] = (visits[index.lastStrategy] ?? 0) + 1;
         if (i === 1) secondStrategy = index.lastStrategy;
         deepEqual(actual, reference[i]);
       }
@@ -53,8 +58,9 @@ for (const distribution of ['uniform', 'clustered']) {
       const warmMs = timings.slice(1).sort((a,b) => a-b)[24];
       timings.sort((a,b) => a-b);
       const medianMs = (timings[24] + timings[25]) / 2;
-      console.log(JSON.stringify({ node:process.version, count, distribution, query, strategy,
-        firstStrategy, secondStrategy, firstMs, secondMs, warmMs, medianMs }));
+      record({ node:process.version, count, distribution, query, strategy,
+        firstStrategy, secondStrategy, firstMs, secondMs, warmMs, medianMs,
+        visits, totalMs: firstMs + timings.reduce((sum, ms) => sum + ms, 0) });
     }
   }
 }

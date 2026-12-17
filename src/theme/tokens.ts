@@ -1,3 +1,5 @@
+import { GROUP_TOKEN_VARS } from './groupTokens.js';
+
 /**
  * THE TOKEN TABLE — every design token the library reads, declared once.
  *
@@ -53,14 +55,7 @@ export const TOKEN_VARS = {
     rampHigh: '--vzf-seq-4',
     rampHighest: '--vzf-seq-5',
     // the group palette: one hue per group of a grouped bar or overlaid histogram, in this order
-    groupBlue: '--vzf-group-blue',
-    groupOrange: '--vzf-group-orange',
-    groupAqua: '--vzf-group-aqua',
-    groupYellow: '--vzf-group-yellow',
-    groupMagenta: '--vzf-group-magenta',
-    groupGreen: '--vzf-group-green',
-    groupViolet: '--vzf-group-violet',
-    groupRed: '--vzf-group-red',
+    ...GROUP_TOKEN_VARS,
     mapEmpty: '--vzf-map-empty',
     scaleLeft: '--vzf-scale-left',
     scaleRight: '--vzf-scale-right',

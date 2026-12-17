@@ -1,7 +1,11 @@
 import type { Point } from './search/index.js';
 
+export function isCoordinate(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) <= 1e9;
+}
+
 export function coordinate(value: number): number {
-  if (!Number.isFinite(value) || Math.abs(value) > 1e9) throw new RangeError('Expected a finite plot coordinate within ±1 billion');
+  if (!isCoordinate(value)) throw new RangeError('Expected a finite plot coordinate within ±1 billion');
   return value;
 }
 

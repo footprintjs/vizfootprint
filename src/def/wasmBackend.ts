@@ -18,7 +18,7 @@
  *   3. A FAILURE IS A SENTENCE, NEVER A THROW. {@link WasmBackend.settle} never
  *      rejects: the async door reads its outcomes as build notes, and the very
  *      failed host connection or table load reaches readers as a refusal.
- *      If DuckDB itself cannot start, the table's bytes go to memory.
+ *      If DuckDB itself cannot start, the aggregate input budget governs memory fallback.
  *   4. WHOEVER OPENED IT CLOSES IT. {@link WasmBackend.close} closes the
  *      connection THIS backend opened and nothing else: a host that passed
  *      `openSqlConnection` keeps its own database open, because the host may be
@@ -32,7 +32,6 @@
 
 import {
   canLoad,
-  duckdbConnection,
   memoryProvider,
   wasmProvider,
   type DataProvider,
@@ -41,6 +40,8 @@ import {
 } from '../data/index.js';
 
 import { DuckDBStartupError } from '../data/duckdbStartupError.js';
+import { ownedWasm } from './ownedWasm.js';
+import { admitFallback, wasmLimits, type WasmLimits } from './wasmLimits.js';
 import { startupProvider, type StartupFailure } from './wasmStartup.js';
 
 // ── The data: a table's bytes, and what its landing said. ────────────────
@@ -113,6 +114,8 @@ export interface WasmBackend {
    */
   provider(table: string, bytes: WasmBytes, layout?: 'row' | 'column'): DataProvider;
   readonly startupFailure: StartupFailure | undefined;
+  /** True when background DESCRIBE requests would compete with the first reader for a slot. */
+  readonly boundedConcurrency: boolean;
   /**
    * Open the connection and land every remembered table NOW, and say what each
    * landing said. Never rejects, and answers `[]` without opening anything when
@@ -172,17 +175,18 @@ async function land(connection: SqlConnection, table: string, data: TableData): 
  *   to release, an open that failed, a close asked twice — and a law provable
  *   only against a real database is a law that gets tested once and never again.
  */
-export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () => Promise<SqlConnection>): WasmBackend {
+export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: (signal: AbortSignal) => Promise<SqlConnection>, policy?: WasmLimits): WasmBackend {
   const bytes = new Map<string, TableData>();
+  const limits = wasmLimits(policy);
+  let fallback: Map<string, TableData> | undefined;
   let landing: Promise<Landed> | undefined;
   let startupFailure: StartupFailure | undefined;
-  let closed = false;
   // WHY the OWNER is a fact about the option and not about the connection: a
   // host that passed `openSqlConnection` may be handing out the same database
   // to a dozen readers, and a library that closed it would take a host's
   // handle away over a dashboard it happened to build. Ours is the one we
   // opened, and it is the only one this backend may release.
-  const ownsConnection = open === undefined;
+  const owner = open === undefined ? ownedWasm(limits, openOwn) : undefined;
 
   // `whenLanded()`'s deferred: made once, up front, and cheap — nothing is
   // opened by making it. It settles ONCE, the first time `landing` itself
@@ -196,12 +200,32 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
   const whenLandedPromise = new Promise<readonly WasmLoadOutcome[]>((resolve) => {
     resolveWhenLanded = resolve;
   });
+  function finish(outcomes: readonly WasmLoadOutcome[]) {
+    // The SQL database or the admitted fallback snapshots now own the data.
+    bytes.clear();
+    resolveWhenLanded(outcomes);
+  }
+
+  const connect = async (): Promise<SqlConnection> => {
+    try {
+      return await (open ?? owner!.open)();
+    } catch (error) {
+      if (error instanceof DuckDBStartupError) {
+        startupFailure = { cause: error.message, tables: [...bytes.keys()] };
+        try {
+          fallback = admitFallback(bytes, limits.maxFallbackBytes);
+        } catch (problem) {
+          const refusal = `DuckDB-WASM could not start (${error.message}). Refused memory fallback: ${causeOf(problem)}`;
+          startupFailure = { ...startupFailure, refusal };
+          throw new Error(refusal);
+        }
+      }
+      throw error;
+    }
+  };
 
   const landAll = async (): Promise<Landed> => {
-    // WHY the opener is resolved HERE and not at construction: `duckdbConnection()`
-    // only makes the promise to import DuckDB — but a build whose wasm tables are
-    // never read should not even make that promise.
-    const connection = await (open ?? openOwn ?? duckdbConnection())();
+    const connection = await connect();
     const outcomes: WasmLoadOutcome[] = [];
     // one at a time: two loads racing into one connection is two statements
     // interleaved in a backend that was handed one port, not a pool
@@ -222,13 +246,12 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
     landing ??= landAll();
     if (first) {
       landing.then(
-        ({ outcomes }) => resolveWhenLanded(outcomes),
+        ({ outcomes }) => finish(outcomes),
         (error: unknown) => {
-          if (error instanceof DuckDBStartupError) {
-            startupFailure = { cause: error.message, tables: [...bytes.keys()] };
-            resolveWhenLanded(startupFailure.tables.map(table => ({ table, loaded: true })));
+          if (fallback) {
+            finish(startupFailure!.tables.map(table => ({ table, loaded: true })));
           } else {
-            resolveWhenLanded([...bytes.keys()].map(table => ({ table, failed: noConnectionRefusal(table, causeOf(error)) })));
+            finish([...bytes.keys()].map(table => ({ table, failed: noConnectionRefusal(table, causeOf(error)) })));
           }
         },
       );
@@ -238,19 +261,23 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
 
   return {
     get startupFailure() { return startupFailure; },
+    boundedConcurrency: owner !== undefined && limits.maxConcurrentOperations !== undefined,
     provider(table: string, carried: WasmBytes, layout?: 'row' | 'column'): DataProvider {
       bytes.set(table, carried.data);
       const sql = wasmProvider({ sources: [table], open: async () => (await ready()).connection });
       let memory: DataProvider | undefined;
       return startupProvider(sql, () => {
-        if (!startupFailure) return undefined;
-        memory ??= memoryProvider(carried.data.kind === 'rows' ? carried.data.rows : carried.data.text, { tableName: table, layout });
+        if (memory) return memory;
+        const input = fallback?.get(table);
+        if (!input) return undefined;
+        memory = memoryProvider(input.kind === 'rows' ? input.rows : input.text, { tableName: table, layout });
+        fallback!.delete(table);
         return memory;
       });
     },
 
     async settle(): Promise<readonly WasmLoadOutcome[]> {
-      if (bytes.size === 0) return [];
+      if (!landing && bytes.size === 0) return [];
       ready();
       return whenLandedPromise;
     },
@@ -260,23 +287,7 @@ export function wasmBackend(open?: () => Promise<SqlConnection>, openOwn?: () =>
     },
 
     async close(): Promise<void> {
-      if (!ownsConnection || landing === undefined || closed) return; // nothing of ours is open
-      closed = true;
-      try {
-        // WHY the landing is AWAITED and not read off a variable set when it
-        // resolved: close() can be called while the first read is still opening,
-        // and a connection that arrives after we stopped looking is a connection
-        // nobody closes.
-        const { connection } = await landing;
-        // `close` is OPTIONAL on the port: a backend with nothing to release
-        // (a fake, a handle from a pool) simply has no such method.
-        await connection.close?.();
-      } catch {
-        // WHY a failed open is swallowed here and nowhere else: `settle` already
-        // reported it as a note against every table that was waiting for it, and
-        // a release that threw about a connection that never existed would turn
-        // tidying up into the loudest event of the build.
-      }
+      await owner?.close();
     },
   };
 }

@@ -15,6 +15,15 @@ assert.match(layout, /Story layout/);
 
 // A second bundled context would make lazily mounted charts invisible to the host.
 const main = await import('vizfootprint/ui');
+for (const [path, symbol] of Object.entries({
+  session: 'createSessionView', theme: 'mergeTokens', layout: 'VizCockpit',
+  time: 'TimeTravelBar', sheet: 'Sheet', primitives: 'Axis',
+})) {
+  const narrow = await import('vizfootprint/ui/' + path);
+  assert.equal(typeof narrow[symbol], 'function', path);
+  assert.equal(narrow[symbol], main[symbol], symbol);
+}
+
 const ctx = await import('vizfootprint/ui/context');
 for (const key of ['createDashboardContext', 'DashboardContextProvider', 'useChartDescription']) {
   assert.equal(typeof ctx[key], 'function');

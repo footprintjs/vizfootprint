@@ -1,25 +1,31 @@
-import { memo, useRef, useState, type JSX, type PointerEvent } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type JSX, type PointerEvent } from 'react';
 import type { LiveStatus } from 'vizfootprint/live';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 import { svgPoint, validPoint } from '../primitives/svgPoint.js';
 import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { ink, watchInk } from './ink.js';
-import { canvasPainter, forRuns, webglPainter } from './paint.js';
-import type { DenseMark, DensePlot } from './plot.js';
+import { canvasPainter, webglPainter } from './paint.js';
+import { forRuns } from './paths.js';
+import { denseMessage, surfaceFor, type DenseRenderer, type Surface } from './presentation.js';
+export type { DenseRenderer } from './presentation.js';
+import { connect } from './offscreen/connect.js';
+import type { DenseDrawWorker } from './offscreen/types.js';
+import type { DenseMark, DensePlot } from 'vizfootprint/dense';
+export type { DenseDrawWorker } from './offscreen/types.js';
 
 // Shared layout for the two equal-size drawing surfaces even without host CSS.
 const surfaceStyle = { display: 'block', width: '100%', height: '100%' };
 const overlayStyle = { ...surfaceStyle, position: 'absolute', inset: 0 } as const;
 const frameStyle = { maxWidth: '100%', position: 'relative' } as const;
 
-type Surface = 'svg' | 'canvas' | 'webgl';
-export type DenseRenderer = Surface | 'auto';
 export interface VizDenseProps {
   readonly plot: DensePlot;
   readonly label: string;
   readonly viewId?: string;
   readonly renderer?: DenseRenderer;
+  /** For renderer="offscreen", optionally supply a dedicated worker at a host-managed URL. */
+  readonly offscreen?: () => DenseDrawWorker;
   /** Pass the status paired with this picture to disclose missing updates. */
   readonly live?: LiveStatus;
   /** Keep only selections valid for this snapshot. IDs absent from the picture draw no ring. */
@@ -48,11 +54,26 @@ function bounds(plot: DensePlot) {
 
 // This component never receives selection state. In particular, a redraw of a
 // linked ring must not rebuild a six-figure SVG tree or upload another buffer.
-const Marks = memo(function Marks({ plot, surface, fail }: {
+const Marks = memo(function Marks({ plot, surface, fail, offscreen, ready }: {
   plot: DensePlot; surface: Surface; fail: (surface: Surface) => void;
+  offscreen: VizDenseProps['offscreen']; ready: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const connection = useRef<ReturnType<typeof connect>>(undefined);
   useIsomorphicLayoutEffect(() => {
+    if (surface !== 'offscreen') return;
+    const node = ref.current!;
+    const lost = () => fail(surface);
+    node.addEventListener('contextlost', lost);
+    connection.current = connect(node, offscreen, lost);
+    return () => {
+      node.removeEventListener('contextlost', lost);
+      connection.current?.dispose();
+      connection.current = undefined;
+    };
+  }, [surface, fail, offscreen]);
+  useIsomorphicLayoutEffect(() => {
+    if (surface === 'offscreen') return connection.current?.draw(plot, ready);
     if (surface === 'svg') return;
     const node = ref.current!;
     const lost = () => fail(surface);
@@ -68,7 +89,7 @@ const Marks = memo(function Marks({ plot, surface, fail }: {
       stop();
       node.removeEventListener(event, lost);
     };
-  }, [plot, surface, fail]);
+  }, [plot, surface, fail, ready, offscreen]);
   if (surface === 'svg') return <SVGMarks plot={plot} />;
   return <canvas ref={ref} key={surface} width={plot.width} height={plot.height} aria-hidden="true"
     style={{ ...surfaceStyle, color: ink }} />;
@@ -77,41 +98,46 @@ const Marks = memo(function Marks({ plot, surface, fail }: {
 interface Drag { pointer: number; x: number; y: number; plot: DensePlot }
 type Press = PointerEvent<SVGSVGElement>;
 
-export function VizDense({ plot, label, viewId = label, selected = [], renderer = 'auto', live, onPick }: VizDenseProps): JSX.Element {
+export function VizDense({ plot, label, viewId = label, selected = [], renderer = 'auto', offscreen, live, onPick }: VizDenseProps): JSX.Element {
   const { width, height, summary, points } = plot;
-  if (!['svg', 'canvas', 'webgl', 'auto'].includes(renderer)) throw new TypeError('Unknown dense renderer');
-  const [failed, fail] = useState<Surface>();
-  let surface = renderer === 'auto' ? (points.length > 2000 ? 'canvas' : 'svg') : renderer;
-  if (surface === 'webgl' && failed) surface = 'canvas';
-  if (surface === 'canvas' && failed === 'canvas') surface = 'svg';
+  const factory = renderer === 'offscreen' ? offscreen : undefined;
+  const [failure, setFailure] = useState<{ surface: Surface; factory: typeof factory }>();
+  const fail = useCallback((surface: Surface) => setFailure({ surface, factory }), [factory]);
+  const failed = failure?.factory === factory ? failure?.surface : undefined;
+  const surface = surfaceFor(renderer, points.length, failed);
+  // Colors can reuse a committed picture. A new scope or worker must earn its own commit.
+  const picture = useMemo(() => Symbol(), [plot, surface, factory]);
+  const [drawn, setDrawn] = useState<symbol>();
+  const ready = useCallback(() => setDrawn(picture), [picture]);
+  const busy = surface === 'offscreen' && drawn !== picture;
+  // A pending frame suspends picks, but its keyboard control stays in the tab order.
+  const interactive = !!onPick && points.length > 0;
+  const enabled = interactive && !busy;
   const [drag, setDrag] = useState<Drag>();
   const [cursor, setCursor] = useState<Drag>();
   const [focus, setFocus] = useState<number | null>(null);
   useIsomorphicLayoutEffect(() => {
     setDrag(undefined);
     setCursor(undefined);
-    setFocus(null);
-  }, [plot, !!onPick]);
+    setFocus(index => interactive && index !== null ? 0 : null);
+  }, [plot, interactive, busy]);
   const visible: DenseMark[] = [];
-  for (const id of new Set(selected)) {
+  for (const id of new Set(busy ? [] : selected)) {
     const p = plot.mark(id);
     if (p) visible.push(p);
   }
-  const enabled = onPick && points.length > 0;
   // The old cursor may be past the end during the first render of a shorter snapshot.
   const position = focus !== null && focus < points.length ? focus : 0;
   const current = points[position];
   const status = live?.version === summary.version ? live : undefined;
-  const waiting = status?.missing ? ', waiting for version ' + status.missing + ', ' + status.pending + ' buffered' : '';
-  const grain = summary.sampling === 'none' ? 'unsampled' : summary.sampling + ' sampling';
-  const message = label + ', version ' + summary.version + ', ' + points.length + ' of ' + summary.input +
-    ' points, ' + summary.gaps + ' missing, ' + grain + ', ' + visible.length + ' highlighted' + waiting;
+  const message = denseMessage(label, summary, visible.length, busy, status);
   useChartDescription(() => ({
     viewId, title: label, kind: plot.kind,
     channels: { x: { scale: 'linear', field: 'x', domain: plot.xDomain }, y: { scale: 'linear', field: 'y', domain: plot.yDomain } },
-    marks: summary.drawn, omitted: summary.input - summary.drawn,
+    marks: busy ? 0 : summary.drawn, omitted: busy ? summary.input : summary.input - summary.drawn,
+    unavailable: busy ? 'Drawing in progress' : undefined,
     outline: { values: visible.map(p => p.id), exclude: false },
-    details: { ...summary, renderer: surface, highlighted: visible.length,
+    details: { ...summary, drawn: busy ? 0 : summary.drawn, renderer: surface, highlighted: visible.length,
       pending: status?.pending, missing: status?.missing ?? undefined },
     actions: enabled ? ['pick', 'box'] : [],
   }));
@@ -148,13 +174,14 @@ export function VizDense({ plot, label, viewId = label, selected = [], renderer 
   return (
     <div data-renderer={surface} data-version={summary.version}
       style={{ ...frameStyle, width, aspectRatio: width + ' / ' + height }}>
-      <Marks surface={surface} plot={plot} fail={fail} />
+      <Marks surface={surface} plot={plot} fail={fail} offscreen={factory} ready={ready} />
       <svg width="100%" height="100%" viewBox={bounds(plot)}
         style={{ ...overlayStyle, touchAction: enabled ? 'none' : 'auto' }}
-        aria-label={message} role={enabled ? 'slider' : 'img'} tabIndex={enabled ? 0 : undefined}
-        aria-valuemin={enabled ? 1 : undefined} aria-valuemax={enabled ? points.length : undefined}
-        aria-valuenow={enabled ? position + 1 : undefined}
-        aria-valuetext={enabled ? current!.id + ', press Enter to pick' : undefined}
+        aria-busy={busy || undefined} aria-disabled={interactive && busy || undefined}
+        aria-label={message} role={interactive ? 'slider' : 'img'} tabIndex={interactive ? 0 : undefined}
+        aria-valuemin={interactive ? 1 : undefined} aria-valuemax={interactive ? points.length : undefined}
+        aria-valuenow={interactive ? position + 1 : undefined}
+        aria-valuetext={interactive ? busy ? 'Drawing in progress' : current!.id + ', press Enter to pick' : undefined}
         onFocus={() => setFocus(0)} onBlur={() => setFocus(null)}
         onKeyDown={ev => {
           if (!enabled) return;
@@ -172,7 +199,7 @@ export function VizDense({ plot, label, viewId = label, selected = [], renderer 
         onPointerCancel={cancel} onLostPointerCapture={cancel}>
         {visible.map(p => <circle key={p.id} data-highlight={p.id} cx={p.x} cy={p.y} r={5}
           fill="none" stroke="var(--vzf-clay, currentColor)" strokeWidth={2} />)}
-        {focus !== null && current && <circle cx={current.x} cy={current.y} r={4} stroke="currentColor" fill="none" />}
+        {enabled && focus !== null && <circle cx={current!.x} cy={current!.y} r={4} stroke="currentColor" fill="none" />}
         {drag && cursor && <rect x={Math.min(cursor.x, drag.x)} y={Math.min(cursor.y, drag.y)}
           width={Math.abs(cursor.x - drag.x)} height={Math.abs(cursor.y - drag.y)} fill={ink} fillOpacity={0.12} stroke={ink} />}
       </svg>

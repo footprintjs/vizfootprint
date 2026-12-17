@@ -1,8 +1,5 @@
+import { boundsHold } from '../contains.js';
 import type { Bounds, Point } from '../search/bounds.js';
-
-export function contains(b: Bounds, p: Point): boolean {
-  return b.x0 <= p.x && p.x <= b.x1 && b.y0 <= p.y && p.y <= b.y1;
-}
 
 export function union(a: Bounds, b: Bounds): Bounds {
   return {
@@ -37,7 +34,7 @@ export function tree(entries: readonly Entry[]) {
   while (level.length > 1) level = pack(level, node => node.bounds);
   return function visit(at: Point, accept: (index: number) => void) {
     function walk(node: Branch) {
-      if (!contains(node.bounds, at)) return;
+      if (!boundsHold(node.bounds, at)) return;
       for (const child of node.children) {
         if (typeof child === 'number') accept(child);
         else walk(child);

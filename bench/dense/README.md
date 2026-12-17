@@ -1,6 +1,6 @@
 # Dense chart checks
 
-[Performance results and methodology](../../PERFORMANCE.md) · [Recorded samples](results/2026-12-17.jsonl)
+[Performance results and methodology](../../PERFORMANCE.md) · [Selections](../execution/results/selection-2026-12-17.jsonl) · [Live data](../execution/results/stream-2026-12-17.jsonl)
 
 Run these local fixtures from the project root after building core and UI.
 Use the same Chromium executable for comparisons. Both commands print JSON
@@ -17,7 +17,7 @@ one GPU upload and one program link. It also changes a snapshot during a drag
 and compares a selection overlay with a forced base redraw on 100,000 points.
 The two charts must agree on the source ID before a timing counts.
 
-The second command updates an M4 line in a live table. Click or tap the spike
+The second command updates a budgeted envelope line in a live table. Click or tap the spike
 once. Each subsequent version moves it between the minimum and maximum.
 Each update must preserve the highlight, expose the current version in chart
 context, retain the gap and reject the old snapshot. Runs cover a 100,000-row

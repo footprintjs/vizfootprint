@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { chartEntries } from './chartEntries.mjs';
+import { chartEntries, standaloneEntries } from './chartEntries.mjs';
 import { lazyScheduler } from './lazyScheduler.mjs';
 
 // Traverse the delivered modules, including every static shared chunk.
@@ -24,6 +24,21 @@ it('loads one chart at a time and builds one copy of each context owner', async 
     external: ['vizfootprint', 'react', 'react-dom'], plugins: [lazyScheduler],
     bundle: true, minify: true, format: 'esm', jsx: 'automatic', write: false,
   });
+  for (const entry of ['vizfootprint-ui', 'theme']) {
+    expect(outputs['dist/' + entry + '.js'].exports).toEqual(expect.arrayContaining([
+      'VizTheme', 'mergeTokens', 'accentColors', 'themePresets', 'tokensToCSSVars',
+      'slateLight', 'slateDark', 'accessibleLight', 'accessibleDark', 'GROUP_TOKEN_VARS', 'TOKEN_VARS', 'FOLLOWING_TOKENS',
+    ]));
+  }
+  for (const name of ['session', 'primitives', 'theme', 'layout', 'sheet', 'time']) {
+    const files = closure(outputs, name);
+    expect(files.length, name).toBeGreaterThan(0);
+    expect(files.filter(file => /^src\/charts\/Viz[A-Z]/.test(file)), name).toEqual([]);
+    if (name === 'session') expect(files.filter(path => path.endsWith('.tsx'))).toEqual([]);
+  }
+  expect(standaloneEntries.map(entry => entry.key).sort()).toEqual([
+    './editor', './links', './phrases', './pointer', './scheduler', './story', './story/page', './story/payload',
+  ]);
   const charts = Object.entries(chartEntries.entryPoints).filter(([, file]) => file.startsWith('src/entries/'));
   expect(charts).toHaveLength(10);
   const component = /^src\/charts\/Viz\w+\.tsx$/;

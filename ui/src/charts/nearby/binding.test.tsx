@@ -46,12 +46,13 @@ it('allows a renderer to keep its own blank tap and to disable the binding', () 
   const hidden = container.querySelector('[data-vzf-nearby="hidden"]')!;
   fireEvent.pointerDown(hidden, down);
   fireEvent.pointerUp(hidden, down);
-  expect(fallthrough).toHaveBeenCalledTimes(1);
+  // A stale or unprojectable ID takes the same path as a blank tap.
+  expect(fallthrough).toHaveBeenCalledTimes(2);
   expect(onPick).toHaveBeenCalledTimes(1);
   rerender(<Dots fallthrough={fallthrough} />);
   fireEvent.pointerDown(title, down);
   fireEvent.pointerUp(title, down);
-  expect(fallthrough).toHaveBeenCalledTimes(2);
+  expect(fallthrough).toHaveBeenCalledTimes(3);
   expect(onPick).toHaveBeenCalledTimes(1);
 });
 

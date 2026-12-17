@@ -114,6 +114,16 @@ it('does not finish a stale drag after out-of-order updates, even when the final
   expect(pick).toHaveBeenCalledWith({ ok: true, rows: [{ id: 'a', x: 1, y: 9 }] }, 2);
 });
 
+it.each([
+  ['m4', 'budgeted envelope sampling'],
+  ['bucket-envelope', 'budgeted envelope sampling'],
+  ['m4-pixel', 'M4 per pixel column'],
+] as const)('announces the actual sampling rule for %s', (sampling, words) => {
+  const plot = prepareDensePlot({ rows, version: 3 }, { ...options, kind: 'line', sampling, budget: 8 });
+  const { getByRole } = render(<VizDense plot={plot} label="Chart" />);
+  expect(getByRole('img').getAttribute('aria-label')).toContain(words);
+});
+
 it('rejects unknown renderers instead of claiming they drew a canvas', () => {
   expect(() => renderToStaticMarkup(<VizDense plot={scatter} label="Chart" renderer={'other' as 'auto'} />)).toThrow('Unknown dense renderer');
 });

@@ -54,3 +54,30 @@ it('checks the entire key set and stops painting at 256 visible marks', () => {
   expect(rings[0]!.getAttribute('cx')).toBe('3');
   app.unmount();
 });
+
+it('never outlines a nonkey match from a different row, including read-only replay', async () => {
+  const rows = [{ id: 'a', region: 'b', x: 1, y: 1 }, { id: 'b', region: 'a', x: 2, y: 2 }];
+  const session = buildDashboard({
+    data: { readings: { rows, key: 'id' } },
+    actors: { dots: { actor: 'user' } },
+    encodings: [{ viewId: 'dots', chartKind: 'scatter', channels: ['x', 'y'], initial: { x: 'x', y: 'y' } }],
+  }).createSession();
+  const view = createSessionView(sessionSource(session), { as: 'user' });
+  await view.refresh();
+  await view.emit('dots', { encoding: { kind: 'match', field: 'region' }, rawValue: { values: ['a'] } });
+  expect(await session.selectedRows()).toEqual([rows[1]]);
+  const data = rows.map(({ id, x, y }) => ({ id, x, y, rowIds: [id] }));
+  function Board({ readOnly = false }: { readOnly?: boolean }) {
+    const { chart, selection } = useViewInteractions(view, 'dots', {
+      nearby: { createIndex: createPointIndex, field: 'region' }, readOnly,
+    });
+    expect(selection.rowOutline).toBeUndefined();
+    return <VizScatter {...chart} data={data} width={500} height={300} />;
+  }
+  const app = render(<Board />);
+  expect(app.container.querySelector('circle[r="6"]')).toBeNull();
+  app.rerender(<Board readOnly />);
+  expect(app.container.querySelector('circle[r="6"]')).toBeNull();
+  app.unmount();
+  view.dispose();
+});

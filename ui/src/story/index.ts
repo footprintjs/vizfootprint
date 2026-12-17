@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * vizfootprint/ui/story — the story bridge: one lineage of a session told as
  * a storydeck post (Read / Scroll / Watch from one export). See ./README.md.

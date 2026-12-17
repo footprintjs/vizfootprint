@@ -1,12 +1,13 @@
 import type { Point } from '../../interaction/search/bounds.js';
 import type { SearchBox } from '../../interaction/pointIndex.js';
+import { isCoordinate } from '../../interaction/coordinates.js';
 import { rectHolds } from '../../interaction/contains.js';
 import { distinctIds } from '../../data/rowId.js';
 import { validateNearby } from './options.js';
 import type { NearbyMark, MarkPickerOptions, PickRegion } from './types.js';
 
-export function inside(point: Point, box?: SearchBox): boolean {
-  return Number.isFinite(point.x) && Number.isFinite(point.y) && (!box || rectHolds(box, point));
+export function pickInside(point: Point, box?: SearchBox): boolean {
+  return isCoordinate(point.x) && isCoordinate(point.y) && (!box || rectHolds(box, point));
 }
 
 function verified(mark: NearbyMark): boolean {
@@ -24,14 +25,14 @@ function snapshot(
   box: SearchBox | undefined,
   { createIndex, strategy }: Pick<MarkPickerOptions, 'createIndex' | 'strategy'>,
 ) {
-  const marks = read().filter((point) => inside(point, box));
+  const marks = read().filter((point) => pickInside(point, box));
   const ids = new Map<string, NearbyMark | undefined>();
   for (const mark of marks) ids.set(mark.id, ids.has(mark.id) ? undefined : mark);
   const index = createIndex(marks.map(coordinates), { strategy });
   return { marks, ids, index };
 }
 
-export function methodFor(target: Point | string | PickRegion) {
+export function pickMethod(target: Point | string | PickRegion) {
   return typeof target === 'string' || !('mode' in target) ? 'nearest' : target.mode;
 }
 
@@ -49,14 +50,22 @@ export function picker(
     const { marks, ids, index } = current();
     let hits: readonly number[];
     if (typeof target !== 'string' && 'mode' in target) {
-      if (target.mode === 'radius') hits = index.radius(coordinates(target.center), target.radius);
-      else if (target.mode === 'box') {
+      // A region can extend beyond the plot. Reject bad coordinates without
+      // clipping a shape or asking the index to select a different region.
+      if (target.mode === 'radius') {
+        if (!pickInside(target.center)) return 'invalid';
+        hits = index.radius(coordinates(target.center), target.radius);
+      } else if (target.mode === 'box') {
         const { left, top, right, bottom } = target.box;
+        if (![left, top, right, bottom].every(isCoordinate)) return 'invalid';
         hits = index.box({ left, top, right, bottom });
-      } else hits = index.lasso(target.vertices.map(coordinates));
+      } else {
+        if (!target.vertices.every(point => pickInside(point))) return 'invalid';
+        hits = index.lasso(target.vertices.map(coordinates));
+      }
     } else {
       const center = typeof target === 'string' ? ids.get(target) : target;
-      if (!center || !inside(center, box)) return 'miss';
+      if (!center || !pickInside(center, box)) return 'miss';
       hits = index.nearest(coordinates(center), { k, maxDistance });
     }
     // A stale or malformed adapter result must never turn into a partial selection.

@@ -1,6 +1,9 @@
 # Select nearby marks
 
 Scatter and line charts can send one selection for a tap, a radius, a box or a lasso.
+The [plain JavaScript tracker and keyboard rules](../../../../src/selection/picking/README.md)
+also work with custom renderers. This adapter projects SVG coordinates, captures
+the pointer and draws the shared preview.
 Mount the provider once around the linked views. Pass the same authorized session view
 that your dashboard uses for its history controls.
 
@@ -30,7 +33,7 @@ function Readings({ view }: { view: SessionView }) {
 
 Give each dashboard its own context. In an app, keep the data reference stable
 until its rows change. Here the declared view is `latency`, `id` holds stable
-string keys, and links listening for a `match` decide what other charts do.
+string keys declared with `key: 'id'` on the source table, and links listening for a `match` decide what other charts do.
 The session still decides whether to accept the action. Use
 `readOnly: true` in the binding for an inactive surface. It keeps verified row outlines without
 enabling input. If your keys are numeric, supply a `cells` resolver that maps
@@ -55,7 +58,9 @@ You can also observe that same hit with `onPick`. The session records the
 accepted keys and an intent naming the method, mark count, ties and row count.
 An unavailable identity or a malformed index result leaves the selection alone.
 
-A scatter background tap that misses clears the brush. A blank line-chart
+A scatter background tap that misses clears the brush. This also applies
+while the selectable picture is still drawing or no dots were painted.
+A stale or duplicate dot ID misses without snapping to a neighbor. A blank line-chart
 tap keeps its usual axis behavior. A pick must stay within four SVG units
 of the press on both axes, excluding the boundary. A range needs at least
 four units on each brushed axis. A vertical flick on an x brush or a flat
@@ -85,6 +90,11 @@ With `onPick` alone a hit is an inspection. Its count and revision follow
 `includeHover`. The preview summary carries no row identifiers. Add `field`
 to route the hit through `onEmit`. If a mark represents several rows, list
 every contributor. An unknown contributor prevents the whole selection.
+The session binding uses the declared key for each view or layer. A missing
+key or a conflicting `field` prevents a selection and its row outlines.
+Direct charts default to `nearby.idField: 'id'`. For a different source key
+use, for example, `nearby={{ createIndex: createPointIndex, idField: 'ticket', field: 'ticket' }}`
+when `rowIds` comes from the ticket column.
 For direct charts with numeric keys, use `cells` to resolve text IDs to
 their original cells. Stock line and scatter renderers resolve `idField`
 from the source rows and reject ambiguous keys.
@@ -102,6 +112,8 @@ index's `size` and `lastStrategy`. Both types are available from
 `vizfootprint/ui`, `vizfootprint/ui/line` and `vizfootprint/ui/scatter`.
 
 Pass `strategy: 'auto'` (default), `'grid'`, `'scan'` or `'kd-tree'`.
+Automatic mode scans below 512 marks and uses a static k-d tree otherwise.
+This choice is independent of the first gesture.
 The [query contract](../../../../src/interaction/README.md) defines inclusive
 edges, distance ties and result order. Supply `createIndex` using
 `createPointIndex` or a custom `PointIndexFactory`. It receives projected centers and

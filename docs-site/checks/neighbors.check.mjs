@@ -28,8 +28,7 @@ test('the same sample and query agree in every mode across distributions', () =>
     const expected = points.flatMap(({ x, y }, i) => x >= 380 && x <= 420 && y >= 186 && y <= 214 ? [i] : []);
     const rows = compare({ points, pick, expected });
     assert.equal(rows.length, 4);
-    if (distribution === 'uniform') assert.equal(rows[0].used, 'grid');
-    if (distribution === 'line') assert.equal(rows[0].used, 'kd-tree');
+    assert.deepEqual(rows.map(r => r.used), ['kd-tree', 'scan', 'grid', 'kd-tree'], distribution);
   }
 });
 

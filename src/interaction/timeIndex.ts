@@ -1,3 +1,5 @@
+import { bound as searchBound } from './bound.js';
+
 /** Binary lookup over one ascending snapshot of integer epoch milliseconds. */
 export interface TimeIndex {
   readonly size: number;
@@ -18,16 +20,7 @@ export function createTimeIndex(times: readonly number[]): TimeIndex {
     if (values[i]! < values[i-1]!) throw new RangeError('Expected ascending timestamps');
   }
 
-  // First value >= target, or strictly greater for the exclusive upper boundary.
-  function bound(target: number, upper = false): number {
-    let lo = 0, hi = values.length;
-    while (lo < hi) {
-      const mid = lo + Math.floor((hi - lo) / 2);
-      if (values[mid]! < target || (upper && values[mid] === target)) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  }
+  const bound = (target: number, upper = false) => searchBound(values, time => time, target, upper);
 
   function range(start: number, end: number): readonly number[] {
     const a = instant(start), b = instant(end);
