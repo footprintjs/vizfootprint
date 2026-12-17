@@ -1,8 +1,10 @@
 import { createElement, useMemo } from 'react';
 import type { Point } from 'vizfootprint/interaction';
 import { usePickGestures } from './usePickGestures.js';
+import { matchEmission } from '../../primitives/pointSelect.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 import { useInspection } from './useInspection.js';
+import { validateNearby } from './options.js';
 import { picker } from './pick.js';
 import { createPreview } from './region.js';
 import { PickControls, PickStatus } from './PickControls.js';
@@ -16,6 +18,7 @@ export function useNearbyMarks(
   dropBrush?: () => void,
   binding: PickBinding = {},
 ) {
+  if (options) validateNearby(options);
   const mode = options?.mode ?? 'nearest';
   const field = options?.field;
   const enabled = options !== undefined;
@@ -42,8 +45,8 @@ export function useNearbyMarks(
   useIsomorphicLayoutEffect(() => {
     draft.show();
   }, [selected]);
-  function choose(target: string | Point | PickRegion) {
-    if (!pick || !options || (field && binding.ready === false)) return false;
+  function request(target: string | Point | PickRegion) {
+    if (!pick || !options || (field && binding.ready === false)) return 'unavailable';
     const method = typeof target === 'string' || !('mode' in target) ? 'nearest' : target.mode;
     let delivered = false;
     const hit = pick(target, {
@@ -61,12 +64,14 @@ export function useNearbyMarks(
         options.onPick?.(result);
       },
     });
-    if (!hit) {
+    if (hit !== 'hit') {
       inspection.show(method);
-      draft.show([], 'No matching marks.');
+      draft.show([], hit === 'miss' ? 'No matching marks.' : 'Selection unavailable. No change.');
+      if (hit === 'miss') return 'miss';
     }
-    return delivered;
+    return delivered ? 'delivered' : 'unavailable';
   }
+  const choose = (target: string | PickRegion) => request(target) === 'delivered';
   useIsomorphicLayoutEffect(() => {
     if (!options || !pick) return;
     const { bind, bindRegion } = options;
@@ -88,7 +93,7 @@ export function useNearbyMarks(
     binding.onEmit,
   ]);
 
-  const gestures = usePickGestures(options, plot, mode, draft, choose, dropBrush);
+  const gestures = usePickGestures(options, plot, mode, draft, request, dropBrush);
   const active = !!pick && binding.ready !== false;
   const origin = binding.selection?.pickOrigin;
   return {
@@ -100,6 +105,9 @@ export function useNearbyMarks(
         mode,
         marks: pick.marks,
         choose,
+        clear: field && selected?.length && binding.onEmit
+          ? () => binding.onEmit!(matchEmission(field, null))
+          : undefined,
         selected,
         field,
         radius: options?.maxDistance,

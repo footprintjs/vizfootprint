@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import type { Point } from 'vizfootprint/interaction';
 import type { BrushHandlers } from '../../primitives/brush.js';
+import { withinTap } from '../../primitives/brushAxis.js';
 import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
@@ -13,7 +14,8 @@ type Anchor = { pointerId: number; path: readonly Point[]; state: 'held' | 'move
 // Coordinate one press with window gestures. A changed picture cancels its anchor.
 export function usePickGestures(
   options: NearbyInput | undefined, plot: NearbyPlot | undefined, mode: PickMode,
-  draft: ReturnType<typeof createPreview>, choose: (target: string | Point | PickRegion) => boolean,
+  draft: ReturnType<typeof createPreview>,
+  request: (target: string | Point | PickRegion) => 'delivered' | 'unavailable' | 'miss',
   dropBrush?: () => void,
 ) {
   const anchor = useRef<Anchor | null>(null);
@@ -76,11 +78,11 @@ export function usePickGestures(
       if (ev.type !== 'pointerup') return draft.show(down.path);
       anchor.current = null;
       const shape = region(mode, down.path, options?.maxDistance);
-      if (shape) choose(shape);
+      if (shape) request(shape);
       else draft.show([], 'Draw a region. No change.');
     } else {
       const start = down.path[0]!;
-      if (Math.max(Math.abs(point.x - start.x), Math.abs(point.y - start.y)) >= 4) down.state = 'moved';
+      if (!withinTap(start.x, point.x) || !withinTap(start.y, point.y)) down.state = 'moved';
       else if (ev.type === 'pointerup') down.state = 'released';
     }
   }
@@ -99,9 +101,11 @@ export function usePickGestures(
     const down = anchor.current;
     anchor.current = null;
     if (dotsOnly && id == null) return false;
-    if (down?.state !== 'released') return true;
-    if (id == null) return choose(down.path[0]!) || !!options.field;
-    choose(id);
+    // A flat box drag or a flick across the brush axis belongs to the brush.
+    // Only a genuine miss should clear. A hit with unavailable keys must not.
+    if (down?.state !== 'released') return false;
+    if (id == null) return request(down.path[0]!) !== 'miss';
+    request(id);
     return true;
   }
   return {

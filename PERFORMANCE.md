@@ -25,6 +25,8 @@ The comparison and selection tests used headless Chromium 149.0.7827.55 with sof
 
 ## Selections
 
+The [search benchmark](bench/interaction/README.md) isolates grid, k-d tree, scan and automatic selection costs. It reports the first query separately from repeated lookups.
+
 A pointer selected a row in a prepared 100,000-point scatter plot linked to a second plot. Timing started at pointer release. Each cell covers nine selections after two warmups. The two columns compare **two rendering strategies on the same revision**.
 
 | Surface | Update overlay (ms) | Force redraw (ms) |

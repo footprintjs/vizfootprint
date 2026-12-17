@@ -11,6 +11,7 @@ export interface Controls {
   mode: PickMode;
   marks: () => readonly NearbyMark[];
   choose: (target: string | PickRegion) => boolean;
+  clear?: () => void;
   radius?: number;
   field?: string;
   selected?: readonly unknown[];
@@ -38,7 +39,7 @@ function Outline({ path, mode, radius }: { path: readonly Point[]; mode: PickMod
 }
 
 /** One keyboard stop even if thousands of observations coincide. Space pins a vertex. */
-export function PickControls({ draft, mode, marks, choose, radius, field, selected }: Controls) {
+export function PickControls({ draft, mode, marks, choose, clear, radius, field, selected }: Controls) {
   const { path } = useSyncExternalStore(draft.subscribe, draft.read, draft.read);
   const [focus, set] = useState<{ draft: Draft; index: number }>();
   const active = !!focus;
@@ -65,7 +66,12 @@ export function PickControls({ draft, mode, marks, choose, radius, field, select
       Home: 0,
       End: last,
     };
-    if (Object.hasOwn(moves, e.key)) set({ draft, index: Math.max(0, Math.min(last, moves[e.key]!)) });
+    if (clear && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (!e.repeat) {
+        draft.show();
+        clear();
+      }
+    } else if (Object.hasOwn(moves, e.key)) set({ draft, index: Math.max(0, Math.min(last, moves[e.key]!)) });
     else if (e.key === 'Escape') draft.show();
     else if (e.key === 'Enter' || e.key === ' ') {
       if (!e.repeat) {
@@ -100,7 +106,7 @@ export function PickControls({ draft, mode, marks, choose, radius, field, select
       <g
         role="slider"
         tabIndex={0}
-        aria-label={label + '. Arrow keys move between marks. ' + hint}
+        aria-label={label + '. Arrow keys move between marks. ' + hint + (clear ? ' Delete clears selected rows.' : '')}
         aria-valuemin={1}
         aria-valuemax={Math.max(1, points.length)}
         aria-valuenow={index + 1}

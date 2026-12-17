@@ -5,6 +5,11 @@ import type { Continues } from './rangeInForce.js';
 export type BrushAxis = 'x' | 'y';
 export interface BrushRange { start: number; span: number }
 
+/** A range must travel this far on each of its axes. A mark tap stays below it on both. */
+export function withinTap(from: number, to: number): boolean {
+  return Math.abs(to - from) < 4;
+}
+
 /**
  * A drawn range on one axis; `continues` names the end (in data terms) that goes on past the plot, and
  * `excludes` the end that leaves its value out (drawn hollow).

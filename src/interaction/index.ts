@@ -5,3 +5,4 @@ export type { Point, Strategy as PointSearchStrategy } from './search/index.js';
 export { createGeometryIndex } from './geometry/index.js';
 export type { GeometryIndex, GeometryIndexOptions, MarkGeometry } from './geometry/index.js';
 export { createTimeIndex, type TimeIndex } from './timeIndex.js';
+export { createBoundsCandidates } from './search/boxes.js';

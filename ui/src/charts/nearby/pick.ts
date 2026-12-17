@@ -37,7 +37,7 @@ export function picker(
 ) {
   let picture: ReturnType<typeof snapshot> | undefined;
   const current = () => (picture ??= snapshot(read, box, { createIndex, strategy }));
-  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: NearbyInput): boolean {
+  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: NearbyInput) {
     const { marks, ids, index } = current();
     let hits: readonly number[];
     if (typeof target !== 'string' && 'mode' in target) {
@@ -48,15 +48,16 @@ export function picker(
       } else hits = index.lasso(target.vertices.map(coordinates));
     } else {
       const center = typeof target === 'string' ? ids.get(target) : target;
-      if (!center || !inside(center, box)) return false;
+      if (!center || !inside(center, box)) return 'miss';
       hits = index.nearest(coordinates(center), { k, maxDistance });
     }
     // A stale or malformed adapter result must never turn into a partial selection.
-    if (!hits.length || hits.length > marks.length) return false;
+    if (!hits.length) return 'miss';
+    if (hits.length > marks.length) return 'invalid';
     const seen = new Set<number>();
     const picked: NearbyMark[] = [];
     for (const i of hits) {
-      if (!Number.isInteger(i) || i < 0 || i >= marks.length || seen.has(i)) return false;
+      if (!Number.isInteger(i) || i < 0 || i >= marks.length || seen.has(i)) return 'invalid';
       seen.add(i);
       picked.push(marks[i]!);
     }
@@ -65,7 +66,7 @@ export function picker(
       markIds: picked.map((p) => p.id),
       rowIds: complete ? distinctIds(picked.flatMap((p) => p.rowIds!)) : undefined,
     });
-    return true;
+    return 'hit';
   }
   return Object.assign(pick, { marks: () => current().marks });
 }

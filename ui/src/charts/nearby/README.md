@@ -11,17 +11,19 @@ import { createDashboardContext, DashboardContextProvider } from 'vizfootprint/u
 
 import { useState } from 'react'
 
+const data = [
+  { id: 'a', x: 10, y: 40, rowIds: ['a'] },
+  { id: 'b', x: 12, y: 41, rowIds: ['b'] },
+]
+
 function Readings({ view }: { view: SessionView }) {
   const [context] = useState(() => createDashboardContext({ includeHover: false }))
-  const { chart } = useViewInteractions(view, 'latency', {
+  const { chart, clear } = useViewInteractions(view, 'latency', {
     nearby: { createIndex: createPointIndex, field: 'id', mode: 'nearest', k: 5 },
   })
-  const data = [
-    { id: 'a', x: 10, y: 40, rowIds: ['a'] },
-    { id: 'b', x: 12, y: 41, rowIds: ['b'] },
-  ]
   return <DashboardContextProvider session={view} context={context}>
     <VizScatter {...chart} data={data} width={500} height={300} />
+    <button type="button" onClick={() => void clear()}>Clear selection</button>
   </DashboardContextProvider>
 }
 ```
@@ -35,12 +37,31 @@ can use the same hook with `desk.view`.
 
 | Mode | Pointer | Keyboard on the mark control |
 | --- | --- | --- |
-| nearest | Tap within `maxDistance` of a dot. A drag retains the ordinary brush. | Move with arrows, Home or End. Press Enter or Space. |
+| nearest | Tap a visible dot or tap the scatter background within `maxDistance` of one. | Move with arrows, Home or End. Press Enter or Space. |
 | radius | Drag out from a center or tap to use the configured radius. | Pick a center and press Enter or Space. |
 | box | Drag between opposite corners. | Press Space for one corner, move and press Enter. |
 | lasso | Draw around the points. | Use Space for successive vertices and Enter to close. |
 
-Escape cancels a keyboard draft. A pinch cancels a pending region. Drawing,
+## Picking and clearing
+
+In nearest mode a hit takes priority over clearing an existing range. With
+`onPick` alone, the range stays in force. With `field` and a session binding,
+an accepted hit replaces the selection at that address with one row match.
+You can also observe that same hit with `onPick`. The session records the
+accepted keys and an intent naming the method, mark count, ties and row count.
+An unavailable identity or a malformed index result leaves the selection alone.
+
+A scatter background tap that misses clears the brush. A blank line-chart
+tap keeps its usual axis behavior. A pick must stay within four SVG units
+of the press on both axes, excluding the boundary. A range needs at least
+four units on each brushed axis. A vertical flick on an x brush or a flat
+drag on a box brush therefore runs the ordinary scatter clear.
+
+Keep a **Clear selection** button available for touch and pointer users,
+especially where every tap can hit a dot. With keyboard focus on the mark
+control, Delete or Backspace clears its confirmed row match. A range can
+also be cleared from a brush thumb. Escape cancels a keyboard draft.
+A pinch cancels a pending region. Drawing,
 moving focus and hover create no history entries. A match stores the accepted
 keys, so seeking after resize never reruns a spatial query. Live regions are
 bounded to 512 vertices. At most 256 rings are painted for a large selection.
@@ -78,13 +99,22 @@ index's `size` and `lastStrategy`. Both types are available from
 
 Pass `strategy: 'auto'` (default), `'grid'`, `'scan'` or `'kd-tree'`.
 The [query contract](../../../../src/interaction/README.md) defines inclusive
-edges, distance ties and result order. The optional `createIndex` implementation
-can be replaced by a `PointIndexFactory`. It receives projected centers and
+edges, distance ties and result order. Supply `createIndex` using
+`createPointIndex` or a custom `PointIndexFactory`. It receives projected centers and
 search options, and supplies four synchronous queries. Invalid positions
 or repeated indexes reject the group. An adapter is responsible for geometric
 correctness. Compare it with a scan on the same coordinates.
 
-The stock index is built on first use. Pick distances use SVG coordinates,
-defaulting to 12 units. `bind` and `bindRegion` expose commands for the current
-picture. A retired command returns false. A precise agent target still requires
+The chart checks the options at render. Use an integer `k` from 1 to 256
+(default 1) and a nonnegative `maxDistance` in SVG units (default 12,
+`Infinity` for unbounded search). Ties can return more marks than `k`.
+The first use of a new picture builds a snapshot of every visible center.
+If data changes between queries, compare the total time including that work
+with `strategy: 'scan'`.
+
+`bind` and `bindRegion` expose commands for the current picture. A retired
+command returns false. For `bind`, use the mark ID returned by `onPick` or
+the dot's `data-vzf-nearby` attribute. Scatter uses the datum's `id`. A
+line dot has an opaque ID for its series, section and bucket. Source rows
+are listed separately in `rowIds`. A precise agent target still requires
 its own exact address, and cannot be replaced by a neighbor.

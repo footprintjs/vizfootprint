@@ -36,6 +36,7 @@ export function nearestQuery(points: readonly Point[], x: number, y: number, k: 
   }
 
   const query: Query = {
+    focus: { x, y },
     area: radiusBounds(x, y, maxDistance),
     lowerBound: bounds => gap(origin, bounds),
     get limit() { return hits.length === k ? hits[0]!.distance : maxDistance; },

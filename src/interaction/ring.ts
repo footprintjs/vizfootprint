@@ -39,6 +39,7 @@ export function ringPosition(p: Point, vertices: readonly Point[]): 'inside' | '
   return inside ? 'inside' : 'outside';
 }
 
+// Unlike renderer fill in ui/src/charts/locate/press.ts, a lasso includes its boundary.
 export function inRing(p: Point, vertices: readonly Point[]): boolean {
   return ringPosition(p, vertices) !== 'outside';
 }

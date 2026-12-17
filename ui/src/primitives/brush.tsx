@@ -57,7 +57,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react';
-import { BrushBand, type BandRange, type BrushAxis } from './brushAxis.js';
+import { BrushBand, withinTap, type BandRange, type BrushAxis } from './brushAxis.js';
 import { svgPoint } from './svgPoint.js';
 import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
 import type { Continues, HeldRange } from './rangeInForce.js';
@@ -292,7 +292,7 @@ export function usePlaneBrush({ axes, holding, reset, complete, tap, clear, onEm
     if (drag === null || drag.pointer !== ev.pointerId) return;
     const px = pxFromEvent(ev);
     if (!px) return drop();
-    const still = px.map((p, at) => Math.abs(p - drag.start[at]!) < 4);
+    const still = px.map((p, at) => withinTap(drag.start[at]!, p));
     // a press that draws nothing and moved is no click either: the range that stood is in force still
     if (!drag.draws && still.includes(false)) return drop();
     dragRef.current = null;

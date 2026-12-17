@@ -258,20 +258,23 @@ const LOCATE_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set(['quote', 'momentO
 /** The pointer takes those three and one more: `DASHBOARD_LAYOUT`, the one address of the arrangement notes it places. */
 const POINTER_MAY_TAKE_FROM_DEF: ReadonlySet<string> = new Set([...LOCATE_MAY_TAKE_FROM_DEF, 'DASHBOARD_LAYOUT']);
 const DEF = 'vizfootprint/def';
+const INTERACTION = 'vizfootprint/interaction';
+const GRID_ADAPTER = 'charts/locate/boundsIndexGrid.ts';
+const GRID_ONLY = new Set(['createBoundsCandidates']);
 
 /** What a file takes from the definition door that it may not (by default, what the locate port may not): any other name, or any form that is not a list of named imports. */
-function defOverreach(file: Source, may: ReadonlySet<string> = LOCATE_MAY_TAKE_FROM_DEF): string[] {
+function defOverreach(file: Source, may: ReadonlySet<string> = LOCATE_MAY_TAKE_FROM_DEF, door = DEF): string[] {
   const found: string[] = [];
   walk(file.tree, (node) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === door) {
       const clause = node.importClause;
       const named = clause?.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : undefined;
-      if (clause === undefined || clause.name !== undefined || named === undefined) found.push(`${file.name} → ${DEF} (not a list of named imports)`);
-      for (const n of named ?? []) if (!may.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${DEF} · ${(n.propertyName ?? n.name).text}`);
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === DEF) {
-      found.push(`${file.name} → ${DEF} (re-exported)`);
-    } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === DEF) {
-      found.push(`${file.name} → ${DEF} (loaded whole)`);
+      if (clause === undefined || clause.name !== undefined || named === undefined) found.push(`${file.name} → ${door} (not a list of named imports)`);
+      for (const n of named ?? []) if (!may.has((n.propertyName ?? n.name).text)) found.push(`${file.name} → ${door} · ${(n.propertyName ?? n.name).text}`);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === door) {
+      found.push(`${file.name} → ${door} (re-exported)`);
+    } else if (ts.isCallExpression(node) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === door) {
+      found.push(`${file.name} → ${door} (loaded whole)`);
     }
   });
   return found;
@@ -301,14 +304,26 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     expect(page.flatMap((f) => targetsOf(f, FILES).filter((t) => !t.startsWith('onScreen/')))).toEqual([]);
   });
 
-  it("the locate port's chart side and the port itself reach only the port, the scales, React and three named rules of the definition door", () => {
+  it("the locate port's chart side and the port itself only use the existing port dependencies and the shared geometry grid in its adapter", () => {
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || /^contract\/(?:locate|screenBar)\.ts$/.test(f.name));
     expect(locate.length).toBeGreaterThan(1);
-    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF).map((t) => `${f.name} → ${t}`))).toEqual([]);
+    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF && !(f.name === GRID_ADAPTER && t === INTERACTION)).map((t) => `${f.name} → ${t}`))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
+    expect(locate.flatMap((f) => defOverreach(f, GRID_ONLY, INTERACTION))).toEqual([]);
+    expect(locate.filter(f => targetsOf(f, FILES).includes(INTERACTION)).map(f => f.name)).toEqual([GRID_ADAPTER]);
     // every name is in use, so none stands on the list for nothing
     const taken = new Set(locate.flatMap((f) => namedFromDef(f)));
     expect([...LOCATE_MAY_TAKE_FROM_DEF].filter((name) => !taken.has(name))).toEqual([]);
+  });
+
+  it('refuses other search imports and namespace access in the grid adapter', () => {
+    const file = parse(GRID_ADAPTER, [
+      "import { createBoundsCandidates } from 'vizfootprint/interaction';",
+      "import { createPointIndex } from 'vizfootprint/interaction';",
+      "import * as all from 'vizfootprint/interaction';",
+      "const more = await import('vizfootprint/interaction');",
+    ].join('\n'));
+    expect(defOverreach(file, GRID_ONLY, INTERACTION)).toHaveLength(3);
   });
 
   it('the definition-door check sees every name and form past the three allowed', () => {

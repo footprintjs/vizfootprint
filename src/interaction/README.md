@@ -116,3 +116,16 @@ Treat these IDs as opaque. Changing modes during a press cancels the gesture.
 row IDs. A chart can aggregate several rows into one dot. The host decides
 whether to preview the matches or commit a selection. A nearby mark cannot
 substitute for an exact agent target. A filtered or hidden target stays unavailable.
+
+## Hit testing rectangles
+
+`createBoundsCandidates(entries)` accepts a fixed array of objects carrying a
+`bounds` box with left, top, right and bottom coordinates. Ask the returned
+function for the candidates at a point. An undefined function means the boxes
+overlap too much or the extent is degenerate. Use the original list then.
+Candidates are in input order. Test the exact shape and resolve overlap in your
+renderer. Build a new lookup when geometry changes.
+
+The [cell grid](search/cells.ts) is shared by these boxes and point queries. A
+nearest search visits cells outward until even the boundary ties fit within the
+searched square. The lasso includes points on its boundary.
