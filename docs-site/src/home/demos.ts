@@ -97,6 +97,8 @@ export const ABILITIES: readonly { readonly title: string; readonly items: reado
 export const ALSO: readonly (readonly [name: string, at: string])[] = [
   ['Selection, context and replay', 'recipes/selections/'],
   ['Themes and M4 sampling', 'recipes/selections/#live'],
+  ['Choose a chart for UAE graduates', 'education/explore/#graduates'],
+  ['CDC dashboard · open Chart ideas', 'nndss/'],
   ['Chart execution lab', 'recipes/execution/'],
   ['Sales by month', 'recipes/'],
   ['Low to high', 'recipes/ranges/'],

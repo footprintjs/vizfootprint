@@ -1,5 +1,8 @@
 # Let an agent suggest dashboard charts
 
+To preview the current result, start with [choosing a chart from a goal](intent/README.md).
+For a persistent panel, use the approved recipe path below.
+
 Load `vizfootprint/dashboard-charts` only for a host that offers chart suggestions.
 A host registers the fields, units, aggregation and data source for each allowed
 chart. The model chooses a goal and an optional recipe ID. Only the viewer can
