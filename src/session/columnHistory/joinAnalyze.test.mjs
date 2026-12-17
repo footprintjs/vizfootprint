@@ -8,6 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, it, describe } from 'vitest';
+import { typedEntries } from '../../../scripts/guides/entries.mjs';
 import { buildDashboard } from '../../def/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
 import { takeVouch, vouchRowsFixed } from '../names/hostDoor.js';
@@ -125,12 +126,13 @@ describe('the vouch', () => {
 
 it('is on no package entry: no barrel the exports map names hands it out', async () => {
   const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
-  const entries = Object.entries(pkg.exports).filter(([path]) => path !== './package.json');
+  // The UMD bundle has the same source as ./ui. The remaining untyped entries are assets.
+  const untyped = Object.keys(pkg.exports).filter(key => !pkg.exports[key].types);
+  expect(untyped.sort()).toEqual(['./package.json', './ui/styles.css', './ui/umd']);
+  const entries = typedEntries(pkg);
   expect(entries.length).toBeGreaterThan(10);
-  for (const [, target] of entries) {
-    const dist = typeof target === 'string' ? target : target.default;
-    expect(dist).toMatch(/^\.\/dist\/[\w/]+\.js$/);
-    const module = await import(new URL('../../../' + dist.replace(/^\.\/dist\//, 'src/').replace(/\.js$/, '.ts'), import.meta.url).href);
+  for (const { path } of entries) {
+    const module = await import(new URL('../../../' + path, import.meta.url).href);
     for (const [name, value] of Object.entries(module)) {
       expect(name).not.toMatch(/vouch/i);
       expect(value === vouchRowsFixed || value === takeVouch).toBe(false);
