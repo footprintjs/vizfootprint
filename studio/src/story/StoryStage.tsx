@@ -36,7 +36,7 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSX, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ScrollyView, assemblePost } from 'storydeck';
+import { ScrollyView, assemblePost } from '#viz-storydeck';
 import type { Section } from 'storydeck';
 import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint/ui';
 import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'vizfootprint/ui/story';

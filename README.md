@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Ask a question. See the evidence on the chart. Replay how you got there.</strong></p>
 
-<p align="center">A TypeScript and React library for dashboards that people and AI agents explore together.<br>
+<p align="center">A TypeScript library for dashboards that people and AI agents explore together.<br>
 Charts describe what they draw. Agents can point to a mark, filter a view and save a finding linked to that exact step.</p>
 
 <p align="center">
@@ -45,7 +45,7 @@ Your app chooses the model, permissions and conversation history. Rendering make
 
 Use **Node.js 22 or 24** and **VizFootprint 10 or later**. For a version available only on GitHub, [install its release archive](#install-from-github).
 
-In an existing React 18 or 19 app with React DOM, install one package.
+Check [npm](https://www.npmjs.com/package/vizfootprint) for 10.1.0 or newer before using the default install. If the default version is still the reservation, [install the GitHub archive](#install-from-github). In a React 18 or 19 app with React DOM, install one package.
 
 ```sh
 npm install vizfootprint
@@ -170,7 +170,7 @@ flowchart LR
 
 | Stage | Works today | Does not work yet |
 |---|---|---|
-| Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. | Rows that stream in while the dashboard is open. |
+| Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. [Bounded live updates](src/live/README.md) supplied by the app. | Connecting to the stream and replaying missed events. |
 | Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
 | Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | A missing or unverifiable citation cannot light a chart mark. |
 
@@ -424,7 +424,7 @@ These are gaps between the idea above and the code today.
 - **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
 - **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
-- **A table's rows cannot stream in.** The library has no part yet that delivers a table's rows as they arrive.
+- **The app owns the stream.** `vizfootprint/live` applies bounded, numbered row updates. Your app connects to the source, checks access and resynchronizes missing updates.
 - **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
 
 Several folders keep a finer list of their own, for example [`src/source/README.md`](src/source/README.md), [`src/encoding/README.md`](src/encoding/README.md) and [`src/prose/README.md`](src/prose/README.md).
@@ -441,9 +441,13 @@ One package supplies the sessions, charts, Studio and renderer bridge. Use `npm 
 | --- | --- | --- |
 | Run analysis or expose tools | `vizfootprint/data`, `vizfootprint/agent` | A compatible FootPrintJS engine. No React required. |
 | Draw charts and track what changed | `vizfootprint/ui/bar`, `vizfootprint/ui/context` | React and React DOM 18 or 19 |
+| Use colors from plain JavaScript | [`vizfootprint/theme`](src/theme/README.md) | SVG, D3, Canvas or your own renderer |
+| Connect a D3 chart without React | `vizfootprint/ui/binding`, `vizfootprint/ui/binding/d3` | Your D3 selection. [Bind after the draw](ui/src/binding/README.md#d3) |
 | Compose sheets or open a report | `vizfootprint/studio/workspace`, `vizfootprint/studio/report` | The same React app |
 | Edit dashboards or replay a StoryDeck story | `vizfootprint/studio/desk`, `vizfootprint/studio/make`, `vizfootprint/studio/story` | [StoryDeck alias for your engine](studio/README.md#the-doors) |
-| Render a Vega-Lite specification | `vizfootprint/vega-lite` | `npm install vega@6.2.0 vega-lite@6.4.3` in the React app |
+| Render a Vega-Lite specification | `vizfootprint/vega-lite` | `npm install vega@^6.2.0 vega-lite@^6.4.3` in the React app |
+
+For TypeScript, use `moduleResolution` set to `bundler`, `node16` or `nodenext` to resolve the subpaths. The package has one metadata entry, `vizfootprint/package.json`. Replace the old UI, Studio and bridge package names with the paths above.
 
 The agent demo and docs site are private applications. Native charts and reports need neither Vega-Lite nor StoryDeck.
 
@@ -457,11 +461,12 @@ The website's source, `docs-site/` in the repository, has checks of its own. The
 
 ### Release notes and upgrades
 
-**10.0.0 · Moving from the 9.6.0 archives** — Replace the old archive dependencies with one `vizfootprint` install. Remove the separate UI, Studio and bridge dependencies and regenerate your lockfile. Keep the rest of each import path, including `/styles.css`.
+**10.0.0 · Moving from the 9.6.0 archives** — Replace the old archive dependencies with one `vizfootprint` install. Remove the separate UI, Studio and bridge dependencies and regenerate your lockfile. Keep module and stylesheet suffixes, including `/styles.css`. Read version metadata from the single package.
 
-| Previous import | Import in 10.0.0 |
+| Previous import | Import in 10.x |
 | --- | --- |
 | `vizfootprint` or `vizfootprint/session` | Unchanged |
+| `vizfootprint-ui/package.json` or `vizfootprint-vega-lite/package.json` | `vizfootprint/package.json` |
 | `vizfootprint-ui/bar` | `vizfootprint/ui/bar` |
 | `vizfootprint-studio/report` | `vizfootprint/studio/report` |
 | `vizfootprint-vega-lite` | `vizfootprint/vega-lite` plus the [optional engine dependencies](#status-and-install) |
@@ -582,7 +587,7 @@ copy of each package across the chart and host so both can read the same values.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
 Use StoryDeck 0.43.0 with FootPrintJS 15 or 0.14.1 with FootPrintJS 14.
-The development lock selects FootPrintJS 14.11.0 and Foottrace 3.3.1. A root `npm ci` builds core, UI and the Vega-Lite bridge without AgentFootprint.
+The development lock selects FootPrintJS 14.11.0 and Foottrace 3.3.1. A root `npm ci` builds core, UI, Studio and the Vega-Lite bridge without AgentFootprint.
 Run `npm run build -w vizfootprint-studio` to build Studio.
 
 ### Demo setup
@@ -851,7 +856,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F50 | Released | Infographic blocks | 9.5.0. Icon arrays and comparison figures passed keyboard, unit and point-only checks. |
 | F51 | Released | Accessibility benchmark | 9.5.0. 15 Chromium scenarios and a count check passed. Manual speech checks remain open. |
 | F52 | Released | Shared reader demo | 9.5.0. At 320 and 1,120 px, the table and assistant agreed on measured zero, unavailable values and recovery. |
-| F53 | Released | Nearby marks and region selection | 10.0.0. 9,528 ordered results matched a scan across 232 cases. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
+| F53 | Released | Nearby marks and region selection | 10.0.0. [The reference test](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/interaction/search/parity.test.ts) compares four strategies on 192 generated cases with duplicate coordinates, excluded points and ties. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
 | F54 | Released | Project gestures in SVG coordinates | 10.1.0. Eight transformed drags returned 20–80. Replaying after a resize restored the same keys. |
 | F55 | Released | Preserve gaps and endpoints | 10.1.0. Both missing and log-excluded observations split the test line into two runs with four endpoints. |
 | F56 | Released | Signed measures | 10.1.0. Negative and positive bars extend from zero. Invalid counts are disclosed. |

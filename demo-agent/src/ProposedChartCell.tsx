@@ -18,8 +18,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { TopLevelSpec } from 'vega-lite';
-import { vegaLiteRenderer } from 'vizfootprint-vega-lite';
-import { bindRenderer, type BoundRenderer, type RenderRow, type RenderSelection } from 'vizfootprint-ui';
+import { vegaLiteRenderer } from 'vizfootprint/vega-lite';
+import { bindRenderer, type BoundRenderer, type RenderRow, type RenderSelection } from 'vizfootprint/ui';
 
 /* v8 ignore next -- a proposed chart is display-only in v1 (chart:${id} is fold-inert), so the bridge's outbound callbacks never fire under jsdom; real gestures are proven in the gallery + demo-agent browser smokes, out of jsdom's reach */
 const noop = (): void => {};

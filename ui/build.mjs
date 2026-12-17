@@ -11,7 +11,7 @@
  * Run:  npm run build
  */
 import esbuild from 'esbuild';
-import { chartEntries } from './chartEntries.mjs';
+import { chartEntries, standaloneEntries } from './chartEntries.mjs';
 import { buildScreen } from './buildScreen.mjs';
 import { mkdirSync, copyFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -86,101 +86,17 @@ for (const file of readdirSync('dist')) {
 // The server consumes plain data without loading a chart, React or core.
 await buildScreen(base);
 
-// Only the prose helpers needed by a linked report.
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/phrases/index.ts'],
-  format: 'esm',
-  outfile: 'dist/phrases.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// the link matrix as its own entry point — an app that never edits links never bundles it
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/links/index.ts'],
-  format: 'esm',
-  outfile: 'dist/links.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// the editor (a side drawer + one chart's editable fields) as its own entry point — an app that never edits a dashboard never bundles it
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/editor/index.ts'],
-  format: 'esm',
-  outfile: 'dist/editor.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// the story bridge (a session's bookmarks as a storydeck post) as its own entry point — pure data, no React; an app that never tells a story never bundles it
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/story/index.ts'],
-  format: 'esm',
-  outfile: 'dist/story.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// The PAGE — the whole dashboard and its data as one HTML file — is its own entry
-// for the same reason again: it carries a boot sequence and a payload codec that a
-// host exporting a post never needs. (The story-shaped page, with StoryDeck's
-// scroll lens, is the app's: `vizfootprint-studio/story`. This package imports no
-// StoryDeck — src/storydeckBoundary.test.ts.)
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/story/page/index.ts'],
-  format: 'esm',
-  outfile: 'dist/story-page.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// The PAYLOAD CODEC on its own — the door a BUILD walks through. It is split off
-// the page for the reason `source/file` is split off the library's source barrel:
-// the page entry above pulls React, and a Vite config runs in plain Node. A build
-// tool must be able to write what the page reads without loading a renderer.
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/story/page/payload.ts'],
-  format: 'esm',
-  outfile: 'dist/story-payload.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// The FRAME SCHEDULER (long jobs in time-budgeted slices) as its own entry point:
-// framework-free, and lazy by design — a chart with a big draw loads it with a
-// dynamic import(), so an app whose charts are small never bundles it. Nothing
-// in the root barrel imports it, for the same reason. Every ESM entry above
-// keeps that import() as `import("./scheduler.js")`, this very file
-// (`lazyScheduler.mjs`); bundled to one file it would be inlined instead.
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/scheduler/index.ts'],
-  format: 'esm',
-  outfile: 'dist/scheduler.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
-
-// The POINTER (an arrow that shows an act where it happens) as its own entry
-// point: a host that replays a session, runs a tour or shows an agent's steps
-// loads it with `await import('vizfootprint-ui/pointer')`. Nothing in the root
-// barrel or any other folder imports it (src/layers.test.ts, rule 5), so an app
-// that never shows an act never bundles it, and neither does the UMD build.
-await esbuild.build({
-  ...base,
-  entryPoints: ['src/pointer/index.ts'],
-  format: 'esm',
-  outfile: 'dist/pointer.js',
-  external: [...REACT, ...LIBRARY],
-  plugins: [lazyScheduler],
-});
+// Independent entries still refer to the same optional scheduler at runtime.
+for (const { source, output } of standaloneEntries) {
+  await esbuild.build({
+    ...base,
+    entryPoints: [source],
+    format: 'esm',
+    outfile: output,
+    external: [...REACT, ...LIBRARY],
+    plugins: [lazyScheduler],
+  });
+}
 
 // The UMD bundle includes the library for a script tag with no module loader.
 // All React ESM entries resolve core at the host and share one live instance.

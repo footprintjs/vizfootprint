@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
-import { applyDashboardUpdate } from 'vizfootprint-ui';
+import { applyDashboardUpdate } from 'vizfootprint/ui';
 import { educationPage } from '../../build.mjs';
 import { openDirectory } from '../../query/directory.mjs';
 import { chatHost } from '../host.mjs';

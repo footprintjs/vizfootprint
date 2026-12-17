@@ -7,7 +7,7 @@
  * | what the folder imports                          | its own files and the one shared sentence helper; no React, no `window`        |
  * | who imports the folder statically                | nobody outside it: a chart reaches it only by `import()`, so small charts pay nothing |
  * | what counts as a static import                   | `import … from`, `export … from`, a side-effect `import '…'`, either quote; never `import(…)` |
- * | the package door                                 | `vizfootprint-ui/scheduler`, built from `src/scheduler/index.ts` into `dist/scheduler.js` |
+ * | the package door                                 | `vizfootprint/ui/scheduler`, built from `src/scheduler/index.ts` into `dist/scheduler.js` |
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -82,9 +82,15 @@ describe('the door', () => {
     expect(reaching).toEqual([]);
   });
 
-  it('is the package door vizfootprint-ui/scheduler, built into its own file', () => {
+  it('is the package door vizfootprint/ui/scheduler, built into its own file', async () => {
     const pkg = JSON.parse(readFileSync(path.join(UI, 'package.json'), 'utf8')) as { exports: Record<string, unknown> };
     expect(pkg.exports['./scheduler']).toEqual({ types: './types/scheduler/index.d.ts', import: './dist/scheduler.js', default: './dist/scheduler.js' });
-    expect(readFileSync(path.join(UI, 'build.mjs'), 'utf8')).toMatch(/entryPoints: \['src\/scheduler\/index\.ts'\],\s*format: 'esm',\s*outfile: 'dist\/scheduler\.js'/);
+    const { standaloneEntries } = await import(new URL('../../chartEntries.mjs', import.meta.url).href);
+    expect(standaloneEntries).toContainEqual(expect.objectContaining({
+      key: './scheduler', source: 'src/scheduler/index.ts', output: 'dist/scheduler.js',
+    }));
+    const map = JSON.parse(readFileSync(path.join(UI, 'dist/scheduler.js.map'), 'utf8'));
+    expect(map.sources.some((source: string) => source.startsWith('../src/scheduler/'))).toBe(true);
+    expect(readFileSync(path.join(UI, 'dist/scheduler.js'), 'utf8')).toContain('export{');
   });
 });

@@ -1,7 +1,7 @@
 import { outline } from '../geo/outline.mjs';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { DashboardContextProvider, VizBar } from 'vizfootprint-ui';
+import { DashboardContextProvider, VizBar } from 'vizfootprint/ui';
 import { schoolSource } from '../schools.mjs';
 import { graduateSource } from '../graduates.mjs';
 import { mapSource } from '../geo/institutions.mjs';

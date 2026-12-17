@@ -17,7 +17,7 @@ npm ci --strict-peer-deps --ignore-scripts=false
 npm test -- src/selection/builtinSelection.test.ts
 ```
 
-The install builds core, UI and the Vega-Lite bridge. Replace the test path with a file near your change. The [package guide](src/library.md) maps public imports to source files.
+The install builds core, UI, the Vega-Lite bridge and Studio. Replace the test path with a file near your change. The [package guide](src/library.md) maps public imports to source files.
 
 ## Check your change
 
@@ -30,7 +30,6 @@ The install builds core, UI and the Vega-Lite bridge. Replace the test path with
 ```sh
 npm run build
 npm run postprepare
-npm run build -w vizfootprint-studio
 npm run check:consumer -- --full --online
 ```
 

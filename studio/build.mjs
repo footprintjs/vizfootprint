@@ -25,6 +25,7 @@
  * custom properties on its root — see `src/desk/tokens.ts` for why the defaults
  * live in TypeScript rather than in a second stylesheet a host could forget.
  */
+import { buildEntries } from '../scripts/release/unified/buildEntries.mjs';
 import esbuild from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -39,16 +40,16 @@ const LIBRARY = ['vizfootprint', 'vizfootprint/*'];
 const REACT = ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'];
 // storydeck is an OPTIONAL peer and reaches us only through `src/story/` (the
 // Story tab and the story page); external here for the same reason as the rest.
-const OPTIONAL = ['storydeck'];
+const OPTIONAL = ['#viz-storydeck'];
 
 const base = { bundle: true, jsx: 'automatic', jsxDev: false, minify: true, sourcemap: true, logLevel: 'info' };
 
-for (const door of ['desk', 'make', 'cards', 'story', 'report', 'dashboardCharts', 'workspace']) {
+for (const { source, output } of buildEntries(new URL('package.json', import.meta.url))) {
   await esbuild.build({
     ...base,
-    entryPoints: [`src/${door}/index.ts`],
+    entryPoints: [source],
     format: 'esm',
-    outfile: `dist/${door}.js`,
+    outfile: output,
     external: [...REACT, ...LIBRARY, ...OPTIONAL],
     // Keep the optional report behind the import, even when bundling the page.
     plugins: [{ name: 'report-entry', setup(build) {

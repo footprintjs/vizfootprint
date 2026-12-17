@@ -51,7 +51,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, UIEvent } from 'react';
-import { tokensToCSSVars, type ThemeMode, type ThemeTokens } from '../theme/index.js';
+import type { ThemeMode, ThemeTokens } from 'vizfootprint/theme';
+import { themeRoot } from '../theme/root.js';
 import type { LayoutChange, LayoutPreset, LayoutView } from '../adapter/types.js';
 import { ChartFrame, type ChartSize } from '../primitives/ChartFrame.js';
 import { Icon } from '../primitives/icons.js';
@@ -325,7 +326,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   // nothing is recorded in a slideshow: the cockpit is read-only while the show runs, whatever the host passed
   const readOnly = props.readOnly === true || showing;
   const reports = props.reports ?? [];
-  const style: CSSProperties = { ...(tokensToCSSVars(theme) as CSSProperties), ...props.style };
+  const appearance = themeRoot(theme, props.mode, props.style);
 
   // ── LY-1: the driven arrangement ──
   const preset: LayoutPreset = layout?.preset ?? 'flow';
@@ -669,7 +670,7 @@ export function VizCockpit(props: VizCockpitProps): JSX.Element {
   };
 
   return (
-    <div className={`vzf vzf-cockpit-root${showing ? ' vzf-slideshow' : ''}${props.className ? ' ' + props.className : ''}`} style={style} data-theme={props.mode} data-slideshow={showing ? 'true' : undefined}>
+    <div className={`vzf vzf-cockpit-root${showing ? ' vzf-slideshow' : ''}${props.className ? ' ' + props.className : ''}`} {...appearance} data-slideshow={showing ? 'true' : undefined}>
       <div className={`vzf-cockpit${readOnly ? ' vzf-readonly' : ''}`} data-vzf="cockpit" data-readonly={readOnly ? 'true' : 'false'}>
         {readOnly && (
           <div className="vzf-readonly-note" role="status">

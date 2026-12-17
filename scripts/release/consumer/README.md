@@ -62,9 +62,11 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 
 ## One installation and deferred loading
 
-Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test three fresh apps.
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test four fresh apps.
 A headless app installs only the tarball. Its reader and CommonJS entry run without React.
-Adding React enables the chart and report. Vega and Vega-Lite are explicit optional peers.
+Adding React enables the chart and report. That host checks the missing Vega and StoryDeck
+diagnostics, then exercises the pinned minimum Vega pair. A second app installs the latest
+Vega and Vega-Lite first, adds the archive and compiles a chart without changing either engine.
 The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
 in both NodeNext and bundler mode. These isolated hosts reject legacy packages and duplicate copies
 of VizFootprint, including nested and aliased dependencies.

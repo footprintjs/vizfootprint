@@ -10,7 +10,7 @@
 import { cellString } from 'vizfootprint/data';
 import { GROUP_CHANNEL, groupList, groupValueOf } from 'vizfootprint/def';
 import { numberText } from '../../primitives/amount.js';
-import { TOKEN_VARS, type CompleteThemeTokens } from '../../theme/tokens.js';
+import { TOKEN_VARS, type CompleteThemeTokens } from 'vizfootprint/theme';
 
 /** The channel a mark's groups are bound on (the library's one name for it). */
 export { GROUP_CHANNEL };

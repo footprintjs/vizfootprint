@@ -25,6 +25,7 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/cause` | `Cause`, `Actor`, and the cause gate |
 | `vizfootprint/meaning` | the meaning table: what each kind of act on each view means for the data, in the app's words — `readMeanings`, `meaningWords` and the bounds; free of the session (it takes `ViewActs`, which `ViewInfo` satisfies) |
 | `vizfootprint/interaction` | Query visible marks by proximity or region, with no rendering dependencies. |
+| `vizfootprint/theme` | Read palettes, derive accent colors and create CSS variables for plain JavaScript or D3 without React. |
 | `vizfootprint/selection` | the selection PORT, dependency-free: `SelectionPort`, `CauseClause`, `RegisteredSource` + the source registry, `builtinSelection()`, and the chart emission contract (`ChartEmission`, `ActorMeta`) |
 | `vizfootprint/mosaic` | the Mosaic ADAPTER: `mosaicSelection()` answers the selection port with a live Mosaic `Selection` — the ONLY importer of the optional `@uwdata/mosaic-core` / `@uwdata/mosaic-sql` peers. The adapter alone; the port's own names come from `/selection` |
 | `vizfootprint/prose` | mentions, refs, prose slots |
@@ -306,7 +307,7 @@ corresponding build directory. A source test needs every import to resolve
 to the same source module. Mixing a builder from `dist/` with a fixture from
 `src/` would load two registries, two commit counters and incomplete coverage.
 
-`vitest.alias.mjs` maps core imports to `src/` using `DOORS`.
+`vitest.alias.mjs` derives `DOORS` from the same public declarations as the guides.
 `packaging.test.mjs` checks that list against the core exports. For the
 workspace entries, the guide generator and test aliases use the same mapping
 from each exported declaration to its source file.
@@ -337,10 +338,9 @@ conceal missing files and undeclared dependencies.
 3. **If Law 3 applies, mint the subpath**, and write the reason into the
    barrel's own header the way `src/source/index.ts` does — the next person
    deciding this will read the barrel, not this file.
-4. **Update the public exports.** For core, update the root `package.json`
-   and `DOORS` in `vitest.alias.mjs`. For a workspace, update its own
-   manifest and mirror its entries under the correct root prefix.
-   `scripts/release/unified/manifest.mjs` defines this mapping.
+4. **Update the public exports.** Edit the owning package’s exports in its manifest, then run
+   `npm run exports:sync`. UI and Studio build entries, test aliases and source links
+   follow that map. Each declaration needs a single matching .ts or .tsx file.
 5. **Document the entry.** Add a task to `scripts/guides/library.mjs` and run
    `npm run docs:generate` and `npm run docs:check`. Add core entries to
    the table above.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { contrast } from './accent.js';
-import { accessibleDark, accessibleLight, slateDark, slateLight } from './presets.js';
+import { contrast } from '../../../src/theme/accent.js';
+import { accessibleDark, accessibleLight, slateDark, slateLight } from 'vizfootprint/theme';
 
 const rgb = (hex: string) => {
   expect(hex).toMatch(/^#[0-9a-f]{6}$/i);

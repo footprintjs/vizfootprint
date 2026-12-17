@@ -12,7 +12,7 @@ import { GROUP_DASHES, GROUP_INKS, MAX_GROUPS, dashNote, firstOfEach, groupDash,
 import { binOverlap, groupedBars, overlaidBins } from './plan.js';
 import { sharedBins, stepPath } from './steps.js';
 import { groupColor } from '../index.js';
-import { slateLight } from '../../theme/presets.js';
+import { slateLight } from 'vizfootprint/theme';
 
 /** The groups of these cells, as a chart reads them. */
 const read = (cells: readonly unknown[], given?: readonly string[]) => readGroups('year', cells, given);

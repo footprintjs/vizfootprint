@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { expect, it } from 'vitest';
 import { encodeStoryPayload, storyPayloadScript } from 'vizfootprint/ui/story/payload';
-import { contrast } from '../../../../ui/src/theme/accent.js';
+import { contrast } from '../../../../src/theme/accent.js';
 
 function rgb(css: string) {
   const channels = css.match(/\d+/g)!.map(Number);

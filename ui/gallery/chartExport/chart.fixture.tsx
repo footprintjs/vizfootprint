@@ -1,5 +1,5 @@
 import { buildDashboard } from 'vizfootprint/def';
-import { bindChartExport, emptySelection, exportView, readViewExport, scatterRenderer } from 'vizfootprint-ui';
+import { bindChartExport, emptySelection, exportView, readViewExport, scatterRenderer } from 'vizfootprint/ui';
 
 export { readViewExport };
 

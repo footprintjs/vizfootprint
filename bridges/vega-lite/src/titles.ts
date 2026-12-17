@@ -41,7 +41,7 @@
  * spec turned off (`axis: null`, `legend: null`) draws no title, and none is
  * added.
  */
-import { splitAccessPath } from 'vega';
+import { splitAccessPath } from '#viz-vega';
 import { columnTitle, isolate, titleIsDeclared, type TitledColumn } from 'vizfootprint/def';
 import { VEGA_LITE_TITLE_PARAM_PREFIX } from './specGate.js';
 

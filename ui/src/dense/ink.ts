@@ -1,5 +1,4 @@
-import { slateLight } from '../theme/presets.js';
-import { TOKEN_VARS } from '../theme/tokens.js';
+import { slateLight, TOKEN_VARS } from 'vizfootprint/theme';
 
 // Use the same inherited token and bare-chart fallback on all surfaces. On
 // canvas, CSS resolves even nested var() references via the color property.

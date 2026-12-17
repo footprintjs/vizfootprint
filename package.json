@@ -72,6 +72,10 @@
       "types": "./dist/interaction/index.d.ts",
       "default": "./dist/interaction/index.js"
     },
+    "./theme": {
+      "types": "./dist/theme/index.d.ts",
+      "default": "./dist/theme/index.js"
+    },
     "./selection": {
       "types": "./dist/selection/index.d.ts",
       "default": "./dist/selection/index.js"
@@ -330,9 +334,11 @@
     "studio/dist",
     "studio/src",
     "studio/types",
+    "studio/storydeck.node.mjs",
     "studio/README.md",
     "bridges/vega-lite/dist",
     "bridges/vega-lite/src",
+    "bridges/vega-lite/peers.node.mjs",
     "bridges/vega-lite/README.md",
     "!**/*.test.*",
     "!**/*.fixture.*",
@@ -435,9 +441,9 @@
     "footprintjs": "^14.0.0 || ^15.0.0",
     "react": ">=18",
     "react-dom": ">=18",
-    "storydeck": "*",
-    "vega": "6.2.0",
-    "vega-lite": "6.4.3"
+    "storydeck": "^0.14.1 || ^0.43.0",
+    "vega": "^6.2.0",
+    "vega-lite": "^6.4.3"
   },
   "peerDependenciesMeta": {
     "@duckdb/duckdb-wasm": {
@@ -482,5 +488,22 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "imports": {
+    "#viz-vega": {
+      "types": "./bridges/vega-lite/src/engine.d.ts",
+      "node": "./bridges/vega-lite/peers.node.mjs",
+      "default": "vega"
+    },
+    "#viz-vega-lite": {
+      "types": "vega-lite",
+      "node": "./bridges/vega-lite/peers.node.mjs",
+      "default": "vega-lite"
+    },
+    "#viz-storydeck": {
+      "types": "storydeck",
+      "node": "./studio/storydeck.node.mjs",
+      "default": "storydeck"
+    }
   }
 }

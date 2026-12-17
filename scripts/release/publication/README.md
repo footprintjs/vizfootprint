@@ -9,9 +9,11 @@ In the npm settings for **vizfootprint** configure [trusted publishing](https://
 
 ## Release a stable version
 
+Keep main at the tested revision through publication. If main moves, prepare a new version on its new head. Keep public tags fixed. The publisher compares the tag, archive and both checksum files byte for byte with the checked build, even after an artifact expires and a new run replaces it. npm provenance identifies the publishing workflow. The source receipt identifies the build.
+
 1. Wait for **Viz checks** and **Website** on the merged main commit. Record the successful push run ID for Viz checks. If a retry is needed, repeat the whole run so the artifact and run attempt agree.
 2. Dispatch **Publish the tested VizFootprint package** on main with that `run_id`, the exact stable `version` without a leading v and `mode=preview`. Check the package name, version, source commit and digests against the Node 24 artifact.
 3. Create the lightweight tag `v<version>` directly on that commit. Attach only the tested `vizfootprint-<version>.tgz`, `SHA256SUMS` and `SHA512SUMS` to the GitHub release. Compare all three assets with the artifact.
 4. Dispatch the same workflow on that main commit with `mode=publish`. It checks the tag and publishes with provenance under `next`. After an interruption, check registry propagation and rerun with the same inputs. Conflicting bytes or missing provenance require investigation.
 5. Wait for both public install jobs. Verify signatures, the README example, links and provenance. Compare the registry archive to the GitHub release. A maintainer can then run `npm dist-tag add vizfootprint@<version> latest`.
-6. Verify a clean default install. Enable the [website npm instructions](../../../docs-site/src/docs/packages.ts) after the public install works and [deploy the checked site](../../../docs-site/README.md#going-public).
+6. Verify a clean default install. Dispatch [Website](../../../docs-site/README.md#going-public) with `show_npm=true`. The job checks the default npm install against the GitHub archive before showing npm instructions. The default dispatch continues to show archive instructions.

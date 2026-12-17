@@ -1,8 +1,9 @@
 # theme — the look, as data a consumer can replace
 
-The components draw with CSS custom properties and nothing else. This folder is
-the one place those properties are named, given default values, and handed to a
-consumer to change.
+Use `VizTheme` to apply a theme to a React subtree. The
+[JavaScript and D3 guide](../../../src/theme/README.md) shows how to use the
+same palettes, tokens and colors directly through `vizfootprint/theme`.
+The helpers remain available from `vizfootprint/ui`.
 
 ## Why it is built this way
 

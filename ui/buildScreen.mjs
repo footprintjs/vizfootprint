@@ -1,5 +1,6 @@
 // Build the two stateless server formats from the very same entry. A pointer
 // may use pure functions from core, never a second live session or renderer.
+import { screen } from './chartEntries.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
@@ -7,8 +8,8 @@ export async function buildScreen(base) {
   for (const format of ['esm', 'cjs']) {
     const { metafile } = await build({
       ...base,
-      entryPoints: ['src/screen/index.ts'],
-      outfile: format === 'esm' ? 'dist/screen.js' : 'dist/screen.cjs',
+      entryPoints: [screen.source],
+      outfile: format === 'esm' ? screen.output : screen.commonJS,
       format, platform: 'neutral', mainFields: ['module', 'main'], metafile: true,
     });
     for (const output of Object.values(metafile.outputs)) {

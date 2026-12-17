@@ -142,7 +142,7 @@ Two things follow that are easy to miss:
 
 Import a specific entry. For a report alone, load `vizfootprint/studio/report` on demand. It has no StoryDeck dependency.
 
-The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Pick the alias for the engine in your app.
+The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Use the alias for the engine in your app. The unaliased npm package `storydeck` is a different project.
 
 | Engine | Install |
 | --- | --- |

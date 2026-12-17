@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { TopLevelSpec } from 'vega-lite';
-import { vegaLiteRenderer } from 'vizfootprint-vega-lite';
+import { vegaLiteRenderer } from 'vizfootprint/vega-lite';
 import { bindRenderer } from '../src/index.js';
 import type { BoundRenderer, ChartEmission, RenderRow, RenderSelection } from '../src/index.js';
 

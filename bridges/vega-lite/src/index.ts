@@ -1,8 +1,8 @@
 /**
  * vizfootprint/vega-lite — the ONE first-party renderer bridge (D27 §2):
  * a single-view Vega-Lite spec, mounted as a vizfootprint/ui contract
- * Renderer. Version-pinned to exact vega/vega-lite releases (the pinning
- * policy in README.md; a test asserts the installed versions match).
+ * Renderer. The private build pins the minimum pair. Installed consumer
+ * checks also exercise the latest pair against the public peer ranges.
  *
  *   • `vegaLiteRenderer(spec, opts)` — the bridge itself.
  *   • `validateVegaLiteSpec(spec)`   — the pure spec gate (agents pre-flight

@@ -63,10 +63,10 @@ const capital = (role: AccentRole): string => role.charAt(0).toUpperCase() + rol
  * base may reach neither, and then the consumer should name `on…` themselves.
  */
 export function accentColors(role: AccentRole, base: string, mode: ThemeMode = 'light'): NonNullable<ThemeTokens['colors']> {
-  if (!ROLES.includes(role)) throw new TypeError(`vizfootprint-ui theme: accentColors has no role "${String(role)}"`);
-  if (mode !== 'light' && mode !== 'dark') throw new TypeError(`vizfootprint-ui theme: accentColors("${role}") mode must be "light" or "dark"`);
+  if (!ROLES.includes(role)) throw new TypeError(`vizfootprint/theme: accentColors has no role "${String(role)}"`);
+  if (mode !== 'light' && mode !== 'dark') throw new TypeError(`vizfootprint/theme: accentColors("${role}") mode must be "light" or "dark"`);
   if (typeof base !== 'string' || !HEX.test(base)) {
-    throw new TypeError(`vizfootprint-ui theme: accentColors("${role}") needs a #rgb or #rrggbb colour`);
+    throw new TypeError(`vizfootprint/theme: accentColors("${role}") needs a #rgb or #rrggbb colour`);
   }
   const rgb = rgbOf(base);
   const ground = TINT_GROUND[mode];

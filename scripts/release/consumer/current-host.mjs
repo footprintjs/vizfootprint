@@ -30,9 +30,10 @@ export function inHost({ archives, online }, check) {
     const host = createRequire(join(scratch, 'package.json'));
     write('package.json', JSON.stringify({ private: true, name: 'viz-current-host', type: 'module' }));
 
-    function install(specs) {
+    function install(specs, { fresh = false } = {}) {
+      const cache = fresh ? '--prefer-online' : '--prefer-offline';
       run('npm', ['install', '--save-exact', '--ignore-scripts', '--strict-peer-deps', '--no-audit', '--no-fund',
-        '--registry=https://registry.npmjs.org', online ? '--prefer-offline' : '--offline', ...specs]);
+        '--registry=https://registry.npmjs.org', online ? cache : '--offline', ...specs]);
       run('npm', ['ls', '--all']);
       return JSON.parse(readFileSync(join(scratch, 'package-lock.json'), 'utf8'));
     }

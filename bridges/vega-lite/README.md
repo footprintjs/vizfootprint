@@ -3,7 +3,7 @@
 Check a single-view Vega-Lite spec before drawing it inside a VizFootprint dashboard. In an app with React and React DOM 18 or 19, install VizFootprint and the two optional rendering engines.
 
 ```sh
-npm install vizfootprint vega@6.2.0 vega-lite@6.4.3
+npm install vizfootprint vega@^6.2.0 vega-lite@^6.4.3
 ```
 
 ```js
@@ -29,6 +29,6 @@ spec in Node before mounting a renderer in the browser. From the repository root
 
 ## Versions and peers
 
-Only projects using this bridge need `vega` and `vega-lite`. The bridge tests pin both versions in the install command above. Load the bridge on demand with `await import('vizfootprint/vega-lite')`.
+Only projects using this bridge need `vega` and `vega-lite`. The private bridge tests pin the minimum pair, Vega 6.2.0 and Vega-Lite 6.4.3. The installed example also checks the current pair. Use matching releases within both ranges. For example, Vega-Lite 6.5.0 needs Vega 6.4.0 or newer in major 6. Load the bridge on demand with `await import('vizfootprint/vega-lite')`.
 
 Install and release steps are in the [top README](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/README.md#status-and-install).

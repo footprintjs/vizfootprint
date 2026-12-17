@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { StorySlides } from 'vizfootprint-ui/story/page';
+import { StorySlides } from 'vizfootprint/ui/story/page';
 
 export function Pages({ turns, index, select, mode, actions, render }) {
   const flow = useRef();

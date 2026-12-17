@@ -134,7 +134,7 @@ export type CompleteThemeTokens = {
   readonly [G in TokenGroup]: { readonly [F in Exclude<Fields<G>, Following>]: string } & { readonly [F in Extract<Fields<G>, Following>]?: string };
 };
 
-/** The CSS custom properties a theme declares, ready to spread into a React `style`. */
+/** CSS custom property names and values ready for style.setProperty. */
 export type ThemeVars = Readonly<Record<string, string>>;
 
 const own = (o: object, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
@@ -178,7 +178,7 @@ function isOneCSSValue(value: unknown): value is string {
 }
 
 const refuse = (what: string): never => {
-  throw new TypeError(`vizfootprint-ui theme: ${what}`);
+  throw new TypeError(`vizfootprint/theme: ${what}`);
 };
 
 /**

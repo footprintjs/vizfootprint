@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
-import { createSessionView, DashboardContextProvider, matchEmission, pointEmission, sessionSource, useSessionView } from 'vizfootprint-ui';
-import { GeoMap } from 'vizfootprint-ui/geo';
+import { createSessionView, DashboardContextProvider, matchEmission, pointEmission, sessionSource, useSessionView } from 'vizfootprint/ui';
+import { GeoMap } from 'vizfootprint/ui/geo';
 import { institutions } from './institutions.mjs';
 import { areaChoice, areas } from './selection.mjs';
 

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packWorkspace } from './unified/pack.mjs';
 import { CHECKSUM_FILES, checksumText } from './checksums.mjs';
 import { lockstepProblems, readRelease, releaseVersion } from './lockstep.mjs';
 import { verifyPackedFiles, writeSnapshot } from './snapshot.mjs';
@@ -10,9 +11,9 @@ import { verifyPackedFiles, writeSnapshot } from './snapshot.mjs';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const RELEASE_DIR = join(ROOT, 'release');
 
-const npm = (args, capture = false) =>
+const npm = (args, capture = false, cwd = ROOT) =>
   execFileSync('npm', args, {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
     env: { ...process.env, npm_config_update_notifier: 'false' },
@@ -36,7 +37,7 @@ function main(argv) {
   rmSync(RELEASE_DIR, { recursive: true, force: true });
   mkdirSync(RELEASE_DIR);
   const manifest = release.packages[0].manifest;
-  const reports = JSON.parse(npm(['pack', '--workspaces=false', '--json', '--ignore-scripts', '--pack-destination', RELEASE_DIR], true));
+  const reports = packWorkspace(npm, ROOT, manifest, RELEASE_DIR);
   if (reports.length !== 1) throw new Error('Expected exactly one VizFootprint archive');
   const [report] = reports;
   const filename = 'vizfootprint-' + version + '.tgz';

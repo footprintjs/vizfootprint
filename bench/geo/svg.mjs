@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { VizMap } from 'vizfootprint-ui/map';
+import { VizMap } from 'vizfootprint/ui/map';
 
 function polygon(i, columns, steps) {
   const ring = Array.from({ length: steps }, (_, k) => {

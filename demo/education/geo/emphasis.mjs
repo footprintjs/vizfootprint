@@ -1,5 +1,5 @@
-import { createRecordLinks } from 'vizfootprint-ui/compose';
-import { LINGER_MS } from 'vizfootprint-ui/pointer';
+import { createRecordLinks } from 'vizfootprint/ui/compose';
+import { LINGER_MS } from 'vizfootprint/ui/pointer';
 import { unspecified } from './picture.mjs';
 
 // The source's region key joins both views. A translated or abbreviated
