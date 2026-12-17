@@ -27,7 +27,11 @@ const code = files[`../../gallery/examples/${piece.id}.tsx`]!.trim();
     <p class="piece-watch"><b>Watch:</b> {piece.watch}</p>
     <Exhibit id={piece.id} agent={piece.agent} client:load />
     <h2>The code</h2>
-    <p class="band-lede">This file is the one running above. <code>view</code> is the <a href={`${base}/start/`}>session on the screen</a>, and <code>cafe.ts</code> holds the made-up orders and <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/cafe.ts">the counting</a>.</p>
+    {piece.id === 'globe' ? (
+      <p class="band-lede">The globe uses Natural Earth boundaries from <a href="https://github.com/topojson/world-atlas">world-atlas</a>. It <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/daylight.ts">estimates daylight</a> from the latitude of each country’s geographic centre.</p>
+    ) : (
+      <p class="band-lede">This file is the one running above. <code>view</code> is the <a href={`${base}/start/`}>session on the screen</a>, and <code>cafe.ts</code> holds the made-up orders and <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/cafe.ts">the counting</a>.</p>
+    )}
     <Code code={code} lang="tsx" themes={{ light: 'github-light', dark: 'github-dark' }} />
     <nav class="piece-next" aria-label="More components">
       {before && <a href={`${base}/components/${before.id}/`}>← {before.name}</a>}

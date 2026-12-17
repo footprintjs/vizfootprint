@@ -63,3 +63,21 @@ it('keeps the starter chart in both READMEs in sync with the installed example',
   expect(chart).toContain('export function FirstChart()');
   expect(first(read('./ui/README.md'))).toBe(chart);
 });
+
+it('keeps the release archives, contribution guide and private reporting path discoverable', () => {
+  const { version } = JSON.parse(read('./package.json'));
+  const repo = 'https://github.com/footprintjs/vizfootprint';
+  const archive = section('Quick start').split('### Install from GitHub')[1];
+  expect(archive).toContain('shasum -a 256 -c SHA256SUMS &&\n  npm install ./');
+  expect(archive).toContain(' &&\n  node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
+  const community = section('Contributing and license');
+  for (const guide of ['CONTRIBUTING.md', 'CODE_OF_CONDUCT.md']) {
+    expect(community).toContain(new URL(`v${version}/${guide}`, repo + '/blob/').href);
+    expect(existsSync(here(guide))).toBe(true);
+  }
+  expect(community).toContain('[MIT license](LICENSE)');
+  expect(community).toContain(repo + '/security/policy');
+  expect(read('SECURITY.md')).toContain(repo + '/security/advisories/new');
+  expect(read('CONTRIBUTING.md')).toContain('npm test -- src/selection/builtinSelection.test.ts');
+  expect(existsSync(here('src/selection/builtinSelection.test.ts'))).toBe(true);
+});

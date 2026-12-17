@@ -12,14 +12,15 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="https://footprintjs.github.io/vizfootprint/">Website</a> ·
   <a href="https://footprintjs.github.io/vizfootprint-demos/">Live demos</a> ·
   <a href="examples/README.md">Examples</a> ·
-  <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a>
+  <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a> ·
+  <a href="#contributing-and-license">Contribute</a>
 </p>
 
 <p align="center">Developed by <a href="https://github.com/sanjay1909">Sanjay Krishna Anbalagan</a></p>
 
 <p align="center">
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
-  <a href="#status-and-install"><img alt="Install with npm" src="https://img.shields.io/badge/install-npm-6747cb"></a>
+  <a href="#install-from-github"><img alt="Install from GitHub" src="https://img.shields.io/badge/install-GitHub-6747cb"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
   <a href="https://github.com/footprintjs/vizfootprint/blob/v9.6.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
@@ -41,7 +42,11 @@ Your app chooses the model, permissions and conversation history. Rendering make
 
 ## Quick start
 
-Use **Node.js 22 or 24**. In a fresh app, install the three packages for this walkthrough and run the history example. No model key is needed. For GitHub-only versions, use the [archive instructions](#install-from-github) below.
+Use **Node.js 22 or 24** and a fresh directory. No model key is needed.
+
+**Installing from GitHub?** [Download the matching archives](#install-from-github) and run the example below. This works before a version appears on npm.
+
+For versions available on npm, install the three packages together and replay four dashboard steps.
 
 ```sh
 npm install vizfootprint vizfootprint-ui vizfootprint-studio footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1
@@ -70,21 +75,17 @@ export function FirstChart() {
 
 [Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/entries/README.md) · [See how chart context changes](skills/vizfootprint/references/comparison.md)
 
-<details>
-<summary><strong>Prefer a release archive?</strong></summary>
-
 ### Install from GitHub
 
-Download the four archives and `SHA256SUMS` from [one GitHub release](https://github.com/footprintjs/vizfootprint/releases). In a fresh directory with only that release’s files, check that every line says OK before installing. Run the same history example after installation.
+Download the four archives and `SHA256SUMS` from [one GitHub release](https://github.com/footprintjs/vizfootprint/releases/latest). In a fresh directory with only those files, check that every line says OK before running the install command.
 
 ```sh
-shasum -a 256 -c SHA256SUMS
-npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1
+shasum -a 256 -c SHA256SUMS &&
+  npm install ./vizfootprint-[0-9]*.tgz ./vizfootprint-ui-*.tgz ./vizfootprint-studio-*.tgz footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1 &&
+  node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs
 ```
 
 The repository’s development lock uses `footprintjs@14.11.0`, `foottrace@3.3.1`, `react@18.3.1` and `react-dom@18.3.1`. These versions can also run the example.
-
-</details>
 
 [Install options](#status-and-install) · [Upgrade guide](#release-notes-and-upgrades) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
 
@@ -404,7 +405,7 @@ Several folders keep a finer list of their own, for example [`src/source/README.
 
 ## Status and install
 
-The four packages share a version. Install only the parts your app uses. The React rows assume the app supplies React and React DOM 18 or 19.
+The four packages share a version. Install only the parts your app uses. The commands below apply to versions on npm. You can also [install the release archives](#install-from-github). The React rows assume the app supplies React and React DOM 18 or 19.
 
 | Goal | Install |
 | --- | --- |
@@ -425,7 +426,9 @@ The website's source, `docs-site/` in the repository, has checks of its own. The
 
 ### Release notes and upgrades
 
-**New in 9.5.0** · [Try the bike share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/). Open the data table, then compare an empty station with an offline counter. [ChartAccess](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/accessibility/README.md) and an assistant can use the same authorized measurements. [Connect another chart library](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/binding/README.md) or [build your own history controls](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/history/README.md).
+**New in 9.6.0** · Step labels show the selected field and value. Measured bars carry units into tooltips. UI and Studio declarations support React 18 and 19. See the [release notes](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/CHANGELOG.md) for touch gestures, linked highlights and packaging changes.
+
+**Accessibility in 9.5.0** · [Try the bike share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/). Open the data table, then compare an empty station with an offline counter. [ChartAccess](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/accessibility/README.md) and an assistant can use the same authorized measurements. [Connect another chart library](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/binding/README.md) or [build your own history controls](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/ui/src/history/README.md).
 
 If you use the experimental Studio cross-sheet article, comparison or snapshot APIs, keep the four matching [9.5.0-beta.2 archives](https://github.com/footprintjs/vizfootprint/releases/tag/v9.5.0-beta.2). Those APIs remain on the preview branch.
 
@@ -692,6 +695,14 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 </details>
 
 **[Dashboard foundations](#dashboard-foundations)** · 62 released · 0 remaining for release <!-- foundations -->
+
+## Contributing and license
+
+[Run your first test](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/footprintjs/vizfootprint/issues/new/choose) · [Code of conduct](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/CODE_OF_CONDUCT.md)
+
+Use sample rows in public reports. [Report security concerns privately](https://github.com/footprintjs/vizfootprint/security/policy).
+
+VizFootprint is distributed under the [MIT license](LICENSE). Keep the copyright and permission notice with copies or substantial portions of the software.
 
 For contributors, `npm run docs:generate` refreshes the foundation counts, the example index, the agent snippet and the chart comparison. Run `npm run docs:check` to detect drift.
 

@@ -228,7 +228,7 @@ test('the chart on the accessibility page is picked and read with the keyboard a
 
 test('every page fits a phone, and the features page leads to the demo on this site', async (t) => {
   const { page } = await open(t, PHONE);
-  for (const path of ['', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'demos/', 'components/', 'components/bar/', 'components/cockpit/']) {
+  for (const path of ['', 'start/', 'packages/', 'features/', 'how-it-works/', 'accountability/', 'accessibility/', 'frameworks/', 'inside/', 'chain-of-thought/', 'demos/', 'components/', 'components/bar/', 'components/cockpit/', 'components/globe/']) {
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/${path}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
   }
