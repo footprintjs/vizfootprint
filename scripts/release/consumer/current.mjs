@@ -53,6 +53,8 @@ for (const { react, types, domTypes, quickStart } of apps) {
       const agent = host.install(['agentfootprint@' + pins.agentfootprint.version]);
       host.verify(agent, { agent: true });
       runExample(host, 'agent.mjs');
+      const checkpoint = 'node_modules/vizfootprint/skills/vizfootprint/examples/agent.mjs';
+      assert.match(host.run(process.execPath, [checkpoint]), /previous dialogue retained, two independent reads/);
       checkOptional(host);
       host.verify(JSON.parse(readFileSync(join(host.scratch, 'package-lock.json'), 'utf8')), { agent: true });
       console.log('AgentFootprint ' + pins.agentfootprint.version + ', Story and native Mosaic runtime passed.');

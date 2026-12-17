@@ -29,7 +29,8 @@ function publish(pack, dry) {
   { stdio: 'inherit' });
 }
 if (mode === 'publish') {
-  assert.equal(api('git/ref/tags/v' + version).object.sha, head, 'Release requires a matching direct tag');
+  const tag = `v${version}`;
+  assert.equal(api('git/ref/tags/' + tag).object.sha, head, 'Release requires a matching direct tag');
 }
 await reconcile(packs, {
   dryRun: pack => publish(pack, true),

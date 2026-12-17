@@ -44,18 +44,18 @@ describe('a guide that ships in a package', () => {
 
   it('retags guides, source folders and images through stable and preview releases', () => {
     const guide = tag => [
-      `[checks](${REPOSITORY}/blob/v${tag}/.github/workflows/checks.yml#run)`,
-      `[UI](${REPOSITORY}/tree/v${tag}/ui)`,
-      `<img src="${REPOSITORY}/raw/v${tag}/chart.svg?raw=true">`,
-      `![Chart](https://raw.githubusercontent.com/footprintjs/vizfootprint/v${tag}/chart.svg)`,
+      `[checks](${REPOSITORY}/blob/${tag}/.github/workflows/checks.yml#run)`,
+      `[UI](${REPOSITORY}/tree/${tag}/ui)`,
+      `<img src="${REPOSITORY}/raw/${tag}/chart.svg?raw=true">`,
+      `![Chart](https://raw.githubusercontent.com/footprintjs/vizfootprint/${tag}/chart.svg)`,
       `[Release archive](${REPOSITORY}/releases/tag/v1.1.0-beta.1)`,
       `[Main](${REPOSITORY}/blob/main/README.md)`,
       '[Other](https://github.com/other/vizfootprint/blob/v1.1.0/README.md)',
     ].join('\n');
-    let text = guide('1.1.0');
+    let text = guide('v1.1.0');
     for (const version of ['1.2.0', '1.3.0-beta.0', '1.3.0-beta.1', '1.3.0-rc.0+42', '1.3.0']) {
       text = atRelease(text, version);
-      expect(text).toBe(guide(version));
+      expect(text).toBe(guide(`v${version}`));
       expect(atRelease(text, version)).toBe(text);
     }
   });
