@@ -71,6 +71,11 @@ snapshot before accepting a pick across a feed update.
 
 ## Choose a search implementation
 
+Use `NearbyInput` for a chart with a row key or a custom index. Use
+`NearbyOptions` when your code calls `onPick` directly or reads the full
+index's `size` and `lastStrategy`. Both types are available from
+`vizfootprint/ui`, `vizfootprint/ui/line` and `vizfootprint/ui/scatter`.
+
 Pass `strategy: 'auto'` (default), `'grid'`, `'scan'` or `'kd-tree'`.
 The [query contract](../../../../src/interaction/README.md) defines inclusive
 edges, distance ties and result order. The optional `createIndex` implementation

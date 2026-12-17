@@ -2,7 +2,7 @@
 
 `package.json` lists the public imports of `vizfootprint`. A source file can move without breaking a consumer that imports through those entries.
 
-Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/scripts/release/README.md).
+Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/scripts/release/README.md).
 
 ---
 
@@ -322,7 +322,7 @@ covers the optional StoryDeck and Vega-Lite peers.
 
 The UI and Studio builds keep shared VizFootprint imports external. This lets
 charts and a desk in the same app use one session registry. Use the
-[release checks](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/scripts/release/README.md)
+[release checks](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/scripts/release/README.md)
 to verify the packed archive in an isolated app. Local workspace links can
 conceal missing files and undeclared dependencies.
 

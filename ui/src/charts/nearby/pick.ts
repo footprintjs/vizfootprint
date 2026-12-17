@@ -1,7 +1,7 @@
 import type { Point, SearchBox } from 'vizfootprint/interaction';
 import { distinctIds } from '../hover/index.js';
 import { rectHolds } from '../locate/index.js';
-import type { NearbyMark, NearbyOptions, PickRegion } from './types.js';
+import type { NearbyMark, NearbyInput, PickRegion } from './types.js';
 
 function inside(point: Point, box?: SearchBox): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y) && (!box || rectHolds(box, point));
@@ -13,19 +13,19 @@ function verified(mark: NearbyMark): boolean {
   return true;
 }
 
+// Keyboard vertices may be complete marks. Keep identity local on every query.
+const coordinates = ({ x, y }: Point): Point => ({ x, y });
+
 /** Build only on the first request for this picture. Give the spatial index coordinates alone. */
 function snapshot(
   read: () => readonly NearbyMark[],
   box: SearchBox | undefined,
-  { createIndex, strategy }: Pick<NearbyOptions, 'createIndex' | 'strategy'>,
+  { createIndex, strategy }: Pick<NearbyInput, 'createIndex' | 'strategy'>,
 ) {
   const marks = read().filter((point) => inside(point, box));
   const ids = new Map<string, NearbyMark | undefined>();
   for (const mark of marks) ids.set(mark.id, ids.has(mark.id) ? undefined : mark);
-  const index = createIndex(
-    marks.map(({ x, y }) => ({ x, y })),
-    { strategy },
-  );
+  const index = createIndex(marks.map(coordinates), { strategy });
   return { marks, ids, index };
 }
 
@@ -33,21 +33,23 @@ function snapshot(
 export function picker(
   read: () => readonly NearbyMark[],
   box: SearchBox | undefined,
-  { createIndex, strategy }: NearbyOptions,
+  { createIndex, strategy }: NearbyInput,
 ) {
   let picture: ReturnType<typeof snapshot> | undefined;
   const current = () => (picture ??= snapshot(read, box, { createIndex, strategy }));
-  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: NearbyOptions): boolean {
+  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: NearbyInput): boolean {
     const { marks, ids, index } = current();
     let hits: readonly number[];
     if (typeof target !== 'string' && 'mode' in target) {
-      if (target.mode === 'radius') hits = index.radius(target.center, target.radius);
-      else if (target.mode === 'box') hits = index.box(target.box);
-      else hits = index.lasso(target.vertices);
+      if (target.mode === 'radius') hits = index.radius(coordinates(target.center), target.radius);
+      else if (target.mode === 'box') {
+        const { left, top, right, bottom } = target.box;
+        hits = index.box({ left, top, right, bottom });
+      } else hits = index.lasso(target.vertices.map(coordinates));
     } else {
       const center = typeof target === 'string' ? ids.get(target) : target;
       if (!center || !inside(center, box)) return false;
-      hits = index.nearest({ x: center.x, y: center.y }, { k, maxDistance });
+      hits = index.nearest(coordinates(center), { k, maxDistance });
     }
     // A stale or malformed adapter result must never turn into a partial selection.
     if (!hits.length || hits.length > marks.length) return false;

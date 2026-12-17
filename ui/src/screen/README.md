@@ -7,7 +7,7 @@ modules. No browser globals or test-runner transforms are needed.
 Install the package's normal peers. TypeScript uses `vizfootprint/session`
 for the full recorded action type. The server declarations work with Node
 types without the DOM library or a `vizfootprint/agent` mapping.
-See the [server example](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/skills/vizfootprint/examples/server.mjs).
+See the [server example](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/skills/vizfootprint/examples/server.mjs).
 
 1. Choose the capabilities on the server. Use `vizScreenToolsMenu({ pages: true })`
    only when the browser permits paged reads. Use `measuredInstructions(options)` when

@@ -5,14 +5,14 @@ import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 import { contains, region, trace, type createPreview } from './region.js';
-import type { NearbyOptions, NearbyPlot, PickMode, PickRegion } from './types.js';
+import type { NearbyInput, NearbyPlot, PickMode, PickRegion } from './types.js';
 
 type Press = PointerEvent<SVGSVGElement>;
 type Anchor = { pointerId: number; path: readonly Point[]; state: 'held' | 'moved' | 'released'; area: boolean };
 
 // Coordinate one press with window gestures. A changed picture cancels its anchor.
 export function usePickGestures(
-  options: NearbyOptions | undefined, plot: NearbyPlot | undefined, mode: PickMode,
+  options: NearbyInput | undefined, plot: NearbyPlot | undefined, mode: PickMode,
   draft: ReturnType<typeof createPreview>, choose: (target: string | Point | PickRegion) => boolean,
   dropBrush?: () => void,
 ) {

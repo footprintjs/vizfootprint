@@ -184,7 +184,7 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
-import { useNearbyMarks, type NearbyOptions } from './nearby/index.js';
+import { useNearbyMarks, type NearbyInput } from './nearby/index.js';
 import { lineMarkId, lineMarks } from './line/nearby.js';
 import { slotRowOf, runPositionOf, xKindOf, type SeriesPoint, bandOf, sectionKey, runGeometry, bandGeometry, projectSeries } from './line/geometry.js';
 import { instantDetail, dateTickLabel } from './line/timeLabels.js';
@@ -245,7 +245,7 @@ export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
   /** Pick neighbors of a drawn dot. Series selection, when active, owns the tap instead. */
-  readonly nearby?: NearbyOptions;
+  readonly nearby?: NearbyInput;
   /** Pick and highlight the original value of the bound colour field. */
   readonly selectSeries?: boolean;
   /** Source of pre-grouped series. Used for context only when encoding.color is absent. */
@@ -670,7 +670,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const keyActions = frameLegend ?? inlineActions;
   // (the clause is read once per selection, so what it outlines is decided once per selection too)
   const selection = props.selection;
-  const xSelection = useMemo(() => (seriesField === undefined ? selection : forField(selection, dateField)), [seriesField, selection, dateField]);
+  // A series or row key can share a category's spelling without selecting that x slot.
+  const qualifyX = seriesField !== undefined || !!props.nearby?.field;
+  const xSelection = useMemo(() => (qualifyX ? forField(selection, dateField) : selection), [qualifyX, selection, dateField]);
   const set = useMemo(() => selectedSet(undefined, xSelection), [xSelection]);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
   // drag emitted comes back through the read door and the points inside it wear the outline

@@ -31,4 +31,4 @@ spec in Node before mounting a renderer in the browser. From the repository root
 
 Only projects using this bridge need `vega` and `vega-lite`. The bridge tests pin both versions in the install command above. Load the bridge on demand with `await import('vizfootprint/vega-lite')`.
 
-Install and release steps are in the [top README](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/README.md#status-and-install).
+Install and release steps are in the [top README](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/README.md#status-and-install).

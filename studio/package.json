@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-studio",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
@@ -70,8 +70,8 @@
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "*",
-    "vizfootprint": "^10.0.0",
-    "vizfootprint-ui": "^10.0.0"
+    "vizfootprint": "^10.1.0",
+    "vizfootprint-ui": "^10.1.0"
   },
   "peerDependenciesMeta": {
     "storydeck": {
@@ -92,7 +92,7 @@
     "typescript": "^5.5.0",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-ui": "10.0.0"
+    "vizfootprint-ui": "10.1.0"
   },
   "keywords": [
     "visualization",

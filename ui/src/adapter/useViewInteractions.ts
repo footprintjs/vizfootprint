@@ -1,6 +1,6 @@
 import { keyedActions } from './keyedActions.js';
 import { pickOrigin, selectedKeys } from '../charts/nearby/selection.js';
-import type { NearbyOptions } from '../charts/nearby/types.js';
+import type { NearbyInput } from '../charts/nearby/types.js';
 import { useMemo } from 'react';
 import type { DataViewId } from 'vizfootprint/branches';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -16,7 +16,7 @@ export interface ViewInteractionOptions {
   /** Disable this binding's action methods and omit the chart's gesture handlers. */
   readonly readOnly?: boolean;
   /** Enroll a spatial selector. The field must name a stable key in the source table. */
-  readonly nearby?: NearbyOptions & { readonly field: string };
+  readonly nearby?: NearbyInput & { readonly field: string };
   /** Pass the same hover owner to related views. Only rows on a known table can light up. */
   readonly hover?: DashboardHover;
   readonly resolve?: 'union' | 'intersect';

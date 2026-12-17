@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 10.1.0 — 2026-12-17
+
+- Prepare dense data once per snapshot. Reuse the latest plot and point index when the geometry stays the same. For lines, zoom into a window with `xRange` and choose `sampling: 'm4'` to keep bucket endpoints and extremes across gaps.
+- Repaint SVG, Canvas and WebGL when the theme changes. Apply text scaling once, keep group colors consistent and improve focus and contrast in Studio. The new `accessibleLight` and `accessibleDark` presets extend `ThemePresetName`. Include both in exhaustive theme maps.
+- Keep row-key selections distinct from axis categories with the same label. Existing `NearbyOptions` observers retain their callback and full point index. Use `NearbyInput` for row-key selection and custom search adapters.
 
 - Bind nearest, radius, lasso and box picks to the session. Keyboard, touch and pointer users share the same row identities, context updates and history. A custom index can supply the four search methods.
 - Fix transformed drag coordinates, gaps through logarithmic and missing values, signed bars, compensated line means and intraday tick labels.

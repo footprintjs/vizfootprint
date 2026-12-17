@@ -1,4 +1,4 @@
-import type { Point, PointIndexOptions, SearchBox, PointIndexFactory } from 'vizfootprint/interaction';
+import type { Point, PointIndexOptions, SearchBox, PointIndexFactory, createPointIndex } from 'vizfootprint/interaction';
 import type { HoverRows } from '../hover/index.js';
 
 /** One drawn mark, projected into the SVG coordinate system. */
@@ -26,7 +26,8 @@ export type PickRegion =
   | { mode: 'radius'; center: Point; radius: number }
   | { mode: 'box'; box: SearchBox };
 
-export interface NearbyOptions extends PointIndexOptions {
+/** Chart input for observation, row-key selection or a custom spatial index. */
+export interface NearbyInput extends PointIndexOptions {
   /** Pass createPointIndex from vizfootprint/interaction or implement the four queries. */
   readonly createIndex: PointIndexFactory;
   /** Requested marks, including the pressed mark. Defaults to 1. */
@@ -45,4 +46,10 @@ export interface NearbyOptions extends PointIndexOptions {
   readonly bindRegion?: (command: ((region: PickRegion) => boolean) | null) => void;
   /** Wire a keyboard command to the current picture. Removed commands always return false. */
   readonly bind?: (pick: NearbyPickById | null) => void;
+}
+
+/** The original observer contract keeps the full index and a callable onPick. */
+export interface NearbyOptions extends NearbyInput {
+  readonly createIndex: typeof createPointIndex;
+  readonly onPick: (pick: NearbyPick) => void;
 }

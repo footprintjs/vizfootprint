@@ -7,10 +7,10 @@ import { picker } from './pick.js';
 import { createPreview } from './region.js';
 import { PickControls, PickStatus } from './PickControls.js';
 import { emitPick, quantity, selectedKeys, type PickBinding } from './selection.js';
-import type { NearbyMark, NearbyOptions, NearbyPlot, PickRegion } from './types.js';
+import type { NearbyMark, NearbyInput, NearbyPlot, PickRegion } from './types.js';
 
 export function useNearbyMarks(
-  options: NearbyOptions | undefined,
+  options: NearbyInput | undefined,
   read: () => readonly NearbyMark[],
   plot?: NearbyPlot,
   dropBrush?: () => void,

@@ -18,7 +18,7 @@ export function ChooseLayout() {
 }
 ```
 
-[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
 
 [Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint/studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 

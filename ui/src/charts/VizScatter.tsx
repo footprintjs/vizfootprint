@@ -41,7 +41,7 @@ import { missingPosition } from './positions/missing.js';
 
 import type { TitledColumn } from 'vizfootprint/def';
 import { useCallback, useMemo, useRef, type JSX } from 'react';
-import { useNearbyMarks, type NearbyMark, type NearbyOptions } from './nearby/index.js';
+import { useNearbyMarks, type NearbyMark, type NearbyInput } from './nearby/index.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';
@@ -114,7 +114,7 @@ export interface VizScatterProps {
   readonly viewId?: string;
   readonly data: readonly ScatterDatum[];
   /** Optional tap or keyboard picking on the currently drawn points. */
-  readonly nearby?: NearbyOptions;
+  readonly nearby?: NearbyInput;
   /** DATA fields the axes encode (also the brush emit field) — defaults, overridden by `encoding.x` / `encoding.y`. */
   readonly xField?: string;
   readonly yField?: string;

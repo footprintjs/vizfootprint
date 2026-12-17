@@ -61,8 +61,28 @@ it.each(['radius', 'box', 'lasso'] as const)(
   'supports keyboard %s with anchors, cancellation and a visible focus after resize',
   (mode) => {
     const onEmit = vi.fn();
+    // The keyboard cursor holds row identities. Its search adapter gets geometry alone.
+    const queries: string[][] = [];
+    const createIndex: PointIndexFactory = (points, options) => {
+      const index = createPointIndex(points, options);
+      return {
+        ...index,
+        radius(center, distance) {
+          queries.push(Object.keys(center));
+          return index.radius(center, distance);
+        },
+        lasso(vertices) {
+          queries.push(...vertices.map(vertex => Object.keys(vertex)));
+          return index.lasso(vertices);
+        },
+        box(bounds) {
+          queries.push(Object.keys(bounds));
+          return index.box(bounds);
+        },
+      };
+    };
     const draw = (width: number) => (
-      <VizScatter {...chart} width={width} nearby={{ ...config, mode }} onEmit={onEmit} />
+      <VizScatter {...chart} width={width} nearby={{ ...config, mode, createIndex }} onEmit={onEmit} />
     );
     const r = render(draw(500));
     const slider = r.getByRole('slider', control);
@@ -93,6 +113,8 @@ it.each(['radius', 'box', 'lasso'] as const)(
     expect(onEmit).not.toHaveBeenCalled();
     press('Enter');
     expect(onEmit).toHaveBeenCalledTimes(1);
+    expect(queries).toEqual(mode === 'box' ? [['left', 'top', 'right', 'bottom']]
+      : mode === 'lasso' ? [['x', 'y'], ['x', 'y'], ['x', 'y']] : [['x', 'y']]);
     expect(onEmit.mock.calls[0]![0].rawValue.values).toEqual(
       mode === 'lasso' ? data.map((d) => d.rowIds[0]) : mode === 'box' ? ['key-0', 'key-3'] : ['key-0'],
     );

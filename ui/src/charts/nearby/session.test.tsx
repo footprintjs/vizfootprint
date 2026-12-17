@@ -135,6 +135,49 @@ it('retains all line contributors, withholds incomplete groups and retires old r
   expect(choose(shape)).toBe(false);
 });
 
+it('keeps a nearby row key separate from an identically named line category on tap and replay', async () => {
+  const rows = [{ id: 'B', category: 'A', value: 1 }, { id: 'A', category: 'B', value: 2 }];
+  const session = buildDashboard({
+    data: { readings: { rows, key: 'id' } },
+    actors: { line: { actor: 'user' } },
+    encodings: [{ viewId: 'line', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'category', y: 'value' } }],
+  }).createSession();
+  const view = createSessionView(sessionSource(session), { as: 'user' });
+  await view.refresh();
+  const points = rows.map(({ id, category, value }) => ({ category, value, rowIds: [id] }));
+  function Board() {
+    const { chart } = useViewInteractions(view, 'line', { nearby: { createIndex: createPointIndex, field: 'id' } });
+    return <VizLine {...chart} data={points} dateField="category" />;
+  }
+  const app = render(<Board />);
+  const svg = app.container.querySelector('svg.vzf-line')!;
+  const [a, b] = [...svg.querySelectorAll('.vzf-line-dot')].map(at);
+  const expectRow = () => {
+    expect(view.getState().selections[0]).toMatchObject({ field: 'id', value: { values: ['B'] } });
+    expect(svg.querySelector('circle[r="6"]')?.getAttribute('cx')).toBe(String(a!.clientX));
+    expect.soft(svg.querySelector('.vzf-line-dot.vzf-selected')).toBeNull();
+  };
+  await act(async () => {
+    fireEvent.pointerDown(svg.querySelector('.vzf-line-dot')!, a);
+    fireEvent.pointerUp(svg, a);
+  });
+  expectRow();
+  const picked = session.cursor()!;
+  await act(async () => {
+    const blank = { ...b, clientY: 140 };
+    fireEvent.pointerDown(svg, blank);
+    fireEvent.pointerUp(svg, blank);
+  });
+  expect(view.getState().selections[0]).toMatchObject({ field: 'category', value: 'B' });
+  expect(svg.querySelector('.vzf-line-dot.vzf-selected')?.getAttribute('cx')).toBe(String(b!.clientX));
+  expect(svg.querySelector('circle[r="6"]')).toBeNull();
+  await act(async () => { await view.seek(picked); });
+  expectRow();
+  expect(session.log.records).toHaveLength(2);
+  app.unmount();
+  view.dispose();
+});
+
 it('preserves typed keys and rejects ambiguous, missing and mismatched identities', () => {
   const opt = bindPickCells(base, [{ id: 1 }, { id: '01' }, { id: 2 }, { id: '2' }]);
   expect(opt?.cells?.(['1', '01'])).toEqual([1, '01']);

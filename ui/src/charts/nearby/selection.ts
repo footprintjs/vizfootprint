@@ -1,5 +1,5 @@
 import type { RenderSelection } from '../../contract/types.js';
-import type { NearbyOptions, NearbyPick, PickMode } from './types.js';
+import type { NearbyInput, NearbyPick, PickMode } from './types.js';
 import { matchEmission } from '../../primitives/pointSelect.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import { rowIdOf } from '../hover/index.js';
@@ -18,7 +18,7 @@ export function selectedKeys(field: string | undefined, selection?: RenderSelect
   if (!value?.exclude && Array.isArray(value?.values)) return value.values;
 }
 
-export function emitPick(options: NearbyOptions, mode: PickMode, result: NearbyPick, binding: PickBinding) {
+export function emitPick(options: NearbyInput, mode: PickMode, result: NearbyPick, binding: PickBinding) {
   const { field, cells } = options;
   const { rowIds } = result;
   if (!field) return 'Preview';
