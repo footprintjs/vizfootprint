@@ -12,8 +12,8 @@
  * live words would misdate every earlier bookmark.
  */
 import { useMemo, type ReactNode } from 'react';
-import type { SessionViewState } from 'vizfootprint-ui';
-import { toStory, type StoryPost } from 'vizfootprint-ui/story';
+import type { SessionViewState } from 'vizfootprint/ui';
+import { toStory, type StoryPost } from 'vizfootprint/ui/story';
 import { StoryStage } from '../../story/StoryStage.js';
 import { FigureGrid, pickFigureCells } from '../figure.js';
 import type { DeskChart, DeskStory } from '../types.js';

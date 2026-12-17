@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { VizBar } from 'vizfootprint-ui';
-import { ReportTemplatePicker } from 'vizfootprint-studio/report';
+import { VizBar } from 'vizfootprint/ui';
+import { ReportTemplatePicker } from 'vizfootprint/studio/report';
 
 const bars = renderToStaticMarkup(createElement(VizBar, {
   width: 560, height: 240, data: [{ category: 'Tea', count: 4 }, { category: 'Coffee', count: 7 }], onEmit() {},
@@ -14,21 +14,21 @@ assert.equal((layout.match(/type="radio"/g) || []).length, 3);
 assert.match(layout, /Story layout/);
 
 // A second bundled context would make lazily mounted charts invisible to the host.
-const main = await import('vizfootprint-ui');
-const ctx = await import('vizfootprint-ui/context');
+const main = await import('vizfootprint/ui');
+const ctx = await import('vizfootprint/ui/context');
 for (const key of ['createDashboardContext', 'DashboardContextProvider', 'useChartDescription']) {
   assert.equal(typeof ctx[key], 'function');
   assert.equal(ctx[key], main[key], key);
 }
 for (const name of ['Bar', 'Line', 'Map', 'Scatter', 'Table', 'Frame', 'Histogram', 'Heatmap', 'BoxPlot', 'Network']) {
-  const entry = await import('vizfootprint-ui/' + name.toLowerCase());
+  const entry = await import('vizfootprint/ui/' + name.toLowerCase());
   assert.equal(typeof entry.default, 'function', name);
   assert.equal(entry.default, main['Viz' + name], name);
 }
 
-// Optional chart entries stay out of the main import and compose across package boundaries.
-const { VizCandlestick } = await import('vizfootprint-ui/candlestick');
-const { ReferenceLine } = await import('vizfootprint-ui/reference');
+// Optional chart entries stay out of the main import and compose through separate subpaths.
+const { VizCandlestick } = await import('vizfootprint/ui/candlestick');
+const { ReferenceLine } = await import('vizfootprint/ui/reference');
 assert.equal(main.VizCandlestick, undefined);
 assert.equal(main.ReferenceLine, undefined);
 const quotes = renderToStaticMarkup(createElement(VizCandlestick, {

@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { CHART_REFUSALS, dashboardChartTools, validateChartRecipe, type ChartRefusal, type ChartSnapshot, type DashboardChartPort, type DashboardChartHost, type PendingChart } from 'vizfootprint/dashboard-charts';
-import type { SessionView } from 'vizfootprint-ui';
+import type { SessionView } from 'vizfootprint/ui';
 import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect.js';
 import { DashboardChartApproval, type ChartApproval, type ChartDecision } from './approval.js';
 import { createDashboardChartHistory } from './history.js';

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ChartRecipe } from 'vizfootprint/dashboard-charts';
 import { openLibrary } from '../desk/desk.fixture.js';
-import { timeTravelOf } from 'vizfootprint-ui';
+import { timeTravelOf } from 'vizfootprint/ui';
 import { useDashboardCharts, type DashboardChartsOptions } from './index.js';
 
 afterEach(cleanup);

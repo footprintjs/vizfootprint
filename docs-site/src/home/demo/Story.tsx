@@ -1,7 +1,7 @@
 /** The steps, told as a story. The words, the order and the links all come from the record. */
 import { useEffect, useRef } from 'react';
-import type { SessionViewState } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
+import type { SessionViewState } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
 import { Mini } from './Mini.tsx';
 import { QUESTION, plain } from './names.ts';
 import { glideTo } from './glideTo.ts';

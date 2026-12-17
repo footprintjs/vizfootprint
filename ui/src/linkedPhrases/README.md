@@ -19,7 +19,7 @@ Pointing at a phrase lights the marks it is about on every chart, and pointing a
 
 Before this folder no first-party host held a hover across a dashboard: each chart took a port (`hoverPort`) from whoever drew it, and nothing shared one, so a chart's hover reached no other view. A host now makes one `DashboardHover` per dashboard and hands it to every chart, each on ITS table (`hoverPortOn(useDashboardHover(hover), table, hover.set)`, or `renderHoverOn(hover.get(), table)` into `RenderState.hover` and `RenderState.hoverPartly` through the renderer contract), to the sheet (`hover`, read on its `table`) and to every text. The studio's desk holds one and puts it on its projection (`desk.hover`, `desk.setHover`, `desk.hoverPortOf(viewId)`); a story page holds one for both of its lenses, its beat words and its strip. There is no second hover state.
 
-**One transient hover per actor.** A person points with the pointer or the keyboard, and an agent's look can light rows on the same store (`vizfootprint-ui/pointer` · `OnScreenOptions.hover`). They are two voices, so `set(next, actor?)` takes the actor in the session's own words (`vizfootprint/cause` · `Actor`; absent is `'user'`, and so is a second argument that is not an actor's name) and each actor holds its own transient hover. An actor's `set(null)` ends only its own: the agent clearing its lit rows never wipes the hover of a person whose pointer still rests on a mark. What every view is drawn under (`get()`) is the transient hover set last that still stands, else another that still stands, else the pinned rows. `of(actor)` reads one actor's own hover whoever is drawn on top: the user's is their transient hover, else the pin (a pin is a person's press); an agent's is the rows it lit, never the pin. The same rows set again by one actor is no change: no listener is told and that hover does not go on top, so a pointer moving inside one mark does not cover an agent's lit rows. With one voice the store reads and tells as it did when it held one transient hover (`dashboardHover.actors.test.ts` runs both side by side).
+**One transient hover per actor.** A person points with the pointer or the keyboard, and an agent's look can light rows on the same store (`vizfootprint/ui/pointer` · `OnScreenOptions.hover`). They are two voices, so `set(next, actor?)` takes the actor in the session's own words (`vizfootprint/cause` · `Actor`; absent is `'user'`, and so is a second argument that is not an actor's name) and each actor holds its own transient hover. An actor's `set(null)` ends only its own: the agent clearing its lit rows never wipes the hover of a person whose pointer still rests on a mark. What every view is drawn under (`get()`) is the transient hover set last that still stands, else another that still stands, else the pinned rows. `of(actor)` reads one actor's own hover whoever is drawn on top: the user's is their transient hover, else the pin (a pin is a person's press); an agent's is the rows it lit, never the pin. The same rows set again by one actor is no change: no listener is told and that hover does not go on top, so a pointer moving inside one mark does not cover an agent's lit rows. With one voice the store reads and tells as it did when it held one transient hover (`dashboardHover.actors.test.ts` runs both side by side).
 
 **The hover names its table.** A row id names a row only within its table: two tables keyed `1..N` share every id and none of the rows, so a hover of bare ids would light loan 2 for book 2. The hover is `{ table, ids, related? }`, and a view reads only the ids on its own table. `related` is the same rows on another table, and only the session fills it, from a relation it holds (`savedRows` · `related`); a chart's own hover names its own table alone, so it lights nothing on another table.
 
@@ -59,7 +59,7 @@ Every control is a native `<button>` (WAI-ARIA: a button is reached by Tab and p
 The built-in texts draw the reverse direction as `data-hovered`. A host that draws its own words (a page built from `toStory`'s data, a reply panel, an export) asks the same question as data:
 
 ```ts
-import { litRefs } from 'vizfootprint-ui';
+import { litRefs } from 'vizfootprint/ui';
 
 const lit = litRefs(section.refs ?? [], linking); // `linking` from `usePhraseLinking`, or { hover: hover.get(), rowsOf }
 // pointing at a bar that holds 2 of the 4 rows of "coastal" → [{ ref, index: 0, lit: 'some', hovered: 2, rows: 4 }]
@@ -73,7 +73,7 @@ A host whose agent shares the screen can let it read what the person points at n
 
 ```ts
 import { vizAsTools } from 'vizfootprint/agent';
-import { attentionOf, createDashboardHover } from 'vizfootprint-ui';
+import { attentionOf, createDashboardHover } from 'vizfootprint/ui';
 
 const hover = createDashboardHover(); // the one the charts and the texts already share
 const port = vizAsTools(session, { attention: attentionOf(hover) });
@@ -84,7 +84,7 @@ const port = vizAsTools(session, { attention: attentionOf(hover) });
 - **What it reads.** The person's own hover (`DashboardHover · of('user')`): the mark or phrase under the person's pointer or keyboard focus, else the rows a press pinned (the pin is how a person points on touch, where no hover exists). Nothing hovered and nothing pinned answers `hover: null`.
 - **Which rows.** Every row the hover touches on its own table (`ids`), with those of them hovered only in part named in `partly` (a row that stands for more than the mark covers). The agent's part counts them all under `rows` and says how many are in part, so a mark whose rows are all hovered in part reads as rows under the pointer, never as none. The rows a relation carries to other tables (`related`) are not answered: the agent's part names one table.
 - **It only reads.** The store is asked at each call of the reader. Nothing is set, pinned, kept or recorded, and no listener is told.
-- **The other direction is not this.** `attentionOf` is the person's pointer read by the agent; `viz.hover` and `OnScreenOptions.hover` (`vizfootprint-ui/pointer`) are the agent pointing and the host lighting what it points at.
+- **The other direction is not this.** `attentionOf` is the person's pointer read by the agent; `viz.hover` and `OnScreenOptions.hover` (`vizfootprint/ui/pointer`) are the agent pointing and the host lighting what it points at.
 - **The agent's own look is never handed back as the person's.** `onScreen` calls the host's `hover` with the actor, `hover(state, 'agent')`. A host that passes the store's `set` itself (`onScreen(port, { hover: hover.set, … })`) is right with no change: the lit rows are the agent's hover, the views are drawn under them while they last, `attentionOf` keeps answering the person's own hover, and when the look ends the person's hover shows again. A host that wraps `set` must pass the actor on, `(state, actor) => hover.set(state, actor)`: a wrapper that drops it lights the rows in the person's voice, and the agent then reads its own look as the person's pointer.
 
 ## The accessible pattern
@@ -94,7 +94,7 @@ The words go in the phrase's `aria-description` (WAI-ARIA 1.3; `aria-details` wo
 ## Example
 
 ```tsx
-import { NoteCell, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, VizBar } from 'vizfootprint-ui';
+import { NoteCell, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, VizBar } from 'vizfootprint/ui';
 
 const hover = createDashboardHover(); // one per dashboard
 

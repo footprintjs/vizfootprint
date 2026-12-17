@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { numberText } from 'vizfootprint/def';
-import { useChartDescription } from 'vizfootprint-ui';
+import { useChartDescription } from 'vizfootprint/ui';
 import { chartContext } from './context.js';
 import type { ChartData, ChartRecipe } from 'vizfootprint/dashboard-charts';
 import { DashboardPlot, type DashboardPlotOptions } from './DashboardPlot.js';

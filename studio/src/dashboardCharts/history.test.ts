@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { serializeLog } from 'vizfootprint/log';
 import { vizAsTools } from 'vizfootprint/agent';
-import { timeTravelOf } from 'vizfootprint-ui';
+import { timeTravelOf } from 'vizfootprint/ui';
 import type { ChartChange } from 'vizfootprint/dashboard-charts';
 import { openLibrary } from '../desk/desk.fixture.js';
 import { createDashboardChartHistory } from './index.js';

@@ -36,7 +36,7 @@
  * IT IS A PLACE A POINTER SHOWS A CONDITION AT. Each column option carries
  * `data-field`, `data-type` (its declared type) and `data-conditions` (the
  * comparisons that type is offered, space-separated), so `placementOf`
- * (`vizfootprint-ui/pointer`) finds the panel that makes an agent's condition
+ * (`vizfootprint/ui/pointer`) finds the panel that makes an agent's condition
  * and highlights it there, whatever column the form shows now. A panel that
  * cannot land a condition (`readOnly`, or no `onEmit`) carries none of them:
  * it is not where a person makes one, and the pointer finds no place there.

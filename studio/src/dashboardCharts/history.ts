@@ -1,4 +1,4 @@
-import { cellOrderFromLayoutValue, cellOrderToLayoutValue, pathToRoot, type SessionView } from 'vizfootprint-ui';
+import { cellOrderFromLayoutValue, cellOrderToLayoutValue, pathToRoot, type SessionView } from 'vizfootprint/ui';
 import { contentName } from 'vizfootprint/def';
 import { validateChartRecipe, type ChartChange, type ChartRecipe } from 'vizfootprint/dashboard-charts';
 

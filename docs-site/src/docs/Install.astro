@@ -1,23 +1,18 @@
 ---
 import { Code } from '@astrojs/starlight/components';
-import { PACKAGES } from './entries';
-import { archive, DOWNLOAD, INSTALL, ON_NPM, RELEASES, TAG, VERSION } from './packages';
+import { ARCHIVE, DOWNLOAD, installCommand, ON_NPM, RELEASES, TAG, VERSION } from './packages';
 ---
 
+<p>One install includes the session, charts and Studio.</p>
 {
   !ON_NPM && (
-    <>
-      <p>
-        Save these four archives and <a href={`${DOWNLOAD}/SHA256SUMS`}>SHA256SUMS</a> from{' '}
-        <a href={`${RELEASES}/tag/${TAG}`}>GitHub release {VERSION}</a> in your app directory.
-      </p>
-      <ul>
-        {PACKAGES.map(({ from }) => <li><a href={`${DOWNLOAD}/${archive(from)}`}>{archive(from)}</a></li>)}
-      </ul>
-      <p>Run this in the same directory. It checks all four files and installs core and UI only if every checksum passes.</p>
-    </>
+    <p>
+      Save <a href={`${DOWNLOAD}/${ARCHIVE}`}>{ARCHIVE}</a> and <a href={`${DOWNLOAD}/SHA256SUMS`}>SHA256SUMS</a> from{' '}
+      <a href={`${RELEASES}/tag/${TAG}`}>GitHub release {VERSION}</a> in your app directory.
+      Run this there to verify and install the archive.
+    </p>
   )
 }
-<Code code={INSTALL} lang="sh" frame="none" />
+<Code code={installCommand(ON_NPM)} lang="sh" frame="none" />
 
 {ON_NPM && <p>For older versions, <a href={RELEASES}>download the matching archives and checksums</a>.</p>}

@@ -3,7 +3,7 @@
 Charts share these functions for coordinates, input and accessible output. A point selection, for example, carries the bound field and the original cell value. A number or boolean can have the same label as a string on an axis.
 
 ```ts
-import { pointEmission } from 'vizfootprint-ui';
+import { pointEmission } from 'vizfootprint/ui';
 
 pointEmission('region', 'East');
 // { rawValue: 'East', encoding: { kind: 'point', field: 'region' } }

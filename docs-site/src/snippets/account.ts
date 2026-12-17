@@ -1,5 +1,5 @@
 import { buildDashboard, vizAsTools } from 'vizfootprint';
-import { createPointer, onScreen } from 'vizfootprint-ui/pointer';
+import { createPointer, onScreen } from 'vizfootprint/ui/pointer';
 import { rows, views } from './rows.ts';
 
 const dashboard = buildDashboard({ data: { flights: { rows, key: 'id' } }, actors: { flown: { actor: 'user' } } });

@@ -22,7 +22,7 @@
  * always the truth.
  *
  * ONE TRANSIENT HOVER PER ACTOR. A person points with the pointer or the
- * keyboard; an agent's look can light rows too (`vizfootprint-ui/pointer` ·
+ * keyboard; an agent's look can light rows too (`vizfootprint/ui/pointer` ·
  * `OnScreenOptions.hover`). The two are different voices, so `set` takes the
  * actor in the session's own words (`vizfootprint/cause` · `Actor`; absent is
  * `'user'`) and each actor holds its own hover: an actor's `set(null)` ends

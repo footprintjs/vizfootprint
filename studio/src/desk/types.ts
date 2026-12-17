@@ -39,7 +39,7 @@ import type {
   SessionViewState,
   SheetColumn,
   SheetData,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 import type { ViewWindow } from 'vizfootprint/session';
 import type { DeskTokens } from './tokens.js';
 

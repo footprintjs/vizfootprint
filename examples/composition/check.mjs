@@ -33,7 +33,7 @@ try {
     return route.fulfill({ contentType: 'application/javascript', body: Buffer.from(scripts.get(file)) });
   });
   await page.goto(site, { waitUntil: 'domcontentloaded' });
-  await page.addStyleTag({ path: require.resolve('vizfootprint-ui/styles.css') });
+  await page.addStyleTag({ path: require.resolve('vizfootprint/ui/styles.css') });
   const read = () => page.evaluate(() => window.composition.read());
   const draw = update => page.evaluate(next => window.composition.draw(next), update);
   const receive = () => page.evaluate(() => window.composition.receive());

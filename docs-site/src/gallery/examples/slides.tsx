@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { waitBins, type ExampleProps } from '../cafe.ts';
 import { walk } from '../walk.ts';
-import { VizHistogram, useSessionView, useViewInteractions } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
-import { StorySlides } from 'vizfootprint-ui/story/page';
+import { VizHistogram, useSessionView, useViewInteractions } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
+import { StorySlides } from 'vizfootprint/ui/story/page';
 
 export default function Example({ view, session }: ExampleProps) {
   useEffect(() => void walk(session).then(() => view.refresh()), [session, view]);

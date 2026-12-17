@@ -24,7 +24,7 @@ charts' side of it.
 ## Example
 
 ```tsx
-import { VizScatter, locatePort } from 'vizfootprint-ui';
+import { VizScatter, locatePort } from 'vizfootprint/ui';
 
 const where = locatePort();
 <VizScatter data={points} locate={where} />;

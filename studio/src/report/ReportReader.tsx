@@ -19,7 +19,7 @@ export type ReportReaderProps = FindingReportProps & (
 
 // Keep the page module out of the ordinary report's load path.
 type Step = { id: string; paragraph: ReportParagraph };
-const Slides = lazy(async () => ({ default: (await import('vizfootprint-ui/story/page')).StorySlides<Step> }));
+const Slides = lazy(async () => ({ default: (await import('vizfootprint/ui/story/page')).StorySlides<Step> }));
 
 /** A controlled presentation of the same findings, grants and chart registrations. */
 export function ReportReader({

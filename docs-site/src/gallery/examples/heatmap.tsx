@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizHeatmap, useViewInteractions } from 'vizfootprint-ui';
+import { VizHeatmap, useViewInteractions } from 'vizfootprint/ui';
 import { hourCells } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

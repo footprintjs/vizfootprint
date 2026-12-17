@@ -2,10 +2,10 @@
 
 One job: run long work in **slices**, so a big chart is drawn over several frames and the page gets its turn between them, instead of being held for the whole draw. The scheduler yields between slices and logs every overrun; a step that cannot be cut smaller than the budget still holds the page for that step (see [what it does not do](#what-it-does-not-do)). A chart hands the scheduler a job whose step works until a deadline and says how far it has come; the scheduler runs the steps across frames, the most urgent job first, and says how every job ended.
 
-It is framework-free (no React, no DOM) and has one door, `index.ts`, which is also the package door `vizfootprint-ui/scheduler`. Nothing else in the package imports it statically (`door.test.ts` fails if something does), so a chart loads it with a dynamic `import()` the first time it has a big draw, and an app whose charts are small never bundles it.
+It is framework-free (no React, no DOM) and has one door, `index.ts`, which is also the package door `vizfootprint/ui/scheduler`. Nothing else in the package imports it statically (`door.test.ts` fails if something does), so a chart loads it with a dynamic `import()` the first time it has a big draw, and an app whose charts are small never bundles it.
 
 ```ts
-const { createScheduler } = await import('vizfootprint-ui/scheduler');
+const { createScheduler } = await import('vizfootprint/ui/scheduler');
 
 const scheduler = createScheduler(); // animation frames in a browser, a timer elsewhere; an 8 ms budget
 const owner = new AbortController(); // the chart's: abort it on unmount

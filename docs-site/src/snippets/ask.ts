@@ -1,5 +1,5 @@
 import { vizAsTools } from 'vizfootprint';
-import { createPointer, onScreen } from 'vizfootprint-ui/pointer';
+import { createPointer, onScreen } from 'vizfootprint/ui/pointer';
 import { session } from './connect.ts';
 import { views } from './rows.ts';
 

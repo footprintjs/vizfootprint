@@ -8,10 +8,10 @@ store. A citation never grants access.
 
 ```tsx
 import { useState } from 'react';
-import { pinCitation, WorkspaceStory } from 'vizfootprint-studio/workspace';
+import { pinCitation, WorkspaceStory } from 'vizfootprint/studio/workspace';
 import type {
   ResolveFigure, WorkspaceCitation, WorkspaceSlide,
-} from 'vizfootprint-studio/workspace';
+} from 'vizfootprint/studio/workspace';
 
 function save(id: string, text: string, left: WorkspaceCitation, right: WorkspaceCitation): WorkspaceSlide {
   return { id, text, citations: [pinCitation(left), pinCitation(right)] };

@@ -1,5 +1,5 @@
 /** What the snippets stand on: the flight rows, and a stand-in for a page that is not there when the checks run. */
-import type { ViewLookup } from 'vizfootprint-ui/pointer';
+import type { ViewLookup } from 'vizfootprint/ui/pointer';
 import { ROWS, flightBars } from '../home/demo/bars.ts';
 
 export const rows = ROWS.map((row) => ({ ...row }));

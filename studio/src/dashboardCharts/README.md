@@ -4,7 +4,7 @@ Load the read-only chart panel separately from the dashboard editor and the repo
 
 ```tsx
 import { buildChart, type ChartRecipe } from 'vizfootprint/dashboard-charts';
-import { DashboardChart } from 'vizfootprint-studio/dashboard-charts';
+import { DashboardChart } from 'vizfootprint/studio/dashboard-charts';
 
 const recipe: ChartRecipe = {
   id: 'service-wait',
@@ -56,7 +56,7 @@ No global style import is necessary. A figure exposes `data-vzf="dashboard-chart
 
 ## Let an assistant propose a chart in your existing grid
 
-Import `useDashboardCharts` from `vizfootprint-studio/dashboard-charts` in the
+Import `useDashboardCharts` from `vizfootprint/studio/dashboard-charts` in the
 component that owns the Desk and chat. Use a fresh instance per viewer and
 conversation. The comparison above can share the Desk's existing selection
 handler, mark colours and dimensions.
@@ -100,7 +100,7 @@ only for the same field. For a custom grid, render `DashboardChart` with
 ## Record a change on the time bar
 
 Use the same refreshed native view for the Desk and the hook. Create it with
-`createSessionView(sessionSource(session), { as: 'user' })` from `vizfootprint-ui`.
+`createSessionView(sessionSource(session), { as: 'user' })` from `vizfootprint/ui`.
 Keep automatic refresh on. Approval writes one layout step for up to six optional
 charts. A selection or saved note makes its own step. Proposals, refusals, hovering
 and replaying do not append steps. An empty rail has no numbered position.
@@ -133,7 +133,7 @@ for slides and scrolling findings.
 ## Follow the viewer's decision
 
 ```tsx
-import { DashboardChartApproval, useDashboardCharts } from 'vizfootprint-studio/dashboard-charts';
+import { DashboardChartApproval, useDashboardCharts } from 'vizfootprint/studio/dashboard-charts';
 
 const extra = useDashboardCharts({
   ...options,
@@ -155,7 +155,7 @@ layout before trying again. Keep the component keyed by viewer and conversation.
 The default control uses the dashboard's surface, ink and line tokens.
 Outside the desk's themed subtree the control has light defaults. For dark
 mode or a custom palette, wrap the dashboard and the approval area in the
-same `VizTheme` from `vizfootprint-ui`, or give both areas matching tokens.
+same `VizTheme` from `vizfootprint/ui`, or give both areas matching tokens.
 `extra.pending` is stable until the proposal changes. When present, pass it to
 `<DashboardChartApproval pending={extra.pending} />` in a separate host region
 or draw your own buttons over `pending.result`, `pending.approve()` and

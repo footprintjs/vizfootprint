@@ -1,5 +1,5 @@
 /**
- * The adapter contract — the ONE normalized shape every vizfootprint-ui
+ * The adapter contract — the ONE normalized shape every vizfootprint/ui
  * component consumes. It is deliberately framework-neutral: a plain object tree
  * with pre-derived flags, so a React hook, a Svelte store, or a vanilla render
  * loop can all read it the same way. The two supported SOURCES (an in-process

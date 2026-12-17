@@ -1,6 +1,6 @@
 import { orders, type ExampleProps } from '../cafe.ts';
-import { useViewInteractions } from 'vizfootprint-ui';
-import { Headline } from 'vizfootprint-ui/infographic';
+import { useViewInteractions } from 'vizfootprint/ui';
+import { Headline } from 'vizfootprint/ui/infographic';
 
 export default function Example({ view }: ExampleProps) {
   const { keep } = useViewInteractions(view, 'waits');

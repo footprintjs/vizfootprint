@@ -1,14 +1,14 @@
 # Interactive maps
 
-Import `GeoMap` from `vizfootprint-ui/geo` for session navigation, projected layers and area filters. The plain `vizfootprint-ui/map` entry stays independent. Use the shared stylesheet and put the map under a `vzf` ancestor.
+Import `GeoMap` from `vizfootprint/ui/geo` for session navigation, projected layers and area filters. The plain `vizfootprint/ui/map` entry stays independent. Use the shared stylesheet and put the map under a `vzf` ancestor.
 
 ```tsx
 import { lazy, Suspense } from 'react';
-import type { MapScene } from 'vizfootprint-ui/geo';
-import 'vizfootprint-ui/styles.css';
+import type { MapScene } from 'vizfootprint/ui/geo';
+import 'vizfootprint/ui/styles.css';
 
 const MapView = lazy(async () => ({
-  default: (await import('vizfootprint-ui/geo')).GeoMap,
+  default: (await import('vizfootprint/ui/geo')).GeoMap,
 }));
 
 export function MapPanel({ scene }: { scene: MapScene }) {
@@ -20,7 +20,7 @@ export function MapPanel({ scene }: { scene: MapScene }) {
 }
 ```
 
-Supply a refreshed user session `view`, its registered `viewId`, the table's `regionField`, a GeoJSON Polygon or MultiPolygon collection in `geo`, and `data` containing one `{ region, value }` per key. Use immutable boundaries. Counts are the default. Use `valueKind="metric"` for nonnegative measurements where zero is a measured value. A repeated measurement is ambiguous. Unmatched values cannot stretch the colour scale. Use [regional counts](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/data/regions/README.md) to aggregate before rendering.
+Supply a refreshed user session `view`, its registered `viewId`, the table's `regionField`, a GeoJSON Polygon or MultiPolygon collection in `geo`, and `data` containing one `{ region, value }` per key. Use immutable boundaries. Counts are the default. Use `valueKind="metric"` for nonnegative measurements where zero is a measured value. A repeated measurement is ambiguous. Unmatched values cannot stretch the colour scale. Use [regional counts](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/data/regions/README.md) to aggregate before rendering.
 
 ## Choose a frame
 

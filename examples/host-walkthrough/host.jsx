@@ -5,9 +5,9 @@ import { buildDashboard } from 'vizfootprint/def';
 import { buildChart, dashboardChartTools } from 'vizfootprint/dashboard-charts';
 import { vizAsTools } from 'vizfootprint/agent';
 import { openOrderedHistory, readNoteCitation, restoreOrderedHistory } from 'vizfootprint/session';
-import { createDashboardContext, DashboardContextProvider, createSessionView, sessionSource } from 'vizfootprint-ui';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
-import { createDashboardChartHistory, DashboardChart } from 'vizfootprint-studio/dashboard-charts';
+import { createDashboardContext, DashboardContextProvider, createSessionView, sessionSource } from 'vizfootprint/ui';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
+import { createDashboardChartHistory, DashboardChart } from 'vizfootprint/studio/dashboard-charts';
 
 const rows = [{ id: 'n', desk: 'North', wait: 8 }, { id: 's', desk: 'South', wait: 3 }];
 const identity = { stream: 'desks', generation: '1', dataRevision: 'sample-1' };

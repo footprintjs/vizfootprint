@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { assertUnified } from './isolated.mjs';
 import { archivesFor } from './archives.mjs';
 import { readerDependencies, verifyReaderGraph } from './reader-cohort.mjs';
 
@@ -11,7 +12,7 @@ const json = path => JSON.parse(readFileSync(path, 'utf8'));
 function dependencies(lock, packs, context) {
   const version = key => lock['node_modules/' + key].version;
   const deps = Object.fromEntries(packs.map(({ name, filename }) => [name, 'file:./' + filename]));
-  const locked = ['esbuild', '@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom'];
+  const locked = ['esbuild', '@types/node', '@types/react', '@types/react-dom', 'typescript', 'react', 'react-dom', 'vega', 'vega-lite'];
   // Desk, Make and Story all use this peer, even in a host without an agent.
   deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
   if (context.full) {
@@ -21,16 +22,16 @@ function dependencies(lock, packs, context) {
   return { ...deps, ...readerDependencies(context) };
 }
 
-function inspect({ name, dir, bytes, version }, { root, scratch, report, full }, entries) {
+function inspect({ name, bytes, version }, { root, scratch, report, full }, entries) {
   const installed = join(scratch, 'node_modules', name);
   const active = json(join(installed, 'package.json'));
   assert.equal(active.name, name);
   assert.equal(active.version, version);
-  assert.deepEqual(active.exports, json(join(root, dir, 'package.json')).exports, name + ' stale exports');
+  assert.deepEqual(active.exports, json(join(root, 'package.json')).exports, name + ' stale exports');
   const files = new Set(readdirSync(installed, { recursive: true })
     .filter(path => statSync(join(installed, path)).isFile()).map(path => path.split(sep).join('/')));
-  for (const path of ['LICENSE', 'README.md']) {
-    assert(readFileSync(join(installed, path)).equals(readFileSync(join(root, dir, path))), name + ' stale ' + path);
+  for (const path of ['LICENSE', 'README.md', 'ui/README.md', 'studio/README.md', 'bridges/vega-lite/README.md']) {
+    assert(readFileSync(join(installed, path)).equals(readFileSync(join(root, path))), name + ' stale ' + path);
   }
   const tests = [...files].filter(path => /(?:^|[./])(?:__tests__|tests?|fixtures?|coverage\.helpers)[./]|\.spec\./.test(path));
   report.packs.push({
@@ -56,7 +57,9 @@ export function install(context) {
   const options = ['--ignore-scripts', '--strict-peer-deps', '--no-audit', '--no-fund', '--fetch-retries=1',
     '--registry=https://registry.npmjs.org', online ? '--prefer-offline' : '--offline'];
   run('npm', ['install', '--package-lock-only', ...options]);
-  verifyReaderGraph(json(join(scratch, 'package-lock.json')), context);
+  const lockfile = json(join(scratch, 'package-lock.json'));
+  verifyReaderGraph(lockfile, context);
+  assertUnified(lockfile);
   run('npm', ['ci', ...options]);
   const installed = json(join(scratch, 'package-lock.json')).packages;
   const entries = { assets: [], modules: [], excluded: [] };

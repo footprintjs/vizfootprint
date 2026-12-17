@@ -1,4 +1,4 @@
-# `vizfootprint-studio/cards` — the card a demo cannot get wrong
+# `vizfootprint/studio/cards` — the card a demo cannot get wrong
 
 A gallery of demos needs to say what each one covers. Every such list ever
 written by hand has gone stale: somebody adds a view, forgets the list, and the
@@ -15,7 +15,7 @@ library's own two readers and holds no knowledge of its own:
 | which gesture makes which verb? | **nobody** — a person writes it | as true as its author |
 
 ```tsx
-import { DemoGallery } from 'vizfootprint-studio/cards';
+import { DemoGallery } from 'vizfootprint/studio/cards';
 
 <DemoGallery
   heading="What the demos cover"

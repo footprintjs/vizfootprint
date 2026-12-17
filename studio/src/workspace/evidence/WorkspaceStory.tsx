@@ -13,7 +13,7 @@ export interface WorkspaceStoryProps {
   readonly resolve: ResolveFigure;
 }
 
-const Slides = lazy(async () => ({ default: (await import('vizfootprint-ui/story/page')).StorySlides<WorkspaceSlide> }));
+const Slides = lazy(async () => ({ default: (await import('vizfootprint/ui/story/page')).StorySlides<WorkspaceSlide> }));
 
 /** Reuses Studio's slide navigation. No reference to a live cursor or action port. */
 export function WorkspaceStory({ slides, index, onIndexChange, resolve }: WorkspaceStoryProps): JSX.Element {

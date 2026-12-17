@@ -10,9 +10,9 @@ Create one port per viewer, outside the chart render. Import the UI
 stylesheet once. Give the mounted chart the port's stable binding.
 
 ```tsx
-import 'vizfootprint-ui/styles.css';
-import { VizBar } from 'vizfootprint-ui';
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import 'vizfootprint/ui/styles.css';
+import { VizBar } from 'vizfootprint/ui';
+import { createVizScreenTools } from 'vizfootprint/ui/pointer';
 
 function createViewer(revision: () => string | null) {
   let turn = new AbortController();

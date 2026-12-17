@@ -1,4 +1,4 @@
-/** Verify four existing archives, or pack a built checkout. Never publishes. */
+/** Verify a release archive, or pack a built checkout. Never publishes. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -61,7 +61,9 @@ try {
   // Mosaic brings the optional database into the full consumer.
   test(full ? 'lazy-duckdb-chunk' : 'browser-entries-without-duckdb',
     () => run(process.execPath, ['first-install.mjs', full ? 'with-db' : 'no-db']));
-  const names = full ? namedImports(scratch, report.packs) : [];
+  write('split.mjs', fixture('split.mjs'));
+  test('lazy-readme-chart-and-report', () => run(process.execPath, ['split.mjs']));
+  const names = full ? namedImports(scratch) : [];
   report.docImports = names.length;
   write('selected.mjs', 'export const {assets,modules,names}=' + JSON.stringify({ ...entries, names }) + ';');
   write('entries.mjs', fixture('entries.mjs'));

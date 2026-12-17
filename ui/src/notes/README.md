@@ -3,7 +3,7 @@
 A note is words on the dashboard: the prose plane's `note:<id>` subject, with an author, refs and a basis, rendered as a cockpit cell.
 
 ```tsx
-import { NoteCell, linkablesOf, mentionWorldOf } from 'vizfootprint-ui';
+import { NoteCell, linkablesOf, mentionWorldOf } from 'vizfootprint/ui';
 
 const world = mentionWorldOf(state);
 const linkables = linkablesOf(state);

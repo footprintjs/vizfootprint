@@ -1,14 +1,14 @@
 # VizFootprint package boundaries
 
-`package.json` lists the public imports of each package. A source file can move without breaking a consumer that imports through those entries.
+`package.json` lists the public imports of `vizfootprint`. A source file can move without breaking a consumer that imports through those entries.
 
-Only `vizfootprint`, `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` are public release packages. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md).
+Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/scripts/release/README.md).
 
 ---
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-The core package exposes nineteen module entries and its manifest.
+The table lists the nineteen core module entries and the manifest. The [package guide](src/library.md) lists all typed imports, including charts, Studio and the Vega-Lite bridge.
 
 | door | what it is |
 |---|---|
@@ -291,70 +291,38 @@ Three consequences to know:
 `npm run build` → `tsc -p tsconfig.build.json` → `dist/`, holding the emitted
 `.js` beside its `.d.ts`, its `.js.map` and its `.d.ts.map`.
 
-**Why tsc and not esbuild**, given the ui package bundles with esbuild: because
-the two packages ship different things. `vizfootprint-ui` is a component library
-whose consumers want a bundle and a UMD file for a `<script>` tag; this is a
-plain ESM module graph with nineteen module entries, and bundling it would either
-duplicate shared code across every entry or force a chunking scheme to avoid it.
-Transpiling the graph in place keeps `source/file` from pulling `node:fs` into
-anything that did not ask for it, which is Law 3's whole point. And tsc emits
-the declarations in the same pass, from the same program, so the `.js` and the
-`.d.ts` cannot disagree.
-
-The honest note: the repo's own `tsconfig.json` already said
-`"declaration": true, "outDir": "dist", "rootDir": "src"`. The build it
-described had simply never been given a script. This is that build, plus a
-`tsconfig.build.json` that lets it emit and names the three things that never
-ship — `*.test.ts`, `*.fixture.ts`, `*.coverage.helpers.ts`.
-
-`dist/` is gitignored. Anything that resolves a door — the ui package's
-type-check, the demo, Node — needs `npm run build` to have run first.
+The core remains a plain ESM graph so entries can share modules and keep
+`node:fs` confined to the file reader. The UI and Studio workspaces build
+bundles and separate declarations. The root install builds core first, then
+UI, the Vega-Lite bridge and Studio. Rebuild affected workspaces before
+testing a change in the demos.
 
 ### Two resolutions, one list
 
-The exports map points every door at `dist/`. A **test run inside this checkout
-does not go there**: the three vitest configs (root, `ui/`, `bridges/vega-lite/`)
-resolve the doors back to `src/` through the one shared list in
-`vitest.alias.mjs`. Two reasons, both load-bearing, and both written at the top
-of that file: coverage is enforced at 100% over `src/**` and would credit none of
-a `dist/` load, and `dist/` is a second copy of every module — a test file
-holding the fixture from `src` and the builder from `dist` would be holding two
-libraries, with two commit-id counters, and the failure would read as a bug in
-the library rather than in the resolution.
+An app resolves public imports through the root `exports` map into the
+corresponding build directory. A source test needs every import to resolve
+to the same source module. Mixing a builder from `dist/` with a fixture from
+`src/` would load two registries, two commit counters and incomplete coverage.
 
-`vitest.alias.mjs` and the `exports` map are the same list twice. **A door added
-to one and not the other is the drift to watch for**, and it shows up as a test
-that passes while the demo cannot resolve the import, or the reverse.
-
-**`packaging.test.mjs` (beside this file) reads both lists and fails if they
-name different doors** — or different modules behind the same door — with a
-sentence naming the side the door is missing from. It is the one thing here that
-is enforced rather than remembered.
+`vitest.alias.mjs` maps core imports to `src/` using `DOORS`.
+`packaging.test.mjs` checks that list against the core exports. For the
+workspace entries, the guide generator and test aliases use the same mapping
+from each exported declaration to its source file.
 
 ---
 
 ## Consumers
 
-`ui/` and `bridges/vega-lite/` are workspaces inside this package and each
-carries `"vizfootprint": "file:.."` (`file:../..` for the bridge) in
-`devDependencies`, which is what makes `node_modules/vizfootprint` a symlink to
-the checkout root. Both also declare it as a `peerDependency`, at `^<version>` of
-the release they ship in (the four packages share one version; see
-[the release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md)): the ui package's
-ESM bundles externalize the library, so the APP resolves it, once — never a copy
-inside `ui/dist`.
+Consumers install one archive and import only the features they need. Loading
+`vizfootprint/session` requires no React. A React app can load a chart on
+demand with `import('vizfootprint/ui/bar')`. The [install table](README.md#status-and-install)
+covers the optional StoryDeck and Vega-Lite peers.
 
-`vizfootprint-demo` is the outside consumer, and it is deliberately the only one
-with **no alias**. It carries `"vizfootprint": "file:../vizfootprint"` as a real
-dependency and resolves every door through the exports map to `dist/`, which is
-the point: it is the clean room where the built entry points either work or do
-not. The family's standing warning applies — a `file:` link plus `npm link` will
-happily mask a resolution bug that a real install would catch. What is enforced
-today: `packaging.test.mjs` keeps the `exports` map and the `DOORS` list
-identical and every entry under `dist/`, and the demo's own typecheck, tests and
-`web:build` resolve the doors it imports through the exports map. No check yet
-resolves all nineteen module entries from the demo and reads the path back — the checklist's
-step 6 is done by hand when a door is added.
+The UI and Studio builds keep shared VizFootprint imports external. This lets
+charts and a desk in the same app use one session registry. Use the
+[release checks](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/scripts/release/README.md)
+to verify the packed archive in an isolated app. Local workspace links can
+conceal missing files and undeclared dependencies.
 
 ---
 
@@ -367,16 +335,16 @@ step 6 is done by hand when a door is added.
 3. **If Law 3 applies, mint the subpath**, and write the reason into the
    barrel's own header the way `src/source/index.ts` does — the next person
    deciding this will read the barrel, not this file.
-4. **Add it in BOTH places**: the `exports` map in `package.json` and the `DOORS`
-   list in `vitest.alias.mjs`. One without the other is the drift Law 4's last
-   section describes — and `packaging.test.mjs` fails the suite until both name
-   it.
-5. **Add the row to Law 1's table.** A door nobody can find is a door nobody
-   uses, and the next reader will reach for a relative path instead.
-6. **Prove it resolves**, from the demo and not from here: `import.meta.resolve`
-   should name a file under `dist/`, and the symbol should come back off the
-   module. The alias makes an in-repo test a poor witness, on purpose.
-
+4. **Update the public exports.** For core, update the root `package.json`
+   and `DOORS` in `vitest.alias.mjs`. For a workspace, update its own
+   manifest and mirror its entries under the correct root prefix.
+   `scripts/release/unified/manifest.mjs` defines this mapping.
+5. **Document the entry.** Add a task to `scripts/guides/library.mjs` and run
+   `npm run docs:generate` and `npm run docs:check`. Add core entries to
+   the table above.
+6. **Verify a real install.** From an app with the packed release installed,
+   check that `import.meta.resolve` points to a built module, then import the
+   symbol and run the example.
 
 ## Shared assertion dependency
 

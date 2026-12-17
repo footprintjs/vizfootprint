@@ -114,7 +114,7 @@ function readingWords(stored: StoredRange): string | undefined {
 
 /**
  * THE WORDS OF A RANGE — the one owner, for a commit's chip and sentence and
- * for a chart's range in force (`vizfootprint-ui/primitives/rangeInForce.ts`).
+ * for a chart's range in force (`ui/src/primitives/rangeInForce.ts`).
  * Each end is kept, left out (`{ exclusive: v }`) or absent (`null`); `say`
  * prints one end's value. A closed pair reads `20 – 30`; an end that leaves
  * its value out reads by its own comparison — numbers "more than" / "less
@@ -189,7 +189,7 @@ export function rangeWords(bounds: unknown, say: (value: number | string) => str
 
 /**
  * ONE END OF A RANGE, SAID BY ITSELF — what a brush's thumb says for the end
- * it holds (`vizfootprint-ui/primitives/rangeInForce.ts` · `endSaid`), in the
+ * it holds (`ui/src/primitives/rangeInForce.ts` · `endSaid`), in the
  * words {@link rangeWords} uses for the same end of the same range: a kept
  * end as its value (and its moment, where the range's words say it), an end
  * that leaves its value out by its own comparison ("less than 30", "after

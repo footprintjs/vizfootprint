@@ -29,9 +29,9 @@ export function resolveFrom(lock, from, name) {
 }
 
 /**
- * Every way the lock fails to give `from` (the host's workspace) the release `version`: one of the
- * four packages missing or at another version, or a first-party peer that resolves, from where its
- * package sits, to another version. Each is a sentence; empty when the release is whole.
+ * Legacy split-install regression for the original workspace graph. Detect any of the
+ * four packages missing, stale or resolving an older peer from where the
+ * package sits. The public single-package check uses resolveFrom directly.
  */
 export function placementProblems(lock, from, version) {
   const problems = [];

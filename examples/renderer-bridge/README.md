@@ -10,21 +10,21 @@ then replaces its SVG marker at the same position with the same value.
 
 ## Run from local packages
 
-Use Node 22 or 24, npm and a Playwright 1.61.1 Chromium installation. Build the core and UI archives from the same checkout as this example. To use a local Chrome executable instead, set `CHROME` to its full path.
+Use Node 22 or 24, npm and a Playwright 1.61.1 Chromium installation. Use the VizFootprint archive built from the same checkout as this example. To use a local Chrome executable instead, set `CHROME` to its full path.
 
 ```sh
-node examples/renderer-bridge/smoke.mjs /path/to/core.tgz /path/to/ui.tgz
-node examples/renderer-bridge/smoke.mjs /path/to/core.tgz /path/to/ui.tgz --matrix=current
+node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-10.0.0.tgz
+node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-10.0.0.tgz --matrix=current
 ```
 
-Use the same core and UI archives for both runs. Each command creates a temporary project, installs the archives and [pinned example dependencies](matrix.mjs) with strict peer checks, compiles [the public TypeScript caller](contract.tsx), runs Chromium, prints JSON and removes the project. The `installed` section records the matrix, installed versions and SHA-256 of each archive. No server, model, external dataset or published Viz package is needed. The renderer libraries stay in the example install. Use your own Highcharts license as applicable.
+Use the same archive for both runs. Each command creates a temporary project, installs the archive and [pinned example dependencies](matrix.mjs) with strict peer checks, compiles [the public TypeScript caller](contract.tsx), runs Chromium, prints JSON and removes the project. The `installed` section records the matrix, installed versions and SHA-256 of the archive. No server, model, external dataset or published Viz package is needed. The renderer libraries stay in the example install. Use your own Highcharts license as applicable.
 
 | Matrix | visx shape and scale | Highcharts | FootPrintJS | Foottrace |
 | --- | --- | --- | --- | --- |
 | `matched` (default) | 3.12.0 | 12.6.2 | 14.0.0 | 2.2.0 |
 | `current` | 4.0.0 | 13.1.1 | 15.0.0 | 3.3.1 |
 
-Both use React 18.3.1. The default retains the original renderer versions and engine floor. Use `current` with a core archive that accepts FootPrintJS 15. Compare sizes within each run. The two matrices change both the renderer dependencies and the host engine.
+Both use React 18.3.1. The default retains the original renderer versions and engine floor. Use `current` with an archive that accepts FootPrintJS 15. Compare sizes within each run. The two matrices change both the renderer dependencies and the host engine.
 
 For an interactive page append `native`, `visx` or `highcharts` to the command. Try this with the keyboard alone.
 
@@ -35,7 +35,7 @@ For an interactive page append `native`, `visx` or `highcharts` to the command. 
 
 ## Bind a chart
 
-The [host](dashboard.js) registers each approved chart with `createVizScreenTools` from `vizfootprint-ui/pointer`. In your application, change `revision()` whenever the viewer, grant, data or history changes. Return null while access is unavailable. Dispose the tools when the viewer leaves. The example advances the revision and calls `reset()` on filter, tie, resize and access changes. **Change sales** deliberately keeps the revision stable to test the independent picture check.
+The [host](dashboard.js) registers each approved chart with `createVizScreenTools` from `vizfootprint/ui/pointer`. In your application, change `revision()` whenever the viewer, grant, data or history changes. Return null while access is unavailable. Dispose the tools when the viewer leaves. The example advances the revision and calls `reset()` on filter, tie, resize and access changes. **Change sales** deliberately keeps the revision stable to test the independent picture check.
 
 **Highcharts** uses the mounted single-series categorical SVG column or bar chart.
 

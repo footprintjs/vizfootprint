@@ -15,8 +15,8 @@
  * looking at.
  */
 import { useRef, type ReactNode } from 'react';
-import { DashboardPage, type PageLens, type StoryPageSession } from 'vizfootprint-ui/story/page';
-import type { StoryPayload } from 'vizfootprint-ui/story/payload';
+import { DashboardPage, type PageLens, type StoryPageSession } from 'vizfootprint/ui/story/page';
+import type { StoryPayload } from 'vizfootprint/ui/story/payload';
 import { Desk } from '../desk/Desk.js';
 import type { DeskTokens } from '../desk/tokens.js';
 import { useMadeCells, type MadePlan } from './cells.js';

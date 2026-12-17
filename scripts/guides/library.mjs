@@ -2,8 +2,9 @@ import { deepStrictEqual, ok } from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path/posix';
 import { read } from './document.mjs';
+import { typedEntries } from './entries.mjs';
 
-// The manifests own import names and entry paths. Keep just the task, first
+// The root manifest owns import names and entry paths. Keep just the task, first
 // symbol and optional runnable example here. A new public import needs a task.
 const tasks = {
   'vizfootprint': ['Build a dashboard', 'buildDashboard', 'skills/vizfootprint/examples/agent.mjs'],
@@ -25,48 +26,48 @@ const tasks = {
   'vizfootprint/session': ['Record session history', 'openOrderedHistory', 'skills/vizfootprint/examples/history.mjs'],
   'vizfootprint/source': ['Read over HTTP', 'httpSource'],
   'vizfootprint/source/file': ['Read a file in Node', 'fileSource'],
-  'vizfootprint-ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
-  'vizfootprint-ui/geo': ['Navigate and filter maps', 'GeoMap'],
-  'vizfootprint-ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
-  'vizfootprint-ui/reference': ['Point to a reference line', 'ReferenceLine'],
-  'vizfootprint-ui/accessibility': ['Read chart values in a table', 'ChartAccess'],
-  'vizfootprint-ui/infographic': ['Show a share or a headline', 'IconArray'],
-  'vizfootprint-ui/compose': ['Compose measured marks', 'Plot'],
-  'vizfootprint-ui/history': ['Navigate a dashboard timeline', 'timeTravelOf'],
-  'vizfootprint-ui/binding': ['Describe an external chart', 'bindChartContext'],
-  'vizfootprint-ui/binding/highcharts': ['Bind Highcharts redraws', 'highchartsAdapter'],
-  'vizfootprint-ui/binding/visx': ['Bind visx refs', 'visxAdapter'],
-  'vizfootprint-ui/binding/d3': ['Bind a D3 join', 'd3Adapter'],
-  'vizfootprint-ui/binding/echarts': ['Bind ECharts scatter points', 'echartsAdapter'],
-  'vizfootprint-ui/context': ['Read chart changes', 'createDashboardContext'],
-  'vizfootprint-ui/facets': ['Mount a scatter grid', 'mountFacetGrid'],
-  'vizfootprint-ui/bar': ['Load bar charts on demand', 'VizBar'],
-  'vizfootprint-ui/line': ['Load line charts on demand', 'VizLine'],
-  'vizfootprint-ui/map': ['Load map charts on demand', 'VizMap'],
-  'vizfootprint-ui/scatter': ['Load scatter charts on demand', 'VizScatter'],
-  'vizfootprint-ui/histogram': ['Load histogram charts on demand', 'VizHistogram'],
-  'vizfootprint-ui/boxplot': ['Load boxplot charts on demand', 'VizBoxPlot'],
-  'vizfootprint-ui/heatmap': ['Load heatmap charts on demand', 'VizHeatmap'],
-  'vizfootprint-ui/network': ['Load network charts on demand', 'VizNetwork'],
-  'vizfootprint-ui/table': ['Load table charts on demand', 'VizTable'],
-  'vizfootprint-ui/frame': ['Load frame charts on demand', 'VizFrame'],
-  'vizfootprint-ui/editor': ['Edit a chart', 'ChartEditor'],
-  'vizfootprint-ui/links': ['Edit links between views', 'LinkMatrix'],
-  'vizfootprint-ui/phrases': ['Link a phrase to a chart', 'CitedLink'],
-  'vizfootprint-ui/screen': ['Read screen packets on a server', 'applyDashboardUpdate', 'skills/vizfootprint/examples/server.mjs'],
-  'vizfootprint-ui/pointer': ['Read and point at marks', 'createVizDashboardAssistant', 'skills/vizfootprint/examples/dashboard.mjs'],
-  'vizfootprint-ui/scheduler': ['Schedule drawing work', 'createScheduler'],
-  'vizfootprint-ui/story': ['Build a story', 'toStory'],
-  'vizfootprint-ui/story/page': ['Open a story page', 'DashboardPage'],
-  'vizfootprint-ui/story/payload': ['Encode a story', 'encodeStoryPayload'],
-  'vizfootprint-studio/cards': ['Browse demos', 'DemoGallery'],
-  'vizfootprint-studio/dashboard-charts': ['Replay approved chart changes', 'createDashboardChartHistory', 'skills/vizfootprint/examples/history.mjs'],
-  'vizfootprint-studio/desk': ['Mount the dashboard', 'Desk'],
-  'vizfootprint-studio/make': ['Build a dashboard interactively', 'Make'],
-  'vizfootprint-studio/report': ['Read a saved report', 'ReportReader'],
-  'vizfootprint-studio/workspace': ['Compare independent sheets and save a story', 'DashboardWorkspace'],
-  'vizfootprint-studio/story': ['Replay a story', 'StoryStage'],
-  'vizfootprint-vega-lite': ['Mount a Vega-Lite chart', 'vegaLiteRenderer'],
+  'vizfootprint/ui': ['Render live charts', 'VizBar', 'skills/vizfootprint/examples/dashboard.mjs'],
+  'vizfootprint/ui/geo': ['Navigate and filter maps', 'GeoMap'],
+  'vizfootprint/ui/candlestick': ['Inspect open, high, low and close', 'VizCandlestick'],
+  'vizfootprint/ui/reference': ['Point to a reference line', 'ReferenceLine'],
+  'vizfootprint/ui/accessibility': ['Read chart values in a table', 'ChartAccess'],
+  'vizfootprint/ui/infographic': ['Show a share or a headline', 'IconArray'],
+  'vizfootprint/ui/compose': ['Compose measured marks', 'Plot'],
+  'vizfootprint/ui/history': ['Navigate a dashboard timeline', 'timeTravelOf'],
+  'vizfootprint/ui/binding': ['Describe an external chart', 'bindChartContext'],
+  'vizfootprint/ui/binding/highcharts': ['Bind Highcharts redraws', 'highchartsAdapter'],
+  'vizfootprint/ui/binding/visx': ['Bind visx refs', 'visxAdapter'],
+  'vizfootprint/ui/binding/d3': ['Bind a D3 join', 'd3Adapter'],
+  'vizfootprint/ui/binding/echarts': ['Bind ECharts scatter points', 'echartsAdapter'],
+  'vizfootprint/ui/context': ['Read chart changes', 'createDashboardContext'],
+  'vizfootprint/ui/facets': ['Mount a scatter grid', 'mountFacetGrid'],
+  'vizfootprint/ui/bar': ['Load bar charts on demand', 'VizBar'],
+  'vizfootprint/ui/line': ['Load line charts on demand', 'VizLine'],
+  'vizfootprint/ui/map': ['Load map charts on demand', 'VizMap'],
+  'vizfootprint/ui/scatter': ['Load scatter charts on demand', 'VizScatter'],
+  'vizfootprint/ui/histogram': ['Load histogram charts on demand', 'VizHistogram'],
+  'vizfootprint/ui/boxplot': ['Load boxplot charts on demand', 'VizBoxPlot'],
+  'vizfootprint/ui/heatmap': ['Load heatmap charts on demand', 'VizHeatmap'],
+  'vizfootprint/ui/network': ['Load network charts on demand', 'VizNetwork'],
+  'vizfootprint/ui/table': ['Load table charts on demand', 'VizTable'],
+  'vizfootprint/ui/frame': ['Load frame charts on demand', 'VizFrame'],
+  'vizfootprint/ui/editor': ['Edit a chart', 'ChartEditor'],
+  'vizfootprint/ui/links': ['Edit links between views', 'LinkMatrix'],
+  'vizfootprint/ui/phrases': ['Link a phrase to a chart', 'CitedLink'],
+  'vizfootprint/ui/screen': ['Read screen packets on a server', 'applyDashboardUpdate', 'skills/vizfootprint/examples/server.mjs'],
+  'vizfootprint/ui/pointer': ['Read and point at marks', 'createVizDashboardAssistant', 'skills/vizfootprint/examples/dashboard.mjs'],
+  'vizfootprint/ui/scheduler': ['Schedule drawing work', 'createScheduler'],
+  'vizfootprint/ui/story': ['Build a story', 'toStory'],
+  'vizfootprint/ui/story/page': ['Open a story page', 'DashboardPage'],
+  'vizfootprint/ui/story/payload': ['Encode a story', 'encodeStoryPayload'],
+  'vizfootprint/studio/cards': ['Browse demos', 'DemoGallery'],
+  'vizfootprint/studio/dashboard-charts': ['Replay approved chart changes', 'createDashboardChartHistory', 'skills/vizfootprint/examples/history.mjs'],
+  'vizfootprint/studio/desk': ['Mount the dashboard', 'Desk'],
+  'vizfootprint/studio/make': ['Build a dashboard interactively', 'Make'],
+  'vizfootprint/studio/report': ['Read a saved report', 'ReportReader'],
+  'vizfootprint/studio/workspace': ['Compare independent sheets and save a story', 'DashboardWorkspace'],
+  'vizfootprint/studio/story': ['Replay a story', 'StoryStage'],
+  'vizfootprint/vega-lite': ['Mount a Vega-Lite chart', 'vegaLiteRenderer'],
 };
 
 // Some façades share a guide with the feature that owns their behaviour.
@@ -74,7 +75,7 @@ const shared = {
   'vizfootprint/cause': 'src/log',
   'vizfootprint/mcp': 'src/agent',
   'vizfootprint/renderer': 'src/session',
-  'vizfootprint-ui/phrases': 'ui/src/linkedPhrases',
+  'vizfootprint/ui/phrases': 'ui/src/linkedPhrases',
 };
 
 const code = name => '`' + name + '`';
@@ -83,10 +84,7 @@ const core = JSON.parse(read('package.json'));
 export const releaseTag = `v${core.version}`;
 function link(label, path) {
   read(path); // Verify checkout targets even on a clean build with no dist.
-  // The index travels in core. Sibling workspaces install in their own archives.
-  const target = core.workspaces.some(dir => path.startsWith(dir + '/'))
-    ? `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/${path}`
-    : relative('src', path);
+  const target = relative('src', path);
   return '[' + label + '](' + target + ')';
 }
 
@@ -112,26 +110,25 @@ export function libraryIndex() {
   const rows = [
     '# Package guide', '',
     'Choose a task to open its guide. Use the public import in your app. Each entry file lists its exports. Linked symbols open examples.', '',
-    'Core guides and examples open locally. Links to UI, Studio and Vega-Lite open the matching release on GitHub. Offline, look for the entry path inside the named package.', '',
+    'Every guide and entry below ships in the same `vizfootprint` package. Open them locally, even offline.', '',
   ];
   const found = [];
+  const entries = typedEntries(core);
   for (const dir of ['', ...core.workspaces]) {
-    const pkg = JSON.parse(read(join(dir, 'package.json')));
     const src = join(dir, 'src');
     const guides = sourceGuides(src);
     const more = new Set(guides);
-    rows.push('## ' + link(pkg.name, join(dir, 'README.md')), '',
+    const title = { ui: 'UI', studio: 'Studio', 'bridges/vega-lite': 'Vega-Lite' }[dir] ?? core.name;
+    rows.push('## ' + link(title, join(dir, 'README.md')), '',
       '| Task and guide | Public import | Entry file | Start with |', '| --- | --- | --- | --- |');
-    for (const [key, entry] of Object.entries(pkg.exports)) {
-      if (!entry.types) continue; // UMD, stylesheet and manifest
-      const name = key === '.' ? pkg.name : pkg.name + key.slice(1);
+    for (const { name, path } of entries) {
+      if (!path.startsWith(src + '/')) continue;
       found.push(name);
       ok(Object.hasOwn(tasks, name), 'Add a task for ' + name);
       const [task, first, example] = tasks[name];
-      const file = entry.types.replace(/^\.\/(dist|types)\//, 'src/').replace(/\.d\.ts$/, '.ts');
-      const path = join(dir, file);
+      const file = relative(dir, path);
       const own = join(dirname(path), 'README.md');
-      ok(guides.includes(own) || key === '.' || shared[name], 'Missing owner guide for ' + name);
+      ok(guides.includes(own) || path === join(src, 'index.ts') || shared[name], 'Missing owner guide for ' + name);
       const guide = guides.includes(own) ? own : join(shared[name] ?? dir, 'README.md');
       more.delete(guide);
       const sample = example ? link(code(first), example) : code(first);
@@ -140,6 +137,7 @@ export function libraryIndex() {
     if (more.size) rows.push('', ...related(src, more));
     rows.push('');
   }
+  deepStrictEqual(found.length, entries.length, 'Guide every typed entry in a source folder.');
   deepStrictEqual(found.sort(), Object.keys(tasks).sort(), 'Update tasks for changed public imports.');
   return rows.join('\n');
 }

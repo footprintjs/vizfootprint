@@ -1,6 +1,6 @@
 # Filter a map by geometry
 
-Use `compileSpatialFilter` from `vizfootprint-ui/geo` to take an immutable
+Use `compileSpatialFilter` from `vizfootprint/ui/geo` to take an immutable
 snapshot of one explicit request. A pan or zoom alone leaves the filter
 unchanged. The [drawing controls](../draw/README.md) send the same request
 as a keyboard entry. The executor checks each named layer against its
@@ -50,8 +50,8 @@ and geometry. Give the dashboard a link such as
 The host checks the session outcome before reporting that a filter landed.
 
 ```ts
-import { spatialKeySelection, type SpatialRequest, type SpatialKeyLayer } from 'vizfootprint-ui/geo';
-import type { SessionView } from 'vizfootprint-ui';
+import { spatialKeySelection, type SpatialRequest, type SpatialKeyLayer } from 'vizfootprint/ui/geo';
+import type { SessionView } from 'vizfootprint/ui';
 
 export async function selectRoutes(view: SessionView, request: SpatialRequest,
   records: SpatialKeyLayer['records']) {
@@ -96,7 +96,7 @@ cancellation and interpretation of the result.
 
 ```ts
 import { executeSpatialFilter, spatialKeySelection, type SpatialAdapter,
-  type SpatialKeyLayer, type SpatialRequest, type SpatialSelection } from 'vizfootprint-ui/geo';
+  type SpatialKeyLayer, type SpatialRequest, type SpatialSelection } from 'vizfootprint/ui/geo';
 
 type Result = SpatialSelection | { handle: string };
 

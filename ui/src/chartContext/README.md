@@ -25,7 +25,7 @@ import { useState, useSyncExternalStore } from 'react';
 import {
   createDashboardContext, DashboardContextProvider, VizBar,
   type DashboardContext,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 
 function Inspector({ dashboard }: { dashboard: DashboardContext }) {
   const frame = useSyncExternalStore(dashboard.subscribe, dashboard.read, dashboard.read);
@@ -57,7 +57,7 @@ An individual plot can declare its layers inside the same provider.
 
 ```tsx
 import { layerAddress } from 'vizfootprint/def';
-import { useExpectedCharts } from 'vizfootprint-ui/context';
+import { useExpectedCharts } from 'vizfootprint/ui/context';
 
 function RequiredLayers({ showTrend }: { showTrend: boolean }) {
   const views = [layerAddress('sales', 'bars')];
@@ -126,7 +126,7 @@ Hover keys are off by default. `hoverKeys: true` permits up to 12 full-hover row
 
 ## Custom React charts
 
-`useChartDescription` is a public export of `vizfootprint-ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
+`useChartDescription` is a public export of `vizfootprint/ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
 
 The stock layered renderer reports each mark under its session address, such as `sales~trend`. For a direct frame callback, pass distinct child addresses. Array positions track registration order. For visual order or placement use the layout, never infer position from a context index.
 
@@ -135,8 +135,8 @@ The stock layered renderer reports each mark under its session address, such as 
 Use `useCustomChart` under `DashboardContextProvider`. The same visible stations determine the count, the omission notice and the targets. A wait of zero still has a visible tick.
 
 ```tsx
-import { useCustomChart } from 'vizfootprint-ui/context';
-import type { MarkScreen } from 'vizfootprint-ui/pointer';
+import { useCustomChart } from 'vizfootprint/ui/context';
+import type { MarkScreen } from 'vizfootprint/ui/pointer';
 
 type Station = { id: string, name: string, wait: number | null };
 

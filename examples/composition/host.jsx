@@ -2,10 +2,10 @@ import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { layerAddress } from 'vizfootprint/def';
-import { VizBar } from 'vizfootprint-ui/bar';
-import { DashboardContextProvider, createDashboardContext } from 'vizfootprint-ui/context';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
-import { applyDashboardUpdate, applyMeasurementUpdate } from 'vizfootprint-ui/screen';
+import { VizBar } from 'vizfootprint/ui/bar';
+import { DashboardContextProvider, createDashboardContext } from 'vizfootprint/ui/context';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
+import { applyDashboardUpdate, applyMeasurementUpdate } from 'vizfootprint/ui/screen';
 
 const actual = layerAddress('wait', 'actual');
 const forecast = layerAddress('wait', 'forecast');
@@ -23,7 +23,7 @@ const assistant = createVizDashboardAssistant(context, {
 
 let links;
 const Comparison = lazy(async () => {
-  const { Plot, Layer, Dot, Stem, Glyph, Rule, createRecordLinks } = await import('vizfootprint-ui/compose');
+  const { Plot, Layer, Dot, Stem, Glyph, Rule, createRecordLinks } = await import('vizfootprint/ui/compose');
   links = createRecordLinks();
   function Comparison({ data, width, selected }) {
     return <Plot id="wait" title="Waiting time" keyField="id" data={data} screen={assistant.marks}

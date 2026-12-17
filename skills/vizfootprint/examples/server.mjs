@@ -3,7 +3,7 @@
 import {
   CHART_DESCRIPTION_KEYS, applyDashboardUpdate, applyMeasurementUpdate, measuredInstructions,
   checkFindingArgs, screenFindingHandoff, screenFindingNotice, vizScreenToolsMenu,
-} from 'vizfootprint-ui/screen';
+} from 'vizfootprint/ui/screen';
 
 export function screenForServer() {
   return {

@@ -7,7 +7,7 @@
  * loss, and any step on any lane is one click away.
  */
 import type { ReactNode } from 'react';
-import { BranchMap, type SessionView, type SessionViewState } from 'vizfootprint-ui';
+import { BranchMap, type SessionView, type SessionViewState } from 'vizfootprint/ui';
 import { T } from '../tokens.js';
 
 export function PathsPanel({ state, view, readOnly }: { readonly state: SessionViewState; readonly view: SessionView; readonly readOnly: boolean }): ReactNode {

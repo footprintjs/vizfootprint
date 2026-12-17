@@ -1,6 +1,6 @@
 /**
- * vizfootprint-vega-lite — the ONE first-party renderer bridge (D27 §2):
- * a single-view Vega-Lite spec, mounted as a vizfootprint-ui contract
+ * vizfootprint/vega-lite — the ONE first-party renderer bridge (D27 §2):
+ * a single-view Vega-Lite spec, mounted as a vizfootprint/ui contract
  * Renderer. Version-pinned to exact vega/vega-lite releases (the pinning
  * policy in README.md; a test asserts the installed versions match).
  *

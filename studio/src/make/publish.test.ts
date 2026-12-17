@@ -8,7 +8,7 @@
  * with real `<script src>` elements in it.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { STORY_PAYLOAD_ID, decodeStoryPayload } from 'vizfootprint-ui/story/payload';
+import { STORY_PAYLOAD_ID, decodeStoryPayload } from 'vizfootprint/ui/story/payload';
 import { MADE_FILENAME, declaredTitle, downloadHtml, externalResources, madePayload, publishRefusal, publishedHtml } from './publish.js';
 import { openDesk } from './open.js';
 import { assembleDef } from './steps.js';
@@ -126,7 +126,7 @@ describe('what the file carries', () => {
     const payload = madePayload({ def: opened.desk.def, session: opened.desk.session, rows: 6, builtAt: '2026-09-05' });
     expect(payload.meta.title).toBeUndefined();
 
-    const { encodeStoryPayload } = await import('vizfootprint-ui/story/payload');
+    const { encodeStoryPayload } = await import('vizfootprint/ui/story/payload');
     const encoded = await encodeStoryPayload(payload);
     if (!encoded.ok) throw new Error(encoded.sentence);
     const decoded = await decodeStoryPayload<MadeData>(encoded.text);

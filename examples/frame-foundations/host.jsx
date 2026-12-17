@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { ChartFrame, DashboardContextProvider, VizBar, VizFrame, VizLine, createDashboardContext } from 'vizfootprint-ui';
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { ChartFrame, DashboardContextProvider, VizBar, VizFrame, VizLine, createDashboardContext } from 'vizfootprint/ui';
+import { createVizScreenTools } from 'vizfootprint/ui/pointer';
 
 const host = document.querySelector('main');
 const root = createRoot(host);

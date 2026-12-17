@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { VizTable, useViewInteractions } from 'vizfootprint-ui';
+import { VizTable, useViewInteractions } from 'vizfootprint/ui';
 import { orders } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

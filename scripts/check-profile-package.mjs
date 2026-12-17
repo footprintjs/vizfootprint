@@ -21,7 +21,10 @@ function run(command, args, cwd = root) {
 }
 try {
   // A fresh CI install already ran prepare. A standalone check still builds first.
-  if (!process.argv.includes('--no-build')) run('npm', ['run', 'build']);
+  if (!process.argv.includes('--no-build')) {
+    run('npm', ['run', 'build']);
+    run('npm', ['run', 'postprepare']);
+  }
   const packed = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json', '--workspaces=false', '--pack-destination', scratch]));
   assert.equal(packed.length, 1);
   assert(!packed[0].files.some(file => file.path.startsWith('node_modules/')),

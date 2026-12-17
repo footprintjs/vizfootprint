@@ -9,10 +9,10 @@ import { inputs, pins } from './matrix.mjs';
 const { values: { matrix }, positionals } = parseArgs({
   options: { matrix: { type: 'string', default: 'matched' } }, allowPositionals: true,
 });
-const [core, ui, renderer] = positionals;
-if (!core || !ui || positionals.length > 3 || (renderer && !['native', 'visx', 'highcharts'].includes(renderer)))
-  throw Error('Pass the local core and UI npm archives, followed optionally by native, visx, or highcharts.');
-const archives = { vizfootprint: resolve(core), 'vizfootprint-ui': resolve(ui) };
+const [archive, renderer] = positionals;
+if (!archive || positionals.length > 2 || (renderer && !['native', 'visx', 'highcharts'].includes(renderer)))
+  throw Error('Pass the local vizfootprint npm archive, followed optionally by native, visx, or highcharts.');
+const archives = { vizfootprint: resolve(archive) };
 const packages = Object.entries(pins(matrix)).map(([name, version]) => name + '@' + version);
 const cwd = mkdtempSync(join(tmpdir(), 'viz-renderer-'));
 const run = (command, args) => execFileSync(command, args, { cwd, stdio: ['ignore', 2, 2] });

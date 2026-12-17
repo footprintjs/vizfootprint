@@ -1,5 +1,5 @@
 import { numberText } from 'vizfootprint/def';
-import { VizBar, VizHistogram, useChartDescription, type VizBarProps } from 'vizfootprint-ui';
+import { VizBar, VizHistogram, useChartDescription, type VizBarProps } from 'vizfootprint/ui';
 import type { ChartData } from 'vizfootprint/dashboard-charts';
 import { chartContext } from './context.js';
 import { Correlation } from './Correlation.js';

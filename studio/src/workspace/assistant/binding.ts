@@ -1,5 +1,5 @@
-import type { DashboardContext } from 'vizfootprint-ui/context';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import type { DashboardContext } from 'vizfootprint/ui/context';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 import { guard } from './lease.js';
 import type { WorkspaceAssistantOptions, WorkspaceSheetAssistant } from './types.js';
 

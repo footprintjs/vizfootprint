@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { buildDashboard } from 'vizfootprint/def';
-import { createSessionView, sessionSource, VizBar, VizLine } from 'vizfootprint-ui';
-import { placementOf, whereOnPage } from 'vizfootprint-ui/pointer';
-import { Desk } from 'vizfootprint-studio/desk';
+import { createSessionView, sessionSource, VizBar, VizLine } from 'vizfootprint/ui';
+import { placementOf, whereOnPage } from 'vizfootprint/ui/pointer';
+import { Desk } from 'vizfootprint/studio/desk';
 
 const rows = [2, 5, 3].map((value, i) => ({
   room: 'ABC'[i], date: new Date(Date.UTC(2026, 2, 7, 10 + i, 20, 30)).toISOString(), value,

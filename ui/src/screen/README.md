@@ -1,13 +1,13 @@
 # Use a measured dashboard from a server
 
-Use `import { stepWords } from 'vizfootprint-ui/screen'` or
-`const { stepWords } = require('vizfootprint-ui/screen')` on Node.
+Use `import { stepWords } from 'vizfootprint/ui/screen'` or
+`const { stepWords } = require('vizfootprint/ui/screen')` on Node.
 Both formats bundle the same screen functions and load no other runtime
 modules. No browser globals or test-runner transforms are needed.
 Install the package's normal peers. TypeScript uses `vizfootprint/session`
 for the full recorded action type. The server declarations work with Node
 types without the DOM library or a `vizfootprint/agent` mapping.
-See the [server example](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/skills/vizfootprint/examples/server.mjs).
+See the [server example](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/skills/vizfootprint/examples/server.mjs).
 
 1. Choose the capabilities on the server. Use `vizScreenToolsMenu({ pages: true })`
    only when the browser permits paged reads. Use `measuredInstructions(options)` when
@@ -35,7 +35,7 @@ A chart can keep its axes while West moves from 4 to 6. Feed the authorized
 `turn.measurements` into the server even when the description did not change.
 
 ```js
-import { applyMeasurementUpdate, screenLeaders } from 'vizfootprint-ui/screen';
+import { applyMeasurementUpdate, screenLeaders } from 'vizfootprint/ui/screen';
 
 function leadersForTurn(previous, measurements, chart) {
   const current = applyMeasurementUpdate(previous, measurements);
@@ -74,7 +74,7 @@ Pass labels separately from recorded data. A host that knows the unique
 row key for this view can also opt into row counts.
 
 ```js
-import { recordWords, stepWords } from 'vizfootprint-ui/screen';
+import { recordWords, stepWords } from 'vizfootprint/ui/screen';
 
 recordWords('select', 'nodes', 'avg_us', 37, { fieldLabel: 'Mean latency' });
 // Mean latency = 37
@@ -105,7 +105,7 @@ from this entry. The server chooses the tool and the page checks the gesture.
 ## Check a finding before sending it to the page
 
 ```js
-import { checkFindingArgs } from 'vizfootprint-ui/screen';
+import { checkFindingArgs } from 'vizfootprint/ui/screen';
 
 checkFindingArgs({ subject: 'selection', chart: 'c1' });
 // { ok: false, reason: 'bad_arguments', key: 'chart' }
@@ -113,7 +113,7 @@ checkFindingArgs({ subject: 'selection', peerLabel: 'North' });
 // { ok: true }
 ```
 
-Use the same export with `require('vizfootprint-ui/screen')`. The check reads
+Use the same export with `require('vizfootprint/ui/screen')`. The check reads
 the tool's JSON arguments, including combinations that the schema alone
 allows. A refusal names a known field, `unknown` for an extra key or
 `arguments` for an unreadable input. No supplied key or value is quoted.
@@ -141,7 +141,7 @@ page must check `turn.current()` before forwarding the result and again
 before delivery. Discard stale results. A receipt alone cannot prove freshness.
 
 ```js
-import { screenFindingHandoff } from 'vizfootprint-ui/screen';
+import { screenFindingHandoff } from 'vizfootprint/ui/screen';
 
 // On the server, after matching and authorizing the page result.
 const guidance = screenFindingHandoff(receipt);

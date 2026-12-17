@@ -1,4 +1,4 @@
-name: Publish tested VizFootprint packages
+name: Publish the tested VizFootprint package
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           path: ${{ runner.temp }}/viz-pack
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
-      - name: Verify the source, four reports and both checksum lists before a dry run
+      - name: Verify the source, one archive and both checksum lists before a dry run
         env:
           GH_TOKEN: ${{ github.token }}
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
@@ -78,7 +78,7 @@ jobs:
           path: ${{ runner.temp }}/viz-pack
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
-      - name: Verify the release tag and publish the tested archives with provenance
+      - name: Verify the release tag and publish the tested archive with provenance
         env:
           GH_TOKEN: ${{ github.token }}
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack

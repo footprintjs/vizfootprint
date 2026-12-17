@@ -1,6 +1,6 @@
-import { Desk } from 'vizfootprint-studio/desk';
-import { Make } from 'vizfootprint-studio/make';
-import type { SessionStoryFigure } from 'vizfootprint-studio/story';
+import { Desk } from 'vizfootprint/studio/desk';
+import { Make } from 'vizfootprint/studio/make';
+import type { SessionStoryFigure } from 'vizfootprint/studio/story';
 
 export { Desk, Make };
 declare const figure: SessionStoryFigure;

@@ -1,11 +1,11 @@
 {
   "name": "vizfootprint",
-  "version": "9.6.0",
+  "version": "10.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git"
   },
-  "description": "TypeScript sessions for linked charts, AI tools, evidence and replayable dashboard history.",
+  "description": "Linked charts, dashboards, reports and AI tools with replayable history and live chart context.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -92,11 +92,235 @@
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ui": {
+      "types": "./ui/types/index.d.ts",
+      "import": "./ui/dist/vizfootprint-ui.js",
+      "default": "./ui/dist/vizfootprint-ui.js"
+    },
+    "./ui/umd": "./ui/dist/vizfootprint-ui.umd.js",
+    "./ui/styles.css": "./ui/dist/vizfootprint-ui.css",
+    "./ui/phrases": {
+      "types": "./ui/types/phrases/index.d.ts",
+      "import": "./ui/dist/phrases.js",
+      "default": "./ui/dist/phrases.js"
+    },
+    "./ui/links": {
+      "types": "./ui/types/links/index.d.ts",
+      "import": "./ui/dist/links.js",
+      "default": "./ui/dist/links.js"
+    },
+    "./ui/editor": {
+      "types": "./ui/types/editor/index.d.ts",
+      "import": "./ui/dist/editor.js",
+      "default": "./ui/dist/editor.js"
+    },
+    "./ui/story": {
+      "types": "./ui/types/story/index.d.ts",
+      "import": "./ui/dist/story.js",
+      "default": "./ui/dist/story.js"
+    },
+    "./ui/story/page": {
+      "types": "./ui/types/story/page/index.d.ts",
+      "import": "./ui/dist/story-page.js",
+      "default": "./ui/dist/story-page.js"
+    },
+    "./ui/story/payload": {
+      "types": "./ui/types/story/page/payload.d.ts",
+      "import": "./ui/dist/story-payload.js",
+      "default": "./ui/dist/story-payload.js"
+    },
+    "./ui/scheduler": {
+      "types": "./ui/types/scheduler/index.d.ts",
+      "import": "./ui/dist/scheduler.js",
+      "default": "./ui/dist/scheduler.js"
+    },
+    "./ui/screen": {
+      "types": "./ui/types/screen/index.d.ts",
+      "import": "./ui/dist/screen.js",
+      "require": "./ui/dist/screen.cjs",
+      "default": "./ui/dist/screen.js"
+    },
+    "./ui/pointer": {
+      "types": "./ui/types/pointer/index.d.ts",
+      "import": "./ui/dist/pointer.js",
+      "default": "./ui/dist/pointer.js"
+    },
+    "./ui/geo": {
+      "types": "./ui/types/geo/index.d.ts",
+      "import": "./ui/dist/geo.js",
+      "default": "./ui/dist/geo.js"
+    },
+    "./ui/candlestick": {
+      "types": "./ui/types/candlestick/index.d.ts",
+      "import": "./ui/dist/candlestick.js",
+      "default": "./ui/dist/candlestick.js"
+    },
+    "./ui/reference": {
+      "types": "./ui/types/reference/index.d.ts",
+      "import": "./ui/dist/reference.js",
+      "default": "./ui/dist/reference.js"
+    },
+    "./ui/accessibility": {
+      "types": "./ui/types/accessibility/index.d.ts",
+      "import": "./ui/dist/accessibility.js",
+      "default": "./ui/dist/accessibility.js"
+    },
+    "./ui/infographic": {
+      "types": "./ui/types/infographic/index.d.ts",
+      "import": "./ui/dist/infographic.js",
+      "default": "./ui/dist/infographic.js"
+    },
+    "./ui/compose": {
+      "types": "./ui/types/compose/index.d.ts",
+      "import": "./ui/dist/compose.js",
+      "default": "./ui/dist/compose.js"
+    },
+    "./ui/history": {
+      "types": "./ui/types/history/index.d.ts",
+      "import": "./ui/dist/history.js",
+      "default": "./ui/dist/history.js"
+    },
+    "./ui/binding": {
+      "types": "./ui/types/binding/index.d.ts",
+      "import": "./ui/dist/binding.js",
+      "default": "./ui/dist/binding.js"
+    },
+    "./ui/binding/highcharts": {
+      "types": "./ui/types/binding/highcharts.d.ts",
+      "import": "./ui/dist/binding-highcharts.js",
+      "default": "./ui/dist/binding-highcharts.js"
+    },
+    "./ui/binding/visx": {
+      "types": "./ui/types/binding/visx.d.ts",
+      "import": "./ui/dist/binding-visx.js",
+      "default": "./ui/dist/binding-visx.js"
+    },
+    "./ui/binding/d3": {
+      "types": "./ui/types/binding/d3.d.ts",
+      "import": "./ui/dist/binding-d3.js",
+      "default": "./ui/dist/binding-d3.js"
+    },
+    "./ui/binding/echarts": {
+      "types": "./ui/types/binding/echarts.d.ts",
+      "import": "./ui/dist/binding-echarts.js",
+      "default": "./ui/dist/binding-echarts.js"
+    },
+    "./ui/context": {
+      "types": "./ui/types/chartContext/index.d.ts",
+      "import": "./ui/dist/context.js",
+      "default": "./ui/dist/context.js"
+    },
+    "./ui/facets": {
+      "types": "./ui/types/facets/index.d.ts",
+      "import": "./ui/dist/facets.js",
+      "default": "./ui/dist/facets.js"
+    },
+    "./ui/bar": {
+      "types": "./ui/types/entries/bar.d.ts",
+      "import": "./ui/dist/bar.js",
+      "default": "./ui/dist/bar.js"
+    },
+    "./ui/line": {
+      "types": "./ui/types/entries/line.d.ts",
+      "import": "./ui/dist/line.js",
+      "default": "./ui/dist/line.js"
+    },
+    "./ui/map": {
+      "types": "./ui/types/entries/map.d.ts",
+      "import": "./ui/dist/map.js",
+      "default": "./ui/dist/map.js"
+    },
+    "./ui/scatter": {
+      "types": "./ui/types/entries/scatter.d.ts",
+      "import": "./ui/dist/scatter.js",
+      "default": "./ui/dist/scatter.js"
+    },
+    "./ui/histogram": {
+      "types": "./ui/types/entries/histogram.d.ts",
+      "import": "./ui/dist/histogram.js",
+      "default": "./ui/dist/histogram.js"
+    },
+    "./ui/boxplot": {
+      "types": "./ui/types/entries/boxplot.d.ts",
+      "import": "./ui/dist/boxplot.js",
+      "default": "./ui/dist/boxplot.js"
+    },
+    "./ui/heatmap": {
+      "types": "./ui/types/entries/heatmap.d.ts",
+      "import": "./ui/dist/heatmap.js",
+      "default": "./ui/dist/heatmap.js"
+    },
+    "./ui/network": {
+      "types": "./ui/types/entries/network.d.ts",
+      "import": "./ui/dist/network.js",
+      "default": "./ui/dist/network.js"
+    },
+    "./ui/table": {
+      "types": "./ui/types/entries/table.d.ts",
+      "import": "./ui/dist/table.js",
+      "default": "./ui/dist/table.js"
+    },
+    "./ui/frame": {
+      "types": "./ui/types/entries/frame.d.ts",
+      "import": "./ui/dist/frame.js",
+      "default": "./ui/dist/frame.js"
+    },
+    "./studio/desk": {
+      "types": "./studio/types/desk/index.d.ts",
+      "import": "./studio/dist/desk.js",
+      "default": "./studio/dist/desk.js"
+    },
+    "./studio/make": {
+      "types": "./studio/types/make/index.d.ts",
+      "import": "./studio/dist/make.js",
+      "default": "./studio/dist/make.js"
+    },
+    "./studio/cards": {
+      "types": "./studio/types/cards/index.d.ts",
+      "import": "./studio/dist/cards.js",
+      "default": "./studio/dist/cards.js"
+    },
+    "./studio/story": {
+      "types": "./studio/types/story/index.d.ts",
+      "import": "./studio/dist/story.js",
+      "default": "./studio/dist/story.js"
+    },
+    "./studio/dashboard-charts": {
+      "types": "./studio/types/dashboardCharts/index.d.ts",
+      "import": "./studio/dist/dashboardCharts.js",
+      "default": "./studio/dist/dashboardCharts.js"
+    },
+    "./studio/workspace": {
+      "types": "./studio/types/workspace/index.d.ts",
+      "import": "./studio/dist/workspace.js",
+      "default": "./studio/dist/workspace.js"
+    },
+    "./studio/report": {
+      "types": "./studio/types/report/index.d.ts",
+      "import": "./studio/dist/report.js",
+      "default": "./studio/dist/report.js"
+    },
+    "./vega-lite": {
+      "types": "./bridges/vega-lite/dist/index.d.ts",
+      "import": "./bridges/vega-lite/dist/index.js",
+      "default": "./bridges/vega-lite/dist/index.js"
+    }
   },
   "files": [
     "dist",
     "src",
+    "ui/dist",
+    "ui/src",
+    "ui/types",
+    "ui/README.md",
+    "studio/dist",
+    "studio/src",
+    "studio/types",
+    "studio/README.md",
+    "bridges/vega-lite/dist",
+    "bridges/vega-lite/src",
+    "bridges/vega-lite/README.md",
     "!**/*.test.*",
     "!**/*.fixture.*",
     "!**/fixture.*",
@@ -116,7 +340,10 @@
     "LICENSE",
     "examples/profile-assertion.mjs"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css",
+    "./ui/dist/vizfootprint-ui.umd.js"
+  ],
   "workspaces": [
     "ui",
     "studio",
@@ -125,7 +352,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-dashboard-charts.mjs",
     "prepare": "npm run build",
-    "postprepare": "npm run build:ui && npm run build:vega-lite",
+    "postprepare": "npm run build:ui && npm run build:vega-lite && npm run build -w vizfootprint-studio",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test/loop-table/tsconfig.json",
@@ -162,7 +389,8 @@
     "bench:name": "node bench/name/run.mjs",
     "bench:layers": "vitest run --config bench/layers/vitest.config.ts",
     "bench:step-rows": "vitest run --config bench/step-rows/vitest.config.ts",
-    "bench:draw": "node bench/draw/run.mjs"
+    "bench:draw": "node bench/draw/run.mjs",
+    "exports:sync": "node scripts/release/unified/sync.mjs"
   },
   "devDependencies": {
     "contextfootprint": "0.1.1",
@@ -190,7 +418,12 @@
     "@modelcontextprotocol/sdk": ">=1.0.0",
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
-    "footprintjs": "^14.0.0 || ^15.0.0"
+    "footprintjs": "^14.0.0 || ^15.0.0",
+    "react": ">=18",
+    "react-dom": ">=18",
+    "storydeck": "*",
+    "vega": "6.2.0",
+    "vega-lite": "6.4.3"
   },
   "peerDependenciesMeta": {
     "@duckdb/duckdb-wasm": {
@@ -203,6 +436,21 @@
       "optional": true
     },
     "@uwdata/mosaic-sql": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "storydeck": {
+      "optional": true
+    },
+    "vega": {
+      "optional": true
+    },
+    "vega-lite": {
       "optional": true
     }
   },

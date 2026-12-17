@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { waitBoxes, type ExampleProps } from '../cafe.ts';
 import { write } from '../walk.ts';
-import { ProseText, VizBoxPlot, useSessionView, useViewInteractions } from 'vizfootprint-ui';
+import { ProseText, VizBoxPlot, useSessionView, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view, session }: ExampleProps) {
   useEffect(() => void write(session).then(() => view.refresh()), [session, view]);

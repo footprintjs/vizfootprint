@@ -10,12 +10,12 @@ const source = process.argv.includes('--source');
 const bundle = await build({
   bundle: true, write: false, format: 'esm', jsx: 'automatic', minify: true,
   external: ['@duckdb/duckdb-wasm'],
-  alias: source ? { 'vizfootprint-studio/dashboard-charts': resolve('studio/src/dashboardCharts/index.ts') } : {},
+  alias: source ? { 'vizfootprint/studio/dashboard-charts': resolve('studio/src/dashboardCharts/index.ts') } : {},
   stdin: { loader: 'jsx', resolveDir: process.cwd(), contents: `
     import { createRoot } from 'react-dom/client';
     import { buildChart } from 'vizfootprint/dashboard-charts';
-    import { ChartFrame } from 'vizfootprint-ui';
-    import { dashboardChartCells } from 'vizfootprint-studio/dashboard-charts';
+    import { ChartFrame } from 'vizfootprint/ui';
+    import { dashboardChartCells } from 'vizfootprint/studio/dashboard-charts';
 
     const fields = Array.from({ length: 8 }, (_, i) => ({ field: 'm' + i }));
     const hist = { id: 'hist', title: 'Wait time', goal: 'distribution', bins: 24, measure: { field: 'wait' } };
@@ -41,7 +41,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setContent('<!doctype html><main class="vzf"></main>');
-  await page.addStyleTag({ content: readFileSync(new URL(import.meta.resolve('vizfootprint-ui/styles.css')), 'utf8') });
+  await page.addStyleTag({ content: readFileSync(new URL(import.meta.resolve('vizfootprint/ui/styles.css')), 'utf8') });
   await page.addScriptTag({ type: 'module', content: bundle.outputFiles[0].text });
 
   // Click the painted bar. Its pointer handler uses a separate full-height hit column.

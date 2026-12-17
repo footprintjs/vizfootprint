@@ -13,8 +13,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { assemblePost } from 'storydeck';
-import { mapPollState, type RawPollState } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
+import { mapPollState, type RawPollState } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

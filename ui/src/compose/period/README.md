@@ -1,6 +1,6 @@
 # Choose the observation period
 
-Use `DataTime` from `vizfootprint-ui/compose` to choose a year, quarter or
+Use `DataTime` from `vizfootprint/ui/compose` to choose a year, quarter or
 other ordered period. A change is a normal point selection. The
 [history rail](../../time/README.md) can later revisit that selection.
 
@@ -10,8 +10,8 @@ year. Start the session with an accepted year selection. Read its current
 value whenever the session changes, including after undo or replay.
 
 ```tsx
-import { useViewInteractions, type DescribeOutcome, type SessionView } from 'vizfootprint-ui';
-import { DataTime } from 'vizfootprint-ui/compose';
+import { useViewInteractions, type DescribeOutcome, type SessionView } from 'vizfootprint/ui';
+import { DataTime } from 'vizfootprint/ui/compose';
 
 export function Year({ view, revision, report }: {
   view: SessionView;

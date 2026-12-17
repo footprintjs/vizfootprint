@@ -17,8 +17,8 @@ import type { CommitRecord } from 'vizfootprint/log';
 import { makeDashboardDef, SAMPLE_ROWS } from '../../../src/session/dashboard.fixture.js';
 import { StoryPage } from './StoryPage.js';
 import type { StoryLens } from './StoryPage.js';
-import type { StoryPageSession } from 'vizfootprint-ui/story/page';
-import { encodeStoryPayload, storyPayloadScript, type StoryPayload } from 'vizfootprint-ui/story/payload';
+import type { StoryPageSession } from 'vizfootprint/ui/story/page';
+import { encodeStoryPayload, storyPayloadScript, type StoryPayload } from 'vizfootprint/ui/story/payload';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const freshDashboard = (): Dashboard => buildDashboard({ ...makeDashboardDef(), data: { data: { source: { format: 'rows', via: 'inline', at: SAMPLE_ROWS } } } });

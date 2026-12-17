@@ -1,9 +1,10 @@
-/** Run without checkout dependencies. The three fresh apps use the same verified archives. */
+/** Run without checkout dependencies. The three fresh apps use the same verified archive. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inHost, noExtras, pins } from './current-host.mjs';
-import { checkHistory, checkReact, checkRuntime, history, runExample } from './current-chart.mjs';
+import { inHost, pins } from './current-host.mjs';
+import { checkHistory, checkReact, checkRuntime, checkVega, history, runExample } from './current-chart.mjs';
+import { noExtras } from './isolated.mjs';
 import { checkOptional } from './current-optional.mjs';
 
 const archives = process.env.VIZ_ARCHIVES;
@@ -14,11 +15,20 @@ const options = { archives, online };
 
 inHost(options, host => {
   // Let npm choose the peers first. A hidden toolchain dependency would surface here.
-  const lock = host.install(Object.values(host.files));
+  const lock = host.install([host.archive]);
   noExtras(lock);
   host.verify(lock, { defaults: true });
+  runExample(host, 'reader.mjs');
+  host.run(process.execPath, ['-e',
+    "require('node:assert/strict').equal(typeof require('vizfootprint/dashboard-charts').buildChart, 'function')",
+  ]);
+  const react = host.install(['react', 'react-dom']);
+  noExtras(react, { react: true });
+  host.verify(react, { defaults: true });
   checkRuntime(host);
-  console.log('Default peers, no agent or StoryDeck, both module formats passed.');
+  host.verify(host.install(host.vegaPeers), { defaults: true });
+  runExample(host, 'vega.mjs');
+  console.log('Headless install, then React and optional Vega peers, both module formats passed.');
 });
 
 const apps = [
@@ -29,24 +39,24 @@ for (const { react, types, domTypes, quickStart } of apps) {
   inHost(options, host => {
     const peers = ['footprintjs@' + pins.footprintjs.version, 'foottrace@' + pins.foottrace.version,
       'react@' + react, 'react-dom@' + react];
-    const names = ['vizfootprint', 'vizfootprint-ui', 'vizfootprint-studio'];
-    const initial = host.install([...names.map(name => host.files[name]), ...peers]);
-    noExtras(initial);
-    host.verify(initial, { libraries: names });
+    const initial = host.install([host.archive, ...peers]);
+    noExtras(initial, { react: true });
+    host.verify(initial);
     if (quickStart) {
       // Only package names are substituted by archive paths until publication.
       const readme = readFileSync(join(host.scratch, 'node_modules/vizfootprint/README.md'), 'utf8');
-      const command = 'npm install ' + [...names, ...peers].join(' ');
+      const command = 'npm install vizfootprint ' + peers.join(' ');
       assert(readme.includes(command + '\nnode ' + history + '\n'), 'Keep the tested install in sync with the README');
       checkHistory(host);
     }
 
-    const typed = host.install([host.files['vizfootprint-vega-lite'], 'typescript@5.9.3',
+    const typed = host.install(['typescript@5.9.3',
       '@types/node@22.20.1', '@types/react@' + types, '@types/react-dom@' + domTypes]);
-    noExtras(typed);
+    noExtras(typed, { react: true });
     host.verify(typed);
     checkReact(host);
     checkRuntime(host);
+    checkVega(host);
     console.log('React ' + react + ' strict NodeNext, bundler, README chart, history and reader passed.');
 
     if (quickStart) {

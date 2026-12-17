@@ -1,14 +1,15 @@
-/** The packages, and the imports these pages name, with what each is for. A check opens every import. */
+/** Every entry listed on the install page is imported by the site checks. */
 export interface Entry {
   readonly from: string;
   readonly what: string;
 }
 
-export const PACKAGES: readonly Entry[] = [
+export const LAYERS: readonly Entry[] = [
   { from: 'vizfootprint', what: 'The session, the steps, the links and the agent’s tools. No React.' },
-  { from: 'vizfootprint-ui', what: 'React charts, the time bar, notes and the arrow.' },
-  { from: 'vizfootprint-studio', what: 'A ready-made dashboard app built from the two above.' },
-  { from: 'vizfootprint-vega-lite', what: 'Draws a single-view Vega-Lite spec inside a dashboard.' },
+  { from: 'vizfootprint/ui', what: 'React charts, the time bar, notes and the arrow.' },
+  { from: 'vizfootprint/studio/workspace', what: 'Independent dashboard sheets and split panes.' },
+  { from: 'vizfootprint/studio/report', what: 'Interactive reports with text linked to chart marks.' },
+  { from: 'vizfootprint/vega-lite', what: 'Draws a single-view Vega-Lite spec inside a dashboard.' },
 ];
 
 export const ENTRIES: readonly Entry[] = [
@@ -18,12 +19,14 @@ export const ENTRIES: readonly Entry[] = [
   { from: 'vizfootprint/data', what: 'Filters, groups and exact measures, in memory or in DuckDB.' },
   { from: 'vizfootprint/analysis', what: 'Declared analyses and formulas.' },
   { from: 'vizfootprint/source', what: 'Where rows come from. Add `/file` to read files in Node.' },
-  { from: 'vizfootprint-ui/pointer', what: 'The arrow, and the tools that let an agent read and point at marks.' },
-  { from: 'vizfootprint-ui/binding', what: 'Connect a chart you draw yourself.' },
-  { from: 'vizfootprint-ui/history', what: 'Back, forward and bookmarks for your own controls. No React.' },
-  { from: 'vizfootprint-ui/story', what: 'Bookmarks and notes as a story, in plain data.' },
-  { from: 'vizfootprint-ui/compose', what: 'Parts for drawing your own chart.' },
-  { from: 'vizfootprint-ui/accessibility', what: 'A data table and spoken values for any chart.' },
-  { from: 'vizfootprint-ui/geo', what: 'Maps you can move around in.' },
-  { from: 'vizfootprint-ui/screen', what: 'The screen tools’ menu and instructions, for a server.' },
+  { from: 'vizfootprint/ui/context', what: 'Share the visible charts and their changes across a dashboard.' },
+  { from: 'vizfootprint/ui/bar', what: 'A single bar chart for a lazy React import.' },
+  { from: 'vizfootprint/ui/pointer', what: 'The arrow, and the tools that let an agent read and point at marks.' },
+  { from: 'vizfootprint/ui/binding', what: 'Connect a chart you draw yourself.' },
+  { from: 'vizfootprint/ui/history', what: 'Back, forward and bookmarks for your own controls. No React.' },
+  { from: 'vizfootprint/ui/story', what: 'Bookmarks and notes as a story, in plain data.' },
+  { from: 'vizfootprint/ui/compose', what: 'Parts for drawing your own chart.' },
+  { from: 'vizfootprint/ui/accessibility', what: 'A data table and spoken values for any chart.' },
+  { from: 'vizfootprint/ui/geo', what: 'Maps you can move around in.' },
+  { from: 'vizfootprint/ui/screen', what: 'The screen tools’ menu and instructions, for a server.' },
 ];

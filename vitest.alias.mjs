@@ -15,17 +15,19 @@
  *     libraries — two commit-id counters, two registries — and the failure
  *     would read as a bug in the library rather than in the resolution.
  *
- * So every vitest config in this repo (root, ui, vega-lite) resolves the doors
- * back to source through this list. It is the SAME list as the exports map, and
- * a door added to one and not the other is the drift to watch for.
+ * Resolve core imports through DOORS. For the UI, Studio and Vega-Lite
+ * workspaces, derive the public subpaths from the declaration paths in the
+ * root manifest, using the same mapping as the guide generator.
  */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { typedEntries } from './scripts/guides/entries.mjs';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'src');
 
 /**
- * Door → the source module the exports map's `dist/` twin is built from.
+ * Core door → the source module the exports map's `dist/` twin is built from.
  *
  * EXPORTED so the two resolutions can be compared rather than trusted:
  * `packaging.test.mjs` reads this list and the `exports` map and fails if they
@@ -61,5 +63,17 @@ export const vizfootprintAliases = Object.entries(DOORS).map(([door, file]) => (
   find: door === '.' ? /^vizfootprint$/ : new RegExp(`^vizfootprint/${door}$`),
   replacement: path.join(SRC, file),
 }));
+
+// Public subpaths of the private build workspaces resolve to source too.
+// Internal workspace names used by integration tests still resolve to dist.
+const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+for (const entry of typedEntries(manifest)) {
+  if (!entry.path.startsWith('src/')) {
+    vizfootprintAliases.push({
+      find: new RegExp('^' + entry.name + '$'),
+      replacement: path.resolve(SRC, '..', entry.path),
+    });
+  }
+}
 
 export default vizfootprintAliases;

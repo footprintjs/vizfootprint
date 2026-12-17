@@ -12,10 +12,7 @@
     "noEmit": true,
     "allowJs": true,
     "checkJs": true,
-    "types": ["node"],
-    "paths": {
-      "vizfootprint-studio/story": ["../../studio/src/story/index.ts"]
-    }
+    "types": ["node"]
   },
   "include": ["."],
   "exclude": ["dist"]

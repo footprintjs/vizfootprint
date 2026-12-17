@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { ChartFrame, VizBar, VizFrame, VizLine, useViewInteractions } from 'vizfootprint-ui';
+import { ChartFrame, VizBar, VizFrame, VizLine, useViewInteractions } from 'vizfootprint/ui';
 import { byHour } from '../cafe.ts';
 
 export default function Example({ view }: ExampleProps) {

@@ -2,7 +2,7 @@
  * WHAT A GROUP VALUE IS — the one owner, below the frame fold and every chart
  * that draws groups. The fold lists a frame's groups with it (`./frame.ts` ·
  * `frameDomains`, the `group` channel), and the grouped bar and overlaid
- * histogram read their rows with it (`vizfootprint-ui` · `charts/groups`), so
+ * histogram read their rows with it (`vizfootprint/ui` · `charts/groups`), so
  * the list a host is handed and the groups a chart draws are the same groups.
  *
  * A GROUP IS ITS VALUE WITH ITS TYPE: SameValueZero, as a selection compares a

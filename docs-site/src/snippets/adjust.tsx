@@ -1,4 +1,4 @@
-import { VizBar, useViewInteractions } from 'vizfootprint-ui';
+import { VizBar, useViewInteractions } from 'vizfootprint/ui';
 import { bars } from './rows.ts';
 import { view } from './view.ts';
 

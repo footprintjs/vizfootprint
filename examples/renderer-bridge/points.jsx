@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { scaleLinear } from '@visx/scale';
 import { Circle, LinePath } from '@visx/shape';
 import Highcharts from 'highcharts';
-import { attachHighcharts, attachVisx, createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { attachHighcharts, attachVisx, createVizScreenTools } from 'vizfootprint/ui/pointer';
 
 const samples = [[1, 8], [2.5, 8], [5, 3]];
 

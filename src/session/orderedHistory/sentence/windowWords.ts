@@ -13,7 +13,7 @@
  * | `{ x }` with bounds no view takes | `asked trend to show x (day) from 2020-01-01 to 2020-02-30 (not applied: the high end of the x window is "2020-02-30", which is not a date this library reads — …); nothing is filtered` |
  * | a value these words cannot read | `a window on scatter (a value these words cannot say)`                    |
  *
- * A CHART (`windowShownWords`, said by `vizfootprint-ui`'s charts) says the
+ * A CHART (`windowShownWords`, said by `vizfootprint/ui`'s charts) says the
  * range it draws — `showing x 60 – 80; nothing is filtered` — never "zoomed
  * in": a window wider than the data is not a zoom. It says too when no mark
  * falls inside the window, when a window could not be drawn, and the view's

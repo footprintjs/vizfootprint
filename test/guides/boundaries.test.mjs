@@ -13,7 +13,7 @@ const importsFoottrace = ({ text }) => /(from|import\(|require\()\s*['"]foottrac
 
 describe('README boundaries', () => {
   const notYet = section('Not yet');
-  it('foottrace is imported in the two places the line names, and nowhere else in the source of the four packages', () => {
+  it('foottrace is imported in the two places the line names, and nowhere else in the package', () => {
     expect(notYet).toContain('**The record is this library\'s own format.**');
     const importers = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).filter(importsFoottrace).map(({ path }) => path).sort();
     expect(importers).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
@@ -31,20 +31,21 @@ describe('README boundaries', () => {
     for (const barrel of ['./src/agent/index.ts', './src/links/index.ts', './src/session/index.ts']) expect(read(barrel)).not.toContain('routeIntent');
   });
 
-  it('documents the four public packages and keeps the agent demo and docs site private', () => {
+  it('ships one public package and keeps the build workspaces, agent demo and docs site private', () => {
     const install = section('Status and install');
     expect(install).toContain('The agent demo and docs site are private applications.');
     expect(notYet).not.toContain('Not on npm');
     expect(install).not.toContain('None is on npm');
     const { workspaces } = JSON.parse(read('./package.json'));
     expect(workspaces).toEqual(['ui', 'studio', 'bridges/vega-lite']);
-    for (const dir of ['.', ...workspaces]) {
-      const manifest = JSON.parse(read(`./${dir}/package.json`));
-      expect(manifest.private).not.toBe(true);
-      expect(manifest.publishConfig.access).toBe('public');
-      expect(install).toMatch(new RegExp('npm install [^`\\n]*\\b' + manifest.name + '(?=[` ])'));
+    const manifest = JSON.parse(read('./package.json'));
+    expect(manifest.private).not.toBe(true);
+    expect(manifest.publishConfig.access).toBe('public');
+    for (const name of ['agent', 'data', 'ui/bar', 'ui/context', 'studio/report', 'studio/workspace', 'vega-lite']) {
+      expect(manifest.exports['./' + name]).toBeDefined();
+      expect(install).toContain('`vizfootprint/' + name + '`');
     }
-    for (const dir of ['demo-agent', 'docs-site']) {
+    for (const dir of [...workspaces, 'demo-agent', 'docs-site']) {
       expect(JSON.parse(read(`./${dir}/package.json`)).private).toBe(true);
     }
   });

@@ -2,7 +2,7 @@
 
 The app registers only what is available. A mounted bar reader offers `chart_context` and `point_at_mark`. The dashboard session has a separate `vizAsTools(session, options)` port. Inspect `port.tools()` for the names and schemas. Authorize both discovery and execution, and send only the permitted results.
 
-Use `vizScreenInstructions()` from `vizfootprint-ui/pointer` for the two screen tools. Enable optional clauses only for installed capabilities. Keep the agent library, provider credentials and policy in the host. The browser owns the mounted charts. The server must check data permissions independently.
+Use `vizScreenInstructions()` from `vizfootprint/ui/pointer` for the two screen tools. Enable optional clauses only for installed capabilities. Keep the agent library, provider credentials and policy in the host. The browser owns the mounted charts. The server must check data permissions independently.
 
 The host passes `turn.system` and `turn.tools` to its provider adapter and includes `turn.packet` beside the current user message. Match results to the original tool request ID. Never let the model supply the viewer identity. For a user who asked to point at Blue in the first chart of this example, the two tool requests are equivalent to this sequence.
 
@@ -25,7 +25,7 @@ Use `largest_value` for the highest occupied interval and `most_frequent`
 for the greatest count.
 
 For a single decision use the tool with `screenFindingInstructions`
-from `vizfootprint-ui/screen`. Use the [server example](../examples/server.mjs)
+from `vizfootprint/ui/screen`. Use the [server example](../examples/server.mjs)
 to check the arguments. The page calls `turn.finding` on its current snapshot.
 After checking that the result still belongs to this viewer, request and grant,
 start a separate analysis turn with its own tools. Use

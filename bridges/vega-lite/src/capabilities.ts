@@ -18,7 +18,7 @@
  * |                | declare what it cannot emit                               |
  */
 
-import type { EmissionKind, RendererCapabilities } from 'vizfootprint-ui';
+import type { EmissionKind, RendererCapabilities } from 'vizfootprint/ui';
 import type { GatedSpec } from './specGate.js';
 
 export function deriveCapabilities(gated: GatedSpec): RendererCapabilities {

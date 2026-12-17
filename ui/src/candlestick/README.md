@@ -2,11 +2,11 @@
 
 Import this entry only on pages that show prices. Each period has one selectable
 candle and four independently measurable endpoints. The example uses synthetic
-prices. Import `vizfootprint-ui/styles.css` once in the host.
+prices. Import `vizfootprint/ui/styles.css` once in the host.
 
 ```tsx
 import { useState } from 'react';
-import { VizCandlestick, type Candle } from 'vizfootprint-ui/candlestick';
+import { VizCandlestick, type Candle } from 'vizfootprint/ui/candlestick';
 
 const prices: readonly Candle[] = [
   { period: 'Mon', open: 24, high: 33, low: 23, close: 30 },

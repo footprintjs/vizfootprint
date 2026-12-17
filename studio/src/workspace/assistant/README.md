@@ -2,11 +2,11 @@
 
 Create one coordinator per workspace and bind each sheet during resource setup.
 Supply a different dashboard context, reader and session per sheet. The
-coordinator uses the dashboard assistant from `vizfootprint-ui/pointer`.
+coordinator uses the dashboard assistant from `vizfootprint/ui/pointer`.
 
 ```ts
-import { createDashboardContext } from 'vizfootprint-ui/context';
-import { createWorkspaceAssistant } from 'vizfootprint-studio/workspace';
+import { createDashboardContext } from 'vizfootprint/ui/context';
+import { createWorkspaceAssistant } from 'vizfootprint/studio/workspace';
 
 const workspace = createWorkspaceAssistant();
 workspace.activate('regions');

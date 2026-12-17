@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { SheetData } from 'vizfootprint-ui';
+import type { SheetData } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
 import { WindowReadout } from './WindowReadout.js';
 import { DataPanel } from './panels/DataPanel.js';

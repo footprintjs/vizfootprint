@@ -10,8 +10,8 @@
  */
 import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { branchPathOf } from 'vizfootprint/session';
-import { bookmarkTarget, createDashboardHover, createSessionView, createViewLocators, sessionSource } from 'vizfootprint-ui';
-import { createPointer, createVizScreenTools, onScreen, type OnScreenAnswer, type ViewLookup } from 'vizfootprint-ui/pointer';
+import { bookmarkTarget, createDashboardHover, createSessionView, createViewLocators, sessionSource } from 'vizfootprint/ui';
+import { createPointer, createVizScreenTools, onScreen, type OnScreenAnswer, type ViewLookup } from 'vizfootprint/ui/pointer';
 import { ROWS, type SplitBy } from './bars.ts';
 import { FLOWN, QUESTION, SHARE, TITLES, numbered, plain, type ChartId } from './names.ts';
 

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { countBy, type ExampleProps } from '../cafe.ts';
 import { vizAsTools } from 'vizfootprint';
-import { VizBar, createViewLocators, useViewInteractions } from 'vizfootprint-ui';
-import { createPointer, onScreen } from 'vizfootprint-ui/pointer';
+import { VizBar, createViewLocators, useViewInteractions } from 'vizfootprint/ui';
+import { createPointer, onScreen } from 'vizfootprint/ui/pointer';
 
 export default function Example({ view, session }: ExampleProps) {
   const chart = useViewInteractions(view, 'drinks');

@@ -1,14 +1,14 @@
-# vizfootprint-ui
+# VizFootprint UI
 
 Draw interactive charts in a React 18 or 19 app. Import the stylesheet once and render `<FirstChart />`.
 
 ```sh
-npm install vizfootprint vizfootprint-ui footprintjs@^15 foottrace@^3.1
+npm install vizfootprint
 ```
 
 ```tsx
-import { VizBar, VizTheme } from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+import { VizBar, VizTheme } from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 export function FirstChart() {
   const data = [{ category: 'Tea', count: 4 }, { category: 'Coffee', count: 7 }];
@@ -20,13 +20,13 @@ export function FirstChart() {
 }
 ```
 
-[Connect a session](#quick-start) · [Use release archives](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/README.md#install-from-github)
+[Connect a session](#quick-start) · [Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/README.md#install-from-github)
 
 ## Add interaction and context
 
 Use [Context Binding](src/binding/README.md) for charts drawn by Highcharts, visx, D3, ECharts or your own renderer. Load just the adapter you need.
 
-Use [History Binding](src/history/README.md) to build Back, Forward and bookmark controls with the same cursor and navigation as the time bar. Load `vizfootprint-ui/history` on demand.
+Use [History Binding](src/history/README.md) to build Back, Forward and bookmark controls with the same cursor and navigation as the time bar. Load `vizfootprint/ui/history` on demand.
 
 [Dashboard foundations](https://github.com/footprintjs/vizfootprint#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
 
@@ -36,7 +36,7 @@ Use [History Binding](src/history/README.md) to build Back, Forward and bookmark
 
 [Live chart context](src/chartContext/README.md) lets one provider collect the committed charts, effective axes, hover and selection for an inspector or assistant.
 
-The package includes ESM and UMD builds, TypeScript declarations, one stylesheet and source guides. Its core peer range accepts the matching release or a later compatible minor. Keep core and UI on the same release when upgrading.
+The package includes ESM and UMD builds, TypeScript declarations, one stylesheet and source guides. Import a chart on demand with `lazy(() => import('vizfootprint/ui/bar'))` from a React component module.
 
 **Put every chart and panel inside one root.** A root is `<VizTheme>`, or any element of yours with
 `className="vzf"`; `<VizCockpit>` is one already. The stylesheet colours and lays out what is inside a root and
@@ -78,7 +78,7 @@ ever scrolls. Three bands:
   (`CommitLog`, `BranchMap`, `FdrLedger`, `ReadinessPanel`, `GapsPanel` —
   unchanged). Chips are just data: add your own (e.g. a 🐛 Debug panel).
 
-![the cockpit](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-dashboard.png)
+![the cockpit](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-dashboard.png)
 
 On narrow screens (≤700px) the charts become horizontally swipeable pages
 (CSS scroll-snap with dot indicators); the time strip stays pinned top, the
@@ -184,7 +184,7 @@ Animations API): chart internals re-render exactly once per morph — the single
 `ChartFrame` remeasure — never per frame. `prefers-reduced-motion` (and any
 engine without WAAPI) skips the animation and just lands the new layout.
 
-![the focus preset](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-layout-focus.png)
+![the focus preset](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-layout-focus.png)
 
 ## One modal system — VizModal
 
@@ -199,7 +199,7 @@ opener. Two sizes: `'large'` (a report surface, ~min(92vw, 1100px) × 82vh) and
 `'small'` (a prompt). Any overflow scrolls INSIDE `.vzf-modal-body` — never
 the page.
 
-![a report modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-report-modal.png)
+![a report modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-report-modal.png)
 
 Clicking ⚑ opens the bookmark namer (`<BookmarkModal>`): one autofocused
 field, Enter/Save commits through the adapter's `bookmark` action, and the
@@ -234,9 +234,9 @@ plain words). The `branches/` component family makes that loop visible:
   Compare with current*. Actions that cannot apply are disabled **with the
   reason** (an analysis can't be un-run — the FDR ledger never refunds alpha).
 
-![the paths modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-paths-modal.png)
+![the paths modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-paths-modal.png)
 
-![compare two positions](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-compare-modal.png)
+![compare two positions](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-compare-modal.png)
 
 The adapter carries it all: `state.paths` (the list, the current path or the
 detached position, and the journal the toast watches) plus the actions
@@ -279,9 +279,9 @@ refunds the alpha a test already spent.
   you ask for them — but their steps are drawn either way, because nothing was
   erased.
 
-![archived paths behind the reveal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-archived-paths.png)
+![archived paths behind the reveal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-archived-paths.png)
 
-![the discard confirm](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-discard-confirm.png)
+![the discard confirm](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-discard-confirm.png)
 
 The adapter carries the four actions (`archivePath` / `restorePath` /
 `discardFromHere` / `adoptPath`) plus `state.paths.archivedList` — the hidden
@@ -543,7 +543,7 @@ warnings and its accessible name: `1 value is not drawn: it cannot be placed
 as a date (an ISO 8601 date such as 2020-01-05)`. The frame's merged time axis still spells the default,
 so a host's format does not yet reach a layered line.
 
-![the time series](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-line.png)
+![the time series](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-line.png)
 
 ## An axis a chart sizes itself
 
@@ -554,7 +554,7 @@ When the host declares no `domain`, a scatter (both axes) and a line (its value 
 - **A label is written to the step's precision**, the same for every tick on the axis, and large values against one unit (k, M, B, T). No two ticks of an axis read alike: a narrow span far from zero is written in full (1700000000, 1700000002, …), and very small or very large values in exponent form with the digits it takes to tell them apart. Only the tick at zero reads "0". Labels used to be rounded, which is how a −0.5…0.5 axis came to read "0 0 0 0 1".
 
 ```ts
-import { roomyExtent, roundTicks } from 'vizfootprint-ui';
+import { roomyExtent, roundTicks } from 'vizfootprint/ui';
 
 roomyExtent(rows, (r) => r.x, undefined);                 // [-0.55, 0.55] for x in −0.5 … 0.5
 roundTicks(-0.55, 0.55, 5).map((t) => t.label);           // ['-0.4', '-0.2', '0', '0.2', '0.4']
@@ -571,7 +571,7 @@ Four more rules keep the labels readable, on the same charts. Each one is the ru
 - **A value label is shown whole** (`squeezedLength`). This is the y axis's rule. A value label wider than the chart's margin used to be cut off by the edge of the drawing: "12345.0010" was drawn as "345.0010", which is another number. It is now squeezed into the margin with every character kept.
 
 ```ts
-import { roundTicksThatFit, ticksThatFit, labelCentre, squeezedLength } from 'vizfootprint-ui';
+import { roundTicksThatFit, ticksThatFit, labelCentre, squeezedLength } from 'vizfootprint/ui';
 
 roundTicksThatFit(0, 1000, 5, xScale, 'width').map((t) => t.label); // ['0', '500', '1000'] on a 60 px axis
 ticksThatFit(decades, logX, 'width', [0, width]);                   // the decades that have room
@@ -593,7 +593,7 @@ A mark shared with an assistant, or with the table beside a chart, is read out t
 Every chart's axis is meant to be drawn by one part, `<Axis>`. Until now each chart drew its own axis line, ticks and labels, so a rule about labels reached only the charts someone remembered to change. The known chart libraries give an axis one part too: `d3-axis` (`axisBottom`, `axisLeft`, `axisRight`), visx's `<Axis orientation scale>`, and Observable Plot, where an axis is itself a mark.
 
 ```tsx
-import { Axis, placeTicks, linearScale, roundTicksThatFit } from 'vizfootprint-ui';
+import { Axis, placeTicks, linearScale, roundTicksThatFit } from 'vizfootprint/ui';
 
 const y = linearScale(0, 100, 296, 18);
 const ticks = placeTicks(roundTicksThatFit(0, 100, 5, y, 'height'), y);
@@ -765,7 +765,7 @@ its own dark-theme steps (on dark, MORE rows = brighter). The legend shows the
 a dashed edge and a "no rows under the current selection" note — absence is
 never dressed up as "low".
 
-![the region map](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-map.png)
+![the region map](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-map.png)
 
 ## VizTable — sort, click a row to select
 
@@ -891,7 +891,7 @@ the cell names falls on that UTC day, never by its text. Pass
 `onClear={() => view.clear('conditions')}`. While a condition is in force, the
 control then shows "in force: " and the commit log's words for it, with a
 clear button named by those words. An agent's condition is shown there too:
-hand `onScreen` (`vizfootprint-ui/pointer`) `conditionPanels: (viewId) =>
+hand `onScreen` (`vizfootprint/ui/pointer`) `conditionPanels: (viewId) =>
 viewId === 'conditions' ? '#conditions-panel' : undefined`, the selector of
 the element the control is drawn in, and a condition is highlighted on the
 control with its words (`a condition on "score": less than 3, no lower end`).
@@ -930,7 +930,7 @@ solid over its muted total (`src/charts/share/README.md`).
 links never bundles it:
 
 ```ts
-import { LinkMatrix } from 'vizfootprint-ui/links';
+import { LinkMatrix } from 'vizfootprint/ui/links';
 <LinkMatrix graph={state.links} labels={…} readOnly />
 ```
 
@@ -949,7 +949,7 @@ Every commit belongs to a family derived from its namespace, never a new field: 
 
 ## The editor — a side panel that pushes the dashboard aside
 
-`vizfootprint-ui/editor` is its own entry: `<ChartEditor>` shows one chart's words, channels and links, each edit landing as a commit through the host (`describe`, `reencode`, `link`), and `<EditorDrawer>` is a floating side panel for a host without a cockpit. Inside the cockpit, pass `aside` instead: the panel **reserves its width beside the charts and animates open**, so a change is seen happening on the dashboard (no motion under `prefers-reduced-motion`).
+`vizfootprint/ui/editor` is its own entry: `<ChartEditor>` shows one chart's words, channels and links, each edit landing as a commit through the host (`describe`, `reencode`, `link`), and `<EditorDrawer>` is a floating side panel for a host without a cockpit. Inside the cockpit, pass `aside` instead: the panel **reserves its width beside the charts and animates open**, so a change is seen happening on the dashboard (no motion under `prefers-reduced-motion`).
 
 ```tsx
 <VizCockpit
@@ -965,7 +965,7 @@ Every commit belongs to a family derived from its namespace, never a new field: 
 
 `toStory` gives you a post whose figures are HTML strings. The stage that mounts the real
 dashboard in their place — one session, the host's charts bound to it, the reader's scroll moving
-the session from beat to beat — is the app's: `vizfootprint-studio/story` (`StoryStage`,
+the session from beat to beat — is the app's: `vizfootprint/studio/story` (`StoryStage`,
 `StoryPage`, `sessionAsStoryFigure`). It is where StoryDeck's scroll lens and the session meet,
 through StoryDeck's framework-neutral `StoryFigure`; this library imports nothing from StoryDeck
 (`src/storydeckBoundary.test.ts` fails if it does), so a host that never tells a story never
@@ -1125,7 +1125,7 @@ fold the rest. The host derives it straight from the adapter state's per-view
 commit fold:
 
 ```ts
-import { selectionForView, keepPredicate } from 'vizfootprint-ui';
+import { selectionForView, keepPredicate } from 'vizfootprint/ui';
 
 const selection = selectionForView(state.selections, 'scatter'); // self named for exclusion
 const keep = keepPredicate(selection);        // everyone's clauses but my own
@@ -1302,7 +1302,7 @@ with zero histogram-specific plumbing — and it passes the same
 claim: **the sixth chart cost an afternoon because the contract ships inside
 the pieces.**
 
-![the histogram cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-histogram.png)
+![the histogram cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-histogram.png)
 
 ### The compound cell — `VizHeatmap` (one gesture, two fields, ONE commit)
 
@@ -1353,7 +1353,7 @@ do NOT declare it, and the conformance kit's new **cell arm** drives a real
 cell gesture on any renderer that does (protocol 1.1 — a minor bump: the
 kind and the arm are additions).
 
-![the heatmap cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-heatmap.png)
+![the heatmap cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-heatmap.png)
 
 ### Statistics as render data — `VizBoxPlot`
 
@@ -1390,7 +1390,7 @@ Wired into the gallery as the ninth cell — one HOST-summarized box per
 category, crossfiltering both directions with zero box-plot-specific
 plumbing beyond the primitives tier.
 
-![the box plot cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v9.6.0/ui/gallery/screenshots/gallery-boxplot.png)
+![the box plot cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v10.0.0/ui/gallery/screenshots/gallery-boxplot.png)
 
 ### Two tables on one frame — `VizNetwork` (the first layered chart)
 
@@ -1482,13 +1482,13 @@ The package is being split into four layers: **theme** (design tokens), **compon
 | `charts/` | `<VizScatter>`, `<VizBar>` (names under the axis are level or slanted as a whole, whichever keeps more of them, a name that still does not fit is cut, and under bars narrower than 12 px every second or third is written; values that would collide are all omitted — the full name rides a `<title>`), `<VizLine>` (a run of dates, a run of numbers or a band — the drag emits the clause its own axis can answer), `<VizMap>` (SVG choropleth, region click; `coordinates="planar"` for shapes already projected to a screen plane, e.g. us-atlas), `<VizTable>` (sortable rows, click-to-select), `<VizHistogram>` (host-computed buckets, edge-snapped brush), `<VizHeatmap>` (host-computed 2-D cells, one-click compound cell selection — D30), `<VizBoxPlot>` (host-summarized quartiles/whiskers/outliers, click-to-select a category), `<VizNetwork>` (a node-link: TWO tables on one frame — nodes over the layout act's positions, links over `bringOver`'s endpoints — sharing ONE pair of scales computed over the union of both; hover brightens a neighbourhood and records nothing) — controlled; emit the R3 `{rawValue, encoding}` shape (charts never build clauses); dimming/outlines ride the contract's clause-addressable `selection`; axis labels open `<EncodingPicker>` (on VizModal; disabled-with-reason) firing `onReencode(viewId, channel, field)` — or ask the HOST via `onReencodeRequest(channel)` in contract mode |
 | `time/` | three layers: `timeTravelModel` (data logic, no React), `useTimeTravel(view)` (the door: a model, `viewingPast` and five actions that hand back what the session said) and `<TimeTravelBar>` (renders the model, derives nothing): fork-safe step back/forward, its rail (`TimeRail.tsx`: one WAI-ARIA slider: a tick per step drawn by who wrote it, bookmark flags, press or drag to seek), "n steps behind now" + Return to now, and Present / Stop presenting for a host's slideshow (`presenting`, `onPresent`, `onStopPresenting`) + `<BookmarkModal>` + `<BranchMap>` |
 | `panels/` | `<CommitLog>` (cause badges, click-to-seek, off-branch dimming), `<FdrLedger>` (two truths + the verbatim honesty line), `<GapsPanel>`, `<ReadinessPanel>` — cockpit hosts these inside report modals, unchanged |
-| `linkedPhrases/` | the dashboard's ONE hover (`createDashboardHover`: the rows every view is drawn under, on a named table) and the words linked to the charts through it. `attentionOf(hover)` turns that hover into the reader an agent port asks for where the person's pointer is now, wired in one line: `vizAsTools(session, { attention: attentionOf(hover) })`. That is the person's pointer read by the agent; `vizfootprint-ui/pointer` and its `OnScreenOptions.hover` go the other way, the agent pointing and the host lighting what it points at. The store holds one transient hover per actor (`set(next, actor?)`, `of(actor)`), so rows lit for the agent's look never overwrite or wipe the person's hover, and `attentionOf` answers the person's own. See [`src/linkedPhrases/README.md`](src/linkedPhrases/README.md) |
+| `linkedPhrases/` | the dashboard's ONE hover (`createDashboardHover`: the rows every view is drawn under, on a named table) and the words linked to the charts through it. `attentionOf(hover)` turns that hover into the reader an agent port asks for where the person's pointer is now, wired in one line: `vizAsTools(session, { attention: attentionOf(hover) })`. That is the person's pointer read by the agent; `vizfootprint/ui/pointer` and its `OnScreenOptions.hover` go the other way, the agent pointing and the host lighting what it points at. The store holds one transient hover per actor (`set(next, actor?)`, `of(actor)`), so rows lit for the agent's look never overwrite or wipe the person's hover, and `attentionOf` answers the person's own. See [`src/linkedPhrases/README.md`](src/linkedPhrases/README.md) |
 | `onScreen/` | `seenAt(element, point)` — can an element be seen at a point on the page: inside the window and not covered by another element (`document.elementFromPoint`), with what covers it, or `unknown` where the page cannot hit-test. The page's question, kept apart from the charts' locate port. See [`src/onScreen/README.md`](src/onScreen/README.md) |
-| `story/` | `vizfootprint-ui/story` — `toStory(state)`, one lineage of a session as a [storydeck](https://github.com/footprintjs/storydeck) post, plus `storyDroppedNote` (what a section cited and the story could not show) and the beat coordinates a scroll lens runs on (`spine.ts`). Pure data, no React, and no StoryDeck import — the stage that renders it is the app's (`vizfootprint-studio/story`) |
-| `story/page/` | `vizfootprint-ui/story/page` — a whole desk, its data and its trace as ONE HTML file that opens from `file://`. `<DashboardPage>` is the dashboard-shaped entry (one lens, and no requirement that anybody has named a moment yet — an authoring wizard publishes through it); the story-shaped one (`StoryPage`, two lenses, a door on every beat) is the app's, `vizfootprint-studio/story`. Both walk `bootSession`, the one ordered boot, and print the same measured front matter (`frontMatterLine`) |
-| `story/payload/` | `vizfootprint-ui/story/payload` — the codec the BUILD and the PAGE share: `encodeStoryPayload` / `decodeStoryPayload` / `storyPayloadScript` / `readStoryPayload`, gzip then base64, with the ten-megabyte ceiling that REFUSES rather than emitting a file nobody can open. Its own door because a build tool must write what the page reads without loading a renderer |
-| `scheduler/` | `vizfootprint-ui/scheduler` — the frame scheduler: `createScheduler({ frames, budget })` runs long jobs in time-budgeted slices, `hover` before `selection` before `draw`, every job ending exactly once as `done`, `cancelled` or `failed` and saying so, with a bounded log that is a report, never the record. The frame source (`animationFrame`, `postTask`, `idle`, `timer`, `manual`) and the budget (`fixed`, `adaptive`) are ports passed in, and `checkSchedulerAdapter` checks a host's own frame source. Framework-free, and its own door so a chart loads it with `import()` only when it has a big draw. See [`src/scheduler/README.md`](src/scheduler/README.md) |
-| `pointer/` | `vizfootprint-ui/pointer` — an on-screen pointer that SHOWS an act where it happens, for a replay, a tour, a tutorial or an agent whose steps a person should see: `const { createPointer } = await import('vizfootprint-ui/pointer')`. A host hands `play(placement, land)` a placement (a chart's locate port and a question, or a desk control's hook; `press`, `drag` or `point`; optional words) and the arrow glides there, performs the gesture and calls `land` at the press. It never dispatches. The place is asked twice, before the glide and at the press, and nothing is pressed where it is gone, moved, covered or cannot be seen (`pressed`, `shown`, `no-place`, `not-seen`, `moved`, `stopped`, `overtaken`); an `AbortSignal`, `clear()` or `dispose()` stops it at any moment, and a stopped or overtaken play never lands; a host call that throws ends the act, clears it, and `play` rejects with that error. `dispose()` takes the layer it made off the page. `wait` goes there and does not press, `point` highlights a step a sentence cites, `placementOf(act, views, panels?)` turns a recorded act into a placement (a condition a chart has no place for, a range open at one end or several values, is highlighted on the view's condition panel, `<ColumnFilter>`). `onScreen(port, { pointer, views, conditionPanels?, ask? })` shows an agent's tool calls; with `ask`, the pointer waits at the place and the host asks a person: a yes is pressed and lands with that approval, a no is declined through the port, no answer lands nothing, and no press is drawn for an act the port says would no longer land. Its own entry, imported by nothing else, so an app that never shows an act never loads it. See [`src/pointer/README.md`](src/pointer/README.md) |
+| `story/` | `vizfootprint/ui/story` — `toStory(state)`, one lineage of a session as a [storydeck](https://github.com/footprintjs/storydeck) post, plus `storyDroppedNote` (what a section cited and the story could not show) and the beat coordinates a scroll lens runs on (`spine.ts`). Pure data, no React, and no StoryDeck import — the stage that renders it is the app's (`vizfootprint/studio/story`) |
+| `story/page/` | `vizfootprint/ui/story/page` — a whole desk, its data and its trace as ONE HTML file that opens from `file://`. `<DashboardPage>` is the dashboard-shaped entry (one lens, and no requirement that anybody has named a moment yet — an authoring wizard publishes through it); the story-shaped one (`StoryPage`, two lenses, a door on every beat) is the app's, `vizfootprint/studio/story`. Both walk `bootSession`, the one ordered boot, and print the same measured front matter (`frontMatterLine`) |
+| `story/payload/` | `vizfootprint/ui/story/payload` — the codec the BUILD and the PAGE share: `encodeStoryPayload` / `decodeStoryPayload` / `storyPayloadScript` / `readStoryPayload`, gzip then base64, with the ten-megabyte ceiling that REFUSES rather than emitting a file nobody can open. Its own door because a build tool must write what the page reads without loading a renderer |
+| `scheduler/` | `vizfootprint/ui/scheduler` — the frame scheduler: `createScheduler({ frames, budget })` runs long jobs in time-budgeted slices, `hover` before `selection` before `draw`, every job ending exactly once as `done`, `cancelled` or `failed` and saying so, with a bounded log that is a report, never the record. The frame source (`animationFrame`, `postTask`, `idle`, `timer`, `manual`) and the budget (`fixed`, `adaptive`) are ports passed in, and `checkSchedulerAdapter` checks a host's own frame source. Framework-free, and its own door so a chart loads it with `import()` only when it has a big draw. See [`src/scheduler/README.md`](src/scheduler/README.md) |
+| `pointer/` | `vizfootprint/ui/pointer` — an on-screen pointer that SHOWS an act where it happens, for a replay, a tour, a tutorial or an agent whose steps a person should see: `const { createPointer } = await import('vizfootprint/ui/pointer')`. A host hands `play(placement, land)` a placement (a chart's locate port and a question, or a desk control's hook; `press`, `drag` or `point`; optional words) and the arrow glides there, performs the gesture and calls `land` at the press. It never dispatches. The place is asked twice, before the glide and at the press, and nothing is pressed where it is gone, moved, covered or cannot be seen (`pressed`, `shown`, `no-place`, `not-seen`, `moved`, `stopped`, `overtaken`); an `AbortSignal`, `clear()` or `dispose()` stops it at any moment, and a stopped or overtaken play never lands; a host call that throws ends the act, clears it, and `play` rejects with that error. `dispose()` takes the layer it made off the page. `wait` goes there and does not press, `point` highlights a step a sentence cites, `placementOf(act, views, panels?)` turns a recorded act into a placement (a condition a chart has no place for, a range open at one end or several values, is highlighted on the view's condition panel, `<ColumnFilter>`). `onScreen(port, { pointer, views, conditionPanels?, ask? })` shows an agent's tool calls; with `ask`, the pointer waits at the place and the host asks a person: a yes is pressed and lands with that approval, a no is declined through the port, no answer lands nothing, and no press is drawn for an act the port says would no longer land. Its own entry, imported by nothing else, so an app that never shows an act never loads it. See [`src/pointer/README.md`](src/pointer/README.md) |
 
 ## Quick start
 
@@ -1496,8 +1496,8 @@ The package is being split into four layers: **theme** (design tokens), **compon
 import {
   VizCockpit, VizScatter, TimeTravelBar, CommitLog, FdrLedger,
   createSessionView, sessionSource, useSessionView, useTimeTravel,
-} from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+} from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 
 const view = createSessionView(sessionSource(session), { as: 'user' }); // or pollingSource()
 

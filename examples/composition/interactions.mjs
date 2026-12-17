@@ -22,7 +22,7 @@ try {
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><main class="vzf"></main>' })
     : route.abort());
   await page.goto(site);
-  await page.addStyleTag({ path: require.resolve('vizfootprint-ui/styles.css') });
+  await page.addStyleTag({ path: require.resolve('vizfootprint/ui/styles.css') });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   const first = await page.evaluate(() => orders.start());
   const read = () => page.evaluate(() => orders.read());

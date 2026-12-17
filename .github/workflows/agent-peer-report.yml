@@ -42,6 +42,8 @@ jobs:
           git diff --exit-code -- package.json ui/package.json studio/package.json bridges/vega-lite/package.json
           mkdir "$RUNNER_TEMP/viz-agent-peer"
           cp package-lock.json "$RUNNER_TEMP/viz-agent-peer/package-lock.json"
+      - name: Build the same public entries before measuring the archive
+        run: npm ci --strict-peer-deps --ignore-scripts=false
       - name: Measure each real installer once without lifecycle hooks
         env:
           PNPM_BINARY: ${{ runner.temp }}/viz-peer-tools/node_modules/.bin/pnpm

@@ -19,7 +19,7 @@
  * selection that reaches the view THROUGH THE LINK GRAPH, so a re-encode moves
  * the marks and the caption together and a link the person switched off does
  * not move anything. The fold itself is the library's: the marks doors of
- * `vizfootprint-ui` (`barMarks`, `lineMarks`, `tableMarks`), the same doors any
+ * `vizfootprint/ui` (`barMarks`, `lineMarks`, `tableMarks`), the same doors any
  * host mounting a declared view calls. A made bar counts the rows per value of
  * its category; a made line sums its y per bucket of its x, and a NUMERIC
  * bucket stays a number (10 after 9, never a calendar year); a made table
@@ -27,7 +27,7 @@
  * category called "null" and never a point at zero.
  */
 import { useMemo, type ReactNode } from 'react';
-import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDatum, type LinePoint, type NavigateViewState } from 'vizfootprint-ui';
+import { VizBar, VizLine, VizTable, barMarks, lineMarks, tableMarks, type BarDatum, type LinePoint, type NavigateViewState } from 'vizfootprint/ui';
 import type { ViewWindow } from 'vizfootprint/session';
 import { parseCSVTyped, type Row } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';

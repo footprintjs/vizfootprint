@@ -5,7 +5,7 @@ description: Build or debug a VizFootprint dashboard assistant that reads render
 
 # VizFootprint
 
-Use installed public exports. Read only what you need.
+Use `vizfootprint` public imports. Load charts and reports on demand.
 
 | Task | Read |
 | --- | --- |

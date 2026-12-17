@@ -4626,7 +4626,7 @@ class InteractionSessionImpl implements InteractionSession {
       //     column folded as CATEGORIES (whose fold names every cell it meets, so a column reported as
       //     text may honestly hold numbers), are not judged at all — refused on evidence, never on
       //     ignorance. The chart tier lands the column's own values now (`slotValues`,
-      //     `vizfootprint-ui/primitives`), so this fence is what the NEXT one meets.
+      //     `vizfootprint/ui/primitives`), so this fence is what the NEXT one meets.
       const scale = frameScaleOf(column.type);
       const unaddressable = unaddressableClause(kind, value, scale);
       if (unaddressable !== null) {

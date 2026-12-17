@@ -120,7 +120,7 @@ A pure function. It does not read a session.
 - A ref here takes no `claim`. A claim is a number a note states; this tool
   does not take one.
 - Two steps in one run (`[2][3]`) give two refs over the same words. The note
-  cell in `vizfootprint-ui` shows such a note, but does not open it for
+  cell in `vizfootprint/ui` shows such a note, but does not open it for
   editing: its link notation cannot say two refs over one span.
 - Code that ends in punctuation reads as a citation: in `x = arr[2];` the
   `[2]` cites `x = arr;`. Put code between backticks.
@@ -138,7 +138,7 @@ A pure function. It does not read a session.
 ## Move a report without inventing a new basis
 
 When possible present the existing session with
-[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/studio/src/report/README.md#build-from-an-existing-session).
+[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/studio/src/report/README.md#build-from-an-existing-session).
 To reopen elsewhere, restore the authenticated ordered history on the same
 definition and data revision. Preserve every original `author`, `basis`,
 `text` and reference. A basis is what the author was looking at, including
@@ -162,5 +162,5 @@ its original bookmark or commit ID and span. Values and display names can
 repeat across charts.
 
 To present a paragraph with just the figures it cites, see
-[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/studio/src/report/README.md).
+[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/studio/src/report/README.md).
 This display is optional. Reading or focusing a saved phrase never dispatches a selection.

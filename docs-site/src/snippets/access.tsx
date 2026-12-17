@@ -1,8 +1,8 @@
 // show
 import { useState } from 'react';
-import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
-import { ChartAccess, createChartAccess } from 'vizfootprint-ui/accessibility';
-import 'vizfootprint-ui/styles.css';
+import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint/ui';
+import { ChartAccess, createChartAccess } from 'vizfootprint/ui/accessibility';
+import 'vizfootprint/ui/styles.css';
 
 export default function Orders() {
   const [context] = useState(createDashboardContext);

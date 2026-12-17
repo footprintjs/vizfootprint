@@ -3,7 +3,7 @@
  * controls both it and the beat's words (`./StoryWords.tsx`) draw a ref as.
  *
  * Every ref a section carries is one of these, drawn by the library's one
- * citation element (`vizfootprint-ui` · `CitedLink`, which owns the element, its
+ * citation element (`vizfootprint/ui` · `CitedLink`, which owns the element, its
  * attributes and its press — the same one a note's phrase is), wherever the
  * stage draws it:
  *  - LANDED on the spine (a commit, a bookmark): a click-to-seek button, marked
@@ -21,10 +21,10 @@
  *    beside them (`./StoryWords.tsx`); the strip says it once, as a line.
  */
 import type { JSX } from 'react';
-import { CitedLink } from 'vizfootprint-ui';
-import type { LinkedPhrase, PhrasePin } from 'vizfootprint-ui';
-import { refName } from 'vizfootprint-ui/story';
-import type { StoryRef, StoryRefAt } from 'vizfootprint-ui/story';
+import { CitedLink } from 'vizfootprint/ui';
+import type { LinkedPhrase, PhrasePin } from 'vizfootprint/ui';
+import { refName } from 'vizfootprint/ui/story';
+import type { StoryRef, StoryRefAt } from 'vizfootprint/ui/story';
 
 /** What a saved selection's citation is, in words: logic, standing at no moment on the spine. */
 export const NOWHERE = 'cited, and it stands at no moment on this spine — a saved picture is logic, not a step';

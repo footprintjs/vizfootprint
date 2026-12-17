@@ -2,7 +2,7 @@
 import { render, cleanup } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { buildChart, type ChartRecipe } from 'vizfootprint/dashboard-charts';
-import { createDashboardContext, DashboardContextProvider } from 'vizfootprint-ui';
+import { createDashboardContext, DashboardContextProvider } from 'vizfootprint/ui';
 import { DashboardChart } from './index.js';
 
 afterEach(cleanup);

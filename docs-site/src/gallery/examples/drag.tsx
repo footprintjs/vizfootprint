@@ -1,5 +1,5 @@
 import type { ExampleProps } from '../cafe.ts';
-import { Axis, BrushOverlay, linearScale, placeTicks, roundTicks, useCustomChart, useHorizontalBrush, useViewInteractions } from 'vizfootprint-ui';
+import { Axis, BrushOverlay, linearScale, placeTicks, roundTicks, useCustomChart, useHorizontalBrush, useViewInteractions } from 'vizfootprint/ui';
 import { orders } from '../cafe.ts';
 
 const x = linearScale(0, 15, 16, 344);

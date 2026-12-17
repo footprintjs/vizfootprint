@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { encodeStoryPayload, storyPayloadScript, STORY_PAYLOAD_ID } from 'vizfootprint-ui/story/payload';
+import { encodeStoryPayload, storyPayloadScript, STORY_PAYLOAD_ID } from 'vizfootprint/ui/story/payload';
 import { stubObservers } from '../desk/desk.fixture.js';
 import { Make } from './Make.js';
 import { madePayload } from './publish.js';

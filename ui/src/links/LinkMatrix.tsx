@@ -16,7 +16,7 @@
  * is handed to the host as one edge — the host lands it as a `link` commit,
  * like any act (this component never talks to a session).
  *
- * Ships as its own entry point (`vizfootprint-ui/links`) so an app that never
+ * Ships as its own entry point (`vizfootprint/ui/links`) so an app that never
  * edits links never bundles the editor.
  */
 import type { JSX } from 'react';

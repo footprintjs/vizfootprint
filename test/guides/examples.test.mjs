@@ -4,8 +4,8 @@ import { read, readme } from './fixture.mjs';
 /** What an example may import, by the name a consumer types, resolved to source. */
 const MODULES = {
   vizfootprint: () => import('vizfootprint'),
-  'vizfootprint-ui': () => import('../../ui/src/index.ts'),
-  'vizfootprint-ui/story': () => import('../../ui/src/story/index.ts'),
+  'vizfootprint/ui': () => import('../../ui/src/index.ts'),
+  'vizfootprint/ui/story': () => import('../../ui/src/story/index.ts'),
 };
 
 const CHECK = /^(.*\S)\s*\/\/ → (.+)$/;

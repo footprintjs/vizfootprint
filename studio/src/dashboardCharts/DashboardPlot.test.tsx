@@ -2,8 +2,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { buildChart } from 'vizfootprint/dashboard-charts';
-import { createDashboardContext, DashboardContextProvider } from 'vizfootprint-ui';
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { createDashboardContext, DashboardContextProvider } from 'vizfootprint/ui';
+import { createVizScreenTools } from 'vizfootprint/ui/pointer';
 import { DashboardChart } from './index.js';
 
 afterEach(cleanup);

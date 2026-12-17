@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { createDashboardContext } from 'vizfootprint-ui/context';
+import { createDashboardContext } from 'vizfootprint/ui/context';
 import { createWorkspaceAssistant } from './index.js';
 
 function fixture() {

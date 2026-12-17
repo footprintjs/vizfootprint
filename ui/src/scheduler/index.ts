@@ -1,5 +1,5 @@
 /**
- * vizfootprint-ui/scheduler — the frame scheduler: long jobs run in slices,
+ * vizfootprint/ui/scheduler — the frame scheduler: long jobs run in slices,
  * highest priority first, each ending exactly once and saying how. Framework-
  * free, and its own entry point so a chart loads it with a dynamic `import()`
  * only when it has a big draw. See README.md.

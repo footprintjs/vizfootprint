@@ -1,5 +1,5 @@
 // show
-import { bindChartContext, createDashboardContext, setDashboardPosition } from 'vizfootprint-ui/binding';
+import { bindChartContext, createDashboardContext, setDashboardPosition } from 'vizfootprint/ui/binding';
 
 const screen = createDashboardContext();
 setDashboardPosition(screen, { dataVersion: 'week-12', cursor: 0 });

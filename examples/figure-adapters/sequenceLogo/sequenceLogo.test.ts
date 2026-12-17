@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * THE SEQUENCE LOGO, FROM OUTSIDE: written and checked only through the
- * package's public exports (`vizfootprint-ui`, resolved to its built `dist`,
+ * package's public exports (`vizfootprint/ui`, resolved to its built `dist`,
  * as an installed consumer resolves it), passing the layer port's own
  * conformance check, `checkLayerAdapter`.
  *
@@ -21,7 +21,7 @@
  * | `checkLayerAdapter` on three cases               | —                                        | every step holds                                          |
  */
 import { describe, expect, it, vi } from 'vitest';
-import { checkLayerAdapter, emptySelection, layeredRenderer, RENDERER_PROTOCOL_VERSION, type LayerConformanceCase, type RenderRow } from 'vizfootprint-ui';
+import { checkLayerAdapter, emptySelection, layeredRenderer, RENDERER_PROTOCOL_VERSION, type LayerConformanceCase, type RenderRow } from 'vizfootprint/ui';
 import { logoPlan, logoWords, type LogoSpec } from './plan.js';
 import { sequenceLogo } from './sequenceLogo.js';
 

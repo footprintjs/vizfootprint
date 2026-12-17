@@ -126,7 +126,6 @@ jobs:
         run: |
           node scripts/native-cohort.mjs core
           npm run typecheck
-      - run: npm run build -w vizfootprint-studio
       - run: npm run typecheck:ui
       - run: npm run typecheck:vega-lite
       - run: npm run typecheck:demo
@@ -153,8 +152,8 @@ jobs:
       # workspace importing Storydeck, and keeps its independent 100% gate.
       - name: Run the studio tests with their own 100% coverage thresholds
         run: npm run test:studio
-      # The four archives a release attaches, then a scratch host with an old core at its root
-      # installs them offline: the studio and bridge must load this release's core and UI.
+      # The unified archive a release attaches, then a scratch host with an old core at its root
+      # installs it offline: the studio and bridge must load this release's core and UI.
       - name: Pack the release and prove a host with an old core installs it whole
         run: |
           npm run pack:release -- --no-build --snapshot
@@ -177,7 +176,7 @@ jobs:
           node scripts/native-cohort.mjs identity
           git diff --exit-code
           git diff --cached --exit-code
-      - name: Retain the four tested archives, both checksum lists and source metadata
+      - name: Retain the tested archive, both checksum lists and source metadata
         uses: actions/upload-artifact@v4
         with:
           name: viz-pack-${{ matrix.node }}-${{ github.event.pull_request.head.sha || github.sha }}
@@ -205,7 +204,7 @@ jobs:
       - run: npm install --global npm@11.19.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          # Qualify the same Node 24 archives on both consumer runtimes.
+          # Qualify the same Node 24 archive on both consumer runtimes.
           name: viz-pack-24-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/viz-pack
       - name: Bundle installed charts without optional agents or DuckDB

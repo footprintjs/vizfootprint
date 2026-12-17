@@ -1,5 +1,5 @@
 /** The conversation is the record: one card per step, with the note that cites it. */
-import type { CommitView, ProseRefView, SessionViewState } from 'vizfootprint-ui';
+import type { CommitView, ProseRefView, SessionViewState } from 'vizfootprint/ui';
 import type { Row, SplitBy } from './bars.ts';
 import { FLOWN, SHARE, type ChartId } from './names.ts';
 

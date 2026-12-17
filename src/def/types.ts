@@ -575,7 +575,7 @@ export type ChannelResolution =
        * WHY NOT `range`: taken twice already. The agent tool surface spells a
        * filter's interval `range` (`../agent/toolMenu/dispatchSchema.ts`;
        * `range: null` clears it, `../agent/toolCall/action.ts`), which narrows
-       * the ROWS, and `linearScale` spells the PIXEL pair `range` (`vizfootprint-ui/primitives/scales.ts`), which is d3's
+       * the ROWS, and `linearScale` spells the PIXEL pair `range` (`ui/src/primitives/scales.ts`), which is d3's
        * meaning. A third meaning of one word, pointing the opposite way from
        * the first, is how a vocabulary stops being readable.
        *
@@ -590,7 +590,7 @@ export type ChannelResolution =
        * IT NEVER HIDES A VALUE. A cell outside the declared bounds is still
        * drawn at its true position — nothing is dropped, the band axis's law —
        * and it is COUNTED and SAID, in the picture and in the accessible name
-       * (`outsideNotes`, `vizfootprint-ui/primitives/scales.ts`, beside the
+       * (`outsideNotes`, `ui/src/primitives/scales.ts`, beside the
        * sentence for what a logarithm could not place). A value outside means
        * either the data is wrong or the claim is, and either way the reader is
        * told.

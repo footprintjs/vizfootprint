@@ -10,10 +10,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapPollState } from 'vizfootprint-ui';
-import type { RawPollState, SessionViewState } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
-import type { StoryPost } from 'vizfootprint-ui/story';
+import { mapPollState } from 'vizfootprint/ui';
+import type { RawPollState, SessionViewState } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
+import type { StoryPost } from 'vizfootprint/ui/story';
 import { StoryStage } from './StoryStage.js';
 import { sessionAsStoryFigure } from './sessionAsStoryFigure.js';
 

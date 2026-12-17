@@ -38,9 +38,9 @@ import type { JSX, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouse
 import { createPortal } from 'react-dom';
 import { ScrollyView, assemblePost } from 'storydeck';
 import type { Section } from 'storydeck';
-import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint-ui';
-import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'vizfootprint-ui/story';
-import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
+import { useLinkedPhrases, type PhraseLinking } from 'vizfootprint/ui';
+import { firstBeatIndexes, sectionIndexOf, storyBody, storyDroppedNote } from 'vizfootprint/ui/story';
+import type { StoryBookmark, StoryPost, StoryRef, StoryRefAt, StorySection } from 'vizfootprint/ui/story';
 import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect.js';
 import { StoryCite } from './cite.js';
 import { StoryWords } from './StoryWords.js';
@@ -102,7 +102,7 @@ export interface StoryStageProps {
   readonly emptyNote?: ReactNode;
   /**
    * Link the citations — in the beat's words and in the strip — to the
-   * charts, both ways (`vizfootprint-ui` · `usePhraseLinking`, over the same
+   * charts, both ways (`vizfootprint/ui` · `usePhraseLinking`, over the same
    * dashboard hover the charts are drawn under): pointing at or focusing one
    * lights its rows (a saved selection's, or the rows the selection in force at
    * a cited step picks), and one is marked when the charts point at any of its

@@ -15,12 +15,12 @@ Pass the dashboard's existing session view. This entry has no React, chart or
 DOM runtime imports. The example supplies its own DOM controls.
 
 ```ts
-import type { SessionView } from 'vizfootprint-ui/history'
+import type { SessionView } from 'vizfootprint/ui/history'
 
 export async function connectTimeline(
   view: SessionView, position: HTMLElement, back: HTMLButtonElement, status: HTMLElement,
 ) {
-  const { timeTravelOf, historyActions } = await import('vizfootprint-ui/history')
+  const { timeTravelOf, historyActions } = await import('vizfootprint/ui/history')
   const { onStepBack } = historyActions(view)
 
   function paint() {
@@ -59,7 +59,7 @@ redraws after a seek. Send a selection through the session to record it.
 ## Large histories
 
 The full rail uses the commits in the view. For a drawer of recent ancestors,
-use [openHistoryPages](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/session/historyPages/README.md)
+use [openHistoryPages](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/session/historyPages/README.md)
 from `vizfootprint/session`. It can use the session's index or your own async
 lookup. Loading this small UI entry does not change how the application stores
 history or how the full view is refreshed.

@@ -1,7 +1,7 @@
 /**
  * The Sheet: a read-only, virtualized grid over a data session, with its two
  * adapters and the block cache they share. The PUBLIC surface (what
- * `vizfootprint-ui` re-exports) is `<Sheet>`, `<AddColumn>`, `<AddAggregate>`, the two adapters,
+ * `vizfootprint/ui` re-exports) is `<Sheet>`, `<AddColumn>`, `<AddAggregate>`, the two adapters,
  * the cache factory, the arrangement's READERS — `sheetLayoutViewId` and one
  * per prop (`sheetSortOf`, `sheetHiddenOf`, `sheetOrderOf`, `sheetFrozenOf`),
  * which a host lands an act through and reads back at the cursor — and the types. The rest of the pure helpers below (the codec, the

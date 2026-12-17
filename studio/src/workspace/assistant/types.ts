@@ -1,5 +1,5 @@
-import type { DashboardContext, DashboardSnapshot, DashboardUpdate } from 'vizfootprint-ui/context';
-import type { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import type { DashboardContext, DashboardSnapshot, DashboardUpdate } from 'vizfootprint/ui/context';
+import type { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 type Native = ReturnType<typeof createVizDashboardAssistant<DashboardSnapshot, DashboardUpdate>>;
 

@@ -9,7 +9,7 @@ const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
 const programs = readdirSync(new URL('../../examples/', import.meta.url))
   .filter(file => file.endsWith('.mjs')).sort();
-const { files, workspaces, version } = JSON.parse(read('package.json'));
+const { files, version } = JSON.parse(read('package.json'));
 const shipped = files.filter(name => /^examples\/[^/]+\.mjs$/.test(name)).sort();
 deepStrictEqual(shipped, programs.map(file => 'examples/' + file));
 const rows = programs.map(file => {
@@ -18,8 +18,7 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
-const guides = ['', ...workspaces].flatMap(dir =>
-  guideFiles(dir, JSON.parse(read(dir ? dir + '/package.json' : 'package.json')).files));
+const guides = guideFiles('', files);
 const generated = ['src/library.md', 'examples/README.md', 'skills/vizfootprint/README.md', 'skills/vizfootprint/references/comparison.md'];
 for (const file of guides) {
   if (generated.includes(file)) continue;
@@ -32,15 +31,15 @@ document('src/library.md', libraryIndex(), write);
 const exampleSource = `https://github.com/footprintjs/vizfootprint/blob/${releaseTag}/examples/`;
 document('examples/README.md', [
   '# Runnable examples', '',
-  'Find a [public import, source file or feature guide](../src/library.md) across all four packages.', '',
-  'Run a file with Node 22 or 24 from a built checkout or an installed core package. For example, run `node examples/selection-history.mjs` from the package root.', '',
+  'Find a [public import, source file or feature guide](../src/library.md) in VizFootprint.', '',
+  'Run a file with Node 22 or 24 from a built checkout or an installed package. For example, run `node examples/selection-history.mjs` from the package root.', '',
   'The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1.1` in your app.', '',
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
-  '[Run the complete browser walkthrough](' + exampleSource + 'host-walkthrough/README.md) from the source checkout with matched archives. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
+  '[Run the complete browser walkthrough](' + exampleSource + 'host-walkthrough/README.md) from the source checkout with the release archive. Follow two turns, decline a change, approve another and reopen a saved citation.', '',
   '[Compose measured marks](' + exampleSource + 'composition/README.md) from the source checkout. Load a custom forecast diamond beside a stock bar and check the evidence after a value changes.', '',
   '[Check responsive charts and overlays](' + exampleSource + 'frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.', '',
-  '[Renderer comparison](' + exampleSource + 'renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <core.tgz> <ui.tgz>` with matching local archives. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
+  '[Renderer comparison](' + exampleSource + 'renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <vizfootprint.tgz>` with the release archive. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.',
 ].join('\n'), write);
 
 const dir = 'skills/vizfootprint/';

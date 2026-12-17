@@ -5,8 +5,8 @@ picture of what the dashboard showed. This mounts the dashboard itself in their 
 the host's real charts bound to it, and the reader's scroll moving the session from beat to beat.
 
 ```tsx
-import { StoryStage } from 'vizfootprint-studio/story';
-import { toStory } from 'vizfootprint-ui/story';
+import { StoryStage } from 'vizfootprint/studio/story';
+import { toStory } from 'vizfootprint/ui/story';
 import 'storydeck/storydeck.css';
 
 const post = toStory(state, { declared, author: 'the desk', date: today });
@@ -23,7 +23,7 @@ loads its own declaration files, which require bundler resolution. See the
 
 ## Where StoryDeck and vizfootprint meet — here, and only here
 
-The component library (`vizfootprint-ui`) imports nothing from StoryDeck, and StoryDeck imports
+The component library (`vizfootprint/ui`) imports nothing from StoryDeck, and StoryDeck imports
 nothing from vizfootprint (`ui/src/storydeckBoundary.test.ts` fails the build if the first ever
 changes). They meet in this folder, through StoryDeck's framework-neutral **`StoryFigure`**:
 
@@ -42,7 +42,7 @@ interface StoryFigure {
 | `StoryStage.tsx` | the join: StoryDeck's lens + that figure + the charts and the strip, drawn once into the figure's element (a portal, so they keep the host's context) |
 | `StoryWords.tsx` | a beat's words in the flow, drawn by the stage when they cite anything: each cited phrase the control its ref is (`CitedWords`, the one way the stage draws cited words) |
 | `StoryNotes.tsx` | the notes told at a beat, drawn by the stage when any of them cites anything: each note a quote, its cited phrases drawn by `CitedWords` |
-| `cite.tsx` | the strip's numbered citation (`StoryCite`) and the words a citation says; both it and the beat's words draw through the library's one citation element (`vizfootprint-ui` · `CitedLink`, the same one a note's phrase is), so a kind change at one place keeps the element and its focus |
+| `cite.tsx` | the strip's numbered citation (`StoryCite`) and the words a citation says; both it and the beat's words draw through the library's one citation element (`vizfootprint/ui` · `CitedLink`, the same one a note's phrase is), so a kind change at one place keeps the element and its focus |
 | `StoryPage.tsx` | the one-file page: the stage and the cockpit over one session, with a door between |
 
 ```ts
@@ -212,10 +212,10 @@ disagree about where the reader is.
 A citation the story landed nowhere keeps its name and gets **no anchor** — that is a saved picture,
 dashboard-wide logic standing at no moment on the spine, so there is nowhere honest to send anyone.
 And what the story could not honour at all joins the same strip as one quiet line
-(`storyDroppedNote`, on `vizfootprint-ui/story`), naming what was cited and stopping: no link, no
+(`storyDroppedNote`, on `vizfootprint/ui/story`), naming what was cited and stopping: no link, no
 repair, because this post declined to vouch for that citation and a link would hand it back.
 
-**A citation of a saved selection is linked to the charts, when the page links it** (`linking`, `vizfootprint-ui` · `usePhraseLinking`). It still sends nobody anywhere — a press is not a seek, because a picture stands at no moment — but once linked it is a TOGGLE BUTTON (WAI-ARIA button pattern, `aria-pressed`): pointing at it or focusing it lights the rows the picture holds on the stage's charts, through the same dashboard hover the charts are drawn under; and the charts pointing at any of those rows mark it, solid for all and dashed for some, with the words in its `aria-description`, which reads its visible tooltip first, so the title is never hidden. A PRESS PINS the lighting (`LinkedPhrase.pin`): a tap on touch, where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit, beneath any hover: a chart mark entered over a pin shows its own rows while it lasts, and when it ends the pinned rows return. Pressing again, Escape, another section becoming the active beat, a seek (the citation no longer drawn) or the page unmounting lets go, and `aria-pressed` is read from the dashboard's pin, so it never says pressed with nothing lit. A touch tap never hovers. A citation whose rows the session refused lights nothing, so it stays the name, no button, its tooltip adding the session's sentence. Hover and a pin are not gestures the read-only guard swallows: they record nothing. A citation of a COMMIT or a BOOKMARK in the strip is linked the same way, but its press stays the seek it was: pointing at it lights the rows the selection in force at that step picks (`rowsAt`; a bookmark is read at its commit), and a step with nothing selected says so in its description. `StoryPage` holds the page's one hover, hands it to both lenses on `StoryLens.hover` (with `savedRows`, and `rowsAt` with the session's bookmarks, when its session reads them) and links the strip and the beat's words.
+**A citation of a saved selection is linked to the charts, when the page links it** (`linking`, `vizfootprint/ui` · `usePhraseLinking`). It still sends nobody anywhere — a press is not a seek, because a picture stands at no moment — but once linked it is a TOGGLE BUTTON (WAI-ARIA button pattern, `aria-pressed`): pointing at it or focusing it lights the rows the picture holds on the stage's charts, through the same dashboard hover the charts are drawn under; and the charts pointing at any of those rows mark it, solid for all and dashed for some, with the words in its `aria-description`, which reads its visible tooltip first, so the title is never hidden. A PRESS PINS the lighting (`LinkedPhrase.pin`): a tap on touch, where hover cannot happen, or Enter / Space on the keyboard keeps the rows lit, beneath any hover: a chart mark entered over a pin shows its own rows while it lasts, and when it ends the pinned rows return. Pressing again, Escape, another section becoming the active beat, a seek (the citation no longer drawn) or the page unmounting lets go, and `aria-pressed` is read from the dashboard's pin, so it never says pressed with nothing lit. A touch tap never hovers. A citation whose rows the session refused lights nothing, so it stays the name, no button, its tooltip adding the session's sentence. Hover and a pin are not gestures the read-only guard swallows: they record nothing. A citation of a COMMIT or a BOOKMARK in the strip is linked the same way, but its press stays the seek it was: pointing at it lights the rows the selection in force at that step picks (`rowsAt`; a bookmark is read at its commit), and a step with nothing selected says so in its description. `StoryPage` holds the page's one hover, hands it to both lenses on `StoryLens.hover` (with `savedRows`, and `rowsAt` with the session's bookmarks, when its session reads them) and links the strip and the beat's words.
 
 A beat that cites nothing shows nothing under the figure. The strip is the honesty made visible —
 what these words rest on, and what they could not — and where there is none to show, it is empty.
@@ -242,7 +242,7 @@ already settled it).
 ## The door on a beat
 
 `beatDoor` is the host's own way OUT of the story at the beat the reader is standing on — the
-single-file page (`StoryPage`; its payload and boot are `vizfootprint-ui/story/page`'s, see
+single-file page (`StoryPage`; its payload and boot are `vizfootprint/ui/story/page`'s, see
 `ui/src/story/page/README.md`) draws **explore from here** with it, and
 forks a path of the reader's own at that moment.
 
@@ -269,7 +269,7 @@ charts. The original `figure` callback stays idle in this mode. The Explore
 lens remains available. Omitting `inline` keeps the scrolling player.
 
 ```tsx
-import { StoryPage } from 'vizfootprint-studio/story';
+import { StoryPage } from 'vizfootprint/studio/story';
 
 const page = <StoryPage open={open} figure={figure} explore={explore}
   inline={{ charts, access, signal: stop.signal, columns: 3 }} />;

@@ -1,56 +1,28 @@
-# Release scripts
+# Release VizFootprint
 
-The four packages (`vizfootprint`, `vizfootprint-ui`, `vizfootprint-studio`, `vizfootprint-vega-lite`) are
-released together, at one version. The GitHub archives and npm packages must use the same approved bytes.
+Publish one package, `vizfootprint`. UI, Studio and the Vega-Lite bridge are private build workspaces.
+Their exports become `vizfootprint/ui`, `vizfootprint/studio/*` and `vizfootprint/vega-lite` and their subpaths.
+The demo and the documentation site also stay private.
 
-## Publish a tested release
+## Prepare a pull request
 
-1. Open a release pull request. Update the changelog, versions and sibling ranges, then run `npm install --package-lock-only`, `npm run docs:generate` and `npm run docs:check`. Keep the four versions together.
-2. After merging, wait for **Viz checks** on the exact main commit. Record the run ID and confirm the archive hashes. A green pull request alone does not verify the main build.
-3. Follow the [publication runbook](publication/README.md) for `npm-release.yml`. Run `preview` on main with the passing `run_id` and `version`. Check the four package names, versions and digests before requesting `publish` in the `npm` environment.
-4. Verify the staged `next` packages by name and integrity before promoting `latest`. Ensure GitHub offers the same four archives and both checksums. Switch the [website install guide](../../docs-site/src/docs/packages.ts) only after public installs pass, then follow the [site checks and deployment](../../docs-site/README.md#going-public).
+1. Update the changelog and the version in the root and three build manifests. Keep first-party peer ranges at the release caret and workspace development references exact or local.
+2. Run `npm run exports:sync` after changing a workspace entry, then `npm install --package-lock-only`. Commit the generated exports and lock.
+3. Run `npm ci --strict-peer-deps` in a clean checkout. The prepare steps build core, UI, the bridge and Studio. Run the guide checks below.
+4. Run `npm run pack:release` and `npm run check:release-install`. The first writes one archive, `SHA256SUMS` and `SHA512SUMS` to `release/`. Use `-- --no-build` on the pack command only after building the same source. Test the archive using the installed examples below.
+5. After review and merge, follow the [publication runbook](publication/README.md) on the tested main commit. GitHub and npm must serve identical archive bytes.
 
-## The rule
+## What the checks cover
 
-- All four `package.json` files carry the same `version`. Their entries in `package-lock.json` hold the same version,
-  dependencies, devDependencies and peerDependencies; `npm install --package-lock-only` writes them, never a hand.
-- Every peer range on a first-party package is a caret on the release it ships in: the ui, studio and bridge
-  name `"vizfootprint": "^<version>"`, and the studio and bridge name `"vizfootprint-ui": "^<version>"`. This
-  is how `react-dom` names `react` (`"react": "^18.3.1"` in react-dom 18.3.1); Mosaic's and Babel's packages,
-  released together from one repository, name their siblings the same way (`^<their own version>`). A host may take a later minor of the core; an
-  older core does not satisfy the range, so npm places the package beside the release's own core instead of
-  beside an older one at the app's root.
-- A workspace develops against its siblings at exactly `<version>` (the core through `file:`).
-- Each package folder holds a copy of the repository's `LICENSE` and lists it in `files`, so each archive
-  ships it.
-- Keep the agent demo and docs site private. The four library packages declare public access to the npm registry.
-
-## Files
-
-| File | Job |
+| Check | What it verifies |
 | --- | --- |
-| `lockstep.mjs` | `lockstepProblems`: the rule above, each break as a sentence. `readRelease` reads a checkout. |
-| `checksums.mjs` | `checksumText`: the lines `sha256sum -c` and `shasum -a 512 -c` read. |
-| `placement.mjs` | `resolveFrom` (Node's lookup walk over a lock) and `placementProblems`: whether each package, from where npm put it, loads the release's core and ui. |
-| `pack.mjs` | `npm run pack:release`: refuses on any rule break, builds, packs the four archives into `release/` (git-ignored) and writes `SHA256SUMS` and `SHA512SUMS`. `-- --no-build` packs what is built. |
-| `snapshot.mjs` | Verifies that the pack contains every exported file. With `--snapshot`, CI retains the four archives, both checksum files and the source and run identities. |
-| `installProof.mjs` | `npm run check:release-install`: a scratch host with a core 1.0.0 and a ui 1.0.0 at its root and a workspace asking for the four archives and for a local stub of every other package they need (declared by the workspace, so npm 10.9 and 11.19 read the peers offline too); `npm install --package-lock-only --offline`. The release must install whole. A control repacks the archives with every first-party peer at `*` and must show the old fault. It proves placement for the release as a whole; a single range set back to `*` is caught by `lockstepProblems`, not here. `-- --keep` keeps the scratch folder. |
-| `release.test.mjs` | The rule on the committed manifests, tables of broken ones, the checksum vectors, and the placement walk against a second implementation on generated trees. Pure: it runs anywhere. |
-
-## Reusing the build
-
-In a clean checkout, `npm ci --strict-peer-deps` runs `prepare` for core and `postprepare` for UI and
-the Vega-Lite bridge. That split keeps workspace builds out of a plain `npm pack` of the core.
-CI then builds Studio with `npm run build -w vizfootprint-studio`. The profile check and the release
-pack command each accept `-- --no-build` to use the files just built. Outside that sequence, use the
-default commands to rebuild. A host installing an archive already receives the compiled entry points.
-
-`ui/packaging.test.mjs` checks each workspace archive's version and license, the compiled bridge entry
-and a real Node import. The CI artifact keeps the original core fields in `source.json` and its npm
-report in `npm-pack.json`. The complete set appears in `npm-pack-all.json`. The `assets` list identifies every release file by name, byte count and SHA-256.
+| [lockstep](lockstep.mjs) and [export generation](unified/manifest.mjs) | Manifest names, private build workspaces, version alignment, lock entries, licenses and public paths. |
+| [Package tests](../../ui/packaging.test.mjs) | One manifest, production source and declarations, built modules, lazily loaded entries and a real Node import. |
+| [Snapshot](snapshot.mjs) | Every export target exists. CI retains the archive, both checksums, npm reports and the source and run identity. |
+| [Install proof](installProof.mjs) | All public entries resolve to this release in a workspace with an older installation nearby. |
 
 ## Examples and generated guides
 
 Keep runnable code in the example files. Run `npm run docs:generate` to rebuild the [index](../../examples/README.md), the [two-turn guide](../../skills/vizfootprint/README.md) and the comparison from a mounted chart click. Commit the reviewed output with the code. `npm run docs:check` recomputes it without writing, checks the links and executes the root guide.
 
-After packing, run `VIZ_ARCHIVES=release npm run check:consumer -- --full --online --publication`. CI runs this [same check](consumer/README.md) on both Node versions in jobs that download the corresponding archives. The check uses a separate host lock and strict peer resolution. It never publishes.
+After packing, run `VIZ_ARCHIVES=release npm run check:consumer -- --full --online --publication`. CI runs this [same check](consumer/README.md) on both Node versions in jobs that download the corresponding archive. The check uses a separate host lock and strict peer resolution. It never publishes.

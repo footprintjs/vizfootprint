@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconArray } from 'vizfootprint-ui/infographic';
+import { IconArray } from 'vizfootprint/ui/infographic';
 
 export default function Example() {
   const [seat, pick] = useState<string | number | null>(null);

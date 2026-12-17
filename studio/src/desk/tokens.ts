@@ -18,7 +18,7 @@
  * own CSS.
  *
  * **What is NOT here.** The charts, the cockpit shell, the modals, the time
- * strip, the branch map, the sheet — all of that is `vizfootprint-ui`'s look and
+ * strip, the branch map, the sheet — all of that is `vizfootprint/ui`'s look and
  * wears `--vzf-*` from its own stylesheet. These tokens govern only what the
  * DESK itself draws: a view's words, the dashboard summary and its drafts, the
  * aside's tabs, the notice line, and the two report panels the

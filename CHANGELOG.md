@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.0 — 2026-12-16
+
+- **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep any suffix, including `/styles.css`. Core imports stay the same.
+- React and React DOM are optional for server users. Dynamically import a chart or report to load it on demand. The Vega-Lite adapter requires `vega@6.2.0` and `vega-lite@6.4.3` only when selected. Studio's desk, editor and story entries still need the matching StoryDeck peer.
+
 ## 9.6.0 — 2026-12-16
 
 - Install core, React UI, Studio and the Vega-Lite bridge as separate packages. AgentFootprint stays optional. GitHub archives remain available for offline use.

@@ -149,7 +149,7 @@ export const LAYERS: readonly Layer[] = [
       business: 'Keep the charts your team knows.',
     },
     alone: 'Alone: data in, events out, with no session.',
-    from: 'vizfootprint-ui',
+    from: 'vizfootprint/ui',
   },
   {
     name: 'Steps',
@@ -179,7 +179,7 @@ export const LAYERS: readonly Layer[] = [
       business: 'A report whose sentences open the charts they came from.',
     },
     alone: 'Needs the steps under it, and no agent.',
-    from: 'vizfootprint-ui/story',
+    from: 'vizfootprint/ui/story',
   },
 ];
 

@@ -24,17 +24,17 @@ if (process.argv[2] === 'with-db') {
 
 async function chartImports() {
   const entries = [
-    ['vizfootprint-ui/bar', 'VizBar', 26000],
-    ['vizfootprint-ui', 'VizBar', 32000],
-    ['vizfootprint-ui', 'ChartFrame, Axis, linearScale', 8000],
-    ['vizfootprint-ui/context', 'createDashboardContext', 1500],
-    ['vizfootprint-ui/context', 'useCustomChart'],
-    ['vizfootprint-ui/map', 'VizMap'],
-    ['vizfootprint-ui/pointer', 'createVizDashboardAssistant'],
+    ['vizfootprint/ui/bar', 'VizBar', 26000],
+    ['vizfootprint/ui', 'VizBar', 32000],
+    ['vizfootprint/ui', 'ChartFrame, Axis, linearScale', 8000],
+    ['vizfootprint/ui/context', 'createDashboardContext', 1500],
+    ['vizfootprint/ui/context', 'useCustomChart'],
+    ['vizfootprint/ui/map', 'VizMap'],
+    ['vizfootprint/ui/pointer', 'createVizDashboardAssistant'],
     ['vizfootprint/agent', 'vizAsTools'],
     ['vizfootprint', 'buildDashboard'],
-    ['vizfootprint-studio/report', 'ReportReader'],
-    ['vizfootprint-studio/workspace', 'DashboardWorkspace, WorkspaceStory, createWorkspaceAssistant'],
+    ['vizfootprint/studio/report', 'ReportReader'],
+    ['vizfootprint/studio/workspace', 'DashboardWorkspace, WorkspaceStory, createWorkspaceAssistant'],
   ];
   // In-memory hosts must resolve all these imports without any database workaround.
   for (const [path, names, budget] of entries) {

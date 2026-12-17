@@ -79,7 +79,7 @@ on this shelf. Only six panels can be visible at a time. The registrar accepts
   reports an unknown outcome. Refresh before considering another request.
   Approval and decline consume the proposal before any asynchronous work.
 - For a recorded Desk, pass the same native view to `useDashboardCharts`
-  in `vizfootprint-studio/dashboard-charts`. A custom host can use
+  in `vizfootprint/studio/dashboard-charts`. A custom host can use
   `createDashboardChartHistory` from that entry. See the
   [authorization and replay example](../../skills/vizfootprint/examples/history.mjs).
   Seek to review an earlier order, or approve a new change to update the layout.
@@ -105,7 +105,7 @@ display state and make no inferential claim.
 
 ## Place approved charts in the dashboard
 
-Use the optional [Studio integration](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/studio/src/dashboardCharts/README.md)
+Use the optional [Studio integration](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/studio/src/dashboardCharts/README.md)
 for a local approval control and measured Desk cells. A host with a persisted
 layout can keep this port and append `dashboardChartCells(port.panels(), cell)`
 to its fixed cells. Reproject after each filter, seek or permission change.

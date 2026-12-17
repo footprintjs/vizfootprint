@@ -22,7 +22,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { VizBar, createDashboardHover, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
+import { VizBar, createDashboardHover, type DashboardHover, type SavedRowsSource } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
 import { DeskFigure } from './figure.js';
 import { cause, openLibrary, stubObservers } from './desk.fixture.js';

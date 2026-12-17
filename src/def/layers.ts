@@ -262,7 +262,7 @@ function bindersOf(viewId: string, layersRaw: unknown, view: FrameView): readonl
 
 /**
  * THE CHANNEL AN INTERVAL BRUSH RUNS ALONG. The brush this library draws is
- * HORIZONTAL (`useHorizontalBrush`, `vizfootprint-ui/primitives/brush.tsx`),
+ * HORIZONTAL (`useHorizontalBrush`, `ui/src/primitives/brush.tsx`),
  * and every mark that draws one puts its x on `x` — a scatter's, a line's and
  * a histogram's bins alike. A bar's own axis may be declared under another
  * name, and a bar draws no brush, so there is nothing here that has to know

@@ -31,7 +31,7 @@
  *
  * Every cursor move asks the session for a saved phrase's rows again. While it
  * answers, the phrase stays the SAME button — `aria-disabled`, lighting
- * nothing and saying so (`vizfootprint-ui` · `ROWS_BEING_READ`, worded by the
+ * nothing and saying so (`vizfootprint/ui` · `ROWS_BEING_READ`, worded by the
  * one link element, `citedLink`) — so focus never drops and a
  * Tab walk keeps its place. A PIN lasts while its section is the active beat
  * (`active`): staying on it keeps the pin (re-pinned to the new rows when they
@@ -48,9 +48,9 @@
  * a pin and a seek are not acts.
  */
 import type { JSX, ReactNode } from 'react';
-import { CitedLink, marksBetween, pieces, useLinkedPhrases, type CitedTarget, type LinkedPhrase, type PhraseLinking } from 'vizfootprint-ui';
-import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint-ui/story';
-import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint-ui/story';
+import { CitedLink, marksBetween, pieces, useLinkedPhrases, type CitedTarget, type LinkedPhrase, type PhraseLinking } from 'vizfootprint/ui';
+import { STORY_SLOTS, refName, storyDroppedNote } from 'vizfootprint/ui/story';
+import type { StoryBookmark, StoryDroppedRef, StoryRef, StoryRefAt, StorySection } from 'vizfootprint/ui/story';
 import { PIN_HINT, goToWords, pressable } from './cite.js';
 
 export interface StoryWordsProps {

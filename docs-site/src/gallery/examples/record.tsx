@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { countBy, type ExampleProps } from '../cafe.ts';
-import { TimeTravelBar, VizBar, useSessionView, useTimeTravel, useViewInteractions } from 'vizfootprint-ui';
+import { TimeTravelBar, VizBar, useSessionView, useTimeTravel, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view, session }: ExampleProps) {
   useEffect(() => void firstSteps(session).then(() => view.refresh()), [session, view]);

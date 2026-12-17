@@ -1,8 +1,8 @@
 # Print the cited rows with a desk figure
 
-Run this example on Node 24 with the three matching packages, React and
-React DOM. The desk and make entries also use the StoryDeck peer.
-Install it with `npm install storydeck@npm:footprint-storydeck@0.14.1`.
+Run this example on Node 24 with `vizfootprint`, React and React DOM.
+For the desk and make entries, install the
+[StoryDeck alias for your engine](../../README.md#the-doors).
 The chart reads the verified row IDs through the same hover port as an
 interactive desk. Its dimensions come from the export, so it can draw
 without a browser. Here the reader may see every row of a fictional chart.
@@ -12,9 +12,9 @@ Check grants and the intended audience before releasing a real export.
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { vizAsTools } from 'vizfootprint/agent'
-import { openDesk } from 'vizfootprint-studio/make'
-import { DeskFigure } from 'vizfootprint-studio/desk'
-import { reportFromNotes, renderStaticReport } from 'vizfootprint-studio/report'
+import { openDesk } from 'vizfootprint/studio/make'
+import { DeskFigure } from 'vizfootprint/studio/desk'
+import { reportFromNotes, renderStaticReport } from 'vizfootprint/studio/report'
 
 const rows = [{ id: 'a', size: 'S' }, { id: 'b', size: 'S' }, { id: 'c', size: 'L' }]
 const opened = openDesk({

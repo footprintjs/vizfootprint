@@ -17,8 +17,8 @@
  * (`hoverPortOn`), so a point pointed at marks the phrases about its row.
  */
 import { useEffect, useRef, useState } from 'react';
-import { bindRenderer, frameFor, hoverPortOn, layerAddress, layeredRenderer, renderFieldLabelsOn, renderHoverOn, selectionForView, useDashboardHover } from 'vizfootprint-ui';
-import type { BoundRenderer, ChartEmission, DashboardHover, FrameSessionLike, HoverState, RenderLayer, RenderState, RendererCallbacks, SessionView, SessionViewState } from 'vizfootprint-ui';
+import { bindRenderer, frameFor, hoverPortOn, layerAddress, layeredRenderer, renderFieldLabelsOn, renderHoverOn, selectionForView, useDashboardHover } from 'vizfootprint/ui';
+import type { BoundRenderer, ChartEmission, DashboardHover, FrameSessionLike, HoverState, RenderLayer, RenderState, RendererCallbacks, SessionView, SessionViewState } from 'vizfootprint/ui';
 import type { Row } from 'vizfootprint/data';
 import { TABLE } from './def.mjs';
 

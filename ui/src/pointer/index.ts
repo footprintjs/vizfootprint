@@ -1,5 +1,5 @@
 /**
- * vizfootprint-ui/pointer — an on-screen pointer that shows an act where it
+ * vizfootprint/ui/pointer — an on-screen pointer that shows an act where it
  * happens: an arrow glides to the place, performs the gesture, and the act
  * lands at the press. It only shows: it never dispatches and holds no session;
  * `onScreen` wraps an agent's tool port so each act a call makes is shown first.

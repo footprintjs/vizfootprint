@@ -1,4 +1,4 @@
-import { createVizScreenTools } from 'vizfootprint-ui/pointer';
+import { createVizScreenTools } from 'vizfootprint/ui/pointer';
 import { mount } from 'example-renderer';
 
 const charts = [

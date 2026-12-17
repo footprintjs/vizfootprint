@@ -1,4 +1,4 @@
-import type { ProseRefView } from 'vizfootprint-ui/phrases';
+import type { ProseRefView } from 'vizfootprint/ui/phrases';
 
 interface SpanPart {
   readonly text: string;

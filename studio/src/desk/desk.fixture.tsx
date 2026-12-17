@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
-import { createSessionView, sessionSource, type SessionView } from 'vizfootprint-ui';
+import { createSessionView, sessionSource, type SessionView } from 'vizfootprint/ui';
 import type { DeskCharts } from './types.js';
 
 export const cause = { requestedBy: 'user', computedBy: 'user' } as const;

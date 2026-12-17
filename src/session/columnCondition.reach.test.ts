@@ -5,6 +5,7 @@
  * file of this package or a package that is not the screen's. Read with the
  * TypeScript parser: imports, exports-from, dynamic imports and `require`.
  */
+import { screenPackages } from '../screenPackages.fixture.js';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
@@ -55,7 +56,7 @@ function screenReach(start: string): { readonly files: number; readonly wrong: r
       const name = path.relative(SRC, file).split(path.sep).join('/');
       const where = `${name} → ${spec}`;
       if (spec === '<computed>' && readFileSync(file, 'utf8').includes(NAMED_LOADS.get(name) ?? '\0')) continue;
-      if (spec === '<computed>' || /^vizfootprint-ui(\/|$)/.test(spec) || /^react(-dom)?(\/|$)/.test(spec)) {
+      if (spec === '<computed>' || screenPackages.test(spec)) {
         wrong.push(where);
         continue;
       }
@@ -84,6 +85,13 @@ describe('the condition rule loads no screen code', () => {
 
   it('the session door names the rule, and so the door reaches it', () => {
     expect(specifiersOf(readFileSync(DOOR, 'utf8'), DOOR)).toContain('./columnCondition.js');
+  });
+
+  it('rejects screen entries from both package layouts without excluding the session', () => {
+    for (const name of ['vizfootprint/ui/pointer', 'vizfootprint/studio', 'vizfootprint/vega-lite', 'vizfootprint-ui']) {
+      expect(screenPackages.test(name), name).toBe(true);
+    }
+    expect(screenPackages.test('vizfootprint/session')).toBe(false);
   });
 
   it('the walk sees the screen, React, a component and a file outside the core, by any import form', () => {

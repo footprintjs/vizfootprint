@@ -8,7 +8,7 @@ Keep the renderer you use. Connect its completed draws to the [dashboard context
 
 ```ts
 const { bindChartContext, createDashboardContext, expectDashboardCharts, setDashboardPosition } =
-  await import('vizfootprint-ui/binding')
+  await import('vizfootprint/ui/binding')
 
 const context = createDashboardContext()
 const release = expectDashboardCharts(context, ['orders'])
@@ -44,7 +44,7 @@ Use one of these in place of the manual binding above. Load the adapter at the s
 ### D3
 
 ```ts
-const { d3Adapter } = await import('vizfootprint-ui/binding/d3')
+const { d3Adapter } = await import('vizfootprint/ui/binding/d3')
 const adapter = d3Adapter<{ name: string; value: number }>({
   ...description,
   mark: row => ({ key: row.name, label: row.name, measure: row.value }),
@@ -60,7 +60,7 @@ Begin before changing the data join. With a transition, call its own settle func
 ### visx
 
 ```tsx
-const { visxAdapter } = await import('vizfootprint-ui/binding/visx')
+const { visxAdapter } = await import('vizfootprint/ui/binding/visx')
 const adapter = visxAdapter()
 const binding = bindChartContext(context, { viewId: 'orders', adapter, marks })
 // In the chart component, keep this same adapter across renders.
@@ -76,7 +76,7 @@ Create the adapter and binding in the mount owner, outside the component render.
 ### Highcharts
 
 ```ts
-const { highchartsAdapter } = await import('vizfootprint-ui/binding/highcharts')
+const { highchartsAdapter } = await import('vizfootprint/ui/binding/highcharts')
 const adapter = highchartsAdapter(chart, Highcharts.addEvent, () => description)
 const binding = bindChartContext(context, { viewId: 'orders', adapter, marks })
 ```
@@ -86,7 +86,7 @@ Bind one settled SVG bar or column series. For line or scatter, supply a matchin
 ### Apache ECharts
 
 ```ts
-const { echartsAdapter } = await import('vizfootprint-ui/binding/echarts')
+const { echartsAdapter } = await import('vizfootprint/ui/binding/echarts')
 const adapter = echartsAdapter(chart, () => ({
   description: { ...description, kind: 'scatter' },
   points: rows.map(row => ({
@@ -101,7 +101,7 @@ Use one Cartesian SVG scatter series with uniform circular symbols, no offsets o
 ## Measurements and pointing
 
 ```ts
-const { createVizDashboardAssistant } = await import('vizfootprint-ui/pointer')
+const { createVizDashboardAssistant } = await import('vizfootprint/ui/pointer')
 const assistant = createVizDashboardAssistant(context, {
   charts: [{ viewId: 'orders', title: 'Orders by region', field: 'region', unit: 'orders' }],
   revision: () => String(renderRevision), scope: () => conversationAndGrant,

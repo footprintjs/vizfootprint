@@ -34,6 +34,8 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
  * comparison skips.
  */
 const MANIFEST = './package.json';
+// Workspaces are checked against their complete export maps by lockstepProblems.
+const coreEntry = key => key !== MANIFEST && !/^\.\/(ui|studio|vega-lite)(\/|$)/.test(key);
 
 /** `vizfootprint/x` as the exports map spells it (`'.'` stays `'.'`). */
 const asExportKey = (door) => (door === '.' ? '.' : `./${door}`);
@@ -42,7 +44,7 @@ const asDoor = (key) => (key === '.' ? '.' : key.slice('./'.length));
 
 describe('the exports map and vitest.alias.mjs are one list written twice', () => {
   it('they name the SAME doors — a door added to one and not the other fails here', () => {
-    const exported = Object.keys(pkg.exports).filter((k) => k !== MANIFEST).map(asDoor).sort();
+    const exported = Object.keys(pkg.exports).filter(coreEntry).map(asDoor).sort();
     const aliased = Object.keys(DOORS).sort();
 
     const missingFromAlias = exported.filter((d) => !aliased.includes(d));
@@ -77,7 +79,7 @@ describe('the exports map and vitest.alias.mjs are one list written twice', () =
   it('every door the exports map declares is a real built module path', () => {
     // `files` ships dist/; a door pointing outside it would resolve nowhere.
     const outside = Object.entries(pkg.exports)
-      .filter(([key]) => key !== MANIFEST)
+      .filter(([key]) => coreEntry(key))
       .filter(([, entry]) => !entry.default.startsWith('./dist/') || !entry.types.startsWith('./dist/'));
     expect(outside.map(([key]) => key), 'a door must resolve into dist/ — see PACKAGING.md, "The build"').toEqual([]);
   });

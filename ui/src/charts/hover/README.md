@@ -93,7 +93,7 @@ drift. So each chart asks this folder, and only draws what it is told.
 ## Example
 
 ```tsx
-import { VizBar, hoverPort } from 'vizfootprint-ui';
+import { VizBar, hoverPort } from 'vizfootprint/ui';
 
 <VizBar field="region"
   data={[{ category: 'East', count: 3, rowIds: ['r1', 'r2', 'r3'] }]}

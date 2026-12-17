@@ -1,7 +1,7 @@
 # Compare dashboard sheets
 
-Use the optional `vizfootprint-studio/workspace` entry. Load it on demand.
-Its packaged guide is `vizfootprint-studio/src/workspace/README.md`.
+Use the optional `vizfootprint/studio/workspace` entry. Load it on demand.
+After installation, read `node_modules/vizfootprint/studio/src/workspace/README.md`.
 
 - Give each sheet its own session, dashboard context, history and action targets.
   Keep its stable ID when moving or renaming it. Change the workspace scope

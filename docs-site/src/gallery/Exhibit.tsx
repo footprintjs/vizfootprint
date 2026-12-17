@@ -1,8 +1,8 @@
 /** One example on its own session, over the context the library collects while you use it. */
 import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { vizAsTools } from 'vizfootprint';
-import { DashboardContextProvider, createDashboardContext, useSessionView } from 'vizfootprint-ui';
-import 'vizfootprint-ui/styles.css';
+import { DashboardContextProvider, createDashboardContext, useSessionView } from 'vizfootprint/ui';
+import 'vizfootprint/ui/styles.css';
 import { openCafe, type ExampleProps } from './cafe.ts';
 import { ContextOf } from './contextOf.ts';
 import { Reads } from './Reads.tsx';

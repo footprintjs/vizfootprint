@@ -1,6 +1,6 @@
 # Dashboard demo with an agent
 
-From the repository root, first build the chart packages and then install the private host.
+From the repository root, first build VizFootprint and then install the private host.
 
 ```sh
 npm ci --strict-peer-deps
@@ -15,7 +15,7 @@ live here. Local links reuse the root engine, Foottrace, context and React packa
 Reinstall this demo after changing the root graph. To regenerate the demo lock
 after an intended dependency change, run
 `npm install --prefix demo-agent --package-lock-only --strict-peer-deps --ignore-scripts --install-links=false`
-after the root install and check both locks. The release still has four packages.
+after the root install and check both locks. The private demo dependencies stay outside the VizFootprint archive.
 
 The [routing integration](../test/agent-routing/README.md) imports the real host
 through [routing-host.ts](routing-host.ts). Each consumer can supply its own scorer.

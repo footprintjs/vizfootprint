@@ -21,7 +21,7 @@ import {
   type PhraseLinking,
   type SessionView,
   type SessionViewState,
-} from 'vizfootprint-ui';
+} from 'vizfootprint/ui';
 import type { ProseAnchors } from './prose.js';
 
 /** A note id only has to be unique on this desk; `crypto.randomUUID` is secure-context only, so a plain-http host falls back. */

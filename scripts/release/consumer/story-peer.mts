@@ -1,5 +1,5 @@
 import type { StoryFigure, StoryFigureBeat } from 'storydeck';
-import type { SessionStoryFigure, StoryFigureNow } from 'vizfootprint-studio/story';
+import type { SessionStoryFigure, StoryFigureNow } from 'vizfootprint/studio/story';
 
 // Only this check needs the upstream declarations. Studio's own users can use NodeNext.
 declare const figure: SessionStoryFigure;

@@ -3,8 +3,8 @@
 // across gestures for one viewer, conversation, grant and dataset. Either
 // callback can return null to deny. Unmount and dispose on scope change.
 import { createElement as h } from 'react';
-import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint-ui';
-import { createVizDashboardAssistant } from 'vizfootprint-ui/pointer';
+import { createDashboardContext, DashboardContextProvider, VizBar } from 'vizfootprint/ui';
+import { createVizDashboardAssistant } from 'vizfootprint/ui/pointer';
 
 const charts = [
   { viewId: 'queues', field: 'queue', title: 'Wait by queue', unit: 'ms' },

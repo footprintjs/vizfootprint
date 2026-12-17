@@ -1,14 +1,14 @@
 # Show the action
 
 For custom replay controls, load History Binding
-from `vizfootprint-ui/history`. Use the confirmed cursor and display any refusal
+from `vizfootprint/ui/history`. Use the confirmed cursor and display any refusal
 before retrying. Request recent parents with `openHistoryPages` from
 `vizfootprint/session` when you only need a short list.
 
 ## One selection, several responses
 
 Bind each view with `useViewInteractions(view, address, { hover })` from
-`vizfootprint-ui`. Share one `createDashboardHover()` per authorized dashboard.
+`vizfootprint/ui`. Share one `createDashboardHover()` per authorized dashboard.
 Only views on the matching table receive the row preview. For a relation
 across tables the host must supply approved record keys.
 

@@ -1,5 +1,5 @@
 import { countBy, type ExampleProps } from '../cafe.ts';
-import { TimeTravelBar, VizBar, useTimeTravel, useViewInteractions } from 'vizfootprint-ui';
+import { TimeTravelBar, VizBar, useTimeTravel, useViewInteractions } from 'vizfootprint/ui';
 
 export default function Example({ view }: ExampleProps) {
   const time = useTimeTravel(view);

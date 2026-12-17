@@ -28,8 +28,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { JSX } from 'react';
 import { buildDashboard } from 'vizfootprint/def';
-import { VizBar, VizScatter, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, useSessionView, createSessionView, sessionSource, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
-import { toStory } from 'vizfootprint-ui/story';
+import { VizBar, VizScatter, createDashboardHover, hoverPortOn, savedRowsWhen, useDashboardHover, usePhraseLinking, useSessionView, createSessionView, sessionSource, type DashboardHover, type SavedRowsSource } from 'vizfootprint/ui';
+import { toStory } from 'vizfootprint/ui/story';
 import { polyfillPointerEvent } from '../../../ui/src/contract/pointerEvent.coverage.helpers.js';
 import { StoryStage } from './StoryStage.js';
 

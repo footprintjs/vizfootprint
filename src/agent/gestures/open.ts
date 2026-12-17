@@ -3,7 +3,7 @@
  * holds: the layout notes on `layout:dashboard`, `preset: 'focus'` (landed only
  * when it is not already) and `focus: <viewId>` (landed only when another view
  * is in front), as one group. These are the notes the cockpit's own focus
- * gesture lands (`vizfootprint-ui`, `setLayout`), with the same words. Which
+ * gesture lands (`vizfootprint/ui`, `setLayout`), with the same words. Which
  * tab a host shows is the host's to decide (`onScreen`'s `reveal`).
  *
  * Which notes are needed is read at prepare. At the land (`./position.ts`):

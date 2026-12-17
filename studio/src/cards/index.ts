@@ -1,5 +1,5 @@
 /**
- * `vizfootprint-studio/cards` — what a demo covers, read off the demo.
+ * `vizfootprint/studio/cards` — what a demo covers, read off the demo.
  *
  * The third program in this package, beside the desk that drives a definition
  * and the wizard that helps write one: the card a GALLERY puts on a demo, and
@@ -13,7 +13,7 @@
  * build leaves unwired — under a heading that says nobody derived it.
  *
  * ```tsx
- * import { DemoGallery } from 'vizfootprint-studio/cards';
+ * import { DemoGallery } from 'vizfootprint/studio/cards';
  * import { defFeatures } from 'vizfootprint/def';
  * import { logFeatures } from 'vizfootprint/branches';
  *

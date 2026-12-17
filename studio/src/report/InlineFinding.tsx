@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useState, type JSX, type ReactNode } from 'react';
 import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
-import { CitedLink } from 'vizfootprint-ui/phrases';
+import { CitedLink } from 'vizfootprint/ui/phrases';
 import { grantFor, observeNoteBookmarks, observeNoteSelections, readFinding, type Finding, type InlineFindingProps } from './inlineEvidence.js';
 
 /** One saved finding. Focusing its words is strictly local, even while a story is being explored. */

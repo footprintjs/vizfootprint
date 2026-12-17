@@ -1,5 +1,5 @@
 /**
- * `vizfootprint-studio/desk` — the installable cockpit.
+ * `vizfootprint/studio/desk` — the installable cockpit.
  *
  * One component and its contract: hand it a session view and a function that
  * builds the cells, and you have a whole provenance dashboard — time travel,
