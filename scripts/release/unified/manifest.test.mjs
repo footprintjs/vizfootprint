@@ -36,6 +36,12 @@ it.each(['../escape.js', './dist/../../escape.js'])('rejects invalid target %s',
   expect(() => publicManifest(release)).toThrow(/Invalid workspace target/);
 });
 
+it('refreshes StoryDeck through the same development alias in the root and Studio', () => {
+  const root = inputs.packages[0].manifest.devDependencies.storydeck;
+  expect(root).toMatch(/^npm:footprint-storydeck@/);
+  expect(root).toBe(inputs.packages.find(pkg => pkg.dir === 'studio').manifest.devDependencies.storydeck);
+});
+
 it('keeps all renderer peers optional and rejects a second publication target', () => {
   const release = structuredClone(inputs);
   const { peerDependenciesMeta } = release.packages[0].manifest;
