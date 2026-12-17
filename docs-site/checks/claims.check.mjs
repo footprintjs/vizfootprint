@@ -204,3 +204,8 @@ test('every page outside the docs has a description a search engine shows whole'
   for (const piece of PIECES) said.push([`components/${piece.id}`, describe(piece)]);
   for (const [name, words] of said) assert.ok(words.length <= 160, `${name}: ${words.length} characters`);
 });
+
+test('the menu reads from the idea to the reference: how it works, features, components, demos, docs', () => {
+  const menu = [...read(join(site, 'src/home/Header.astro')).matchAll(/<a (?:class="wide" )?href=[^>]+>([^<]+)<\/a>/g)].map(([, name]) => name);
+  assert.deepEqual(menu, ['Try it', 'How it works', 'Features', 'Components', 'Demos', 'Docs', 'GitHub']);
+});
