@@ -86,6 +86,8 @@ export interface SeriesPoint extends XPosition {
   readonly n: number;
   /** The rows this mean is taken over, one entry per row that listed its id (`../hover`); `n` counts them all. */
   readonly ids: readonly (string | undefined)[];
+  /** A single input can represent many rows. Count alone cannot prove complete coverage. */
+  readonly allContributorsNamed: boolean;
 }
 
 interface SeriesGeom {
@@ -108,7 +110,7 @@ export function bandOf(given: readonly string[] | undefined, data: readonly Line
 
 /** A missing x ends one section. Equal x values share a mean only inside that section. */
 export const sectionKey = (section: number, key: string): string => JSON.stringify([section, key]);
-interface Bucket { key: string; sum: number; n: number; ids: (string | undefined)[]; section: number }
+interface Bucket { key: string; sum: number; n: number; allContributorsNamed: boolean; ids: (string | undefined)[]; section: number }
 function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<string, Bucket>> {
   const bySeries = new Map<string | undefined, Map<string, Bucket>>();
   const sections = lineSections();
@@ -122,7 +124,7 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
     }
     const key = keyOf(p);
     const id = sectionKey(section, key);
-    const b = buckets.get(id) ?? { key, sum: 0, n: 0, ids: [], section };
+    const b = buckets.get(id) ?? { key, sum: 0, n: 0, allContributorsNamed: true, ids: [], section };
     buckets.set(id, b);
     // a value with no place (missing, or not a finite number) draws nothing and is no part of a mean (never
     // averaged in as 0 or NaN); it is counted by the chart (`valueWords`) and said in the doors' words. Its
@@ -130,6 +132,7 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
     if (!Number.isFinite(p.value)) continue;
     b.sum += p.value;
     b.n += 1;
+    if (!p.rowIds?.length) b.allContributorsNamed = false;
     // one at a time: a point can stand for more rows than one call takes arguments
     for (const id of p.rowIds ?? []) b.ids.push(id);
   }
@@ -143,7 +146,7 @@ function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): 
     name,
     points: [...buckets.values()].flatMap((b) => {
       const pos = byKey.get(b.key);
-      return pos ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, section: b.section }] : [];
+      return pos ? [{ ...pos, mean: b.n ? b.sum / b.n : Number.NaN, n: b.n, ids: b.ids, allContributorsNamed: b.allContributorsNamed, section: b.section }] : [];
     }).sort((a, b) => a.section - b.section || a.at - b.at),
   }));
 }

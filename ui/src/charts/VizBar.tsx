@@ -68,7 +68,7 @@ import { useBarScreen } from './barScreen.js';
 import { useMarkScreen } from './markScreen.js';
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import type { BarDatum, VizBarProps } from './barProps.js';
-import { drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type PlotGeometry, type SvgBox } from './locate/index.js';
+import { categoryIndex, drawnBox, namesRow, rectBox, usePlotLocator, type MarkAnswer, type PlotGeometry, type SvgBox } from './locate/index.js';
 
 export type { BarDatum, VizBarProps } from './barProps.js';
 
@@ -165,7 +165,9 @@ export function VizBar(props: VizBarProps): JSX.Element {
   // NOTHING — so two bar layers on one frame put "Casual" over the same slot, and a category this layer
   // has no row for stays an EMPTY band instead of a bar claiming zero.
   const categories = bandOrder(props.domain?.categories, groupRead === undefined ? data.map((d) => d.category) : [...new Set(data.map((d) => d.category))]);
-  const bands = categories.map((category) => ({ category, datum: counted.find((d) => d.category === category) }));
+  const datumNamed = categoryIndex(counted, d => d.category);
+  const bands = categories.map((category) => ({ category, datum: counted[datumNamed(category)] }));
+  const bandNamed = categoryIndex(bands, b => b.category);
   // WHAT THIS CHART'S SLOTS STAND FOR — its own rows as the one owner of that question reads them
   // (`../primitives/slotValues.ts`): the label a slot is drawn with, and the CELL the row holds there.
   // This chart's rows are already one per slot, so there is nothing to fold — the `cell` is simply
@@ -286,8 +288,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
     if (r === null || r.pointer !== e.pointerId) return;
     run.current = null;
     if (r.start === r.end) return; // a press-and-release on one bar is the click handler's business
-    const a = bands.findIndex((slot) => slot.category === r.start);
-    const b = bands.findIndex((slot) => slot.category === r.end);
+    const a = bandNamed(r.start);
+    const b = bandNamed(r.end);
     if (a < 0 || b < 0) return; // the data changed under the drag — nothing honest to select
     const [lo, hi] = a < b ? [a, b] : [b, a];
     // the RUN is the bands the pointer crossed, and WHAT IT LANDS IS WHAT THEY STAND FOR (`slotValues`,
@@ -354,13 +356,13 @@ export function VizBar(props: VizBarProps): JSX.Element {
     };
     return {
       plot: { left: PAD.l, right: width - PAD.r, top, bottom: axisY },
-      x: { type: 'band', categories: bands.map((b) => b.category), from: PAD.l, to: width - PAD.r, field },
+      x: { type: 'band', categories, from: PAD.l, to: width - PAD.r, field },
       // a placeholder ceiling is no scale, so a count asked there has no place (the histogram's rule)
       ...(tickY ? { y: { type: 'number' as const, scale: linearScale(0, max, axisY, top) } } : {}),
       mark: (name) => {
         if (name.by === 'bin' || name.by === 'cell') return { missing: 'not-answered' };
         if (name.by === 'row') return rowBox(name.id);
-        const i = bands.findIndex((b) => b.category === name.category);
+        const i = bandNamed(name.category);
         return i < 0 ? { missing: 'no-mark' } : bandBox(i);
       },
     };

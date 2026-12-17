@@ -72,7 +72,7 @@ import { EncodingPicker } from './EncodingPicker.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator } from './locate/index.js';
+import { boundsIndex, categoryIndex, dateValue, drawnBox, rectBox, usePlotLocator } from './locate/index.js';
 import type { LocatePort, MarkScreen } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
 
@@ -379,13 +379,19 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // A category's mark is its box (first to third quartile), the rect drawn for it, as visx's and Vega-Lite's box
   // plot draw it; a press in it lands on that category's column. With no box and no frame domain, no scale is drawn.
   const screenMark = useMarkScreen(props.screen, svgRef, ['boxplot', viewId, xField, yField, countLabel], input.length);
+  let categories: string[] | undefined;
+  const named = categoryIndex(geoms, g => g.category);
+  const boxAt = boundsIndex(() => geoms.flatMap((g, i) => {
+    const r = boxRect(g, i);
+    return [{ i, box: rectBox(r.x, r.y, r.width, r.height) }, { i, box: rectBox(PAD.l + band * i, top, band, height - top - PAD.b) }];
+  }), d => d.box);
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top, bottom: height - PAD.b },
-    ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
+    ...(geoms.length > 0 ? { x: { type: 'band' as const, categories: categories ??= geoms.map((g) => g.category), from: PAD.l, to: width - PAD.r, field: xField } } : {}),
     ...(geoms.length > 0 || props.domain?.y !== undefined ? { y: { type: 'number' as const, scale: y, ...(isDate ? { read: dateValue } : {}), field: yField } } : {}),
     mark: (name) => {
       if (name.by !== 'category') return { missing: 'not-answered' };
-      const i = geoms.findIndex((g) => g.category === name.category);
+      const i = named(name.category);
       // a category the chart was given whose statistics it could not place is held, not drawn
       if (i < 0) return data.some((d) => d.category === name.category) ? { missing: 'not-drawn' } : { missing: 'no-mark' };
       const r = boxRect(geoms[i]!, i);
@@ -394,12 +400,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
     // in a slot narrower than a box (6 px at the least) the next box is drawn over this one's column: a press
     // lands on the last of each category's box and its hit column that holds the point, in the order drawn
     onTop: (name, at) => {
-      const asked = geoms.findIndex((g) => g.category === (name as { readonly category: string }).category);
-      const drawn = geoms.flatMap((g, i) => {
-        const r = boxRect(g, i);
-        return [{ i, box: rectBox(r.x, r.y, r.width, r.height) }, { i, box: rectBox(PAD.l + band * i, top, band, height - top - PAD.b) }];
-      });
-      return drawn[topmostAt(drawn, at, (d, p) => rectHolds(d.box, p))]?.i === asked;
+      return boxAt(at)?.i === named((name as { readonly category: string }).category);
     },
   }));
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),

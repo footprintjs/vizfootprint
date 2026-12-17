@@ -24,6 +24,7 @@ const ROOMS = ['', 'room black', 'room sun', '', 'room violet'];
         : <a href={to(demo.at)} aria-hidden="true" tabindex="-1"><img src={`${base}/demos/${shows.picture}.webp`} width={shows.w} height={shows.h} alt={shows.alt} loading="lazy" /></a>}
       <p class="feature-ways">
         <a class="button" href={to(demo.at)}>{demo.name}</a>
+        {id === 'charts-and-maps' && <a class="button" href={to('/neighbors/')}>Find nearest neighbors</a>}
         <a href={`${base}/${page}/`} aria-label={`Read about ${name}`}>Read how</a>
       </p>
     </div>

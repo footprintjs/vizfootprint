@@ -20,6 +20,7 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 | `src/pages/index.astro` | The home page, one section per file in `src/home/`. |
 | `src/home/film/` | The opening animation. It is drawn from the scroll position and the rows in `src/home/flights.ts`. |
 | `src/home/demo/` | The live section: two linked charts, a scripted agent and the story. The charts, the steps and the arrow are the library's own. |
+| `src/home/neighbors/` | The [nearest neighbors demo](src/pages/neighbors.astro) uses `vizfootprint/interaction`. A worker times identical queries and checks every point ID before showing the results. |
 | `src/content/docs/` | The guides. |
 | `src/snippets/` | The code the pages show. Each file runs in a check. `shown.ts` cuts out the part a page prints. |
 | `checks/` | `*.check.mjs` runs with `npm run check`, and `live.browser.mjs` with `npm run check:live`. They use the `jsdom` and `playwright-core` of the repository's root. |

@@ -48,6 +48,11 @@ const kind = (sample?: boolean) => (sample ? 'Sample data' : 'Real data');
 
   <section class="abilities" id="features" aria-labelledby="features-title">
     <h2 id="features-title">Or pick a feature.</h2>
+    <p class="actions">
+      <a class="button main" href={base + '/neighbors/'}>Find nearest neighbors</a>
+      <a class="button" href={DEMO + 'recipes/nearby/'}>Explore nearby trips</a>
+      Pin a dot, draw a region or compare search strategies on up to 100,000 sample points.
+    </p>
     <div class="abilities-grid">
       <div class="abilities-list">
         {ABILITIES.map(({ title, items }) => (

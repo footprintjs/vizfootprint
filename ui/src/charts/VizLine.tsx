@@ -183,6 +183,8 @@ import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
 import { lineDateOrder, dateOrderNote, dateOrderLayout, DateOrderNotes, DateOrderRefusal, type DateOrderReading } from '../dateOrder/index.js';
+import { useNearbyMarks, type NearbyOptions } from './nearby/index.js';
+import { lineMarkId, lineMarks } from './line/nearby.js';
 import { slotRowOf, runPositionOf, xKindOf, type SeriesPoint, bandOf, sectionKey, runGeometry, bandGeometry, segmentsOf } from './line/geometry.js';
 import { lineBrush } from './line/brush.js';
 import { describeLineMarks } from './line/description.js';
@@ -240,6 +242,8 @@ export interface NumericLinePoint extends LineSeriesPoint, HoverRows {
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
+  /** Pick neighbors of a drawn dot. Series selection, when active, owns the tap instead. */
+  readonly nearby?: NearbyOptions;
   /** Pick and highlight the original value of the bound colour field. */
   readonly selectSeries?: boolean;
   /** Source of pre-grouped series. Used for context only when encoding.color is absent. */
@@ -706,11 +710,15 @@ export function VizLine(props: VizLineProps): JSX.Element {
     const holds = positionTest(ownSpan);
     return (mark: number): number => (holds(allMeans[mark]!.at) ? 1 : 0);
   }, [band, set, ownSpan, allMeans]);
+  const nearbyOptions = seriesField === undefined ? props.nearby : undefined;
+  const nearbyEnabled = nearbyOptions !== undefined;
+  // The brush owns pointer capture. Resolve a tap against the committed draw below.
+  function tapDot(target: EventTarget) { return nearby.onDotTap(target); }
   const { inForce, options } = lineBrush({
     x, xKind, kind, positions, band, slot, slotRows, width, height, top, pad,
     dateField, xLabel, formatDate, xSelection, set, onEmit,
     titleOf: (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text,
-    onMarkTap: seriesField === undefined ? undefined : controls.tap,
+    onMarkTap: nearbyEnabled ? tapDot : seriesField === undefined ? undefined : controls.tap,
   });
   const { svgRef, brush, handlers, edges: brushEdges, drop: dropBrush } = useHorizontalBrush(options);
 
@@ -908,6 +916,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
       const name = nameOf(p.key) + (s.name ? ' · ' + s.name : '');
       return (
         <circle key={sectionKey(p.section, p.key)}
+          data-vzf-nearby={nearbyEnabled ? lineMarkId(s.name, p) : undefined}
           ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
             address: [s.name, p.section, p.key], label: name, measure: p.mean,
             outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, mean: true,
@@ -920,7 +929,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
     // whether the series draws anything at all: a path, or a dot
     return { paths, dot, marked, visible: s.runs.some((joined) => joined.length > 1) || (dots !== 'none' && count > 0) };
     // (`nameOf` is `kind` and `formatDate`)
-  }), [seriesRuns, bases, dots, strokes, place, yLabel, kind, formatDate, voiced, screenMark, left, right, top, bottom]);
+  }), [seriesRuns, bases, dots, strokes, place, yLabel, kind, formatDate, voiced, screenMark, nearbyEnabled, left, right, top, bottom]);
   /** A series' place by its name, and a dot's among its points by its key: read once per data, a series at a time, when the voice first asks. */
   const { runOf, dotAt } = useMemo(() => {
     let runs: Map<string | null, number> | undefined;
@@ -968,6 +977,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // THE DRAW: whole in one pass up to `WHOLE_DRAW_MARKS` points, in slices past it. A chart refused for
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(noPlot || cramped !== undefined ? null : plan, layer, drawEnd, { ...props.draw, scope: svgRef });
+  const readNearby = useCallback(() => lineMarks(placed, layer, draw.marks, place), [placed, layer, draw.marks, place, viewId, dateField, valueField, colorField]);
+  const nearby = useNearbyMarks(nearbyOptions, readNearby, { left, right, top, bottom, width, height });
   drawnMark.current = (mark) => {
     // the chart's two names: `['series', name]` and `['dot', name, key]`
     const [what, name, key] = JSON.parse(mark) as readonly [string, string | null, string];
@@ -1076,6 +1087,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
+        {...nearby.capture}
       >
         {dateWords && <DateOrderNotes layout={dateLayout} left={pad.l} top={margin.t} />}
         {/* axes frame — absent while the FRAME draws one merged guide for the stack; the x half absent

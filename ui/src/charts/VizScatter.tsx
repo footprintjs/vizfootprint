@@ -41,6 +41,7 @@ import { missingPosition } from './positions/missing.js';
 
 import type { TitledColumn } from 'vizfootprint/def';
 import { useCallback, useMemo, useRef, type JSX } from 'react';
+import { useNearbyMarks, type NearbyMark, type NearbyOptions } from './nearby/index.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';
@@ -112,6 +113,8 @@ export interface VizScatterProps {
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly data: readonly ScatterDatum[];
+  /** Optional tap or keyboard picking on the currently drawn points. */
+  readonly nearby?: NearbyOptions;
   /** DATA fields the axes encode (also the brush emit field) — defaults, overridden by `encoding.x` / `encoding.y`. */
   readonly xField?: string;
   readonly yField?: string;
@@ -438,8 +441,10 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const legendTop = sided.t + room;
   const legendRoom = legendRoomAt(width);
   const pad = room === 0 && legendRoom === 0 ? sided : { ...sided, t: sided.t + room + legendRoom };
-  const x = scaleFor(xKind)(xlo, xhi, pad.l, width - pad.r);
-  const y = scaleFor(yKind)(ylo, yhi, height - pad.b, pad.t);
+  // Axes, dots, captions and nearby picks share the same projection.
+  const [left, right, top, bottom] = [pad.l, width - pad.r, pad.t, height - pad.b];
+  const x = useMemo(() => scaleFor(xKind)(xlo, xhi, left, right), [xKind, xlo, xhi, left, right]);
+  const y = useMemo(() => scaleFor(yKind)(ylo, yhi, bottom, top), [yKind, ylo, yhi, bottom, top]);
   const axes = props.axes ?? true;
   // WHICH AXES THIS CHART DRAWS: both (`true`), neither (`false` — the frame's merged guide), or its y
   // alone (`'y'` — its own scale on a frame whose x is drawn once by the frame). Two flags, so the
@@ -498,7 +503,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       // a box is ONE act on both fields — the cell an agent's `select` with `fields: [x, y]` lands
       ? { rawValue: [onX(first!), onY(second!)], encoding: { kind: 'cell', fields: [xField, yField] } }
       : { rawValue: mode === 'y' ? onY(first!) : onX(first!), encoding: { kind: 'interval', field: mode === 'y' ? yField : xField } },
-    tap: () => onEmit?.(cleared()),
+    tap: (_, target) => { if (!nearby.onMarkTap(target)) onEmit?.(cleared()); },
     // Delete on a thumb clears the range in force with the act a tap lands (`../primitives/brushKeys.tsx`)
     clear: cleared,
     onEmit,
@@ -591,11 +596,9 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const voiced = props.hover?.say !== undefined;
   // LAYER 1, ALL THE POINTS: one point in one look. It is the same function for as long as the data, the
   // encoding and the plot's size are the same, and `MarkSlices` keeps every point it built for as long.
-  const [left, right, top, bottom] = [pad.l, width - pad.r, pad.t, height - pad.b];
   const screenMark = useMarkScreen(props.screen, svgRef, ['scatter', viewId, xField, yField, colorField, labelField], data.length);
+  const pickable = props.nearby !== undefined;
   const build = useMemo<MarkBuilder>(() => {
-    const sx = scaleFor(xKind)(xlo, xhi, left, right);
-    const sy = scaleFor(yKind)(ylo, yhi, bottom, top);
     return (mark, look) => {
     const d = drawable[mark]!;
     // a point its axes cannot place is not drawn: a mark at a NaN position would be a mark the name says is not there
@@ -607,11 +610,12 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     const title = `${d.id}${group ? ' · ' + group : ''} · ${xLabel} ${d.x} · ${yLabel} ${d.y}${said === undefined ? '' : ' · ' + said}`;
     const text = names?.[mark];
     const name = text === undefined ? undefined : text + ' · ' + title;
-    const cx = sx(d.x);
-    const cy = sy(d.y);
+    const cx = x(d.x);
+    const cy = y(d.y);
     return (
       <circle
         key={d.id}
+        data-vzf-nearby={pickable ? d.id : undefined}
         ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
           address: [d.id], label: [text, group, `${xLabel} ${d.x}`, `${yLabel} ${d.y}`].filter(Boolean).join(' · '),
           measure: d.y, outline: 'none', plain: true,
@@ -630,12 +634,12 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
       </circle>
     );
     };
-  }, [drawable, paints, groupOf, names, fillOf, markInk, xLabel, yLabel, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom, voiced, screenMark]);
+  }, [drawable, paints, groupOf, names, fillOf, markInk, xLabel, yLabel, x, y, left, right, top, bottom, voiced, screenMark, pickable]);
   // the captions of the named points, placed where they fit: bright points first, so the selection decides them
   const labels = useMemo(() => {
     if (labelField === undefined) return undefined;
-    return scatterLabels(drawable, labelField, scaleFor(xKind)(xlo, xhi, left, right), scaleFor(yKind)(ylo, yhi, bottom, top), { left, right, top, bottom }, keep);
-  }, [drawable, labelField, keep, xKind, yKind, xlo, xhi, ylo, yhi, left, right, top, bottom]);
+    return scatterLabels(drawable, labelField, x, y, { left, right, top, bottom }, keep);
+  }, [drawable, labelField, keep, x, y, left, right, top, bottom]);
   // a size that leaves the plot too little room to draw readably, along either axis: refused in words naming what is missing (`./refusal/plotRoom.ts`, the one owner),
   // never drawn at no size, a negative one or mirrored, nor with its labels on each other. Its other warnings still go to the collection above it.
   const cramped = plotRoomRefusal('scatter plot', { width, height }, {
@@ -650,6 +654,15 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   // room draws no point, so it has no draw (`null`): a draw still running for its old size is cancelled.
   const draw = useMarkDraw(cramped === undefined ? plan : null, build, drawEnd, { ...props.draw, scope: svgRef });
   drawnMarks.current = draw.marks;
+  const readNearby = useCallback(() => {
+    const marks: NearbyMark[] = [];
+    for (let i = 0; i < draw.marks; i++) {
+      const d = drawable[i]!;
+      if (paints(d)) marks.push({ id: d.id, rowIds: d.rowIds, x: x(d.x), y: y(d.y) });
+    }
+    return marks;
+  }, [drawable, draw.marks, paints, x, y, viewId, xField, yField]);
+  const nearby = useNearbyMarks(props.nearby, readNearby, { left, right, top, bottom, width, height });
   // A PRESS ON AN ENTRY is the act a press on that category's bar makes (`VizBar` · `emit`): the value the group
   // names (`slotPress`, the one owner; a group standing for `7` and `"7"` lands nothing and says why), read
   // against the view's own set on the colour field (`clickEmission`: the selected entry clears it)
@@ -766,6 +779,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(handlers, dropBrush)}
+        {...nearby.capture}
       >
         {/* the axes (`Axis`, the one part every chart's axis is drawn by) — absent while the FRAME draws
             one merged guide for the stack; the x one absent while the frame draws x once and this chart
