@@ -40,7 +40,7 @@ import { POINT_PAD as PAD } from './chartPads.js';
 import { missingPosition } from './positions/missing.js';
 
 import type { TitledColumn } from 'vizfootprint/def';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, type JSX } from 'react';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { DOT_RADIUS, labelTexts, scatterLabels } from './scatterLabels/index.js';

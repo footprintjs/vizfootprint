@@ -22,7 +22,7 @@
  * being sent and the host's answer, for a host to style.
  */
 import { useId } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { JSX, KeyboardEvent } from 'react';
 import type { WindowChannelName } from './useWindowGestures.js';
 
 /** Never a pointer target: inline, so no stylesheet rule can give the pointer back. */

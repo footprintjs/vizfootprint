@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useState, type JSX, type ReactNode } from 'react';
 import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
 import { CitedLink } from 'vizfootprint-ui/phrases';

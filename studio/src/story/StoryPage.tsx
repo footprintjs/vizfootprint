@@ -38,7 +38,7 @@
  * be guessing about the one thing the host actually knows.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { createDashboardHover, savedRowsWhen, usePhraseLinking, useSessionView, type DashboardHover, type SavedRowsSource } from 'vizfootprint-ui';
 import type { StoryOptions, StoryBookmark } from 'vizfootprint-ui/story';
 import { bootStory, frontMatterLine, type PageLens, type StoryBoot, type StoryFront, type StoryPageOpen } from 'vizfootprint-ui/story/page';

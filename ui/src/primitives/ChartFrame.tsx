@@ -35,7 +35,7 @@
  * where a plot chart would mount its refusal (a 103 × 74 thumbnail slot).
  */
 import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect.js';
 
 export interface ChartSize {

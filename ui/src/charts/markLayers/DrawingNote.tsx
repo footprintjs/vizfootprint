@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import type { MarkDraw } from './useMarkDraw.js';
 import { drawingWords, type MarkNoun } from './words.js';
 

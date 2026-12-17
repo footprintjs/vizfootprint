@@ -149,7 +149,7 @@ import { legendNames, lineColor, type LineLegend } from './lineLegend/series.js'
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useCallback, useContext, useMemo, useRef } from 'react';
+import { useCallback, useContext, useMemo, useRef, type JSX } from 'react';
 import { circleBox, circleHolds, dateValue, findMark, namesRow, topmostAt, usePlotLocator } from './locate/index.js';
 import type { LocatePort, MarkScreen } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';

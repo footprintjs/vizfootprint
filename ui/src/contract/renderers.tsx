@@ -59,7 +59,7 @@ import { mountContexts, storeFor } from '../chartContext/store.js';
 import { LayerIdentity, Registry } from '../chartContext/useChartDescription.js';
 import { placedEdge, placedNode } from '../charts/positions/network.js';
 import { tableSortProps } from './arrangement/tableSort.js';
-import { useState, type CSSProperties } from 'react';
+import { useState, type JSX, type CSSProperties } from 'react';
 import { paintReceiptRef } from './paintReceipt.js';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

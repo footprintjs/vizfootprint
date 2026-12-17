@@ -13,7 +13,7 @@
  * out of a copy. `quiet` hides it from the eye and keeps it in the name, for a
  * sentence that would only repeat the words.
  */
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { citedLink, citedLinkTag, type CitedLinkParts } from './citedLinkProps.js';
 
 export interface CitedLinkComponentProps {

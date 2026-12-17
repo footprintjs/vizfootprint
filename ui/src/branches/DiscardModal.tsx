@@ -14,6 +14,7 @@
  * two futures, the tip you already stand on) comes back as a typed gap in the
  * next snapshot — the Gaps panel shows the reason.
  */
+import type { JSX } from 'react';
 import { VizModal } from '../layout/VizModal.js';
 import { HIDDEN_NOT_ERASED } from '../adapter/types.js';
 

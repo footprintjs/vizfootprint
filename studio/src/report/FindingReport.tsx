@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import { createEmphasis, ReportEmphasis } from './emphasis.js';
 import type { ReportTemplate } from './ReportTemplatePicker.js';
 import { paragraphProps } from './paragraph.js';

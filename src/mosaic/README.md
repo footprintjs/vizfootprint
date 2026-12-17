@@ -15,6 +15,17 @@ const session = buildDashboard(def).createSession({ selection: port });   // eve
 // or, below the session: new CauseSelectionSession(port); replayLog(records, undefined, port)
 ```
 
+### TypeScript compatibility
+
+For a strict NodeNext project without a native Mosaic coordinator, use
+`builtinSelection()` from `vizfootprint/selection`. The built-in port has no Mosaic imports.
+
+The native adapter exposes Mosaic’s own `Selection` and `MosaicClient` types. With TypeScript 5.9,
+importing Mosaic 0.28.1 or 0.35.1 alone produces declaration errors in Mosaic, DuckDB and its dependencies.
+The installed checks compare those diagnostics with the adapter’s, then verify client identity,
+filter SQL and cause tracking at runtime. A project requiring every external declaration to
+compile cleanly should use the built-in port until the upstream types pass.
+
 ## 2. The clause is Mosaic's; the port's clause is a projection beside it
 
 `clause(spec)` takes the shared judge's verdict (`src/selection/judge.ts` — the cause, the identities, the byte) and builds the real Mosaic clause (`clausePoint` / `clauseInterval`, the cell's `and`, the match's `or`/`not`/`literal`, the neighbourhood's `and` of two `isIn` lists over one literal id set; an interval of numbers with an end that leaves its value out is the real `and` of `gte`/`gt` and `lte`/`lt`, the same byte as the built-in's; a range of dates is the one rule's own SQL, below) with the cause laid on its `meta` — Mosaic's pre-aggregation reads metadata by known fields only and never rejects an extra key — then projects it to OUR frozen `CauseClause`. `predicateSQL` is `String(clause.predicate)` off the native object (`null` when cleared), checked against the judge's byte at mint: the byte law is enforced in the code, not only in a test. The native clause and the projection are tied by identity in two `WeakMap`s; `update(clause)` pushes the native twin, and a clause minted by another port throws a typed `SelectionPortError` out of `update()` (operation `'update'`) or `skip()` (operation `'skip'`) — never a silent no-op, and the same throw the built-in makes.

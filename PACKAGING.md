@@ -1,26 +1,8 @@
-# PACKAGING — the doors
+# VizFootprint package boundaries
 
-The MAP says what could happen, the TRACE records what did, and the FOLD derives
-what is on screen. **This file is about none of that. It is about who is allowed
-to reach in, and through which opening.**
+`package.json` lists the public imports of each package. A source file can move without breaking a consumer that imports through those entries.
 
-Until now nothing outside this checkout could import this library by name. It
-was `private: true` at version `0.0.0` with no `main`, no `types`, no `exports`
-and no build, so the only way in was a relative path into TypeScript source —
-and the demo used eleven of them while declaring no dependency on the library at
-all. That is not a small inconvenience. A relative path into `src/` is an
-import of a *file*, and a file is not a promise: it can move, split, or become
-two files, and the importer only finds out when it breaks. Worse, it makes the
-library's shape invisible — nobody could say what the public surface was,
-because there was no place where it was written down.
-
-Now there is. `package.json`'s `exports` map is that place, and this file is the
-law that governs it.
-
-**The package stays `private: true`.** Private is not the opposite of
-importable. A private package can carry a complete `exports` map and be consumed
-locally by name — which is exactly what this is — and nothing here is a step
-towards publishing.
+Only `vizfootprint`, `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` are public release packages. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md).
 
 ---
 
@@ -358,7 +340,7 @@ carries `"vizfootprint": "file:.."` (`file:../..` for the bridge) in
 `devDependencies`, which is what makes `node_modules/vizfootprint` a symlink to
 the checkout root. Both also declare it as a `peerDependency`, at `^<version>` of
 the release they ship in (the four packages share one version; see
-[the release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/scripts/release/README.md)): the ui package's
+[the release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md)): the ui package's
 ESM bundles externalize the library, so the APP resolves it, once — never a copy
 inside `ui/dist`.
 

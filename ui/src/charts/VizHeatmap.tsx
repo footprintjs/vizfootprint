@@ -47,7 +47,7 @@
 import { heatmapPositions } from './positions/heatmap.js';
 import { noValueNote } from '../primitives/scales.js';
 
-import { useRef } from 'react';
+import { useRef, type JSX } from 'react';
 import type { CellSide } from 'vizfootprint/data';
 import type { TitledColumn } from 'vizfootprint/def';
 import type { ChartEmission } from 'vizfootprint/selection';

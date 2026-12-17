@@ -5,7 +5,7 @@
  * it scrolls within its own box, never the page.
  */
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 export interface VizCardProps {
   readonly title?: ReactNode;

@@ -16,7 +16,7 @@
  * `className="vzf"` somewhere above it. Being a root also
  * means what it wraps inherits the theme's ink and type, as under any `.vzf`.
  */
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ThemeMode } from './accent.js';
 import { tokensToCSSVars, type ThemeTokens } from './tokens.js';
 

@@ -53,7 +53,7 @@
  */
 import { useChartDescription } from '../chartContext/useChartDescription.js';
 import { referencePlot } from './frameReference.js';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { frameKeys } from './lineLegend/FrameKeys.js';
 import { FrameLegendActions } from './lineSelection/controls.js';
 import type { FrameSeriesKey } from './lineLegend/frameKey.js';

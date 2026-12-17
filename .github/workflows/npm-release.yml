@@ -1,0 +1,112 @@
+name: Publish tested VizFootprint packages
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Viz checks push run on this main commit
+        required: true
+        type: string
+      version:
+        description: Exact stable version without v
+        required: true
+        type: string
+      mode:
+        description: Dry run or publish with the next tag
+        required: true
+        type: choice
+        options: [preview, publish]
+        default: preview
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: viz-npm-publication
+  cancel-in-progress: false
+
+env:
+  CHECK_RUN: ${{ inputs.run_id }}
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  preview:
+    if: github.repository == 'footprintjs/vizfootprint' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: viz-pack-24-${{ github.sha }}
+          path: ${{ runner.temp }}/viz-pack
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Verify the source, four reports and both checksum lists before a dry run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: node scripts/release/publication/release.mjs preview
+
+  publish:
+    needs: preview
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-24.04
+    environment: npm
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: viz-pack-24-${{ github.sha }}
+          path: ${{ runner.temp }}/viz-pack
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Verify the release tag and publish the tested archives with provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: node scripts/release/publication/release.mjs publish
+
+  install:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: viz-pack-24-${{ github.sha }}
+          path: ${{ runner.temp }}/viz-pack
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Install by exact version, verify signatures and replay the README
+        env:
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: node scripts/release/publication/installed.mjs

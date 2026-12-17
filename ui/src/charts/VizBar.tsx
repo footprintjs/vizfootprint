@@ -33,7 +33,7 @@ import { missingPosition, missingSlot } from './positions/missing.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
 import { MarginNotes, noteRoom } from './frameWarnings/MarginNotes.js';
 import { drawYTarget, useFrameYFormat, withYTarget } from '../primitives/yTarget.js';
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type JSX, type PointerEvent as ReactPointerEvent } from 'react';
 import { TICK_ANGLE, VALUE_CHAR_PX, fitTick, fitsBand, namesMargin } from './tickFit.js';
 import { Axis, placeTicks } from '../primitives/Axis.js';
 import { unitSign } from '../primitives/amount.js';

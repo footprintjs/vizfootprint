@@ -5,7 +5,7 @@
  * pressed) is the icon's ink, and each is hidden from assistive technology:
  * the control that holds it carries the name.
  */
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 export type IconName = 'back' | 'forward' | 'bookmark' | 'play' | 'stop' | 'flow' | 'grid' | 'focus' | 'more';
 

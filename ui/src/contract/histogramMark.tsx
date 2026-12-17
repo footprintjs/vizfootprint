@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { boundField } from '../charts/binding.js';
 import { VizHistogram, type VizHistogramProps } from '../charts/VizHistogram.js';
 import type { MarkDraw } from './markDraw.js';

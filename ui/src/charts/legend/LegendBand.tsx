@@ -15,7 +15,7 @@
  * is a named image, not a button: it is said with its words and counts, and it
  * takes no stop in the tab order.
  */
-import type { KeyboardEvent } from 'react';
+import type { JSX, KeyboardEvent } from 'react';
 import { keyActivates } from '../../primitives/pointSelect.js';
 import { useRovingFocus } from '../../primitives/rovingFocus.js';
 import { LEGEND_ROW, entryBox, type layoutLegend } from './layout.js';

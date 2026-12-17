@@ -20,6 +20,7 @@
  * pressing it never starts a drag or clears a selection, and a hook the
  * pointer finds it by (`data-vzf="window-reset"`).
  */
+import type { JSX } from 'react';
 import { windowWordsNow, type WindowShown } from './chartWindow.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 

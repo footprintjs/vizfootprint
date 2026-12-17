@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type JSX, type ReactNode } from 'react';
 import { FindingReport, type FindingReportProps, type ReportParagraph } from './FindingReport.js';
 
 interface Navigation {

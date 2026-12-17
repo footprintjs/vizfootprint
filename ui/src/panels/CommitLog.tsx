@@ -8,7 +8,7 @@
  * Controlled: it renders the adapter's `commits` (which already carry the
  * onBranch / isCursor flags) and calls `onSeek` on click.
  */
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 import type { WordsOptions } from 'vizfootprint/session';
 import type { CommitView } from '../adapter/types.js';
 import { commitWords } from './format.js';

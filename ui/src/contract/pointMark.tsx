@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { VizScatter, scatterBrushMode, type VizScatterProps } from '../charts/VizScatter.js';
 import { boundField } from '../charts/binding.js';
 import { hoverPort, rowIdOf } from '../charts/hover/index.js';

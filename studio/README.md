@@ -1,28 +1,43 @@
 # vizfootprint-studio
 
+Add independent dashboards, slides and reports to a React 18 or 19 app. Import the Studio entry you need.
+
+```sh
+npm install vizfootprint vizfootprint-ui vizfootprint-studio footprintjs@^15 foottrace@^3.1
+```
+
+```tsx
+import { useState } from 'react';
+import { VizTheme } from 'vizfootprint-ui';
+import { ReportTemplatePicker, type ReportTemplate } from 'vizfootprint-studio/report';
+import 'vizfootprint-ui/styles.css';
+
+export function ChooseLayout() {
+  const [value, setValue] = useState<ReportTemplate>('scroll');
+  return <VizTheme><ReportTemplatePicker value={value} onChange={setValue} /></VizTheme>;
+}
+```
+
+[Use release archives](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+
 [Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint-studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 
 For text with cited charts, [load the linked report reader](src/report/README.md) through `vizfootprint-studio/report`. It works without the dashboard editor or the scrolling player.
 
-A **desk** is a whole provenance dashboard, installable.
+## Build a desk
 
-[vizfootprint](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/README.md) records what a person did to a dashboard and can say
-afterwards how it got to what it is showing. [vizfootprint-ui](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/ui/README.md)
-draws the pieces of one — a cockpit shell, charts, a time-travel bar, a
-branch map, the honesty panels. Between those two there was, until now, a gap the
-size of a real application: somebody still had to write the eleven hundred lines
-that wire a session to a screen. The CDC demo wrote them, and every next
-application would have written them again, differently, and got some of them
-subtly wrong — because most of those lines are not about CDC data at all. They
-are about what a dashboard IS when everything on it is recorded.
+`Desk` connects a dashboard session to charts, selection controls, history and notes. For the optional editor, use `Make`. Both use StoryDeck.
 
-This package is those lines, once.
+<details>
+<summary>For contributors working in the studio workspace</summary>
 
 ```
 npm run build          # one bundle per entry in dist/, declarations in types/
 npm test               # vitest (jsdom, over a second definition)
 npm run test:coverage  # the same, at 100% on all four axes
 ```
+
+</details>
 
 For a desk backed by the default polling endpoints, install the [StoryDeck peer](#the-doors)
 and supply a function that derives the shelf counts and yearly points from your
@@ -128,7 +143,14 @@ Two things follow that are easy to miss:
 
 Import a specific entry. For a report alone, load `vizfootprint-studio/report` on demand. It has no StoryDeck dependency.
 
-The `desk`, `make` and `story` entries load StoryDeck. Install its alias with `npm install storydeck@npm:footprint-storydeck@0.14.1`. The current declarations work with bundler resolution. Strict NodeNext consumers may encounter extensionless imports in that dependency.
+The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Pick the alias for the engine in your app.
+
+| Engine | Install |
+| --- | --- |
+| FootPrintJS 15 | `npm install storydeck@npm:footprint-storydeck@0.43.0` |
+| FootPrintJS 14 | `npm install storydeck@npm:footprint-storydeck@0.14.1` |
+
+Studio imports have their own declarations. If you import StoryDeck directly, its declarations use extensionless paths and need TypeScript bundler resolution.
 
 ## What the desk owns, and what it asks you for
 
@@ -231,7 +253,7 @@ exists to prevent.
 The package carries the core's version, and names the core and the ui of its own
 release as peers (`^<version>`), so npm places it beside them even where an app's
 root holds older ones. Its archive ships the `LICENSE`. See the
-[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/scripts/release/README.md).
+[release scripts](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/scripts/release/README.md).
 
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.

@@ -1,4 +1,5 @@
 /** Date-order words only: the feature model/door supplies the layout and sentences. */
+import type { JSX } from 'react';
 import type { DateOrderLayout } from './model.js';
 
 export function DateOrderNotes({ layout, left, top }: { readonly layout: DateOrderLayout; readonly left: number; readonly top: number }): JSX.Element {

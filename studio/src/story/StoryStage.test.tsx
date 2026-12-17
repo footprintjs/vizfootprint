@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { mapPollState } from 'vizfootprint-ui';
 import type { RawPollState, SessionViewState } from 'vizfootprint-ui';
 import { toStory } from 'vizfootprint-ui/story';
@@ -68,6 +69,14 @@ function fakeSession(lost: readonly string[] = []) {
   const seek = vi.fn((commitId: string) => (commits.some((c) => c.id === commitId) ? { ok: true as const } : { ok: false as const, sentence: `no commit "${commitId}" to seek to` }));
   return { seek, getState: () => ({ commits }) };
 }
+
+it('renders the initial story on the server without mounting a chart or moving the session', () => {
+  const session = fakeSession();
+  const html = renderToStaticMarkup(<StoryStage session={session} post={postOf([])}><div>Live chart</div></StoryStage>);
+  expect(html).toContain('Start');
+  expect(html).not.toContain('Live chart');
+  expect(session.seek).not.toHaveBeenCalled();
+});
 
 // ── jsdom has none of the scroll machinery storydeck's lens is built on ──
 class FakeIO {

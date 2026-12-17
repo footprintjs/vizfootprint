@@ -20,6 +20,7 @@
  *  - A ref the story DROPPED is a broken link: its words with the sentence
  *    beside them (`./StoryWords.tsx`); the strip says it once, as a line.
  */
+import type { JSX } from 'react';
 import { CitedLink } from 'vizfootprint-ui';
 import type { LinkedPhrase, PhrasePin } from 'vizfootprint-ui';
 import { refName } from 'vizfootprint-ui/story';

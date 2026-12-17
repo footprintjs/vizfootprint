@@ -4,7 +4,7 @@
  * so a change made in it is seen happening on the charts. Escape closes it.
  * Ships in the `vizfootprint-ui/editor` entry.
  */
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type JSX, type ReactNode } from 'react';
 
 export interface EditorDrawerProps {
   readonly open: boolean;

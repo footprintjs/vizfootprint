@@ -70,7 +70,7 @@ For a group enable `recordNoteGroups: true` at authoring time and
 the ordered checkpoint. Verify that all projected IDs are present on
 distinct marks in the chart at the saved version and extent. The default
 point reader still refuses multiple filters. See the
-[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
+[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
 for the table limit and the difference between a saved rule and a position.
 
 ## Save the words with the evidence
@@ -89,7 +89,7 @@ for the table limit and the difference between a saved rule and a position.
    authorized storage. Reopen it with the same dashboard definition,
    session options and data revision. Give the reader the restored session
    and a fresh immutable grant for that reader. See the
-   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/src/session/noteCitation/README.md).
+   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/src/session/noteCitation/README.md).
 
 Two sources can cite exactly the same words, as when a note comes from
 `noteFromMarkers('Both reached 83 [1][2].', steps)`. If spans coincide,

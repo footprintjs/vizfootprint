@@ -1,6 +1,6 @@
 /**
  * A LIVE SESSION AS A STORY FIGURE — the stage's clock, with no framework in
- * it, and nothing of StoryDeck's but the contract's two types.
+ * it. The stage connects this structural contract to StoryDeck.
  *
  * The scroll lens drives a `StoryFigure` (StoryDeck's contract): it mounts it,
  * asks it to seek on every beat, and prints the sentence a seek answers with.
@@ -36,7 +36,18 @@
 import type { DescribeOutcome } from 'vizfootprint-ui';
 import { landRef, refName, refusalOf, replayPath, sectionIndexOf } from 'vizfootprint-ui/story';
 import type { StoryPost, StoryRef, StoryRefAt } from 'vizfootprint-ui/story';
-import type { StoryFigure, StoryFigureBeat } from 'storydeck';
+
+/**
+ * Plain coordinates at the Studio boundary. Importing StoryDeck's declaration
+ * barrel here would force its bundler-only imports into NodeNext callers.
+ * The installed peer check compares both shapes in both directions.
+ */
+interface StoryFigureBeat {
+  readonly key: string;
+  readonly index: number;
+  readonly sectionKey: string;
+  readonly step: number;
+}
 
 /**
  * The session a story is told over — narrowed to what the figure uses, which is
@@ -73,7 +84,13 @@ export interface StoryFigureNow {
   readonly said: string | null;
 }
 
-export interface SessionStoryFigure extends StoryFigure {
+export interface SessionStoryFigure {
+  /** Attach the live charts to the scroll lens. */
+  mount(el: HTMLElement): void;
+  /** Move to a beat. Carry the session's refusal sentence if the move failed. */
+  seek(beat: StoryFigureBeat): Promise<string | void>;
+  /** Cancel pending moves and unmount the charts. */
+  dispose(): void;
   /** Tell the figure what it is telling now — the latest post and dwell, read by every move after this. */
   retell(telling: StoryTelling): void;
   /** A citation was clicked: move to the moment it names. Answers the beat that tells it (to bring into view), or undefined when nothing moved. */

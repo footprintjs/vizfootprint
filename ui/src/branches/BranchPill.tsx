@@ -11,6 +11,7 @@
  * Clicking opens the PathsModal (the caller owns that state) — the pill itself
  * never mutates anything.
  */
+import type { JSX } from 'react';
 import type { PathsView } from '../adapter/types.js';
 
 export interface BranchPillProps {

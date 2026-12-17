@@ -1,13 +1,12 @@
 {
   "name": "vizfootprint-ui",
-  "version": "9.5.0",
-  "private": true,
+  "version": "9.6.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
     "directory": "ui"
   },
-  "description": "The designed, reusable component library for vizfootprint — a headless session-view adapter plus layout, chart, time-travel, and panel React components that render a coordinated, cause-tagged, branching-provenance dashboard. Part of the footprintjs family.",
+  "description": "React charts, linked selections, accessible descriptions and replay controls for VizFootprint.",
   "type": "module",
   "license": "MIT",
   "types": "./types/index.d.ts",
@@ -216,7 +215,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
-    "vizfootprint": "^9.5.0"
+    "vizfootprint": "^9.6.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
@@ -232,6 +231,22 @@
     "vega-lite": "6.4.3",
     "vitest": "^4.0.0",
     "vizfootprint": "file:..",
-    "vizfootprint-vega-lite": "9.5.0"
+    "vizfootprint-vega-lite": "9.6.0"
+  },
+  "keywords": [
+    "visualization",
+    "dashboard",
+    "charts",
+    "provenance",
+    "typescript",
+    "react"
+  ],
+  "homepage": "https://footprintjs.github.io/vizfootprint/",
+  "bugs": {
+    "url": "https://github.com/footprintjs/vizfootprint/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

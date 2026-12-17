@@ -22,7 +22,7 @@
  * that is the one thing the host actually knows).
  */
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { bootSession, type PageLens, type SessionBoot, type StoryFront, type StoryPageOpen } from './boot.js';
 import { frontMatterLine } from './front.js';
 import { readStoryPayload } from './payload.js';

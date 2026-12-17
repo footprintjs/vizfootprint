@@ -13,6 +13,7 @@
  * | a studio hoisted beside an old core          | it loads the old core and UI                        |
  */
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -48,8 +49,33 @@ describe('the committed checkout is one release', () => {
     ]);
   });
 
-  it('stays private: the archives are installed from a release, never published to the registry', () => {
-    expect(committed.packages.map((p) => p.manifest.private)).toEqual([true, true, true, true]);
+  it('limits publication to the four named libraries', () => {
+    expect(FIRST_PARTY).toEqual(['vizfootprint', 'vizfootprint-ui', 'vizfootprint-studio', 'vizfootprint-vega-lite']);
+    expect(committed.packages[0].manifest.workspaces).toEqual(PACKAGES.slice(1).map(p => p.dir));
+    for (const dir of ['demo-agent', 'docs-site', 'demo/education/live']) {
+      expect(JSON.parse(readFileSync(new URL('../../' + dir + '/package.json', import.meta.url), 'utf8')).private).toBe(true);
+    }
+  });
+
+  it.each([
+    ['private', true], ['publishConfig', { access: 'restricted', registry: 'https://registry.npmjs.org/' }],
+    ['publishConfig', { access: 'public', registry: 'https://example.org/' }], ['publishConfig', undefined],
+  ])('refuses an unsafe %s setting before packing', (field, value) => {
+    const release = structuredClone(committed);
+    release.packages[1].manifest[field] = value;
+    expect(lockstepProblems(release)).toContain('vizfootprint-ui must be public on the npm registry');
+  });
+
+  it('refuses renamed, extra and missing publish targets', () => {
+    for (const mutate of [
+      list => { list[1].manifest.name = 'another-name'; },
+      list => list.push(list[1]),
+      list => list.pop(),
+    ]) {
+      const release = structuredClone(committed);
+      mutate(release.packages);
+      expect(lockstepProblems(release)).toContain('release packages must match the four approved names and directories');
+    }
   });
 
   it('breaks no rule: versions, peers, siblings, LICENSE files and the lock agree', () => {

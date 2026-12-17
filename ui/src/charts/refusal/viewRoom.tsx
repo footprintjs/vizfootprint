@@ -13,7 +13,7 @@
  * for the least one that draws. Layers of layout compose: an inner one is asked with what the outer one
  * hands it, and the sentence names the outermost size, the one the host set.
  */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type JSX, type ReactNode } from 'react';
 
 /** A width and a height, in pixels. */
 export interface Size {

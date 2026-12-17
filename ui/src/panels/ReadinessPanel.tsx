@@ -4,6 +4,7 @@
  * and any missing columns. When `onAnalyze` is supplied a READY row becomes a
  * button that declares the analysis. Controlled by the adapter's `readiness`.
  */
+import type { JSX } from 'react';
 import { numberText } from '../primitives/amount.js';
 import { guardWords } from './reasonWords.js';
 import type { ReadinessView } from '../adapter/types.js';

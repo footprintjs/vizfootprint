@@ -6,6 +6,7 @@
  * of it away — as a commit, like any act. Words come from `formatCommitValue`
  * (the same spelling the commit log uses), never a second vocabulary.
  */
+import type { JSX } from 'react';
 import { numberText } from '../primitives/amount.js';
 import { SelectionStrip } from './SelectionStrip.js';
 import { compactInterval } from './compactInterval.js';

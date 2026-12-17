@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { boundField } from '../charts/binding.js';
 import { VizBar, type BarDatum, type VizBarProps } from '../charts/VizBar.js';
 import type { RenderRow } from './types.js';

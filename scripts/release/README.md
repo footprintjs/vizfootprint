@@ -1,7 +1,14 @@
 # Release scripts
 
 The four packages (`vizfootprint`, `vizfootprint-ui`, `vizfootprint-studio`, `vizfootprint-vega-lite`) are
-released together, at one version. They are not published to npm: a release attaches their package files.
+released together, at one version. The GitHub archives and npm packages must use the same approved bytes.
+
+## Publish a tested release
+
+1. Open a release pull request. Update the changelog, versions and sibling ranges, then run `npm install --package-lock-only`, `npm run docs:generate` and `npm run docs:check`. Keep the four versions together.
+2. After merging, wait for **Viz checks** on the exact main commit. Record the run ID and confirm the archive hashes. A green pull request alone does not verify the main build.
+3. Follow the [publication runbook](publication/README.md) for `npm-release.yml`. Run `preview` on main with the passing `run_id` and `version`. Check the four package names, versions and digests before requesting `publish` in the `npm` environment.
+4. Verify the staged `next` packages by name and integrity before promoting `latest`. Ensure GitHub offers the same four archives and both checksums. Switch the [website install guide](../../docs-site/src/docs/packages.ts) only after public installs pass, then follow the [site checks and deployment](../../docs-site/README.md#going-public).
 
 ## The rule
 
@@ -16,9 +23,7 @@ released together, at one version. They are not published to npm: a release atta
 - A workspace develops against its siblings at exactly `<version>` (the core through `file:`).
 - Each package folder holds a copy of the repository's `LICENSE` and lists it in `files`, so each archive
   ships it.
-- All four stay `"private": true`. That flag only stops `npm publish`; `npm pack` and installing a package
-  file are unaffected. Nothing is published to the registry today, and the flag keeps a mistaken publish from
-  claiming a name.
+- Keep the agent demo and docs site private. The four library packages declare public access to the npm registry.
 
 ## Files
 
@@ -42,10 +47,10 @@ default commands to rebuild. A host installing an archive already receives the c
 
 `ui/packaging.test.mjs` checks each workspace archive's version and license, the compiled bridge entry
 and a real Node import. The CI artifact keeps the original core fields in `source.json` and its npm
-report in `npm-pack.json`. The `assets` list identifies every release file by name, byte count and SHA-256.
+report in `npm-pack.json`. The complete set appears in `npm-pack-all.json`. The `assets` list identifies every release file by name, byte count and SHA-256.
 
 ## Examples and generated guides
 
 Keep runnable code in the example files. Run `npm run docs:generate` to rebuild the [index](../../examples/README.md), the [two-turn guide](../../skills/vizfootprint/README.md) and the comparison from a mounted chart click. Commit the reviewed output with the code. `npm run docs:check` recomputes it without writing, checks the links and executes the root guide.
 
-After packing, run `VIZ_ARCHIVES=release npm run check:consumer -- --full --online`. CI runs this [same check](consumer/README.md) on both Node versions in jobs that download the corresponding archives. The check uses a separate host lock and strict peer resolution. It never publishes.
+After packing, run `VIZ_ARCHIVES=release npm run check:consumer -- --full --online --publication`. CI runs this [same check](consumer/README.md) on both Node versions in jobs that download the corresponding archives. The check uses a separate host lock and strict peer resolution. It never publishes.

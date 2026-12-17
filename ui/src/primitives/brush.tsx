@@ -56,7 +56,7 @@
  * `.vzf-brush` styling hook (theme-token fill, both palettes).
  */
 import { useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { JSX, PointerEvent as ReactPointerEvent } from 'react';
 import { BrushBand, brushPosition, type BandRange, type BrushAxis } from './brushAxis.js';
 import { useBrushKeys, type BrushKeyOptions, type KeyAxis, type KeptEnds } from './brushKeys.js';
 import type { Continues, HeldRange } from './rangeInForce.js';

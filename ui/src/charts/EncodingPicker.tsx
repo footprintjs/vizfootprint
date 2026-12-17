@@ -26,7 +26,7 @@
  * so keyboard users start on the choices, not the close button. Every data
  * value (column name/type) is a React text node (textContent) — never innerHTML.
  */
-import { useMemo } from 'react';
+import { useMemo, type JSX } from 'react';
 import type { ColumnView, FitView } from '../adapter/types.js';
 import { VizModal } from '../layout/VizModal.js';
 import { defaultCompat, type Compatibility } from '../primitives/compat.js';

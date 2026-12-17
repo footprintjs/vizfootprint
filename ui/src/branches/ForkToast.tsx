@@ -16,7 +16,7 @@
  *   - `role="status"` (polite live region), dismissible, auto-hides, and the
  *     entrance animation obeys `prefers-reduced-motion` (CSS).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import type { PathEventView } from '../adapter/types.js';
 
 export interface ForkToastProps {

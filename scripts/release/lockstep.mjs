@@ -67,6 +67,9 @@ export function releaseVersion({ packages }) {
 export function lockstepProblems(release) {
   const { packages, lock } = release;
   const problems = [];
+  const actual = packages.map(p => [p.dir, p.manifest.name]);
+  const allowed = PACKAGES.map(p => [p.dir, p.name]);
+  if (JSON.stringify(actual) !== JSON.stringify(allowed)) problems.push('release packages must match the four approved names and directories');
   const version = releaseVersion(release);
   if (version === null) {
     const list = packages.map((p) => `${p.manifest.name} ${p.manifest.version}`).join(', ');
@@ -75,6 +78,10 @@ export function lockstepProblems(release) {
   const core = packages.find((p) => p.dir === '.');
   for (const { dir, manifest, license } of packages) {
     const own = manifest.version;
+    if (manifest.private || manifest.publishConfig?.access !== 'public' ||
+        manifest.publishConfig?.registry !== 'https://registry.npmjs.org/') {
+      problems.push(`${manifest.name} must be public on the npm registry`);
+    }
     for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
       if (FIRST_PARTY.has(name) && range !== `^${own}`) {
         problems.push(`${manifest.name} names ${name} "${range}" as a peer; it ships in ${own}, so the range is "^${own}"`);

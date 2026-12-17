@@ -29,7 +29,7 @@
  *     path-level act, not a step-level one). Both disable WITH the reason when
  *     they cannot apply, rather than leaving the refusal to the session.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import type { CommitView, BookmarkView, PathView } from '../adapter/types.js';
 import { layoutBranches } from '../adapter/stepNav.js';
 

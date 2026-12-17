@@ -16,6 +16,11 @@ const post = toStory(state, { declared, author: 'the desk', date: today });
 </StoryStage>
 ```
 
+Import Studio’s story entry in strict NodeNext or bundler projects. The stage reads the initial
+snapshot on the server and seeks only after mounting. A direct import from `storydeck` also
+loads its own declaration files, which require bundler resolution. See the
+[Studio installation table](../../README.md#the-doors) for the peer matching your engine.
+
 ## Where StoryDeck and vizfootprint meet — here, and only here
 
 The component library (`vizfootprint-ui`) imports nothing from StoryDeck, and StoryDeck imports

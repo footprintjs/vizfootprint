@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
-
-/** A file or folder of this repository at a tag, a branch or a commit: `[, ref, path]`. */
-const IN_REPOSITORY = /^https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/(?:blob|tree|raw)|raw\.githubusercontent\.com\/footprintjs\/vizfootprint)\/([^/]+)\/?(.*)$/;
+import { isGuide, repositoryPath } from '../../guides/release-links.mjs';
 
 /** How a guide writes a link, each with its address first. */
 const LINKS = [
@@ -22,13 +20,13 @@ export function brokenLinks({ files, version, read, inRepository }) {
   const packed = new Set(['.', ...files.flatMap(file => file.split('/').map((_, at, parts) => parts.slice(0, at + 1).join('/')))]);
   const leadsNowhere = (file, href) => {
     const [path] = href.split(/[?#]/);
-    const [, ref, source] = IN_REPOSITORY.exec(path) ?? [];
+    const [, ref, source] = repositoryPath(path);
     if (ref !== undefined) return ref !== `v${version}` || !inRepository(source);
     if (path === '' || /^[a-z]+:/i.test(path)) return false; // a heading of the guide itself, or the network's
     // a path from the root is the website's root, never the package's
     return path.startsWith('/') || !packed.has(posix.join(posix.dirname(file), path).replace(/\/$/, ''));
   };
-  return files.filter(file => file.endsWith('.md') && file !== 'CHANGELOG.md').flatMap(file => {
+  return files.filter(isGuide).flatMap(file => {
     // The notes guides teach [words](target) syntax inside code spans and fences, and nobody reads a comment.
     const text = read(file).replace(/^```[\s\S]*?^```.*$|`[^`\n]*`|<!--[\s\S]*?-->/gm, '');
     return LINKS.flatMap(link => [...text.matchAll(link)]).sort((a, b) => a.index - b.index)

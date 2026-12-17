@@ -4,6 +4,7 @@
  * `gaps`. An empty ledger reads as a positive ("every request has been served"),
  * not a blank.
  */
+import type { JSX } from 'react';
 import type { GapView } from '../adapter/types.js';
 
 export interface GapsPanelProps {

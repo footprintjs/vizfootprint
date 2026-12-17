@@ -22,5 +22,7 @@ The [library guide](https://github.com/footprintjs/vizfootprint/blob/main/src/li
 
 - Node.js 22 or newer.
 - `footprintjs` 14 or 15. The packages run their analyses on it.
-- React 18 for `vizfootprint-ui`. The core needs no React.
+- React and React DOM 18 or 19 for `vizfootprint-ui`. The core needs no React.
+- Foottrace 3.1 or newer in major 3 when using FootPrintJS 15. Keep one copy of each in your app.
+- Studio’s `workspace` and `report` need no StoryDeck. For `desk`, `make` or `story`, install `storydeck@npm:footprint-storydeck@0.43.0` with FootPrintJS 15 or `storydeck@npm:footprint-storydeck@0.14.1` with FootPrintJS 14.
 - DuckDB, Mosaic and the MCP package are optional. Install one only if you import what uses it.

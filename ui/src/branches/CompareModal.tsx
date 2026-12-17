@@ -9,7 +9,7 @@
  * alone. An empty diff is an honest "identical since #ancestor", and a
  * rejected compare surfaces its reason — never a silent empty state.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { VizModal } from '../layout/VizModal.js';
 import { numberText } from '../primitives/amount.js';
 import type { CompareEntryView, CompareView, PathsView } from '../adapter/types.js';

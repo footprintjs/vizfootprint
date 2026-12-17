@@ -44,7 +44,7 @@
  *   own brush, on its svg; no thumb is dragged.
  */
 import { useId, useRef, useState } from 'react';
-import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { JSX, FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { BandRange, BrushAxis } from './brushAxis.js';
 import { endSaid, type Continues, type HeldRange } from './rangeInForce.js';
 import { pointerValue, roundToAxis, type LinearScale, type ScaleKind } from './scales.js';

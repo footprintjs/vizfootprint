@@ -19,6 +19,7 @@
  * Ships as its own entry point (`vizfootprint-ui/links`) so an app that never
  * edits links never bundles the editor.
  */
+import type { JSX } from 'react';
 import type { LinkEdgeView, LinkGraphView } from '../adapter/types.js';
 
 export type LinkResponse = LinkEdgeView['response'];

@@ -16,6 +16,7 @@
  *     rows whose cell has no value or cannot be placed, counted apart, in the doors' words;
  *   - "no rows" when it was handed none.
  */
+import type { JSX } from 'react';
 import type { UndrawnRows } from '../contract/marks/types.js';
 import { undrawnWords, type AxisTakes } from '../contract/marks/words.js';
 import { numberText } from './amount.js';

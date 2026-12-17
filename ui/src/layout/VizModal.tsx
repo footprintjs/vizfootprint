@@ -19,7 +19,7 @@
  * overflow scrolls INSIDE `.vzf-modal-body` — never the page.
  */
 import { useCallback, useEffect, useId, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 export interface VizModalProps {
   readonly open: boolean;

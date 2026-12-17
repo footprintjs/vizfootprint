@@ -95,7 +95,7 @@ only 53 of 315 rows were picked. An incomplete scan, a missing key or a
 changed version fails the reference. No partial set is highlighted.
 When the user wants magnitudes or an aggregate, check those separately.
 A set of matching keys verifies membership only. Try the
-[complete saved group example](https://github.com/footprintjs/vizfootprint/blob/v9.5.0/studio/src/report/saved-group.md)
+[complete saved group example](https://github.com/footprintjs/vizfootprint/blob/v9.6.0/studio/src/report/saved-group.md)
 to see a note reopened and exported from a fresh session.
 
 ## Keep an open reader current

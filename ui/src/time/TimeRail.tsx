@@ -16,7 +16,7 @@
  * pure rules. The rail never marks a step the model did not.
  */
 import { useId, useRef } from 'react';
-import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
+import type { JSX, CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import type { ExploreModel } from '../history/model.js';
 import { heldByAnother, startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { railIndexAt, railPlace, railScope } from './rail.js';
