@@ -12,8 +12,8 @@
  * A chart that takes no room on the page (hidden, detached, of no size) has no
  * screen position, and says so.
  */
-import { boxTransform, type MeasuredSvg } from './viewBox.js';
-export type { MeasuredSvg } from './viewBox.js';
+import { boxTransform, type MeasuredSvg } from '../../primitives/viewBox.js';
+export type { MeasuredSvg } from '../../primitives/viewBox.js';
 import type { Place, ScreenBox } from '../../contract/locate.js';
 import type { SvgBox, SvgPlace } from './answer.js';
 

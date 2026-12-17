@@ -52,8 +52,9 @@ including all ties. The actor remains responsible for the cause on each call.
 - Supply `cells(ids)` for typed keys. Return the original values in ID order or
   `undefined` if even one is ambiguous. In particular, a text ID alone cannot
   distinguish numeric `1` from string `"1"`.
-- For a custom transport, [`markPicking`](index.ts) in `vizfootprint/selection`
-  exposes [lookup](pick.ts), [validation](options.ts) and [emission](emission.ts).
+- For a custom transport, import [`picker`](pick.ts), [`validateNearby`](options.ts)
+  and [`emitPick`](emission.ts) from `vizfootprint/selection`. The original
+  [`markPicking`](index.ts) object remains available.
   Direct `emitPick` uses `idField: 'id'` by default. Set `idField` and
   `field` to the same alternate key when the source uses another column.
   An observer alone can preview a hit. Connect a session to commit it.
@@ -63,3 +64,33 @@ including all ties. The actor remains responsible for the cause on each call.
 - [Choose a search method](../../interaction/search/README.md) for your workload.
   The [benchmark](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
   measures the first, second and later queries separately.
+
+## Pointer and keyboard input
+
+Create a [press tracker](press.ts) for each new picture. Supply the same
+projected coordinates as the picker. The renderer owns coordinate conversion
+and pointer capture. Subscribe to `preview` to paint an outline or announce a
+message. A draft does not commit a selection.
+
+```js
+const { pressTracker, pickKeys, pickRegion } = await import('vizfootprint/selection')
+const mode = 'box'
+const press = pressTracker({ mode, plot: { left: 0, top: 0, right: 100, bottom: 100 } })
+press.down(1, { x: 8, y: 30 }) // draw
+press.move(1, { x: 32, y: 80 })
+const outline = pickRegion(mode, press.preview.read().path)
+const target = press.up(1, { x: 32, y: 80 }) // same box as the outline
+const start = pickKeys({ mode, marks, index: 0, path: [] }, { key: ' ' })
+if (start?.kind === 'preview') press.preview.show(start.path, start.message)
+```
+
+- On `draw` capture the pointer. Send a shape returned by `up` to the picker.
+  On `brush` use the ordinary brush. If that brush reports a tap, call
+  `takeTap(markId)` once. Omit the ID to use the original position.
+- A second touch during a drawing returns `pinch` and clears the draft.
+  Forward cancellations to `cancel(pointerId)`. Pass `draws: false` on
+  controls where the ordinary brush keeps priority.
+- [Keyboard actions](keys.ts) return the next index, preview, selection or
+  clear request. `consume` suppresses repeat activations. An undefined action
+  leaves the key to the host. Submit only a final pick or an explicit clear.
+  Keep pointer and keyboard previews on the same picture.

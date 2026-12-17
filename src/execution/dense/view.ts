@@ -1,3 +1,4 @@
+import { bound } from '../../interaction/bound.js';
 import { checkDenseGeometry, INSET, span, type DenseGeometry, type DenseReading } from './geometry.js';
 import { sample, unit, type Projection } from './sample.js';
 
@@ -9,16 +10,7 @@ export interface DenseView<T extends DenseReading> {
   readonly yDomain?: readonly number[];
 }
 
-function bound(rows: readonly DenseReading[], x: number, after: boolean) {
-  let lo = 0, hi = rows.length;
-  while (lo < hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    const value = rows[mid]!.x;
-    if (value < x || (after && value === x)) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
+const byX = (row: DenseReading) => row.x;
 
 function domain(lo: number, hi: number) {
   return lo <= hi ? Object.freeze([lo, hi]) : undefined;
@@ -48,7 +40,7 @@ export function denseViews<T extends DenseReading>(input: T[], ordered: boolean)
     const line = kind === 'line';
     let visible = line ? (sorted ??= input.slice().sort((a, b) => a.x - b.x)) : input;
     if (left !== undefined) {
-      visible = visible.slice(bound(visible, left, false), bound(visible, right!, true));
+      visible = visible.slice(bound(visible, byX, left, false), bound(visible, byX, right!, true));
     }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, gaps = 0;
     for (const { x, y } of visible) {

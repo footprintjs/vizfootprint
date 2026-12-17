@@ -20,8 +20,9 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Read a file in Node](source/README.md) | `vizfootprint/source/file` | [src/source/file.ts](source/file.ts) | `fileSource` |
 | [Apply live keyed updates](live/README.md) | `vizfootprint/live` | [src/live/index.ts](live/index.ts) | `createLiveTable` |
 | [Profile a table](data/README.md) | `vizfootprint/data` | [src/data/index.ts](data/index.ts) | [`profileData`](../examples/profile-data.mjs) |
-| [Validate authorship](log/README.md) | `vizfootprint/cause` | [src/cause/index.ts](cause/index.ts) | `parseCause` |
+| [Validate authorship](cause/README.md) | `vizfootprint/cause` | [src/cause/index.ts](cause/index.ts) | `parseCause` |
 | [Explain an interaction](meaning/README.md) | `vizfootprint/meaning` | [src/meaning/index.ts](meaning/index.ts) | `readMeanings` |
+| [Prepare dense plots without a renderer](dense/README.md) | `vizfootprint/dense` | [src/dense/index.ts](dense/index.ts) | [`prepareDensePlot`](../examples/dense.mjs) |
 | [Limit work and choose an adapter](execution/README.md) | `vizfootprint/execution` | [src/execution/index.ts](execution/index.ts) | [`createExecution`](../examples/execution.mjs) |
 | [Project numeric observations](execution/dense/README.md) | `vizfootprint/execution/dense` | [src/execution/dense/index.ts](execution/dense/index.ts) | `runDense` |
 | [Run jobs in a browser worker](execution/browser/README.md) | `vizfootprint/execution/browser` | [src/execution/browser/index.ts](execution/browser/index.ts) | `createBrowserExecution` |
@@ -33,26 +34,31 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Resolve citations](prose/README.md) | `vizfootprint/prose` | [src/prose/index.ts](prose/index.ts) | `mentionsToRefs` |
 | [Serialize a session log](log/README.md) | `vizfootprint/log` | [src/log/index.ts](log/index.ts) | `serializeLog` |
 | [Compare paths](branches/README.md) | `vizfootprint/branches` | [src/branches/index.ts](branches/index.ts) | `commonAncestor` |
-| [Check a chart specification](session/README.md) | `vizfootprint/renderer` | [src/renderer/index.ts](renderer/index.ts) | `gateChartSpec` |
-| [Serve tools over MCP](agent/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
+| [Check a chart specification](renderer/README.md) | `vizfootprint/renderer` | [src/renderer/index.ts](renderer/index.ts) | `gateChartSpec` |
+| [Serve tools over MCP](mcp/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
 
 - **Agent** · [attention](agent/attention/README.md) · [chart kinds](agent/chartKinds/README.md) · [compare result](agent/compareResult/README.md) · [declared acts](agent/declaredActs/README.md) · [gestures](agent/gestures/README.md) · [note](agent/note/README.md) · [overview budget](agent/overviewBudget/README.md) · [path event paging](agent/pathEventPaging/README.md) · [point approval](agent/pointApproval/README.md) · [application](agent/pointApproval/application/README.md) · [tool arguments](agent/toolArguments/README.md) · [tool call](agent/toolCall/README.md) · [tool menu](agent/toolMenu/README.md) · [walk selection](agent/walkSelection/README.md) · [prepare](agent/walkSelection/prepare/README.md)
-- **Analysis** · [scalar provenance](analysis/scalarProvenance/README.md)
-- **Data** · [calculation](data/calculation/README.md) · [profile](data/profile/README.md) · [profile groups](data/profile/groups.README.md) · [profile semantics](data/profile/semantics.README.md) · [rank](data/rank/README.md) · [regions](data/regions/README.md) · [table notes](data/tableNotes/README.md)
-- **Def** · [host locator](def/hostLocator/README.md)
-- **Features** · [derive](derive/README.md) · [detach](detach/README.md) · [earlier](earlier/README.md) · [encoding](encoding/README.md) · [links](links/README.md) · [name](name/README.md) · [why](why/README.md)
-- **Interaction** · [search](interaction/search/README.md)
+- **Analysis** · [bring over](analysis/bringOver/README.md) · [formula](analysis/formula/README.md) · [layout](analysis/layout/README.md) · [scalar provenance](analysis/scalarProvenance/README.md)
+- **Data** · [calculation](data/calculation/README.md) · [duckdb connection](data/duckdbConnection/README.md) · [memory provider](data/memoryProvider/README.md) · [predicate](data/predicate/README.md) · [profile](data/profile/README.md) · [profile groups](data/profile/groups.README.md) · [profile semantics](data/profile/semantics.README.md) · [range end](data/rangeEnd/README.md) · [rank](data/rank/README.md) · [regions](data/regions/README.md) · [table notes](data/tableNotes/README.md) · [types](data/types/README.md) · [wasm provider](data/wasmProvider/README.md)
+- **Def** · [build](def/build/README.md) · [builtin](def/builtin/README.md) · [declarations](def/declarations/README.md) · [host locator](def/hostLocator/README.md) · [layer](def/layer/README.md) · [validation](def/validation/README.md)
+- **Features** · [derive](derive/README.md) · [detach](detach/README.md) · [earlier](earlier/README.md) · [encoding](encoding/README.md) · [fdr](fdr/README.md) · [links](links/README.md) · [name](name/README.md) · [why](why/README.md)
+- **Derive** · [evaluation](derive/evaluation/README.md) · [operations](derive/operations/README.md) · [validation](derive/validation/README.md)
+- **Encoding** · [frame](encoding/frame/README.md) · [proposal](encoding/proposal/README.md) · [ranking](encoding/ranking/README.md)
+- **Interaction** · [geometry](interaction/geometry/README.md) · [search](interaction/search/README.md)
 - **Links** · [route](links/route/README.md)
+- **Log** · [commit](log/commit/README.md)
+- **Mosaic** · [mosaic selection](mosaic/mosaicSelection/README.md)
 - **Selection** · [picking](selection/picking/README.md)
-- **Session** · [claims](session/claims/README.md) · [column history](session/columnHistory/README.md) · [public join](session/columnHistory/publicJoin/README.md) · [publication](session/columnHistory/publication/README.md) · [history pages](session/historyPages/README.md) · [names](session/names/README.md) · [note citation](session/noteCitation/README.md) · [ordered history](session/orderedHistory/README.md) · [delivery](session/orderedHistory/delivery/README.md) · [link](session/orderedHistory/link/README.md) · [path origin](session/orderedHistory/pathOrigin/README.md) · [recent](session/orderedHistory/recent/README.md) · [sentence](session/orderedHistory/sentence/README.md) · [undo](session/orderedHistory/undo/README.md) · [value omission](session/orderedHistory/valueOmission/README.md) · [point approval](session/pointApproval/README.md) · [runtime](session/runtime/README.md) · [walk selection](session/walkSelection/README.md)
-- **Source** · [fold](source/fold/README.md)
+- **Session** · [claims](session/claims/README.md) · [column history](session/columnHistory/README.md) · [public join](session/columnHistory/publicJoin/README.md) · [publication](session/columnHistory/publication/README.md) · [contract](session/contract/README.md) · [export](session/export/README.md) · [history pages](session/historyPages/README.md) · [names](session/names/README.md) · [note citation](session/noteCitation/README.md) · [ordered history](session/orderedHistory/README.md) · [delivery](session/orderedHistory/delivery/README.md) · [link](session/orderedHistory/link/README.md) · [path origin](session/orderedHistory/pathOrigin/README.md) · [reader](session/orderedHistory/reader/README.md) · [recent](session/orderedHistory/recent/README.md) · [sentence](session/orderedHistory/sentence/README.md) · [commit words](session/orderedHistory/sentence/commitWords/README.md) · [undo](session/orderedHistory/undo/README.md) · [value omission](session/orderedHistory/valueOmission/README.md) · [point approval](session/pointApproval/README.md) · [runtime](session/runtime/README.md) · [actions](session/runtime/actions/README.md) · [analysis](session/runtime/analysis/README.md) · [changes](session/runtime/changes/README.md) · [explain](session/runtime/explain/README.md) · [layout](session/runtime/layout/README.md) · [navigation](session/runtime/navigation/README.md) · [overview](session/runtime/overview/README.md) · [read](session/runtime/read/README.md) · [relations](session/runtime/relations/README.md) · [replay](session/runtime/replay/README.md) · [saved](session/runtime/saved/README.md) · [selection](session/runtime/selection/README.md) · [text](session/runtime/text/README.md) · [types](session/types/README.md) · [walk selection](session/walkSelection/README.md)
+- **Source** · [fold](source/fold/README.md) · [http](source/http/README.md) · [types](source/types/README.md)
+- **Why** · [types](why/types/README.md)
 
 ## [UI](../ui/README.md)
 
 | Task and guide | Public import | Entry file | Start with |
 | --- | --- | --- | --- |
 | [Render live charts](../ui/README.md) | `vizfootprint/ui` | [src/index.ts](../ui/src/index.ts) | [`VizBar`](../skills/vizfootprint/examples/dashboard.mjs) |
-| [Link a phrase to a chart](../ui/src/linkedPhrases/README.md) | `vizfootprint/ui/phrases` | [src/phrases/index.ts](../ui/src/phrases/index.ts) | `CitedLink` |
+| [Link a phrase to a chart](../ui/src/phrases/README.md) | `vizfootprint/ui/phrases` | [src/phrases/index.ts](../ui/src/phrases/index.ts) | `CitedLink` |
 | [Edit links between views](../ui/src/links/README.md) | `vizfootprint/ui/links` | [src/links/index.ts](../ui/src/links/index.ts) | `LinkMatrix` |
 | [Edit a chart](../ui/src/editor/README.md) | `vizfootprint/ui/editor` | [src/editor/index.ts](../ui/src/editor/index.ts) | `ChartEditor` |
 | [Build a story](../ui/src/story/README.md) | `vizfootprint/ui/story` | [src/story/index.ts](../ui/src/story/index.ts) | `toStory` |
@@ -86,15 +92,27 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Load network charts on demand](../ui/src/entries/README.md) | `vizfootprint/ui/network` | [src/entries/network.ts](../ui/src/entries/network.ts) | `VizNetwork` |
 | [Load table charts on demand](../ui/src/entries/README.md) | `vizfootprint/ui/table` | [src/entries/table.ts](../ui/src/entries/table.ts) | `VizTable` |
 | [Load frame charts on demand](../ui/src/entries/README.md) | `vizfootprint/ui/frame` | [src/entries/frame.ts](../ui/src/entries/frame.ts) | `VizFrame` |
+| [Adapt a session or polling source without React](../ui/src/adapter/README.md) | `vizfootprint/ui/session` | [src/adapter/sessionView.ts](../ui/src/adapter/sessionView.ts) | `createSessionView` |
+| [Apply a theme in React](../ui/src/theme/README.md) | `vizfootprint/ui/theme` | [src/theme/index.ts](../ui/src/theme/index.ts) | `VizTheme` |
+| [Draw a custom axis or plot](../ui/src/primitives/README.md) | `vizfootprint/ui/primitives` | [src/primitives/index.ts](../ui/src/primitives/index.ts) | `Axis` |
+| [Read a window of rows](../ui/src/sheet/README.md) | `vizfootprint/ui/sheet` | [src/sheet/public.ts](../ui/src/sheet/public.ts) | `Sheet` |
+| [Lay out panels and charts](../ui/src/layout/README.md) | `vizfootprint/ui/layout` | [src/layout/index.ts](../ui/src/layout/index.ts) | `VizCockpit` |
+| [Navigate the recorded history](../ui/src/time/README.md) | `vizfootprint/ui/time` | [src/time/index.ts](../ui/src/time/index.ts) | `TimeTravelBar` |
 
-- **Features** · [adapter](../ui/src/adapter/README.md) · [charts](../ui/src/charts/README.md) · [contract](../ui/src/contract/README.md) · [date order](../ui/src/dateOrder/README.md) · [export](../ui/src/export/README.md) · [frame span](../ui/src/frameSpan/README.md) · [layout](../ui/src/layout/README.md) · [notes](../ui/src/notes/README.md) · [on screen](../ui/src/onScreen/README.md) · [panels](../ui/src/panels/README.md) · [primitives](../ui/src/primitives/README.md) · [sheet](../ui/src/sheet/README.md) · [sources](../ui/src/sources/README.md) · [theme](../ui/src/theme/README.md) · [time](../ui/src/time/README.md) · [workbook](../ui/src/workbook/README.md)
-- **Charts** · [viz table](../ui/src/charts/VizTable/README.md) · [frame warnings](../ui/src/charts/frameWarnings/README.md) · [groups](../ui/src/charts/groups/README.md) · [hover](../ui/src/charts/hover/README.md) · [legend](../ui/src/charts/legend/README.md) · [line](../ui/src/charts/line/README.md) · [line dots](../ui/src/charts/lineDots/README.md) · [line ends](../ui/src/charts/lineEnds/README.md) · [line legend](../ui/src/charts/lineLegend/README.md) · [line selection](../ui/src/charts/lineSelection/README.md) · [locate](../ui/src/charts/locate/README.md) · [mark layers](../ui/src/charts/markLayers/README.md) · [nearby](../ui/src/charts/nearby/README.md) · [positions](../ui/src/charts/positions/README.md) · [refusal](../ui/src/charts/refusal/README.md) · [regions](../ui/src/charts/regions/README.md) · [scatter labels](../ui/src/charts/scatterLabels/README.md) · [share](../ui/src/charts/share/README.md) · [window](../ui/src/charts/window/README.md)
+- **Adapter** · [actions](../ui/src/adapter/actions/README.md) · [model](../ui/src/adapter/model/README.md) · [read](../ui/src/adapter/read/README.md) · [session](../ui/src/adapter/session/README.md)
+- **Features** · [branches](../ui/src/branches/README.md) · [charts](../ui/src/charts/README.md) · [contract](../ui/src/contract/README.md) · [date order](../ui/src/dateOrder/README.md) · [export](../ui/src/export/README.md) · [frame span](../ui/src/frameSpan/README.md) · [linked phrases](../ui/src/linkedPhrases/README.md) · [notes](../ui/src/notes/README.md) · [on screen](../ui/src/onScreen/README.md) · [panels](../ui/src/panels/README.md) · [sources](../ui/src/sources/README.md) · [workbook](../ui/src/workbook/README.md)
+- **Charts** · [viz bar](../ui/src/charts/VizBar/README.md) · [viz box plot](../ui/src/charts/VizBoxPlot/README.md) · [viz frame](../ui/src/charts/VizFrame/README.md) · [viz heatmap](../ui/src/charts/VizHeatmap/README.md) · [viz histogram](../ui/src/charts/VizHistogram/README.md) · [viz line](../ui/src/charts/VizLine/README.md) · [viz network](../ui/src/charts/VizNetwork/README.md) · [viz scatter](../ui/src/charts/VizScatter/README.md) · [viz table](../ui/src/charts/VizTable/README.md) · [frame warnings](../ui/src/charts/frameWarnings/README.md) · [groups](../ui/src/charts/groups/README.md) · [hover](../ui/src/charts/hover/README.md) · [legend](../ui/src/charts/legend/README.md) · [line](../ui/src/charts/line/README.md) · [line dots](../ui/src/charts/lineDots/README.md) · [line ends](../ui/src/charts/lineEnds/README.md) · [line legend](../ui/src/charts/lineLegend/README.md) · [line selection](../ui/src/charts/lineSelection/README.md) · [locate](../ui/src/charts/locate/README.md) · [mark layers](../ui/src/charts/markLayers/README.md) · [nearby](../ui/src/charts/nearby/README.md) · [positions](../ui/src/charts/positions/README.md) · [refusal](../ui/src/charts/refusal/README.md) · [regions](../ui/src/charts/regions/README.md) · [scatter labels](../ui/src/charts/scatterLabels/README.md) · [share](../ui/src/charts/share/README.md) · [window](../ui/src/charts/window/README.md) · [use window gestures](../ui/src/charts/window/useWindowGestures/README.md)
 - **Compose** · [geography](../ui/src/compose/geography/README.md) · [links](../ui/src/compose/links/README.md) · [period](../ui/src/compose/period/README.md) · [xy](../ui/src/compose/xy/README.md)
-- **Contract** · [arrangement](../ui/src/contract/arrangement/README.md) · [image](../ui/src/contract/image/README.md) · [layers](../ui/src/contract/layers/README.md) · [conformance](../ui/src/contract/layers/conformance/README.md) · [error bars](../ui/src/contract/layers/errorBars/README.md) · [notes](../ui/src/contract/layers/notes/README.md) · [marks](../ui/src/contract/marks/README.md)
+- **Contract** · [arrangement](../ui/src/contract/arrangement/README.md) · [checks](../ui/src/contract/checks/README.md) · [image](../ui/src/contract/image/README.md) · [layers](../ui/src/contract/layers/README.md) · [conformance](../ui/src/contract/layers/conformance/README.md) · [error bars](../ui/src/contract/layers/errorBars/README.md) · [notes](../ui/src/contract/layers/notes/README.md) · [marks](../ui/src/contract/marks/README.md) · [protocol](../ui/src/contract/protocol/README.md) · [render](../ui/src/contract/render/README.md) · [selection](../ui/src/contract/selection/README.md)
 - **Dense** · [offscreen](../ui/src/dense/offscreen/README.md)
 - **Export** · [png](../ui/src/export/png/README.md)
-- **Geo** · [budget](../ui/src/geo/budget/README.md) · [draw](../ui/src/geo/draw/README.md) · [spatial](../ui/src/geo/spatial/README.md)
-- **Pointer** · [act places](../ui/src/pointer/actPlaces/README.md)
+- **Geo** · [budget](../ui/src/geo/budget/README.md) · [draw](../ui/src/geo/draw/README.md) · [frame](../ui/src/geo/frame/README.md) · [navigation](../ui/src/geo/navigation/README.md) · [spatial](../ui/src/geo/spatial/README.md)
+- **Layout** · [cockpit](../ui/src/layout/cockpit/README.md)
+- **Pointer** · [act places](../ui/src/pointer/actPlaces/README.md) · [adapters](../ui/src/pointer/adapters/README.md) · [on screen](../ui/src/pointer/onScreen/README.md) · [play](../ui/src/pointer/play/README.md)
+- **Primitives** · [keyboard](../ui/src/primitives/keyboard/README.md) · [scale](../ui/src/primitives/scale/README.md)
+- **Scheduler** · [conformance](../ui/src/scheduler/conformance/README.md) · [frames](../ui/src/scheduler/frames/README.md) · [scheduler](../ui/src/scheduler/scheduler/README.md)
+- **Sheet** · [arrange](../ui/src/sheet/arrange/README.md) · [grid](../ui/src/sheet/grid/README.md)
+- **Story** · [to story](../ui/src/story/toStory/README.md)
 
 ## [Studio](../studio/README.md)
 
@@ -108,6 +126,8 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Compare independent sheets and save a story](../studio/src/workspace/README.md) | `vizfootprint/studio/workspace` | [src/workspace/index.ts](../studio/src/workspace/index.ts) | `DashboardWorkspace` |
 | [Read a saved report](../studio/src/report/README.md) | `vizfootprint/studio/report` | [src/report/index.ts](../studio/src/report/index.ts) | `ReportReader` |
 
+- **Desk** · [panels](../studio/src/desk/panels/README.md)
+- **Make** · [panels](../studio/src/make/panels/README.md) · [steps](../studio/src/make/steps/README.md)
 - **Workspace** · [assistant](../studio/src/workspace/assistant/README.md) · [evidence](../studio/src/workspace/evidence/README.md) · [panes](../studio/src/workspace/panes/README.md)
 
 ## [Vega-Lite](../bridges/vega-lite/README.md)

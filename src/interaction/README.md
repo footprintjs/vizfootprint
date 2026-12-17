@@ -63,6 +63,9 @@ index.hit({ x: 12, y: -1 }); // [] outside the clip
 Use one segment per drawn connection and leave gaps out. A stroke has round
 caps and a radius of half its width, defaulting to zero. Each area ring closes
 automatically. Even-odd fill handles holes and islands. Ring edges still count.
+For a custom layer where a shared border must hit both neighbors, use this
+geometry index. For renderer hit testing, `ringsHold` follows the fill's ray
+crossings instead. Opposite sides of a shared edge can give different results.
 A candle might have separate shapes for its body and wick. Map both positions
 to the same authorized ID and combine duplicates in the host. Rebuild the
 index when a picture changes. Keep exact agent targets on the ID lookup path.

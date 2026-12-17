@@ -1,7 +1,7 @@
 import { createBrowserExecution } from 'vizfootprint/execution/browser';
 import { preparePointIndex } from 'vizfootprint/execution/points';
 import { createPointIndex } from 'vizfootprint/interaction';
-import { prepareDensePlot, prepareDensePlotAsync } from 'vizfootprint/ui/dense';
+import { prepareDensePlot, prepareDensePlotAsync } from 'vizfootprint/dense';
 
 function equal(actual, expected) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error('Projection or query mismatch');

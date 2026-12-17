@@ -165,13 +165,11 @@ describe('rule 2 — a component imports no value from the adapter or a library 
   const NOT_YET = [
     'branches/DiscardModal.tsx',
     'branches/PathsModal.tsx',
-    'contract/renderers.tsx',
     'editor/ChartEditor.tsx',
     'notes/NoteCell.tsx',
     'panels/SelectionChips.tsx',
     'sheet/AddAggregate.tsx',
     'sheet/ExportRows.tsx',
-    'sheet/Sheet.tsx',
     'time/BranchMap.tsx',
   ];
 
@@ -309,7 +307,13 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
   it("the locate port's chart side and the port itself only use the existing port dependencies and the shared geometry grid and hit predicates in their adapters", () => {
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || /^contract\/(?:locate|screenBar)\.ts$/.test(f.name));
     expect(locate.length).toBeGreaterThan(1);
-    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF && !((f.name === GRID_ADAPTER || f.name === PRESS) && t === INTERACTION)).map((t) => `${f.name} → ${t}`))).toEqual([]);
+    const transform = 'primitives/viewBox.ts';
+    expect(importsOf(FILES.find(f => f.name === transform)!)).toEqual([]);
+    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) =>
+      !LOCATE_MAY_READ.test(t) && t !== DEF
+      && !(f.name === 'charts/locate/viewport.ts' && t === transform)
+      && !((f.name === GRID_ADAPTER || f.name === PRESS) && t === INTERACTION)
+    ).map((t) => `${f.name} → ${t}`))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f, f.name === PRESS ? SHAPES_ONLY : GRID_ONLY, INTERACTION))).toEqual([]);
     expect(locate.filter(f => targetsOf(f, FILES).includes(INTERACTION)).map(f => f.name).sort()).toEqual([GRID_ADAPTER, PRESS]);
@@ -431,7 +435,7 @@ describe('rule 5 — the pointer is its own entry, loaded only when a host asks 
     expect(pointer.flatMap((f) => defOverreach(f, POINTER_MAY_TAKE_FROM_DEF))).toEqual([]);
     expect(pointer.flatMap((f) => agentOverreach(f))).toEqual([]);
     // the one value is in use, so it does not stand on the list for nothing: what a host states at a land, and a person's yes read the same way
-    expect(pointer.filter((f) => /import \{[^}]*\breadLandOptions\b[^}]*\} from 'vizfootprint\/agent'/.test(f.tree.text)).map((f) => f.name)).toEqual(['pointer/ask.ts', 'pointer/onScreen.ts']);
+    expect(pointer.filter((f) => /import \{[^}]*\breadLandOptions\b[^}]*\} from 'vizfootprint\/agent'/.test(f.tree.text)).map((f) => f.name)).toEqual(['pointer/ask.ts', 'pointer/onScreen/port.ts']);
   });
 
   it('the axis\'s window rule comes alone: its file brings no value but the one reader of a date cell (no chart, no component, no session)', () => {

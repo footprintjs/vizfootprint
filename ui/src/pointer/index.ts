@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * vizfootprint/ui/pointer — an on-screen pointer that shows an act where it
  * happens: an arrow glides to the place, performs the gesture, and the act

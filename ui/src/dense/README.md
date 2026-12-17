@@ -1,11 +1,12 @@
 # Dense lines and scatter plots
 
-Load `vizfootprint/ui/dense` for a numeric plotting surface with a separate SVG selection overlay. The host supplies the axis labels and units. Each chart takes a stable prepared plot. A selection can change rings and the dashboard description without rebuilding the projected centers, point index or base drawing.
+[Prepare a plot without React](../../../src/dense/README.md) or load `vizfootprint/ui/dense` for a numeric plotting surface with a separate SVG selection overlay. The host supplies the axis labels and units. Each chart takes a stable prepared plot. A selection can change rings and the dashboard description without rebuilding the projected centers, point index or base drawing.
 
 ```tsx
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { createLiveTable } from 'vizfootprint/live'
-import { prepareDenseData, VizDense } from 'vizfootprint/ui/dense'
+import { prepareDenseData } from 'vizfootprint/dense'
+import { VizDense } from 'vizfootprint/ui/dense'
 
 const feed = createLiveTable({
   maxRows: 100_000,
@@ -52,7 +53,7 @@ Use `prepareDensePlotAsync` for a new snapshot when you want to choose where sor
 
 ```ts
 import { createBrowserExecution } from 'vizfootprint/execution/browser'
-import { prepareDensePlotAsync, type DenseSnapshot } from 'vizfootprint/ui/dense'
+import { prepareDensePlotAsync, type DenseSnapshot } from 'vizfootprint/dense'
 
 const executor = createBrowserExecution()
 

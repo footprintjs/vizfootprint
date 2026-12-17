@@ -1,6 +1,6 @@
 /**
  * `SelectionView.travelled` RIDES THE WIRE WHOLE OR NOT AT ALL —
- * `sessionView.ts` · `travelledOf`, the twin of `narrowedForOf` and read by
+ * `read/selections.ts` · `travelledOf`, the twin of `narrowedForOf` and read by
  * the same rule: an entry is carried when its required half is whole (a
  * `match` clause with a field and a values array; a `via` with a path of
  * two-ended relations and a number of rows), a malformed `label` only drops

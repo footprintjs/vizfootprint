@@ -4,7 +4,7 @@
 
 ## 1. This is the ONLY importer of the optional peers
 
-`@uwdata/mosaic-core` and `@uwdata/mosaic-sql` are optional `peerDependencies`. `src/mosaic/mosaicSelection.ts` is the one module in the package that imports them; every other door — `vizfootprint/selection` included — stays engine-free, so a consumer that never calls `mosaicSelection()` never loads them. The adapter tests run against the real package (a dev dependency) and pin that no other file under `src/` imports it. The door exports the adapter alone; everything that belongs to the port is imported from `vizfootprint/selection`.
+`@uwdata/mosaic-core` and `@uwdata/mosaic-sql` are optional `peerDependencies`. `src/mosaic/mosaicSelection/peers.ts` is the one module in the package that imports them; every other door — `vizfootprint/selection` included — stays engine-free, so a consumer that never calls `mosaicSelection()` never loads them. The adapter tests run against the real package (a dev dependency) and pin that no other file under `src/` imports it. The door exports the adapter alone; everything that belongs to the port is imported from `vizfootprint/selection`.
 
 ```ts
 import { buildDashboard } from 'vizfootprint';

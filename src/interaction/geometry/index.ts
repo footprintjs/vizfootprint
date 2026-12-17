@@ -3,7 +3,8 @@ import type { SearchBox } from '../pointIndex.js';
 import { ringPosition } from '../ring.js';
 import { extent, radiusBounds, type Bounds, type Point } from '../search/bounds.js';
 import { onSegment } from './segment.js';
-import { contains, tree, union } from './tree.js';
+import { boundsHold } from '../contains.js';
+import { tree, union } from './tree.js';
 
 /** One projected piece of ink. Send one segment per drawn edge, never across a gap. */
 export type MarkGeometry =
@@ -45,7 +46,7 @@ function snapshot(shape: MarkGeometry) {
   switch (shape.kind) {
     case 'box': {
       const box = bounds(shape);
-      return { bounds: box, includes: (at: Point) => contains(box, at) };
+      return { bounds: box, includes: (at: Point) => boundsHold(box, at) };
     }
     case 'segment': {
       const a = copy(shape.from), b = copy(shape.to), radius = coordinate(shape.radius ?? 0);
@@ -77,7 +78,7 @@ export function createGeometryIndex(shapes: readonly MarkGeometry[], { strategy 
     size: entries.length,
     hit(at) {
       const p = copy(at);
-      if (visible && !contains(visible, p)) return [];
+      if (visible && !boundsHold(visible, p)) return [];
       const hits: number[] = [];
       const check = (i: number) => { if (entries[i]!.includes(p)) hits.push(i); };
       if (visit) {

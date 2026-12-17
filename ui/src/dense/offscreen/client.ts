@@ -1,6 +1,6 @@
 import { watchInk } from '../ink.js';
 import type { Drawing } from '../paths.js';
-import type { DensePlot } from '../plot.js';
+import type { DensePlot } from 'vizfootprint/dense';
 import type { DenseDrawWorker, PaintReply, PaintRequest } from './types.js';
 
 function copyDrawing({ points, starts, kind, width, height }: DensePlot): Drawing {

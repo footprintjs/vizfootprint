@@ -1,3 +1,4 @@
+import { CompensatedSum } from 'vizfootprint/data';
 import type { MarkScreen } from '../contract/locate.js';
 import { placeable, scaleFor, type ScaleKind } from '../primitives/scales.js';
 
@@ -20,32 +21,6 @@ export type ReferenceLineProps = Source & {
   readonly screen?: MarkScreen;
 };
 
-// Compensate cancellation so a small term between opposite extremes survives.
-function compensatedSum(xs: readonly number[], scale: number) {
-  let sum = 0, correction = 0;
-  for (const n of xs) {
-    const x = n / scale;
-    const next = sum + x;
-    correction += Math.abs(sum) >= Math.abs(x) ? (sum - next) + x : (x - next) + sum;
-    sum = next;
-  }
-  return sum + correction;
-}
-
-function mean(xs: readonly number[]) {
-  const sum = compensatedSum(xs, 1);
-  if (Number.isFinite(sum)) return sum / xs.length;
-
-  // Even MAX_VALUE / count can round up. Retry with a power of two that
-  // leaves a spare exponent bit and keeps small residuals in their own units.
-  const scale = 2 ** Math.ceil(Math.log2(2 * xs.length));
-  const value = compensatedSum(xs, scale) / (xs.length / scale);
-  // Rounding the scaled sum can move a flat series one ulp outside its range.
-  const low = xs.reduce((a, b) => Math.min(a, b));
-  const high = xs.reduce((a, b) => Math.max(a, b));
-  return Math.min(high, Math.max(low, value));
-}
-
 function reading(source: Source) {
   if ('value' in source) {
     if ('values' in source || 'statistic' in source || !Number.isFinite(source.value)) return;
@@ -62,10 +37,10 @@ function reading(source: Source) {
   const count = sample.length;
   if (!count) return;
   const basis = { guide: statistic, missing: values.length - count, count };
-  if (statistic === 'mean') return { ...basis, value: mean(sample) };
+  if (statistic === 'mean') return { ...basis, value: CompensatedSum.meanOf(sample) };
   sample.sort((a, b) => a - b);
   const mid = Math.floor(count / 2);
-  return { ...basis, value: count % 2 ? sample[mid]! : mean([sample[mid - 1]!, sample[mid]!]) };
+  return { ...basis, value: count % 2 ? sample[mid]! : CompensatedSum.meanOf([sample[mid - 1]!, sample[mid]!]) };
 }
 
 /** Never read source values without an explicit drawable domain. Never extend a host axis. */

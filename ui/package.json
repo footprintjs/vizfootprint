@@ -193,6 +193,36 @@
       "types": "./types/entries/frame.d.ts",
       "import": "./dist/frame.js",
       "default": "./dist/frame.js"
+    },
+    "./session": {
+      "types": "./types/adapter/sessionView.d.ts",
+      "import": "./dist/session.js",
+      "default": "./dist/session.js"
+    },
+    "./theme": {
+      "types": "./types/theme/index.d.ts",
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
+    },
+    "./primitives": {
+      "types": "./types/primitives/index.d.ts",
+      "import": "./dist/primitives.js",
+      "default": "./dist/primitives.js"
+    },
+    "./sheet": {
+      "types": "./types/sheet/public.d.ts",
+      "import": "./dist/sheet.js",
+      "default": "./dist/sheet.js"
+    },
+    "./layout": {
+      "types": "./types/layout/index.d.ts",
+      "import": "./dist/layout.js",
+      "default": "./dist/layout.js"
+    },
+    "./time": {
+      "types": "./types/time/index.d.ts",
+      "import": "./dist/time.js",
+      "default": "./dist/time.js"
     }
   },
   "files": [

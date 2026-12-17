@@ -29,7 +29,7 @@ export type ChannelClass = 'magnitude' | 'category';
  * "unavailable" on an axis renders as a low number and tells the reader the
  * wrong thing with a straight face. One list, read by every door.
  */
-export const MAGNITUDE_CHANNELS: ReadonlySet<string> = new Set([
+export const MAGNITUDE_CHANNELS: ReadonlySet<string> = /* @__PURE__ */ new Set([
   'x',
   'y',
   'size',
@@ -49,7 +49,7 @@ export const MAGNITUDE_CHANNELS: ReadonlySet<string> = new Set([
 ]);
 
 /** The channels that carry a CATEGORY — a hue, a shape, a panel, a row of a table. */
-export const CATEGORY_CHANNELS: ReadonlySet<string> = new Set(['color', 'shape', 'category', 'detail', 'facet', 'column', 'row', 'region']);
+export const CATEGORY_CHANNELS: ReadonlySet<string> = /* @__PURE__ */ new Set(['color', 'shape', 'category', 'detail', 'facet', 'column', 'row', 'region']);
 
 /**
  * THE CHANNELS THAT ARE AN AXIS — the two a plot has edges for, and so the two
@@ -66,9 +66,9 @@ export const CATEGORY_CHANNELS: ReadonlySet<string> = new Set(['color', 'shape',
  * about the channels themselves. Adding it there would put a word in a def's
  * rule language for a question no rule asks.
  */
-export const POSITIONAL_CHANNELS: ReadonlySet<string> = new Set(['x', 'y']);
+export const POSITIONAL_CHANNELS: ReadonlySet<string> = /* @__PURE__ */ new Set(['x', 'y']);
 
-export const CHANNEL_CLASSES: Readonly<Record<ChannelClass, ReadonlySet<string>>> = Object.freeze({
+export const CHANNEL_CLASSES: Readonly<Record<ChannelClass, ReadonlySet<string>>> = /* @__PURE__ */ Object.freeze({
   magnitude: MAGNITUDE_CHANNELS,
   category: CATEGORY_CHANNELS,
 });

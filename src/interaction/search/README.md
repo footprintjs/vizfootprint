@@ -11,30 +11,25 @@ matching position, even if that means returning the whole set.
 
 ## Automatic selection
 
-If the first query on a new snapshot is `nearest`, automatic mode scans once.
-This avoids building a grid or tree for a single tap after a redraw. The next
-query can pay the cost of building an index. A region first uses the table
-immediately, so a later nearest search can reuse its index. An explicit
-`scan`, `grid` or `kd-tree` strategy applies from the first query.
+An explicit `scan`, `grid` or `kd-tree` strategy applies from the first query.
+In automatic mode the policy uses these rules in order.
 
-| Query | Choice | Reason |
-| --- | --- | --- |
-| Fewer than 512 points | Scan | Avoid building an index over a short array. |
-| Envelope covers at least 1/8 of the data extent, and a box or k ≥ 1/8 of all points | Scan | A broad result already needs many positions. A scan gives source order for free on boxes. |
-| Narrow region on clustered data with at least 16 of 128 sampled marks inside | Scan | Avoid sorting a large share of the original positions. The sample decides only how to search. |
-| Other queries on clustered data | [KD-tree](kdTree.ts) | A fixed grid can put almost every point in the same cell. |
-| Remaining queries, including unbounded nearest on evenly spread data | [Sparse grid](grid.ts) | Stop when the rings contain every possible tie or cover the query. |
+1. Scan fewer than 512 points. Also scan a single nearest tap on a fresh picture.
+   This avoids building an index for one click after a redraw.
+2. Estimate the work from a [sample](density.ts) of 128 evenly spaced input
+   positions. For a region, or a request for at least one eighth of the
+   points, scan when the search box contains at least 16 samples. A scan
+   returns region hits in source order without sorting.
+3. Reuse the existing spatial index. When a new one is needed, divide the
+   extent into 8 × 8 cells. A cell holding at least 16 samples is dense.
+   For unbounded nearest use the cell at the pointer. For a bounded tap
+   or a region check whether any cell is dense. Choose the [k-d tree](kdTree.ts)
+   for dense data and the [grid](grid.ts) otherwise.
 
-Coverage measures the fraction of the data extent overlapped along each axis,
-multiplied together. An axis with zero span contributes one when covered and zero
-otherwise. Radius and lasso searches refine a box in the public entry.
-
-The thresholds are heuristics for repeated queries. Run the [comparison](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
-on your data size to compare cold and repeated queries. The density check divides
-the extent into 8 × 8 cells. At 512 points that averages eight per cell.
-Fewer than half the cells occupied, or more than 1/8 of all points in a single
-cell, favors the tree. Both grid cells and tree leaves target 16 points to keep
-small groups cheap to scan.
+The thresholds are heuristics. A sample can miss a regularly spaced set.
+Only the cost can change. Every candidate still gets the exact predicate.
+[Compare the strategies](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
+at the redraw rate and data size you expect.
 
 ## Limits
 
@@ -43,7 +38,7 @@ small groups cheap to scan.
   branch only when a search reaches it. Splitting m points usually takes O(m)
   work, with a bounded partition budget and an O(m log m) sort fallback.
   Moving into a new region can cost more than revisiting an earlier one.
-  Both indexes can be retained for the same snapshot. For a single query on
+  Automatic mode builds at most one spatial index per snapshot. For a single query on
   many points, consider `strategy: 'scan'`.
 - A large tie or a wide region can still require a full traversal. Returning m hits
   can cost O(m log m) to order them. A completely coincident group stays in one leaf.

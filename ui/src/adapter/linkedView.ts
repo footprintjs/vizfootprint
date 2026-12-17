@@ -7,7 +7,7 @@
  * the response and how it arrived), `ClearedSelectionInfo.released` (the
  * charts a clear let go) and `ViewInfo.rowCount` (the rows a chart keeps
  * under the filters that reach it). Both hosts pass their rows through
- * `sessionView.ts` · `mapSelections` and `mapViews`, so both come through
+ * `read/selections.ts` and `read/charts.ts`, so both come through
  * here.
  *
  * Read the way the adapter reads every served shape (`narrowedForOf`'s

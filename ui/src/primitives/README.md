@@ -1,5 +1,7 @@
 # Drawing and interaction primitives
 
+Use the [scale calculations](scale/README.md) for positions and pointer values. The [keyboard brush](keyboard/README.md) turns keystrokes into ranges before the React hook draws a control.
+
 Charts share these functions for coordinates, input and accessible output. A point selection, for example, carries the bound field and the original cell value. A number or boolean can have the same label as a string on an axis.
 
 ```ts

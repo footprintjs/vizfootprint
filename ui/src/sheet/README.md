@@ -154,11 +154,11 @@ One corollary the rulings do not name: an arrangement *can* hide every column (n
 
 | file | what it owns |
 |---|---|
-| `arrangement.ts` | the identity (`layout:sheet:<viewId>`), the ONE JSON grammar and the four codecs, one reader per prop (`sheetSortOf` / `sheetHiddenOf` / `sheetOrderOf` / `sheetFrozenOf`, all over `sheetArrangementOf`), `arrangeColumns` (the visible projection + the names the table lacks), `arrangeItems` (what a header's menu offers), `arrangementSaid` (what the status line says about the arrangement itself), and every word an act is said in — `sortArrow`, `sortPhraseOf`, `sortedByWords`, `sortWords`, `arrangementWords`. Pure — no React, no session |
-| `Sheet.tsx` | renders the arrangement, asks through `onSort` / `onArrange` (both closed in Present mode), owns `noSortWords` — why a header has no toggle, when the answer is the engine's — and owns the geometry: `SHEET_COLUMN_WIDTH` (the frozen columns' offsets) and `SHEET_ARRANGE_HEIGHT` (the menu strip, paid for out of the body). It spends `arrangement.ts`'s words rather than writing its own |
-| `../adapter/sessionView.ts` | `setSheetArrangement` (the act, one prop at a time, over both sources), `setSheetSort` (its one-line wrapper) and `SessionViewState.layouts` (every layout scope, not only the cockpit's) |
+| [arrange](arrange/README.md) | The layout keys, codecs, column projection and words for each recorded edit. The `arrangement.ts` entry keeps the existing imports. |
+| [grid](grid/README.md) | Geometry, window reads, keyboard navigation, search and formatting. `Sheet.tsx` renders the window and sends changes through `onSort` and `onArrange`. |
+| [layout actions](../adapter/actions/layout.ts) | `setSheetArrangement` (the act, one prop at a time, over both sources), `setSheetSort` (its one-line wrapper) and `SessionViewState.layouts` (every layout scope, not only the cockpit's) |
 | `AddColumn.tsx` / `AddAggregate.tsx` | the two doors beside the grid — what is typed or picked, whether an act is in flight, and the last thing the session said. Neither judges |
-| `../adapter/sessionView.ts` (`addAggregate`, `aggregateIntent`) | the measure TREE minted from a pick, the `ops` version read from the library, and the act's plain words |
+| [analysis actions](../adapter/actions/analysis.ts) | the measure TREE minted from a pick, the `ops` version read from the library, and the act's plain words |
 
 ## Add a column — an act, not an edit
 
@@ -252,7 +252,7 @@ Two laws hold that one cell to the same standard as the window:
 - **What leaves is written by the LIBRARY.** The clipboard gets
   `cellString(value)` — the same formatter the CSV body is built with — so a date
   copies as its ISO instant and an object as its JSON, never as
-  `[object Object]`. `cellText` in `Sheet.tsx` stays the DISPLAY's formatter; a
+  `[object Object]`. `cellText` in `grid/status.ts` stays the DISPLAY's formatter; a
   display may shorten what a copy must not.
 - **The browser's own copy is never swallowed for nothing.** `preventDefault()`
   fires only when there IS a focused cell to copy; on an empty or refused window

@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * vizfootprint/ui/scheduler — the frame scheduler: long jobs run in slices,
  * highest priority first, each ending exactly once and saying how. Framework-

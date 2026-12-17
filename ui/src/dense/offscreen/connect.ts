@@ -1,4 +1,4 @@
-import type { DensePlot } from '../plot.js';
+import type { DensePlot } from 'vizfootprint/dense';
 import type { DenseDrawWorker } from './types.js';
 
 type Client = ReturnType<typeof import('./client.js').open>;

@@ -1,6 +1,9 @@
 # Select nearby marks
 
 Scatter and line charts can send one selection for a tap, a radius, a box or a lasso.
+The [plain JavaScript tracker and keyboard rules](../../../../src/selection/picking/README.md)
+also work with custom renderers. This adapter projects SVG coordinates, captures
+the pointer and draws the shared preview.
 Mount the provider once around the linked views. Pass the same authorized session view
 that your dashboard uses for its history controls.
 

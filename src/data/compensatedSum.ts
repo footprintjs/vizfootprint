@@ -8,6 +8,25 @@ export class CompensatedSum {
   private correction = 0;
   private scale: number | undefined;
 
+  /** A finite sample can be replayed if a partial sum overflows. Scaling by
+   * a power of two preserves small residuals when large terms cancel. */
+  static meanOf(values: readonly number[]): number {
+    const sum = new CompensatedSum();
+    for (const value of values) sum.add(value);
+    if (sum.scale === undefined) return sum.mean(values.length);
+
+    const scale = 2 ** Math.ceil(Math.log2(2 * values.length));
+    const scaled = new CompensatedSum();
+    let low = Infinity, high = -Infinity;
+    for (const value of values) {
+      scaled.add(value / scale);
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+    const mean = scaled.total() / (values.length / scale);
+    return Math.min(high, Math.max(low, mean));
+  }
+
   add(value: number): void {
     if (typeof value !== 'number') throw new TypeError('Expected a numeric observation');
     // Never normalize an explicit infinity by itself. Once the input contains

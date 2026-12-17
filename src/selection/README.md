@@ -97,7 +97,7 @@ const clause = causeClauseFromEmission(emission, { source, cause }, session.log.
 Use the chart's plot coordinates after applying its current transform and clamping to the plot. Pass one coordinate per end for a band or two for a box. This runs without React or a browser.
 
 ```js
-import { brushRelease, withinTap } from 'vizfootprint/selection';
+import { brushRelease, pressTracker } from 'vizfootprint/selection';
 
 const box = brushRelease([28, 12], [10, 16]);
 // { kind: 'range', spans: [[10, 28], [12, 16]] }
@@ -105,14 +105,18 @@ const flat = brushRelease([28, 12], [10, 12]);
 // { kind: 'tap', at: [10, 12] }
 const cancelled = brushRelease([28, 12], null);
 // { kind: 'drop' }
-const canPick = withinTap(28, 10) && withinTap(12, 12); // false
+const press = pressTracker();
+press.down(1, { x: 28, y: 12 });
+press.move(1, { x: 10, y: 12 });
+press.up(1, { x: 28, y: 12 });
+press.takeTap(); // undefined, even though the pointer returned to the start
 ```
 
 - **Range** requires at least four plot units on each measured axis. Use your scales to turn the ordered spans into data values before emitting a selection.
-- **Tap** runs the chart's ordinary tap action. For example, a flat box drag clears the scatter brush. To pick a mark, check `withinTap` on **both** axes throughout the gesture. Once a move reaches four units, the press loses its eligibility to pick.
+- **Tap** runs the chart's ordinary tap action. For example, a flat box drag clears the scatter brush. Use `pressTracker` to track both axes throughout the gesture. Once a move reaches four units, the press loses its eligibility to pick.
 - **Drop** preserves the previous selection. Pass `null` for a cancelled release. Non-finite coordinates or mismatched axes also drop. Use `{ draws: false }` as the third argument for a press that may tap but cannot draw.
 
-Track pointer ownership in your renderer. Ignore releases from other pointers.
+The tracker ignores releases from other pointers. See [pointer and keyboard input](picking/README.md) to draw a region and send a pick through the session.
 
 ## Where the code lives
 

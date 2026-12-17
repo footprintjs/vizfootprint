@@ -740,7 +740,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 79 released · 6 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 79 released · 17 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -888,6 +888,17 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F73 | Testing | Background point index | Four query types matched a scan including ties. Three browser widths restored the same picks. Pending release. |
 | F74 | Testing | Automatic placement | Compared 10k, 50k and 100k inputs. Auto kept the small point search local beside a worker plot. Pending release. |
 | F75 | Testing | OffscreenCanvas | Twelve image pairs matched Canvas. Tested keyboard, fallback and stale frames. Pending release. |
+| F76 | Testing | Headless dense plots | The headless example ran in Node. Core and UI share one implementation. Pending release. |
+| F77 | Testing | Interaction rules | 543 focused tests passed. All 9,792 measured queries matched a full scan. Pending release. |
+| F78 | Testing | Shared numeric rules | 105 tests passed across dense plots, reference means, compensated sums and time ranges. Pending release. |
+| F79 | Testing | Runtime navigation | Thirteen session folders have guides and adjacent tests. The relocated assertions match their originals. Pending release. |
+| F80 | Testing | Dashboard definitions | 2,119 focused tests passed, including five existing interaction cases. Pending release. |
+| F81 | Testing | Session adapter | 414 adapter tests passed. SessionView now uses a small facade. Pending release. |
+| F82 | Testing | Small core modules | Zero static cycles or core-to-UI imports across 1,621 compiled modules. No production file exceeds 400 lines. Pending release. |
+| F83 | Testing | Thin chart adapters | 3,232 adapter and component tests passed. The architecture checks now need two fewer exceptions. Pending release. |
+| F84 | Testing | Lazy entries | All 751 prior UI names remain available. All eight built entry points checked against their declarations. Pending release. |
+| F85 | Testing | Package footprint | Both clean consumer profiles passed the packaged examples and bundle limits. The isolated host ran without React on Node 22 and 24. Pending release. |
+| F86 | Testing | Integrated verification | 32,220 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage on all four measures. Four demos passed at three widths. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

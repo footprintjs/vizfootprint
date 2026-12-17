@@ -1,3 +1,4 @@
+import { boundsHold } from '../contains.js';
 import type { Point } from './bounds.js';
 import type { SearchBox } from '../pointIndex.js';
 import { buckets } from './cells.js';
@@ -26,7 +27,8 @@ export function createBoundsCandidates<T extends { readonly bounds: SearchBox }>
   if (!(dx > 0 && dy > 0 && Number.isFinite(dx + dy))) return undefined;
   const columns = Math.max(1, Math.ceil((right - left) / dx));
   const rows = Math.max(1, Math.ceil((bottom - top) / dy));
-  const { col, row, get, add } = buckets<T>({ x0: left, y0: top, x1: right, y1: bottom }, columns, rows);
+  const bounds = { x0: left, y0: top, x1: right, y1: bottom };
+  const { col, row, get, add } = buckets<T>(bounds, columns, rows);
   let budget = entries.length * 8;
   for (const entry of entries) {
     const b = entry.bounds;
@@ -40,6 +42,6 @@ export function createBoundsCandidates<T extends { readonly bounds: SearchBox }>
       }
     }
   }
-  return ({ x, y }: Point): readonly T[] =>
-    x >= left && x <= right && y >= top && y <= bottom ? get(col(x), row(y)) ?? [] : [];
+  return (at: Point): readonly T[] =>
+    boundsHold(bounds, at) ? get(col(at.x), row(at.y)) ?? [] : [];
 }

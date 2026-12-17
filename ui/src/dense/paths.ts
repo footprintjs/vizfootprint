@@ -1,5 +1,5 @@
 import type { Painter } from './ink.js';
-import type { DensePlot } from './plot.js';
+import type { DensePlot } from 'vizfootprint/dense';
 
 /** A private, transferable copy. No source values, IDs, functions or React objects. */
 export interface Drawing {

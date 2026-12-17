@@ -3,7 +3,7 @@ import { buildSync } from 'esbuild';
 import { expect, it } from 'vitest';
 import {
   accentColors, accessibleDark, accessibleLight, mergeTokens, slateDark, slateLight,
-  themePresets, TOKEN_VARS, tokensToCSSVars, type ThemePresetName,
+  themePresets, GROUP_TOKEN_VARS, TOKEN_VARS, tokensToCSSVars, type ThemePresetName,
 } from 'vizfootprint/theme';
 
 it('bundles the public theme source alone for browsers without React, D3 or a DOM adapter', () => {
@@ -13,7 +13,7 @@ it('bundles the public theme source alone for browsers without React, D3 or a DO
     platform: 'browser', format: 'esm', write: false, metafile: true,
   });
   expect(Object.keys(result.metafile.inputs).sort()).toEqual([
-    'src/theme/accent.ts', 'src/theme/index.ts', 'src/theme/presets.ts', 'src/theme/tokens.ts',
+    'src/theme/accent.ts', 'src/theme/groupTokens.ts', 'src/theme/index.ts', 'src/theme/presets.ts', 'src/theme/tokens.ts',
   ]);
   expect(Object.values(result.metafile.outputs)[0]!.imports).toEqual([]);
 });
@@ -29,4 +29,11 @@ it('supports each named preset, a plain color lookup and matching custom propert
     expect(tokensToCSSVars(chosen)[TOKEN_VARS.colors.brand]).toBe(chosen.colors.brand);
     expect(base.colors.brand).not.toBe(chosen.colors.brand);
   }
+});
+
+it('lets a grouped chart read just its ordered palette from the core theme', () => {
+  expect(Object.isFrozen(GROUP_TOKEN_VARS)).toBe(true);
+  const palette = Object.entries(TOKEN_VARS.colors).filter(([key]) => key.startsWith('group'));
+  expect(palette).toHaveLength(8);
+  expect(Object.entries(GROUP_TOKEN_VARS)).toEqual(palette);
 });

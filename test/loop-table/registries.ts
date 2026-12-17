@@ -29,11 +29,19 @@ function declaration<T extends ts.Node>(file: string, name: string, is: (node: t
   return found;
 }
 
-/** The members of an interface, by name. Refuses one that inherits, whose inherited members this parser cannot see. */
-function membersOf(file: string, name: string): string[] {
-  const found = declaration(file, name, ts.isInterfaceDeclaration);
-  if (found.heritageClauses !== undefined) throw new Error(`${relative(ROOT, file)} · ${name} now extends another type, and its inherited members would drop out: read it with the checker, as handlerProps does`);
-  return found.members.map((member) => (member.name === undefined ? '' : member.name.getText())).filter((member) => member !== '');
+/** Read inherited doors as well as the direct members on the public interface. */
+function membersOf(program: ts.Program, file: string, name: string): string[] {
+  const source = program.getSourceFile(file);
+  const found = source?.statements.find((node): node is ts.InterfaceDeclaration =>
+    ts.isInterfaceDeclaration(node) && node.name.text === name);
+  if (!found) throw new Error(`${relative(ROOT, file)} declares no ${name}`);
+  const checker = program.getTypeChecker();
+  for (const clause of found.heritageClauses ?? []) {
+    for (const parent of clause.types) {
+      if (checker.getTypeAtLocation(parent).flags & ts.TypeFlags.Any) throw new Error(`Missing parent of ${name}`);
+    }
+  }
+  return checker.getTypeAtLocation(found).getProperties().map((member) => member.name);
 }
 
 /** The strings of a union type such as `'point' | 'interval'`. */
@@ -161,15 +169,22 @@ export interface HandlerProps {
  * or a named function, `forwardRef(…)`, a class, an unnamed default export (filed under its
  * file's name), a value a factory function returns (the checker decides: it can be called and
  * gives back what React draws), in a `.tsx` file or a `.ts` file that calls `createElement`. Two sources, both kept: the props of every component, and every interface
- * declared in a `.tsx` file (the options and handlers its hooks take, such as `BrushHandlers`).
+ * declared in a `.tsx` or `props.ts` file (the options and handlers its hooks take, such as `BrushHandlers`).
  * A component whose props the checker cannot give, and a value from a call the checker types
  * `any` (so that nobody can tell whether it is a component), is listed in `unreadable`, never
  * skipped.
  */
 export function handlerProps(dir: string, tsconfig: string): HandlerProps {
   const files = sourcesUnder(dir);
+  return readProps(files, registryProgram(files, tsconfig));
+}
+
+function registryProgram(files: readonly string[], tsconfig: string): ts.Program {
   const config = ts.getParsedCommandLineOfConfigFile(tsconfig, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (problem) => { throw new Error(ts.flattenDiagnosticMessageText(problem.messageText, '\n')); } });
-  const program = ts.createProgram(files, config?.options ?? {});
+  return ts.createProgram(files, config?.options ?? {});
+}
+
+function readProps(files: readonly string[], program: ts.Program): HandlerProps {
   const checker = program.getTypeChecker();
   const out = new Set<string>();
   const unreadable: string[] = [];
@@ -180,7 +195,7 @@ export function handlerProps(dir: string, tsconfig: string): HandlerProps {
     const source = program.getSourceFile(file);
     if (source === undefined) throw new Error(`the TypeScript program did not load ${relative(ROOT, file)}`);
     const visit = (node: ts.Node): void => {
-      if (ts.isInterfaceDeclaration(node) && file.endsWith('.tsx')) add(checker.getTypeAtLocation(node), node.name.text);
+      if (ts.isInterfaceDeclaration(node) && (file.endsWith('.tsx') || basename(file) === 'props.ts')) add(checker.getTypeAtLocation(node), node.name.text);
       const component = componentOf(node);
       const kind = component?.made === true ? madeComponent(checker, component.at) : true;
       if (component !== undefined && kind === 'unknown') unreadable.push(`${relative(ROOT, file)} · ${component.name}: it is made by a call whose result is typed \`any\` or \`unknown\`, so the reader cannot tell whether it is a component`);
@@ -227,35 +242,38 @@ export interface Registry {
 /** Every registry, each member under a name no other registry uses. */
 export function readRegistries(journal: OrderedHistory): Readonly<Record<string, Registry>> {
   const tools = [...vizToolDescriptors({ selectionHistory: true }), openRecentActs(journal).descriptor()];
-  const props = handlerProps(UI, join(ROOT, 'ui', 'tsconfig.json'));
+  const files = sourcesUnder(UI);
+  const session = join(ROOT, 'src', 'session', 'contract.ts');
+  const program = registryProgram([...files, session], join(ROOT, 'ui', 'tsconfig.json'));
+  const props = readProps(files, program);
   return {
     store: {
       what: "the screen store's doors: what a panel or a chart can ask of the session for a person",
-      where: 'ui/src/adapter/sessionView.ts · interface SessionView',
-      members: membersOf(join(UI, 'adapter', 'sessionView.ts'), 'SessionView').map((member) => `store.${member}`),
+      where: 'ui/src/adapter/session/contract.ts · interface SessionView',
+      members: membersOf(program, join(UI, 'adapter', 'session', 'contract.ts'), 'SessionView').map((member) => `store.${member}`),
       unreadable: [],
     },
     session: {
       what: "the session's own doors",
       where: 'src/session/contract.ts · interface InteractionSession',
-      members: membersOf(join(ROOT, 'src', 'session', 'contract.ts'), 'InteractionSession').map((member) => `session.${member}`),
+      members: membersOf(program, session, 'InteractionSession').map((member) => `session.${member}`),
       unreadable: [],
     },
     callback: {
       what: 'what a renderer can say to its host',
-      where: 'ui/src/contract/types.ts · interface RendererCallbacks',
-      members: membersOf(join(UI, 'contract', 'types.ts'), 'RendererCallbacks').map((member) => `callback.${member}`),
+      where: 'ui/src/contract/protocol/handshake.ts · interface RendererCallbacks',
+      members: membersOf(program, join(UI, 'contract', 'protocol', 'handshake.ts'), 'RendererCallbacks').map((member) => `callback.${member}`),
       unreadable: [],
     },
     emission: {
       what: 'the kinds of selection a renderer can emit',
-      where: 'ui/src/contract/types.ts · type EmissionKind',
-      members: unionOf(join(UI, 'contract', 'types.ts'), 'EmissionKind').map((kind) => `emission.${kind}`),
+      where: 'ui/src/contract/protocol/capabilities.ts · type EmissionKind',
+      members: unionOf(join(UI, 'contract', 'protocol', 'capabilities.ts'), 'EmissionKind').map((kind) => `emission.${kind}`),
       unreadable: [],
     },
     prop: {
       what: 'the handler props of every component',
-      where: 'ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker',
+      where: 'ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx or props.ts file, read by the TypeScript checker',
       members: props.props.map((prop) => `prop.${prop}`),
       unreadable: props.unreadable,
     },

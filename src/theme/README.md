@@ -48,3 +48,5 @@ export function applyTheme(element, tokens) {
 stay in place. Unknown fields and malformed CSS values throw a `TypeError`.
 `FOLLOWING_TOKENS` lists optional variables that use another token as a
 fallback in the [React theme adapter](../../ui/src/theme/README.md).
+
+The named export `GROUP_TOKEN_VARS` from `vizfootprint/theme` gives a grouped chart just the eight CSS variable names in legend order. Its keys and order also define that part of `TOKEN_VARS.colors`.

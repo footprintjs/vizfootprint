@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react';
 import { copyBar, MAX_SCREEN_ROWS, type MarkFrame, type MarkScreen, type ScreenMark } from '../contract/locate.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
-interface DrawnMark {
+export interface DrawnMark {
   readonly address: readonly (number | string | undefined)[];
   readonly numericBin?: ScreenMark['numericBin'];
   readonly label: string;

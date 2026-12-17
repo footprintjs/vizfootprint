@@ -1,3 +1,4 @@
+import { boundsHold } from '../contains.js';
 import { extent, gap, type Bounds, type Point, type Query, type Visit } from './bounds.js';
 import { searchPolicy, type Selected, type Strategy } from './choose.js';
 import { grid } from './grid.js';
@@ -39,8 +40,7 @@ export function pointSearch(points: readonly Point[], strategy: Strategy = 'auto
       visit({
         area, limit: 0, lowerBound: node => gap(area, node),
         visit(index) {
-          const point = points[index]!;
-          if (point.x >= x0 && point.x <= x1 && point.y >= y0 && point.y <= y1) result.push(index);
+          if (boundsHold(area, points[index]!)) result.push(index);
         },
       }, points.length);
       return last === 'scan' ? result : result.sort((a, b) => a - b);

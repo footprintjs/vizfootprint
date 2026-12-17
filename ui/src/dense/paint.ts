@@ -1,5 +1,5 @@
 import { channels, type Painter } from './ink.js';
-import type { DensePlot } from './plot.js';
+import type { DensePlot } from 'vizfootprint/dense';
 import { pathPainter, forRuns } from './paths.js';
 
 export function canvasPainter(canvas: HTMLCanvasElement, plot: DensePlot) {

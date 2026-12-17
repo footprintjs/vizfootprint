@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * vizfootprint/ui/editor — the in-place editor: a side drawer (never a modal)
  * and one chart's editable fields, each landing as a commit through the host.

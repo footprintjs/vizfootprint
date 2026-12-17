@@ -9,7 +9,7 @@ import { canvasPainter, webglPainter } from './paint.js';
 import { forRuns } from './paths.js';
 import { connect } from './offscreen/connect.js';
 import type { DenseDrawWorker } from './offscreen/types.js';
-import type { DenseMark, DensePlot } from './plot.js';
+import type { DenseMark, DensePlot } from 'vizfootprint/dense';
 export type { DenseDrawWorker } from './offscreen/types.js';
 
 // Shared layout for the two equal-size drawing surfaces even without host CSS.

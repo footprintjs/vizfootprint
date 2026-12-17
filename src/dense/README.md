@@ -1,0 +1,12 @@
+# Dense plots without a renderer
+
+Load `vizfootprint/dense` on demand in Node, a browser, or a custom renderer.
+The [runnable example](../../examples/dense.mjs) queries a projected line across a gap.
+
+1. [Capture](data.ts) detaches an ordered snapshot with unique IDs. Prepare a new handle when the data changes.
+2. [Projection](plot.ts) reuses the last picture while the window and dimensions match. A missing observation separates line runs. Only drawn marks participate in screen queries.
+3. [Async preparation](async.ts) sends numeric inputs to an [executor](../execution/README.md). The ID lookup and source evidence stay local.
+
+Use `data.row(id)` for the original observation, `plot.mark(id)` for the displayed center and `plot.detail(id)` for the source bucket. A bucket can include multiple observations. Read its rows before attributing a value to a specific ID.
+
+The [React adapter](../../ui/src/dense/README.md) accepts the same picture. The sampling and projection rules live in the [numeric kernel](../execution/dense/README.md).

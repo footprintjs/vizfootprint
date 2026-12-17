@@ -17,6 +17,20 @@ past this folder, to the doors the library owes it.
 
 ---
 
+## Where a change belongs
+
+[createSessionView](sessionView.ts) connects one source to one snapshot, subscriber list and timer. It runs in plain JavaScript. React subscribes in [useSessionView](useSessionView.ts).
+
+| Change | Start here |
+| --- | --- |
+| [Session](session/README.md) | [Sources](session/sources.ts) and [public methods](session/contract.ts) |
+| [Snapshot model](model/README.md) | [State](model/state.ts) and its sibling models |
+| [Reading a chart](read/README.md) | [Snapshot readers](read/snapshot.ts), then [finalization](read/finalize.ts) |
+| [Sending a gesture](actions/README.md) | [Actions](actions/context.ts) and the corresponding method group |
+| How failed requests are reported | [Transport](actions/transport.ts) and [outcomes](session/outcomes.ts) |
+
+An action reads the latest snapshot when called. Reusing a callback across a seek must use the new cursor and selection. Regression examples in the repository cover history in `sessionView.coverage.test.ts`, saved cells in `read/projection.test.ts` and adoption in `actions/adopt.test.ts`.
+
 ## Connect a view to the session
 
 Call `useViewInteractions(view, address, { hover })` from `vizfootprint/ui` in
@@ -276,7 +290,7 @@ doors each inventing their own success shape is the drift, not the cure. Every
 door that lands an act now answers `DescribeOutcome` and nothing else, and the
 list of doors that deliberately answer `void` — `refresh`, `bookmark` and the
 eight path / trail actions, all of them over endpoints that read nothing back —
-is written beside them in `sessionView.ts`, because *why a door stays silent* is
+is written beside them in [the session contract](session/contract.ts), because *why a door stays silent* is
 the part a reader cannot recover from the type.
 
 **How to tell you are about to break this law.** You are in a consumer, about

@@ -4,7 +4,7 @@ import { usePickGestures } from './usePickGestures.js';
 import { matchEmission } from '../../primitives/pointSelect.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 import { useInspection } from './useInspection.js';
-import { createPreview } from './region.js';
+import { createPickPreview } from 'vizfootprint/selection';
 import { PickControls, PickStatus } from './PickControls.js';
 import { RowOutlines } from './outlines.js';
 import { picker, pickField, methodFor, validateNearby, emitPick, outlineIds, quantity, selectedKeys, type PickBinding } from './selection.js';
@@ -39,7 +39,7 @@ export function useNearbyMarks(
       plot?.height,
     ],
   );
-  const draft = useMemo(createPreview, [pick, field, key, mode, options?.k, options?.maxDistance, binding.ready]);
+  const draft = useMemo(createPickPreview, [pick, field, key, mode, options?.k, options?.maxDistance, binding.ready]);
   const inspection = useInspection(draft, enabled && !field);
   const selected = selectedKeys(key, binding.selection);
   const ids = useMemo(

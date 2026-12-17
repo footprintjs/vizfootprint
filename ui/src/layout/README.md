@@ -1,5 +1,7 @@
 # layout — the cockpit
 
+The [cockpit guide](cockpit/README.md) separates cell geometry from playback, menu and drag behavior.
+
 `<VizCockpit>` is the shell: the time-travel strip pinned on top, the charts band filling the rest, report chips and a status readout on the bottom, an aside that pushes the charts rather than covering them.
 
 ## The laws

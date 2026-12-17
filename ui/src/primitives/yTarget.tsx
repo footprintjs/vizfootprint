@@ -38,7 +38,7 @@ export function withYTarget(span: readonly [number, number], target: YTarget | u
   return [lo, hi];
 }
 
-interface TargetDrawing {
+export interface TargetDrawing {
   readonly words: string;
   readonly mark?: ReactElement;
 }

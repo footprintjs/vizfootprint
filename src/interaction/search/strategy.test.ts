@@ -88,3 +88,24 @@ it('keeps every match when the sample misses a regularly spaced set', () => {
   expect(search.box(0, 0, 1, 1)).toEqual(points.flatMap((p, i) => p.x === 0 ? [i] : []));
   expect(search.lastStrategy).toBe('kd-tree');
 });
+
+it('indexes only once even when the focus crosses a cluster and a large result briefly needs a scan', () => {
+  const points = [...lattice(32), ...Array.from({ length: 1024 }, () => ({ x: 1, y: 1 }))];
+  const index = createPointIndex(points);
+  const sparse = { x: 30, y: 30 };
+  const dense = { x: 1, y: 1 };
+  expect(index.nearest(sparse)).toEqual([990]);
+  expect(index.lastStrategy).toBe('scan');
+  expect(index.nearest(sparse)).toEqual([990]);
+  expect(index.lastStrategy).toBe('grid');
+  expect(index.box({ left: 0, top: 0, right: 31, bottom: 31 })).toHaveLength(2048);
+  expect(index.lastStrategy).toBe('scan');
+  expect(index.nearest(dense, { maxDistance: 0 })).toHaveLength(1025);
+  expect(index.lastStrategy).toBe('grid');
+  const redraw = createPointIndex(points);
+  redraw.nearest(dense);
+  expect(redraw.nearest(dense)).toHaveLength(1025);
+  expect(redraw.lastStrategy).toBe('kd-tree');
+  expect(redraw.nearest(sparse)).toEqual([990]);
+  expect(redraw.lastStrategy).toBe('kd-tree');
+});

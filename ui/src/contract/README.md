@@ -16,6 +16,8 @@ host simply believes something untrue. So this folder is written to a single
 standard, and the three laws below are why each piece of it looks the way it
 does.
 
+Start with the [renderer protocol](protocol/README.md). Follow a gesture through the [selection projection](selection/README.md) and [renderer adapters](render/README.md), then verify a new renderer with the [conformance checks](checks/README.md).
+
 ## What a host puts on the state
 
 The host builds each `RenderState` itself and spreads on what the library's

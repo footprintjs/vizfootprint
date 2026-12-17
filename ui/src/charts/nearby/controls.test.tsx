@@ -6,7 +6,7 @@ import { createDashboardContext, DashboardContextProvider } from '../../chartCon
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
 import { VizScatter } from '../VizScatter.js';
 import { picker, emitPick, pickOrigin, selectedKeys } from './selection.js';
-import { region, trace } from './region.js';
+import { pickRegion as region, tracePick as trace } from 'vizfootprint/selection';
 
 polyfillPointerEvent();
 afterEach(cleanup);

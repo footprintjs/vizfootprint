@@ -2,6 +2,11 @@
 
 `buildDashboard(def)` takes a `DashboardDef` — a Mosaic-spec superset — validates it against a strict allowlist, resolves each table's engine, promotes each declared analysis, and hands back a `Dashboard`. Everything the def states is inert data: a hostile string in a label or an analysis id is stored and echoed verbatim, never interpreted.
 
+## Where each rule lives
+
+[Declarations](declarations/README.md) → [validation](validation/README.md) → [dashboard assembly](build/README.md).
+The same [layer rules](layer/README.md) and [built-in analysis specifications](builtin/README.md) serve both builders.
+
 ## An analysis can be named, not written
 
 Read key by key, a `DashboardDef` is **data** — except two keys. `fdr.gamma` is an optional developer-authored sequence, and `analyses` used to be code in both of its forms: `AnalysisDef` requires `build` / `toRunInput` / `readOutput` functions, and `AnalysisModule` is *detected* by its `run` function. The built-in analyses are factories over plain options, but nothing resolved a NAME to one — so a definition could not name an analysis without someone writing TypeScript, and `JSON.parse(text)` could never produce one.

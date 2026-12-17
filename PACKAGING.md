@@ -2,6 +2,11 @@
 
 `package.json` lists the public imports of `vizfootprint`. A source file can move without breaking a consumer that imports through those entries.
 
+Use `vizfootprint/dense` for plot preparation and `vizfootprint/ui/session` for the session adapter without React.
+Import the React pieces individually through `vizfootprint/ui/theme`, `vizfootprint/ui/primitives`,
+`vizfootprint/ui/layout`, `vizfootprint/ui/sheet` and `vizfootprint/ui/time`.
+Source maps reference the matching source files shipped in the package. Keep those files when copying a build for debugging.
+
 Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/scripts/release/README.md).
 
 ---
@@ -47,7 +52,7 @@ runtime dependency; since the selection port landed they are optional
 `devDependencies` so the adapter tests run against the real package. The log
 defaults to the engine-free `builtinSelection()`; a host that already runs
 Mosaic hands `mosaicSelection()` to the log and gets its clauses on a live
-`Selection`. `src/mosaic/mosaicSelection.ts` is the only module under `src/`
+`Selection`. `src/mosaic/mosaicSelection/peers.ts` is the only module under `src/`
 that imports either peer — pinned by a test — so no other door loads them.
 
 **`src/detach`, `src/encoding`, `src/fdr`, `src/links` and `src/why` have

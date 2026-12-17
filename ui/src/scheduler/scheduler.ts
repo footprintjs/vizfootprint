@@ -1,77 +1,12 @@
-import { FRAME_BUDGET_MS, fixed } from './budget.js';
-import { animationFrame } from './frames/animationFrame.js';
-import { hostFunction } from './frames/host.js';
-import { timer } from './frames/timer.js';
+import type { SchedulerOptions, Scheduler, JobOutcome, JobEnd, JobStep, SliceTiming, JobOptions, Job, JobPriority } from './types.js';
+import {
+  readFrames, readBudget, type JobRecord, ClockFault, isBudget, WAITING_LINE_SLICES,
+  isAbortSignal, PRIORITIES,
+} from './scheduler/options.js';
 import { createLogBook } from './log.js';
-import type { BudgetRule, FrameSource, Job, JobEnd, JobOptions, JobOutcome, JobPriority, JobStep, Scheduler, SchedulerOptions, SliceTiming } from './types.js';
-import { jobName, ms, notProgress, overrunWords, percent, thrownWords } from './words.js';
-
-/** The priorities, first to last. A slice steps jobs in this order. */
-export const PRIORITIES: readonly JobPriority[] = Object.freeze(['hover', 'selection', 'draw']);
-
-/**
- * How many slices a waiting job is passed over before the log says so: 60,
- * about one second of animation frames at 60 Hz. Priority is strict, so a
- * stream of hover jobs can starve a draw for as long as it lasts; a reader
- * should see that within a second, and one line a second (not one a frame)
- * keeps a long starvation from filling the log.
- */
-export const WAITING_LINE_SLICES = 60;
-
-/** One job, as the scheduler holds it. */
-interface JobRecord {
-  readonly id: number;
-  readonly priority: JobPriority;
-  readonly rank: number;
-  readonly key: string | undefined;
-  readonly owner: AbortSignal;
-  readonly onAbort: () => void;
-  /** Its step, and the settle of `ended`: let go at the end, so a held handle keeps none of the step's data alive. */
-  step: JobStep | undefined;
-  settle: ((end: JobEnd) => void) | undefined;
-  progress: number;
-  overruns: number;
-  /** The slice it was last stepped in: a job is stepped at most once a slice. */
-  slice: number;
-  /** The slice count when it was last stepped, or when it started: how long it has waited. */
-  since: number;
-  end: JobEnd | undefined;
-}
-
-/** The frame source's clock broke its law (it threw, or read no finite time): no deadline can be kept. */
-class ClockFault {
-  constructor(readonly words: string) {}
-}
-
-const isAbortSignal = (owner: unknown): owner is AbortSignal =>
-  typeof owner === 'object' &&
-  owner !== null &&
-  typeof (owner as AbortSignal).aborted === 'boolean' &&
-  typeof (owner as AbortSignal).addEventListener === 'function' &&
-  typeof (owner as AbortSignal).removeEventListener === 'function';
-
-const isBudget = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
-
-/** The frame source a scheduler gets when none is given: animation frames in a browser, a plain timer elsewhere. */
-function defaultFrames(): FrameSource {
-  return hostFunction('requestAnimationFrame') !== undefined && hostFunction('cancelAnimationFrame') !== undefined ? animationFrame() : timer();
-}
-
-function readFrames(frames: FrameSource | undefined): FrameSource {
-  if (frames === undefined) return defaultFrames();
-  if (typeof frames !== 'object' || frames === null || typeof frames.name !== 'string' || typeof frames.now !== 'function' || typeof frames.request !== 'function') {
-    throw new TypeError('a frame source has a name (a string), now() and request(run); this one does not.');
-  }
-  return frames;
-}
-
-function readBudget(budget: BudgetRule | undefined): BudgetRule {
-  if (budget === undefined) return fixed();
-  if (typeof budget !== 'object' || budget === null || typeof budget.name !== 'string' || typeof budget.next !== 'function' || typeof budget.observe !== 'function') {
-    throw new TypeError('a budget rule has a name (a string), next() and observe(timing); this one does not.');
-  }
-  return budget;
-}
+import { thrownWords, jobName, overrunWords, ms, notProgress, percent } from './words.js';
+import { FRAME_BUDGET_MS } from './budget.js';
+export { PRIORITIES, WAITING_LINE_SLICES } from './scheduler/options.js';
 
 /**
  * THE FRAME SCHEDULER: runs long jobs in slices, so a big draw never holds

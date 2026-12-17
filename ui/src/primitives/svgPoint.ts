@@ -1,5 +1,5 @@
 import type { PointerEvent } from 'react';
-import { boxTransform } from '../charts/locate/viewBox.js';
+import { boxTransform } from './viewBox.js';
 
 type OnSvg = Pick<PointerEvent<SVGSVGElement>, 'currentTarget' | 'clientX' | 'clientY'>;
 type Position = { x: number; y: number };

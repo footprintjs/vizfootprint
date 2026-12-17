@@ -1,3 +1,4 @@
+// @standalone — keep this entry independent of shared chart chunks.
 /**
  * THE PAYLOAD — what one HTML file carries, and how it gets in and out.
  *

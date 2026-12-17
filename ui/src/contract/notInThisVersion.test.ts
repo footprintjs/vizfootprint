@@ -15,7 +15,7 @@
  * them, so this pins the sentence against the CODE that falsifies it.
  *
  * It reads files rather than importing: the claim is about the prose, and the
- * proof is one declaration in `renderers.tsx` — no DOM, no React, no render.
+ * proof is one declaration in the module that owns it — no DOM, no React, no render.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -26,17 +26,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (file: string): string => readFileSync(path.join(here, file), 'utf8');
 
 /** A first-party renderer that declares the layer capability — the fact the prose has to agree with. */
-const holdsLayeredRenderer = (): boolean => /canLayer:\s*true/.test(read('renderers.tsx'));
+const holdsLayeredRenderer = (): boolean => /canLayer:\s*true/.test(read('render/network.tsx'));
 
 /** The contract really carries the layers' shared scales: `RenderState.frame`, folded by the host (protocol 1.5). */
-const holdsFrame = (): boolean => /readonly frame\?:/.test(read('types.ts'));
+const holdsFrame = (): boolean => /readonly frame\?:/.test(read('protocol/state.ts'));
 
 /** The GENERIC frame renderer really ships: `layeredRenderer` draws the def's stack of 2D marks (R6). */
-const holdsFrameRenderer = (): boolean => /export function layeredRenderer\(/.test(read('renderers.tsx'));
+const holdsFrameRenderer = (): boolean => /export function layeredRenderer\(/.test(read('render/layers.tsx'));
 
 /** Protocol 2 retains the inbound frame features from the 1.x minors. */
 const speaksAtLeast = (major: number, minor: number): boolean => {
-  const version = /RENDERER_PROTOCOL_VERSION = '(\d+)\.(\d+)'/.exec(read('types.ts'));
+  const version = /RENDERER_PROTOCOL_VERSION = '(\d+)\.(\d+)'/.exec(read('protocol/version.ts'));
   return version !== null && (Number(version[1]) > major || (Number(version[1]) === major && Number(version[2]) >= minor));
 };
 const holdsLogMinor = (): boolean => speaksAtLeast(1, 6);
@@ -48,7 +48,7 @@ const holdsLogMinor = (): boolean => speaksAtLeast(1, 6);
  * the major", not "exactly 1.7": the narrowed-clause law stays true across the
  * minors that follow it.
  */
-const holdsNarrowedMinor = (): boolean => speaksAtLeast(1, 7) && /readonly narrowed\?: \{ readonly column: string; readonly reason: string \};/.test(read('types.ts'));
+const holdsNarrowedMinor = (): boolean => speaksAtLeast(1, 7) && /readonly narrowed\?: \{ readonly column: string; readonly reason: string \};/.test(read('protocol/selection.ts'));
 
 /**
  * The contract really speaks a version AT OR PAST the fold-per-layer minor
@@ -56,7 +56,7 @@ const holdsNarrowedMinor = (): boolean => speaksAtLeast(1, 7) && /readonly narro
  * view, so — the `holdsLogMinor` precedent again — the pin is "1.8 or later
  * within the major", not "exactly 1.8".
  */
-const holdsPerLayerMinor = (): boolean => speaksAtLeast(1, 8) && /readonly selection\?: RenderSelection;/.test(read('types.ts'));
+const holdsPerLayerMinor = (): boolean => speaksAtLeast(1, 8) && /readonly selection\?: RenderSelection;/.test(read('protocol/state.ts'));
 
 /**
  * The contract really speaks a version AT OR PAST the clause-travels-a-relation
@@ -64,7 +64,7 @@ const holdsPerLayerMinor = (): boolean => speaksAtLeast(1, 8) && /readonly selec
  * resources on the handshake, so — the `holdsPerLayerMinor` precedent again —
  * the pin is "1.9 or later within the major", not "exactly 1.9".
  */
-const holdsTravelledMinor = (): boolean => speaksAtLeast(1, 9) && /readonly via\?: \{/.test(read('types.ts'));
+const holdsTravelledMinor = (): boolean => speaksAtLeast(1, 9) && /readonly via\?: \{/.test(read('protocol/selection.ts'));
 
 /** The contract really speaks the BYTES-ON-THE-HANDSHAKE minor (protocol 1.10): the version, and `resources` on the handshake — never on the frame. */
 /**
@@ -74,7 +74,7 @@ const holdsTravelledMinor = (): boolean => speaksAtLeast(1, 9) && /readonly via\
  * is "1.10 or later within the major", not "exactly 1.10": the resource law
  * stays true across the minors that follow it.
  */
-const holdsResourceMinor = (): boolean => speaksAtLeast(1, 10) && /readonly resources\?: Readonly<Record<string, RenderResource>>;/.test(read('types.ts'));
+const holdsResourceMinor = (): boolean => speaksAtLeast(1, 10) && /readonly resources\?: Readonly<Record<string, RenderResource>>;/.test(read('protocol/handshake.ts'));
 
 /**
  * The contract really speaks the BRING-ROWS-INTO-VIEW minor (protocol 1.11):
@@ -85,10 +85,10 @@ const holdsResourceMinor = (): boolean => speaksAtLeast(1, 10) && /readonly reso
 const holdsFramingMinor = (): boolean =>
   // the framing minor is 1.11; a later minor still speaks it (1.12 added unavailable spans and positive dateOrder metadata on `RenderState.frame`)
   speaksAtLeast(1, 11) &&
-  /bringIntoView\?\(keys: readonly string\[\]\): void;/.test(read('types.ts')) &&
-  /readonly canBringIntoView\?: boolean;/.test(read('types.ts')) &&
-  /'bring-into-view-unsupported'/.test(read('types.ts')) &&
-  /'bring-into-view-undelivered'/.test(read('types.ts'));
+  /bringIntoView\?\(keys: readonly string\[\]\): void;/.test(read('protocol/renderer.ts')) &&
+  /readonly canBringIntoView\?: boolean;/.test(read('protocol/capabilities.ts')) &&
+  /'bring-into-view-unsupported'/.test(read('protocol/renderer.ts')) &&
+  /'bring-into-view-undelivered'/.test(read('protocol/renderer.ts'));
 
 /**
  * The framing ask really RECORDS NOTHING, read off the code rather than
@@ -105,16 +105,16 @@ const framingRecordsNothing = (): boolean => {
 };
 
 /** The law that makes `via` true at the fold really ships: ONE picker of the consumer's travelled clause, beside `narrowedAt`. */
-const holdsTravelledAt = (): boolean => /function travelledAt\(/.test(read('selection.ts')) && /function narrowedAt\(/.test(read('selection.ts'));
+const holdsTravelledAt = (): boolean => /function travelledAt\(/.test(read('selection/view.ts')) && /function narrowedAt\(/.test(read('selection/view.ts'));
 
 /** The law that makes `narrowed` true at the fold really ships: ONE owner of the missing-column guard, in the compiler. */
-const holdsJudgeable = (): boolean => /function judgeable\(/.test(read('selection.ts'));
+const holdsJudgeable = (): boolean => /function judgeable\(/.test(read('selection/clause.ts'));
 
 /** The chart side really owns "which scale builder for this channel" — the function the prose's example calls. */
-const holdsScaleFor = (): boolean => /export function scaleFor\(/.test(read('../primitives/scales.ts'));
+const holdsScaleFor = (): boolean => /export function scaleFor\(/.test(read('../primitives/scale/extent.ts'));
 
 /** …and the words for what a transform could not place, which `src/encoding/frame.ts` cites by name. */
-const holdsExcludedNote = (): boolean => /export function excludedNote\(/.test(read('../primitives/scales.ts'));
+const holdsExcludedNote = (): boolean => /export function excludedNote\(/.test(read('../primitives/scale/notes.ts'));
 
 const layerPolicy = (): string => [
   'renderers.tsx', 'layers/channels.ts', 'layers/axes.ts', 'layers/counts.ts', 'layers/domains.ts',
@@ -127,7 +127,7 @@ const layerPolicy = (): string => [
  * and the two marks place a slot through the one geometry.
  */
 const holdsBandLine = (): boolean =>
-  /export interface BandLinePoint/.test(read('../charts/VizLine.tsx')) && /function bandX\(/.test(read('layers/channels.ts')) && !/BAND_X_KINDS/.test(layerPolicy()) && /export function bandCentre\(/.test(read('../primitives/scales.ts'));
+  /export interface BandLinePoint/.test(read('../charts/VizLine/types.ts')) && /function bandX\(/.test(read('layers/channels.ts')) && !/BAND_X_KINDS/.test(layerPolicy()) && /export function bandCentre\(/.test(read('../primitives/scale/bands.ts'));
 
 /**
  * THE SECOND AXIS really ships: a side on the two charts that may stand one on
@@ -135,11 +135,11 @@ const holdsBandLine = (): boolean =>
  * words, and the frame's per-layer path that hands the sides out.
  */
 const holdsSecondAxis = (): boolean =>
-  /readonly axisSide\?: AxisSide;/.test(read('../charts/VizLine.tsx')) &&
-  /readonly axisSide\?: AxisSide;/.test(read('../charts/VizScatter.tsx')) &&
+  /readonly axisSide\?: AxisSide;/.test(read('../charts/VizLine/types.ts')) &&
+  /readonly axisSide\?: AxisSide;/.test(read('../charts/VizScatter/types.ts')) &&
   /export function twoScalesSentence\(/.test(read('layers/twoScales.ts')) &&
   read('renderers.tsx').includes("export { twoScalesSentence } from './layers/twoScales.js'") &&
-  /readonly ownY\?: boolean;/.test(read('../charts/VizFrame.tsx'));
+  /readonly ownY\?: boolean;/.test(read('../charts/VizFrame/layout.ts'));
 
 /**
  * THE INK really matches the scale (law 4): the hue on both marks that may
@@ -147,9 +147,9 @@ const holdsSecondAxis = (): boolean =>
  * and the two tokens the stylesheet defines them as.
  */
 const holdsScaleInk = (): boolean =>
-  /readonly scaleHue\?: string;/.test(read('../charts/VizLine.tsx')) &&
-  /readonly scaleHue\?: string;/.test(read('../charts/VizScatter.tsx')) &&
-  /const SIDE_HUES:/.test(read('../charts/VizFrame.tsx')) &&
+  /readonly scaleHue\?: string;/.test(read('../charts/VizLine/types.ts')) &&
+  /readonly scaleHue\?: string;/.test(read('../charts/VizScatter/types.ts')) &&
+  /const SIDE_HUES:/.test(read('../charts/VizFrame/guides.ts')) &&
   /--vzf-scale-left:/.test(read('../styles.css')) &&
   /--vzf-scale-right:/.test(read('../styles.css'));
 
@@ -176,7 +176,7 @@ describe('the fold-per-layer law says only what is true (protocol 1.8)', () => {
   });
 
   it('the frame renderer reads each layer\'s own fold and falls back to the frame\'s — and the old one-fold sentence is gone', () => {
-    const renderers = read('renderers.tsx');
+    const renderers = read('render/layers.tsx');
     expect(renderers).toContain('f.layer.selection ?? state.selection');
     expect(renderers).toContain('THE FRAME FOLDS PER LAYER (protocol 1.8)');
     // the sentence that named this packet ("a fold per layer is a protocol change, not a renderer one") is gone — its promise was kept
@@ -220,7 +220,7 @@ describe('the bytes-on-the-handshake law says only what is true (protocol 1.10)'
   });
 
   it('the bytes are on the handshake and NOWHERE on the frame — state is pushed per update, a resource is fetched once', () => {
-    const types = read('types.ts');
+    const types = read('protocol/handshake.ts') + read('protocol/state.ts');
     // the key is declared inside HostHandshake…
     const handshake = types.slice(types.indexOf('export interface HostHandshake {'));
     expect(handshake.slice(0, handshake.indexOf('\n}')).includes('readonly resources?:')).toBe(true);
@@ -258,7 +258,7 @@ describe('the bring-rows-into-view law says only what is true (protocol 1.11)', 
     expect(readme).toContain('A camera move a READER makes is an ACT. A camera move a CLAUSE causes is a CONSEQUENCE. Only the first reaches the record.');
     // the same sentence in the CODE, read with the comment's asterisks stripped
     // and its wrapping collapsed — one law, one spelling, in both places
-    const types = read('types.ts').replace(/^\s*\*/gm, '').replace(/\s+/g, ' ');
+    const types = read('protocol/capabilities.ts').replace(/^\s*\*/gm, '').replace(/\s+/g, ' ');
     expect(types).toContain('A camera move a READER makes is an ACT. A camera move a CLAUSE causes is a CONSEQUENCE. Only the first reaches the record.');
     // and what conformance ADMITS it cannot see, said rather than implied
     expect(readme).toContain('cannot verify that the camera moved');
@@ -384,7 +384,7 @@ describe('the layers law says only what is true', () => {
       expect(read('../styles.css')).toContain(`${token}:`);
     }
     // the hue rides with the words: the frame asks for BOTH before it hands one out
-    expect(read('../charts/VizFrame.tsx')).toContain('function twoScaleInk(');
+    expect(read('../charts/VizFrame/guides.ts')).toContain('function twoScaleInk(');
   });
 
   it('no sentence still says no first-party chart declares the capability', () => {

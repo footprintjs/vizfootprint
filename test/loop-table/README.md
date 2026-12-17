@@ -623,11 +623,11 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 | registry | where it is | members | in a row | not an act | not measured |
 |---|---|---|---|---|---|
-| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/sessionView.ts · interface SessionView` | 43 | 38 | 5 | 0 |
+| store: the screen store's doors: what a panel or a chart can ask of the session for a person | `ui/src/adapter/session/contract.ts · interface SessionView` | 43 | 38 | 5 | 0 |
 | session: the session's own doors | `src/session/contract.ts · interface InteractionSession` | 59 | 21 | 38 | 0 |
-| callback: what a renderer can say to its host | `ui/src/contract/types.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
-| emission: the kinds of selection a renderer can emit | `ui/src/contract/types.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
-| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx file, read by the TypeScript checker` | 142 | 104 | 30 | 8 |
+| callback: what a renderer can say to its host | `ui/src/contract/protocol/handshake.ts · interface RendererCallbacks` | 5 | 5 | 0 | 0 |
+| emission: the kinds of selection a renderer can emit | `ui/src/contract/protocol/capabilities.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
+| prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx or props.ts file, read by the TypeScript checker` | 142 | 104 | 30 | 8 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
 | enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
