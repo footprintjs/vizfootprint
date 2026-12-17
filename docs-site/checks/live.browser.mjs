@@ -262,6 +262,29 @@ test('the features page is a road: it walks on, back, and to a stop, and is a pl
   assert.equal(await page.locator('.road canvas:visible').count(), 0);
 });
 
+test('each feature’s picture is its clay model on a clear background, so it sits on any room’s colour', async (t) => {
+  const { page } = await open(t);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/features/`);
+  const clear = await page.evaluate(async () => Promise.all([...document.querySelectorAll('.feature-mark img')].map(async (img) => {
+    const picture = new Image();
+    picture.src = img.currentSrc || img.src;
+    await picture.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: picture.naturalWidth, height: picture.naturalHeight });
+    const draw = canvas.getContext('2d');
+    draw.drawImage(picture, 0, 0);
+    const { data } = draw.getImageData(0, 0, canvas.width, canvas.height);
+    let none = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] === 0) none += 1;
+    const corners = [[0, 0], [canvas.width - 1, 0], [0, canvas.height - 1], [canvas.width - 1, canvas.height - 1]].every(([x, y]) => data[(y * canvas.width + x) * 4 + 3] === 0);
+    return [img.src.split('/').pop(), none / (data.length / 4), corners];
+  })));
+  assert.equal(clear.length, 10);
+  for (const [name, share, corners] of clear) {
+    assert.ok(share > 0.4, `${name}: ${(share * 100).toFixed(0)}% clear`);
+    assert.ok(corners, `${name}: its corners are clear`);
+  }
+});
+
 test('every component draws, fits a phone, and what the agent reads follows a pick by the agent', async (t) => {
   const { page } = await open(t);
   for (const { id, agent } of PIECES) {
