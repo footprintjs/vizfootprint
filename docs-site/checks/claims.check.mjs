@@ -209,3 +209,14 @@ test('the menu reads from the idea to the reference: how it works, features, com
   const menu = [...read(join(site, 'src/home/Header.astro')).matchAll(/<a (?:class="wide" )?href=[^>]+>([^<]+)<\/a>/g)].map(([, name]) => name);
   assert.deepEqual(menu, ['Try it', 'How it works', 'Features', 'Components', 'Demos', 'Docs', 'GitHub']);
 });
+
+test('every feature has its clay model from the road, as a picture with a clear background, of the size the page says', async () => {
+  const { FEATURES } = await import('../src/home/features.ts');
+  for (const { id } of FEATURES) {
+    const bytes = readFileSync(join(site, `public/features/${id}.webp`));
+    assert.equal(bytes.toString('ascii', 12, 16), 'VP8X', `${id} is an extended webp`);
+    assert.ok(bytes[20] & 0x10, `${id} says it has an alpha channel`);
+    assert.ok(bytes.includes(Buffer.from('ALPH')) || bytes.includes(Buffer.from('VP8L')), `${id} carries it`);
+    assert.deepEqual([1 + bytes.readUIntLE(24, 3), 1 + bytes.readUIntLE(27, 3)], [960, 640], id);
+  }
+});

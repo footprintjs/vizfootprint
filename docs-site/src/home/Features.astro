@@ -2,7 +2,6 @@
 /** The features by name. Beside each one is the part that does it, working. */
 import { ALSO_IN, FEATURES } from './features';
 import Exhibit from '../gallery/Exhibit.tsx';
-import Motif from './Motif.astro';
 import Road from './Road.astro';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const to = (at: string) => (at.startsWith('/') ? `${base}${at}` : at);
@@ -13,7 +12,7 @@ const ROOMS = ['', 'room black', 'room sun', '', 'room violet'];
 {FEATURES.map(({ id, name, says, inside, shows, press, page, demo }, i) => (
   <section class:list={['band feature', ROOMS[i % ROOMS.length], { flip: i % 2 }]} id={id} aria-labelledby={`${id}-name`}>
     <div class="feature-words">
-      <div class="feature-mark plays"><Motif of={id} /></div>
+      <div class="feature-mark plays"><img src={`${base}/features/${id}.webp`} width="960" height="640" alt="" loading="lazy" decoding="async" /></div>
       <h2 id={`${id}-name`}>{name}</h2>
       <p class="band-lede">{says}</p>
       <dl>{inside.map(([term, words]) => <div><dt>{term}</dt><dd>{words}</dd></div>)}</dl>
@@ -31,7 +30,7 @@ const ROOMS = ['', 'room black', 'room sun', '', 'room violet'];
   </section>
 ))}
 <script>
-  // A picture moves while it is on the screen.
+  // A picture rises in, and floats, while it is on the screen.
   const watch = new IntersectionObserver((seen) => seen.forEach(({ target, isIntersecting }) => target.classList.toggle('on', isIntersecting)), { threshold: 0.2 });
   document.querySelectorAll('.plays').forEach((picture) => watch.observe(picture));
 </script>
