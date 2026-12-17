@@ -4,6 +4,7 @@
  * A session is opened by `buildDashboard(def).createSession()` (see `../def`).
  */
 
+export { bindMarkPicker } from './bindMarkPicker.js';
 export { createInteractionSession } from './session.js';
 export type { InteractionSession } from './contract.js';
 export { GapLedger } from './gapLedger.js';

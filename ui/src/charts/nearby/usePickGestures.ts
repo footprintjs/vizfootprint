@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import type { Point } from 'vizfootprint/interaction';
 import type { BrushHandlers } from '../../primitives/brush.js';
-import { withinTap } from '../../primitives/brushAxis.js';
+import { withinTap } from 'vizfootprint/selection';
 import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';

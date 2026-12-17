@@ -8,6 +8,7 @@
  * only ever needs a clause type or the built-in port must never load them.
  */
 export { builtinSelection } from './builtinSelection.js';
+export { brushRelease, withinTap, type BrushRelease } from './brushRelease.js';
 export { RegisteredSource, SelectionPortError, SourceRegistry, SourceRegistryError, isRejection, reject } from './types.js';
 export type {
   ActorMeta,
@@ -39,3 +40,6 @@ export type {
   NeighbourhoodEncoding,
   PointEncoding,
 } from './emission.js';
+export { markPicking } from './picking/index.js';
+export { matchEmission, type PickTarget } from './picking/emission.js';
+export type { MarkPickerOptions, NearbyMark, NearbyPick, PickMode, PickRegion } from './picking/types.js';

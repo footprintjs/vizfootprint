@@ -261,6 +261,8 @@ const DEF = 'vizfootprint/def';
 const INTERACTION = 'vizfootprint/interaction';
 const GRID_ADAPTER = 'charts/locate/boundsIndexGrid.ts';
 const GRID_ONLY = new Set(['createBoundsCandidates']);
+const PRESS = 'charts/locate/press.ts';
+const SHAPES_ONLY = new Set(['rectHolds', 'circleHolds', 'ringsHold']);
 
 /** What a file takes from the definition door that it may not (by default, what the locate port may not): any other name, or any form that is not a list of named imports. */
 function defOverreach(file: Source, may: ReadonlySet<string> = LOCATE_MAY_TAKE_FROM_DEF, door = DEF): string[] {
@@ -304,13 +306,13 @@ describe('rule 4 — the charts answer "where", the page answers "seen"', () => 
     expect(page.flatMap((f) => targetsOf(f, FILES).filter((t) => !t.startsWith('onScreen/')))).toEqual([]);
   });
 
-  it("the locate port's chart side and the port itself only use the existing port dependencies and the shared geometry grid in its adapter", () => {
+  it("the locate port's chart side and the port itself only use the existing port dependencies and the shared geometry grid and hit predicates in their adapters", () => {
     const locate = FILES.filter((f) => f.name.startsWith('charts/locate/') || /^contract\/(?:locate|screenBar)\.ts$/.test(f.name));
     expect(locate.length).toBeGreaterThan(1);
-    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF && !(f.name === GRID_ADAPTER && t === INTERACTION)).map((t) => `${f.name} → ${t}`))).toEqual([]);
+    expect(locate.flatMap((f) => targetsOf(f, FILES).filter((t) => !LOCATE_MAY_READ.test(t) && t !== DEF && !((f.name === GRID_ADAPTER || f.name === PRESS) && t === INTERACTION)).map((t) => `${f.name} → ${t}`))).toEqual([]);
     expect(locate.flatMap((f) => defOverreach(f))).toEqual([]);
-    expect(locate.flatMap((f) => defOverreach(f, GRID_ONLY, INTERACTION))).toEqual([]);
-    expect(locate.filter(f => targetsOf(f, FILES).includes(INTERACTION)).map(f => f.name)).toEqual([GRID_ADAPTER]);
+    expect(locate.flatMap((f) => defOverreach(f, f.name === PRESS ? SHAPES_ONLY : GRID_ONLY, INTERACTION))).toEqual([]);
+    expect(locate.filter(f => targetsOf(f, FILES).includes(INTERACTION)).map(f => f.name).sort()).toEqual([GRID_ADAPTER, PRESS]);
     // every name is in use, so none stands on the list for nothing
     const taken = new Set(locate.flatMap((f) => namedFromDef(f)));
     expect([...LOCATE_MAY_TAKE_FROM_DEF].filter((name) => !taken.has(name))).toEqual([]);

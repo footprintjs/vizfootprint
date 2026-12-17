@@ -39,6 +39,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 - **Features** · [derive](derive/README.md) · [detach](detach/README.md) · [earlier](earlier/README.md) · [encoding](encoding/README.md) · [links](links/README.md) · [name](name/README.md) · [why](why/README.md)
 - **Interaction** · [search](interaction/search/README.md)
 - **Links** · [route](links/route/README.md)
+- **Selection** · [picking](selection/picking/README.md)
 - **Session** · [claims](session/claims/README.md) · [column history](session/columnHistory/README.md) · [public join](session/columnHistory/publicJoin/README.md) · [publication](session/columnHistory/publication/README.md) · [history pages](session/historyPages/README.md) · [names](session/names/README.md) · [note citation](session/noteCitation/README.md) · [ordered history](session/orderedHistory/README.md) · [delivery](session/orderedHistory/delivery/README.md) · [link](session/orderedHistory/link/README.md) · [path origin](session/orderedHistory/pathOrigin/README.md) · [recent](session/orderedHistory/recent/README.md) · [sentence](session/orderedHistory/sentence/README.md) · [undo](session/orderedHistory/undo/README.md) · [value omission](session/orderedHistory/valueOmission/README.md) · [point approval](session/pointApproval/README.md) · [runtime](session/runtime/README.md) · [walk selection](session/walkSelection/README.md)
 - **Source** · [fold](source/fold/README.md)
 

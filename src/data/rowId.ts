@@ -34,3 +34,10 @@ export function rowIdText(cell: unknown): string | undefined {
   if (typeof cell === 'bigint') return String(cell);
   return typeof cell === 'number' && Math.abs(cell) <= Number.MAX_SAFE_INTEGER ? String(cell) : undefined;
 }
+
+/** Each id once, in first-seen order; a row with no id is skipped. What a mark SAYS on the `hover` verb. */
+export function distinctIds(ids: Iterable<string | undefined>): string[] {
+  const seen = new Set<string>();
+  for (const id of ids) if (id !== undefined) seen.add(id);
+  return [...seen];
+}

@@ -5,8 +5,7 @@ import { createPointIndex, type PointIndexFactory } from 'vizfootprint/interacti
 import { createDashboardContext, DashboardContextProvider } from '../../chartContext/index.js';
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
 import { VizScatter } from '../VizScatter.js';
-import { picker } from './pick.js';
-import { emitPick, pickOrigin, selectedKeys } from './selection.js';
+import { picker, emitPick, pickOrigin, selectedKeys } from './selection.js';
 import { region, trace } from './region.js';
 
 polyfillPointerEvent();

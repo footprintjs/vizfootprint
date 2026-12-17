@@ -1,3 +1,4 @@
+import { checkCount, checkDistance, checkStrategy } from './options.js';
 import { coordinate, copy } from './coordinates.js';
 import { pointSearch, radiusBounds, type Point, type Strategy } from './search/index.js';
 import { inRing } from './ring.js';
@@ -41,21 +42,17 @@ export interface PointIndex extends PointQueries {
   readonly lastStrategy: Exclude<Strategy, 'auto'>;
 }
 
-function checkDistance(value: number): void {
-  if (typeof value !== 'number' || !(value >= 0)) throw new RangeError('Expected a nonnegative distance');
-}
-
 /** Snapshot visible centers once. Rebuild if the visible rows, projection or scale changes. */
 export function createPointIndex(points: readonly Point[], options: PointIndexOptions = {}): PointIndex {
   const strategy = options.strategy ?? 'auto';
-  if (!['auto', 'scan', 'grid', 'kd-tree'].includes(strategy)) throw new RangeError('Unknown point search strategy');
+  checkStrategy(strategy);
   const marks = Array.from(points, copy);
   const search = pointSearch(marks, strategy);
   return {
     size: marks.length,
     get lastStrategy() { return search.lastStrategy; },
     nearest(at, { k = 1, maxDistance = Infinity, exclude } = {}) {
-      if (!Number.isSafeInteger(k) || k < 1 || k > 256) throw new RangeError('Expected k from 1 to 256');
+      checkCount(k);
       if (exclude !== undefined && (!Number.isInteger(exclude) || exclude < 0 || exclude >= marks.length)) {
         throw new RangeError('Excluded index is outside this snapshot');
       }

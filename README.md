@@ -441,6 +441,7 @@ One package supplies the sessions, charts, Studio and renderer bridge. Use `npm 
 | --- | --- | --- |
 | Run analysis or expose tools | `vizfootprint/data`, `vizfootprint/agent` | A compatible FootPrintJS engine. No React required. |
 | Draw charts and track what changed | `vizfootprint/ui/bar`, `vizfootprint/ui/context` | React and React DOM 18 or 19 |
+| Record a pick without React | [`bindMarkPicker`](src/selection/picking/README.md) | Connect D3, Canvas or your own marks to session history |
 | Use colors from plain JavaScript | [`vizfootprint/theme`](src/theme/README.md) | SVG, D3, Canvas or your own renderer |
 | Connect a D3 chart without React | `vizfootprint/ui/binding`, `vizfootprint/ui/binding/d3` | Your D3 selection. [Bind after the draw](ui/src/binding/README.md#d3) |
 | Compose sheets or open a report | `vizfootprint/studio/workspace`, `vizfootprint/studio/report` | The same React app |

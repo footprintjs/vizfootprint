@@ -2,6 +2,7 @@
 
 ## 10.1.0 — 2026-12-17
 
+- Bind plain JavaScript marks to a session with `bindMarkPicker`. The shared selection rules handle taps, brushes and typed keys. Automatic search scans a fresh picture on its first nearest query and chooses an index on reuse.
 - Use `vizfootprint/theme` to read presets and CSS tokens without React. React charts share the same presets.
 - Share one spatial grid between points and hit boxes. Nearest searches visit cells outward until the last tie is accounted for.
 - Allow compatible Vega and Vega-Lite 6 releases in the host. Explain how to install missing optional peers in Node. Only the add-on entries need them.

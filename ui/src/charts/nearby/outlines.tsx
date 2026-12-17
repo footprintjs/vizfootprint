@@ -1,5 +1,5 @@
 import type { SearchBox } from 'vizfootprint/interaction';
-import { inside } from './pick.js';
+import { inside } from './selection.js';
 import type { NearbyMark } from './types.js';
 
 /** Use only verified row IDs. Read-only views have no picker or keyboard controls. */

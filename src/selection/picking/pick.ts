@@ -1,7 +1,9 @@
-import type { Point, SearchBox } from 'vizfootprint/interaction';
-import { distinctIds } from '../hover/index.js';
-import { rectHolds } from '../locate/index.js';
-import type { NearbyMark, NearbyInput, PickRegion } from './types.js';
+import type { Point } from '../../interaction/search/bounds.js';
+import type { SearchBox } from '../../interaction/pointIndex.js';
+import { rectHolds } from '../../interaction/contains.js';
+import { distinctIds } from '../../data/rowId.js';
+import { validateNearby } from './options.js';
+import type { NearbyMark, MarkPickerOptions, PickRegion } from './types.js';
 
 export function inside(point: Point, box?: SearchBox): boolean {
   return Number.isFinite(point.x) && Number.isFinite(point.y) && (!box || rectHolds(box, point));
@@ -20,7 +22,7 @@ const coordinates = ({ x, y }: Point): Point => ({ x, y });
 function snapshot(
   read: () => readonly NearbyMark[],
   box: SearchBox | undefined,
-  { createIndex, strategy }: Pick<NearbyInput, 'createIndex' | 'strategy'>,
+  { createIndex, strategy }: Pick<MarkPickerOptions, 'createIndex' | 'strategy'>,
 ) {
   const marks = read().filter((point) => inside(point, box));
   const ids = new Map<string, NearbyMark | undefined>();
@@ -29,15 +31,21 @@ function snapshot(
   return { marks, ids, index };
 }
 
+export function methodFor(target: Point | string | PickRegion) {
+  return typeof target === 'string' || !('mode' in target) ? 'nearest' : target.mode;
+}
+
 /** An exact ID always anchors on that dot. A stale, ambiguous or invisible ID can never snap to a neighbor. */
 export function picker(
   read: () => readonly NearbyMark[],
   box: SearchBox | undefined,
-  { createIndex, strategy }: NearbyInput,
+  options: MarkPickerOptions,
 ) {
+  validateNearby(options);
+  const { createIndex, strategy } = options;
   let picture: ReturnType<typeof snapshot> | undefined;
   const current = () => (picture ??= snapshot(read, box, { createIndex, strategy }));
-  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: NearbyInput) {
+  function pick(target: Point | string | PickRegion, { k = 1, maxDistance = 12, onPick }: MarkPickerOptions = options) {
     const { marks, ids, index } = current();
     let hits: readonly number[];
     if (typeof target !== 'string' && 'mode' in target) {

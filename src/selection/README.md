@@ -92,6 +92,28 @@ const emission: ChartEmission = { rawValue: [10, 20], encoding: { kind: 'interva
 const clause = causeClauseFromEmission(emission, { source, cause }, session.log.port);
 ```
 
+## Tap or brush with plain JavaScript
+
+Use the chart's plot coordinates after applying its current transform and clamping to the plot. Pass one coordinate per end for a band or two for a box. This runs without React or a browser.
+
+```js
+import { brushRelease, withinTap } from 'vizfootprint/selection';
+
+const box = brushRelease([28, 12], [10, 16]);
+// { kind: 'range', spans: [[10, 28], [12, 16]] }
+const flat = brushRelease([28, 12], [10, 12]);
+// { kind: 'tap', at: [10, 12] }
+const cancelled = brushRelease([28, 12], null);
+// { kind: 'drop' }
+const canPick = withinTap(28, 10) && withinTap(12, 12); // false
+```
+
+- **Range** requires at least four plot units on each measured axis. Use your scales to turn the ordered spans into data values before emitting a selection.
+- **Tap** runs the chart's ordinary tap action. For example, a flat box drag clears the scatter brush. To pick a mark, check `withinTap` on **both** axes throughout the gesture. Once a move reaches four units, the press loses its eligibility to pick.
+- **Drop** preserves the previous selection. Pass `null` for a cancelled release. Non-finite coordinates or mismatched axes also drop. Use `{ draws: false }` as the third argument for a press that may tap but cannot draw.
+
+Track pointer ownership in your renderer. Ignore releases from other pointers.
+
 ## Where the code lives
 
 | file | one job |
@@ -101,6 +123,8 @@ const clause = causeClauseFromEmission(emission, { source, cause }, session.log.
 | `builtinSelection.ts` | the engine-free port: Mosaic's `resolve`/`skip` transcribed, a port-private client set per clause |
 | `emission.ts` | the chart contract: `ChartEmission` + encodings, `causeClauseSpecFromEmission`, `causeClauseFromEmission(emission, ctx, port)` |
 | `index.ts` | the `vizfootprint/selection` door |
+| [picking](picking/README.md) | Pick visible marks, resolve row keys and dispatch a selection without React |
+| `brushRelease.ts` | Tap threshold and brush release decisions in plot units |
 | `../data/predicate.ts` | `mosaicDescriptorSQL` — the byte law's renderer, beside the honest `resolvePredicateSQL` it must not become |
 | `../mosaic/` | the Mosaic ADAPTER door — the only importer of `@uwdata/mosaic-core` and `@uwdata/mosaic-sql` |
 | `../session/types.ts` | `SessionOptions.selection` — where a host hands a session its port |
