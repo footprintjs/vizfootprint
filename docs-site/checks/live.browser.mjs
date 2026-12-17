@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
+import { neighbors } from './neighbors.browser.mjs';
 import { PIECES } from '../src/gallery/list.ts';
 import { BEATS, SAYS, T } from '../src/home/journey/script.ts';
 import { BEATS as FLOOR_BEATS } from '../src/home/floor/script.ts';
@@ -43,6 +44,10 @@ after(async () => {
   await browser?.close();
   await site?.stop();
 });
+
+for (const width of [1420, 390, 320]) {
+  test(`nearest neighbors work at ${width}px`, t => neighbors(t, browser, site.port, width));
+}
 
 /** The live section on a page of its own, closed when the test is over. */
 async function open(t, look = DESKTOP) {

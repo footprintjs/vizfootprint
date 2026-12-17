@@ -21,6 +21,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Profile a table](data/README.md) | `vizfootprint/data` | [src/data/index.ts](data/index.ts) | [`profileData`](../examples/profile-data.mjs) |
 | [Validate authorship](log/README.md) | `vizfootprint/cause` | [src/cause/index.ts](cause/index.ts) | `parseCause` |
 | [Explain an interaction](meaning/README.md) | `vizfootprint/meaning` | [src/meaning/index.ts](meaning/index.ts) | `readMeanings` |
+| [Find nearby marks or select a region](interaction/README.md) | `vizfootprint/interaction` | [src/interaction/index.ts](interaction/index.ts) | [`createPointIndex`](../examples/nearby.mjs) |
 | [Create a selection](selection/README.md) | `vizfootprint/selection` | [src/selection/index.ts](selection/index.ts) | `builtinSelection` |
 | [Connect Mosaic](mosaic/README.md) | `vizfootprint/mosaic` | [src/mosaic/index.ts](mosaic/index.ts) | `mosaicSelection` |
 | [Resolve citations](prose/README.md) | `vizfootprint/prose` | [src/prose/index.ts](prose/index.ts) | `mentionsToRefs` |
@@ -34,6 +35,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 - **Data** · [calculation](data/calculation/README.md) · [profile](data/profile/README.md) · [profile groups](data/profile/groups.README.md) · [profile semantics](data/profile/semantics.README.md) · [rank](data/rank/README.md) · [regions](data/regions/README.md) · [table notes](data/tableNotes/README.md)
 - **Def** · [host locator](def/hostLocator/README.md)
 - **Features** · [derive](derive/README.md) · [detach](detach/README.md) · [earlier](earlier/README.md) · [encoding](encoding/README.md) · [links](links/README.md) · [name](name/README.md) · [why](why/README.md)
+- **Interaction** · [search](interaction/search/README.md)
 - **Links** · [route](links/route/README.md)
 - **Session** · [claims](session/claims/README.md) · [column history](session/columnHistory/README.md) · [public join](session/columnHistory/publicJoin/README.md) · [publication](session/columnHistory/publication/README.md) · [history pages](session/historyPages/README.md) · [names](session/names/README.md) · [note citation](session/noteCitation/README.md) · [ordered history](session/orderedHistory/README.md) · [delivery](session/orderedHistory/delivery/README.md) · [link](session/orderedHistory/link/README.md) · [path origin](session/orderedHistory/pathOrigin/README.md) · [recent](session/orderedHistory/recent/README.md) · [sentence](session/orderedHistory/sentence/README.md) · [undo](session/orderedHistory/undo/README.md) · [value omission](session/orderedHistory/valueOmission/README.md) · [point approval](session/pointApproval/README.md) · [walk selection](session/walkSelection/README.md)
 - **Source** · [fold](source/fold/README.md)

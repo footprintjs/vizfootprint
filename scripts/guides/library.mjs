@@ -22,6 +22,7 @@ const tasks = {
   'vizfootprint/mosaic': ['Connect Mosaic', 'mosaicSelection'],
   'vizfootprint/prose': ['Resolve citations', 'mentionsToRefs'],
   'vizfootprint/renderer': ['Check a chart specification', 'gateChartSpec'],
+  'vizfootprint/interaction': ['Find nearby marks or select a region', 'createPointIndex', 'examples/nearby.mjs'],
   'vizfootprint/selection': ['Create a selection', 'builtinSelection'],
   'vizfootprint/session': ['Record session history', 'openOrderedHistory', 'skills/vizfootprint/examples/history.mjs'],
   'vizfootprint/source': ['Read over HTTP', 'httpSource'],

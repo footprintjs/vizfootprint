@@ -74,7 +74,7 @@ import { edgeLabelsFit, edgeTicks } from './edgeTicks.js';
 import { ChartRefusal } from './refusal/ChartRefusal.js';
 import { plotRoomRefusal } from './refusal/plotRoom.js';
 import { useViewRoom } from './refusal/viewRoom.js';
-import { dateValue, drawnBox, rectBox, rectHolds, topmostAt, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
+import { boundsIndex, categoryIndex, dateValue, drawnBox, rectBox, usePlotLocator, type MarkAnswer, type SvgBox } from './locate/index.js';
 import type { LocatePort, MarkScreen, LocateValue, MarkName, NoPlaceReason } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
 
@@ -302,7 +302,8 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   const plotBottom = height - PAD.b;
   const plotH = plotBottom - top;
   const rowH = rows.length > 0 ? plotH / rows.length : plotH;
-  const rowY = (label: string): number => top + rows.indexOf(label) * rowH;
+  const rowIndex = categoryIndex(rows, row => row);
+  const rowY = (label: string): number => top + rowIndex(label) * rowH;
   /** The rect a cell is drawn as: 1 px inside its column and its row, at least 1 px each way. The one owner, read by the drawing and the locate port alike. */
   const cellRect = (c: ColumnGeom, yLabel: string): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } => {
     const px0 = x(c.p0);
@@ -396,6 +397,10 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
     const r = cellRect(col, row);
     return rectBox(r.x, r.y, r.width, r.height);
   };
+  const cellAt = boundsIndex<DrawnCell>(
+    () => rows.flatMap(row => cols.filter(col => !unknown.has(`${col.x0}|${row}`)).map(col => ({ col, row }))),
+    cell => boxOfCell(cell.col, cell.row),
+  );
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: padL, right: width - PAD.r, top, bottom: plotBottom },
     // with no column and no domain a frame declared, the chart draws no bucket and no edge: no scale on x
@@ -411,8 +416,7 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       // asked only of a mark `mark` above answered with a box, so a cell this chart draws
       const asked = name as Extract<MarkName, { readonly by: 'cell' }>;
       const cell = cellOf(asked.x, asked.y) as DrawnCell;
-      const drawn = rows.flatMap((row) => cols.filter((col) => !unknown.has(`${col.x0}|${row}`)).map((col): DrawnCell => ({ col, row })));
-      const on = drawn[topmostAt(drawn, at, (d, p) => rectHolds(boxOfCell(d.col, d.row), p))];
+      const on = cellAt(at);
       return on !== undefined && on.col === cell.col && on.row === cell.row;
     },
   }));

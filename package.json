@@ -64,6 +64,10 @@
       "types": "./dist/meaning/index.d.ts",
       "default": "./dist/meaning/index.js"
     },
+    "./interaction": {
+      "types": "./dist/interaction/index.d.ts",
+      "default": "./dist/interaction/index.js"
+    },
     "./selection": {
       "types": "./dist/selection/index.d.ts",
       "default": "./dist/selection/index.js"
@@ -331,6 +335,7 @@
     "examples/profile-data.mjs",
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
+    "examples/nearby.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
     "examples/field-namespace.mjs",

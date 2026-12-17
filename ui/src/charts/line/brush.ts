@@ -12,6 +12,7 @@ import {
   valuesCovered, noValuesCoveredNote, type LinearScale, type ScaleKind,
 } from '../../primitives/scales.js';
 import type { XPosition, XKind } from './geometry.js';
+import { snapDate } from './snapDate.js';
 
 interface LineBrush {
   readonly x: LinearScale;
@@ -52,16 +53,6 @@ export function lineBrush({
       return null;
     }
     return [lo, hi];
-  };
-
-  /** The distinct data date NEAREST an epoch (positions are chronological on a run, monotone in their argument). */
-  const snapToDate = (epoch: number): XPosition | null => {
-    if (positions.length === 0) return null;
-    let best = positions[0]!;
-    for (const d of positions) {
-      if (Math.abs(d.at - epoch) < Math.abs(best.at - epoch)) best = d;
-    }
-    return best;
   };
 
   // A drag across slots matches their actual cells, in band order and with the current polarity.
@@ -120,7 +111,7 @@ export function lineBrush({
           stops: positions.map((p) => x(p.at)),
           valueAt: (px) => {
             const epoch = x.invert(px);
-            const near = snapToDate(epoch);
+            const near = snapDate(positions, epoch);
             return near === null
               ? { now: epoch, text: '', bound: dateOfEpoch(Math.round(epoch)) }
               : { now: near.at, text: formatDate(near.key), bound: near.key };
@@ -136,8 +127,8 @@ export function lineBrush({
     width,
     field: dateField,
     snap: kind === 'numbers' ? numericSpan : (loPx, hiPx) => {
-      const lo = snapToDate(x.invert(loPx));
-      const hi = snapToDate(x.invert(hiPx));
+      const lo = snapDate(positions, x.invert(loPx));
+      const hi = snapDate(positions, x.invert(hiPx));
       // no dated rows at all — nothing to snap to; never fabricate an interval
       if (lo === null || hi === null) return null;
       // ISO strings on the interval rail: src/selection/emission.ts's ChartEmission tuple is

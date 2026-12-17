@@ -1,0 +1,90 @@
+---
+import Page from '../home/Page.astro';
+import '../styles/neighbors.css';
+import { strategies } from '../home/neighbors/query.ts';
+import { tools } from '../home/neighbors/region.ts';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Page
+  title="Nearest neighbors"
+  description="Explore up to 100,000 synthetic points. Find nearest neighbors, see ties, select a region, and compare the same query using a scan, grid or KD-tree."
+  skip={{ to: '#cursor', says: 'Skip to the plot' }}
+>
+  <div class="neighbors">
+    <a class="back" href={base + '/demos/#features'}>← Feature demos</a>
+    <h1>Nearest neighbors</h1>
+    <p id="intro">Tap a point to pin it. Drag a rectangle, radius or lasso to select a group. Hover to inspect. <a href="#compare">Compare search speeds ↓</a></p>
+    <noscript>Enable JavaScript to explore the sample points and time your searches.</noscript>
+    <section class="lab" aria-label="Explore synthetic points">
+      <div class="controls">
+        <label>Points
+          <select id="count">
+            {[100, 1000, 10000, 100000].map(n => <option value={n}>{n.toLocaleString('en-US')}</option>)}
+          </select>
+        </label>
+        <label>Distribution
+          <select id="density">
+            <option value="uniform">Even spread</option><option value="clusters">Clusters</option>
+            <option value="line">Near a line</option><option value="stacks">Overlapping</option>
+          </select>
+        </label>
+        <label>Strategy
+          <select id="strategy">
+            {Object.entries(strategies).map(([value, name]) => <option value={value}>{name}</option>)}
+          </select>
+        </label>
+        <div class="step"><span>Neighbors <i>k</i></span>
+          <div><button id="minus" aria-label="Fewer neighbors">−</button><output id="k" aria-label="Number of neighbors">5</output><button id="plus" aria-label="More neighbors">+</button></div>
+        </div>
+        <label>Drag tool
+          <select id="tool">
+            {Object.entries(tools).map(([value, name]) => <option value={value}>{name}</option>)}
+          </select>
+        </label>
+        <div class="tools"><button id="overlap"><span>Try </span>overlap</button><button id="clear">Clear</button></div>
+      </div>
+      <div class="work">
+        <div class="chart">
+          <div class="legend"><span>Point</span><span id="hit-key">Neighbor</span><span>Pin</span><b>Search <strong id="used">—</strong></b></div>
+          <div class="plot">
+            <canvas id="points" aria-hidden="true"></canvas>
+            <canvas id="cursor" tabindex="0" role="application" aria-label="Explore points on the chart" aria-describedby="intro keys probe">
+              Inspect individual neighbors with the controls below.
+            </canvas>
+          </div>
+          <div id="probe" aria-live="off"></div>
+        </div>
+        <aside aria-label="Search results">
+          <div role="status"><div id="role"></div><h2 id="heading"></h2><p id="detail"></p></div>
+          <div id="list"></div>
+          <div id="pager" hidden><button id="prev" aria-label="Previous results">←</button><span id="page"></span><button id="next" aria-label="Next results">→</button></div>
+          <p id="hint"></p>
+        </aside>
+      </div>
+      <div id="keys"><span><kbd>Arrows</kbd> move</span><span><kbd>Shift</kbd> faster</span><span><kbd>Enter</kbd> pin</span><span><kbd>Space</kbd> start or finish region</span><span><kbd>Esc</kbd> clear</span></div>
+    </section>
+    <section class="compare" aria-label="Speed comparison">
+      <div><button id="compare">Compare strategies</button><p id="comparison-status" role="status"></p></div>
+      <table hidden>
+        <caption>Time per search in milliseconds. Lower is faster.</caption>
+        <thead><tr><th>Setting</th><th>Used</th><th>First</th><th>Repeat</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <details>
+        <summary>How the comparison works</summary>
+        <p>Each setting uses the same synthetic points and query. First includes building the index. Repeat shows the median time per search across five batches using the same index. Plotting time is excluded. A dash means the browser clock didn’t advance during the measurement.</p>
+        <p>Auto considers the number of points, their distribution and the search area. A pin asks for the nearest other points at any distance. Hover searches within 18 pixels and can use a different strategy.</p>
+        <p>Drag from the center to set a radius. A lasso closes when you release. Long paths are sampled to at most 512 vertices. The comparison uses the same outline you see.</p>
+      </details>
+    </section>
+    <footer>
+      <span>Synthetic points · Distances use screen pixels. Resizing can change the nearest points.</span>
+      <a href="https://observablehq.com/@jwilber/n-nearest-voronoi-neighbors">Inspired by Jared Wilber’s notebook ↗</a>
+    </footer>
+  </div>
+  <script>
+    import { mount } from '../home/neighbors/app';
+    mount(document.querySelector<HTMLElement>('.neighbors')!);
+  </script>
+</Page>

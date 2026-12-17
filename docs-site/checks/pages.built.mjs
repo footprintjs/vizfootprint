@@ -40,6 +40,13 @@ test('the homepage identifies the source project and the version the guides desc
   assert.ok(home.querySelector('a[href="/vizfootprint/third-party-notices.txt"]'));
 });
 
+test('features and demos both link to the nearest neighbors experiment', () => {
+  for (const path of ['features/index.html', 'demos/index.html']) {
+    assert.ok(JSDOM.fragment(read(path)).querySelector('a[href="/vizfootprint/neighbors/"]'), path);
+  }
+  assert.ok(JSDOM.fragment(read('neighbors/index.html')).querySelector('button#compare'));
+});
+
 test('both install guides use the selected distribution and its matching commands', () => {
   const releases = 'https://github.com/footprintjs/vizfootprint/releases';
   const tag = `v${version}`;

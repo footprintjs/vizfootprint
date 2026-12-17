@@ -48,7 +48,7 @@ import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
 import { SEQ_RAMP_STEPS } from '../primitives/scales.js';
-import { boundsOf, drawnBox, ringsHold, topmostAt, usePlotLocator, type MarkAnswer } from './locate/index.js';
+import { regionIndex, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import { MAX_SCREEN_ROWS, type LocatePort, type MarkScreen } from '../contract/locate.js';
 import { useMarkScreen, markOutline } from './markScreen.js';
 
@@ -172,12 +172,10 @@ export function VizMap(props: VizMapProps): JSX.Element {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const screenMark = useMarkScreen(props.screen, svgRef, ['map', viewId, regionField, valueLabel, valueKind, props.screen && revision()], data.length,
     shapes.features.length > MAX_SCREEN_ROWS ? 'context_too_large' : ambiguous ? 'ambiguous' : undefined);
+  const regionsAt = regionIndex(mapped, visible);
   const regionBox = (name: string): MarkAnswer => {
     if (svgRef.current?.querySelector('[data-vzf-geography][transform]')) return { missing: 'not-answered' };
-    const region = mapped.find(r => r.name === name);
-    if (!region) return { missing: 'no-mark' };
-    const box = boundsOf(region.rings.flat());
-    return box === undefined ? { missing: 'not-drawn' } : drawnBox(box);
+    return regionsAt.boxOf(name);
   };
   usePlotLocator(props.locate, svgRef, () => ({
     plot: { left: PAD.l, right: width - PAD.r, top: PAD.t, bottom: height - PAD.b },
@@ -185,8 +183,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
     mark: (mark) => (mark.by === 'category' ? regionBox(mark.category) : { missing: 'not-answered' }),
     // the region drawn on top at the point (the last path whose fill holds it) is the one a press there acts on
     onTop: (mark, at) => {
-      const on = topmostAt(visible, at, (f, p) => ringsHold(f.rings, p));
-      return on >= 0 && visible[on]!.name === (mark as { readonly category: string }).category;
+      return regionsAt.at(at)?.name === (mark as { readonly category: string }).category;
     },
   }));
 

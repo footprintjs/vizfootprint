@@ -733,7 +733,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 62 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 62 released · 1 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -791,6 +791,8 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 
 ## Dashboard foundations
 
+**[Find nearby marks](https://footprintjs.github.io/vizfootprint/neighbors/)** · Pin a point, select a region and compare automatic search with a scan, a grid and a k-d tree. The [interaction guide](src/interaction/README.md) shows how to load `vizfootprint/interaction` on demand and use it with a line, scatterplot or custom renderer.
+
 **Accessible chart summaries and infographics (F49–F52, 9.5.0)** · [Add a table and polite updates](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/accessibility/README.md) to a chart. The reader and an authorized assistant share the same committed marks. [Show a proportion or comparison](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/infographic/README.md) with a keyboard-selectable observation and a short callout.
 
 **History Binding (F44–F48, 9.5.0)** · [Replay the same investigation](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/?history) in D3, visx, Highcharts or ECharts. [Build your own controls](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/ui/src/history/README.md) with the time bar's navigation rules. [Read recent steps](https://github.com/footprintjs/vizfootprint/blob/v10.0.0/src/session/historyPages/README.md) without copying the log.
@@ -843,6 +845,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F49 | Released | Shared chart reader | 9.5.0. Both readers got 4 → 6 on fixed D3 axes. Scroll, horizontal units, omissions and focus during redraw passed on Nodes 22 and 24. |
 | F50 | Released | Infographic blocks | 9.5.0. Icon arrays and comparison figures passed keyboard, unit and point-only checks. |
 | F51 | Released | Accessibility benchmark | 9.5.0. 15 Chromium scenarios and a count check passed. Manual speech checks remain open. |
+| F53 | Testing | Nearby marks and region selection | 9,528 ordered results matched a scan across 232 cases. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
 | F52 | Released | Shared reader demo | 9.5.0. At 320 and 1,120 px, the table and assistant agreed on measured zero, unavailable values and recovery. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |

@@ -2,6 +2,8 @@
 
 ## 10.0.0 — 2026-12-16
 
+- Add `vizfootprint/interaction` for nearest, radius, box and lasso queries on projected marks. Automatic search chooses a scan, a grid or a k-d tree. Applications can pin the strategy.
+- Opt into nearby picks on scatter and line charts. Keep tied marks, report row IDs only when complete and leave existing brushes in charge of drags. Speed up repeated shape lookups and date snapping.
 - **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep any suffix, including `/styles.css`. Core imports stay the same.
 - React and React DOM are optional for server users. Dynamically import a chart or report to load it on demand. The Vega-Lite adapter requires `vega@6.2.0` and `vega-lite@6.4.3` only when selected. Studio's desk, editor and story entries still need the matching StoryDeck peer.
 

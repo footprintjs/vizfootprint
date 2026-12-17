@@ -8,7 +8,7 @@ Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private
 
 ## Law 1 — the doors are a list, and the list is the whole surface
 
-The table lists the nineteen core module entries and the manifest. The [package guide](src/library.md) lists all typed imports, including charts, Studio and the Vega-Lite bridge.
+The table lists the core module entries and the manifest. The [package guide](src/library.md) lists all typed imports, including charts, Studio and the Vega-Lite bridge.
 
 | door | what it is |
 |---|---|
@@ -23,6 +23,7 @@ The table lists the nineteen core module entries and the manifest. The [package 
 | `vizfootprint/data` | the query port, the clause predicate, the one-pass recorders, CSV, and `describeTable` (what is in a table, before there is a dashboard) |
 | `vizfootprint/cause` | `Cause`, `Actor`, and the cause gate |
 | `vizfootprint/meaning` | the meaning table: what each kind of act on each view means for the data, in the app's words — `readMeanings`, `meaningWords` and the bounds; free of the session (it takes `ViewActs`, which `ViewInfo` satisfies) |
+| `vizfootprint/interaction` | Query visible marks by proximity or region, with no rendering dependencies. |
 | `vizfootprint/selection` | the selection PORT, dependency-free: `SelectionPort`, `CauseClause`, `RegisteredSource` + the source registry, `builtinSelection()`, and the chart emission contract (`ChartEmission`, `ActorMeta`) |
 | `vizfootprint/mosaic` | the Mosaic ADAPTER: `mosaicSelection()` answers the selection port with a live Mosaic `Selection` — the ONLY importer of the optional `@uwdata/mosaic-core` / `@uwdata/mosaic-sql` peers. The adapter alone; the port's own names come from `/selection` |
 | `vizfootprint/prose` | mentions, refs, prose slots |
