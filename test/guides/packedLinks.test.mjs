@@ -27,6 +27,8 @@ function packed() {
 describe('a guide that ships in a package', () => {
   it('resolves every link inside the actual package or its release source', { timeout: 60_000 }, () => {
     const { files, version } = packed();
+    // Readers follow a release link to the measurements. The guide and fixtures stay in Git.
+    expect(files.filter(file => file === 'PERFORMANCE.md' || file.startsWith('bench/'))).toEqual([]);
     const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const inventory = guideFiles('', manifest.files);
     for (const dir of ['', ...manifest.workspaces]) {

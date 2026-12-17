@@ -11,6 +11,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="skills/vizfootprint/references/tools.md">Agent tools</a> ·
   <a href="https://footprintjs.github.io/vizfootprint/">Website</a> ·
   <a href="https://footprintjs.github.io/vizfootprint-demos/">Live demos</a> ·
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v10.0.0/PERFORMANCE.md">Performance</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a> ·
   <a href="#contributing-and-license">Contribute</a>
