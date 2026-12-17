@@ -20,11 +20,11 @@ Before printing a comparison the runner checks the requested renderers, one work
 
 | Mark | Input rows | Submit | Interactive | Presentation opportunity |
 | --- | ---: | ---: | ---: | ---: |
-| line | 10,000 | 0.8 / 0.9 | 0.8 / 3.3 | 16.6 / 16.7 |
-| scatter | 10,000 | 2.2 / 0.7 | 2.2 / 28.6 | 33.2 / 33.2 |
-| line | 50,000 | 1.6 / 2.1 | 1.6 / 5.2 | 16.7 / 16.4 |
-| scatter | 50,000 | 8.8 / 1.9 | 8.8 / 91.7 | 83.2 / 92.1 |
-| line | 100,000 | 2.5 / 3.3 | 2.5 / 7.9 | 16.5 / 16.6 |
-| scatter | 100,000 | 18.1 / 3.3 | 18.1 / 209.5 | 183.3 / 224.9 |
+| line | 10,000 | 0.6 / 0.7 | 0.6 / 2.3 | 16.7 / 16.6 |
+| scatter | 10,000 | 1.9 / 0.7 | 1.9 / 25.4 | 24.7 / 33.1 |
+| line | 50,000 | 1.4 / 1.8 | 1.4 / 4.6 | 16.6 / 16.4 |
+| scatter | 50,000 | 7.9 / 1.7 | 7.9 / 85.7 | 82.9 / 91.4 |
+| line | 100,000 | 2.4 / 3.1 | 2.4 / 7.7 | 16.5 / 16.6 |
+| scatter | 100,000 | 15.2 / 2.9 | 15.2 / 177.1 | 158.2 / 191.6 |
 
-At 100,000 scatter points the worker shortened synchronous submission by 14.8 ms and added 41.6 ms to the presentation estimate. The local chart exposes its controls when it submits the draw commands. The worker waits for a completed bitmap. These measurements support trying the worker when submission blocks other work. Measure the full wait on your own device before choosing a renderer.
+At 100,000 scatter points the worker shortened synchronous submission by 12.3 ms and added 33.4 ms to the presentation estimate. The local chart exposes its controls when it submits the draw commands. The worker waits for a completed bitmap. These measurements support trying the worker when submission blocks other work. Measure the full wait on your own device before choosing a renderer.

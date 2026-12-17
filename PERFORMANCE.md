@@ -1,8 +1,8 @@
 # VizFootprint performance
 
-[Workers](#workers-and-responsiveness) · [Choosing a renderer](#choosing-a-renderer) · [Selections](#selections) · [Live data](#live-data) · [Before and after](#before-and-after) · [Library comparison](#library-comparison) · [Rerun the checks](#rerun-the-checks)
+[Workers](#workers-and-responsiveness) · [Choosing a renderer](#choosing-a-renderer) · [Selections](#selections) · [Live data](#live-data) · [Rerun the checks](#rerun-the-checks)
 
-**17 December 2026** · The original rendering tests ran on revision `7c286035` with synthetic data. [Download the measurements](bench/dense/results/2026-12-17.jsonl).
+**17 December 2026** · Synthetic workloads on the execution branch, revision `562782a0`. Each table links to the output of its checked-in runner.
 
 ## Workers and responsiveness
 
@@ -16,116 +16,67 @@ Each cell shows **timer delay / total time** in milliseconds, medians of seven r
 
 | Work with 100,000 inputs | Direct | Inline executor | Sliced executor | Fresh worker | Reused worker |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ordered M4 line | 10.3 / 10.2 | 18.8 / 18.6 | 8.7 / 30.5 | 8.4 / 42.6 | 8.6 / 20.8 |
-| Shuffled M4 line | 52.3 / 52.1 | 67.3 / 67.1 | 19.1 / 160.5 | 18.9 / 121.1 | 19.3 / 78.7 |
-| Index and two nearest searches | 17.9 / 17.9 | 65.3 / 65.1 | 9.1 / 131.4 | 3.3 / 107.0 | 3.3 / 65.1 |
+| Ordered M4 line | 7.0 / 6.8 | 10.0 / 9.9 | 5.6 / 23.2 | 5.4 / 29.7 | 5.5 / 14.2 |
+| Shuffled M4 line | 33.0 / 32.9 | 36.9 / 36.7 | 8.8 / 124.9 | 7.6 / 72.6 | 8.6 / 45.0 |
+| Index and two nearest searches | 14.4 / 14.3 | 40.9 / 40.9 | 5.8 / 100.1 | 2.9 / 79.0 | 3.2 / 48.1 |
 
-The direct point index builds lazily. The asynchronous API prepares the entire tree for repeated queries. A fresh worker starts a new instance with local modules available in cache. Reusing it saved setup time. Slicing released the page sooner for the shuffled line, with additional delay from yielding and merging sorted runs.
+The direct point index scanned once, then built a grid. Pinning a lazy k-d tree for these two queries finished in 8.9 ms. The asynchronous API builds the complete tree for reuse. A fresh worker starts a new instance with local modules available in cache. Reuse saved setup time. Slicing released the page sooner for the shuffled line but added time for yielding and merging runs.
 
-Automatic placement uses 50,000 input items as a configurable threshold. At 10,000 shuffled samples direct preparation and lookup took 3.4 ms. At 50,000 the first timer ran after 22.4 ms directly and 5.7 ms with a reused worker. Ordered rows can stay cheap above that threshold. A host that knows its data can override the choice. [All 336 runs and parity checks](bench/execution/results/2026-12-17.jsonl) · [Method](bench/execution/README.md)
+Automatic placement uses 50,000 input items as a configurable threshold. At 10,000 shuffled samples direct preparation and lookup took 3.0 ms. At 50,000 the first timer ran after 18.1 ms directly and 4.1 ms with a reused worker. Ordered rows can stay cheap above that threshold. A host that knows its data can override the choice. [All 336 runs and parity checks](bench/execution/results/2026-12-17.jsonl) · [Method](bench/execution/README.md)
 
 ### Memory and cancellation
 
-A 100,000-row job passed 1,600,000 bytes of coordinates to the adapter. The largest observed page JS heap samples were 15.9 MB directly, 30.1 MB inline, 34.2 MB sliced and 18.2 MB with a worker. Sampling misses short-lived allocations and excludes the worker heap, so these figures cannot establish peak memory or memory savings. In a separate test, cancelling and replacing a paused operation each suppressed the stale result. An independent job and the replacement finished. [Sampling limits and controls](bench/execution/resources/README.md)
+A 100,000-row job passed 1,600,000 bytes of coordinates to the adapter. The largest observed page JS heap samples were 19.0 MB directly, 28.5 MB inline, 32.2 MB sliced and 23.3 MB with a worker. Sampling misses short-lived allocations and excludes the worker heap, so these figures cannot establish peak memory or memory savings. In a separate test, cancelling and replacing a paused operation each suppressed the stale result. An independent job and the replacement finished. [Sampling limits and controls](bench/execution/resources/README.md)
 
 DuckDB limits are separate. The [input allowance](src/def/README.md#wasm-limits) bounds startup fallback. It cannot bound the entire browser process. The [local WASM check](bench/execution/duckdb.mjs) loads the actual DuckDB worker from installed files, queries two tables with one SQL slot, preserves a zero value and verifies shutdown.
 
 ### Worker drawing
 
-For 100,000 scatter points, median time to submit the replacement on the page fell from 18.1 to 3.3 ms. The second animation frame after readiness came later, at 224.9 ms versus 183.3 ms on ordinary Canvas. For a 100,000-input line, submission took 2.5 ms on Canvas and 3.3 ms offscreen. Frame timing was close at 16.5 and 16.6 ms. These are warm replacements. The second frame only approximates when the display could present the update.
+For 100,000 scatter points, median time to submit the replacement on the page fell from 15.2 to 2.9 ms. The second animation frame after readiness came later, at 191.6 ms versus 158.2 ms on ordinary Canvas. For a 100,000-input line, submission took 2.4 ms on Canvas and 3.1 ms offscreen. Frame timing was close at 16.5 and 16.6 ms. These are warm replacements. The second frame only approximates when the display could present the update.
 
 Both surfaces matched pixel for pixel across 12 comparisons. The test also checked keyboard selection and a moving peak. Drawing stays opt-in. [108 replacements](bench/offscreen/results/2026-12-17.jsonl) · [Method](bench/offscreen/README.md)
 
-### Selection and live updates
-
-The [selection rerun](bench/execution/results/selection-2026-12-17.jsonl) measured 100,000 points from pointer release to the second frame. Median overlay versus full redraw times were 13.6 vs 69.7 ms for SVG, 12.3 vs 101.3 ms for Canvas and 14.3 vs 257.8 ms for software WebGL. The [live rerun](bench/execution/results/stream-2026-12-17.jsonl) covered 80 corrections across desktop and emulated touch. Both renderers retained 504 vertices at 100,000 samples and 412 at 12,000. Device emulation does not measure a physical phone.
-
 ## Choosing a renderer
 
-| What changes? | What to try first | What the test showed |
+| Workload | Start with | Check |
 | --- | --- | --- |
-| A selection | Reuse the prepared plot and update the selection overlay. | In a 100,000-point SVG scatter plot, selecting a point took 6.1 ms with the overlay and 31.2 ms with a forced redraw. |
-| The theme | Change the inherited theme on the mounted chart. | Across six palette states the test kept the selection, built one Canvas path and uploaded one WebGL buffer. |
-| A time series with spikes | Use Canvas with `sampling: 'm4'` for the overview. | A 100,000-row replacement took 17.3 ms with M4 and 25.0 ms with every point. The peak moved to the correct side in both cases. |
-| Every point must be selectable | Keep `sampling: 'none'` or zoom into a smaller window of the original data. | M4 retained 677 of 100,000 points in the replacement test. Only drawn points can be picked directly. |
+| A selection | Reuse the plot and update its overlay. | Both plots should highlight the same source ID. [Selection results](#selections) |
+| A theme change | Change the inherited theme on the mounted chart. | Six palette states retained the selection with one Canvas path build and one WebGL upload. [Palette checks](bench/execution/results/selection-2026-12-17.jsonl) |
+| A long time series | Use Canvas and a prepared plot. | [Live corrections](#live-data) test a moving spike, a gap and a selected point. |
+| Every point must be selectable | Use `sampling: 'none'` or zoom into a smaller window. | Direct picking can only reach drawn marks. Use the source rows for calculations. |
 
-M4 keeps the first, lowest, highest and last observations in each occupied horizontal bucket, in line order. Gaps split the line into separate runs. Multiple roles can refer to the same point. The budget is a target because preserving separate runs can take extra points. Use the source rows for calculations.
+### Which extremes survive?
+
+The preparation and live correction benchmarks use `sampling: 'm4'` with an 800-mark target. The drawing benchmark keeps every finite point. Budgeted M4 divides each continuous run into buckets according to a mark budget. One bucket can span several horizontal columns. It keeps the first, lowest, highest and last observations **within that bucket**. A narrow peak can disappear beside a larger peak. Gaps split the line into separate runs.
+
+For an envelope per horizontal plot column choose `sampling: 'm4-pixel'` and omit the budget. The column boundaries follow the visible x domain. Gaps still split runs, even in one column. A plot unit can span a different number of physical pixels when CSS or the device scales the display. The budgeted results below do not measure this mode.
 
 [Prepare a snapshot and zoom](ui/src/dense/README.md) · [Choose a theme](ui/src/theme/README.md) · [Run the chart checks](bench/dense/README.md)
 
-### Reading the numbers
-
-All times are medians in milliseconds. Elapsed time ends at the second animation frame callback after the update. It includes browser scheduling. It cannot establish when the display lit up or how many frames per second an app will sustain. Measurements near the same frame interval can hide differences in CPU work.
-
-The comparison and selection tests used headless Chromium 149.0.7827.55 with software WebGL. The live data test used Chrome 159.0.8154.59 on an Apple M5 Pro. Only the WebGL live rows verified a hardware renderer. Compare runs on like hardware with the same browser, viewport and workload.
-
 ## Selections
 
-The [search benchmark](bench/interaction/README.md) isolates grid, k-d tree, scan and automatic selection costs. It reports the first query separately from repeated lookups.
-
-A pointer selected a row in a prepared 100,000-point scatter plot linked to a second plot. Timing started at pointer release. Each cell covers nine selections after two warmups. The two columns compare **two rendering strategies on the same revision**.
+Two linked plots had to agree on the selected row in a prepared 100,000-point scatter plot. Each cell is the median elapsed time from pointer release to the second animation frame callback for nine selections after two warmups. Both strategies ran in Chromium 149.0.7827.55. This fixture records the renderer, but does not identify the WebGL device. It also checks keyboard selection and rejection of a drag across a data revision.
 
 | Surface | Update overlay (ms) | Force redraw (ms) |
 | --- | ---: | ---: |
-| SVG | 6.1 | 31.2 |
-| Canvas | 15.3 | 48.4 |
-| WebGL | 15.6 | 65.6 |
+| SVG | 9.5 | 49.9 |
+| Canvas | 15.0 | 75.4 |
+| WebGL | 14.8 | 105.3 |
 
-Both charts had to agree on the selected source ID. The runner also exercised keyboard selection and rejected a drag that crossed a data revision.
+[Selection samples](bench/execution/results/selection-2026-12-17.jsonl) · [Search in isolation](bench/interaction/README.md)
 
 ## Live data
 
-The test selected a spike once, then alternated its value between the minimum and maximum. Every update had to preserve the selection and the gap, expose the current version in chart context and reject the previous snapshot. The timer started when the correction entered the live table. Preparation is part of the elapsed time.
+A selected spike alternated between the minimum and maximum. Every correction had to preserve the selection and gap, expose the current version in chart context and reject the old snapshot. The timer started when the correction entered the live table and ended at the second frame callback, including preparation.
 
 | Renderer and input | Viewport width (px) | Rows | M4 points | Prepare (ms) | Elapsed (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Canvas, mouse | 1,024 | 100,000 | 504 | 4.35 | 33.30 |
-| WebGL, mouse | 1,024 | 100,000 | 504 | 4.35 | 33.35 |
-| Canvas, emulated touch | 390 | 12,000 | 412 | 1.15 | 33.40 |
-| WebGL, emulated touch | 390 | 12,000 | 412 | 0.85 | 33.55 |
+| Canvas, mouse | 1,024 | 100,000 | 504 | 6.35 | 16.70 |
+| WebGL, mouse | 1,024 | 100,000 | 504 | 5.85 | 50.00 |
+| Canvas, emulated touch | 390 | 12,000 | 412 | 1.00 | 16.70 |
+| WebGL, emulated touch | 390 | 12,000 | 412 | 1.00 | 41.45 |
 
-Each row covers 20 corrections after four warmups. The 390 px runs used touch emulation on the same Mac. Physical phone performance remains unmeasured. The chart widths were 1,000 and 366 px. Both WebGL cases used Apple Metal.
-
-## Before and after
-
-The same 100,000-row replacement ran on `0857748e` and `7c286035` in the order earlier, later, later, earlier. Each pass included four warmups and nine measured updates. The medians pool 18 updates per revision. JS measures synchronous work inside the update.
-
-| Renderer | Earlier (ms) | Later (ms) | Earlier JS (ms) | Later JS (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| VizLine | 84.40 | 84.05 | 75.20 | 72.95 |
-| VizDense Canvas | 24.90 | 24.95 | 21.00 | 20.90 |
-| VizDense SVG | 34.80 | 33.40 | 31.95 | 30.70 |
-| VizDense WebGL | 90.90 | 89.45 | 23.35 | 21.80 |
-| VizDense Canvas with LTTB | 24.90 | 16.70 | 18.15 | 15.40 |
-
-Canvas with LTTB showed the largest change. Unsampled Canvas and VizLine stayed close to their earlier times. M4 first appeared in the later revision, so it has no earlier result.
-
-## Library comparison
-
-The test changed a line's color or replaced its full series in an 800 × 320 area. These charts do different amounts of work. For example, visx drew a path, VizLine included axes and VizDense built a point index. Choose a configuration that meets the interaction and accuracy requirements of your app before comparing times.
-
-| Configuration | Color (ms) | Replace (ms) | Reported points on replacement |
-| --- | ---: | ---: | ---: |
-| VizLine | 16.7 | 86.0 | — |
-| VizDense Canvas | 16.6 | 25.0 | 100,000 |
-| VizDense SVG | 16.6 | 36.1 | 100,000 |
-| VizDense WebGL | 49.7 | 91.6 | 100,000 |
-| VizDense Canvas with LTTB | 16.7 | 20.8 | 800 |
-| VizDense Canvas with M4 | 16.7 | 17.3 | 677 |
-| visx LinePath | 16.5 | 17.8 | — |
-| Highcharts SVG | 16.3 | 158.7 | — |
-| Highcharts Boost, explicit update | 150.6 | 40.4 | — |
-| ECharts | 16.6 | 24.8 | 100,000 |
-| ECharts with LTTB | 16.6 | 25.0 | 796 |
-| Chart.js | 16.7 | 16.6 | 100,000 |
-| Chart.js with LTTB | 16.7 | 16.6 | 800 |
-
-The table shows 100,000 input rows. A dash means the adapter did not report a count. Counts describe what each adapter reported and can differ from the number of pixels or marks drawn. The comparison used React 18.3.1, @visx/shape 4.0.0, Highcharts 13.1.1, ECharts 6.1.0 and Chart.js 4.6.3.
-
-- **Variation.** Each configuration ran in forward and reverse order. M4 replacement medians were 24.3 and 16.6 ms across the two passes. The pooled 17.3 ms is specific to this run. The paired experiment above used separate passes.
-- **Method.** Each pass used two warmups followed by nine color changes or five replacements. Source array generation, mounting and screenshots were outside the update timer. Formatting, preparation and rendering submission were inside it. The replacement fixture alternated a peak between 28% and 72% of the horizontal range. Both VizDense samplers used a budget of 800.
-- **Checks.** Pixel probes bracketed each batch to verify the color or peak changed and returned. The CSS-only Highcharts Boost control left the old pixels in place. Its elapsed times are excluded. The explicit color update passed.
-- **Scope.** The comparison covered 504 color changes and 260 replacements across 1,000 and 100,000 rows, including the CSS-only control. The [measurement file](bench/dense/results/2026-12-17.jsonl) includes both sizes.
+Medians of 20 corrections after four warmups. The [live results](bench/execution/results/stream-2026-12-17.jsonl) identify SwiftShader for both WebGL cases. Both viewport sizes used the same computer. Physical phone performance remains unmeasured.
 
 ## Rerun the checks
 
@@ -134,6 +85,7 @@ From the repository root with Node.js 22 or 24, install the locked dependencies 
 ```sh
 npm ci --strict-peer-deps --ignore-scripts=false
 npx --no-install playwright-core install chromium-headless-shell
+for n in 512 32768 200000; do node bench/interaction/run.mjs "$n" nearest; done
 node bench/dense/run.mjs
 node bench/dense/stream.mjs
 node bench/execution/run.mjs
@@ -142,8 +94,8 @@ node bench/execution/duckdb.mjs
 node bench/offscreen/run.mjs
 ```
 
-The [dense chart runners](bench/dense/README.md) exercise palette changes, selections and live corrections. To require hardware WebGL on a Mac with Chrome installed, run `VZF_METAL=1 node bench/dense/stream.mjs`. The historical paired and cross-library experiments used a separate harness. The repository contains their recorded samples. The commands above cover VizFootprint only.
+The [dense chart runners](bench/dense/README.md) exercise palette changes, selections and live corrections. To require hardware WebGL on a Mac with Chrome installed, run `VZF_METAL=1 node bench/dense/stream.mjs`.
 
-Each line in the [dated results](bench/dense/results/2026-12-17.jsonl) describes one pass. Combine the `ms` arrays for matching test, chart and input size, keeping revisions separate for paired tests and strategies separate for selections. Sort the pooled times to take the median. Entries with `ok: false` contain no timings. Times are stored at 0.1 ms resolution. The paired runs include `jsMs` and the live runs include `prepareMs`.
+Run `node bench/execution/summary.mjs` to verify the medians directly from the saved runner outputs. To summarize another day, save the four matching JSONL files under the same prefixes with a new date and pass it as the argument. Keep browser, hardware and workload fixed for a comparison.
 
-This guide, the sample data and the benchmark runners live in the Git repository. They are excluded from the npm archive.
+[Older rendering samples](bench/dense/results/2026-12-17.jsonl) used a different harness and an earlier search implementation. They are archived separately and excluded from the tables above. This guide and the benchmark files live in the repository, outside the npm archive.

@@ -798,7 +798,9 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 
 ## Execution costs
 
-Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for repeated heavy updates when responsiveness matters. A local Chromium run on 100,000 shuffled samples let a timer run after 19.3 ms with a reused worker versus 52.3 ms directly. Preparing the plot and querying its nearest mark took 78.7 ms versus 52.1 ms. These are medians of seven runs. The repository’s `PERFORMANCE.md` records the method, hardware constraints and raw results.
+Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for heavy updates when responsiveness matters. On 100,000 shuffled samples a timer ran after 8.6 ms with a reused worker and 33.0 ms directly. Preparing and querying the plot took 45.0 and 32.9 ms respectively. The repository’s `PERFORMANCE.md` links to the seven runs per mode and explains the limits.
+
+**Pick the level of detail.** For a fixed target, use `sampling: 'm4'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md) without a budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
 
 ## Dashboard foundations
 

@@ -1,8 +1,8 @@
 {"chromium":"149.0.7827.55","node":"v24.21.0","workload":"shuffled M4"}
-{"mode":"sync","n":100000,"typedInputBytes":0,"pageHeapBytes":{"before":12850334,"sampledMax":15946022,"after":15946022,"increase":3095688},"samples":4,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"inline","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8454938,"sampledMax":30096743,"after":30096743,"increase":21641805},"samples":5,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"sliced","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8597695,"sampledMax":34188831,"after":34188831,"increase":25591136},"samples":42,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"worker","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8666367,"sampledMax":18173362,"after":18173362,"increase":9506995},"samples":48,"verified":{"drawn":797,"gaps":2,"runs":3}}
+{"mode":"sync","n":100000,"typedInputBytes":0,"pageHeapBytes":{"before":7285784,"sampledMax":18981092,"after":18981092,"increase":11695308},"samples":4,"verified":{"drawn":797,"gaps":2,"runs":3}}
+{"mode":"inline","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":14908052,"sampledMax":28520041,"after":28520041,"increase":13611989},"samples":5,"verified":{"drawn":797,"gaps":2,"runs":3}}
+{"mode":"sliced","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8600857,"sampledMax":32239277,"after":32239277,"increase":23638420},"samples":40,"verified":{"drawn":797,"gaps":2,"runs":3}}
+{"mode":"worker","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8644009,"sampledMax":23267849,"after":16168468,"increase":14623840},"samples":28,"verified":{"drawn":797,"gaps":2,"runs":3}}
 {"action":"release","n":100000,"reads":50000,"workers":2,"retired":false,"replies":1,"original":"verified","independent":"verified"}
 {"action":"abort","n":100000,"reads":50000,"workers":2,"retired":true,"replies":0,"original":"AbortError","independent":"verified"}
 {"action":"supersede","n":100000,"reads":50000,"workers":3,"retired":true,"replies":0,"original":"AbortError","independent":"verified","replacement":"verified"}

@@ -1,6 +1,6 @@
 # Dense chart checks
 
-[Performance results and methodology](../../PERFORMANCE.md) · [Recorded samples](results/2026-12-17.jsonl)
+[Performance results and methodology](../../PERFORMANCE.md) · [Selections](../execution/results/selection-2026-12-17.jsonl) · [Live data](../execution/results/stream-2026-12-17.jsonl)
 
 Run these local fixtures from the project root after building core and UI.
 Use the same Chromium executable for comparisons. Both commands print JSON

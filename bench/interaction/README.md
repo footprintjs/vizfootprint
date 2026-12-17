@@ -23,10 +23,26 @@ node bench/interaction/run.mjs 200000 nearest
 on a sampled mark with a maximum distance of 0.012, equivalent to 12 units
 on a 1,000-unit square. Both request one neighbor and include ties.
 
-Automatic mode scans on the first nearest query. On a local Apple M5 Pro
-with Node 24.21, one 200,000-point run took 9.0 ms for the first uniform
-tap, 18.4 ms for the second while building the grid, then 0.006 ms at
-the median. Clustered taps took 8.5 ms, 20.0 ms while starting the tree,
-then 0.165 ms at the median. These are search timings on one machine.
-Repeat the comparison with your own redraw rate and distribution before
-pinning a strategy. A tree can split more branches as a pointer moves.
+Automatic mode scans on the first nearest query. After that it uses a grid for
+small neighborhoods on evenly spread data, including unbounded nearest.
+It keeps the tree available for dense clusters and scans for broad requests
+that need many points. A forced strategy can pay its build cost on query one.
+An automatic choice can pay on query two. Always compare both.
+
+[Recorded nearest and tap results](results/2026-12-17.jsonl) include automatic
+placement and all three explicit strategies for the sizes above. These are
+search timings only. Repeat them with the redraw rate and distribution you
+expect. The density check does not know where a future tap will land.
+
+## Repeated searches at 200,000 points
+
+Median time in milliseconds for queries 3 through 51. The build and first lookup are excluded here and recorded in the linked file. Each row used the same targets for every strategy.
+
+| Points | Query | Auto | Grid | Tree | Scan |
+| --- | --- | ---: | ---: | ---: | ---: |
+| uniform | nearest | 0.0078 | 0.0052 | 0.1425 | 4.8048 |
+| uniform | tap | 0.0053 | 0.0048 | 0.2499 | 5.1898 |
+| clustered | nearest | 0.0237 | 0.0052 | 0.0153 | 5.2519 |
+| clustered | tap | 0.2396 | 0.9175 | 0.2756 | 4.8822 |
+
+The grid won for well-spread targets. Taps on the dense cluster favored the tree. For the same cloud, nearest queries aimed across its much broader middle region favored the grid. Auto uses the overall density and cannot predict where the user will tap.
