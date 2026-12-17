@@ -41,7 +41,10 @@ export function relationsAt(session: LiveSession): readonly RelationEdge[] {
   const derived = derivedTablesAt(session);
   if (derived.size === 0) return session.runtime.relations;
   const minted: RelationEdge[] = [];
-  for (const table of derived.values()) if (table.relation !== undefined) minted.push(table.relation);
+  for (const table of derived.values()) {
+    const { relation } = table;
+    if (relation !== undefined) minted.push(relation);
+  }
   return [...session.runtime.relations, ...minted];
 }
 

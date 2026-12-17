@@ -132,6 +132,21 @@ describe('one act, one commit, one table', () => {
     expect(answer['relations']).toEqual(o.relations);
   });
 
+  it('keeps a two-column grouping visible without inventing a link on either column', async () => {
+    const s = buildDashboard(defWith({
+      ...byDisease(),
+      pairs: { builtin: 'aggregate', table: 'cells', name: 'pairs', ops: 1, groupBy: ['disease', 'kind'], measures: [TOTAL] },
+    })).createSession();
+    await s.declareAnalysis('pairs', { cause });
+    expect(await rowsOf(s, 'pairs')).toHaveLength(3);
+    expect((await s.overview()).relations).toEqual([]);
+
+    await s.declareAnalysis('by_disease', { cause });
+    const overview = await s.overview();
+    expect(overview.tables.find(t => t.name === 'pairs')?.derived?.groupBy).toEqual(['disease', 'kind']);
+    expect(overview.relations.map(r => r.to.table)).toEqual(['by_disease']);
+  });
+
   it('the commit says which data it was true of — the PARENT it read, not the session default', async () => {
     const both: DashboardDef = {
       ...defWith({ by_disease: { builtin: 'aggregate', table: 'other', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [TOTAL] } }),
