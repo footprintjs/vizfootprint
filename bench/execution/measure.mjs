@@ -19,7 +19,7 @@ export function lineCase(n, shuffled) {
     return { id, x: Math.floor(rank / 2), y };
   });
   const snapshot = { rows, version: 17 };
-  const options = { kind: 'line', width: 960, height: 320, sampling: 'm4', budget: 800, xRange: [0, n * 0.45] };
+  const options = { kind: 'line', width: 960, height: 320, sampling: 'bucket-envelope', budget: 800, xRange: [0, n * 0.45] };
   function inspect(plot) {
     const { points, summary, starts, xDomain, yDomain } = plot;
     const detail = [0, Math.floor(points.length / 2), points.length - 1].map(i => plot.detail(points[i].id));
@@ -46,7 +46,7 @@ function pointCase(n) {
   const points = Array.from({ length: n }, () => ({ x: random(), y: random() }));
   points[1] = { ...points[0] };
   const box = { left: 0.25, top: 0.25, right: 0.35, bottom: 0.35 };
-  // A second unbounded nearest call forces automatic mode past its first scan.
+  // Check both the coincident tie and a different five-neighbor search.
   const query = index => [index.nearest(points[0]), index.nearest({ x: 0.4, y: 0.6 }, { k: 5 })];
   const scan = createPointIndex(points, { strategy: 'scan' });
   const expected = query(scan), inside = scan.box(box);
@@ -57,7 +57,7 @@ function pointCase(n) {
     query,
     check(index, hit, mode) {
       equal(index.size, n);
-      equal(index.lastStrategy, mode === 'sync-auto' ? 'grid' : 'kd-tree');
+      equal(index.lastStrategy, 'kd-tree');
       equal(hit, expected);
       equal(index.box(box), inside);
     },
@@ -88,6 +88,13 @@ function runner(strategy) {
   };
 }
 
+// Exercise the actual shipped worker URL and its readiness handshake in auto.
+function automatic() {
+  const routes = [];
+  const executor = createBrowserExecution({ onRoute: place => routes.push(place) });
+  return { executor, routes };
+}
+
 async function measure(test, mode, executor) {
   await frame();
   const start = performance.now();
@@ -112,25 +119,32 @@ export async function compare(workload, n, repeats) {
   const points = workload === 'points';
   const test = points ? pointCase(n) : lineCase(n, workload === 'shuffled');
   const direct = points ? ['sync-auto', 'sync-tree'] : ['sync'];
-  const modes = [...direct, 'inline', 'sliced', 'worker-cold', 'worker-reused'];
+  const modes = [...direct, 'auto-cold', 'auto-reused', 'inline', 'sliced', 'worker-cold', 'worker-reused'];
   const byMode = Object.fromEntries(modes.map(mode => [mode, []]));
-  const local = { inline: runner('inline'), sliced: runner('sliced'), 'worker-reused': runner('worker') };
+  const local = { 'auto-reused': automatic(), inline: runner('inline'), sliced: runner('sliced'), 'worker-reused': runner('worker') };
   try {
     // Start a worker before measuring reuse and warm the direct and inline paths.
     for (let pass = 0; pass <= repeats; pass++) {
       for (let step = 0; step < modes.length; step++) {
         const mode = modes[(pass + step) % modes.length];
-        const fresh = mode === 'worker-cold' ? runner('worker') : undefined;
+        const fresh = mode === 'worker-cold' ? runner('worker') : mode === 'auto-cold' ? automatic() : undefined;
         const session = local[mode] ?? fresh;
         try {
           const times = await measure(test, mode, session?.executor);
+          if (session?.routes) {
+            const expected = workload === 'ordered' || n < 50_000 ? 'inline' :
+              navigator.hardwareConcurrency === 1 ? 'sliced' : 'worker';
+            equal(session.routes.splice(0), [expected]);
+            test.verified.automaticRoute = expected;
+          }
           if (pass > 0) byMode[mode].push(times);
         } finally {
-          fresh?.finish(1);
+          if (fresh?.routes) fresh.executor.close();
+          else fresh?.finish(1);
         }
       }
     }
-    for (const runner of Object.values(local)) runner.finish(repeats + 1);
+    for (const runner of Object.values(local)) runner.finish?.(repeats + 1);
   } finally {
     for (const runner of Object.values(local)) runner.executor.close();
   }

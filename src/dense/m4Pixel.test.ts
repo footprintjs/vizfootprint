@@ -60,12 +60,30 @@ describe('M4 per drawing column', () => {
     expect(plot.detail('7')).toEqual(rows.slice(6, 8));
     expect(plot.yDomain).toEqual([0, 4]);
     expect(data.plot({ ...options, budget: 16 })).toBe(plot);
-    expect(() => data.plot({ ...options, budget: 15 })).toThrow(/m4-pixel/);
+    expect(data.plot({ ...options, budget: 15 })).toBe(plot);
+    expect(data.plot({ ...options, budget: Number.MAX_SAFE_INTEGER })).toBe(plot);
+    expect(() => data.plot({ ...options, budget: 0 })).toThrow(/budget/);
     expect(() => data.plot({ ...line, kind: 'scatter' })).toThrow(/scatter/);
     const old = data.plot({ ...options, sampling: 'm4' });
     expect(ids(old)).toEqual(['0', '1', '3', '2', '4', '5', '6', '7']);
     expect(old.summary.budget).toBe(16);
     expect(data.plot({ ...options, sampling: 'm4', budget: 16 })).toBe(old);
+  });
+
+  it('switches between a shared 800-point target and M4 at width 320 without truncating any column', () => {
+    const rows = Array.from({ length: 308 }, (_, x) => group(x + '-', x + 0.5)).flat();
+    const data = prepareDenseData({ rows, version: 1 });
+    const common = { ...line, width: 320, xRange: [0, 308] as const, budget: 800 };
+    const limited = data.plot({ ...common, sampling: 'bucket-envelope' });
+    expect(limited.summary).toMatchObject({ sampling: 'bucket-envelope', budget: 800 });
+    expect(limited.summary.drawn).toBeLessThanOrEqual(800);
+    const legacy = data.plot({ ...common, sampling: 'm4' });
+    expect(legacy.summary).toEqual({ ...limited.summary, sampling: 'm4' });
+    expect(legacy.points).toEqual(limited.points);
+    expect(legacy.detail('0-0')).toEqual(limited.detail('0-0'));
+    const pixel = data.plot(common);
+    expect(pixel.summary).toMatchObject({ sampling: 'm4-pixel', budget: 1232, drawn: 1232 });
+    expect(ids(pixel)).toEqual(rows.map(row => row.id));
   });
 
   it('uses the displayed column even when projection rounds an observation onto a boundary', () => {
@@ -86,7 +104,7 @@ describe('M4 per drawing column', () => {
       for (const xRange of [[0, 4], [1, 1], [-2, -1], [-Number.MAX_VALUE, Number.MAX_VALUE]] as const) {
         const options = { ...line, xRange };
         const sync = prepareDensePlot(source, options);
-        const plot = await prepareDensePlotAsync(source, options, { executor });
+        const plot = await prepareDensePlotAsync(source, { ...options, budget: 1 }, { executor });
         expect(plot.points).toEqual(sync.points);
         expect(plot.summary).toEqual(sync.summary);
         expect(plot.starts).toEqual(sync.starts);
@@ -101,7 +119,7 @@ describe('M4 per drawing column', () => {
           expect(plot.nearest(plot.mark('b1')!, 0)).toEqual(['b1', 'c1']);
         }
       }
-      await expect(prepareDensePlotAsync(source, { ...line, budget: 1 }, { executor })).rejects.toThrow(/m4-pixel/);
+      await expect(prepareDensePlotAsync(source, { ...line, budget: 0 }, { executor })).rejects.toThrow(/budget/);
     } finally {
       executor.close();
     }

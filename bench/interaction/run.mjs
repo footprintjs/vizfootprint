@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 // After npm run build, run node bench/interaction/run.mjs [point-count] [nearest].
 import { deepEqual, ok } from 'node:assert/strict';
 import { createPointIndex } from 'vizfootprint/interaction';
@@ -40,6 +41,7 @@ for (const distribution of ['uniform', 'clustered']) {
       const first = run(index, probes[0]);
       const firstMs = performance.now() - start;
       const firstStrategy = index.lastStrategy;
+      if (strategy === 'auto') deepEqual(firstStrategy, count < 512 ? 'scan' : 'kd-tree');
       deepEqual(first, reference[0]);
       const timings = [];
       const visits = { [firstStrategy]: 1 };
@@ -56,9 +58,9 @@ for (const distribution of ['uniform', 'clustered']) {
       const warmMs = timings.slice(1).sort((a,b) => a-b)[24];
       timings.sort((a,b) => a-b);
       const medianMs = (timings[24] + timings[25]) / 2;
-      console.log(JSON.stringify({ node:process.version, count, distribution, query, strategy,
+      record({ node:process.version, count, distribution, query, strategy,
         firstStrategy, secondStrategy, firstMs, secondMs, warmMs, medianMs,
-        visits, totalMs: firstMs + timings.reduce((sum, ms) => sum + ms, 0) }));
+        visits, totalMs: firstMs + timings.reduce((sum, ms) => sum + ms, 0) });
     }
   }
 }

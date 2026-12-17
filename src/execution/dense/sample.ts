@@ -54,7 +54,7 @@ function envelope(p: Run, start: number, end: number, keep: Retain, edges: boole
 }
 
 // One pass over a sorted run, with no allocation for empty horizontal bins.
-function m4(run: Run, keep: Retain, bin: (x: number) => number) {
+function bucketEnvelope(run: Run, keep: Retain, bin: (x: number) => number) {
   let start = 0, bucket = bin(run[0]!.x);
   for (let i = 1; i < run.length; i++) {
     const next = bin(run[i]!.x);
@@ -68,14 +68,14 @@ function m4(run: Run, keep: Retain, bin: (x: number) => number) {
 }
 
 /** Split spare capacity across runs after reserving their endpoints and extrema.
- * M4 takes up to four slots including the bucket endpoints. Min/max and LTTB
+ * A bucket envelope uses up to four slots including its endpoints. Min/max and LTTB
  * reserve the two run endpoints separately from their interior buckets. */
 export function sample<T extends Reading>(runs: readonly (readonly T[])[], sampling: DenseGeometry['sampling'], budget: number,
   scale: Projection, visit: (run: readonly T[]) => Retain) {
   // Even a short run may contain several observations in the same drawing column.
   // Reopen the bucket at each gap, including gaps between points with identical x.
   if (sampling === 'm4-pixel') {
-    for (const run of runs) m4(run, visit(run), scale.column);
+    for (const run of runs) bucketEnvelope(run, visit(run), scale.column);
     return;
   }
   const slots = sampling === 'lttb' ? 1 : 2;
@@ -96,9 +96,9 @@ export function sample<T extends Reading>(runs: readonly (readonly T[])[], sampl
       for (let i = 0; i < n; i++) keep(i, i, i + 1);
       continue;
     }
-    if (sampling === 'm4') {
+    if (sampling === 'bucket-envelope' || sampling === 'm4') {
       const left = run[0]!.x, right = run[n - 1]!.x, count = Math.floor(target / 4);
-      m4(run, keep, x => Math.min(count - 1, Math.floor(unit(x, left, right) * count)));
+      bucketEnvelope(run, keep, x => Math.min(count - 1, Math.floor(unit(x, left, right) * count)));
       continue;
     }
     const buckets = Math.floor((target - 2) / slots);

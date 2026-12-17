@@ -13,7 +13,8 @@ it('separates runs when a wide window projects every source x into one column', 
   expect([...plot.ordinals]).toEqual([0, 2, 3, 4, 6, 8]);
   expect([...plot.starts]).toEqual([0, 4]);
   expect([...plot.members]).toEqual([0, 1, 2, 3, 4, 6, 7, 8]);
-  expect(() => runDense({ xy, options: { ...options, budget: defaultDenseBudget(640, 'm4') } })).toThrow(/m4-pixel/);
+  expect(runDense({ xy, options: { ...options, budget: defaultDenseBudget(640, 'm4') } })).toEqual(plot);
+  expect(runDense({ xy, options: { ...options, budget: 1 } })).toEqual(plot);
 });
 
 it('fixes geometry for the lifetime of a sliced plot even if the host resizes mid-job', () => {

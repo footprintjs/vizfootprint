@@ -35,7 +35,7 @@ export function capture({ rows, version }: DenseSnapshot) {
     if (x < last) ordered = false;
     last = x;
   }
-  return { version, source, input, view: denseViews(input, ordered) };
+  return { version, source, input, ordered, view: denseViews(input, ordered) };
 }
 
 export type DenseSource = ReturnType<typeof capture>;

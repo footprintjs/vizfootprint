@@ -6,14 +6,15 @@
 - Load the session adapter, theme, chart primitives, layout, sheet or time controls separately. The original UI imports remain available.
 - Avoid embedding a second copy of packaged source files in source maps. Keep sources beside the build for source-level debugging.
 
-- Validate picked fields against the chart row key. A dispatch-only adapter must supply `idField`. Direct charts use `id` unless configured otherwise. Pending scatter plots accept background clears, and invalid coordinates no longer disable nearby valid marks.
-- Use the grid for repeated nearest searches on evenly spread data. Retain the initial scan and choose the tree for clustered neighborhoods.
-- Preserve extrema per plot column with `sampling: 'm4-pixel'`. The budgeted `m4` setting keeps its existing behavior.
-- Increase agent mark contrast in the accessible light theme. Preserve signed infinity in the standalone compensated sum.
-
-- Bound startup fallback to 64 MiB of input per dashboard by default. Use `wasmLimits` to change that limit and manage database operations. Release owned resources on failed opens and loads.
-- Add lazy execution adapters for preparing dense plots and point indexes. Auto can move numeric work to a module worker. The existing synchronous calls remain available.
-- Opt into OffscreenCanvas on dense charts. The host keeps selection and keyboard behavior. Canvas handles unavailable worker rendering.
+- Session pickers require a declared table key. Dispatch-only hosts must pass `idField`. Direct charts with a key other than `id` must pass that field as `idField`.
+- Pending scatter plots accept background clears. Taps on stale or duplicate IDs now fall through to the brush. Region coordinates outside ±1e9 return `invalid`. Navigation and Escape recover when a redraw removes the current mark.
+- Automatic search scans fewer than 512 points and uses a static k-d tree from 512 onwards, independent of the first gesture. Callers can still request a grid explicitly.
+- **Breaking for exhaustive switches** over `DenseSampling`. Use `'m4-pixel'` for first, minimum, maximum and last observations per occupied plot column and continuous run. This mode derives its own budget. Use `'bucket-envelope'` for an approximate target. Legacy `'m4'` retains its budgeted behavior.
+- Increase agent mark contrast in `accessibleLight`. Its `onAgent` text is now white. The compensated sum preserves signed infinity and rejects non-number inputs with a TypeError.
+- If owned DuckDB startup times out, close late handles and attempt memory fallback under the dashboard's aggregate input limit (64 MiB by default). Set `wasmLimits.maxFallbackBytes` to zero to refuse it. Loads and queries never switch engines on timeout.
+- Add lazy execution adapters for dense plots and point indexes. Auto considers the job and its size. If the default worker fails to start, work can continue locally before transfer. Dispatched work is never replayed.
+- Allow bursts of chart jobs and credit the old job when replacing work by key. Explicit queue limits still apply.
+- Opt into OffscreenCanvas on dense charts. The keyboard control stays mounted during redraw and resumes after the new picture lands. Canvas handles unavailable worker rendering.
 
 ## 10.1.0 — 2026-12-17
 

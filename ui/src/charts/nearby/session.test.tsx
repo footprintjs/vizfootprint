@@ -28,6 +28,23 @@ const at = (el: Element) => ({
   button: 0,
 });
 
+it.each([false, true])('uses only a declared table key when selecting a mark (keyed %s)', async keyed => {
+  const sales = keyed ? { rows: SALES, key: 'id' } : { rows: SALES };
+  const session = buildDashboard({ ...linkedDef(), data: { sales } }).createSession();
+  const view = createSessionView(sessionSource(session), { as: 'user' });
+  await view.refresh();
+  function Chart() {
+    const { chart } = useViewInteractions(view, 'A', { nearby: { ...base, k: 1 } });
+    return <VizScatter {...config} {...chart} />;
+  }
+  const r = render(<Chart />);
+  const slider = r.getByRole('slider', { name: /Select by nearest/ });
+  fireEvent.focus(slider);
+  await act(async () => { fireEvent.keyDown(slider, { key: 'Enter' }); });
+  expect(session.log.records).toHaveLength(keyed ? 1 : 0);
+  expect(r.getByRole('status').textContent).toMatch(keyed ? /1 row selected/ : /Declare a table key.*No change/);
+});
+
 it('previews without a step, commits once, sends a delta, then restores by identity at a different width', async () => {
   const session = buildDashboard(linkedDef()).createSession();
   const view = createSessionView(sessionSource(session), { as: 'user' });

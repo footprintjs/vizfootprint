@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 /** node bench/dense/stream.mjs after a build. VZF_METAL=1 requires Chrome and Apple hardware. */
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
@@ -46,7 +47,7 @@ try {
       const samples = await page.evaluate(() => window.run.measure());
       assert.equal(samples.length, 20);
       assert.deepEqual(errors, []);
-      console.log(JSON.stringify({browser: browser.version(), renderer, device, width, emulatedTouch: mobile, n, samples}));
+      record({browser: browser.version(), renderer, device, width, emulatedTouch: mobile, n, samples});
     } finally {
       await page.close();
     }

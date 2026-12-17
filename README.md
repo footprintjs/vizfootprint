@@ -740,7 +740,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 79 released · 17 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 79 released · 30 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -800,7 +800,7 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 
 Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for heavy updates when responsiveness matters. On 100,000 shuffled samples a timer ran after 8.6 ms with a reused worker and 33.0 ms directly. Preparing and querying the plot took 45.0 and 32.9 ms respectively. The repository’s `PERFORMANCE.md` links to the seven runs per mode and explains the limits.
 
-**Pick the level of detail.** For a fixed target, use `sampling: 'm4'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md) without a budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
+**Pick the level of detail.** For a target count, use `sampling: 'bucket-envelope'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md) without a budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
 
 ## Dashboard foundations
 
@@ -879,14 +879,14 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F64 | Released | Theme consistency | 10.1.0. All five checks passed in focused tests. Narrow layouts and keyboard focus were checked in Chromium. |
 | F65 | Released | Repaint without a layout pass | 10.1.0. Six palette states per renderer passed. One Canvas path build, one WebGL upload and link, selection retained. |
 | F66 | Released | Prepared data and indexes | 10.1.0. Prepared snapshots reuse geometry and the pick index. Both Node versions matched 1,600 reference plots. |
-| F67 | Released | M4 time-series sampling | 10.1.0. Each Node version passed 1,200 randomized M4 windows for order, exact source IDs, gaps and budget. |
+| F67 | Released | Budgeted line sampling | 10.1.0. Each Node version passed 1,200 randomized bucket windows for order, exact source IDs, gaps and budget. |
 | F68 | Released | Accessible presets | 10.1.0. Light and dark presets passed tests for label, focus and series contrast. The interactive demo switched presets at 320, 390 and 1280 px. |
 | F69 | Released | Browser and device measurements | 10.1.0. The 764 chart updates, 180 paired updates and 80 live corrections completed. Apple Metal and emulated touch kept the selection. All three demo widths passed. |
 | F70 | Testing | DuckDB resource limits | Both Node versions passed 146 focused tests. Six bytes admitted and five refused in Chromium. Pending release. |
 | F71 | Testing | Plain JS execution adapters | Tested cancellation, queue limits, disposal and delayed completion. The local archive resolved 72 entries. Pending release. |
-| F72 | Testing | Background M4 projection | Real workers and direct plots matched for sorted and shuffled samples. Pending release. |
+| F72 | Testing | Background line projection | Real workers and direct plots matched for sorted and shuffled samples. Pending release. |
 | F73 | Testing | Background point index | Four query types matched a scan including ties. Three browser widths restored the same picks. Pending release. |
-| F74 | Testing | Automatic placement | Compared 10k, 50k and 100k inputs. Auto kept the small point search local beside a worker plot. Pending release. |
+| F74 | Testing | Automatic placement | Auto kept an ordered line inline at 100,000 rows and offloaded it at 150,000, with the index still local. Pending release. |
 | F75 | Testing | OffscreenCanvas | Twelve image pairs matched Canvas. Tested keyboard, fallback and stale frames. Pending release. |
 | F76 | Testing | Headless dense plots | The headless example ran in Node. Core and UI share one implementation. Pending release. |
 | F77 | Testing | Interaction rules | 543 focused tests passed. All 9,792 measured queries matched a full scan. Pending release. |
@@ -894,11 +894,24 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F79 | Testing | Runtime navigation | Thirteen session folders have guides and adjacent tests. The relocated assertions match their originals. Pending release. |
 | F80 | Testing | Dashboard definitions | 2,119 focused tests passed, including five existing interaction cases. Pending release. |
 | F81 | Testing | Session adapter | 414 adapter tests passed. SessionView now uses a small facade. Pending release. |
-| F82 | Testing | Small core modules | Zero static cycles or core-to-UI imports across 1,621 compiled modules. No production file exceeds 400 lines. Pending release. |
+| F82 | Testing | Small core modules | Retained the baseline of zero static cycles. Core imports checked independently of the UI. No production file exceeds 400 lines. Pending release. |
 | F83 | Testing | Thin chart adapters | 3,232 adapter and component tests passed. The architecture checks now need two fewer exceptions. Pending release. |
 | F84 | Testing | Lazy entries | All 751 prior UI names remain available. All eight built entry points checked against their declarations. Pending release. |
-| F85 | Testing | Package footprint | Both clean consumer profiles passed the packaged examples and bundle limits. The isolated host ran without React on Node 22 and 24. Pending release. |
-| F86 | Testing | Integrated verification | 32,220 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage on all four measures. Four demos passed at three widths. Pending release. |
+| F85 | Testing | Package footprint | Removing duplicate source text from source maps reduced the archive. Both consumer profiles passed bundle checks. The isolated host ran without React on Node 22 and 24. Pending release. |
+| F86 | Testing | Integrated verification | Both the library and Studio passed their local suites with one configured skip in the library. Both reached 100% coverage on all four measures. Four demos passed at three widths. Pending release. |
+| F87 | Testing | Queue admission | 16 simultaneous jobs and a 40 MB replacement passed. Three extra controls preserved prior work when a replacement could not fit. Pending release. |
+| F88 | Testing | Worker startup | Three 60,000-point builds completed in slices after one blocked worker startup. No dispatched job was replayed. Pending release. |
+| F89 | Testing | DuckDB startup | Timed-out startup recovered within budget. Late handles closed once. Named array properties were refused and missing values kept their byte cost. Pending release. |
+| F90 | Testing | Keyboard focus | The busy control kept focus in both the worker success and Canvas fallback paths. All 90 dense checks passed on Node 22 and 24. Pending release. |
+| F91 | Testing | Unkeyed tables | The same row is selectable with a declared key. The unkeyed case explains the missing key and records no step. Pending release. |
+| F92 | Testing | Automatic placement | Policy tests keep ordered lines through 100,000 rows inline. Unsorted lines and point trees still use the configurable 50,000 threshold. Pending release. |
+| F93 | Testing | M4 semantics | Separated pixel columns from the budgeted envelope and retained the legacy alias. The dense tests cover both routes. Pending release. |
+| F94 | Testing | Spatial index | Static tree from 512 points. Both Nodes passed all four search families and the sparse-to-dense case. Pending release. |
+| F95 | Testing | Keyboard navigation | The focused control recovers after filtering. Both Nodes passed the search and keyboard suite. Pending release. |
+| F96 | Testing | Dependency guard | A TypeScript scan checks core modules, including type imports, lazy imports, re-exports and require. The negative controls are caught. Pending release. |
+| F97 | Testing | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. Pending release. |
+| F98 | Testing | Reproducible timings | Built-in auto routes and focus checks passed a dry run. Clean-commit measurements follow. Pending release. |
+| F99 | Testing | Full integration | Verifying the combined source, installed archive and demos after independent review. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

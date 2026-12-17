@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 /** Exercise the actual browser WASM worker. Resolve every asset from the locked install. */
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
@@ -82,7 +83,7 @@ try {
   } finally {
     clearTimeout(timer);
   }
-  console.log(JSON.stringify({ chromium: browser.version(), requests, ...result, workersClosed: workers.length }));
+  record({ chromium: browser.version(), requests, ...result, workersClosed: workers.length });
 } finally {
   await browser.close();
 }

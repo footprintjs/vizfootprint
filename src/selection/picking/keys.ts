@@ -30,23 +30,30 @@ export type PickKeyAction =
  * without emitting a second selection. Navigation can repeat normally. */
 export function pickKeys(state: PickKeyState, input: PickKey): PickKeyAction | undefined {
   const { mode, marks, index, path, radius, canClear } = state;
-  const mark = marks[index];
-  if (!mark || input.altKey || input.ctrlKey || input.metaKey) return;
+  if (input.altKey || input.ctrlKey || input.metaKey) return;
+  if (input.key === 'Escape') return { kind: 'preview' };
+  if (!marks.length) return;
   const last = marks.length - 1;
+  // A redraw can retire the previously highlighted position. Clamp the
+  // destination of a move, but never activate a replacement on Enter.
+  const move = (delta: number): PickKeyAction => ({
+    kind: 'move', index: Number.isInteger(index) ? Math.max(0, Math.min(last, index + delta)) : 0,
+  });
   switch (input.key) {
     case 'ArrowLeft':
-    case 'ArrowUp': return { kind: 'move', index: Math.max(0, index - 1) };
+    case 'ArrowUp': return move(-1);
     case 'ArrowRight':
-    case 'ArrowDown': return { kind: 'move', index: Math.min(last, index + 1) };
+    case 'ArrowDown': return move(1);
     case 'Home': return { kind: 'move', index: 0 };
     case 'End': return { kind: 'move', index: last };
-    case 'Escape': return { kind: 'preview' };
     case 'Delete':
     case 'Backspace':
       if (!canClear || input.shiftKey) return;
       return { kind: input.repeat ? 'consume' : 'clear' };
     case 'Enter':
     case ' ': {
+      const mark = marks[index];
+      if (!mark) return;
       if (input.repeat) return { kind: 'consume' };
       if (mode === 'nearest') return { kind: 'pick', target: mark.id };
       const next = tracePick(mode, path, mark);

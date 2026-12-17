@@ -53,3 +53,17 @@ it('uses the preview vertices when closing a lasso, box or radius', () => {
   const long = Array.from({ length: 512 }, (_, x) => ({ x, y: 1 }));
   expect(tracePick('lasso', long, marks[0]!)).toEqual([...long.slice(0, 511), marks[0]]);
 });
+
+it('recovers keyboard navigation after shrinkage, without activating a different mark', () => {
+  const stale = { ...initial, marks: marks.slice(0, 2), index: 5, canClear: true };
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'End']) {
+    expect(pickKeys(stale, { key })).toEqual({ kind: 'move', index: 1 });
+  }
+  expect(pickKeys(stale, { key: 'Home' })).toEqual({ kind: 'move', index: 0 });
+  expect(pickKeys(stale, { key: 'Escape' })).toEqual({ kind: 'preview' });
+  expect(pickKeys(stale, { key: 'Backspace' })).toEqual({ kind: 'clear' });
+  expect(pickKeys({ ...stale, marks: [] }, { key: 'Escape' })).toEqual({ kind: 'preview' });
+  expect(pickKeys({ ...stale, index: -8 }, { key: 'ArrowRight' })).toEqual({ kind: 'move', index: 0 });
+  expect(pickKeys({ ...stale, index: NaN }, { key: 'ArrowRight' })).toEqual({ kind: 'move', index: 0 });
+  for (const key of ['Enter', ' ']) expect(pickKeys(stale, { key })).toBeUndefined();
+});

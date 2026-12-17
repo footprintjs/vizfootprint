@@ -12,7 +12,7 @@ All three durations start immediately before the React update and exclude genera
 - `readyMs` ends when the chart accepts interaction with the new picture. The worker path waits for the bitmap to reach the visible canvas.
 - `presentMs` ends at the second animation frame callback after readiness. This measures a presentation opportunity, including scheduling delays. It cannot determine when a physical display changed.
 
-Before printing a comparison the runner checks the requested renderers, one worker per mounted worker chart, matching keyboard picks and two full RGBA images. Each image must include the new peak and exclude the prior peak. Pixel reads follow all timed replacements to avoid changing the Canvas backend during measurement. A fallback, stale picture, mismatch or page error fails the run. Use the same browser and host when comparing measurements.
+Before printing a comparison the runner checks the requested renderers, one worker per mounted worker chart, focus retention on both redraws, matching keyboard picks and two full RGBA images. Each image must include the new peak and exclude the prior peak. Pixel reads follow all timed replacements to avoid changing the Canvas backend during measurement. A fallback, stale picture, mismatch or page error fails the run. Use the same browser and host when comparing measurements.
 
 ## Results on 17 December 2026
 

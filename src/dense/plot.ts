@@ -8,8 +8,9 @@ export interface DenseOptions {
   readonly height: number;
   readonly kind: 'line' | 'scatter';
   readonly sampling?: DenseSampling;
-  /** Target across all runs. Omit for m4-pixel, whose grid follows the plot width.
-   * Retaining gaps and endpoints takes priority. */
+  /** Positive integer target across runs. Gaps and endpoints take priority.
+   * 'm4-pixel' derives its own target from width and ignores any valid override.
+   * Use 'bucket-envelope' (legacy name 'm4') to set the target independently. */
   readonly budget?: number;
   /** Inclusive line window. Counts, y extent and run sampling use only rows inside it. */
   readonly xRange?: readonly [number, number];
@@ -58,9 +59,7 @@ export function geometry({ width, height, kind, sampling = 'none', budget = defa
   if (xRange !== undefined && (!Array.isArray(xRange) || xRange.length !== 2 || left === undefined)) {
     throw new RangeError('Expected inclusive finite x bounds for a line');
   }
-  const options = { width, height, kind, sampling, budget, left, right };
-  checkDenseGeometry(options);
-  return options;
+  return checkDenseGeometry({ width, height, kind, sampling, budget, left, right });
 }
 
 export interface Bucket {

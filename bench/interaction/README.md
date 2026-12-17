@@ -26,29 +26,15 @@ done
   A mismatch stops the run. [Reference tests](../../src/interaction/search/parity.test.ts)
   also compare with an independent full ordering.
 
-## Repeated searches at 200,000 points
+## First gesture and repeated searches
 
-Median time in milliseconds for queries 3 through 51. All four strategies see the
-same targets. The routes column lists the traversals used by automatic mode
-over all 51 queries, including the initial scan on a fresh nearest search.
+Automatic search scans below 512 points and uses a static k-d tree from
+512 onwards. [The strategy](../../src/interaction/search/README.md) is
+fixed for a snapshot before any gesture. The grid remains an explicit option.
 
-| Points | Query | Routes | Auto | Grid | Tree | Scan |
-| --- | --- | --- | ---: | ---: | ---: | ---: |
-| uniform | nearest | scan + grid | 0.0060 | 0.0065 | 0.0847 | 4.1096 |
-| uniform | tap | scan + grid | 0.0075 | 0.0045 | 0.1982 | 3.7204 |
-| uniform | box01 | grid | 0.3815 | 0.3419 | 0.4041 | 3.0247 |
-| uniform | box25 | scan | 3.7596 | 10.5605 | 10.9318 | 3.8576 |
-| uniform | radius | grid | 0.4253 | 0.4092 | 0.6185 | 3.1617 |
-| uniform | lasso | grid | 0.6631 | 0.5520 | 0.6944 | 3.6264 |
-| clustered | nearest | scan + grid | 0.0029 | 0.0033 | 0.0139 | 7.8229 |
-| clustered | tap | scan + kd-tree | 0.1798 | 0.7670 | 0.1472 | 4.3330 |
-| clustered | box01 | kd-tree + scan | 0.1264 | 0.1265 | 0.0770 | 2.0813 |
-| clustered | box25 | scan | 2.5439 | 11.5824 | 35.4055 | 2.6797 |
-| clustered | radius | kd-tree + scan | 0.0981 | 0.1250 | 0.0805 | 1.9660 |
-| clustered | lasso | kd-tree + scan | 0.1119 | 0.1008 | 0.0869 | 2.0173 |
-
-[Automatic selection](../../src/interaction/search/README.md) defers the first
-index build and keeps one index per picture. In the clustered run unbounded
-nearest used a grid. Taps on the data used the tree. The early requests may
-not represent later gestures. Compare the full time when the data changes often.
-The [browser benchmark](../../PERFORMANCE.md) also includes rendering.
+Run `node bench/interaction/mixed.mjs` for a second workload. Three quarters
+of 200,000 points lie in a square of side 0.02. Open with two sparse or
+two dense taps, then issue the same 300 nearest, 20-nearest or small-box
+queries in the cluster. Each of five passes includes the snapshot and build.
+The explicit scan checks every answer outside the timer. See the
+[performance guide](../../PERFORMANCE.md) for the measured tradeoffs.

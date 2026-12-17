@@ -27,8 +27,14 @@ export function gap(a: Bounds, b: Bounds): number {
 }
 
 export function extent(points: readonly Point[]): Bounds {
+  return sliceExtent(points, 0, points.length);
+}
+
+/** Indexing an existing projection avoids copying the coordinates into a new array. */
+export function sliceExtent(points: readonly Point[], start: number, end: number, ids?: Uint32Array): Bounds {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const point of points) {
+  for (let i = start; i < end; i++) {
+    const point = points[ids ? ids[i]! : i]!;
     x0 = Math.min(x0, point.x);
     x1 = Math.max(x1, point.x);
     y0 = Math.min(y0, point.y);

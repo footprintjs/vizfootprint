@@ -7,7 +7,7 @@ import { useInspection } from './useInspection.js';
 import { createPickPreview } from 'vizfootprint/selection';
 import { PickControls, PickStatus } from './PickControls.js';
 import { RowOutlines } from './outlines.js';
-import { picker, pickField, methodFor, validateNearby, emitPick, outlineIds, quantity, selectedKeys, type PickBinding } from './selection.js';
+import { picker, pickField, pickMethod, validateNearby, emitPick, outlineIds, pickQuantity, selectedKeys, type PickBinding } from './selection.js';
 import type { NearbyMark, NearbyInput, NearbyPlot, PickRegion } from './types.js';
 
 export function useNearbyMarks(
@@ -52,7 +52,7 @@ export function useNearbyMarks(
   function request(target: string | Point | PickRegion) {
     // No selectable picture yet. Let a tap take the ordinary brush path.
     if (!pick || !options || (field && binding.ready === false)) return 'miss';
-    const method = methodFor(target);
+    const method = pickMethod(target);
     let delivered = false;
     const hit = pick(target, {
       ...options,
@@ -62,8 +62,10 @@ export function useNearbyMarks(
         draft.show(
           [],
           delivered
-            ? outcome + ', ' + quantity(result.markIds.length, 'mark') + ' by ' + method
-            : 'Selection unavailable. No change.',
+            ? outcome + ', ' + pickQuantity(result.markIds.length, 'mark') + ' by ' + method
+            : options.idField === null
+              ? 'Selection unavailable. Declare a table key that matches the pick field. No change.'
+              : 'Selection unavailable. No change.',
         );
         inspection.show(method, result);
         options.onPick?.(result);

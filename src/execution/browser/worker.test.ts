@@ -61,9 +61,9 @@ it('dispatches only known operations and returns transferable buffers', async ()
   vi.stubGlobal('postMessage', post);
   vi.stubGlobal('onmessage', null);
   await import('./thread.js');
-  const send = (kind: string, input: unknown) =>
+  const send = (kind: string, input?: unknown, prepare?: true) =>
     (globalThis.onmessage as (e: MessageEvent) => unknown)(
-      new MessageEvent('message', { data: { kind, id: 8, input } }),
+      new MessageEvent('message', { data: { kind, id: 8, input, prepare } }),
     );
   await send('points', new Float64Array([1, 2]));
   await send('dense', {
@@ -71,6 +71,8 @@ it('dispatches only known operations and returns transferable buffers', async ()
     options: { kind: 'line', width: 320, height: 90, sampling: 'm4', budget: 32 },
   });
   await send('unknown', 0);
+  await send('dense', undefined, true);
+  expect(post.mock.calls[3]![0]).toEqual({ id: 8, ready: true });
   expect(post.mock.calls[0]![0].result.ids).toEqual(Uint32Array.of(0));
   expect(post.mock.calls[1]![0].result.ordinals).toEqual(Uint32Array.of(0));
   expect(post.mock.calls[1]![1].transfer).toHaveLength(5);

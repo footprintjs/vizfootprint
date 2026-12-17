@@ -1,6 +1,6 @@
 # Browser heap samples and cancellation
 
-After building core and UI, run `node bench/execution/resources/run.mjs` with the Playwright Chromium headless shell installed. The runner uses the [same shuffled M4 workload](../README.md) with 100,000 rows and the built public package. Playwright serves the files locally by intercepting browser requests. No network service is needed.
+After building core and UI, run `node bench/execution/resources/run.mjs` with the Playwright Chromium headless shell installed. The runner uses the [same shuffled bucket envelope workload](../README.md) with 100,000 rows and the built public package. Playwright serves the files locally by intercepting browser requests. No network service is needed.
 
 ## Page heap
 

@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { Point } from 'vizfootprint/interaction';
 import type { NearbyMark, PickMode, PickRegion } from './types.js';
 import type { RenderSelection } from '../../contract/types.js';
-import { quantity, pickKeys, pickRegion } from './selection.js';
+import { pickQuantity, pickKeys, pickRegion } from './selection.js';
 import type { createPickPreview } from 'vizfootprint/selection';
 
 type Draft = ReturnType<typeof createPickPreview>;
@@ -80,7 +80,7 @@ export function PickControls({ draft, mode, marks, choose, clear, radius, field 
         aria-label={label + '. Arrow keys move between marks. ' + hint + (clear ? ' Delete clears selected rows.' : '')}
         aria-valuemin={1}
         aria-valuemax={Math.max(1, points.length)}
-        aria-valuenow={index + 1}
+        aria-valuenow={Math.min(index + 1, Math.max(1, points.length))}
         aria-valuetext={
           p
             ? 'Mark ' + (index + 1) + ' of ' + points.length + ', ' + (p.rowIds?.join(', ') || p.id).slice(0, 160)
@@ -105,7 +105,7 @@ export function PickStatus({ draft, selected, origin, field }: {
 }) {
   const { message } = useSyncExternalStore(draft.subscribe, draft.read, draft.read);
   const method = origin ? ' by ' + origin.method + (origin.tied ? ', including ties' : '') : '';
-  const accepted = selected?.length ? quantity(selected.length, 'row') + ' selected' + method : '';
+  const accepted = selected?.length ? pickQuantity(selected.length, 'row') + ' selected' + method : '';
   return (
     <span role="status" aria-atomic="true" className="vzf-sr-only">
       {message || accepted || (field ? 'No rows selected by this control' : '')}

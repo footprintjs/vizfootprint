@@ -15,7 +15,13 @@ export function usePickGestures(
   request: (target: string | Point | PickRegion) => 'delivered' | 'unavailable' | 'miss',
   dropBrush?: () => void,
 ) {
-  const press = useMemo(() => pressTracker({ mode, plot, radius: options?.maxDistance, preview: draft }), [draft]);
+  // Renderers can recreate the plot object on each render. Retire a press
+  // on actual geometry, mode or radius changes, not a new object identity.
+  const radius = options?.maxDistance;
+  const press = useMemo(
+    () => pressTracker({ mode, plot, radius, preview: draft }),
+    [draft, mode, radius, plot?.left, plot?.top, plot?.right, plot?.bottom],
+  );
 
   function begin(ev: Press) {
     const chart = ev.currentTarget;

@@ -1,7 +1,9 @@
 import { indexOnSnapshot, type PointIndex } from '../../interaction/pointIndex.js';
 import { copy } from '../../interaction/coordinates.js';
 import type { Point } from '../../interaction/search/bounds.js';
-import { packTree, packSteps, validateTree } from './packed.js';
+import { packTree, packSteps } from '../../interaction/search/pack.js';
+import { automaticStrategy } from '../../interaction/search/choose.js';
+import { validateTree } from './packed.js';
 import type { Executor, RunOptions } from '../types.js';
 
 /** Opt in for repeat queries. Queries are synchronous and local once this resolves. */
@@ -11,6 +13,7 @@ export async function preparePointIndex(
 ): Promise<PointIndex> {
   options.signal?.throwIfAborted();
   const marks = Array.from(points, copy);
+  const strategy = automaticStrategy(marks.length);
   const xy = new Float64Array(marks.length * 2);
   for (let i = 0; i < marks.length; i++) {
     xy[i * 2] = marks[i]!.x;
@@ -22,13 +25,13 @@ export async function preparePointIndex(
       input: xy,
       size: marks.length,
       bytes: xy.byteLength,
-      compute: () => packTree(marks),
-      steps: () => packSteps(marks),
+      compute: () => packTree(marks, strategy),
+      steps: () => packSteps(marks, strategy),
       transfer: [xy.buffer],
     },
     options,
   );
   options.signal?.throwIfAborted();
   validateTree(marks, packed);
-  return indexOnSnapshot(marks, 'kd-tree', packed);
+  return indexOnSnapshot(marks, strategy, packed);
 }

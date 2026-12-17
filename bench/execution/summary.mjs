@@ -4,12 +4,20 @@ import { readFileSync } from 'node:fs';
 
 const date = process.argv[2] ?? '2026-12-17';
 assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+let revision;
 function read(prefix) {
   const filename = new URL(prefix + date + '.jsonl', import.meta.url);
   return readFileSync(filename, 'utf8')
     .trim()
     .split('\n')
-    .map((line) => JSON.parse(line));
+    .map((line) => {
+      const row = JSON.parse(line);
+      revision ??= row.commit;
+      assert.match(row.commit, /^[a-f0-9]{40}$/);
+      assert.equal(row.commit, revision, filename.pathname + ' uses a different commit');
+      assert.equal(row.dirty, false, filename.pathname + ' used a dirty checkout');
+      return row;
+    });
 }
 function median(values) {
   assert(values.length && values.every(Number.isFinite));
@@ -26,7 +34,7 @@ for (const [name, prefix] of [
   assert(batches.length && repeats > 0);
   for (const { n, mode, workload, samples, medians, verified } of batches) {
     assert.equal(samples.length, repeats);
-    if (name === 'paint') assert(verified.equalPixels);
+    if (name === 'paint') assert(verified.equalPixels && verified.retainedFocus);
     const times = {};
     for (const [field, expected] of Object.entries(medians)) {
       const measured = median(samples.map((row) => row[field]));
@@ -54,3 +62,19 @@ for (const { renderer, width, samples } of streams) {
   const time = (field) => median(samples.map((s) => s[field])).toFixed(2);
   console.log('live', renderer, width, samples[0].drawn, time('prepare'), time('total'));
 }
+
+const searches = read('../interaction/results/');
+assert.equal(searches.length, 192);
+for (const row of searches.filter(r => r.strategy === 'auto')) {
+  assert.deepEqual(row.visits, { [row.count < 512 ? 'scan' : 'kd-tree']: 51 });
+}
+const stress = read('../interaction/results/mixed-');
+assert.equal(stress.length, 18);
+for (const row of stress) {
+  assert.equal(row.samples.length, 5);
+  console.log('mixed', row.query, row.start, row.strategy, median(row.samples.map(s => s.totalMs)).toFixed(1));
+}
+assert.equal(read('resources/results/').length, 8);
+assert.equal(read('results/sampling-').length, 1);
+assert.equal(read('results/duckdb-').length, 1);
+console.log('Verified source', revision);

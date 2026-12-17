@@ -1,21 +1,27 @@
 import { expect, it } from 'vitest';
 import { pointSearch } from './index.js';
 
-it('does not partition when the first request misses the root, and reuses visited branches', () => {
+it('builds once, reads no coordinates on a complete miss and never partitions during a query', () => {
   let reads = 0;
   const points = Array.from({ length: 8192 }, (_, i) => ({
     get x() { reads++; return i; },
     get y() { reads++; return 0; },
   }));
   const search = pointSearch(points, 'kd-tree');
+  expect(reads).toBeGreaterThan(0);
+  reads = 0;
   expect(search.box(-5, -1, -1, 1)).toEqual([]);
-  expect(reads).toBeLessThanOrEqual(points.length * 4);
+  expect(reads).toBe(0);
   reads = 0;
   expect(search.nearest(1, 0, 1, Infinity, -1)).toEqual([1]);
   const cold = reads;
   reads = 0;
   expect(search.nearest(1, 0, 1, Infinity, -1)).toEqual([1]);
-  expect(reads).toBeLessThan(cold);
+  expect(reads).toBe(cold);
+  expect(reads).toBeLessThanOrEqual(32);
+  reads = 0;
+  expect(search.nearest(8191, 0, 1, Infinity, -1)).toEqual([8191]);
+  expect(reads).toBeLessThanOrEqual(32);
 });
 
 it('prunes both halves when the query falls in the gap between them', () => {

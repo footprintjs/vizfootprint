@@ -1,3 +1,4 @@
+import { record } from '../../source.mjs';
 /** From the built checkout: node bench/execution/resources/run.mjs */
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,7 @@ try {
   await page.goto('https://dense.test/');
   await page.evaluate(async () => { window.probe = await import('/measure.js'); });
   const devtools = await page.context().newCDPSession(page);
-  const output = [{ chromium: browser.version(), node: process.version, workload: 'shuffled M4' }];
+  const output = [{ chromium: browser.version(), node: process.version, workload: 'shuffled bucket envelope' }];
   for (const mode of ['sync', 'inline', 'sliced', 'worker']) {
     await devtools.send('HeapProfiler.collectGarbage');
     output.push(await page.evaluate(m => window.probe.memory(m), mode));
@@ -39,7 +40,7 @@ try {
     output.push(await page.evaluate(a => window.probe.duringCompute(a), action));
   }
   if (errors.length) throw errors[0];
-  for (const row of output) console.log(JSON.stringify(row));
+  for (const row of output) record(row);
 } finally {
   await browser.close();
 }

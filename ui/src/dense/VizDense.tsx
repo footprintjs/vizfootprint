@@ -7,6 +7,8 @@ import { startsDrag, takeDrag } from '../primitives/takeDrag.js';
 import { ink, watchInk } from './ink.js';
 import { canvasPainter, webglPainter } from './paint.js';
 import { forRuns } from './paths.js';
+import { denseMessage, surfaceFor, type DenseRenderer, type Surface } from './presentation.js';
+export type { DenseRenderer } from './presentation.js';
 import { connect } from './offscreen/connect.js';
 import type { DenseDrawWorker } from './offscreen/types.js';
 import type { DenseMark, DensePlot } from 'vizfootprint/dense';
@@ -17,8 +19,6 @@ const surfaceStyle = { display: 'block', width: '100%', height: '100%' };
 const overlayStyle = { ...surfaceStyle, position: 'absolute', inset: 0 } as const;
 const frameStyle = { maxWidth: '100%', position: 'relative' } as const;
 
-type Surface = 'svg' | 'canvas' | 'webgl' | 'offscreen';
-export type DenseRenderer = Surface | 'auto';
 export interface VizDenseProps {
   readonly plot: DensePlot;
   readonly label: string;
@@ -100,42 +100,37 @@ type Press = PointerEvent<SVGSVGElement>;
 
 export function VizDense({ plot, label, viewId = label, selected = [], renderer = 'auto', offscreen, live, onPick }: VizDenseProps): JSX.Element {
   const { width, height, summary, points } = plot;
-  if (!['svg', 'canvas', 'webgl', 'offscreen', 'auto'].includes(renderer)) throw new TypeError('Unknown dense renderer');
   const factory = renderer === 'offscreen' ? offscreen : undefined;
   const [failure, setFailure] = useState<{ surface: Surface; factory: typeof factory }>();
   const fail = useCallback((surface: Surface) => setFailure({ surface, factory }), [factory]);
   const failed = failure?.factory === factory ? failure?.surface : undefined;
-  let surface = renderer === 'auto' ? (points.length > 2000 ? 'canvas' : 'svg') : renderer;
-  if ((surface === 'webgl' || surface === 'offscreen') && (failed === surface || failed === 'canvas')) surface = 'canvas';
-  if (surface === 'canvas' && failed === 'canvas') surface = 'svg';
+  const surface = surfaceFor(renderer, points.length, failed);
   // Colors can reuse a committed picture. A new scope or worker must earn its own commit.
   const picture = useMemo(() => Symbol(), [plot, surface, factory]);
   const [drawn, setDrawn] = useState<symbol>();
   const ready = useCallback(() => setDrawn(picture), [picture]);
   const busy = surface === 'offscreen' && drawn !== picture;
+  // A pending frame suspends picks, but its keyboard control stays in the tab order.
+  const interactive = !!onPick && points.length > 0;
+  const enabled = interactive && !busy;
   const [drag, setDrag] = useState<Drag>();
   const [cursor, setCursor] = useState<Drag>();
   const [focus, setFocus] = useState<number | null>(null);
   useIsomorphicLayoutEffect(() => {
     setDrag(undefined);
     setCursor(undefined);
-    setFocus(null);
-  }, [plot, !!onPick, busy]);
+    setFocus(index => interactive && index !== null ? 0 : null);
+  }, [plot, interactive, busy]);
   const visible: DenseMark[] = [];
   for (const id of new Set(busy ? [] : selected)) {
     const p = plot.mark(id);
     if (p) visible.push(p);
   }
-  const enabled = !busy && onPick && points.length > 0;
   // The old cursor may be past the end during the first render of a shorter snapshot.
   const position = focus !== null && focus < points.length ? focus : 0;
   const current = points[position];
   const status = live?.version === summary.version ? live : undefined;
-  const waiting = status?.missing ? ', waiting for version ' + status.missing + ', ' + status.pending + ' buffered' : '';
-  const grain = summary.sampling === 'none' ? 'unsampled' : summary.sampling + ' sampling';
-  const message = busy ? label + ', drawing version ' + summary.version :
-    label + ', version ' + summary.version + ', ' + points.length + ' of ' + summary.input +
-    ' points, ' + summary.gaps + ' missing, ' + grain + ', ' + visible.length + ' highlighted' + waiting;
+  const message = denseMessage(label, summary, visible.length, busy, status);
   useChartDescription(() => ({
     viewId, title: label, kind: plot.kind,
     channels: { x: { scale: 'linear', field: 'x', domain: plot.xDomain }, y: { scale: 'linear', field: 'y', domain: plot.yDomain } },
@@ -182,10 +177,11 @@ export function VizDense({ plot, label, viewId = label, selected = [], renderer 
       <Marks surface={surface} plot={plot} fail={fail} offscreen={factory} ready={ready} />
       <svg width="100%" height="100%" viewBox={bounds(plot)}
         style={{ ...overlayStyle, touchAction: enabled ? 'none' : 'auto' }}
-        aria-busy={busy || undefined} aria-label={message} role={enabled ? 'slider' : 'img'} tabIndex={enabled ? 0 : undefined}
-        aria-valuemin={enabled ? 1 : undefined} aria-valuemax={enabled ? points.length : undefined}
-        aria-valuenow={enabled ? position + 1 : undefined}
-        aria-valuetext={enabled ? current!.id + ', press Enter to pick' : undefined}
+        aria-busy={busy || undefined} aria-disabled={interactive && busy || undefined}
+        aria-label={message} role={interactive ? 'slider' : 'img'} tabIndex={interactive ? 0 : undefined}
+        aria-valuemin={interactive ? 1 : undefined} aria-valuemax={interactive ? points.length : undefined}
+        aria-valuenow={interactive ? position + 1 : undefined}
+        aria-valuetext={interactive ? busy ? 'Drawing in progress' : current!.id + ', press Enter to pick' : undefined}
         onFocus={() => setFocus(0)} onBlur={() => setFocus(null)}
         onKeyDown={ev => {
           if (!enabled) return;
@@ -203,7 +199,7 @@ export function VizDense({ plot, label, viewId = label, selected = [], renderer 
         onPointerCancel={cancel} onLostPointerCapture={cancel}>
         {visible.map(p => <circle key={p.id} data-highlight={p.id} cx={p.x} cy={p.y} r={5}
           fill="none" stroke="var(--vzf-clay, currentColor)" strokeWidth={2} />)}
-        {focus !== null && current && <circle cx={current.x} cy={current.y} r={4} stroke="currentColor" fill="none" />}
+        {enabled && focus !== null && <circle cx={current!.x} cy={current!.y} r={4} stroke="currentColor" fill="none" />}
         {drag && cursor && <rect x={Math.min(cursor.x, drag.x)} y={Math.min(cursor.y, drag.y)}
           width={Math.abs(cursor.x - drag.x)} height={Math.abs(cursor.y - drag.y)} fill={ink} fillOpacity={0.12} stroke={ink} />}
       </svg>

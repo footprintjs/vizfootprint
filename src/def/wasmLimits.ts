@@ -32,6 +32,26 @@ export function wasmLimits(input: WasmLimits = {}) {
   return policy;
 }
 
+function measureCell(_key: string, value: unknown) {
+  // Count even keys with absent values, which JSON would otherwise omit.
+  if (value === undefined) return null;
+  if (typeof value === 'bigint') return String(value);
+  if (Array.isArray(value)) {
+    // Structured cloning retains named properties, but JSON only counts indexed items.
+    for (const key of Object.keys(value)) {
+      if (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length) {
+        throw new Error('cannot measure a named array property for memory fallback');
+      }
+    }
+    return value;
+  }
+  // JSON would count an arbitrary Map, Set or buffer as an empty object.
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new Error('cannot measure a non-JSON cell for memory fallback');
+  }
+  return value;
+}
+
 /** Charge each table once before opening any memory provider. Keep the exact rows that were counted. */
 export function admitFallback(tables: ReadonlyMap<string, TableData>, max: number): Map<string, TableData> {
   if (max === 0) throw new Error('memory fallback disabled by wasmLimits.maxFallbackBytes');
@@ -52,16 +72,20 @@ export function admitFallback(tables: ReadonlyMap<string, TableData>, max: numbe
   }
   for (const [name, data] of tables) {
     if (data.kind === 'csv') {
-      charge(data.text);
-      admitted.set(name, data);
+      const { text } = data;
+      charge(text);
+      admitted.set(name, { kind: 'csv', text });
     } else {
       charge('[]');
       const rows: Record<string, unknown>[] = [];
       for (const row of data.rows) {
         if (rows.length) charge(',');
-        const snapshot = { ...row };
-        if (typeof snapshot.toJSON === 'function') throw new Error('cannot measure memory fallback for a custom row serializer');
-        charge(JSON.stringify(snapshot));
+        const fields = { ...row };
+        if (typeof fields.toJSON === 'function') throw new Error('cannot measure memory fallback for a custom row serializer');
+        // The snapshot must own nested values too. Keep bigint typed in memory,
+        // charging its quoted decimal representation only for the byte limit.
+        const snapshot = structuredClone(fields);
+        charge(JSON.stringify(snapshot, measureCell));
         rows.push(snapshot);
       }
       admitted.set(name, { kind: 'rows', rows });

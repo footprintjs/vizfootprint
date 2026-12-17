@@ -1,9 +1,19 @@
 # Prepare an index for repeated spatial queries
 
-`preparePointIndex(points, { executor, key, signal })` snapshots projected x and y centers and builds the entire k-d tree. The optional worker receives a numeric copy. On return, nearest, box, radius and lasso are synchronous and use the [same geometry rules](../../interaction/README.md) as the ordinary point index. Ties and result positions refer to the captured input order.
+`preparePointIndex(points, { executor, key, signal })` snapshots projected x and y
+centers. Once it resolves, nearest, box, radius and lasso are synchronous and
+local. Positions refer to the captured input order. Keep the corresponding row
+keys in your app. Replace the index when the visible data or projection changes.
 
-Sliced execution pauses between groups of partitions. A single split and initial coordinate capture still run synchronously. The host checks the returned permutation and verifies that each box contains its descendants.
+The executor uses the [same rule](../../interaction/search/README.md) as
+`createPointIndex`. Below 512 points the index scans. At 512 or more it reads
+a fully built k-d tree. A small job still goes through the executor so a newer
+request under the same key can supersede a pending build.
 
-Keep the matching row keys locally. Replace the index when the visible data or projection changes. For one tap use `createPointIndex` instead to avoid an eager build.
+The worker receives only numeric coordinates. The host checks source positions
+and verifies that every tree box contains its descendants. Sliced execution
+pauses between groups of partitions. A single split and initial coordinate
+capture still run synchronously. For one query on a large picture, compare
+`createPointIndex(points, { strategy: 'scan' })` to skip tree construction.
 
 [Runnable example](../../../examples/execution.mjs) · [Queue and budgets](../README.md)

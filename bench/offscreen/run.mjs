@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 /** Run from the repository after building the package: node bench/offscreen/run.mjs */
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
@@ -34,14 +35,14 @@ try {
     return navigator.hardwareConcurrency;
   });
   const warmups = 2, repeats = 9;
-  console.log(JSON.stringify({ chromium: browser.version(), node: process.version, cores, warmups, repeats }));
+  record({ chromium: browser.version(), node: process.version, cores, warmups, repeats });
   for (const n of [10_000, 50_000, 100_000]) {
     for (const workload of ['line', 'scatter']) {
       const before = workers;
       const rows = await page.evaluate(args => window.bench.compare(...args), [workload, n, warmups, repeats]);
       if (errors.length) throw errors[0];
       if (workers !== before + 1) throw Error('Expected one worker for the entire chart lifetime');
-      for (const row of rows) console.log(JSON.stringify(row));
+      for (const row of rows) record(row);
     }
   }
 } finally {

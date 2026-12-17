@@ -78,7 +78,9 @@ while withholding the picker and emitter.
 
 This example uses a view named `years` with numeric fields `year` and
 `pages`, and a unique string field `id`. The rows supplied to the plot
-and the session must use the same keys.
+and the session must use the same keys. In the dashboard definition, use
+`data: { books: { rows: books, key: 'id' } }` and bind the `years` view
+to the `books` table. A column named `id` alone does not declare a key.
 
 ```tsx
 import { createPointIndex } from 'vizfootprint/interaction';

@@ -21,7 +21,7 @@ function Readings() {
   const data = useMemo(() => prepareDenseData(snapshot), [snapshot])
   const [zoom, setZoom] = useState(false)
   const plot = data.plot({
-    width: 640, height: 240, kind: 'line', sampling: 'm4', budget: 320,
+    width: 640, height: 240, kind: 'line', sampling: 'bucket-envelope', budget: 320,
     xRange: zoom ? [4500, 5500] : undefined,
   })
   const [pick, setPick] = useState<{ version: number, ids: readonly string[] }>()
@@ -59,7 +59,7 @@ const executor = createBrowserExecution()
 
 export function prepareReadings(snapshot: DenseSnapshot, signal: AbortSignal) {
   return prepareDensePlotAsync(snapshot, {
-    kind: 'line', width: 640, height: 240, sampling: 'm4', budget: 320,
+    kind: 'line', width: 640, height: 240, sampling: 'bucket-envelope', budget: 320,
   }, { executor, key: 'amplitude', signal })
 }
 ```
@@ -77,10 +77,10 @@ Pass any `{version, rows}` with a nonnegative safe integer version, unique strin
 - `kind: 'scatter'` keeps finite points in source order and requires `sampling: 'none'`, the default.
 - `kind: 'line'` orders by x and retains source order on ties. Null and nonfinite y values break runs. Irregular spacing alone does not create gaps. Each run keeps its first and last point. A singleton draws as one dot.
 - `'minmax'` keeps each interior bucket's low and high observations in order. `'lttb'` picks one observation with the largest triangle area using the last pick and the average of the following bucket. Both partition by observation count within runs. For continuous measurements with spikes, use min/max to preserve both extremes.
-- `'m4'` is budgeted. It divides each reduced run's own x range into equal-width buckets. Each occupied bucket retains its first, last, lowest and highest measured observations in line order. A tied extreme uses the earliest observation. A point filling multiple roles appears once. A repeated x stays in one bucket within its run. This preserves spikes and the observations at the edges of irregularly spaced groups.
-- For the modes above, `budget` defaults to drawing width. The reducer reserves up to four slots per run for M4 or min/max and up to three for LTTB, then distributes the remaining slots across runs. Runs that fit keep every point. M4 uses one bucket per four allocated slots when reducing a run. Empty buckets and overlapping roles can produce fewer points. Keeping separate runs and their minima can exceed a small target. Unsampled plots ignore the budget.
+- `'bucket-envelope'` uses a target count. Earlier callers can use `'m4'` for the same rule. The summary keeps the name the caller passed. The reducer divides each reduced run's own x range into equal-width buckets. Each occupied bucket retains its first, last, lowest and highest measured observations in line order. A tied extreme uses the earliest observation. A point filling multiple roles appears once. A repeated x stays in one bucket within its run. This preserves spikes and the observations at the edges of irregularly spaced groups.
+- For the modes above, `budget` defaults to drawing width. The reducer reserves up to four slots per run for the budgeted envelope or min/max and up to three for LTTB, then distributes the remaining slots across runs. Runs that fit keep every point. The budgeted envelope uses one bucket per four allocated slots when reducing a run. Empty buckets and overlapping roles can produce fewer points. Keeping separate runs and their minima can exceed a small target. Unsampled plots ignore the budget.
 - Choose `sampling: 'm4-pixel'` on a line to keep the first, last and earliest low and high observations in each occupied drawing column of each run. All runs use the same x domain, including any empty margins of `xRange`. A point filling several roles appears once. Short runs follow the same rule. A gap starts a separate bucket even within one column. The inclusive right edge belongs to the last column.
-- Omit `budget` for `'m4-pixel'`. A 640-unit plot has 628 columns after padding and reports a nominal target of 2,512 positions. Gaps can raise the count by up to four positions per additional run. An explicit budget must equal `4 * (width - 12)`. Use `'m4'` for an independent target. Columns follow the specified plot width regardless of CSS scaling or device pixel ratio.
+- `'m4-pixel'` accepts a shared positive integer `budget` and derives its actual target from the drawing width. A 640-unit plot has 628 columns after padding and reports a nominal target of 2,512 positions using `4 * (width - 12)`. Gaps can raise the count by up to four positions per additional run. Choose `'bucket-envelope'` for an independent target. Columns follow the specified plot width regardless of CSS scaling or device pixel ratio.
 
 Read `plot.summary` for actual counts, sampling method, target and largest bucket. `plot.points` and `plot.starts` describe the rendered observations and run boundaries. `plot.mark(id)` returns a displayed center. `plot.detail(id)` returns all original `{id, x, y}` values in that mark's bucket, or an empty list for an absent mark. Several retained marks can share a bucket. Deduplicate by ID before combining buckets.
 

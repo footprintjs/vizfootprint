@@ -2,12 +2,14 @@ import { expect, it } from 'vitest';
 import { createPointIndex } from '../../interaction/index.js';
 import { createExecution, type Executor } from '../index.js';
 import { preparePointIndex } from './index.js';
+import { buildPoints } from './build.js';
+import { packTree } from '../../interaction/search/pack.js';
 
 it('builds a snapshot without detaching caller data, matching a scan for all queries and ties', async () => {
   let seed = 943;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % 101;
   const executor = createExecution();
-  for (const n of [0, 1, 16, 17, 32, 33, 65, 512, 1001, 4096]) {
+  for (const n of [0, 1, 16, 17, 32, 33, 65, 511, 512, 1001, 4096]) {
     const points = Array.from({ length: n }, () => ({ x: rand(), y: rand() }));
     const scan = createPointIndex(points, { strategy: 'scan' });
     const promise = preparePointIndex(points, { executor });
@@ -24,7 +26,7 @@ it('builds a snapshot without detaching caller data, matching a scan for all que
       const ring = [p, { x: 3, y: 5 }, { x: 93, y: 7 }, { x: 3, y: 95 }];
       expect(tree.lasso(ring)).toEqual(scan.lasso(ring));
     }
-    expect(tree.lastStrategy).toBe('kd-tree');
+    expect(tree.lastStrategy).toBe(n < 512 ? 'scan' : 'kd-tree');
   }
 });
 
@@ -37,8 +39,8 @@ it('honors cancellation, malformed coordinates and invalid positions', async () 
     name: 'AbortError',
   });
   await expect(preparePointIndex([{ x: Infinity, y: 0 }], { executor })).rejects.toThrow('coordinate');
-  for (const ids of [[], new Uint32Array(32), new Uint32Array(32).fill(32)]) {
-    const fake = { run: async () => ({ boxes: new Float64Array(12), ids }) } as unknown as Executor;
+  for (const ids of [[], new Uint32Array(32), new Uint32Array(32).fill(32), new Uint32Array(31)]) {
+    const fake = { run: async () => ({ boxes: new Float64Array(0), ids }) } as unknown as Executor;
     await expect(preparePointIndex(pts, { executor: fake })).rejects.toThrow('index');
   }
 });
@@ -51,14 +53,29 @@ it('rejects a stale reply even when a host adapter ignores cancellation', async 
   });
 });
 
-it('discards adapter bounds that could silently prune a hit', async () => {
-  for (const count of [1, 17]) {
-    const points = Array.from({ length: count }, (_, i) => ({ x: i + 1, y: 5 }));
-    const ids = Uint32Array.from(points, (_, i) => i);
-    const boxes = new Float64Array(count > 1 ? 12 : 4);
-    if (count > 1) boxes[1] = boxes[2] = boxes[3] = 1;
-    const fake = { run: async () => ({ ids, boxes }) } as unknown as Executor;
-    await expect(preparePointIndex(points, { executor: fake })).rejects.toThrow(count > 1 ? 'branch' : 'leaf');
+it.each(['branch', 'leaf', 'duplicate', 'outside', 'shape'])('discards a damaged worker result (%s)', async issue => {
+  const points = Array.from({ length: 512 }, (_, i) => ({ x: i + 1, y: 5 }));
+  const packed = packTree(points);
+  if (issue === 'branch') packed.boxes[4] = -1;
+  if (issue === 'leaf') packed.boxes[31 * 4] = 2;
+  if (issue === 'duplicate') packed.ids[1] = packed.ids[0]!;
+  if (issue === 'outside') packed.ids[4] = points.length;
+  const fake = { run: async () => issue === 'shape' ? { ...packed, boxes: [] } : packed } as unknown as Executor;
+  const expected = issue === 'duplicate' || issue === 'outside' ? 'position' : issue;
+  await expect(preparePointIndex(points, { executor: fake })).rejects.toThrow(expected);
+});
+
+it('returns the same scan or tree from the worker operation and direct entry', async () => {
+  for (const n of [1, 511, 512, 4097]) {
+    const points = Array.from({ length: n }, (_, i) => ({ x: i % 4, y: i % 31 }));
+    const work = new Float64Array(points.flatMap(({ x, y }) => [x, y]));
+    expect(buildPoints(work)).toEqual(packTree(points, n < 512 ? 'scan' : 'kd-tree'));
+    const worker = { run: async ({ input }: { input: Float64Array }) => buildPoints(input) } as unknown as Executor;
+    const prepared = await preparePointIndex(points, { executor: worker });
+    const direct = createPointIndex(points);
+    expect(prepared.lastStrategy).toBe(direct.lastStrategy);
+    expect(prepared.nearest(points[0]!, { k: 20 })).toEqual(direct.nearest(points[0]!, { k: 20 }));
+    expect(prepared.box({ left: 0, top: 1, right: 2, bottom: 4 })).toEqual(direct.box({ left: 0, top: 1, right: 2, bottom: 4 }));
   }
 });
 

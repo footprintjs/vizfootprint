@@ -112,7 +112,13 @@ export async function compare(workload, n, warmups, repeats) {
     const painted = [];
     for (let pass = 0; pass < 2; pass++) {
       const index = (1 + warmups + repeats + pass) % 2;
-      for (const chart of charts) await measure(chart, pair[index].plot);
+      for (const chart of charts) {
+        const control = chart.host.querySelector('[role=slider]');
+        control.focus();
+        if (document.activeElement !== control) throw Error('Control cannot receive keyboard focus');
+        await measure(chart, pair[index].plot);
+        if (document.activeElement !== control) throw Error('Redraw lost keyboard focus');
+      }
       painted.push(check(charts, pair[index], pair[1 - index]));
     }
     for (const { host, picks } of charts) {
@@ -121,7 +127,7 @@ export async function compare(workload, n, warmups, repeats) {
     }
     return charts.map(({ mode, mount, samples }) => {
       const medians = Object.fromEntries(Object.keys(samples[0]).map(key => [key, median(samples.map(s => s[key]))]));
-      const verified = { drawn: pair[0].plot.summary.drawn, painted, equalPixels: true, key: '0', version: 17 };
+      const verified = { drawn: pair[0].plot.summary.drawn, painted, retainedFocus: true, equalPixels: true, key: '0', version: 17 };
       return { workload, n, mode, verified, mount, medians, samples };
     });
   } finally {

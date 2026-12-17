@@ -1,49 +1,39 @@
 # Searching a snapshot of points
 
 Use `createPointIndex` from `vizfootprint/interaction`. The [public entry](../pointIndex.ts)
-copies the projected coordinates and validates the query. Reuse that index while the
-picture stays fixed. Rebuild it after a filter, zoom, resize or projection change.
-
-[Selection](choose.ts) chooses which candidates to examine. The same inclusive box
-and [Euclidean distance](nearest.ts) tests run in all modes. The original array
-position breaks ties in output order. A tie at the kth distance returns every
-matching position, even if that means returning the whole set.
+copies and checks the projected coordinates. Reuse one index while the picture stays
+fixed. Replace it when the visible points, projection or scales change.
 
 ## Automatic selection
 
-An explicit `scan`, `grid` or `kd-tree` strategy applies from the first query.
-In automatic mode the policy uses these rules in order.
+[One rule](choose.ts) applies to nearest, box, radius and lasso queries.
 
-1. Scan fewer than 512 points. Also scan a single nearest tap on a fresh picture.
-   This avoids building an index for one click after a redraw.
-2. Estimate the work from a [sample](density.ts) of 128 evenly spaced input
-   positions. For a region, or a request for at least one eighth of the
-   points, scan when the search box contains at least 16 samples. A scan
-   returns region hits in source order without sorting.
-3. Reuse the existing spatial index. When a new one is needed, divide the
-   extent into 8 × 8 cells. A cell holding at least 16 samples is dense.
-   For unbounded nearest use the cell at the pointer. For a bounded tap
-   or a region check whether any cell is dense. Choose the [k-d tree](kdTree.ts)
-   for dense data and the [grid](grid.ts) otherwise.
+- Below 512 points, scan in source order.
+- At 512 or more, [build](pack.ts) a static k-d tree. Each median split uses
+  the longer axis. Source positions and node boxes live in two typed arrays.
+  [Search](kdTree.ts) reads them without partitioning any points.
 
-The thresholds are heuristics. A sample can miss a regularly spaced set.
-Only the cost can change. Every candidate still gets the exact predicate.
-[Compare the strategies](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
-at the redraw rate and data size you expect.
+This is a size heuristic. Neither the first tap nor the distribution of points
+changes the method for a snapshot. `index.lastStrategy` reports it immediately.
+[Prepared indexes](../../execution/points/README.md) follow the same rule.
 
-## Limits
+## Choosing a strategy
 
-- The first query that needs a structure builds it synchronously. Grid construction
-  takes O(n) time. The tree keeps one packed array of positions and splits a
-  branch only when a search reaches it. Splitting m points usually takes O(m)
-  work, with a bounded partition budget and an O(m log m) sort fallback.
-  Moving into a new region can cost more than revisiting an earlier one.
-  Automatic mode builds at most one spatial index per snapshot. For a single query on
-  many points, consider `strategy: 'scan'`.
-- A large tie or a wide region can still require a full traversal. Returning m hits
-  can cost O(m log m) to order them. A completely coincident group stays in one leaf.
-- Distances use `Math.hypot` in the supplied coordinate system. The [radius envelope](bounds.ts)
-  includes a rounding margin for candidates only. The final comparison uses the
-  requested distance exactly.
-- This search compares centers. It cannot establish whether a mark is covered or
-  which shape receives a click. Keep the renderer’s reachability checks for pointing.
+`createPointIndex(points, { strategy: 'scan' })` avoids building a tree for a
+single lookup or a broad region. Pin `'grid'` to try [cells](grid.ts) with
+regularly spaced data, or `'kd-tree'` to use the tree at any size. The direct
+factory builds the chosen structure synchronously. Include that cost when you
+[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
+at your redraw rate.
+
+## Result guarantees
+
+- The same inclusive box and [Euclidean distance](nearest.ts) tests run in every
+  mode. The original array position breaks distance ties in output order. A tie
+  at the kth distance returns every matching position. Regions return source order.
+- A broad region or a large tie can visit every point. Ordering m hits can cost
+  O(m log m). Coincident points stay together when a tree node has zero extent.
+- The [radius envelope](bounds.ts) includes a rounding margin for candidates only.
+  The final comparison uses the requested distance exactly.
+- Queries compare centers. To determine which mark receives a click, check the
+  renderer’s visible shapes, clipping and paint order.

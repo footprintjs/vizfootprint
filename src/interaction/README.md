@@ -28,11 +28,12 @@ index.lasso(marks); // [0, 1, 2] all three lie on the edge
   3–512 vertices. A self-crossing loop can leave a hole. A collapsed loop
   can still select a point on its edge. Coordinates must be finite and within
   ±1 billion. The map filter has its own geographic validation.
-- Set `{ strategy: 'scan' }`, `'grid'` or `'kd-tree'` on creation to pin the
-  lookup method. Read `index.lastStrategy` after a query to inspect the choice.
-  A scan often wins for one lookup. For large repeated queries, reuse the
-  snapshot. Building the index is synchronous. Time cold and warm queries
-  separately, and use a worker for expensive batches.
+- Automatic search scans fewer than 512 points and builds a static k-d tree
+  at 512 or more. The method is fixed at creation for all four queries.
+  Read `index.lastStrategy` to inspect it. Pin `'scan'`, `'grid'` or `'kd-tree'`
+  with the `strategy` option. For one lookup, try a scan to skip index
+  construction. For expensive builds, [prepare the index](../execution/points/README.md)
+  with an executor.
 
 ## Use the same gestures with another index
 
@@ -129,6 +130,6 @@ overlap too much or the extent is degenerate. Use the original list then.
 Candidates are in input order. Test the exact shape and resolve overlap in your
 renderer. Build a new lookup when geometry changes.
 
-The [cell grid](search/cells.ts) is shared by these boxes and point queries. A
-nearest search visits cells outward until even the boundary ties fit within the
+The [cell grid](search/cells.ts) is shared by these boxes and point queries
+that explicitly request `'grid'`. A nearest grid search visits cells outward until even the boundary ties fit within the
 searched square. The lasso includes points on its boundary.

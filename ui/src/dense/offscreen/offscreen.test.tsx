@@ -21,7 +21,7 @@ const plot = prepared();
 
 function setup() {
   vi.stubGlobal('OffscreenCanvas', class {});
-  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} });
+  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} arc() {} });
   const color = { color: 'rgb(10, 50, 90)' };
   const computed = window.getComputedStyle;
   vi.spyOn(window, 'getComputedStyle').mockImplementation((node, pseudo) =>
@@ -82,8 +82,8 @@ it('publishes picks and outlines only for the visible plot, bounds waiting work 
         renderer="offscreen" offscreen={factory} />
     </DashboardContextProvider>;
   const { container, getByRole, rerender } = render(chart());
-  expect(getByRole('img').getAttribute('aria-busy')).toBe('true');
-  fireEvent.keyDown(getByRole('img'), { key: 'Enter' });
+  expect(getByRole('slider').getAttribute('aria-busy')).toBe('true');
+  fireEvent.keyDown(getByRole('slider'), { key: 'Enter' });
   expect(pick).not.toHaveBeenCalled();
   expect(context.read().charts[0]).toMatchObject({
     marks: undefined, omitted: 2, actions: [], unavailable: 'Drawing in progress', details: { drawn: 0, highlighted: 0 },
@@ -112,13 +112,60 @@ it('publishes picks and outlines only for the visible plot, bounds waiting work 
   expect(container.querySelector('[data-highlight]')!.getAttribute('data-highlight')).toBe('b');
   expect(postMessage).toHaveBeenCalledTimes(2);
   rerender(chart(prepared(3))); // A separate handle with identical dimensions and version.
-  expect(getByRole('img').getAttribute('aria-busy')).toBe('true');
+  expect(getByRole('slider').getAttribute('aria-busy')).toBe('true');
   expect(container.querySelector('[data-highlight]')).toBeNull();
   expect(postMessage).toHaveBeenCalledTimes(3);
   reply(4, 300);
   expect(getByRole('slider').getAttribute('aria-busy')).toBeNull();
   expect(factory).toHaveBeenCalledOnce();
   expect(worker.terminate).not.toHaveBeenCalled();
+});
+
+it.each(['worker', 'canvas'] as const)('retains focus and withholds stale picks until a replacement frame lands on %s', async renderer => {
+  const { factory, worker, postMessage, reply } = setup();
+  const pick = vi.fn();
+  const chart = (current = plot) =>
+    <VizDense plot={current} label="Chart" onPick={pick} renderer="offscreen" offscreen={factory} />;
+  const { container, getByRole, rerender } = render(chart());
+  await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+  reply(1);
+  const slider = getByRole('slider');
+  act(() => slider.focus());
+  fireEvent.keyDown(slider, { key: 'End' });
+  expect(slider.getAttribute('aria-valuetext')).toContain('b,');
+  expect(document.activeElement).toBe(slider);
+
+  const next = prepareDensePlot({ rows: [{ id: 'fresh', x: 3, y: 8 }], version: plot.summary.version },
+    { kind: 'line', width: plot.width, height: plot.height });
+  rerender(chart(next));
+  expect(getByRole('slider')).toBe(slider);
+  expect(slider.tabIndex).toBe(0);
+  expect(slider.getAttribute('aria-busy')).toBe('true');
+  expect(slider.getAttribute('aria-disabled')).toBe('true');
+  expect(slider.getAttribute('aria-valuetext')).toBe('Drawing in progress');
+  expect(slider.querySelector('circle')).toBeNull();
+  for (const key of ['Enter', ' ', 'ArrowRight']) fireEvent.keyDown(slider, { key });
+  fireEvent.pointerDown(slider, { pointerId: 3, button: 0 });
+  fireEvent.pointerUp(slider, { pointerId: 3, button: 0 });
+  expect(pick).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(slider);
+
+  if (renderer === 'worker') reply(2);
+  else act(() => { worker.onerror!.call(worker as Worker, new ErrorEvent('error')); });
+  expect(container.querySelector('[data-renderer]')!.getAttribute('data-renderer')).toBe(
+    renderer === 'worker' ? 'offscreen' : 'canvas');
+  expect(document.activeElement).toBe(slider);
+  expect(slider.getAttribute('aria-disabled')).toBeNull();
+  expect(slider.getAttribute('aria-valuetext')).toContain('fresh,');
+  expect(slider.querySelector('circle')).not.toBeNull();
+  fireEvent.keyDown(slider, { key: 'Enter' });
+  expect(pick.mock.calls).toEqual([[['fresh'], plot.summary.version]]);
+  rerender(chart());
+  if (renderer === 'worker') reply(3);
+  expect(document.activeElement).toBe(slider);
+  fireEvent.keyDown(slider, { key: 'Enter' });
+  expect(pick).toHaveBeenLastCalledWith(['a'], plot.summary.version);
+  expect(factory).toHaveBeenCalledOnce();
 });
 
 it('changes only ink, supersedes an older ink and closes even a late result after a port swap', async () => {

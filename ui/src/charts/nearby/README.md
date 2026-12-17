@@ -33,7 +33,7 @@ function Readings({ view }: { view: SessionView }) {
 
 Give each dashboard its own context. In an app, keep the data reference stable
 until its rows change. Here the declared view is `latency`, `id` holds stable
-string keys, and links listening for a `match` decide what other charts do.
+string keys declared with `key: 'id'` on the source table, and links listening for a `match` decide what other charts do.
 The session still decides whether to accept the action. Use
 `readOnly: true` in the binding for an inactive surface. It keeps verified row outlines without
 enabling input. If your keys are numeric, supply a `cells` resolver that maps
@@ -112,6 +112,8 @@ index's `size` and `lastStrategy`. Both types are available from
 `vizfootprint/ui`, `vizfootprint/ui/line` and `vizfootprint/ui/scatter`.
 
 Pass `strategy: 'auto'` (default), `'grid'`, `'scan'` or `'kd-tree'`.
+Automatic mode scans below 512 marks and uses a static k-d tree otherwise.
+This choice is independent of the first gesture.
 The [query contract](../../../../src/interaction/README.md) defines inclusive
 edges, distance ties and result order. Supply `createIndex` using
 `createPointIndex` or a custom `PointIndexFactory`. It receives projected centers and

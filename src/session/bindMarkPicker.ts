@@ -1,7 +1,7 @@
 import type { Cause } from '../cause/index.js';
 import type { SearchBox } from '../interaction/pointIndex.js';
 import { bindRowKey, selectedRows } from '../selection/picking/emission.js';
-import { methodFor, picker } from '../selection/picking/pick.js';
+import { pickMethod, picker } from '../selection/picking/pick.js';
 import type { MarkPickerOptions, NearbyMark } from '../selection/picking/types.js';
 import { markKey } from './markKey.js';
 import type { InteractionSession } from './contract.js';
@@ -19,7 +19,7 @@ export function bindMarkPicker(session: Pick<InteractionSession, 'dispatch'>, bi
   const { read, plot, viewId } = binding;
   const pick = picker(read, plot, binding);
   return async (target: Parameters<typeof pick>[0], cause: Omit<Cause, 'intent'>, options?: DispatchOptions) => {
-    const mode = methodFor(target);
+    const mode = pickMethod(target);
     let selection: ReturnType<typeof selectedRows>;
     const kind = pick(target, {
       ...binding,

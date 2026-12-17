@@ -1,4 +1,4 @@
-import type { PackedTree } from './search/kdTree.js';
+import type { PackedTree } from './search/packed.js';
 import { checkCount, checkDistance, checkStrategy } from './options.js';
 import { coordinate, copy } from './coordinates.js';
 import { pointSearch, radiusBounds, type Point, type Strategy } from './search/index.js';
@@ -21,7 +21,7 @@ export interface NearestOptions {
 }
 
 export interface PointIndexOptions {
-  /** Auto adapts to the points and the operation. Pin a strategy for comparison. */
+  /** Auto scans below 512 points and builds a static k-d tree otherwise. Pin any strategy to override. */
   readonly strategy?: Strategy;
 }
 

@@ -1,3 +1,4 @@
+import { DuckDBStartupError } from '../data/duckdbStartupError.js';
 import { openDuckDB } from '../data/duckdbConnection.js';
 import { canLoad, type LoadingConnection, type SqlConnection } from '../data/index.js';
 import type { wasmLimits } from './wasmLimits.js';
@@ -33,7 +34,11 @@ export function ownedWasm(limits: ReturnType<typeof wasmLimits>, opener: OpenDat
     const cancelled = new Promise<never>((_, reject) => { cancel = reject; });
     pending.add(cancel);
     const deadline = ms === undefined ? Infinity : performance.now() + ms;
-    const expire = () => { void stop(new Error(`DuckDB ${kind} exceeded ${ms}ms. The connection is closed.`)); };
+    const expire = () => {
+      const error = new Error(`DuckDB ${kind} exceeded ${ms}ms. The connection is closed.`);
+      // Only an unopened database can safely switch all its tables to memory.
+      void stop(kind === 'startup' ? new DuckDBStartupError(error) : error);
+    };
     const timer = ms === undefined ? undefined : setTimeout(expire, ms);
     try {
       // A driver may throw synchronously while initiating an operation.

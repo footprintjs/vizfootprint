@@ -120,6 +120,12 @@ same name.
 
 ## The canonical text — one rule
 
+[The canonical writer](canonicalWriter.ts) uses an explicit stack and checks
+[the shared limits](canonicalMessages.ts) before expanding large containers.
+Use `canonicalText` for ordinary values. Reserve `canonicalDefinitionText`
+for the definition revision, which also admits the two tokens in rule 8.
+Run `canonical.test.ts` and `definition.test.ts` together after changes.
+
 1. JSON data is written as RFC 8785 writes it: no whitespace, keys sorted by
    their UTF-16 code units, a number as ECMAScript prints it (so `-0` is `0`),
    a string as `JSON.stringify` quotes it (a lone surrogate is escaped).
@@ -253,7 +259,9 @@ A refusal quotes caller text as JSON and escapes the remaining control and forma
 |---|---|
 | `sha256.ts` | SHA-256 over bytes, whole or folded (FIPS 180-4) |
 | `utf8.ts` | text to bytes, folded, a split surrogate pair joined |
-| `canonical.ts` | the canonical text, by the rule above |
+| [canonicalWriter.ts](canonicalWriter.ts) | canonical text and definition-specific reading |
+| [canonicalMessages.ts](canonicalMessages.ts) | depth and text limits plus bounded refusal messages |
+| [canonical.ts](canonical.ts) | compatibility exports for the writer and limits |
 | `kinds.ts` | the closed list of kinds and their prefixes |
 | `contentName.ts` | the three doors and the fold |
 | `binary.ts` | what is bytes, from any realm, by the engine's own getters |

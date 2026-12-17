@@ -2,8 +2,8 @@ import type { RenderSelection } from '../../contract/types.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 
 export {
-  bindRowKey, pickField, emitPick, outlineIds, pickQuantity as quantity, pickOrigin,
-  pickMethod as methodFor, pickInside as inside, validateNearby, picker, pickRegion, pickKeys,
+  bindRowKey, pickField, emitPick, outlineIds, pickQuantity, pickOrigin,
+  pickMethod, pickInside, validateNearby, picker, pickRegion, pickKeys,
 } from 'vizfootprint/selection';
 
 export interface PickBinding {

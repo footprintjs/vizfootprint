@@ -9,4 +9,8 @@ The [runnable example](../../examples/dense.mjs) queries a projected line across
 
 Use `data.row(id)` for the original observation, `plot.mark(id)` for the displayed center and `plot.detail(id)` for the source bucket. A bucket can include multiple observations. Read its rows before attributing a value to a specific ID.
 
+For a line with a target count, use `sampling: 'bucket-envelope'`. It keeps endpoints and extremes inside buckets across each run's own x range. The older spelling `'m4'` still works and remains in the summary when requested.
+
+Choose `sampling: 'm4-pixel'` for M4 on the plot's shared drawing columns. The plot accepts a positive integer `budget` shared with other modes. It derives `summary.budget` from `4 * (width - 12)` regardless of that input. A gap splits a run even within one column. Check `summary.drawn` for the actual count.
+
 The [React adapter](../../ui/src/dense/README.md) accepts the same picture. The sampling and projection rules live in the [numeric kernel](../execution/dense/README.md).

@@ -9,7 +9,7 @@ export interface DenseGeometry {
   readonly width: number;
   readonly height: number;
   readonly kind: 'line' | 'scatter';
-  readonly sampling: 'none' | 'minmax' | 'lttb' | 'm4' | 'm4-pixel';
+  readonly sampling: 'none' | 'minmax' | 'lttb' | 'bucket-envelope' | 'm4' | 'm4-pixel';
   readonly budget: number;
   readonly left?: number;
   readonly right?: number;
@@ -29,13 +29,13 @@ export function checkDenseGeometry({ width, height, kind, budget, sampling, left
     throw new RangeError('Expected integer drawing dimensions between 16 and 8192');
   }
   if (!Number.isSafeInteger(budget) || budget < 1) throw new RangeError('Invalid sample budget');
-  if (!['none', 'minmax', 'lttb', 'm4', 'm4-pixel'].includes(sampling) ||
+  if (!['none', 'minmax', 'lttb', 'bucket-envelope', 'm4', 'm4-pixel'].includes(sampling) ||
       (kind !== 'line' && !(kind === 'scatter' && sampling === 'none'))) {
     throw new TypeError('Expected line sampling or exact scatter');
   }
-  if (sampling === 'm4-pixel' && budget !== defaultDenseBudget(width, sampling)) {
-    throw new RangeError('Omit budget for m4-pixel or use m4 for a custom target');
-  }
+  // A caller may supply one valid target across modes. Pixel columns alone
+  // determine the M4 reservation used by both the summary and worker buffers.
+  if (sampling === 'm4-pixel') budget = defaultDenseBudget(width, sampling);
   if ((left !== undefined || right !== undefined) && (kind !== 'line' ||
     !Number.isFinite(left) || !Number.isFinite(right) || left! > right!)) {
     throw new RangeError('Expected inclusive finite x bounds for a line');

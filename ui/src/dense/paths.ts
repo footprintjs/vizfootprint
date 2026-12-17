@@ -24,16 +24,18 @@ export function pathPainter(ctx: CanvasRenderingContext2D | OffscreenCanvasRende
   plot: DensePlot | Drawing): Painter | undefined {
   if (!ctx || typeof Path2D === 'undefined') return;
   const dots = new Path2D(), lines = new Path2D();
+  function add(x: number, y: number, first: boolean, round: boolean) {
+    if (round) {
+      dots.moveTo(x + 2, y);
+      dots.arc(x, y, 2, 0, 2 * Math.PI);
+    } else if (first) lines.moveTo(x, y);
+    else lines.lineTo(x, y);
+  }
+  const draw = 'xy' in plot
+    ? (i: number, first: boolean, round: boolean) => add(plot.xy[2 * i]!, plot.xy[2 * i + 1]!, first, round)
+    : (i: number, first: boolean, round: boolean) => add(plot.points[i]!.x, plot.points[i]!.y, first, round);
   forRuns(plot, (start, length, round) => {
-    for (let i = start; i < start + length; i++) {
-      const x = 'xy' in plot ? plot.xy[2 * i]! : plot.points[i]!.x;
-      const y = 'xy' in plot ? plot.xy[2 * i + 1]! : plot.points[i]!.y;
-      if (round) {
-        dots.moveTo(x + 2, y);
-        dots.arc(x, y, 2, 0, 2 * Math.PI);
-      } else if (i === start) lines.moveTo(x, y);
-      else lines.lineTo(x, y);
-    }
+    for (let i = start; i < start + length; i++) draw(i, i === start, round);
   });
   return {
     paint(color) {

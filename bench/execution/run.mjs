@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 /** From the repository root, after building core and UI: node bench/execution/run.mjs */
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
@@ -22,7 +23,7 @@ const server = createServer(async ({ url }, response) => {
   }
   try {
     let js;
-    if (url === '/measure.js') js = bundle.contents;
+    if (url === '/dist/execution/browser/measure.js') js = bundle.contents;
     else if (/^\/dist\/(execution|interaction)\/(?:[\w-]+\/)*[\w-]+\.js$/.test(url)) js = await readFile(new URL('.' + url, root));
     if (js) {
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'public, max-age=3600' });
@@ -43,16 +44,16 @@ try {
   page.on('pageerror', error => errors.push(error));
   await page.goto('http://127.0.0.1:' + server.address().port);
   const cores = await page.evaluate(async () => {
-    window.bench = await import('/measure.js');
+    window.bench = await import('/dist/execution/browser/measure.js');
     return navigator.hardwareConcurrency;
   });
   const repeats = 7;
-  console.log(JSON.stringify({ chromium: browser.version(), node: process.version, cores, warmups: 1, repeats }));
+  record({ chromium: browser.version(), node: process.version, cores, warmups: 1, repeats });
   for (const n of [10_000, 50_000, 100_000]) {
     for (const workload of ['ordered', 'shuffled', 'points']) {
       const rows = await page.evaluate(args => window.bench.compare(...args), [workload, n, repeats]);
       if (errors.length) throw errors[0];
-      for (const row of rows) console.log(JSON.stringify(row));
+      for (const row of rows) record(row);
     }
   }
 } finally {

@@ -78,21 +78,64 @@ it('measures incrementally, rejects custom serializers and retains only counted 
   expect(await provider.evaluate('a', null)).toMatchObject({ count: 1 });
 });
 
-it('refuses pending startup on timeout or explicit close, releasing even a late connection once', async () => {
+it('detaches nested values, charges bigint as decimal text and refuses unmeasurable cells', () => {
+  const values = ['😀'];
+  const snapshot = (id: unknown) => new Map([['a', wasmRowBytes([{ id, values }]).data]]);
+  const limit = new TextEncoder().encode(JSON.stringify([{ id: '123', values }])).length;
+  expect(() => admitFallback(snapshot(123n), limit - 1)).toThrow('maxFallbackBytes');
+  expect(() => admitFallback(snapshot(new Map()), limit)).toThrow('non-JSON cell');
+  for (const key of ['extra', '01', '4294967295']) {
+    const named = Object.assign([], { [key]: 'x'.repeat(1024) });
+    expect(() => admitFallback(snapshot(named), limit)).toThrow('named array property');
+  }
+  expect(() => admitFallback(snapshot({ ['x'.repeat(1024)]: undefined }), limit)).toThrow('maxFallbackBytes');
+  const data = admitFallback(snapshot(123n), limit);
+  values.push('later');
+  expect(data.get('a')).toEqual({ kind: 'rows', rows: [{ id: 123n, values: ['😀'] }] });
+});
+
+it('retries a waiting read in memory when owned startup times out and discards a late handle', async () => {
+  vi.useFakeTimers();
+  const db = fakeSqlBackend();
+  const close = vi.spyOn(db, 'close');
+  let release!: () => void;
+  const open = vi.spyOn(driver, 'openDuckDB').mockImplementation(() =>
+    new Promise(resolve => { release = () => resolve(db); }));
+  const dashboard = buildDashboard(def(), { wasmLimits: { startupTimeoutMs: 40, maxFallbackBytes: total } });
+  const session = dashboard.createSession();
+  const read = (table: string) => session.viewQuery({ table, columns: ['id'] });
+  const pending = read('a');
+  await vi.advanceTimersByTimeAsync(40);
+  expect(await pending).toMatchObject({ ok: true, rows });
+  expect(open.mock.calls[0]![1]?.aborted).toBe(true);
+  expect(dashboard.engines).toEqual({ a: 'memory', b: 'memory', c: 'memory' });
+  expect(dashboard.notes).toEqual([expect.stringMatching(/memory engine.*startup exceeded 40ms/)]);
+  release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await read('b')).toMatchObject({ ok: true, rows: [{ id: 'あ' }] });
+  expect(open).toHaveBeenCalledOnce();
+  await dashboard.close();
+  expect(close).toHaveBeenCalledOnce();
+  expect(db.landed).toHaveLength(0);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('refuses an over-budget timeout or explicit close, releasing even a late connection once', async () => {
   vi.useFakeTimers();
   for (const cause of ['timeout', 'close']) {
     const database = fakeSqlBackend();
     const close = vi.spyOn(database, 'close');
     let resume!: () => void;
     const open = vi.fn((signal: AbortSignal) => new Promise<typeof database>(resolve => { resume = () => resolve(database); }));
-    const backend = wasmBackend(undefined, open, { startupTimeoutMs: 40 });
+    const backend = wasmBackend(undefined, open, { startupTimeoutMs: 40, maxFallbackBytes: 0 });
     const provider = backend.provider('a', wasmRowBytes(rows));
     const settling = backend.settle();
     if (cause === 'close') await backend.close();
     else await vi.advanceTimersByTimeAsync(40);
     expect(await settling).toMatchObject([{ failed: expect.stringContaining('closed') }]);
     expect(open.mock.calls[0]![0].aborted).toBe(true);
-    expect(backend.startupFailure).toBeUndefined();
+    if (cause === 'close') expect(backend.startupFailure).toBeUndefined();
+    else expect(backend.startupFailure?.refusal).toContain('maxFallbackBytes');
     resume();
     await vi.advanceTimersByTimeAsync(0);
     await backend.close();

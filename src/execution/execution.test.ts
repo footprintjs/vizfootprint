@@ -67,9 +67,9 @@ it('does not publish late completions and holds the slot until the adapter settl
   const current = createExecution({ adapters: { sliced: sliced(() => gate) }, maxQueued: 1 });
   const first = current.run(withSteps, { key: 'plot' });
   const cancelled = expect(first).rejects.toMatchObject({ name: 'AbortError' });
-  const next = current.run(job, { key: 'plot' });
+  const next = current.run(withSteps, { key: 'plot' });
   await cancelled;
-  await expect(current.run(job)).rejects.toThrow('queue full');
+  await expect(current.run(withSteps)).rejects.toThrow('queue full');
   release();
   expect(await next).toBe(4);
 });
@@ -82,10 +82,10 @@ it('drops queued work on abort and on dispose without executing it', async () =>
   const current = createExecution({ adapters: { sliced: sliced(() => gate) } });
   const controller = new AbortController();
   const first = current.run(withSteps);
-  const second = current.run(job, { signal: controller.signal });
+  const second = current.run(withSteps, { signal: controller.signal });
   controller.abort(new Error('expired'));
   await expect(second).rejects.toThrow('expired');
-  const third = current.run(job);
+  const third = current.run(withSteps);
   current.close();
   await expect(first).rejects.toMatchObject({ name: 'AbortError' });
   await expect(third).rejects.toMatchObject({ name: 'AbortError' });

@@ -21,6 +21,7 @@ export async function prepareDensePlotAsync(
   }
   const result = await executor.run({
     kind: 'dense', input: { xy, options: settings }, compute: runDense, steps: denseSteps,
+    ...(settings.kind === 'line' && data.ordered && { cost: 'linear' as const }),
     size: data.input.length, bytes: xy.byteLength, transfer: [xy.buffer],
   }, { key, signal });
   signal?.throwIfAborted();

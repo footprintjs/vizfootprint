@@ -1,3 +1,4 @@
+import { record } from '../source.mjs';
 /** node bench/dense/run.mjs after building the package. No server or external data. */
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
@@ -40,13 +41,13 @@ async function liveDrag() {
     await page.mouse.click(x + 6, y + 6);
     const final = await page.evaluate(() => window.feed.state());
     assert.deepEqual(final.picks, [{ ids: ['a'], version: 2 }]);
-    console.log(JSON.stringify({ drag: 'stale', bufferedAt: 0, committed: 2, stalePicks: 0, fresh: final.picks }));
+    record({ drag: 'stale', bufferedAt: 0, committed: 2, stalePicks: 0, fresh: final.picks });
   } finally {
     await page.close();
   }
 }
 try {
-  console.log(JSON.stringify({ chromium: browser.version(), points: 100000, warmup: 2, measured: 9, time: 'pointerup to second frame callback (ms)' }));
+  record({ chromium: browser.version(), points: 100000, warmup: 2, measured: 9, time: 'pointerup to second frame callback (ms)' });
   await checkThemes(browser, bundle.text);
   await liveDrag();
   for (const renderer of ['svg', 'canvas', 'webgl']) {
@@ -95,7 +96,7 @@ try {
         await page.keyboard.press('Home');
         await page.keyboard.press('Space');
         assert.ok(await page.evaluate(() => window.pair.picks() === 13 && window.pair.check('0')));
-        console.log(JSON.stringify({ requested: renderer, surface, redraw, median, samples, painted, picks: 13, keyboard: true }));
+        record({ requested: renderer, surface, redraw, median, samples, painted, picks: 13, keyboard: true });
       } finally {
         await page.close();
       }

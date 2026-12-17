@@ -3,3 +3,17 @@
 Layout computes node positions, radii and walk descriptions. The chart publishes the projected nodes and handles keyboard and pointer input.
 
 [chart](chart.tsx) · [layout](layout.tsx) · [types](types.ts)
+
+## Two tables on one frame
+
+Compute one pair of linear scales over both node positions and edge endpoints. The host can record positions with `layout` and copy them to the edge rows with `bringOver`. Keeping the layout in the record lets playback redraw the same links. The renderer wrapper owns any limit on what it can display.
+
+Use `selection` for nodes and `edgeSelection` for edges. When a host omits the edge selection, use the endpoint rule. Dim rows excluded by other views while keeping the marks available.
+
+## Walks and hover
+
+Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component or a path. A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.
+
+Hover highlights the node, its incident edges and the opposite endpoints without recording an action. Maintain independent pointer and focus targets so moving the mouse away cannot clear an active keyboard highlight.
+
+Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork.test.tsx` from the repository root.

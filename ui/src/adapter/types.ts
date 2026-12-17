@@ -1,17 +1,4 @@
-/**
- * The adapter contract — the ONE normalized shape every vizfootprint/ui
- * component consumes. It is deliberately framework-neutral: a plain object tree
- * with pre-derived flags, so a React hook, a Svelte store, or a vanilla render
- * loop can all read it the same way. The two supported SOURCES (an in-process
- * {@link SessionLike} or a polled state endpoint) both normalize INTO this.
- *
- * `Actor`, `ColumnFacet`, `FdrStep`, and the raw session/log shapes come from the
- * library through its public doors (`vizfootprint/cause`, `/session`, `/log` — see
- * ../../../PACKAGING.md; import them, never modify them), but the public
- * `SessionViewState` re-declares its own view-models so the contract stays
- * self-contained and stable even as the library evolves.
- */
-
+// Implementation and design notes in model/README.md.
 export type { ClearedView, CommitView } from './model/commits.js';
 export type {
   ColumnView,
