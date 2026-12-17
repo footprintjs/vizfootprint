@@ -1,8 +1,8 @@
-{"chromium":"149.0.7827.55","node":"v24.21.0","workload":"shuffled M4"}
-{"mode":"sync","n":100000,"typedInputBytes":0,"pageHeapBytes":{"before":7285784,"sampledMax":18981092,"after":18981092,"increase":11695308},"samples":4,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"inline","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":14908052,"sampledMax":28520041,"after":28520041,"increase":13611989},"samples":5,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"sliced","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8600857,"sampledMax":32239277,"after":32239277,"increase":23638420},"samples":40,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"mode":"worker","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8644009,"sampledMax":23267849,"after":16168468,"increase":14623840},"samples":28,"verified":{"drawn":797,"gaps":2,"runs":3}}
-{"action":"release","n":100000,"reads":50000,"workers":2,"retired":false,"replies":1,"original":"verified","independent":"verified"}
-{"action":"abort","n":100000,"reads":50000,"workers":2,"retired":true,"replies":0,"original":"AbortError","independent":"verified"}
-{"action":"supersede","n":100000,"reads":50000,"workers":3,"retired":true,"replies":0,"original":"AbortError","independent":"verified","replacement":"verified"}
+{"chromium":"149.0.7827.55","node":"v24.21.0","workload":"shuffled bucket envelope","commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"mode":"sync","n":100000,"typedInputBytes":0,"pageHeapBytes":{"before":12824864,"sampledMax":20540096,"after":20540096,"increase":7715232},"samples":4,"verified":{"drawn":797,"gaps":2,"runs":3},"commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"mode":"inline","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":14834400,"sampledMax":45054633,"after":45054633,"increase":30220233},"samples":5,"verified":{"drawn":797,"gaps":2,"runs":3},"commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"mode":"sliced","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8542773,"sampledMax":41666677,"after":41666677,"increase":33123904},"samples":5,"verified":{"drawn":797,"gaps":2,"runs":3},"commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"mode":"worker","n":100000,"typedInputBytes":1600000,"pageHeapBytes":{"before":8590713,"sampledMax":21658573,"after":17035444,"increase":13067860},"samples":20,"verified":{"drawn":797,"gaps":2,"runs":3},"commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"action":"release","n":100000,"reads":50000,"workers":2,"retired":false,"replies":1,"original":"verified","independent":"verified","commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"action":"abort","n":100000,"reads":50000,"workers":2,"retired":true,"replies":0,"original":"AbortError","independent":"verified","commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}
+{"action":"supersede","n":100000,"reads":50000,"workers":3,"retired":true,"replies":0,"original":"AbortError","independent":"verified","replacement":"verified","commit":"6bf18e5aeeb5146c9614daee0f500eca83f1e49e","dirty":false}

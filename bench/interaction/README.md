@@ -38,3 +38,40 @@ two dense taps, then issue the same 300 nearest, 20-nearest or small-box
 queries in the cluster. Each of five passes includes the snapshot and build.
 The explicit scan checks every answer outside the timer. See the
 [performance guide](../../PERFORMANCE.md) for the measured tradeoffs.
+
+## Recorded timings
+
+[Search samples](results/2026-12-17.jsonl) and [mixed samples](results/mixed-2026-12-17.jsonl) came from `6bf18e5aeeb5146c9614daee0f500eca83f1e49e` on Node 24.21.0.
+The first table gives medians in milliseconds for queries 3–51 with 200,000 points.
+Automatic and explicit tree timings are separate runs of the same algorithm.
+The cutoff is a stable default. A scan may still win for a large region that returns most rows.
+
+| Points | Query | Auto | Grid | Tree | Scan |
+| --- | --- | ---: | ---: | ---: | ---: |
+| uniform | nearest | 0.0098 | 0.0068 | 0.0072 | 5.6099 |
+| uniform | tap | 0.0063 | 0.0060 | 0.0055 | 5.4452 |
+| uniform | box01 | 0.4646 | 0.4518 | 0.4542 | 4.5013 |
+| uniform | box25 | 13.9565 | 13.3727 | 13.3630 | 5.5617 |
+| uniform | radius | 0.5213 | 0.5075 | 0.4915 | 4.5809 |
+| uniform | lasso | 0.5202 | 0.5016 | 0.5257 | 4.6806 |
+| clustered | nearest | 0.0067 | 0.0063 | 0.0065 | 6.2375 |
+| clustered | tap | 0.0072 | 1.6075 | 0.0077 | 7.1829 |
+| clustered | box01 | 0.1081 | 0.1182 | 0.1038 | 3.7939 |
+| clustered | box25 | 61.9063 | 20.0210 | 65.0060 | 5.0594 |
+| clustered | radius | 0.1675 | 0.1970 | 0.1312 | 5.4126 |
+| clustered | lasso | 0.1708 | 0.2220 | 0.1610 | 4.5551 |
+
+The mixed table includes the initial build, two opening taps and 300 further queries.
+Each figure is the median of five runs in milliseconds. The separate first-two column
+shows how much of a fresh automatic search is spent at the start.
+
+| Opening taps | Then | Auto, first two | Auto, total | Grid, total | Tree, total |
+| --- | --- | ---: | ---: | ---: | ---: |
+| sparse | nearest | 127.5 | 133.5 | 587.1 | 122.4 |
+| sparse | nearest20 | 74.8 | 78.3 | 159.3 | 65.9 |
+| sparse | box | 46.6 | 48.5 | 94.0 | 43.9 |
+| dense | nearest | 192.0 | 197.7 | 754.1 | 192.0 |
+| dense | nearest20 | 42.0 | 44.1 | 145.4 | 43.4 |
+| dense | box | 44.6 | 46.6 | 101.3 | 47.0 |
+
+The sparse opening followed by 300 one-neighbor searches took 133.5 ms with automatic selection and 587.1 ms with a forced grid. A [second complete mixed run](results/repeat-2026-12-17.jsonl) measured 46.2 and 145.4 ms respectively. The tables use the first run throughout. The timing variation includes the cost of a fresh build. Compare strategies on the same host and workload.

@@ -798,15 +798,15 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 
 ## Execution costs
 
-Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for heavy updates when responsiveness matters. On 100,000 shuffled samples a timer ran after 8.6 ms with a reused worker and 33.0 ms directly. Preparing and querying the plot took 45.0 and 32.9 ms respectively. The repository’s `PERFORMANCE.md` links to the seven runs per mode and explains the limits.
+Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for heavy updates when responsiveness matters. In the 100,000-row shuffled case, the median timer delay / total time in milliseconds was **20.7 / 20.5** for direct computation and **5.2 / 27.0** for a reused worker. These are local measurements on `6bf18e5aeeb5`. The repository’s `PERFORMANCE.md` links to the seven runs per mode and explains the limits.
 
-**Pick the level of detail.** For a target count, use `sampling: 'bucket-envelope'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md) without a budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
+**Pick the level of detail.** For a target count, use `sampling: 'bucket-envelope'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md). This mode derives its own budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
 
 ## Dashboard foundations
 
 **Execution and resource limits (F70–F75, local candidate).** [Choose where to compute](src/execution/README.md) independently of [where to draw](ui/src/dense/offscreen/README.md). See [execution costs](#execution-costs). The simple synchronous APIs keep their behavior. [Limit memory fallback](src/def/README.md#wasm-limits) for dashboards using DuckDB.
 
-**Themes and rendering (F64–F69, 10.1.0).** [Try theme switching and M4](https://footprintjs.github.io/vizfootprint-demos/recipes/selections/#live). Pick a [high-contrast theme](ui/src/theme/README.md#choose-a-higher-contrast-palette) and keep a [prepared plot](ui/src/dense/README.md) while the colors change. M4 preserves the first, last, lowest and highest observations in each occupied bucket.
+**Themes and rendering (F64–F69, 10.1.0).** [Try theme switching and line sampling](https://footprintjs.github.io/vizfootprint-demos/recipes/selections/#live). Pick a [high-contrast theme](ui/src/theme/README.md#choose-a-higher-contrast-palette) and keep a [prepared plot](ui/src/dense/README.md) while the colors change. The original `m4` setting is the budgeted envelope. Per-column M4 uses the new `m4-pixel` setting.
 
 **Select and replay (F54–F63, 10.1.0).** [Try a selection and replay it](https://footprintjs.github.io/vizfootprint-demos/recipes/selections/). [Connect a chart](ui/src/charts/nearby/README.md) to the same session that drives history. Nearest, radius, box and lasso report one accepted selection. Explore [dense plots](ui/src/dense/README.md), [live updates](src/live/README.md) and [interval bands](ui/src/compose/xy/README.md).
 
@@ -910,8 +910,8 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F95 | Testing | Keyboard navigation | The focused control recovers after filtering. Both Nodes passed the search and keyboard suite. Pending release. |
 | F96 | Testing | Dependency guard | A TypeScript scan checks core modules, including type imports, lazy imports, re-exports and require. The negative controls are caught. Pending release. |
 | F97 | Testing | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. Pending release. |
-| F98 | Testing | Reproducible timings | Built-in auto routes and focus checks passed a dry run. Clean-commit measurements follow. Pending release. |
-| F99 | Testing | Full integration | Verifying the combined source, installed archive and demos after independent review. Pending release. |
+| F98 | Testing | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. Pending release. |
+| F99 | Testing | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

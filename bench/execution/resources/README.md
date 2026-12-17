@@ -22,9 +22,9 @@ An independent job on the same input starts while the first is paused. Releasing
 
 | Mode | Samples | Baseline | Largest page heap sample | Typed input |
 | --- | ---: | ---: | ---: | ---: |
-| sync | 4 | 7,285,784 | 18,981,092 | 0 |
-| inline | 5 | 14,908,052 | 28,520,041 | 1,600,000 |
-| sliced | 40 | 8,600,857 | 32,239,277 | 1,600,000 |
-| worker | 28 | 8,644,009 | 23,267,849 | 1,600,000 |
+| sync | 4 | 12,824,864 | 20,540,096 | 0 |
+| inline | 5 | 14,834,400 | 45,054,633 | 1,600,000 |
+| sliced | 5 | 8,542,773 | 41,666,677 | 1,600,000 |
+| worker | 20 | 8,590,713 | 21,658,573 | 1,600,000 |
 
 The release control delivered one reply from the paused worker. Both cancellation cases produced zero replies from that worker and rejected the original promise with `AbortError`. All three independent jobs and the replacement passed the same picture and query checks.
