@@ -1,5 +1,4 @@
-import type { Reading } from './data.js';
-import type { DenseSampling } from './plot.js';
+import type { DenseReading as Reading, DenseGeometry } from './view.js';
 
 type Run = readonly Reading[];
 type Retain = (index: number, start: number, end: number) => void;
@@ -73,8 +72,8 @@ function m4(run: Run, count: number, keep: Retain) {
 /** Split spare capacity across runs after reserving their endpoints and extrema.
  * M4 takes up to four slots including the bucket endpoints. Min/max and LTTB
  * reserve the two run endpoints separately from their interior buckets. */
-export function sample(runs: readonly Run[], sampling: DenseSampling, budget: number,
-  scale: Projection, visit: (run: Run) => Retain) {
+export function sample<T extends Reading>(runs: readonly (readonly T[])[], sampling: DenseGeometry['sampling'], budget: number,
+  scale: Projection, visit: (run: readonly T[]) => Retain) {
   const slots = sampling === 'lttb' ? 1 : 2;
   const minimum = (run: Run) => Math.min(2 + slots, run.length);
   const floor = runs.reduce((sum, run) => sum + minimum(run), 0);

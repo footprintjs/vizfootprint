@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Bound startup fallback to 64 MiB of input per dashboard by default. Use `wasmLimits` to change that limit and manage database operations. Release owned resources on failed opens and loads.
+- Add lazy execution adapters for preparing dense plots and point indexes. Auto can move numeric work to a module worker. The existing synchronous calls remain available.
+- Opt into OffscreenCanvas on dense charts. The host keeps selection and keyboard behavior. Canvas handles unavailable worker rendering.
+
 ## 10.1.0 — 2026-12-17
 
 - Bind plain JavaScript marks to a session with `bindMarkPicker`. The shared selection rules handle taps, brushes and typed keys. Automatic search scans a fresh picture on its first nearest query and chooses an index on reuse.

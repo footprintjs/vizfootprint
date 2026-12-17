@@ -46,6 +46,29 @@ For a single picture, call `prepareDensePlot(snapshot, options)`. For repeated r
 
 For a line, `xRange: [left, right]` fixes the horizontal domain to an inclusive window with finite bounds in ascending order. Equal bounds include every observation at that x. The window contains only the original observations inside it. There is no interpolation at the edges. The y domain, point and gap counts, and sampling apply to that window. Omit `xRange` to show the full series.
 
+## Preparing a plot asynchronously
+
+Use `prepareDensePlotAsync` for a new snapshot when you want to choose where sorting, windowing, reduction and projection run. It returns the same `DensePlot` consumed by `VizDense`. The browser executor starts a worker only when a job takes that route.
+
+```ts
+import { createBrowserExecution } from 'vizfootprint/execution/browser'
+import { prepareDensePlotAsync, type DenseSnapshot } from 'vizfootprint/ui/dense'
+
+const executor = createBrowserExecution()
+
+export function prepareReadings(snapshot: DenseSnapshot, signal: AbortSignal) {
+  return prepareDensePlotAsync(snapshot, {
+    kind: 'line', width: 640, height: 240, sampling: 'm4', budget: 320,
+  }, { executor, key: 'amplitude', signal })
+}
+```
+
+Await the returned promise before displaying the plot. Reuse the executor, give each chart its own key and cancel outstanding work with an `AbortController` when the chart unmounts or loses access. A newer job with the same key supersedes a pending one. Handle cancellation in the caller and discard any picture whose original snapshot is no longer current. Call `executor.close()` when its owner is finished.
+
+The caller validates and detaches the source before sending a disposable buffer of numeric x and y coordinates. Missing y values travel as gaps. IDs and other row fields stay local. A worker receives the coordinates and chart settings, so only use a worker authorized to see those measurements. The caller reconnects returned positions to the captured rows, assembles exact bucket details and builds the local picking index. Small jobs can run inline. For repeated windows over the same snapshot, `prepareDenseData` reuses the sorted data and avoids a new transfer per change.
+
+Pass `createBrowserExecution({ strategy: 'sliced' })` to keep the calculation on the page and yield between steps. The [numeric kernel](../../../src/execution/dense/README.md#cooperative-execution) splits row preparation and sorting into blocks. Cancellation can stop a later step. A single reduction or projection, the initial snapshot copy and the final local index construction can still occupy the page for their full duration.
+
 ## Sampling and exact measurements
 
 Pass any `{version, rows}` with a nonnegative safe integer version, unique string IDs, finite numeric x values and numeric or null y values. Projection uses linear axes and six drawing units of padding. Width and height are integer units between 16 and 8,192. The surface shrinks proportionally in a narrower container.
@@ -68,13 +91,13 @@ A new plot cancels an active drag. Use [the live table](../../../src/live/README
 
 ## Choosing the renderer
 
-`auto` draws up to 2,000 displayed centers in SVG and uses Canvas for larger pictures. Override with `svg`, `canvas` or `webgl`. The WebGL option requests a browser context and can use software rendering. A missing or lost WebGL context falls back to Canvas, then SVG if needed. Check `data-renderer` on the chart or `details.renderer` in context. Use `svg` for server-only markup. Canvas and WebGL paint on mount.
+`auto` draws up to 2,000 displayed centers in SVG and uses Canvas for larger pictures. Override with `svg`, `canvas`, `webgl` or [an opt-in `offscreen` worker](offscreen/README.md). The WebGL option requests a browser context and can use software rendering. A missing or lost WebGL context falls back to Canvas, then SVG if needed. Check `data-renderer` on the chart or `details.renderer` in context. Use `svg` for server-only markup. Canvas, WebGL and the offscreen worker paint on mount.
 
 ## Color changes
 
-All three surfaces use the [theme](../theme/README.md) series color `tokens.colors.groupBlue` (`--vzf-group-blue`). For a host variable, set `tokens={{ colors: { groupBlue: 'var(--line)' } }}` on `VizTheme`. SVG inherits the color. Canvas repaints its cached paths and WebGL updates the color uniform while keeping its program and vertex buffer. A selection change alone updates the SVG overlay.
+All four surfaces use the [theme](../theme/README.md) series color `tokens.colors.groupBlue` (`--vzf-group-blue`). For a host variable, set `tokens={{ colors: { groupBlue: 'var(--line)' } }}` on `VizTheme`. SVG inherits the color. Both Canvas renderers repaint their cached paths and WebGL updates the color uniform while keeping its program and vertex buffer. A selection change alone updates the SVG overlay.
 
-Canvas and WebGL read the computed color on mount, after ancestor attribute changes such as a class or inline style, and when the system color scheme changes. They do not track CSS keyframe animations or direct edits to stylesheet rules. Without theme CSS the fallback is the light palette.
+Both Canvas renderers and WebGL read the computed color on mount, after ancestor attribute changes such as a class or inline style, and when the system color scheme changes. They do not track CSS keyframe animations or direct edits to stylesheet rules. Without theme CSS the fallback is the light palette.
 
 ## Checking a build
 

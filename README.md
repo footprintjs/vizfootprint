@@ -740,7 +740,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 79 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 79 released · 6 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -796,7 +796,13 @@ These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the
 | H10 | Labels for fields and row picks | Released |
 <!-- /host-follow-ups -->
 
+## Execution costs
+
+Use direct JS for occasional work. Keep a [browser executor](src/execution/browser/README.md) for repeated heavy updates when responsiveness matters. A local Chromium run on 100,000 shuffled samples let a timer run after 19.3 ms with a reused worker versus 52.3 ms directly. Preparing the plot and querying its nearest mark took 78.7 ms versus 52.1 ms. These are medians of seven runs. The repository’s `PERFORMANCE.md` records the method, hardware constraints and raw results.
+
 ## Dashboard foundations
+
+**Execution and resource limits (F70–F75, local candidate).** [Choose where to compute](src/execution/README.md) independently of [where to draw](ui/src/dense/offscreen/README.md). See [execution costs](#execution-costs). The simple synchronous APIs keep their behavior. [Limit memory fallback](src/def/README.md#wasm-limits) for dashboards using DuckDB.
 
 **Themes and rendering (F64–F69, 10.1.0).** [Try theme switching and M4](https://footprintjs.github.io/vizfootprint-demos/recipes/selections/#live). Pick a [high-contrast theme](ui/src/theme/README.md#choose-a-higher-contrast-palette) and keep a [prepared plot](ui/src/dense/README.md) while the colors change. M4 preserves the first, last, lowest and highest observations in each occupied bucket.
 
@@ -874,6 +880,12 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F67 | Released | M4 time-series sampling | 10.1.0. Each Node version passed 1,200 randomized M4 windows for order, exact source IDs, gaps and budget. |
 | F68 | Released | Accessible presets | 10.1.0. Light and dark presets passed tests for label, focus and series contrast. The interactive demo switched presets at 320, 390 and 1280 px. |
 | F69 | Released | Browser and device measurements | 10.1.0. The 764 chart updates, 180 paired updates and 80 live corrections completed. Apple Metal and emulated touch kept the selection. All three demo widths passed. |
+| F70 | Testing | DuckDB resource limits | Both Node versions passed 146 focused tests. Six bytes admitted and five refused in Chromium. Pending release. |
+| F71 | Testing | Plain JS execution adapters | Tested cancellation, queue limits, disposal and delayed completion. The local archive resolved 72 entries. Pending release. |
+| F72 | Testing | Background M4 projection | Real workers and direct plots matched for sorted and shuffled samples. Pending release. |
+| F73 | Testing | Background point index | Four query types matched a scan including ties. Three browser widths restored the same picks. Pending release. |
+| F74 | Testing | Automatic placement | Compared 10k, 50k and 100k inputs. Auto kept the small point search local beside a worker plot. Pending release. |
+| F75 | Testing | OffscreenCanvas | Twelve image pairs matched Canvas. Tested keyboard, fallback and stale frames. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |

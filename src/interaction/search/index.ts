@@ -1,7 +1,7 @@
 import { extent, gap, type Bounds, type Point, type Query, type Visit } from './bounds.js';
 import { searchPolicy, type Selected, type Strategy } from './choose.js';
 import { grid } from './grid.js';
-import { kdTree } from './kdTree.js';
+import { kdTree, type PackedTree } from './kdTree.js';
 import { nearestQuery } from './nearest.js';
 
 export { radiusBounds, type Point } from './bounds.js';
@@ -9,7 +9,7 @@ export type { Strategy } from './choose.js';
 
 /** Search the caller's validated snapshot, returning positions in the original
  * array. A mode changes candidate generation only, never the final predicate. */
-export function pointSearch(points: readonly Point[], strategy: Strategy = 'auto') {
+export function pointSearch(points: readonly Point[], strategy: Strategy = 'auto', packed?: PackedTree) {
   let last: Selected = strategy === 'auto' ? 'scan' : strategy;
   let bounds: Bounds | undefined;
   let buckets: Visit | undefined, tree: Visit | undefined;
@@ -20,7 +20,7 @@ export function pointSearch(points: readonly Point[], strategy: Strategy = 'auto
   function visit(query: Query, wanted: number) {
     last = choose(query, wanted);
     if (last === 'grid') (buckets ??= grid(points, domain()))(query);
-    else if (last === 'kd-tree') (tree ??= kdTree(points))(query);
+    else if (last === 'kd-tree') (tree ??= kdTree(points, packed))(query);
     else for (let i = 0; i < points.length; i++) query.visit(i);
   }
 

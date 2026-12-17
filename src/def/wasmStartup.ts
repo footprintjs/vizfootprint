@@ -1,9 +1,10 @@
 import type { DataProvider, Engine } from '../data/index.js';
 
 /** A read already waiting for startup follows the same provider as later reads. */
-export function startupProvider(sql: DataProvider, fallback: () => DataProvider | undefined): DataProvider {
-  const current = () => fallback() ?? sql;
+export function startupProvider(sql: DataProvider, fallback?: () => DataProvider | undefined, beforeRead?: () => Promise<void>): DataProvider {
+  const current = () => fallback?.() ?? sql;
   async function read<T>(ask: (provider: DataProvider) => Promise<T>): Promise<T> {
+    if (beforeRead) await beforeRead();
     const before = current();
     const result = await ask(before);
     const after = current();
@@ -24,6 +25,7 @@ export function startupProvider(sql: DataProvider, fallback: () => DataProvider 
 export interface StartupFailure {
   cause: string;
   tables: string[];
+  refusal?: string;
 }
 
 /** Frozen dashboard and session snapshots share one change when a lazy first read discovers the failure. */
@@ -35,9 +37,9 @@ export function engineInfo(engines: Readonly<Record<string, Engine>>, notes: rea
     if (!failed) return initial;
     if (!changed) {
       const actual = { ...engines };
-      for (const table of failed.tables) actual[table] = 'memory';
+      if (!failed.refusal) for (const table of failed.tables) actual[table] = 'memory';
       const pending = new Set(failed.tables.map(lazyNote));
-      const message = `Using the memory engine for ${failed.tables.map(t => JSON.stringify(t)).join(', ')} because DuckDB-WASM could not start (${failed.cause}).`;
+      const message = failed.refusal ?? `Using the memory engine for ${failed.tables.map(t => JSON.stringify(t)).join(', ')} because DuckDB-WASM could not start (${failed.cause}).`;
       changed = { engines: Object.freeze(actual), notes: Object.freeze([...notes.filter(note => !pending.has(note)), message]) };
     }
     return changed;

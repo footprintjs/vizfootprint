@@ -299,8 +299,11 @@ export function sqlConnectionOver(database: DuckDBDatabase, handle: DuckDBHandle
     async close(): Promise<void> {
       // Both, in this order: the connection is the database's, and a terminated
       // database leaves a worker running if its connection was never closed.
-      await handle.close();
-      await database.terminate();
+      try {
+        await handle.close();
+      } finally {
+        await database.terminate();
+      }
     },
   };
 }
@@ -507,59 +510,85 @@ export function workerScriptFor(mainWorker: unknown): string {
   return `importScripts(${JSON.stringify(address)});`;
 }
 
-/* v8 ignore start -- fetching a CDN bundle and spawning a browser Worker: unrunnable in this suite by
- * design (a node process has no `Worker`, which is the very fact the judgement above reads). It is kept
- * to a dozen lines that hand a real handle to `sqlConnectionOver`, which IS tested, so the unrun part
- * holds no rules. Its node twin below carries NO such comment: that one the suite really runs. */
-
 /** DuckDB-WASM in a browser: a bundle off the caller's map or the CDN's, a worker off a blob, an async database. */
-async function openInBrowser(options: DuckDBConnectionOptions): Promise<SqlConnection> {
+async function openInBrowser(options: DuckDBConnectionOptions, signal?: AbortSignal): Promise<SqlConnection> {
   // Handle the optional import at its call site. Bundlers can then leave a
   // missing peer out of in-memory charts and still split the installed peer.
   const duckdb = await import('@duckdb/duckdb-wasm').catch((cause: unknown) => {
     throw new Error('Could not load the optional @duckdb/duckdb-wasm browser engine.', { cause });
   });
+  signal?.throwIfAborted();
   const bundle = await duckdb.selectBundle(browserBundlesOf(options.bundles, duckdb.getJsDelivrBundles));
+  signal?.throwIfAborted();
   // The worker is loaded from a blob that imports the bundle's own script — the recipe
   // DuckDB-WASM documents and Mosaic's own connector uses (`connectors/wasm.js`, `initDatabase`).
   const workerUrl = URL.createObjectURL(new Blob([workerScriptFor(bundle.mainWorker)], { type: 'text/javascript' }));
   let worker: Worker | undefined;
   // A blocked worker can emit an error without ever settling DuckDB's instantiate promise.
   let reportError: ((event: ErrorEvent) => void) | undefined;
+  let interrupt: (() => void) | undefined;
   try {
     worker = new Worker(workerUrl);
     const logger = options.log === true ? new duckdb.ConsoleLogger() : new duckdb.VoidLogger();
     const database = new duckdb.AsyncDuckDB(logger, worker);
     const failed = new Promise<never>((_, reject) => {
       reportError = event => reject(new Error(event.message || `the browser reported a startup error for DuckDB worker "${String(bundle.mainWorker)}"`));
+      interrupt = () => reject(signal!.reason);
     });
+    signal?.addEventListener('abort', interrupt!);
     worker.addEventListener('error', reportError!);
     const start = async (): Promise<SqlConnection> => {
       await database.instantiate(bundle.mainModule, bundle.pthreadWorker);
+      signal?.throwIfAborted();
       await database.open(READ_CONFIG);
-      return sqlConnectionOver(database, await database.connect());
+      signal?.throwIfAborted();
+      const handle = await database.connect();
+      return sqlConnectionOver(database, {
+        query: sql => {
+          // File registration is asynchronous. A timed-out load must never submit its CREATE afterwards.
+          signal?.throwIfAborted();
+          return handle.query(sql);
+        },
+        // A hung worker cannot acknowledge disconnect. Termination must not wait for it.
+        close: () => signal?.aborted ? Promise.resolve() : withTimeout(handle.close(), BUNDLE_INSTANTIATE_TIMEOUT_MS, 'DuckDB disconnect timed out'),
+      });
     };
-    return await withTimeout(Promise.race([start(), failed]), BUNDLE_INSTANTIATE_TIMEOUT_MS, bundleTimeoutSentence(bundle, BUNDLE_INSTANTIATE_TIMEOUT_MS));
+    const opening = Promise.race([start(), failed]);
+    // The owner starts its deadline before import. Standalone connections retain the bundle timeout.
+    return await (signal ? opening : withTimeout(opening, BUNDLE_INSTANTIATE_TIMEOUT_MS, bundleTimeoutSentence(bundle, BUNDLE_INSTANTIATE_TIMEOUT_MS)));
   } catch (error) {
     worker?.terminate();
     throw error;
   } finally {
     if (reportError) worker!.removeEventListener('error', reportError);
+    if (interrupt) signal?.removeEventListener('abort', interrupt);
     URL.revokeObjectURL(workerUrl);
   }
 }
-/* v8 ignore stop */
 
 /** DuckDB-WASM in node: the blocking bindings, the `.wasm` read off disk, no worker anywhere. */
-async function openInNode(options: DuckDBConnectionOptions): Promise<SqlConnection> {
+async function openInNode(options: DuckDBConnectionOptions, signal?: AbortSignal): Promise<SqlConnection> {
   const duckdb = nodeModuleOf(await import(/* @vite-ignore */ NODE_BUNDLE));
+  signal?.throwIfAborted();
   // Resolved from THIS module's own location, so a hoisted, nested or linked
   // copy of the peer is found the same way the import above found it.
   const { resolve } = (globalThis as unknown as { process: NodeBuiltins }).process.getBuiltinModule('module').createRequire(import.meta.url);
   const bindings = await duckdb.createDuckDB(nodeBundles(resolve), nodeLoggerOf(duckdb, options.log), duckdb.NODE_RUNTIME);
-  await bindings.instantiate();
-  bindings.open(READ_CONFIG); // the same config as the browser arm, set the same way: on the database, before any connection
-  return nodeConnectionOver(bindings);
+  return startNodeBindings(bindings, signal);
+}
+
+/** Keep responsibility for a partial database until its handle has been handed over. */
+export async function startNodeBindings(bindings: DuckDBNodeBindings, signal?: AbortSignal): Promise<SqlConnection> {
+  try {
+    signal?.throwIfAborted();
+    await bindings.instantiate();
+    signal?.throwIfAborted();
+    bindings.open(READ_CONFIG);
+    return nodeConnectionOver(bindings);
+  } catch (error) {
+    try { bindings.reset(); } catch { /* A partially instantiated module may not yet support reset. */ }
+    throw error;
+  }
 }
 
 /**
@@ -569,7 +598,7 @@ async function openInNode(options: DuckDBConnectionOptions): Promise<SqlConnecti
  * runs, and a branch nothing takes is a branch nothing PINS. A table says the
  * same thing and is read the same way in both hosts.
  */
-const OPENERS: Readonly<Record<Exclude<DuckDBHost, 'neither'>, (options: DuckDBConnectionOptions) => Promise<SqlConnection>>> = {
+const OPENERS: Readonly<Record<Exclude<DuckDBHost, 'neither'>, (options: DuckDBConnectionOptions, signal?: AbortSignal) => Promise<SqlConnection>>> = {
   browser: openInBrowser,
   node: openInNode,
 };
@@ -588,14 +617,16 @@ const OPENERS: Readonly<Record<Exclude<DuckDBHost, 'neither'>, (options: DuckDBC
  * closes it on your behalf.
  */
 export function duckdbConnection(options: DuckDBConnectionOptions = {}): () => Promise<SqlConnection> {
-  return async (): Promise<SqlConnection> => {
-    // Judged before the import, so a caller in neither host pays no download to hear "not here".
-    const host = options.host ?? duckdbHostOf(hostFactsOf(globalThis as HostGlobals));
-    if (host === 'neither') throw new DuckDBStartupError(NO_DUCKDB_HOST);
-    try {
-      return await OPENERS[host](options);
-    } catch (cause) {
-      throw new DuckDBStartupError(cause);
-    }
-  };
+  return () => openDuckDB(options);
+}
+
+/** Private to the build owning the database. A host opener never receives the build's interrupt. */
+export async function openDuckDB(options: DuckDBConnectionOptions, signal?: AbortSignal): Promise<SqlConnection> {
+  const host = options.host ?? duckdbHostOf(hostFactsOf(globalThis as HostGlobals));
+  if (host === 'neither') throw new DuckDBStartupError(NO_DUCKDB_HOST);
+  try {
+    return await OPENERS[host](options, signal);
+  } catch (cause) {
+    throw new DuckDBStartupError(cause);
+  }
 }

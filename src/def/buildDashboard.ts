@@ -6,10 +6,9 @@
  * {@link InteractionSession}.
  *
  * Engine routing (D24): the def's `data[table].engine` key is routed to the
- * three D24 engines behind the data seam — `memory` (in-JS predicates,
- * always-on), `wasm`/`server` (typed stubs, which answer NO query in this
- * version and say so in a build note), and `auto` (resolved to memory, quoting
- * the guess `chooseEngine` would have made). The INVARIANT (engine choice never
+ * three D24 engines behind the data seam — `memory` (in-JS predicates),
+ * `wasm` (optional DuckDB), `server` (typed stub), and `auto` (resolved by
+ * `chooseEngine` within the available engines). The INVARIANT (engine choice never
  * changes commit semantics) is inherited from `src/data`: the session speaks
  * only typed clauses, which every engine evaluates identically.
  */
@@ -39,7 +38,8 @@ import {
   type ColumnFacet,
   type ColumnInfo,
 } from '../data/index.js';
-import { engineInfo } from './wasmStartup.js';
+import { engineInfo, startupProvider } from './wasmStartup.js';
+import type { WasmLimits } from './wasmLimits.js';
 import { wasmBackend, wasmBytesOf, wasmRowBytes, type WasmBackend } from './wasmBackend.js';
 import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
 import { unfilledTableRefusal, withdrawnTableRefusal } from './actFilled.js';
@@ -259,12 +259,8 @@ export interface BuildDashboardAsyncOptions extends BuildDashboardOptions {
 /** What a host brings to a build that the def cannot carry: the engines it has, the encoding plane's ports, and its own providers. */
 export interface BuildDashboardOptions {
   /**
-   * Engines the host says this environment has. It bounds ONE thing — the guess
-   * `auto` quotes — and it is documented that narrowly because it kept nothing
-   * else: an explicit `engine` is honoured whether or not it is listed here (a
-   * declared `wasm` or `server` routes to that engine's typed stub, and the
-   * build note says what that table will answer), and `auto` resolves to memory
-   * either way, until a measured bench exists.
+   * Engines available to `auto`. Defaults to memory only. An explicit engine
+   * is honoured whether or not it is listed here.
    *
    * Naming NONE (`[]`) is refused at the door, because `[]` is not "unset": it
    * survives the default and leaves `auto` with nothing to resolve at all.
@@ -280,6 +276,8 @@ export interface BuildDashboardOptions {
    * never calls this at all.
    */
   readonly openSqlConnection?: () => Promise<SqlConnection>;
+  /** Aggregate startup fallback budget and optional limits for a library-owned database. */
+  readonly wasmLimits?: WasmLimits;
   /** The encoding plane's PORTS — explainer, coercers, recommender (code, so never on the def; see src/encoding/README.md). */
   readonly encoding?: EncodingPorts;
   /**
@@ -610,7 +608,7 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
   const journal: RefreshRecord[] = []; // the data journal — refreshes, oldest first
-  const wasm = wasmBackend(options.openSqlConnection); // inert until a wasm table is declared, and then until it is read
+  const wasm = wasmBackend(options.openSqlConnection, undefined, options.wasmLimits);
 
   // ── resolve data → one provider per table (D24) ──
   const providers = new Map<string, DataProvider>();
@@ -683,7 +681,18 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
   for (const [table, provider] of providers) {
     if (!lazy.has(table)) void learnLanded(landedColumns, table, provider, versionOf(sources, table));
   }
-  if (lazy.size > 0) {
+  if (lazy.size > 0 && wasm.boundedConcurrency) {
+    // Only public reads wait on this barrier. The registry uses the original providers
+    // so its own DESCRIBEs cannot wait on themselves or race the opening query.
+    const originals = new Map([...lazy].map(table => [table, providers.get(table)!]));
+    let learned: Promise<void> | undefined;
+    const prepare = () => learned ??= wasm.settle().then(async outcomes => {
+      for (const outcome of outcomes) {
+        if ('loaded' in outcome) await learnLanded(landedColumns, outcome.table, originals.get(outcome.table)!, versionOf(sources, outcome.table));
+      }
+    });
+    for (const [table, provider] of originals) providers.set(table, startupProvider(provider, undefined, prepare));
+  } else if (lazy.size > 0) {
     void wasm.whenLanded().then((outcomes) => {
       for (const outcome of outcomes) {
         if ('loaded' in outcome) void learnLanded(landedColumns, outcome.table, providers.get(outcome.table)!, versionOf(sources, outcome.table));
@@ -704,6 +713,16 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  const wasm = wasmBackend(options.openSqlConnection, undefined, options.wasmLimits);
+  try {
+    return await assembleAsync(def, options, wasm);
+  } catch (error) {
+    await wasm.close();
+    throw error;
+  }
+}
+
+async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOptions, wasm: WasmBackend): Promise<Dashboard> {
   // An async build keeps the named inline bytes for its final comparison across adapter waits.
   const namedBytes = new AsyncResourceBytes();
   const revision = sealDefinition(def, namedBytes.remember);
@@ -711,7 +730,6 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   const notes: string[] = [];
   const sources: Record<string, SourceInfo> = {};
   const journal: RefreshRecord[] = []; // the data journal — refreshes, oldest first
-  const wasm = wasmBackend(options.openSqlConnection);
   const providers = new Map<string, DataProvider>();
   const engines: Record<string, Engine> = {};
   // Read resources before tables. Only Dashboard.resource exposes a landed body.
@@ -805,7 +823,7 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   // question. A landing that failed is a NOTE and a refused read — never a throw
   // past this door, which would lose the tables that did land.
   for (const outcome of await wasm.settle()) {
-    if ('failed' in outcome) notes.push(wasmFailedNote(outcome.table, outcome.failed));
+    if ('failed' in outcome && !wasm.startupFailure) notes.push(wasmFailedNote(outcome.table, outcome.failed));
   }
   // …and with every table landed, what each engine holds is learned ONCE, here
   // (`learnLanded`): one `columns()` call per table, beside the version its

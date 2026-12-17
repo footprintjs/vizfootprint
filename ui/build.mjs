@@ -98,6 +98,12 @@ for (const { source, output } of standaloneEntries) {
   });
 }
 
+// Keep the worker independently fetchable next to every ESM chart chunk.
+await esbuild.build({
+  ...base, format: 'esm', entryPoints: ['src/dense/offscreen/worker.ts'],
+  outfile: 'dist/dense-worker.js', plugins: [lazyScheduler],
+});
+
 // The UMD bundle includes the library for a script tag with no module loader.
 // All React ESM entries resolve core at the host and share one live instance.
 await esbuild.build({

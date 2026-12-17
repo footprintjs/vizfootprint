@@ -68,6 +68,22 @@
       "types": "./dist/meaning/index.d.ts",
       "default": "./dist/meaning/index.js"
     },
+    "./execution": {
+      "types": "./dist/execution/index.d.ts",
+      "default": "./dist/execution/index.js"
+    },
+    "./execution/dense": {
+      "types": "./dist/execution/dense/index.d.ts",
+      "default": "./dist/execution/dense/index.js"
+    },
+    "./execution/browser": {
+      "types": "./dist/execution/browser/index.d.ts",
+      "default": "./dist/execution/browser/index.js"
+    },
+    "./execution/points": {
+      "types": "./dist/execution/points/index.d.ts",
+      "default": "./dist/execution/points/index.js"
+    },
     "./interaction": {
       "types": "./dist/interaction/index.d.ts",
       "default": "./dist/interaction/index.js"
@@ -351,6 +367,7 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/nearby.mjs",
+    "examples/execution.mjs",
     "examples/group-profile-data.mjs",
     "examples/profile-semantics.mjs",
     "examples/field-namespace.mjs",

@@ -22,6 +22,10 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Profile a table](data/README.md) | `vizfootprint/data` | [src/data/index.ts](data/index.ts) | [`profileData`](../examples/profile-data.mjs) |
 | [Validate authorship](log/README.md) | `vizfootprint/cause` | [src/cause/index.ts](cause/index.ts) | `parseCause` |
 | [Explain an interaction](meaning/README.md) | `vizfootprint/meaning` | [src/meaning/index.ts](meaning/index.ts) | `readMeanings` |
+| [Limit work and choose an adapter](execution/README.md) | `vizfootprint/execution` | [src/execution/index.ts](execution/index.ts) | [`createExecution`](../examples/execution.mjs) |
+| [Project numeric observations](execution/dense/README.md) | `vizfootprint/execution/dense` | [src/execution/dense/index.ts](execution/dense/index.ts) | `runDense` |
+| [Run jobs in a browser worker](execution/browser/README.md) | `vizfootprint/execution/browser` | [src/execution/browser/index.ts](execution/browser/index.ts) | `createBrowserExecution` |
+| [Prepare a spatial index](execution/points/README.md) | `vizfootprint/execution/points` | [src/execution/points/index.ts](execution/points/index.ts) | [`preparePointIndex`](../examples/execution.mjs) |
 | [Find nearby marks or select a region](interaction/README.md) | `vizfootprint/interaction` | [src/interaction/index.ts](interaction/index.ts) | [`createPointIndex`](../examples/nearby.mjs) |
 | [Style JavaScript and D3 charts](theme/README.md) | `vizfootprint/theme` | [src/theme/index.ts](theme/index.ts) | `tokensToCSSVars` |
 | [Create a selection](selection/README.md) | `vizfootprint/selection` | [src/selection/index.ts](selection/index.ts) | `builtinSelection` |
@@ -87,6 +91,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 - **Charts** · [viz table](../ui/src/charts/VizTable/README.md) · [frame warnings](../ui/src/charts/frameWarnings/README.md) · [groups](../ui/src/charts/groups/README.md) · [hover](../ui/src/charts/hover/README.md) · [legend](../ui/src/charts/legend/README.md) · [line](../ui/src/charts/line/README.md) · [line dots](../ui/src/charts/lineDots/README.md) · [line ends](../ui/src/charts/lineEnds/README.md) · [line legend](../ui/src/charts/lineLegend/README.md) · [line selection](../ui/src/charts/lineSelection/README.md) · [locate](../ui/src/charts/locate/README.md) · [mark layers](../ui/src/charts/markLayers/README.md) · [nearby](../ui/src/charts/nearby/README.md) · [positions](../ui/src/charts/positions/README.md) · [refusal](../ui/src/charts/refusal/README.md) · [regions](../ui/src/charts/regions/README.md) · [scatter labels](../ui/src/charts/scatterLabels/README.md) · [share](../ui/src/charts/share/README.md) · [window](../ui/src/charts/window/README.md)
 - **Compose** · [geography](../ui/src/compose/geography/README.md) · [links](../ui/src/compose/links/README.md) · [period](../ui/src/compose/period/README.md) · [xy](../ui/src/compose/xy/README.md)
 - **Contract** · [arrangement](../ui/src/contract/arrangement/README.md) · [image](../ui/src/contract/image/README.md) · [layers](../ui/src/contract/layers/README.md) · [conformance](../ui/src/contract/layers/conformance/README.md) · [error bars](../ui/src/contract/layers/errorBars/README.md) · [notes](../ui/src/contract/layers/notes/README.md) · [marks](../ui/src/contract/marks/README.md)
+- **Dense** · [offscreen](../ui/src/dense/offscreen/README.md)
 - **Export** · [png](../ui/src/export/png/README.md)
 - **Geo** · [budget](../ui/src/geo/budget/README.md) · [draw](../ui/src/geo/draw/README.md) · [spatial](../ui/src/geo/spatial/README.md)
 - **Pointer** · [act places](../ui/src/pointer/actPlaces/README.md)

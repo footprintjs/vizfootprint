@@ -1,3 +1,4 @@
+import type { PackedTree } from './search/kdTree.js';
 import { checkCount, checkDistance, checkStrategy } from './options.js';
 import { coordinate, copy } from './coordinates.js';
 import { pointSearch, radiusBounds, type Point, type Strategy } from './search/index.js';
@@ -46,8 +47,12 @@ export interface PointIndex extends PointQueries {
 export function createPointIndex(points: readonly Point[], options: PointIndexOptions = {}): PointIndex {
   const strategy = options.strategy ?? 'auto';
   checkStrategy(strategy);
-  const marks = Array.from(points, copy);
-  const search = pointSearch(marks, strategy);
+  return indexOnSnapshot(Array.from(points, copy), strategy);
+}
+
+/** Internal bridge for the asynchronous builder. The caller already owns this snapshot. */
+export function indexOnSnapshot(marks: readonly Point[], strategy: Strategy, packed?: PackedTree): PointIndex {
+  const search = pointSearch(marks, strategy, packed);
   return {
     size: marks.length,
     get lastStrategy() { return search.lastStrategy; },

@@ -9,6 +9,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 
 | Program | What to look for |
 | --- | --- |
+| [execution.mjs](execution.mjs) | Pick tied marks with the plain JavaScript execution queue |
 | [field-namespace.mjs](field-namespace.mjs) | Distinguish identical field names from separate tables. |
 | [group-profile-data.mjs](group-profile-data.mjs) | Compare summaries for groups in a single source. |
 | [measure-data.mjs](measure-data.mjs) | Route a calculation by size and compare two measured windows. |

@@ -6,6 +6,7 @@
 
 export { yTargetOwner, type YTarget } from './yTarget.js';
 export { buildDashboard, buildDashboardAsync } from './buildDashboard.js';
+export type { WasmLimits } from './wasmLimits.js';
 // parse, build, open — or say why not: the one door from a definition to a session, below the React packages
 export { openSession, buildRefusals } from './openSession.js';
 export type { OpenSessionOptions, OpenedSession } from './openSession.js';

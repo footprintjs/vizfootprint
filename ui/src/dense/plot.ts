@@ -1,13 +1,13 @@
 import { createPointIndex, type Point, type SearchBox } from 'vizfootprint/interaction';
 import { capture, observation, type DenseSnapshot, type DenseSource, type DenseView, type Reading } from './data.js';
-import { sample, unit, type Projection } from './sample.js';
+import { checkDenseGeometry, projectDense, type DenseGeometry as Geometry } from 'vizfootprint/execution/dense';
 
 export interface DenseRow {
   readonly id: string;
   readonly x: number;
   readonly y: number | null;
 }
-export type DenseSampling = 'none' | 'minmax' | 'lttb' | 'm4';
+export type DenseSampling = Geometry['sampling'];
 export interface DenseOptions {
   readonly width: number;
   readonly height: number;
@@ -57,38 +57,46 @@ export interface DenseData {
   plot(options: DenseOptions): DensePlot;
 }
 
-function geometry({ width, height, kind, sampling = 'none', budget = width, xRange }: DenseOptions) {
-  if (![width, height].every(n => Number.isSafeInteger(n) && n >= 16 && n <= 8192)) {
-    throw new RangeError('Expected integer drawing dimensions between 16 and 8192');
-  }
-  if (!Number.isSafeInteger(budget) || budget < 1) throw new RangeError('Invalid sample budget');
-  if (!['none', 'minmax', 'lttb', 'm4'].includes(sampling) ||
-      (kind !== 'line' && !(kind === 'scatter' && sampling === 'none'))) {
-    throw new TypeError('Expected line sampling or exact scatter');
-  }
+export function geometry({ width, height, kind, sampling = 'none', budget = width, xRange }: DenseOptions): Geometry {
   const left = xRange?.[0], right = xRange?.[1];
-  if (xRange !== undefined && (kind !== 'line' || !Array.isArray(xRange) || xRange.length !== 2 ||
-    !Number.isFinite(left) || !Number.isFinite(right) || left! > right!)) {
+  if (xRange !== undefined && (!Array.isArray(xRange) || xRange.length !== 2 || left === undefined)) {
     throw new RangeError('Expected inclusive finite x bounds for a line');
   }
-  return { width, height, kind, sampling, budget, left, right };
+  const options = { width, height, kind, sampling, budget, left, right };
+  checkDenseGeometry(options);
+  return options;
 }
 
-type Geometry = ReturnType<typeof geometry>;
-interface Bucket {
-  run: readonly Reading[];
-  start: number;
-  end: number;
+export interface Bucket {
+  readonly start: number;
+  readonly end: number;
+  readonly run: readonly Reading[];
   rows?: readonly DenseRow[];
 }
 
-function project({ source, version }: DenseSource, { input, gaps, runs, xDomain, yDomain }: DenseView,
-  { width, height, kind, sampling, budget }: Geometry): DensePlot {
-  const [left, right] = xDomain ?? [], [low, high] = yDomain ?? [];
-  const scale: Projection = {
-    x: value => 6 + (width - 12) * unit(value, left!, right!),
-    y: value => height - 6 - (height - 12) * unit(value, low!, high!),
-  };
+function project(data: DenseSource, view: DenseView, options: Geometry): DensePlot {
+  return assemble(data, view, options, (startRun, add) => {
+    projectDense(view, options, run => {
+      startRun();
+      let bucket: Bucket | undefined;
+      return (row, x, y, start, end) => {
+        if (end - start === 1) return add(row, x, y);
+        if (bucket?.start !== start) bucket = { run, start, end };
+        add(row, x, y, bucket);
+      };
+    });
+  });
+}
+
+type Add = (row: Reading, x: number, y: number, bucket?: Bucket) => void;
+
+/** Keep mark identity, exact detail and the synchronous query index local to this picture. */
+export function assemble(
+  { source, version }: DenseSource,
+  { input, gaps, xDomain, yDomain }: Omit<DenseView, 'runs'>,
+  { width, height, kind, sampling, budget }: Geometry,
+  populate: (startRun: () => void, add: Add) => void,
+): DensePlot {
   const points: DenseMark[] = [], starts: number[] = [];
   // A zoom or reduction should allocate by visible mark count. Full pictures
   // can use one packed ordinal per source row instead of a second hash table.
@@ -97,20 +105,12 @@ function project({ source, version }: DenseSource, { input, gaps, runs, xDomain,
   const position = (i: number) => positions instanceof Map ? positions.get(i) : positions[i];
   const groups = new Map<string, Bucket>();
   let maxBucket = 0;
-  sample(runs, sampling, budget, scale, run => {
-    starts.push(points.length);
-    let bucket: Bucket | undefined;
-    return (i, start, end) => {
-      const { id, x, y, ordinal } = run[i]!;
-      const at = points.push(Object.freeze({ id, x: scale.x(x), y: scale.y(y!) }));
-      if (positions instanceof Map) positions.set(ordinal, at);
-      else positions[ordinal] = at; // one-based, zero means absent
-      maxBucket = Math.max(maxBucket, end - start);
-      if (end - start > 1) {
-        if (bucket?.start !== start) bucket = { run, start, end };
-        groups.set(id, bucket);
-      }
-    };
+  populate(() => starts.push(points.length), ({ ordinal, id }, x, y, bucket) => {
+    const at = points.push(Object.freeze({ id, x, y }));
+    if (positions instanceof Map) positions.set(ordinal, at);
+    else positions[ordinal] = at; // one-based, zero means absent
+    maxBucket = Math.max(maxBucket, bucket ? bucket.end - bucket.start : 1);
+    if (bucket) groups.set(id, bucket);
   });
   const index = createPointIndex(points);
   const idAt = (i: number) => points[i]!.id;
