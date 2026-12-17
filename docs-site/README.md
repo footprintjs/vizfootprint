@@ -10,7 +10,7 @@ cd docs-site
 npm ci
 npm run dev           # http://localhost:4321/vizfootprint/
 npm run check         # runs every code sample and compares the pages with the library
-npm run build         # writes dist/
+npm run build         # writes dist/, collects third-party notices and checks the built pages
 npm run check:live    # after a build: uses the live section in a real browser
 npm run typecheck     # after a dev or build run, which write Astro's types
 ```
@@ -28,6 +28,7 @@ npm run typecheck     # after a dev or build run, which write Astro's types
 
 - **Code on a page comes from a file that runs.** Put it in `src/snippets/`, show it with `<Snippet>`, and add a check in `checks/code.check.mjs`.
 - **A claim about the library is compared with the library.** Import names, tool names, links and counts are in `checks/claims.check.mjs`. Renaming one of these in the library fails this check until the page is right again.
+- **Release links follow the package version.** `checks/pages.built.mjs` checks both install guides, the sitemap, canonical URLs, shared link previews and homepage metadata in the built site.
 - **A number on a page is computed from the rows.** The flights are in `src/home/flights.ts`, with their source.
 - **The agent on the home page is scripted.** It uses the same tools a model gets, and the page says that no model is called.
 - **Motion is optional.** With reduced motion a reader gets one still picture per chapter. With no JavaScript the whole story is text.

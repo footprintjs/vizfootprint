@@ -1,0 +1,41 @@
+name: Report a bug
+description: Share a small example that reproduces the problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use invented rows and remove private details from logs and screenshots.
+        [Report suspected vulnerabilities privately](https://github.com/footprintjs/vizfootprint/security/advisories/new).
+  - type: textarea
+    id: environment
+    attributes:
+      label: Packages and environment
+      description: Include the affected package names and versions or commit, how you installed them, and the relevant Node.js, browser or framework versions.
+      placeholder: "For a display issue, include the chart width and any zoom or accessibility settings."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: Share a small snippet, a public demo or a failing test. For a chart, include sample rows, the chart definition and the steps from the initial view.
+      placeholder: |
+        1. Open the example at a width of 360 pixels.
+        2. Press Tab until the time bar has focus.
+        3. Press the Left Arrow key once.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: Describe the value, visible change or interaction you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error, unexpected output or a screenshot if useful. If the problem is intermittent, say how often it occurs.
+    validations:
+      required: true

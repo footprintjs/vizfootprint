@@ -1,0 +1,27 @@
+name: Suggest a feature
+description: Explain what you want to do and what would make it possible.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use public examples or invented data. Leave out credentials, private links and customer information.
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Describe who uses the feature, where they use it and what gets in the way today. Mention the relevant package or chart if known.
+      placeholder: "I use a keyboard to compare two series in a narrow chart. I need to reach each series without moving the pointer."
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: Give a concrete example with the input, action and expected result. A proposed API is optional.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried?
+      description: Share any workarounds, related examples or behavior that should keep working.

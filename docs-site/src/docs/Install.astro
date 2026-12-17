@@ -1,15 +1,23 @@
 ---
 import { Code } from '@astrojs/starlight/components';
-import { INSTALL, ON_NPM } from './packages';
+import { PACKAGES } from './entries';
+import { archive, DOWNLOAD, INSTALL, ON_NPM, RELEASES, TAG, VERSION } from './packages';
 ---
 
 {
   !ON_NPM && (
-    <p>
-      Download all four packages and SHA256SUMS from the same <a href="https://github.com/footprintjs/vizfootprint/releases/latest">GitHub release</a>. Check that every file passes before installing core and UI.
-    </p>
+    <>
+      <p>
+        Save these four archives and <a href={`${DOWNLOAD}/SHA256SUMS`}>SHA256SUMS</a> from{' '}
+        <a href={`${RELEASES}/tag/${TAG}`}>GitHub release {VERSION}</a> in your app directory.
+      </p>
+      <ul>
+        {PACKAGES.map(({ from }) => <li><a href={`${DOWNLOAD}/${archive(from)}`}>{archive(from)}</a></li>)}
+      </ul>
+      <p>Run this in the same directory. It checks all four files and installs core and UI only if every checksum passes.</p>
+    </>
   )
 }
 <Code code={INSTALL} lang="sh" frame="none" />
 
-{ON_NPM && <p>For older versions, <a href="https://github.com/footprintjs/vizfootprint/releases">download the matching archives and checksums</a>.</p>}
+{ON_NPM && <p>For older versions, <a href={RELEASES}>download the matching archives and checksums</a>.</p>}

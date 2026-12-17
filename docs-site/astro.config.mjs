@@ -1,15 +1,17 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
+import { site, base, preview } from './src/docs/site.ts';
 
 const repo = 'https://github.com/footprintjs/vizfootprint';
 
 export default defineConfig({
   // These two must match the GitHub repository's name and owner.
-  site: 'https://footprintjs.github.io',
-  base: '/vizfootprint',
+  site,
+  base,
   devToolbar: { enabled: false },
   vite: {
+    build: { license: { fileName: 'bundled-licenses.json' } },
     // The packages come from this checkout, so React has to be found once.
     resolve: { dedupe: ['react', 'react-dom'] },
     server: { fs: { allow: ['..'] } },
@@ -20,6 +22,7 @@ export default defineConfig({
       title: 'VizFootprint',
       description: 'Charts that people and AI agents think on together.',
       favicon: '/favicon.svg',
+      head: preview.map((attrs) => ({ tag: 'meta', attrs })),
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       customCss: ['./src/styles/docs.css'],
       sidebar: [
