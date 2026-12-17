@@ -96,7 +96,7 @@ export async function neighbors(t, browser, port, width) {
   await page.selectOption('#count', '100000');
   await drag(page, mobile, await position(.98, .98), await position(.02, .02));
   assert.equal(await heading(), '100,000 selected');
-  assert.equal(await used(), 'Scan');
+  assert.equal(await used(), 'KD-tree');
   if (!mobile) await compare();
   await page.evaluate(() => {
     document.querySelector('#compare').click();
@@ -108,9 +108,9 @@ export async function neighbors(t, browser, port, width) {
   assert.equal(await used(), 'KD-tree');
   await page.selectOption('#count', '10000');
   await drag(page, mobile, await position(.40, .40), await position(.46, .46));
-  assert.equal(await used(), 'Grid');
+  assert.equal(await used(), 'KD-tree');
   await compare();
-  assert.deepEqual(await page.locator('tbody td:nth-child(2)').allTextContents(), ['Grid', 'Scan', 'Grid', 'KD-tree']);
+  assert.deepEqual(await page.locator('tbody td:nth-child(2)').allTextContents(), ['KD-tree', 'Scan', 'Grid', 'KD-tree']);
   await fits();
   await page.selectOption('#density', 'line');
   assert.equal(await used(), 'KD-tree');

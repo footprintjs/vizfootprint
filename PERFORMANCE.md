@@ -22,7 +22,7 @@ Each cell shows **timer delay / total time** in milliseconds, medians of seven r
 | Shuffled line | 20.7 / 20.5 | 25.1 / 25.0 | 22.3 / 22.3 | 5.3 / 45.4 | 5.2 / 27.0 |
 | Index and two searches | 21.8 / 21.6 | 23.3 / 23.2 | 23.1 / 23.1 | 1.9 / 40.7 | 1.8 / 26.0 |
 
-Both line fixtures use a budgeted envelope with an 800-mark target. A direct point query builds the static tree on demand at this size. Asynchronous preparation builds it up front. A fresh worker starts with the HTTP cache available. Compare the timer delay and total before choosing to offload.
+Both line fixtures use a budgeted envelope with an 800-mark target. At these sizes both the direct and asynchronous APIs build a static tree before returning the index. The totals include that build. A fresh worker starts with the HTTP cache available. Compare the timer delay and total before choosing to offload.
 
 ### Automatic placement
 
