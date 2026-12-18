@@ -13,11 +13,16 @@ function lookup(panel: ConversationPanel, resolve: ResolveConversationResult, st
     const { id, snapshot, ...ref } = storedPanel(panel);
     let historical = false;
     if (state) {
-      const head = current(state)?.latest.find(item => item.resultId === ref.resultId);
+      const active = current(state);
+      const head = active?.latest.find(item => item.resultId === ref.resultId);
       if (!head || head.conversation !== ref.conversation || head.revision < ref.revision) return { status: 'invalid' };
       if (head.id === null) return { status: 'newer-unavailable' };
       historical = head.revision > ref.revision;
       if (!historical && head.id !== id) return { status: 'invalid' };
+      const known = historical
+        ? active!.panels.find(p => p.resultId === ref.resultId && p.revision === ref.revision)
+        : head;
+      if (known && (known.snapshot !== snapshot || known.id !== id)) return { status: 'changed' };
     }
     const result = resolve(Object.freeze(ref));
     if (!result) return { status: 'unavailable' };

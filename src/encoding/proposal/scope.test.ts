@@ -17,6 +17,13 @@ it('excludes impossible companions before the candidate limit and verifies the w
   expect(proposeCharts({ columns, kinds: [bar], rules }).proposals[0]!.channels).toEqual({ x: 'region', y: 'm1' });
 });
 
+it('treats a field as present when it is its own required companion, in both discovery and validation', () => {
+  const self = { rules: [{ rule: 'only-with', column: 'm1', companion: 'm1' }] } as const;
+  const request = { columns: [measures[0]!], rules: self };
+  expect(whatFits({ ...request, ...histogram, bindings: { x: 'm1' } }).x![0]!.ok).toBe(true);
+  expect(proposeCharts({ ...request, kinds: [histogram] }).proposals).toMatchObject([{ channels: { x: 'm1' } }]);
+});
+
 it('normalizes rankers to distinct fitting candidates without changing their order', () => {
   const ports = { recommender: { rank: (_: string, fits: readonly Fit[]) =>
     [{ field: 'absent', ok: true }, { field: 'region', ok: true }, fits[1]!, fits[1]!, fits[0]!] } };

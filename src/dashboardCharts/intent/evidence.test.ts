@@ -48,6 +48,44 @@ describe('Scope, grain and chart evidence', () => {
     expect(prefer).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['compare', 'string'], ['trend', 'date'], ['relationship', 'number'],
+  ] as const)('refuses unaligned %s counts even when no field reports rows', (intent, type) => {
+    const axis = { name: 'axis', type, nonMissing: 7, cardinality: 7 };
+    const measure = { name: 'value', type: 'number', nonMissing: 60, cardinality: 15 } as const;
+    refuses({ intent, columns: [axis, measure] }, /axis.*missing/);
+    refuses({ intent, columns: [axis, { ...measure, nonMissing: undefined }] }, /axis.*missing/);
+    const aligned = { ...measure, nonMissing: 7, cardinality: 5 };
+    expect(recommendChart({ intent, columns: [axis, aligned] }).ok).toBe(true);
+  });
+
+  it('limits comparisons by declared grain when the key count is omitted', () => {
+    const request = (nonMissing: number) => ({
+      intent: 'compare', grain: { keys: ['region'], unit: 'USD' },
+      columns: [{ name: 'region', type: 'string', nonMissing },
+        { name: 'sales', type: 'number', nonMissing, cardinality: 15 }],
+    } as const);
+    expect(recommendChart(request(24)).ok).toBe(true);
+    refuses(request(25), /at most 24/);
+    refuses(request(60), /at most 24/);
+    refuses({ ...request(24), grain: undefined }, /grain/);
+  });
+
+  it('uses other fields to disprove key capacity, never to prove a unique key', () => {
+    const key = { name: 'region', type: 'string', cardinality: 4 } as const;
+    const measure = { name: 'sales', type: 'number', nonMissing: 4 } as const;
+    refuses({ ...compare, columns: [key, measure] }, /region.*grain/);
+    const declared = { keys: ['region'], unit: 'USD' };
+    expect(recommendChart({ ...compare, columns: [key, measure], grain: declared }).ok).toBe(true);
+    refuses({ ...compare, columns: [key, { ...measure, nonMissing: 5 }], grain: declared }, /one.*per key/);
+    const second = { name: 'shop', type: 'string', cardinality: 14 } as const;
+    for (const evidence of [{ nonMissing: 60 }, { cardinality: 60 }]) {
+      const value = { name: 'sales', type: 'number', ...evidence } as const;
+      refuses({ ...pair, columns: [key, second, value], grain }, /one.*per pair/);
+      expect(recommendChart({ ...pair, columns: [key, { ...second, cardinality: 15 }, value], grain }).ok).toBe(true);
+    }
+  });
+
   it('requires measured pairs, as even a full product of marginal counts can hide duplicates', () => {
     refuses(pair, /pair/i);
     refuses({ ...pair, grain: { ...grain, unit: ' ' } }, /unit/i);
@@ -57,6 +95,21 @@ describe('Scope, grain and chart evidence', () => {
     refuses(sparse, /pair/i);
     expect(recommendChart({ ...sparse, grain }).ok).toBe(true);
     refuses({ ...pair, grain, columns: [region, { ...shop, cardinality: 14 }, sales] }, /pair/i);
+  });
+
+  it('honors a self-companion without weakening independent restrictions', () => {
+    const same = { rule: 'only-with', column: 'sales', companion: 'sales' } as const;
+    const input = { intent: 'distribution', columns: [sales] } as const;
+    expect(recommendChart({ ...input, rules: { rules: [same] } })).toMatchObject({
+      ok: true, chartKind: 'histogram', channels: { x: 'sales' },
+    });
+    refuses({ ...input, rules: { rules: [same, { ...same, companion: 'region' }] } }, /sales.*region/);
+  });
+
+  it('returns a useful refusal even when the host supplies a blank sentence', () => {
+    const rule = { rule: 'never-on', column: 'sales', channels: ['x'], sentence: ' ' } as const;
+    refuses({ intent: 'distribution', columns: [sales], rules: { rules: [rule] } }, /histogram.*sales.*rules/);
+    refuses({ intent: 'distribution', columns: [sales], rules: { rules: [{ ...rule, sentence: '' }] } }, /histogram.*sales.*rules/);
   });
 
   it('reports the exact reason that blocked a binding', () => {

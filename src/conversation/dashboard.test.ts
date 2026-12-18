@@ -30,7 +30,7 @@ describe('Conversation-scoped preview', () => {
         id: expect.stringMatching(/^panel:[a-f0-9]{64}$/),
         snapshot: expect.stringMatching(/^snapshot:[a-f0-9]{64}$/),
       }],
-      latest: [{ conversation: 'chat-a', resultId: 'queue-A', revision: 0, id: pin.id }], dismissed: [],
+      latest: [{ conversation: 'chat-a', resultId: 'queue-A', revision: 0, id: pin.id, snapshot: pin.snapshot }], dismissed: [],
     });
     expect(Object.isFrozen(pin)).toBe(true);
     expect(reopen(one)).toEqual(one);

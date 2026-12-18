@@ -40,6 +40,7 @@ export interface ConversationPanel extends ConversationRef {
 export interface ConversationHead extends ConversationRef {
   /** null records a newer completed delivery with no verifiable chart. */
   readonly id: string | null;
+  readonly snapshot: string | null;
 }
 
 export interface ConversationState {

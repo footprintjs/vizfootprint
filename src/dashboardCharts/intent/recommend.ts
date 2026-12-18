@@ -44,9 +44,9 @@ function checkPlan(input: ChartRequest, plan: Plan) {
     const fits = whatFits({ columns, rules, absence, ...kind, bindings: channels });
     for (const key of kind.channels) {
       const why = fits[key]!.find(f => f.field === channels[key])!.because;
-      if (why) return why;
+      if (why?.trim()) return why;
     }
-    return notEnumerated[0]!;
+    return notEnumerated[0] ?? `The ${chartKind} chart cannot bind ${fields.join(' and ')}. Check the channel requirements and chart rules.`;
   }
   const issue = evidenceIssue(input, plan, columns);
   if (issue) return issue;

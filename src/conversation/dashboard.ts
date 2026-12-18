@@ -36,7 +36,7 @@ export function addResult(state: ConversationState, result: ConversationResult):
   }
   // A completed, authorized delivery advances the stream even if the body
   // cannot be plotted. A null head retires old panels without dismissing them.
-  latest[stream < 0 ? latest.length : stream] = { ...ref, id: panel?.id ?? null };
+  latest[stream < 0 ? latest.length : stream] = panel ?? { ...ref, id: null, snapshot: null };
   const panels = [...base.panels];
   if (panel && !base.dismissed.includes(panel.id)) {
     const id = panel.id;

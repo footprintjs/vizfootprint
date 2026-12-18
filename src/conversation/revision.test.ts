@@ -84,6 +84,25 @@ describe('Completed deliveries and saved findings', () => {
     expect(readPanel(pin, () => undefined)).toBeUndefined();
   });
 
+  it('refuses two bodies claiming the same immutable head, including after dismissal', () => {
+    const changed = { ...result, rows: [{ desk: 'A', minutes: 11 }] };
+    const conflict = addResult(empty, changed).panels[0]!;
+    const read = vi.fn(() => changed);
+    expect(conflict.id).toBe(pin.id);
+    const later = addResult(first, { ...result, window: 'Tuesday', revision: 2 });
+    expect(inspectPanel(later, conflict, read)).toEqual({ status: 'changed' });
+    const alternate = addResult(empty, { ...result, window: 'Friday' }).panels[0]!;
+    expect(inspectPanel(later, { ...pin, id: alternate.id }, read)).toEqual({ status: 'changed' });
+    expect(inspectPanel(later, pin, () => result).status).toBe('historical');
+    expect(inspectPanel({ ...first, format: 1 } as never, pin, read).status).toBe('invalid');
+    for (const state of [first, copy(dismissPanel(first, pin.id))]) {
+      expect(inspectPanel(state, conflict, read)).toEqual({ status: 'changed' });
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(restoreConversationDashboard('desk', { ...first, panels: [conflict] })).toBeUndefined();
+    expect(restoreConversationDashboard('desk', { ...first, latest: [{ ...pin, id: null }] })).toBeUndefined();
+  });
+
   it('stores only opaque references and lets the issuing host reopen them', () => {
     const tokens = new Map<string, string>();
     const issue = (_kind: string, digest: string) => {

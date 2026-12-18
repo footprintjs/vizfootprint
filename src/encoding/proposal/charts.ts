@@ -141,7 +141,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   const candidates = nameRecord<readonly Fit[]>();
   for (const channel of channels) {
     const fitting = possible[channel]!.filter(fit => input.rules?.rules?.every(rule =>
-      rule.rule !== 'only-with' || rule.column !== fit.field ||
+      rule.rule !== 'only-with' || rule.column !== fit.field || rule.companion === fit.field ||
       channels.some(other => other !== channel && possible[other]!.some(f => f.field === rule.companion))) ?? true);
     if (fitting.length > PROPOSAL_CANDIDATES) {
       notEnumerated.push(fill(OFFER_SENTENCES.channelCapped, { channel, chart: chartKind, n: String(fitting.length), cap: String(PROPOSAL_CANDIDATES) }));

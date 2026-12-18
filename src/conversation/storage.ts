@@ -41,9 +41,10 @@ function parse(input: unknown, expected?: string): ConversationState | undefined
     const latest = list(read(input, 'latest'), entry => {
       record(entry);
       const ref = address(entry);
-      check(ref.conversation === conversation && Reflect.ownKeys(entry).length === 4, invalid);
-      const id = read(entry, 'id');
-      return { ...ref, id: id === null ? null : panelId(id) };
+      check(ref.conversation === conversation && Reflect.ownKeys(entry).length === 5, invalid);
+      if (read(entry, 'id') !== null) return storedPanel(entry);
+      check(read(entry, 'snapshot') === null, invalid);
+      return { ...ref, id: null, snapshot: null };
     });
     const streams = new Map(latest.map(ref => [ref.resultId, ref]));
     check(streams.size === latest.length, invalid);
@@ -59,7 +60,7 @@ function parse(input: unknown, expected?: string): ConversationState | undefined
       const high = streams.get(panel.resultId);
       check(panel.conversation === conversation && high !== undefined && panel.revision <= high.revision, invalid);
       if (panel.revision === high.revision) {
-        check(panel.id === high.id, invalid);
+        check(panel.id === high.id && panel.snapshot === high.snapshot, invalid);
         visible.add(panel.id);
       }
       revisions.add(JSON.stringify([panel.resultId, panel.revision]));
