@@ -35,6 +35,8 @@ export interface OfflineStoryOptions {
   readonly theme?: ThemeMode;
   /** Optional three or six digit hex overrides. Plot colours remain as captured. */
   readonly colors?: Pick<NonNullable<ThemeTokens['colors']>, keyof typeof roles>;
+  /** Offer Fit to screen, initially on in Slides. Blog and print keep natural sizing. */
+  readonly fitToScreen?: boolean;
   readonly findings: readonly OfflineFinding[];
 }
 
@@ -99,7 +101,7 @@ export function renderOfflineStory(options: OfflineStoryOptions): string {
 <html lang="en" data-theme="${theme}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-5NkDhu4/t1POiNLPH3vHXKnHOskSsxbLzIVgFtAmNvc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-uE03WOATAewBLyQVXRNTFoQv/tSqjxlD2tkLcFyT5ak='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${brand ? brand + ' · ' : ''}${title}</title>
 <style>:root { color-scheme:${theme}; ${palette} }
@@ -118,6 +120,7 @@ ${style}</style>
     <button id="previous" aria-keyshortcuts="ArrowLeft Home">Previous</button>
     <span id="position" role="status" aria-atomic="true"></span>
     <button id="next" aria-keyshortcuts="ArrowRight End">Next</button>
+    ${options.fitToScreen ? '<button id="fit" aria-pressed="true">Fit to screen</button>' : ''}
   </nav>
 </header>
 <main>${body}</main>

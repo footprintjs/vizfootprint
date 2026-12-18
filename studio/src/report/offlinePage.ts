@@ -1,12 +1,33 @@
 // One copy of each image serves both formats. Blog remains readable when scripting is disabled.
 // The CSP pins this literal script. The reader test checks its hash in the emitted document.
 export const controls = `(function () {
-  const articles = Array.from(document.querySelectorAll('main article'));
+  const frame = document.querySelector('main');
+  const articles = Array.from(frame.querySelectorAll(':scope > article'));
   const byId = id => document.getElementById(id);
   const mast = byId('mast'), blog = byId('blog'), slides = byId('slides');
   const previous = byId('previous'), next = byId('next'), position = byId('position');
+  const fit = byId('fit');
   let active = 0;
+  function measure() {
+    if (!frame.hasAttribute('data-vzf-slide-fit')) return;
+    const page = articles[active];
+    const scale = Math.min(1, frame.clientWidth / (page.scrollWidth || 1),
+      frame.clientHeight / (page.offsetHeight || 1));
+    page.style.transformOrigin = page.scrollWidth > frame.clientWidth ? 'top left' : 'top center';
+    if (scale > 0) page.style.transform = 'scale(' + scale + ')';
+  }
+  const observer = fit && typeof ResizeObserver !== 'undefined' && new ResizeObserver(measure);
+  if (fit) {
+    fit.hidden = !observer;
+    fit.onclick = () => {
+      fit.setAttribute('aria-pressed', String(fit.getAttribute('aria-pressed') !== 'true'));
+      present(true, active);
+    };
+  }
   function present(sliding, index) {
+    observer && observer.disconnect();
+    articles[active].style.removeProperty('transform');
+    articles[active].style.removeProperty('transform-origin');
     active = Math.max(0, Math.min(index, articles.length - 1));
     blog.setAttribute('aria-pressed', String(!sliding));
     slides.setAttribute('aria-pressed', String(sliding));
@@ -16,6 +37,14 @@ export const controls = `(function () {
     position.textContent = (active + 1) + ' of ' + articles.length;
     articles.forEach((article, i) => { article.hidden = sliding && i !== active; });
     const current = articles[active];
+    const fitted = !!observer && sliding && fit.getAttribute('aria-pressed') === 'true';
+    frame.toggleAttribute('data-vzf-slide-fit', fitted);
+    if (fitted) {
+      observer.observe(frame);
+      observer.observe(current);
+      measure();
+      return;
+    }
     current.style.scrollMarginTop = mast.offsetHeight + 'px';
     current.scrollIntoView?.({ block: 'start' });
   }
@@ -91,7 +120,25 @@ footer { padding-top:10px; border-top:1px solid var(--line) }
   h1 { font-size:14px } h1 b { display:block; border:0; font-size:16px }
   button { padding:10px 12px }
 }
+@media screen {
+  body:has(main[data-vzf-slide-fit]) {
+    height:100vh; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr);
+    overflow-anchor:none;
+  }
+  body:has(main[data-vzf-slide-fit]) .bar { min-height:50px }
+  main[data-vzf-slide-fit] { margin:0 auto; min-height:0; overflow:clip }
+  main[data-vzf-slide-fit] > article { transform-origin:top center; padding:10px 5px; gap:12px; border:0 }
+  main[data-vzf-slide-fit] article article { padding:0; gap:10px }
+  main[data-vzf-slide-fit] .summary h2 { font-size:clamp(23px,3.8vh,34px); margin:5px 0 }
+  main[data-vzf-slide-fit] .summary p { margin:4px 0 }
+  main[data-vzf-slide-fit] figure { padding:12px }
+  main[data-vzf-slide-fit] figure img { max-height:clamp(170px,34dvh,380px); object-fit:contain; margin:6px auto }
+  main[data-vzf-slide-fit] .plots { gap:12px }
+  #navigation:has(#fit) { gap:6px; flex-wrap:wrap }
+  #navigation:has(#fit) button { padding:9px clamp(5px,1vw,14px) }
+}
 @media print {
+  main > article { transform:none !important }
   #mast { position:static }
   #formats, nav { display:none }
   main article[hidden] { display:grid !important }

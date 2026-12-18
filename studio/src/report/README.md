@@ -70,7 +70,7 @@ For a group enable `recordNoteGroups: true` at authoring time and
 the ordered checkpoint. Verify that all projected IDs are present on
 distinct marks in the chart at the saved version and extent. The default
 point reader still refuses multiple filters. See the
-[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
+[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.1/src/session/noteCitation/README.md#verify-a-group-of-rows)
 for the table limit and the difference between a saved rule and a position.
 
 ## Save the words with the evidence
@@ -89,7 +89,7 @@ for the table limit and the difference between a saved rule and a position.
    authorized storage. Reopen it with the same dashboard definition,
    session options and data revision. Give the reader the restored session
    and a fresh immutable grant for that reader. See the
-   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/src/session/noteCitation/README.md).
+   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.1/src/session/noteCitation/README.md).
 
 Two sources can cite exactly the same words, as when a note comes from
 `noteFromMarkers('Both reached 83 [1][2].', steps)`. If spans coincide,
@@ -324,11 +324,36 @@ import { downloadHtml } from 'vizfootprint/studio/make';
 
 function share(findings: OfflineFinding[], stillApproved: () => boolean) {
   const html = renderOfflineStory({
-    title: 'Where did queues grow?', theme: 'light', colors: { brand: '#165e55' }, findings,
+    title: 'Where did queues grow?', theme: 'light', fitToScreen: true, colors: { brand: '#165e55' }, findings,
   });
   if (stillApproved()) downloadHtml(document, html, 'queues.html');
 }
 ```
+
+Set `fitToScreen: true` to start Slides with **Fit to screen** pressed.
+The controls stay outside the measured frame. The finding shrinks as a unit
+when needed, including its captions. Turn the option off in the reader for
+larger text and scrolling. Blog, print and the no-script fallback keep their
+normal size. Without ResizeObserver the reader offers scrolling only.
+
+For a mounted React reader, import `SlideViewport` from
+`vizfootprint/studio/report`. Give the parent a definite height and use
+`min-height: 0` on intermediate flex or grid items. For example, the second
+row below occupies the space remaining after the toolbar wraps.
+
+```tsx
+import { SlideViewport } from 'vizfootprint/studio/report';
+
+<div style={{display:'grid', height:'100dvh', gridTemplateRows:'auto minmax(0,1fr)'}}>
+  <nav>{controls}</nav>
+  {fit ? <SlideViewport>{finding}</SlideViewport> : <div style={{overflow:'auto'}}>{finding}</div>}
+</div>
+```
+
+Use one read-only finding with responsive figures. Keep hover outlines out
+of layout, reserve the same space for highlighted images and avoid scrolling
+to a mark inside `[data-vzf-slide-fit]`. Keep the control for switching back
+to natural size available even on a short screen.
 
 Each finding has a title, text, optional focus and linked captions, and one or
 two charts. Put the finding first. For each chart supply a title, subject,
