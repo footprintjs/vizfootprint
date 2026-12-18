@@ -1,15 +1,18 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import {
-  dismissPanel, movePanel, readPanel, restoreConversationDashboard,
+  dismissPanel, movePanel, inspectPanel, restoreConversationDashboard,
   type ConversationPanel, type ConversationState, type ConversationView, type ResolveConversationResult,
 } from 'vizfootprint/conversation';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from 'vizfootprint/ui';
 import type { MarkScreen } from 'vizfootprint/ui/binding';
+import { ConversationFigure } from './ConversationFigure.js';
 import { ConversationPlot } from './ConversationPlot.js';
 
 export interface ConversationDashboardProps {
-  readonly state: ConversationState;
+  /** Trusted active chat from the host, independent of the saved document. */
+  readonly conversation: string;
+  readonly state: ConversationState | null | undefined;
   /** Check access and return the exact requested revision. Rerender on access changes. */
   readonly resolve: ResolveConversationResult;
   /** Omit to hide the dismissal and ordering controls. */
@@ -25,24 +28,28 @@ export interface ConversationDashboardProps {
 }
 
 interface PanelProps extends ConversationDashboardProps {
+  readonly state: ConversationState;
+  readonly refresh: object;
   readonly panel: ConversationPanel;
   readonly index: number;
 }
 
-function Panel({ state, resolve, panel, index, onSelect, selectionFor, markScreenFor, onChange, onSave }: PanelProps) {
+function Panel({ state, refresh, resolve, panel, index, onSelect, selectionFor, markScreenFor, onChange, onSave }: PanelProps) {
   const title = useId();
-  const current = () => readPanel(panel, resolve);
-  const view = current();
-  // A grant can expire between the last paint and a press. Check the exact
-  // pin again for either action instead of handing out the rendered copy.
-  const select = onSelect && ((emission: ChartEmission) => {
+  // A denied gesture invalidates this paint. Only a new host render can
+  // check for a restored grant. Do not reread on the denial render.
+  const [retired, retire] = useState<object>();
+  const current = () => inspectPanel(state, panel, resolve);
+  const read = retired === refresh ? { status: 'unavailable' as const } : current();
+  const view = 'view' in read ? read.view : undefined;
+  const historical = read.status === 'historical';
+  function act(callback: (fresh: ConversationView) => void) {
     const fresh = current();
-    if (fresh) onSelect(fresh, emission);
-  });
-  const save = onSave && (() => {
-    const fresh = current();
-    if (fresh) onSave(fresh, panel);
-  });
+    if (fresh.status === 'current') callback(fresh.view);
+    else retire(refresh);
+  }
+  const select = onSelect && ((emission: ChartEmission) => act(fresh => onSelect(fresh, emission)));
+  const save = !historical && onSave && (() => act(fresh => onSave(fresh, panel)));
   return (
     <article aria-labelledby={title} style={{
       minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, overflowWrap: 'anywhere',
@@ -51,6 +58,7 @@ function Panel({ state, resolve, panel, index, onSelect, selectionFor, markScree
     }}>
       {view ? <>
         <header>
+          {historical && <p role="status">Historical result · Revision {panel.revision}</p>}
           <div style={{ color: 'var(--vzf-ink-soft)', fontSize: 13 }}>
             <bdi>{view.subject}</bdi> · <bdi>{view.statistic}</bdi> ({view.unit})
           </div>
@@ -59,9 +67,15 @@ function Panel({ state, resolve, panel, index, onSelect, selectionFor, markScree
             <bdi>{view.scope}</bdi> · <bdi>{view.window}</bdi>
           </div>
         </header>
-        <ConversationPlot key={panel.snapshot} view={view} selection={selectionFor?.(view)}
-          onEmit={select} markScreenFor={markScreenFor} />
-      </> : <p role="status" id={title}>Result unavailable</p>}
+        {historical ? (
+          <ConversationFigure view={view} />
+        ) : <ConversationPlot view={view} selection={selectionFor?.(view)}
+          onEmit={select} markScreenFor={markScreenFor} />}
+      </> : <p role="status" id={title}>
+        {read.status === 'newer-unavailable' ? 'Latest result unavailable' :
+          read.status === 'changed' ? 'Result changed. Refresh the chart.' :
+            read.status === 'expired' ? 'Result expired' : 'Result unavailable'}
+      </p>}
       {(onChange || (view && save)) && (
         <div role="group" aria-labelledby={title} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
           {view && save && <button className="vzf-btn" type="button" onClick={save}>Save finding</button>}
@@ -81,15 +95,17 @@ function Panel({ state, resolve, panel, index, onSelect, selectionFor, markScree
 
 /** Use a separate state and host session per conversation and viewer. */
 export function ConversationDashboard(props: ConversationDashboardProps) {
-  const owner = Object.getOwnPropertyDescriptor(props.state, 'conversation')?.value;
-  const state = restoreConversationDashboard(owner, props.state);
+  const state = restoreConversationDashboard(props.conversation, props.state);
   if (!state) return <p role="status">Result unavailable</p>;
   const { panels } = state;
+  const refresh = {};
+  const missing = state.latest.filter(head => head.id === null && !panels.some(p => p.resultId === head.resultId));
   return (
-    <section className="vzf" aria-label="Conversation dashboard"
+    <section key={props.conversation} className="vzf" aria-label="Conversation dashboard"
       style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 23rem), 1fr))' }}>
-      {panels.length === 0 && <p role="status">No charts in this conversation.</p>}
-      {panels.map((panel, index) => <Panel key={panel.id} {...props} state={state} panel={panel} index={index} />)}
+      {missing.map(head => <p key={head.resultId} role="status">Latest result unavailable</p>)}
+      {panels.length === 0 && !missing.length && <p role="status">No charts in this conversation.</p>}
+      {panels.map((panel, index) => <Panel key={panel.snapshot} {...props} refresh={refresh} state={state} panel={panel} index={index} />)}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { isPlainContainer } from '../detach/deepFreeze.js';
-import { visible } from '../name/visible.js';
+import { nameProblem, visible } from '../name/visible.js';
 import type { ConversationRef } from './types.js';
 
 /** Only messages we write here are safe to show. Never echo a resolver error. */
@@ -37,4 +37,10 @@ export function address(value: unknown): ConversationRef {
   check(typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0,
     'Use a nonnegative safe integer revision.');
   return Object.freeze({ conversation, resultId, revision });
+}
+
+/** Bound fields follow the same spelling rules as definition names. */
+export function fieldName(value: unknown) {
+  check(typeof value === 'string' && !nameProblem(value), 'Choose distinct visible field names.');
+  return value;
 }

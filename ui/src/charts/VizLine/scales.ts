@@ -51,7 +51,7 @@ export function useLineScales(props: VizLineProps) {
   const valueField = boundField(encoding, 'y', props.valueField ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
   const xTitle = axisTitleOf(dateField, columns, props.xLabel, props.fieldLabels);
-  const yTitle = axisTitleOf(valueField, columns, props.yLabel, props.fieldLabels);
+  const yTitle = axisTitleOf(valueField, columns, props.yLabel, props.fieldLabels, props.measurement?.unit);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
   const formatDate = props.formatDate ?? instantDetail;

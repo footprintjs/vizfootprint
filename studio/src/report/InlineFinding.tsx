@@ -1,3 +1,4 @@
+import { besideParagraph, grid } from './paragraph.js';
 import { useEffect, useMemo, useReducer, useState, type JSX, type ReactNode } from 'react';
 import { useEmphasis } from './emphasis.js';
 import { StickySection } from './StickySection.js';
@@ -63,14 +64,6 @@ export function InlineFinding(props: InlineFindingProps): JSX.Element {
   return <p role="status">{request.current() ? status : 'The finding is unavailable for this reader.'}</p>;
 }
 
-// Grid decisions follow the actual reading column, even in a narrow panel on a wide page.
-function grid(columns: number) {
-  return {
-    display: 'grid', gap: '1rem', alignItems: 'center',
-    gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, max(19rem, (100% - ${columns - 1}rem) / ${columns})), 1fr))`,
-  };
-}
-
 function Paragraph({ finding, current, options }: { finding: Finding; current: () => boolean; options: InlineFindingProps }): JSX.Element {
   // A title and a caption can have identical refs, even identical spans.
   // Point at a phrase's position in this finding, never at ref equality.
@@ -104,7 +97,7 @@ function Paragraph({ finding, current, options }: { finding: Finding; current: (
   }
 
   const count = finding.figures.size;
-  const beside = options.layout === 'beside' || (options.layout !== 'below' && count === 1);
+  const beside = besideParagraph(count, options.layout);
   const columns = Math.min(count || 1, options.columns ?? 3);
   const figures = [...finding.figures].map(([id, { chart, citation }]) => (
     <figure key={id} data-vzf="inline-chart" style={{ minWidth: 0, margin: 0 }}>

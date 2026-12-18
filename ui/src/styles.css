@@ -1628,7 +1628,7 @@
   fill: var(--vzf-scale-hue, var(--vzf-ink-soft));
   cursor: pointer;
 }
-:where(.vzf) .vzf-axis-label:hover,
+:where(.vzf) .vzf-axis-group .vzf-axis-label:hover,
 :where(.vzf) .vzf-axis-label:focus-visible {
   fill: var(--vzf-brand);
   outline: none;

@@ -34,8 +34,8 @@ export interface Combination {
  * //              y: 'the y of a line takes a number; "cases" is a declared measure, and y carries a magnitude' } }
  * ```
  *
- * Best first, by {@link ChartProposal.cost}, and kinds that tie keep the order
- * the requirement tables list them in.
+ * Best first, by {@link ChartProposal.cost}. Ties prefer a complete subject
+ * and otherwise keep the kind order.
  */
 /** Which picture of a graph this chart kind IS, or null for a chart that is not one. */
 function readingOf(chartKind: string): GraphReadingKind | null {

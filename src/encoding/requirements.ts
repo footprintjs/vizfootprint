@@ -149,10 +149,11 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
  * relation and a layout act's output, and `proposeCharts` sees neither — only
  * FitColumns — so it could never tell a laid-out nodes table from any table
  * with two numbers. A host that HAS the graph passes `kinds` explicitly, which
- * is what that input is for. The kind stays in `CHART_REQUIREMENTS` because
+ * is what that input is for. A map also needs a verified geometry key.
+ * These kinds stay in `CHART_REQUIREMENTS` because
  * the validator and the renderer both need its row.
  */
-export const KINDS_NOT_PROPOSED: readonly string[] = ['network'];
+export const KINDS_NOT_PROPOSED: readonly string[] = ['network', 'map'];
 
 /**
  * The requirement in force for `channel` on a `chartKind` view: the def's

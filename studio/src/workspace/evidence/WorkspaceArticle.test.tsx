@@ -179,3 +179,20 @@ it('withholds a combined sentence when an address is a sparse array hole', () =>
   expect(html).not.toContain(slide.text);
   expect(html).toContain('Saved figure 2 is unavailable.');
 });
+
+it('puts one chart beside its paragraph where space permits and a pair below it', () => {
+  const pair = saved('together', 'West passed East.', first, next);
+  render(<WorkspaceArticle slides={[orders, pair]} resolve={resolve} />);
+  const [single, many] = screen.getAllByRole('article');
+  expect(single!.style.display).toBe('grid');
+  expect(single!.style.gridTemplateColumns).toMatch(/auto-fit.*minmax.*100%/);
+  expect(many!.style.display).not.toBe('grid');
+  expect(within(many!).getAllByRole('figure')).toHaveLength(2);
+  const east = link(orders, 'East');
+  expect(east.getAttribute('aria-description')).toContain(first.label);
+  expect(east.getAttribute('aria-pressed')).toBe('false');
+  act(() => east.focus());
+  expect(east.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.keyDown(east, { key: 'Escape' });
+  expect(east.getAttribute('aria-pressed')).toBe('false');
+});

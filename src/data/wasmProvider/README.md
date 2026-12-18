@@ -14,4 +14,6 @@ The reported predicate uses `resolvePredicateSQL`, shared with the memory engine
 
 For `replaceRows`, load a staging table, compute the delta by key in SQL, replace the table atomically, drop staging and refresh the schema. The provider keeps its identity. The connection needs `load` for this operation. Column write-back remains unsupported (`canMaterialize: false`).
 
+The owned dashboard connection can refuse a statement before dispatch with `backend-busy` if `maxConcurrentOperations` is reached. This differs from a missing connection or driver failure (`no-backend-connection`). Read the typed reason, leaving `detail` for display. No statement is retried automatically. Run `src/def/wasmBusy.test.ts` in the repository for the capacity and recovery checks.
+
 Run `../engineInvariant.test.ts` to compare the memory and SQL results.

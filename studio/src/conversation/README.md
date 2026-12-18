@@ -9,18 +9,19 @@ import { ConversationDashboard, type ConversationDashboardProps } from 'vizfootp
 import 'vizfootprint/ui/styles.css';
 
 type Props = Pick<ConversationDashboardProps, 'resolve' | 'onSave' | 'onSelect' | 'selectionFor'> & {
+  conversation: string;
   first: ConversationResult;
   next: ConversationResult;
 };
 
-export function Investigation({ first, next, ...ports }: Props) {
+export function Investigation({ conversation, first, next, ...ports }: Props) {
   const [state, change] = useState(() =>
-    addResult(createConversationDashboard(first.conversation), first));
+    addResult(createConversationDashboard(conversation), first));
   return <>
     <button type="button" onClick={() => change(current => addResult(current, next))}>
       Show follow-up
     </button>
-    <ConversationDashboard {...ports} state={state} onChange={change} />
+    <ConversationDashboard conversation={conversation} {...ports} state={state} onChange={change} />
   </>;
 }
 ```
@@ -31,7 +32,7 @@ Create one owner per viewer and conversation. When reopening, call `restoreConve
 
 - `onChange(next)` enables **Move earlier**, **Move later** and **Dismiss**. Pass the new state back to the component. The host owns persistence and any viewer approval required to edit a shared dashboard.
 - `onSelect(view, emission)` receives a [chart emission](../../../src/selection/README.md) with the original typed values. Forward it once through the host's session. Use `selectionFor(view)` to return the approved `RenderSelection` after the session commits. Only link compatible fields explicitly. By default the panels are independent.
-- `onSave(view, pin)` enables **Save finding**. Keep the `ConversationPanel` pin with its revision and snapshot digest. Resolve each saved pin with `readPanel(pin, resolve)` when reopening a finding. The first argument is a temporary, authorized projection. Save and selection actions recheck the grant at press time.
+- `onSave(view, pin)` enables **Save finding**. Keep the `ConversationPanel` pin with its revision and opaque snapshot token. Resolve each saved pin with `inspectPanel(state, pin, resolve)` when reopening a finding. The first argument is a temporary, authorized projection. Save and selection actions recheck the grant at press time.
 - Wrap the grid in a [dashboard context provider](../../../ui/src/chartContext/README.md) to read committed chart descriptions at `view.id`. Use `markScreenFor(view)` to supply a separately authorized mark reader for native bars, lines, scatter plots or histograms. A description alone does not establish a measurement.
 
 ## What the charts select
@@ -45,3 +46,26 @@ Create one owner per viewer and conversation. When reopening, call `restoreConve
 | Matrix | Activate a measured cell to select both typed categories. The table uses a diverging color scale and exact numbers. Missing pairs have no button. The matrix supplies a heatmap description without an SVG mark reader. |
 
 [Runnable delivery and reopening example](../../../examples/conversation.mjs)
+
+## Story figures
+
+Use the active chat ID from the host even when restoring saved state. Use a
+new session when the viewer changes. Treat a failed Save or gesture as an
+invalidation. The grid immediately drops the chart, registered mark reader
+and context. A host render rechecks access. The grid cannot detect a remote
+revocation until an action or a host refresh.
+
+The host can map a pin to a [workspace citation](../workspace/evidence/README.md).
+Use its conversation for the sheet, panel ID for the chart, result ID for the
+commit, revision as text and snapshot for the source version. Store it in
+the protected conversation. On reopen, match all five fields and authorize
+the exact pin with `inspectPanel`. Build the paragraph from the checked data.
+Return `undefined` when verification fails. Use the original statistic, units
+and period when providing a workspace figure.
+
+Render the detached chart with `<ConversationFigure view={read.view} emphasis={lit ? selection : undefined} />`.
+Use a temporary typed selection for the cited mark. This component registers
+no live dashboard context or gesture handlers. Clear saved text and invalidate
+the host's figure on withdrawal. Default pin tokens last one runtime. See
+[durable identities](../../../src/conversation/README.md#preparing-and-reopening-evidence)
+when the page and server must exchange references.

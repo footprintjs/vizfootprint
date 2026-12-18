@@ -1,13 +1,6 @@
 import { amountText, numberText } from 'vizfootprint/def';
-import { selfSelectedCell, useChartDescription } from 'vizfootprint/ui';
+import { categoricalMatrix, measurementDetails, useChartDescription } from 'vizfootprint/ui';
 import type { PlotProps } from './ConversationPlot.js';
-
-type Category = string | number | boolean;
-
-function tint(value: number, peak: number) {
-  const rgb = value < 0 ? '225, 114, 46' : '28, 148, 145';
-  return `rgba(${rgb}, ${peak === 0 ? 0 : 0.32 * (Math.abs(value) / peak)})`;
-}
 
 /**
  * VizHeatmap's x axis is a range of numbers or dates. Here both axes are
@@ -17,31 +10,25 @@ export function Matrix({ view, selection, onEmit }: PlotProps) {
   const x = view.channels.x!;
   const y = view.channels.y!;
   const measure = view.channels.color!;
-  const columns = [...new Set(view.rows.map(row => row[x] as Category))];
-  const rows = [...new Set(view.rows.map(row => row[y] as Category))];
-  const values = new Map(view.rows.map(row => [JSON.stringify([row[x], row[y]]), row[measure] as number]));
-  const peak = Math.max(...Array.from(values.values(), Math.abs));
-  const own = selection && selfSelectedCell(selection);
+  const { columns, rows, domain, marks, missingCells, cell } = categoricalMatrix(view.rows, x, y, measure, selection);
 
-  useChartDescription(() => ({
-    viewId: view.id, kind: 'heatmap', title: view.title, marks: values.size, omitted: 0, selection,
+  useChartDescription(includeValues => ({
+    viewId: view.id, kind: 'heatmap', title: view.title, marks, omitted: 0, selection,
     actions: onEmit ? ['select'] : [],
     channels: {
       x: { field: x, scale: 'band', domain: columns.map(String) },
       y: { field: y, scale: 'band', domain: rows.map(String) },
-      color: { field: measure, unit: view.unit, scale: 'diverging', domain: [-peak, peak] },
+      color: { field: measure, unit: view.unit, scale: 'diverging', domain },
     },
-    details: { missingCells: rows.length * columns.length - values.size },
+    details: { missingCells, ...measurementDetails(view, includeValues) },
   }));
 
-  function cell(column: Category, row: Category) {
-    const key = JSON.stringify([column, row]);
-    const value = values.get(key);
+  function drawCell(column: typeof columns[number], row: typeof rows[number]) {
+    const { key, value, selected, strength } = cell(column, row);
     if (value === undefined) return <td key={key} style={{ fontSize: 12 }}>No measurement</td>;
-    const selected = own?.fields[0] === x && own.fields[1] === y &&
-      own.values[0] === column && own.values[1] === row;
+    const shade = value < 0 ? 'var(--vzf-group-orange)' : 'var(--vzf-group-aqua)';
     const style = {
-      padding: '10px 4px', borderRadius: 5, backgroundColor: tint(value, peak),
+      padding: '10px 4px', borderRadius: 5, backgroundColor: `color-mix(in srgb, ${shade} ${32 * strength}%, transparent)`,
       border: selected ? '2px solid currentColor' : '2px solid transparent',
     };
     if (!onEmit) return <td key={key} style={style}>{numberText(value)}</td>;
@@ -58,8 +45,8 @@ export function Matrix({ view, selection, onEmit }: PlotProps) {
   }
 
   return (
-    <div tabIndex={0} role="region" aria-label={view.title} style={{ maxHeight: 260, overflow: 'auto' }}>
-      <table aria-label={view.title} style={{ width: '100%', tableLayout: 'fixed', minWidth: 90 * (columns.length + 1),
+    <div tabIndex={0} role="region" aria-label={`Scroll ${view.title}`} style={{ maxHeight: 260, overflow: 'auto' }}>
+      <table aria-label={`${view.title} · ${measure} (${view.unit})`} style={{ width: '100%', tableLayout: 'fixed', minWidth: 90 * (columns.length + 1),
         textAlign: 'center', fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>
         <caption style={{ textAlign: 'start', marginBottom: 8 }}>{measure} ({view.unit})</caption>
         <thead style={{ position: 'sticky', top: 0, background: 'var(--vzf-surface)', zIndex: 1 }}>
@@ -70,7 +57,7 @@ export function Matrix({ view, selection, onEmit }: PlotProps) {
         <tbody>
           {rows.map(row => <tr key={String(row)}>
             <th scope="row" style={{ textAlign: 'start', position: 'sticky', left: 0, background: 'var(--vzf-surface)' }}>{String(row)}</th>
-            {columns.map(column => cell(column, row))}
+            {columns.map(column => drawCell(column, row))}
           </tr>)}
         </tbody>
       </table>

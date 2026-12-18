@@ -5,7 +5,7 @@ import {
   clauseFields, type FindOptions, type FindResult, type RelandOptions, type RelandResult,
 } from '../types.js';
 import {
-  type TableFacts, type Asked, causeOf, describeSQL, tableFactsOf, type DateShape,
+  type TableFacts, type Asked, type FailedRequest, failedRequest, causeOf, describeSQL, tableFactsOf, type DateShape,
   relandCountsOf, describeAnswer, keyTextOf, countFrom, indicesOf, withoutRowOrder,
   numberOf, foundRowOf,
 } from './result.js';
@@ -18,6 +18,10 @@ import { emptyStagingSQL, dropStagingSQL, type RelandStatements, RELAND_KEY_COLU
 import type { RefreshDelta } from '../delta.js';
 import { ROW_ORDER_COLUMN, windowSQL, WindowRefusal, findSQL, FIND_POSITION_COLUMN, FIND_ORDINAL_COLUMN } from '../sqlWindow.js';
 import { resolvePredicateSQL, executablePredicateSQL } from '../predicate.js';
+
+function refused(operation: DataProviderRejection['operation'], failure: FailedRequest) {
+  return reject('wasm', operation, failure.reason ?? 'no-backend-connection', failure.detail);
+}
 
 // ── The provider. ────────────────────────────────────────────────────────
 
@@ -53,7 +57,7 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
     try {
       return { ok: true, value: await connection.query(statement) };
     } catch (error) {
-      return { ok: false, detail: backendRefusedSentence(table, statement, causeOf(error)) };
+      return failedRequest(error, backendRefusedSentence(table, statement, causeOf(error)));
     }
   };
 
@@ -92,14 +96,14 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
       await connection.load(staging, { kind: 'rows', rows });
       return { ok: true, value: undefined };
     } catch (error) {
-      return { ok: false, detail: causeOf(error) };
+      return failedRequest(error, causeOf(error));
     }
   };
 
   /** A refusal met before the replace: the staging table is dropped (best effort — the refusal already names the cause) and the old rows stay. */
-  const refusedBeforeReplace = async (connection: SqlConnection, staging: string, detail: string): Promise<DataProviderRejection> => {
+  const refusedBeforeReplace = async (connection: SqlConnection, staging: string, failure: FailedRequest): Promise<DataProviderRejection> => {
     await ask(connection, dropStagingSQL(staging), staging);
-    return reject('wasm', 'replaceRows', 'no-backend-connection', detail);
+    return refused('replaceRows', failure);
   };
 
   /**
@@ -152,7 +156,7 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
     async columns(table: string): Promise<readonly ColumnInfo[] | DataProviderRejection> {
       const ready = await readyFor(table);
       if (ready === 'unknown-table') return reject('wasm', 'columns', 'unknown-table', unknownTableSentence(table, declaredTables));
-      if (!ready.ok) return reject('wasm', 'columns', 'no-backend-connection', ready.detail);
+      if (!ready.ok) return refused('columns', ready);
       return ready.value.schema.columns;
     },
 
@@ -163,7 +167,7 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
     ): Promise<EvaluateResult | DataProviderRejection> {
       const ready = await readyFor(table);
       if (ready === 'unknown-table') return reject('wasm', 'evaluate', 'unknown-table', unknownTableSentence(table, declaredTables));
-      if (!ready.ok) return reject('wasm', 'evaluate', 'no-backend-connection', ready.detail);
+      if (!ready.ok) return refused('evaluate', ready);
       const { connection, schema } = ready.value;
       const names = schema.columns.map((column) => column.name);
 
@@ -222,18 +226,18 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
 
       if (evalOptions.mode === 'count') {
         const counted = countFrom(await ask(connection, statement, table), table);
-        if (!counted.ok) return reject('wasm', 'evaluate', 'no-backend-connection', counted.detail);
+        if (!counted.ok) return refused('evaluate', counted);
         return { sql, count: counted.value };
       }
 
       const answered = await ask(connection, statement, table);
-      if (!answered.ok) return reject('wasm', 'evaluate', 'no-backend-connection', answered.detail);
+      if (!answered.ok) return refused('evaluate', answered);
       // WHY a second statement: `count` is how many rows MATCH, and the first
       // statement deliberately returned only the window's own rows. Counting
       // the rows it handed back would report the window's size as the size of
       // the selection — the number a gap check reads.
       const counted = countFrom(await ask(connection, windowSQL(table, runnable, { mode: 'count' }), table), table);
-      if (!counted.ok) return reject('wasm', 'evaluate', 'no-backend-connection', counted.detail);
+      if (!counted.ok) return refused('evaluate', counted);
       const count = counted.value;
 
       const indices = evalOptions.indices === true ? indicesOf(answered.value) : undefined;
@@ -256,7 +260,7 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
     ): Promise<FindResult | DataProviderRejection> {
       const ready = await readyFor(table);
       if (ready === 'unknown-table') return reject('wasm', 'find', 'unknown-table', unknownTableSentence(table, declaredTables));
-      if (!ready.ok) return reject('wasm', 'find', 'no-backend-connection', ready.detail);
+      if (!ready.ok) return refused('find', ready);
       const { connection, schema } = ready.value;
       const names = schema.columns.map((column) => column.name);
       const clauses = clauseList(clause);
@@ -294,9 +298,9 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
       // still owes the reader how many there are (they are behind), and a count
       // read from the hit row would vanish with it.
       const counted = countFrom(await ask(connection, statements.matches, table), table);
-      if (!counted.ok) return reject('wasm', 'find', 'no-backend-connection', counted.detail);
+      if (!counted.ok) return refused('find', counted);
       const answered = await ask(connection, statements.hit, table);
-      if (!answered.ok) return reject('wasm', 'find', 'no-backend-connection', answered.detail);
+      if (!answered.ok) return refused('find', answered);
       const raw = answered.value[0];
       if (raw === undefined) return { sql, matches: counted.value, position: null };
       const position = numberOf(raw[FIND_POSITION_COLUMN]);
@@ -314,7 +318,7 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
     async replaceRows(table: string, rows: readonly Row[], relandOptions: RelandOptions = {}): Promise<RelandResult | DataProviderRejection> {
       const ready = await readyFor(table);
       if (ready === 'unknown-table') return reject('wasm', 'replaceRows', 'unknown-table', unknownTableSentence(table, declaredTables));
-      if (!ready.ok) return reject('wasm', 'replaceRows', 'no-backend-connection', ready.detail);
+      if (!ready.ok) return refused('replaceRows', ready);
       const { connection, schema } = ready.value;
       if (!canLoad(connection)) return reject('wasm', 'replaceRows', 'no-backend-connection', cannotRelandSentence(table));
       // The delta compares each key's FIRST row in source order — the rule
@@ -326,17 +330,17 @@ export function wasmProvider(options: WasmProviderOptions = {}): DataProvider {
       }
       const staging = stagingTableOf(table);
       const landed = await landStaging(connection, table, staging, rows);
-      if (!landed.ok) return reject('wasm', 'replaceRows', 'no-backend-connection', stagingFailedSentence(table, landed.detail));
+      if (!landed.ok) return refused('replaceRows', { ...landed, detail: stagingFailedSentence(table, landed.detail) });
       // Everything from here to the replace can still leave the old rows exactly
       // where they are — so on any refusal the staging table is dropped first.
       const described = await ask(connection, describeSQL(staging), table);
-      if (!described.ok) return refusedBeforeReplace(connection, staging, described.detail);
+      if (!described.ok) return refusedBeforeReplace(connection, staging, described);
       const staged = tableFactsOf(described.value);
       const statements = relandSQL(table, staging, relandOptions.key, { old: schema.columns, new: staged.columns });
       const delta = await deltaOf(connection, table, statements, rows.length, schema.dates, staged.dates);
-      if (!delta.ok) return refusedBeforeReplace(connection, staging, delta.detail);
+      if (!delta.ok) return refusedBeforeReplace(connection, staging, delta);
       const replaced = await ask(connection, statements.replace, table);
-      if (!replaced.ok) return refusedBeforeReplace(connection, staging, replaced.detail);
+      if (!replaced.ok) return refusedBeforeReplace(connection, staging, replaced);
       // THE ROWS MOVED — a refusal from here on would break RefreshOutcome's law
       // (`../def/buildDashboard.ts`: "why nothing moved" — a refusal promises
       // nothing did). The remembered schema is the OLD bytes' from here, and it

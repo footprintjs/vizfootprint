@@ -430,9 +430,9 @@ describe('an engine that lists its columns but cannot write one back', () => {
   const providerOf = (s: unknown): DataProvider =>
     (s as { runtime: { providerFor(t: string): DataProvider } }).runtime.providerFor('data');
 
-  it('a backend refusal is needs-backend-data, and the column honestly does not land', async () => {
+  it.each(['no-backend-connection', 'backend-busy'] as const)('a backend refusal (%s) is needs-backend-data, and the column does not land', async reason => {
     const s = buildDashboard(defWith({ mk: columnAnalysis({ id: 'mk', from: 'price', k: 2, out: 'risk' }) })).createSession();
-    providerOf(s).materializeColumn = async () => reject('memory', 'materializeColumn', 'no-backend-connection', 'the writer is offline');
+    providerOf(s).materializeColumn = async () => reject('memory', 'materializeColumn', reason, 'the writer is unavailable');
 
     const out = await s.declareAnalysis('mk');
     expect(out.commit).toBeDefined(); // the analysis stands; only the write did not

@@ -6,7 +6,7 @@ export const inline: ExecutionAdapter = {
   },
 };
 
-// Give input and rendering a turn without incurring nested-timer clamps on every slice.
+// Scheduler continuations can outrun timers. The queue clock below remains authoritative.
 function yieldTask(): Promise<void> {
   const { scheduler } = globalThis as { scheduler?: { yield?: () => Promise<void> } };
   if (scheduler?.yield) return scheduler.yield();
@@ -30,11 +30,12 @@ export function sliced(
   pause: () => Promise<void> = yieldTask,
 ): ExecutionAdapter {
   return {
-    async run(job, signal) {
+    async run(job, signal, check) {
       if (!job.steps) throw new TypeError('Sliced execution requires steps');
       const iterator = job.steps(job.input);
       try {
         for (;;) {
+          check?.();
           signal.throwIfAborted();
           const step = iterator.next();
           if (step.done) return step.value;

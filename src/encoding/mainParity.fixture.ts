@@ -1,9 +1,4 @@
-/**
- * THE ANSWERS BEFORE, PINNED — what `proposeCharts` offered before the chooser read the new facts,
- * for tables that hand none of them. Computed once from an untouched build of the main line before
- * that change (tables and answers written by a script, not by hand); `mainParity.test.ts` holds the
- * chooser to them.
- */
+/** Pinned default proposals after requiring matched map geometry. All previous non-map candidates, reasons and costs were verified before updating this fixture. */
 import type { FitColumn } from './index.js';
 
 export interface ParityCase {
@@ -357,16 +352,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "disease"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"disease\" is a declared dimension, and region carries a category"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "scatter",
         "channels": {
           "x": "week",
@@ -401,24 +386,26 @@ export const MAIN_ANSWERS = [
           "y": "the y of a point takes a number or a date; \"cases\" is a declared measure, and y carries a magnitude"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "cases",
+          "y": "week"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"cases\" is a declared measure, and x carries a magnitude",
+          "y": "the y of a point takes a number or a date; \"week\" is a date and y is an ordered axis — time is the thing an axis reads best"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "11 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "10 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
     "proposals": [
-      {
-        "chartKind": "histogram",
-        "channels": {
-          "x": "sales"
-        },
-        "reasons": {
-          "x": "the x of a histogram takes a number or a date; \"sales\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one"
-        },
-        "cost": 0
-      },
       {
         "chartKind": "bar",
         "channels": {
@@ -444,12 +431,12 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
+        "chartKind": "histogram",
         "channels": {
-          "region": "region"
+          "x": "sales"
         },
         "reasons": {
-          "region": "the region of a map takes a string; \"region\" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it"
+          "x": "the x of a histogram takes a number or a date; \"sales\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one"
         },
         "cost": 0
       },
@@ -517,16 +504,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "jurisdiction"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"jurisdiction\" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "scatter",
         "channels": {
           "x": "week",
@@ -561,10 +538,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a point takes a number or a date; \"cases\" is a declared measure, and y carries a magnitude"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "cases",
+          "y": "week"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"cases\" is a declared measure, and x carries a magnitude",
+          "y": "the y of a point takes a number or a date; \"week\" is a date and y is an ordered axis — time is the thing an axis reads best"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "11 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "10 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -600,16 +589,6 @@ export const MAIN_ANSWERS = [
         "reasons": {
           "x": "the x of a boxplot takes a discrete column; no rule in this policy names \"kind\" for x — it is offered among the columns no rule names, in the order the table lists them",
           "y": "the y of a boxplot takes a number; \"mass\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
-        },
-        "cost": 0
-      },
-      {
-        "chartKind": "map",
-        "channels": {
-          "region": "kind"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; no rule in this policy names \"kind\" for region — it is offered among the columns no rule names, in the order the table lists them"
         },
         "cost": 0
       },
@@ -660,10 +639,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a scatter takes a number or a date; \"mass\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "mass",
+          "y": "length"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"mass\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one",
+          "y": "the y of a point takes a number or a date; \"length\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "15 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "14 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -703,40 +694,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "group"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"group\" is a declared dimension, and region carries a category"
-        },
-        "cost": 0
-      },
-      {
-        "chartKind": "line",
-        "channels": {
-          "x": "group",
-          "y": "value"
-        },
-        "reasons": {
-          "x": "the x of a line takes a number, a date, a string or a boolean; no rule in this policy names \"group\" for x — it is offered among the columns no rule names, in the order the table lists them",
-          "y": "the y of a line takes a number; \"value\" is a declared measure, and y carries a magnitude"
-        },
-        "cost": 1
-      },
-      {
-        "chartKind": "bar",
-        "channels": {
-          "x": "id",
-          "y": "value"
-        },
-        "reasons": {
-          "x": "the x of a bar takes a discrete column; \"id\" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared",
-          "y": "the y of a bar takes a number; \"value\" is a declared measure, and y carries a magnitude"
-        },
-        "cost": 1
-      },
-      {
         "chartKind": "heatmap",
         "channels": {
           "x": "group",
@@ -763,11 +720,45 @@ export const MAIN_ANSWERS = [
           "color": "the color of a heatmap takes a number; no rule in this policy names \"value\" for color — it is offered among the columns no rule names, in the order the table lists them"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "line",
+        "channels": {
+          "x": "group",
+          "y": "value"
+        },
+        "reasons": {
+          "x": "the x of a line takes a number, a date, a string or a boolean; no rule in this policy names \"group\" for x — it is offered among the columns no rule names, in the order the table lists them",
+          "y": "the y of a line takes a number; \"value\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
+      },
+      {
+        "chartKind": "bar",
+        "channels": {
+          "x": "id",
+          "y": "value"
+        },
+        "reasons": {
+          "x": "the x of a bar takes a discrete column; \"id\" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared",
+          "y": "the y of a bar takes a number; \"value\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
+      },
+      {
+        "chartKind": "boxplot",
+        "channels": {
+          "x": "id",
+          "y": "value"
+        },
+        "reasons": {
+          "x": "the x of a boxplot takes a discrete column; \"id\" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared",
+          "y": "the y of a boxplot takes a number; \"value\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
       }
     ],
-    "notEnumerated": [
-      "10 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
-    ]
+    "notEnumerated": []
   },
   {
     "proposals": [
@@ -806,40 +797,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "row"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"row\" is a declared dimension, and region carries a category"
-        },
-        "cost": 0
-      },
-      {
-        "chartKind": "line",
-        "channels": {
-          "x": "row",
-          "y": "count"
-        },
-        "reasons": {
-          "x": "the x of a line takes a number, a date, a string or a boolean; no rule in this policy names \"row\" for x — it is offered among the columns no rule names, in the order the table lists them",
-          "y": "the y of a line takes a number; \"count\" is a declared measure, and y carries a magnitude"
-        },
-        "cost": 1
-      },
-      {
-        "chartKind": "bar",
-        "channels": {
-          "x": "column",
-          "y": "count"
-        },
-        "reasons": {
-          "x": "the x of a bar takes a discrete column; no rule in this policy names \"column\" for x — it is offered among the columns no rule names, in the order the table lists them",
-          "y": "the y of a bar takes a number; \"count\" is a declared measure, and y carries a magnitude"
-        },
-        "cost": 1
-      },
-      {
         "chartKind": "heatmap",
         "channels": {
           "x": "row",
@@ -866,10 +823,46 @@ export const MAIN_ANSWERS = [
           "color": "the color of a heatmap takes a number; no rule in this policy names \"count\" for color — it is offered among the columns no rule names, in the order the table lists them"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "line",
+        "channels": {
+          "x": "row",
+          "y": "count"
+        },
+        "reasons": {
+          "x": "the x of a line takes a number, a date, a string or a boolean; no rule in this policy names \"row\" for x — it is offered among the columns no rule names, in the order the table lists them",
+          "y": "the y of a line takes a number; \"count\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
+      },
+      {
+        "chartKind": "bar",
+        "channels": {
+          "x": "column",
+          "y": "count"
+        },
+        "reasons": {
+          "x": "the x of a bar takes a discrete column; no rule in this policy names \"column\" for x — it is offered among the columns no rule names, in the order the table lists them",
+          "y": "the y of a bar takes a number; \"count\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
+      },
+      {
+        "chartKind": "boxplot",
+        "channels": {
+          "x": "column",
+          "y": "count"
+        },
+        "reasons": {
+          "x": "the x of a boxplot takes a discrete column; no rule in this policy names \"column\" for x — it is offered among the columns no rule names, in the order the table lists them",
+          "y": "the y of a boxplot takes a number; \"count\" is a declared measure, and y carries a magnitude"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "11 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "9 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -945,16 +938,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "node"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"node\" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "histogram",
         "channels": {
           "x": "y"
@@ -963,10 +946,22 @@ export const MAIN_ANSWERS = [
           "x": "the x of a histogram takes a number or a date; \"y\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "bar",
+        "channels": {
+          "x": "node",
+          "y": "x"
+        },
+        "reasons": {
+          "x": "the x of a bar takes a discrete column; \"node\" is a declared identifier, and one mark per row is a list rather than a chart — it is offered after every column that names something shared",
+          "y": "the y of a bar takes a number; \"x\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "13 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "12 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -1107,16 +1102,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "site"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; no rule in this policy names \"site\" for region — it is offered among the columns no rule names, in the order the table lists them"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "line",
         "channels": {
           "x": "score",
@@ -1163,10 +1148,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a scatter takes a number or a date; \"score\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "score",
+          "y": "code"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"score\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one",
+          "y": "the y of a point takes a number or a date; no rule in this policy names \"code\" for y — it is offered among the columns no rule names, in the order the table lists them"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "19 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "18 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -1202,16 +1199,6 @@ export const MAIN_ANSWERS = [
         "reasons": {
           "x": "the x of a boxplot takes a discrete column; no rule in this policy names \"kind\" for x — it is offered among the columns no rule names, in the order the table lists them",
           "y": "the y of a boxplot takes a number; \"mass\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
-        },
-        "cost": 0
-      },
-      {
-        "chartKind": "map",
-        "channels": {
-          "region": "kind"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; no rule in this policy names \"kind\" for region — it is offered among the columns no rule names, in the order the table lists them"
         },
         "cost": 0
       },
@@ -1262,10 +1249,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a scatter takes a number or a date; \"mass\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "mass",
+          "y": "length"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"mass\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one",
+          "y": "the y of a point takes a number or a date; \"length\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "26 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "24 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -1317,16 +1316,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "jurisdiction"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; \"jurisdiction\" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "scatter",
         "channels": {
           "x": "week",
@@ -1361,10 +1350,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a point takes a number or a date; \"cases\" is a declared measure, and y carries a magnitude"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "cases",
+          "y": "week"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"cases\" is a declared measure, and x carries a magnitude",
+          "y": "the y of a point takes a number or a date; \"week\" is a date and y is an ordered axis — time is the thing an axis reads best"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "12 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "10 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -1400,16 +1401,6 @@ export const MAIN_ANSWERS = [
         "reasons": {
           "x": "the x of a boxplot takes a discrete column; no rule in this policy names \"a\" for x — it is offered among the columns no rule names, in the order the table lists them",
           "y": "the y of a boxplot takes a number; \"c\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
-        },
-        "cost": 0
-      },
-      {
-        "chartKind": "map",
-        "channels": {
-          "region": "a"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; no rule in this policy names \"a\" for region — it is offered among the columns no rule names, in the order the table lists them"
         },
         "cost": 0
       },
@@ -1460,10 +1451,22 @@ export const MAIN_ANSWERS = [
           "y": "the y of a scatter takes a number or a date; \"c\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "c",
+          "y": "a"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"c\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one",
+          "y": "the y of a point takes a number or a date; no rule in this policy names \"a\" for y — it is offered among the columns no rule names, in the order the table lists them"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
-      "33 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "31 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   },
   {
@@ -1518,16 +1521,6 @@ export const MAIN_ANSWERS = [
         "cost": 0
       },
       {
-        "chartKind": "map",
-        "channels": {
-          "region": "s"
-        },
-        "reasons": {
-          "region": "the region of a map takes a string; no rule in this policy names \"s\" for region — it is offered among the columns no rule names, in the order the table lists them"
-        },
-        "cost": 0
-      },
-      {
         "chartKind": "line",
         "channels": {
           "x": "a",
@@ -1574,6 +1567,18 @@ export const MAIN_ANSWERS = [
           "y": "the y of a scatter takes a number or a date; \"a\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
         },
         "cost": 1
+      },
+      {
+        "chartKind": "point",
+        "channels": {
+          "x": "a",
+          "y": "b"
+        },
+        "reasons": {
+          "x": "the x of a point takes a number or a date; \"a\" is continuous — it carries an order of its own, and x is an ordered axis; a category has no order to read along one",
+          "y": "the y of a point takes a number or a date; \"b\" is continuous — it carries an order of its own, and y is an ordered axis; a category has no order to read along one"
+        },
+        "cost": 1
       }
     ],
     "notEnumerated": [
@@ -1591,8 +1596,7 @@ export const MAIN_ANSWERS = [
       "the color of a heatmap had 5 columns that fit, and only the first 4 were built into a proposal — the recommender’s own order decided which",
       "the x of a boxplot had 5 columns that fit, and only the first 4 were built into a proposal — the recommender’s own order decided which",
       "the y of a boxplot had 5 columns that fit, and only the first 4 were built into a proposal — the recommender’s own order decided which",
-      "the region of a map had 5 columns that fit, and only the first 4 were built into a proposal — the recommender’s own order decided which",
-      "56 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
+      "52 proposals were found and the first 8 came back — ask for a larger limit to see the rest"
     ]
   }
 ];

@@ -133,8 +133,9 @@ export function Compare({ pins, resolve, story, save }: {
 
 Supply a relation only when the host has checked the shared key and
 scope. Hover, tap or focus a caption phrase to emphasize both cited marks.
-Without a relation each caption targets only its own chart. Use Escape
-to dismiss. The two panels stack at narrow widths. Show the separate
+Without a relation each caption targets only its own chart. Each phrase button describes the affected charts. Its pressed state tracks
+temporary emphasis, including keyboard focus. Use Escape to dismiss.
+The two panels stack at narrow widths. Show the separate
 measures, units and periods even when the labels agree.
 
 Omit `onSave` for read-only access. Set `saving` during a pending write.
@@ -149,8 +150,11 @@ pair through a current lease. Only a viewer can request the write.
 
 Use a versioned key for a local renderer. Capture the data needed to draw the
 same view, including its scale, gaps and units. Use a stable key for the mark.
-Store the result alongside the finding. The caller owns storage, size limits,
-authorization and integrity checks on both the snapshot and its citation.
+Store the result alongside the finding. Treat the entire saved record,
+including its data and binding, as sensitive. The host must authorize every
+read before calling `restoreChart`. It also owns size limits, storage,
+authenticity checks and permission changes. Keep the viewer's grant current
+during display and abort its signal when access ends.
 
 ```tsx
 import { captureChart, restoreChart, type ChartRenderer } from 'vizfootprint/studio/workspace';
@@ -181,6 +185,21 @@ Use the figure in your authorized resolver for both `WorkspaceArticle` and
 `WorkspaceStory`. The adapter must validate its own data and return
 `undefined` if the mark is missing or ambiguous. Its draw function receives
 the mark only during emphasis. It should never change a live selection.
-The snapshot is plain JSON data. Exclude executable code, private fields and
-live handles. Register only local code and never load code from a saved key.
-A new source revision needs a new citation. Use the old data or leave a gap.
+Use plain JSON values, dense arrays and plain records with enumerable string
+keys. Capture rejects Map, Set, Date, typed arrays, sparse arrays, non-finite
+numbers, negative zero, cycles, getters and executable code. Convert a date
+to an explicit timestamp with a documented time zone in the renderer schema
+before capture. Register only local code and never load code from a saved key.
+
+### Migrating saved charts
+
+Store the full `SavedChart` returned by `captureChart`, including its required
+`binding`. This content name covers the pinned sheet, revision, source
+version, commit, chart, renderer, mark and exact data string. It detects
+mix-ups before the renderer runs. Anyone holding the record can recompute
+the name, so keep the host's access and integrity checks in place.
+
+`restoreChart` returns `undefined` for an older record without a binding or
+for a mismatch. Reauthorize and recapture the original chart at its exact
+saved revision to migrate. If the original is unavailable, leave a gap.
+Never attach current data to an old finding.

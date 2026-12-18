@@ -1,7 +1,7 @@
 // @example Build a temporary dashboard, refresh a panel and reopen a saved finding
 import assert from 'node:assert/strict';
 import {
-  createConversationDashboard, addResult, readPanel, conversationResultIssue, restoreConversationDashboard,
+  createConversationDashboard, addResult, readPanel, inspectPanel, prepareConversationResult, restoreConversationDashboard,
 } from 'vizfootprint/conversation';
 
 const conversation = 'desk-42';
@@ -19,10 +19,9 @@ const resolve = ref => ref.conversation === conversation && ref.resultId === 'co
   ? results.get(ref.revision) : undefined;
 let state = createConversationDashboard(conversation);
 function deliver(result) {
-  const issue = conversationResultIssue(result);
-  if (issue) throw new Error(issue);
-  results.set(result.revision, result);
-  state = addResult(state, result);
+  const measured = prepareConversationResult(result);
+  results.set(result.revision, measured);
+  state = addResult(state, measured);
 }
 deliver(comparison);
 const saved = state.panels[0];
@@ -32,7 +31,12 @@ deliver({ ...comparison, revision: 3, window: 'Tuesday' });
 const reopened = restoreConversationDashboard(conversation, JSON.parse(JSON.stringify(state)));
 assert.equal(reopened.panels.length, 2);
 assert.equal(readPanel(reopened.panels[0], resolve).rows[0].minutes, 6);
-assert.equal(readPanel(saved, resolve).rows[0].minutes, 4);
+const finding = inspectPanel(reopened, saved, resolve);
+assert.equal(finding.status, 'historical');
+assert.equal(finding.view.rows[0].minutes, 4);
+const failed = addResult(reopened, { ...comparison, revision: 5, rows: [] });
+assert.equal(inspectPanel(failed, saved, resolve).status, 'newer-unavailable');
+assert.equal(addResult(failed, { ...comparison, revision: 4 }), failed);
 results.delete(1);
 assert.equal(readPanel(saved, resolve), undefined);
 console.log('Two panels. The saved finding kept its own revision until access expired.');

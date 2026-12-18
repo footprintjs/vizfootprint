@@ -63,3 +63,47 @@ it('refuses lossy data, missing identifiers and incomplete addresses at capture'
     expect(()=>captureChart({...input,...delta})).toThrow();
   }
 });
+
+it('rejects reassigned citations, snapshots, renderers and marks before calling any renderer', () => {
+  const saved = captureChart(input);
+  const render = vi.fn(dots);
+  const names = new Map([[input.renderer, render], ['dots@2', render]]);
+  for (const field of Object.keys(citation)) {
+    const wrong = { ...citation, [field]: 'wrong' };
+    expect(restoreChart({ ...saved, citation: wrong }, names)).toBeUndefined();
+  }
+  const other = captureChart({ ...input, citation: { ...citation, revision: 'r2' } });
+  const replacement = captureChart({ ...input, data: { May: 6 } });
+  expect(restoreChart({ ...other, binding: saved.binding }, names)).toBeUndefined();
+  expect(restoreChart({ ...saved, data: null as unknown as string }, names)).toBeUndefined();
+  for (const delta of [{ data: replacement.data }, { mark: 'June' }, { renderer: 'dots@2' }]) {
+    expect(restoreChart({ ...saved, ...delta }, names)).toBeUndefined();
+  }
+  // The mark lookup must still run against a correctly bound snapshot.
+  expect(restoreChart(captureChart({ ...input, mark: 'July' }), registry)).toBeUndefined();
+  const legacy: SavedChart = JSON.parse(JSON.stringify(saved, (k, v) => k === 'binding' ? undefined : v));
+  expect(restoreChart(legacy, names)).toBeUndefined();
+  expect(render).not.toHaveBeenCalled();
+});
+
+it.each([
+  new Map([['May', 0]]), new Set([1]), new Date(0), new Uint8Array([1]), new Array(1), -0,
+  Object.assign([], { extra: 1 }), { [Symbol()]: 1 }, Object.defineProperty({}, 'hidden', { value: 1 }),
+  Object.assign(new Array(1), { missing: 1 }),
+].map(value => ({ value })))('rejects lossy chart data at any depth, case %#', ({ value }) => {
+  expect(() => captureChart({ ...input, data: { rows: [value] } })).toThrow();
+});
+
+it('never evaluates accessors or toJSON and refuses cycles without rejecting shared plain data', () => {
+  const read = vi.fn(() => 1);
+  const cycle: unknown[] = [];
+  cycle.push(cycle);
+  for (const data of [Object.defineProperty({}, 'x', { get: read, enumerable: true }), { toJSON: read }, cycle]) {
+    expect(() => captureChart({ ...input, data })).toThrow();
+  }
+  expect(read).not.toHaveBeenCalled();
+  const row = Object.assign(Object.create(null), { May: 0, June: null, name: 'North', ok: false });
+  const data = Object.freeze([row, row]);
+  const saved = captureChart({ ...input, data });
+  expect(JSON.parse(saved.data)).toEqual(data);
+});

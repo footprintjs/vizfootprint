@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
-import { amountText } from 'vizfootprint/def';
-import { phraseRanges } from './phrases.js';
-import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
-import { useEmphasis } from '../../report/emphasis.js';
+import { besideParagraph, grid } from '../../report/paragraph.js';
+import { phraseParts } from './phrases.js';
+import { lazy, Suspense, useState } from 'react';
+import { FigureCaption, FigurePhrase, useFigureEmphasis } from './FigureCaption.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';
 import { comparison } from './compare.js';
 import { useFigures } from './useFigures.js';
@@ -31,60 +31,32 @@ export function WorkspaceStory({ slides, index, onIndexChange, resolve }: Worksp
 export function Finding({ slide, resolve, inline = false }: { slide: WorkspaceSlide; resolve: ResolveFigure; inline?: boolean }) {
   // Read again on each emphasis change, even if the host has not rerendered.
   const figures = useFigures(slide.citations, resolve);
-  const emphasis = useEmphasis();
-  const { active: target, dismiss } = emphasis;
-  // Never inherit a position from an earlier order or an older set of grants.
   const key = JSON.stringify(figures.map(figure => figure?.citation));
-  const [shown, setShown] = useState(key);
-  const active = shown === key ? target : null;
-  useEffect(() => {
-    if (key !== shown) {
-      dismiss();
-      setShown(key);
-    }
-  }, [key, shown, dismiss]);
-  return <Pictures key={key} inline={inline} text={slide.text} figures={figures} emphasis={emphasis} active={active} />;
+  const emphasis = useFigureEmphasis(key);
+  return <Pictures key={key} inline={inline} text={slide.text} figures={figures} emphasis={emphasis} />;
 }
 
-function Pictures({ text, figures, emphasis, active, inline }: {
+function Pictures({ text, figures, emphasis, inline }: {
   inline: boolean;
   text: string;
   figures: ReturnType<typeof useFigures>;
-  emphasis: ReturnType<typeof useEmphasis>;
-  active: number | null;
+  emphasis: ReturnType<typeof useFigureEmphasis>;
 }) {
-  const { activeButton, enter, leave, dismiss } = emphasis;
+  const { active } = emphasis;
   const [failed, setFailed] = useState<readonly number[]>([]);
   const pictures = figures.map((figure, i) => figure && !failed.includes(i) ? draw(figure, i === active) : undefined);
   const difference = comparison(pictures.map(picture => picture?.figure));
-  function link(i: number) {
-    const { figure } = pictures[i]!;
-    const exit = () => leave('pointer', i);
-    return <button key={i} type="button" className="vzf-phrase vzf-story-phrase" ref={i === active ? activeButton : undefined}
-      data-vzf="inline-phrase" aria-description={`Highlights the cited marks in ${figure.label}`}
-      data-hovered={i === active ? 'all' : undefined}
-      onPointerEnter={() => enter('pointer', i)} onPointerLeave={exit} onPointerCancel={exit}
-      onFocus={() => enter('focus', i)} onBlur={() => leave('focus', i)}
-      onClick={event => event.currentTarget.focus()}
-      onKeyDown={event => {
-        if (event.key === 'Escape') { dismiss(); event.currentTarget.blur(); }
-      }}>{figure.phrase}</button>;
+  function link(index: number) {
+    return <FigurePhrase key={index} index={index} figure={pictures[index]!.figure} emphasis={emphasis} />;
   }
 
   const complete = pictures.length > 0 && pictures.every(Boolean);
-  const ranges = inline && complete ? phraseRanges(text, pictures.map(p => p!.figure.phrase)) : [];
-  const words: ReactNode[] = [];
-  let offset = 0;
-  for (const { index, start, end } of ranges) {
-    words.push(text.slice(offset, start), link(index));
-    offset = end;
-  }
-  words.push(text.slice(offset));
-  const beside = inline && pictures.length === 1;
+  const parts = phraseParts(text, inline && complete ? pictures.map(p => p!.figure.phrase) : []);
+  const words = parts.map(part => part.index === undefined ? part.text : link(part.index));
+  const beside = besideParagraph(pictures.length, inline ? 'auto' : 'below');
   return (
     <article data-vzf="workspace-finding" style={{ overflowWrap: 'anywhere', lineHeight: 1.5,
-      ...(beside && { display: 'grid', gap: '1rem', alignItems: 'center',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 19rem), 1fr))' }) }}>
+      ...(beside && grid(2)) }}>
       {complete ? <p>{words}</p> : <p role="status">The complete finding is unavailable.</p>}
       <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))' }}>
         {pictures.map((picture, i) => {
@@ -93,12 +65,9 @@ function Pictures({ text, figures, emphasis, active, inline }: {
           return (
             <FigureBoundary key={i} onFailure={() => setFailed(previous => [...previous, i])}>
               <figure style={{ margin: 0, minWidth: 0 }}>
-                <figcaption>
-                  <strong>{figure.label}</strong>{' '}
-                  {!ranges.some(range => range.index === i) && link(i)}
-                  <div>{figure.measure} · {amountText(figure.value, figure.unit)}</div>
-                  <small>{figure.period} · {figure.filters || 'Filters not recorded'}</small>
-                </figcaption>
+                <FigureCaption figure={figure}>
+                  {!parts.some(part => part.index === i) && link(i)}
+                </FigureCaption>
                 {chart}
               </figure>
             </FigureBoundary>

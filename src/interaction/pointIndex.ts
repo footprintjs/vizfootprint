@@ -21,7 +21,7 @@ export interface NearestOptions {
 }
 
 export interface PointIndexOptions {
-  /** Auto scans below 512 points and builds a static k-d tree otherwise. Pin any strategy to override. */
+  /** Auto scans below 512 points and builds tree branches on demand otherwise. Pin any strategy to override. */
   readonly strategy?: Strategy;
 }
 
@@ -40,6 +40,7 @@ export type PointIndexFactory = (points: readonly Point[], options: PointIndexOp
 
 export interface PointIndex extends PointQueries {
   readonly size: number;
+  /** Strategy for this snapshot. A broad automatic region may bypass its tree. */
   readonly lastStrategy: Exclude<Strategy, 'auto'>;
 }
 
@@ -50,7 +51,7 @@ export function createPointIndex(points: readonly Point[], options: PointIndexOp
   return indexOnSnapshot(Array.from(points, copy), strategy);
 }
 
-/** Internal bridge for the asynchronous builder. The caller already owns this snapshot. */
+/** Internal bridge for prepared indexes and dense plots. The caller owns this validated snapshot. */
 export function indexOnSnapshot(marks: readonly Point[], strategy: Strategy, packed?: PackedTree): PointIndex {
   const search = pointSearch(marks, strategy, packed);
   return {

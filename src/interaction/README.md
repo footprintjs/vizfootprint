@@ -28,9 +28,9 @@ index.lasso(marks); // [0, 1, 2] all three lie on the edge
   3–512 vertices. A self-crossing loop can leave a hole. A collapsed loop
   can still select a point on its edge. Coordinates must be finite and within
   ±1 billion. The map filter has its own geographic validation.
-- Automatic search scans fewer than 512 points and builds a static k-d tree
-  at 512 or more. The method is fixed at creation for all four queries.
-  Read `index.lastStrategy` to inspect it. Pin `'scan'`, `'grid'` or `'kd-tree'`
+- Automatic search scans fewer than 512 points. At 512 or more, the direct
+  index builds k-d tree branches as needed. Broad area searches can scan
+  in source order. Read `index.lastStrategy` for the snapshot strategy. Pin `'scan'`, `'grid'` or `'kd-tree'`
   with the `strategy` option. For one lookup, try a scan to skip index
   construction. For expensive builds, [prepare the index](../execution/points/README.md)
   with an executor.

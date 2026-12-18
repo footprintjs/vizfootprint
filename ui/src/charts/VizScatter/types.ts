@@ -37,6 +37,8 @@ export interface RegressionGeom {
 }
 
 export interface VizScatterProps {
+  /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
+  readonly measurement?: import('../measurement.js').ChartMeasurement;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;

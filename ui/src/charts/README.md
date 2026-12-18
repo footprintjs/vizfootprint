@@ -24,6 +24,8 @@ To let a teammate read and point at an ungrouped bar, pass `screen={tools.bar('r
 
 The [chart index](index.ts) exports the bar, line, histogram, box plot, scatter, heatmap, map, network and table components, plus the frame and encoding picker. [Bar props](barProps.ts) describe the data and event callbacks. The [highlighted counts guide](share/README.md) explains how a missing count differs from zero, and the [table guide](VizTable/README.md) covers sort and layout decisions.
 
+For fixed measurements in conversation panels, pass [`measurement`](measurement.ts) to a line, scatter, histogram or bar. Keep the field bindings and units consistent with the supplied result. The axes remain labeled and do not offer an encoding picker. See the [percentile example](VizLine/README.md#plot-a-supplied-statistic). A histogram takes the admitted `view.bins` directly, so the displayed counts and keyboard intervals use the same edges as the validated observations.
+
 The [line-end labels guide](lineEnds/README.md) describes how to label a series at its last drawn end.
 
 The [line series selection guide](lineSelection/README.md) covers picking a plotted series by its data value with a mouse or keyboard.

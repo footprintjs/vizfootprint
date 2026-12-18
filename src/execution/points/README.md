@@ -7,7 +7,7 @@ keys in your app. Replace the index when the visible data or projection changes.
 
 The executor uses the [same rule](../../interaction/search/README.md) as
 `createPointIndex`. Below 512 points the index scans. At 512 or more it reads
-a fully built k-d tree. A small job still goes through the executor so a newer
+a fully built k-d tree. Broad regions can use a source-order scan even on a prepared tree. The direct automatic index expands branches on demand. A small job still goes through the executor so a newer
 request under the same key can supersede a pending build.
 
 The worker receives only numeric coordinates. The host checks source positions

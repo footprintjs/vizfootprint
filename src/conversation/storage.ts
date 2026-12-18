@@ -12,7 +12,7 @@ export function seal(state: ConversationState): ConversationState {
 }
 
 function panelId(value: unknown): string {
-  check(typeof value === 'string' && /^r-sha256:[0-9a-f]{64}$/.test(value), invalid);
+  check(typeof value === 'string' && /^panel:[a-zA-Z0-9_-]{16,128}$/.test(value), invalid);
   return value;
 }
 
@@ -22,7 +22,7 @@ export function storedPanel(value: unknown): ConversationPanel {
   const ref = address(value);
   const id = panelId(read(value, 'id'));
   const snapshot = read(value, 'snapshot');
-  check(typeof snapshot === 'string' && /^data-sha256:[0-9a-f]{64}$/.test(snapshot), invalid);
+  check(typeof snapshot === 'string' && /^snapshot:[a-zA-Z0-9_-]{16,128}$/.test(snapshot), invalid);
   check(Reflect.ownKeys(value).length === 5, invalid);
   return { ...ref, id, snapshot };
 }
@@ -37,14 +37,15 @@ function parse(input: unknown, expected?: string): ConversationState | undefined
     record(input);
     const conversation = text(read(input, 'conversation'));
     check(expected === undefined || conversation === expected, invalid);
-    check(Reflect.ownKeys(input).length === 4, invalid);
+    check(read(input, 'format') === 2 && Reflect.ownKeys(input).length === 5, invalid);
     const latest = list(read(input, 'latest'), entry => {
       record(entry);
       const ref = address(entry);
-      check(ref.conversation === conversation && Reflect.ownKeys(entry).length === 3, invalid);
-      return ref;
+      check(ref.conversation === conversation && Reflect.ownKeys(entry).length === 4, invalid);
+      const id = read(entry, 'id');
+      return { ...ref, id: id === null ? null : panelId(id) };
     });
-    const streams = new Map(latest.map(ref => [ref.resultId, ref.revision]));
+    const streams = new Map(latest.map(ref => [ref.resultId, ref]));
     check(streams.size === latest.length, invalid);
     const dismissed = list(read(input, 'dismissed'), panelId);
     const panels = list(read(input, 'panels'), storedPanel);
@@ -53,17 +54,26 @@ function parse(input: unknown, expected?: string): ConversationState | undefined
     check(ids.size === panels.length + dismissed.length, invalid);
 
     const revisions = new Set<string>();
+    const visible = new Set<string>();
     for (const panel of panels) {
       const high = streams.get(panel.resultId);
-      check(panel.conversation === conversation && high !== undefined && panel.revision <= high, invalid);
+      check(panel.conversation === conversation && high !== undefined && panel.revision <= high.revision, invalid);
+      if (panel.revision === high.revision) {
+        check(panel.id === high.id, invalid);
+        visible.add(panel.id);
+      }
       revisions.add(JSON.stringify([panel.resultId, panel.revision]));
     }
     check(revisions.size === panels.length, invalid);
-    // Every stream's last revision was either displayed or dismissed. A
-    // single dismissal cannot explain two missing latest snapshots.
-    const missing = latest.filter(ref => !revisions.has(JSON.stringify([ref.resultId, ref.revision])));
-    check(missing.length <= dismissed.length, invalid);
-    return seal({ conversation, panels, dismissed, latest });
+    // A dismissal only accounts for its own stream head.
+    const hidden = new Set(dismissed);
+    const heads = new Set<string>();
+    for (const { id } of latest) {
+      if (id === null) continue;
+      check(!heads.has(id) && (visible.has(id) || hidden.has(id)), invalid);
+      heads.add(id);
+    }
+    return seal({ format: 2, conversation, panels, dismissed, latest });
   } catch {
     return undefined;
   }

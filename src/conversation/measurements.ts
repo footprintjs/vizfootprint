@@ -1,7 +1,7 @@
 import { equalWidthBins } from '../data/bins.js';
 import { momentOf } from '../data/rangeEnd/comparison.js';
 import type { FitColumn } from '../encoding/whatFits.js';
-import { check, read, record, text } from './input.js';
+import { check, fieldName, read, record, text } from './input.js';
 import type { ConversationIntent } from './types.js';
 
 const axes = {
@@ -55,6 +55,7 @@ function checkBins(data: readonly number[]) {
   const { bins } = equalWidthBins(data);
   check(bins.every(bin => bin.x0 < bin.x1 && Number.isFinite(Number(bin.x1) - Number(bin.x0))),
     'The histogram needs distinct, representable bin edges.');
+  return bins;
 }
 
 /**
@@ -64,12 +65,13 @@ function checkBins(data: readonly number[]) {
 export function measurements(intent: ConversationIntent, names: unknown, input: unknown) {
   const roles = axes[intent];
   check(Array.isArray(names) && names.length === roles.length, 'Supply the exact fields for this chart in axis order.');
-  const fields = roles.map((_, i) => text(read(names, i)));
+  const fields = roles.map((_, i) => fieldName(read(names, i)));
   check(new Set(fields.map(shown)).size === fields.length, 'Choose fields with distinct names.');
   check(Array.isArray(input) && input.length > 0 && input.length <= 100_000,
     'Supply a complete slice of 1 to 100,000 rows.');
   const labels = fields.map(() => new Map<string, unknown>());
-  const seen = new Set<string | number>();
+  const instants = new Set<number>();
+  const categories = new Set<string>();
   const rows: Record<string, unknown>[] = [];
   let timeType: string | undefined;
   for (let i = 0; i < input.length; i++) {
@@ -83,20 +85,20 @@ export function measurements(intent: ConversationIntent, names: unknown, input: 
         const at = timeKey(value);
         timeType ??= typeof value;
         check(timeType === typeof value, 'Use one time representation throughout a trend.');
-        check(!seen.has(at), 'Supply one observation per distinct millisecond.');
-        seen.add(at);
+        check(!instants.has(at), 'Supply one observation per distinct millisecond.');
+        instants.add(at);
       }
       if (role === 'measure') check(Number.isFinite(value), 'Each row must contain all requested finite measurements.');
       return value === 0 ? 0 : value;
     });
     if (intent === 'compare' || intent === 'matrix') {
       const key = JSON.stringify(cells.slice(0, -1));
-      check(!seen.has(key), 'Supply one measured value per category or category pair.');
-      seen.add(key);
+      check(!categories.has(key), 'Supply one measured value per category or category pair.');
+      categories.add(key);
     }
     rows.push(Object.fromEntries(fields.map((name, index) => [name, cells[index]])));
   }
-  if (intent === 'distribution') checkBins(rows.map(row => row[fields[0]!] as number));
+  const bins = intent === 'distribution' ? checkBins(rows.map(row => row[fields[0]!] as number)) : undefined;
   const columns: FitColumn[] = fields.map((name, index) => {
     const meta = { name, rows: rows.length, nonMissing: rows.length };
     const role = roles[index];
@@ -104,9 +106,9 @@ export function measurements(intent: ConversationIntent, names: unknown, input: 
       // The encoding uses display labels. Each mark keeps its original typed cell.
       return { ...meta, type: 'string', role: 'dimension', cardinality: labels[index]!.size };
     }
-    if (role === 'time') return { ...meta, type: 'date', cardinality: seen.size };
+    if (role === 'time') return { ...meta, type: 'date', cardinality: instants.size };
     return { ...meta, type: 'number', role: 'measure' };
   });
   const categoryTypes = labels.filter(axis => axis.size > 0).map(categoryShape);
-  return { fields, rows, columns, timeType, categoryTypes };
+  return { fields, rows, columns, timeType, categoryTypes, bins };
 }

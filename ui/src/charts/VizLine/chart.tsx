@@ -18,6 +18,7 @@ import { LineEndLabels } from '../lineEnds/labels.js';
 import { LegendBand } from '../legend/index.js';
 import { BrushOverlay } from '../../primitives/brush.js';
 import { BrushBand } from '../../primitives/brushAxis.js';
+import { measurementWords } from '../measurement.js';
 import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { EncodingPicker } from '../EncodingPicker.js';
@@ -72,7 +73,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // label shared by two distinct cells has no single value to select.
   const seriesGroups = noPlot || cramped !== undefined ? [] : placed.map((s, run) =>
     controls.group(s.name, layer[run]!.visible, keyActions));
-  useChartDescription(() => ({
+  useChartDescription(includeValues => ({
     viewId, kind: 'line', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: noPlot ? 'No room for the date-order notes and plot' : cramped,
     channels: {
@@ -80,14 +81,14 @@ export function VizLine(props: VizLineProps): JSX.Element {
         field: dateField, label: xLabel, scale: kind === 'dates' ? 'date' : banded ? 'band' : xKind ?? 'linear',
         domain: band ?? (ticksOn(painted, windowX ?? props.domain?.x, xKind) ? x.domain : undefined),
       },
-      y: { field: valueField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
+      y: { field: valueField, label: yLabel, unit: props.measurement?.unit, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
       color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
     },
     ...describeLineMarks({
-      nearby,
+      nearby, measurement: props.measurement, includeValues,
       painted, draw: draw.status, zoomed: !!windowX, hasOutside, dots,
       series: placed.length, data: data.length, scoped: scoped.length, contributors, filtered: props.undrawn?.filtered,
-      canEmit: !!onEmit, canZoom: gestures.on, canReencode: !!(drawY && (onReencode || onReencodeRequest)),
+      canEmit: !!onEmit, canZoom: gestures.on, canReencode: !!(drawY && !props.measurement && (onReencode || onReencodeRequest)),
       canSelect: !!(banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)),
       canHover: !!(voiced && painted && layer.some(run => run.visible)),
     }),
@@ -131,7 +132,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (the series buttons, the brush's keys) is a group: an image's children are presentational
         role={brushEdges !== null || (seriesField !== undefined && onEmit) || gestures.on || nearby.controls ? 'group' : 'img'}
-        aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={chartTitle + measurementWords(props.measurement) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes].map((note) => ` — ${note}`).join('') + drawingName(draw) + crowded + (dateWords ? ` — ${dateWords}` : '') + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(nearby.over(handlers), dropBrush)}
         {...nearby.capture}
@@ -180,8 +181,8 @@ export function VizLine(props: VizLineProps): JSX.Element {
         {brushEdges}
         {/* interactive axis labels — the re-encode affordance rides the guide, so the frame owns both or neither;
             the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={dateField} onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={valueField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={dateField} onOpen={props.measurement ? undefined : openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={valueField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={props.measurement ? undefined : openPicker} {...(yTitle.declared ? { room: bottom - top } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down, above the date-order band and the legend: what a logarithm could
             not place, a zero guide refused in words (never a line clamped to an edge), a mean or position

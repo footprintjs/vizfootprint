@@ -7,7 +7,8 @@ export interface ConversationRef {
 }
 
 export type ConversationIntent = 'trend' | 'compare' | 'matrix' | 'relationship' | 'distribution';
-export type ConversationChartKind = 'line' | 'bar' | 'scatter' | 'heatmap' | 'histogram';
+export const chartKinds = ['line', 'bar', 'scatter', 'heatmap', 'histogram'] as const;
+export type ConversationChartKind = typeof chartKinds[number];
 
 /** One completed, scoped measurement. The host supplies aligned rows and their meaning. */
 export interface ConversationResult extends ConversationRef {
@@ -18,7 +19,7 @@ export interface ConversationResult extends ConversationRef {
   readonly window: string;
   readonly statistic: string;
   readonly unit: string;
-  /** Unit of the first measurement in a relationship. */
+  /** Required for a relationship. Use "unitless" for a dimensionless quantity. */
   readonly xUnit?: string;
   readonly grain: 'observation' | 'aggregate';
   /** In axis order, with the measure last. The histogram takes one raw field. */
@@ -31,24 +32,31 @@ export interface ConversationResult extends ConversationRef {
 export interface ConversationPanel extends ConversationRef {
   /** Stable across compatible refreshes. */
   readonly id: string;
-  /** Content name of the authorized projection, including the result address. */
+  /** Opaque identity of the exact measurements, independent of the rendering choice. */
   readonly snapshot: string;
 }
 
 /** JSON data scoped to one conversation. Contains no result titles, fields or cells. */
+export interface ConversationHead extends ConversationRef {
+  /** null records a newer completed delivery with no verifiable chart. */
+  readonly id: string | null;
+}
+
 export interface ConversationState {
+  readonly format: 2;
   readonly conversation: string;
   readonly panels: readonly ConversationPanel[];
   readonly dismissed: readonly string[];
-  readonly latest: readonly ConversationRef[];
+  readonly latest: readonly ConversationHead[];
 }
 
 /** Supply a fresh authorized lookup. Return undefined for expired or withdrawn results. */
-export type ResolveConversationResult = (ref: ConversationRef) => ConversationResult | undefined;
+export type ResolveConversationResult = (ref: ConversationRef) => ConversationResult | 'expired' | 'denied' | undefined;
 
 /** Ephemeral. Only the named, measured fields appear in rows. */
 export interface ConversationView extends ConversationResult {
   readonly id: string;
+  readonly bins?: import('../data/bins.js').Bins['bins'];
   readonly chartKind: ConversationChartKind;
   readonly channels: Readonly<Record<string, string>>;
 }

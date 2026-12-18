@@ -27,7 +27,7 @@ const scatter: ConversationResult = {
   rows: [{ size: 12, wait: 7 }, { size: 3, wait: 2 }],
 };
 const histogram: ConversationResult = {
-  ...common, intent: 'distribution', fields: ['wait'], grain: 'observation', statistic: 'elapsed time',
+  ...common, intent: 'distribution', fields: ['wait'], grain: 'observation', statistic: 'Observed',
   rows: [{ wait: 1 }, { wait: 3 }, { wait: 3 }],
 };
 
@@ -41,7 +41,7 @@ function view(input: ConversationResult) {
 function refused(input: ConversationResult, reason: RegExp = /./) {
   expect(conversationResultIssue(input)).toMatch(reason);
   const state = createConversationDashboard(common.conversation);
-  expect(addResult(state, input)).toBe(state);
+  expect(addResult(state, input).panels).toHaveLength(0);
 }
 
 describe('The five conversation intents', () => {
@@ -72,7 +72,8 @@ describe('The five conversation intents', () => {
   it('distinguishes the unit and order of two measurements in a refresh', () => {
     expect(view(scatter).id).not.toBe(view({ ...scatter, xUnit: 'groups' }).id);
     expect(view(scatter).id).not.toBe(view({ ...scatter, fields: ['wait', 'size'] }).id);
-    expect(view({ ...scatter, xUnit: undefined })).not.toHaveProperty('xUnit');
+    refused({ ...scatter, xUnit: undefined }, /x-axis/);
+    expect(view({ ...scatter, xUnit: 'unitless' }).xUnit).toBe('unitless');
     refused({ ...trend, xUnit: 'hour' }, /second unit/);
     refused({ ...scatter, xUnit: '  ' });
   });
@@ -130,7 +131,7 @@ describe('The five conversation intents', () => {
 
   it('refuses separate rankings, missing partners, one observation and non-finite numeric cells', () => {
     refused({ ...scatter, rows: [{ size: 3 }, { wait: 2 }] }, /finite/);
-    refused({ ...scatter, rows: [scatter.rows[0]!] }, /fits/);
+    refused({ ...scatter, rows: [scatter.rows[0]!] }, /two observations/);
     for (const wait of [null, undefined, '', '3', false, 2n, NaN, Infinity, {}, []]) {
       refused({ ...scatter, rows: [...scatter.rows, { size: 3, wait }] }, /finite/);
     }
@@ -142,6 +143,8 @@ describe('The five conversation intents', () => {
     refused({ ...histogram, fields: ['lo', 'hi', 'count'] }, /fields/);
     refused({ ...histogram, rows: [{ wait: 1 }, { wait: 1 }] }, /edges/);
     refused({ ...histogram, rows: [{ wait: 1 }, { wait: 1 + Number.EPSILON }] }, /edges/);
+    refused({ ...histogram, statistic: 'p95' }, /individual observations/);
+    expect(view(histogram).bins?.reduce((n, b) => n + b.count, 0)).toBe(3);
     expect(view(histogram).rows).toHaveLength(3);
   });
 });
@@ -188,6 +191,7 @@ describe('Boundary of a completed result', () => {
 
   it('never passes an unexpected exception to a reader', () => {
     const broken = new Proxy(compare, { getOwnPropertyDescriptor() { throw Error('private'); } });
-    refused(broken, /^Could not verify this result\.$/);
+    expect(conversationResultIssue(broken)).toBe('Could not verify this result.');
+    expect(() => addResult(createConversationDashboard(common.conversation), broken)).toThrow('private');
   });
 });

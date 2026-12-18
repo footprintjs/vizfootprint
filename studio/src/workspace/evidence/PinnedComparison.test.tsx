@@ -134,3 +134,19 @@ it.each(['hover', 'focus'])('retires a lost source on %s even without an abort e
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.getByRole('status')).toBeTruthy();
 });
+
+it('describes the actual target and exposes temporary phrase emphasis', () => {
+  const { rerender } = render(<PinnedComparison citations={pins} resolve={resolve}/>);
+  expect(phrase().getAttribute('aria-description')).toBe('Highlights the cited marks in Orders');
+  expect(phrase().getAttribute('aria-pressed')).toBe('false');
+  act(() => phrase().focus());
+  expect(phrase().getAttribute('aria-pressed')).toBe('true');
+  rerender(<PinnedComparison citations={pins} resolve={resolve} relation="East"/>);
+  expect(phrase().getAttribute('aria-description')).toBe('Highlights the cited marks in Orders and Returns');
+  expect(phrase().getAttribute('aria-pressed')).toBe('false');
+  fireEvent.pointerEnter(phrase());
+  expect(phrase().getAttribute('aria-pressed')).toBe('true');
+  expect(lit()).toBe(2);
+  fireEvent.pointerCancel(phrase());
+  expect(phrase().getAttribute('aria-pressed')).toBe('false');
+});

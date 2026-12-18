@@ -79,6 +79,14 @@ export interface ChartProposals {
 }
 
 export interface ProposeChartsInput {
+  /** Scope candidates before ranking and require every named field on each returned chart. */
+  readonly fields?: readonly string[];
+  /** Host registration for this slice. Distinct region values must each name exactly one feature. */
+  readonly geometry?: {
+    readonly field: string;
+    readonly values: readonly string[];
+    readonly featureKeys: readonly string[];
+  };
   /**
    * The described table plus the person's declarations — `whatFits`'s own
    * column shape. Hand on the counts (`cardinality`, `nonMissing`, and the

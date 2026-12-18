@@ -174,7 +174,8 @@ export function requirementFailure(facet: ColumnFacet, req: ChannelRequirement, 
   };
   const say = (template: string): string => fill(req.sentence ?? template, slots);
   if (req.accepts !== undefined && facet.type !== 'unknown' && !req.accepts.includes(facet.type)) return say(SENTENCES.accepts);
-  if (req.scale !== undefined && facet.scale !== undefined && facet.scale !== req.scale && !declaredDiscrete(facet, req)) return say(SENTENCES.scale);
+  if (req.scale !== undefined && facet.scale !== undefined && facet.scale !== req.scale &&
+    !(req.scale === 'discrete' && declaredDiscrete(facet))) return say(SENTENCES.scale);
   if (req.roles !== undefined && facet.role !== undefined && !req.roles.includes(facet.role)) return say(SENTENCES.roles);
   if (req.notRoles !== undefined && facet.role !== undefined && req.notRoles.includes(facet.role)) return say(SENTENCES.notRoles);
   return undefined;
@@ -195,8 +196,8 @@ export function requirementFailure(facet: ColumnFacet, req: ChannelRequirement, 
  * cannot tell that from the type's own fallback on the facet, so a host that
  * means "continuous" leaves the role off or declares `measure`.
  */
-function declaredDiscrete(facet: ColumnFacet, req: ChannelRequirement): boolean {
-  return req.scale === 'discrete' && facet.role === 'dimension' && facet.type === 'number';
+export function declaredDiscrete(facet: ColumnFacet): boolean {
+  return facet.role === 'dimension' && facet.type === 'number';
 }
 
 /** The coercers the policy allows: none under `refuse`; the named one (by name) otherwise. */

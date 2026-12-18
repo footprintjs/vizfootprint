@@ -32,6 +32,7 @@ import { useMarkScreen, markOutline } from '../markScreen.js';
 import { markerPoints } from '../lineDots/markers.js';
 import { type SeriesPoint, sectionKey } from '../line/geometry.js';
 import { lineMarkId, lineMarks } from '../line/nearby.js';
+import { measurementWords } from '../measurement.js';
 import { meanText, numberText } from '../../primitives/amount.js';
 import { lineEndLabels } from '../lineEnds/labels.js';
 import { plotRoomRefusal } from '../refusal/plotRoom.js';
@@ -71,7 +72,7 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
   // (the clause is read once per selection, so what it outlines is decided once per selection too)
   const selection = props.selection;
   // A series or row key can share a category's spelling without selecting that x slot.
-  const qualifyX = seriesField !== undefined || !!props.nearby?.field || !!selection?.rowOutline;
+  const qualifyX = !!props.measurement || seriesField !== undefined || !!props.nearby?.field || !!selection?.rowOutline;
   const xSelection = useMemo(() => (qualifyX ? forField(selection, dateField) : selection), [qualifyX, selection, dateField]);
   const set = useMemo(() => selectedSet(undefined, xSelection), [xSelection]);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
@@ -100,7 +101,7 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
   function tapDot(target: EventTarget) { return nearby.onDotTap(target); }
   const { inForce, options } = lineBrush({
     x, xKind, kind, positions, band, slot, slotRows, width, height, top, pad,
-    dateField, xLabel, formatDate, xSelection, set, onEmit,
+    dateField, xLabel: xLabel + measurementWords(props.measurement), formatDate, xSelection, set, onEmit,
     titleOf: (field) => axisTitleOf(field, columns, undefined, props.fieldLabels).text,
     onMarkTap: nearbyEnabled ? tapDot : seriesField === undefined ? undefined : controls.tap,
   });
@@ -228,6 +229,7 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
   // for as long as the data, the encoding and the plot's size are the same, and the layers keep everything
   // they built for as long (`MarkSlices`, `PathSlices`).
   const dots = props.dots;
+  const measurement = props.measurement;
   const screenMark = useMarkScreen(props.screen, svgRef, ['line', viewId, dateField, valueField, colorField, kind], data.length);
   const layer = useMemo(() => placed.map((s, run) => {
     const base = bases[run]!;
@@ -275,22 +277,25 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
       const cx = place.x(p.at);
       const cy = place.y(p.mean);
       const name = nameOf(p.key) + (s.name ? ' · ' + s.name : '');
+      const reading = measurement
+        ? `${measurement.statistic} ${yLabel} ${numberText(p.mean)}`
+        : `mean ${yLabel} ${meanText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})`;
       return (
         <circle key={sectionKey(p.section, p.key)}
           data-vzf-nearby={nearbyEnabled ? lineMarkId(s.name, p) : undefined}
           ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
-            address: [s.name, p.section, p.key], label: name, measure: p.mean,
-            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, mean: true,
+            address: [s.name, p.section, p.key], label: name + measurementWords(measurement), measure: p.mean,
+            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, ...(!measurement && { mean: true }),
           }) : undefined}
           className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, sectionKey(p.section, p.key)])) : {})} cx={cx} cy={cy} r={3.5} fill={stroke}>
-          <title>{`${name} · mean ${yLabel} ${meanText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})${said === undefined ? '' : ' · ' + said}`}</title>
+          <title>{`${name} · ${reading}${said === undefined ? '' : ' · ' + said}`}</title>
         </circle>
       );
     };
     // whether the series draws anything at all: a path, or a dot
     return { paths, dot, marked, visible: s.runs.some((joined) => joined.length > 1) || (dots !== 'none' && count > 0) };
     // (`nameOf` is `kind` and `formatDate`)
-  }), [placed, bases, dots, strokes, place, yLabel, kind, formatDate, voiced, screenMark, nearbyEnabled, left, right, top, bottom]);
+  }), [placed, bases, dots, measurement, strokes, place, yLabel, kind, formatDate, voiced, screenMark, nearbyEnabled, left, right, top, bottom]);
   /** A series' place by its name, and a dot's among its points by its key: read once per data, a series at a time, when the voice first asks. */
   const { runOf, dotAt } = useMemo(() => {
     let runs: Map<string | null, number> | undefined;
@@ -322,7 +327,11 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
     const ends = [first, last].map((p, i) => ({ value: i * length, label: tickLabel(p) }));
     return labelsFit(ends, (v) => v, 'width', [0, length]);
   };
-  const cramped = noPlot ? undefined : plotRoomRefusal('line chart', { width, height }, {
+  // A repeated x would turn a host statistic into a mean of statistics.
+  const duplicate = useMemo(() => !!measurement && allMeans.some(point => point.n > 1), [measurement, allMeans]);
+  const cramped = noPlot ? undefined : duplicate
+    ? 'Provide one measurement per horizontal position and series.'
+    : plotRoomRefusal('line chart', { width, height }, {
     // the margins at a size, by the one layout above, with the notices that size has
     layoutAt: (at) => {
       const slotWidth = band === undefined ? 0 : bandWidth(sided.l, at.width - sided.r, band.length);

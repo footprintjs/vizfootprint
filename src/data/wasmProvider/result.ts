@@ -1,3 +1,4 @@
+import { DuckDBBusyError } from '../duckdbBusyError.js';
 import type { ColumnType, ColumnInfo, Row } from '../types.js';
 import { quoteIdent } from '../predicate.js';
 import { ROW_ORDER_COLUMN, FIND_POSITION_COLUMN, FIND_ORDINAL_COLUMN } from '../sqlWindow.js';
@@ -36,7 +37,12 @@ export type DateShape = 'day' | 'instant';
 // ── The small answers: an asked question either has a value or a sentence. ─
 
 /** One backend question's outcome. WHY not a rejection outright: the same failure is filed under a different `operation` by each door. */
-export type Asked<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly detail: string };
+export type FailedRequest = { readonly ok: false; readonly detail: string; readonly reason?: 'backend-busy' };
+export type Asked<T> = { readonly ok: true; readonly value: T } | FailedRequest;
+
+export function failedRequest(error: unknown, detail: string): FailedRequest {
+  return error instanceof DuckDBBusyError ? { ok: false, detail, reason: 'backend-busy' } : { ok: false, detail };
+}
 
 /** What a thrown thing SAYS. Quoted into a refusal, never parsed — the R12 firewall, one step down. */
 export function causeOf(error: unknown): string {

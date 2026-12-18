@@ -151,7 +151,9 @@ describe('a category channel, and the channels that are not one', () => {
   ];
   it('one row per region: a map keeps the column named for its region', () => {
     for (const columns of [states, states.map((c) => ({ ...c, rows: 50 }))]) {
-      const map = proposeCharts({ columns, kinds: [{ chartKind: 'map', channels: ['region'] }] }).proposals[0]!;
+      const values = Array.from({ length: 50 }, (_, i) => 'State ' + i);
+      const geometry = { field: 'state', values, featureKeys: values };
+      const map = proposeCharts({ columns, geometry, kinds: [{ chartKind: 'map', channels: ['region'] }] }).proposals[0]!;
       expect(map.channels).toEqual({ region: 'state' });
       expect(map.reasons['region']).toContain('named for the region channel');
     }
@@ -177,13 +179,14 @@ describe('a category channel, and the channels that are not one', () => {
 });
 
 describe('a picture that shows nothing', () => {
+  const geometry = { field: 'k', values: ['Ohio'], featureKeys: ['Ohio'] };
   it('when every column is bad, nothing is proposed, and each reason is said', () => {
     const columns: FitColumn[] = [
       { name: 'e', type: 'string', nonMissing: 0, cardinality: 0 },
       { name: 'n', type: 'string', role: 'note' },
       { name: 'k', type: 'string', cardinality: 1, nonMissing: 9 },
     ];
-    const { proposals, notEnumerated } = proposeCharts({ columns });
+    const { proposals, notEnumerated } = proposeCharts({ columns, geometry });
     expect(proposals).toEqual([]);
     expect(notEnumerated).toContain(fill(OFFER_SENTENCES.oneValue, { chart: 'map', columns: '"k"' }));
     expect(notEnumerated).toContain(fill(OFFER_SENTENCES.empty, { column: 'e' }));
@@ -196,16 +199,16 @@ describe('a picture that shows nothing', () => {
     const scatter = proposeCharts({ columns: [one, varies], kinds: [{ chartKind: 'scatter', channels: ['x', 'y'] }] });
     expect(scatter.proposals.map((p) => p.channels)).toEqual([{ x: 'v', y: 'k' }, { x: 'k', y: 'v' }]);
     // a single cell is not evidence that a column holds one value
-    const single = proposeCharts({ columns: [{ name: 'k', type: 'string', cardinality: 1, nonMissing: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
+    const single = proposeCharts({ geometry, columns: [{ name: 'k', type: 'string', cardinality: 1, nonMissing: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
     expect(single.proposals).toHaveLength(1);
     // nor is a distinct count with no count of cells: an absent count says nothing
-    const uncounted = proposeCharts({ columns: [{ name: 'k', type: 'string', cardinality: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
+    const uncounted = proposeCharts({ geometry, columns: [{ name: 'k', type: 'string', cardinality: 1 }], kinds: [{ chartKind: 'map', channels: ['region'] }] });
     expect(uncounted.proposals).toHaveLength(1);
   });
 
   it('the same binding is said once', () => {
     const columns: FitColumn[] = [{ name: 'k', type: 'string', cardinality: 1, nonMissing: 9 }];
-    const { notEnumerated } = proposeCharts({ columns, kinds: [{ chartKind: 'map', channels: ['region'] }, { chartKind: 'map', channels: ['region'] }] });
+    const { notEnumerated } = proposeCharts({ columns, geometry, kinds: [{ chartKind: 'map', channels: ['region'] }, { chartKind: 'map', channels: ['region'] }] });
     expect(notEnumerated).toEqual([fill(OFFER_SENTENCES.oneValue, { chart: 'map', columns: '"k"' })]);
   });
 });

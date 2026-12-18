@@ -34,12 +34,13 @@ import { GroupedBand } from '../groups/GroupedBand.js';
 import { hoverWords } from '../hover/index.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { GroupKey } from '../groups/GroupKey.js';
+import { measurementWords, measurementDetails } from '../measurement.js';
 import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { EncodingPicker } from '../EncodingPicker.js';
 import { boundField } from '../binding.js';
 
 export function VizBar(props: VizBarProps): JSX.Element {
-  const { viewId = 'bar', highlight, selection, colorOf, onEmit, onReencode, onReencodeRequest, fits } = props;
+  const { viewId = 'bar', highlight, colorOf, onEmit, onReencode, onReencodeRequest, fits } = props;
   const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -53,7 +54,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   const voice = useHoverVoice(props.hover);
 
   const {
-    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set,
+    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, selection,
     width, bandNamed, span, countY, drawX, slanted, row, axisY, extentOf, data,
     top, categories, tickY, grouping, input, min, max, rejected, counted, height,
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,
@@ -225,7 +226,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
   }, view);
   const measured = measureTitle(props.measure);
   const name = props.ariaLabel ?? `${measured} by ${label}`;
-  useChartDescription(() => ({
+  useChartDescription(includeValues => ({
     viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
     channels: {
       x: { field, label, scale: 'band', domain: categories },
@@ -234,11 +235,11 @@ export function VizBar(props: VizBarProps): JSX.Element {
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
     marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
-    selection, outline: set, hover: props.hover, details: { outsideAxis: hasOutside },
+    selection, outline: set, hover: props.hover, details: { ...measurementDetails(props.measurement, includeValues), outsideAxis: hasOutside },
     actions: [
       ...(onEmit && barsDrawn ? ['select', 'brush'] : []),
       ...(props.hover?.say && barsDrawn ? ['hover'] : []),
-      ...(drawX && (onReencodeRequest || onReencode) ? ['reencode'] : []),
+      ...(drawX && !props.measurement && (onReencodeRequest || onReencode) ? ['reencode'] : []),
     ],
   }));
   if (grouping?.refused !== undefined) return <ChartRefusal sentence={grouping.refused} />;
@@ -253,7 +254,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         ref={svgRef}
         role="group"
-        aria-label={name + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={name + measurementWords(props.measurement) + (empty?.name ?? (uncounted === undefined ? '' : ` — ${uncounted}`)) + (groupRead === undefined ? '' : groupedName(groupRead)) + crowded + named.map((note) => ` — ${note}`).join('') + target.words}
         // the run of bars a finger can draw; any other drag is the page's (`ChartDrag`, `../primitives/brush.tsx`)
         data-vzf-drag={onEmit === undefined ? undefined : 'x'}
         onPointerDownCapture={onPress}
@@ -354,7 +355,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />
         {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: axisY }} />}
         {key === undefined ? null : <GroupKey read={groupRead!} layout={key} left={PAD.l} top={keyTop} swatch="fill" colorOf={colorOf} />}
-        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel={slotChannel} field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {drawX && <AxisLabel x={width / 2} y={height - 8} text={label} channel={slotChannel} field={field} onOpen={props.measurement ? undefined : openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {target.mark}
         {report}
       </svg>

@@ -33,5 +33,5 @@ export async function preparePointIndex(
   );
   options.signal?.throwIfAborted();
   validateTree(marks, packed);
-  return indexOnSnapshot(marks, strategy, packed);
+  return indexOnSnapshot(marks, 'auto', packed);
 }

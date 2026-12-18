@@ -50,7 +50,7 @@ it('retains one strategy across broad and narrow requests', () => {
   expect(search.lastStrategy).toBe('kd-tree');
 });
 
-it('detects a dense cluster even when outliers fill the other cells', () => {
+it('preserves all ties in a dense cluster surrounded by outliers', () => {
   const points = [...lattice(32), ...Array.from({ length: 500 }, () => ({ x: 1, y: 1 }))];
   const search = pointSearch(points);
   expect(search.box(0, 0, 1, 1)).toHaveLength(504);

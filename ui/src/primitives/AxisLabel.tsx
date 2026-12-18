@@ -38,7 +38,7 @@ export interface AxisLabelProps {
    * the title names no one column (a count axis), and carries `data-vzf="axis-title"` alone.
    */
   readonly field?: string;
-  readonly onOpen: (channel: string) => void;
+  readonly onOpen?: ((channel: string) => void) | undefined;
 }
 
 export function AxisLabel(props: AxisLabelProps): JSX.Element {
@@ -46,6 +46,14 @@ export function AxisLabel(props: AxisLabelProps): JSX.Element {
   const cut = props.room === undefined ? undefined : clipToWidth(whole, props.room, AXIS_LABEL_CHAR_PX);
   const text = cut === undefined ? whole : cut.text;
   const { x, y, channel, anchor = 'middle', boxWidth = Math.max(60, text.length * AXIS_LABEL_CHAR_PX + 24), boxHeight = 18, rotate, onOpen } = props;
+  if (!onOpen) return (
+    <text data-vzf="axis-title" data-field={props.field} className="vzf-axis-label" x={x} y={y}
+      textAnchor={anchor} transform={rotate ? `rotate(${rotate} ${x} ${y})` : undefined}
+      style={{ ...scaleHueStyle(props.hue), cursor: 'default' }}>
+      {cut?.clipped === true ? <title>{whole}</title> : null}
+      {text}
+    </text>
+  );
   const bx = anchor === 'middle' ? x - boxWidth / 2 : anchor === 'end' ? x - boxWidth : x;
   const onKey = keyActivates<SVGGElement>(() => onOpen(channel));
   return (

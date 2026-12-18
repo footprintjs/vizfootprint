@@ -12,13 +12,13 @@ export const Registry = createContext<ReturnType<typeof storeFor> | null>(null);
 export const LayerIdentity = createContext<{ viewId: string; layerId: string } | null>(null);
 
 /** Build only for an enrolled chart. Abandoned renders never reach the registry. */
-export function useChartDescription(describeChart: () => ChartDescriptionInput): void {
+export function useChartDescription(describeChart: (includeValues: boolean) => ChartDescriptionInput): void {
   const store = useContext(Registry);
   const id = useRef({});
   const layer = useContext(LayerIdentity);
   let description: ChartDescription | undefined;
   if (store) {
-    const input = describeChart();
+    const input = describeChart(store.options.includeValues !== false);
     // Resolve the address separately. Spreading the input would evaluate custom accessors.
     const { viewId } = input;
     const address = layer && viewId === layer.viewId ? layerAddress(viewId, layer.layerId) : viewId;

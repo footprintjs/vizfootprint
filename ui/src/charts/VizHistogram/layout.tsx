@@ -15,6 +15,7 @@ import { useMarkWarnings } from '../frameWarnings/markWarnings.js';
 import { groupKeyLayout } from '../groups/GroupKey.js';
 import { noteRoom } from '../frameWarnings/MarginNotes.js';
 import { highlightedParts } from '../share/index.js';
+import { forField } from '../lineSelection/selection.js';
 import { selfSelectedInterval } from '../../contract/selection.js';
 import { finiteBound, endValue } from '../../primitives/rangeInForce.js';
 import type { ChartEmission } from 'vizfootprint/selection';
@@ -27,7 +28,6 @@ export function useHistogramLayout(props: VizHistogramProps) {
     viewId = 'histogram',
     data: input,
     countLabel = 'rows',
-    selection,
     columns = [],
     fits,
     encoding = {},
@@ -41,7 +41,7 @@ export function useHistogramLayout(props: VizHistogramProps) {
   // own `field` otherwise; label, accessible name and emit all use it.
   const field = boundField(encoding, 'x', props.field ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
-  const title = axisTitleOf(field, columns, props.label, props.fieldLabels);
+  const title = axisTitleOf(field, columns, props.label, props.fieldLabels, props.measurement?.unit);
   const label = title.text;
 
   // WHICH CURVE THE BIN AXIS IS DRAWN ON. Only x: this chart's y is a COUNT read as a length from a
@@ -115,6 +115,7 @@ export function useHistogramLayout(props: VizHistogramProps) {
 
   // the view's OWN live interval, from the addressable fold — the outline and
   // the click-again-clear comparison both ride it (never local state)
+  const selection = props.measurement ? forField(props.selection, field) : props.selection;
   const own = selection ? selfSelectedInterval(selection) : null;
   // a bound is placed as every chart places one: an ISO date by its epoch, a number only when it is finite
   // (`finiteBound`), so a clause that cannot be placed outlines no bin

@@ -43,7 +43,7 @@ export function useScatterScales(props: VizScatterProps) {
   const yField = boundField(encoding, 'y', props.yField ?? 'y');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
   const xTitle = axisTitleOf(xField, columns, props.xLabel, props.fieldLabels);
-  const yTitle = axisTitleOf(yField, columns, props.yLabel, props.fieldLabels);
+  const yTitle = axisTitleOf(yField, columns, props.yLabel, props.fieldLabels, props.measurement?.unit);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
 

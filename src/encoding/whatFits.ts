@@ -74,6 +74,26 @@ export interface WhatFitsInput {
 export const WHAT_FITS_VIEW_ID = 'view';
 
 /**
+ * Resolve the declared roles, types and scales for both goal and channel checks.
+ */
+export function fitFacets(input: Pick<WhatFitsInput, 'columns' | 'absence'>) {
+  const source: FacetSource = {
+    columns: Object.fromEntries(input.columns.map((c) => [c.name, c] as const)),
+    ...(input.absence !== undefined ? { absence: input.absence } : {}),
+  };
+  return resolveFacets(
+    input.columns.map((c) => ({
+      name: c.name,
+      type: c.type ?? 'unknown',
+      ...(c.cardinality !== undefined ? { cardinality: c.cardinality } : {}),
+      ...(c.nonMissing !== undefined ? { nonMissing: c.nonMissing } : {}),
+      ...(c.rows !== undefined ? { rows: c.rows } : {}),
+    })),
+    source,
+  );
+}
+
+/**
  * Per channel: the columns that fit, first (ranked when a recommender is
  * passed), then every refused column with the sentence that refuses it.
  *
@@ -91,20 +111,7 @@ export const WHAT_FITS_VIEW_ID = 'view';
  * ```
  */
 export function whatFits(input: WhatFitsInput): Readonly<Record<string, readonly Fit[]>> {
-  const source: FacetSource = {
-    columns: Object.fromEntries(input.columns.map((c) => [c.name, c] as const)),
-    ...(input.absence !== undefined ? { absence: input.absence } : {}),
-  };
-  const facets = resolveFacets(
-    input.columns.map((c) => ({
-      name: c.name,
-      type: c.type ?? 'unknown',
-      ...(c.cardinality !== undefined ? { cardinality: c.cardinality } : {}),
-      ...(c.nonMissing !== undefined ? { nonMissing: c.nonMissing } : {}),
-      ...(c.rows !== undefined ? { rows: c.rows } : {}),
-    })),
-    source,
-  );
+  const facets = fitFacets(input);
   const view: EncodingSurface = {
     viewId: input.viewId ?? WHAT_FITS_VIEW_ID,
     chartKind: input.chartKind,

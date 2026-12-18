@@ -7,6 +7,8 @@ import { boundField } from '../binding.js';
 import { axisTitleOf } from '../axisTitle.js';
 import { groupedBars } from '../groups/plan.js';
 import { undrawnWords } from '../../contract/marks/words.js';
+import { typedBarSet } from '../barSelection.js';
+import { forField } from '../lineSelection/selection.js';
 import { selectedSet } from '../../primitives/useSelection.js';
 import { barDomain, barScale, barExtent } from '../barGeometry.js';
 import { type OutsideAsk, bandOrder, bandWidth, crowdedMarksNote, pointerTargetWidth, bandStart } from '../../primitives/scales.js';
@@ -39,7 +41,6 @@ export const slotCompat = (_channel: string, column: ColumnView): Compatibility 
 export function useBarLayout(props: VizBarProps, textScale: number) {
   const {
     data: input,
-    selection,
     columns = [],
     encoding = {},
     width = 360,
@@ -71,8 +72,6 @@ export function useBarLayout(props: VizBarProps, textScale: number) {
   const noCount = given.reduce((n, d) => n + (missingPosition(d.count) ? 1 : 0), 0);
   const missing = undrawnWords({ filtered: 0, noValue: noCount + absentSlot, notANumber: data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length, outside: 0 }, { takes: 'number' });
   const uncounted = rejected === 0 ? missing : [missing, `${rejected} negative row ${rejected === 1 ? 'count omitted' : 'counts omitted'}`].filter(Boolean).join('. ');
-  // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
-  const set = selectedSet(props.selected, selection);
   const values = counted.map(d => Number(d.count));
   const span = barDomain(values, props.domain, isMeasure);
   const [min, max] = span;
@@ -103,6 +102,10 @@ export function useBarLayout(props: VizBarProps, textScale: number) {
   // carried through, and a datum without one says "the label is the value". A bar over several cells
   // (`cells`: `7` and `"7"` under one slot) hands every one, so the owner sees the slot is mixed.
   const slotRows = data.flatMap((d) => (d.cells ?? [d.cell]).map((cell) => ({ name: d.category, cell })));
+  const selection = props.measurement ? forField(props.selection, field) : props.selection;
+  const active = selectedSet(props.selected, selection);
+  // Explicit display-label selection retains its documented precedence.
+  const set = props.selected === undefined ? typedBarSet(active, slotRows) : active;
   // the slot geometry is `bandWidth`/`bandStart`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with
   // the line's band points and the frame's merged ticks — so one category is one x on every mark that stands on it
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
@@ -138,7 +141,7 @@ export function useBarLayout(props: VizBarProps, textScale: number) {
   const extentOf = (value: number) => barExtent(countY, value, isMeasure);
   const baseline = countY(0);
   // what a bar is measured in, when the host said (`measure`): its sign is written with every value (`13.3%`)
-  const unit = props.measure?.unit;
+  const unit = props.measurement?.unit ?? props.measure?.unit;
   const valueText = (count: number): string => `${totalText(count)}${unitSign(unit)}`;
   // value labels are all-or-nothing: omitting only the wide ones would keep the small numbers and drop the large
   const valueRoom = groupRead === undefined ? band : (band * 0.76) / Math.max(1, groupRead.names.length);
@@ -160,7 +163,7 @@ export function useBarLayout(props: VizBarProps, textScale: number) {
   // and each bar's highlighted part matched by its category AND its group
   const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => counted.find((d) => d.category === b.category && groupOf(groupRead, d.group) === g)));
   return {
-    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set,
+    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, selection,
     width, bandNamed, span, countY, drawX, slanted, row, axisY, extentOf, data,
     top, categories, tickY, grouping, input, min, max, rejected, counted, height,
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,

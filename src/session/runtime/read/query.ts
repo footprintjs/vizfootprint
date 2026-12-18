@@ -85,6 +85,10 @@ export async function viewClauses(session: LiveSession, query: { readonly table?
   // Both read doors take it from here, so a window and a find can never
   // disagree about which clauses shaped the rows they answered with.
   const columns = await columnsOf(table); // the overview's counts read it once per table and version (`../../rowCount.ts`)
+  // Preserve a capacity refusal even when this was a schema lookup for implicit columns.
+  if ('rejected' in columns && columns.rejection?.reason === 'backend-busy') {
+    return { ok: false, reason: 'engine', engineReason: columns.rejection.reason, rejected: columns.rejected };
+  }
   // an engine that could not DESCRIBE the table proves nothing about what it
   // lacks: nothing is narrowed on that ignorance, and the door below refuses
   // the read by name instead.

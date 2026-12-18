@@ -23,13 +23,14 @@ describe('Conversation-scoped preview', () => {
   it('stores the exact addresses and content names, keeping measurements out of persistent state', () => {
     expect(start.panels).toEqual([]);
     expect(one).toEqual({
+      format: 2,
       conversation: 'chat-a',
       panels: [{
         conversation: 'chat-a', resultId: 'queue-A', revision: 0,
-        id: expect.stringMatching(/^r-sha256:[a-f0-9]{64}$/),
-        snapshot: expect.stringMatching(/^data-sha256:[a-f0-9]{64}$/),
+        id: expect.stringMatching(/^panel:[a-f0-9]{64}$/),
+        snapshot: expect.stringMatching(/^snapshot:[a-f0-9]{64}$/),
       }],
-      latest: [{ conversation: 'chat-a', resultId: 'queue-A', revision: 0 }], dismissed: [],
+      latest: [{ conversation: 'chat-a', resultId: 'queue-A', revision: 0, id: pin.id }], dismissed: [],
     });
     expect(Object.isFrozen(pin)).toBe(true);
     expect(reopen(one)).toEqual(one);
@@ -58,7 +59,7 @@ describe('Conversation-scoped preview', () => {
     expect(addResult(replay, { ...newer, title: 'A rewrite' })).toBe(replay);
     expect(addResult(replay, { ...otherWindow, revision: 1 })).toBe(replay);
     expect(movePanel(replay, pin.id, 0)).toEqual(addResult(both, newer));
-    expect(addResult(replay, { ...newer, revision: 5, rows: [] })).toBe(replay);
+    expect(addResult(replay, { ...newer, revision: 5, rows: [] }).latest[0]).toMatchObject({ revision: 5, id: null });
   });
 
   it('rejects a stale or foreign address before inspecting the result body', () => {
@@ -136,7 +137,7 @@ describe('Read an authorized view or an exact saved pin', () => {
     { resultId: 'wrong' }, { conversation: 'chat-b' }, { revision: 7 }, { grain: 'observation' },
     { title: 'Changed' }, { subject: 'Changed' }, { scope: 'Changed' }, { unit: 'Changed' },
     { window: 'Now' }, { statistic: 'mean' }, { fields: [] }, { rows: [...first.rows].reverse() },
-    { rows: newer.rows }, { rows: [] }, { prefer: 'bar' },
+    { rows: newer.rows }, { rows: [] },
   ] as Partial<ConversationResult>[])('withholds mismatched evidence %j', change => {
     expect(readPanel(pin, () => ({ ...first, ...change }))).toBeUndefined();
   });

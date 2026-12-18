@@ -45,7 +45,7 @@ Your app chooses the model, permissions and conversation history. Rendering make
 
 As each question finishes, [add its authorized results](src/conversation/README.md) to a temporary dashboard. A compatible refresh updates the same panel. A new time window stays alongside it for comparison. [Load the Studio grid](studio/src/conversation/README.md) when someone opens the dashboard.
 
-For this feature, use the archive and checksums from [v11.0.0-beta.0](https://github.com/footprintjs/vizfootprint/releases/tag/v11.0.0-beta.0). Follow the [archive instructions](#install-from-github), then run `node node_modules/vizfootprint/examples/conversation.mjs`. The default npm install does not include this beta.
+The changes under review require an active conversation ID, separate historical evidence from live context and use [opaque saved pins](src/conversation/README.md#preparing-and-reopening-evidence). For the earlier preview, use the archive and checksums from [v11.0.0-beta.0](https://github.com/footprintjs/vizfootprint/releases/tag/v11.0.0-beta.0). Follow the [archive instructions](#install-from-github), then run `node node_modules/vizfootprint/examples/conversation.mjs`. The default npm install does not include this beta.
 
 ## Quick start
 
@@ -746,7 +746,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 79 released · 32 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 79 released · 33 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -921,6 +921,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F98 | Testing | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. Pending release. |
 | F99 | Testing | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. Pending release. |
 | F101 | Testing | Conversation dashboard | [State and replay](src/conversation/README.md) · [Studio grid](studio/src/conversation/README.md). GitHub beta only. |
+| F103 | Testing | Conversation evidence and chart intent | Active chat, failed refresh, supplied statistics and withdrawal have focused regressions. [Grid and Story](studio/src/conversation/README.md) · [Chart recommendations](src/dashboardCharts/intent/README.md). Integrated tests pending. |
 | F100 | Testing | Goal-based chart suggestions | [Eight goals](src/dashboardCharts/intent/README.md) use the existing encoding rules. UAE and CDC passed three live goals and one unsupported question each with Haiku. Both kept the same observations when switching from line to scatter. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |

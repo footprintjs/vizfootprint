@@ -8,6 +8,22 @@ Scales set the domain, missing positions and visible window. Marks coordinate li
 
 The host supplies raw points after filtering. Draw the mean at each distinct x value per series. That keeps the measurement's units and avoids a change in row count alone changing a total. Keep the original x granularity.
 
+## Plot a supplied statistic
+
+When a source has already calculated one value for each time and series, pass its measurement with the points.
+
+```tsx
+import { VizLine } from 'vizfootprint/ui';
+
+<VizLine dateField="day" valueField="wait"
+  measurement={{ statistic: '95th percentile', unit: 'min', scope: 'Ticket desk', window: 'First shift' }}
+  data={[{ date: '2026-04-06', value: 12.125 }, { date: '2026-04-13', value: 8.5 }]} />
+```
+
+The first point retains 12.125 minutes. Its title and the chart’s accessible name identify the percentile. A repeated value at the same position in a series would take a mean of statistics, so the chart refuses that input. Missing values leave gaps. Omit `measurement` when supplying raw readings.
+
+The [dashboard context](../../chartContext/README.md) records the supplied statistic as `details.aggregate` and also carries `details.statistic`, `details.scope` and `details.window`. With `includeValues: false` the aggregate reads `supplied` and those three source details are withheld. Titles, units and field names remain readable.
+
 ## How x determines the selection
 
 | Horizontal scale | Drag | Ordinary tap |

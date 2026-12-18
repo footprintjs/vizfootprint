@@ -51,7 +51,7 @@ it('draws four native plots and the measured matrix with the actual bindings and
   const props = input(comparison, trend, relationship, distribution, matrix);
   const onSelect = vi.fn();
   const { container, getAllByRole, unmount } = render(<DashboardContextProvider context={context}>
-    <ConversationDashboard {...props} onSelect={onSelect} />
+    <ConversationDashboard conversation="one" {...props} onSelect={onSelect} />
   </DashboardContextProvider>);
   expect(getAllByRole('heading').map(node => node.textContent)).toEqual(
     [comparison, trend, relationship, distribution, matrix].map(result => result.title));
@@ -89,7 +89,7 @@ it('preserves numeric epoch positions on both eligible trend charts', () => {
   const context = createDashboardContext();
   const epoch = { ...trend, rows: [{ day: 1775433600000, wait: -4 }, { day: 1776038400000, wait: 3 }] };
   const props = input(epoch, { ...epoch, resultId: 'points', prefer: 'scatter' });
-  render(<DashboardContextProvider context={context}><ConversationDashboard {...props} /></DashboardContextProvider>);
+  render(<DashboardContextProvider context={context}><ConversationDashboard conversation="one" {...props} /></DashboardContextProvider>);
   const charts = context.read().charts;
   expect(charts.map(c => c.kind).sort()).toEqual(['line', 'scatter']);
   for (const chart of charts) expect(chart).toMatchObject({
@@ -100,7 +100,7 @@ it('preserves numeric epoch positions on both eligible trend charts', () => {
 it('moves and dismisses only through the controlled state, including after reopening', () => {
   const onChange = vi.fn();
   const { state, resolve } = input(comparison, trend);
-  const draw = (value: typeof state) => <ConversationDashboard state={value} resolve={resolve} onChange={onChange} />;
+  const draw = (value: typeof state) => <ConversationDashboard conversation="one" state={value} resolve={resolve} onChange={onChange} />;
   const view = render(draw(JSON.parse(JSON.stringify(state))));
   const controls = () => within(view.getByRole('article', { name: comparison.title }));
   const earlier = () => controls().getByText('Move earlier') as HTMLButtonElement;
@@ -135,7 +135,7 @@ it('rechecks a grant at press time and retires DOM, mark readers and context on 
   let allowed = true;
   const resolve = (ref: { resultId: string }) => allowed || ref.resultId !== 'bars' ? grant(ref) : undefined;
   const draw = () => <DashboardContextProvider context={context}>
-    <ConversationDashboard {...{ state, resolve, onSave, onSelect, markScreenFor }} />
+    <ConversationDashboard conversation="one" {...{ state, resolve, onSave, onSelect, markScreenFor }} />
   </DashboardContextProvider>;
   const view = render(draw());
   const first = within(view.getByRole('article', { name: comparison.title }));
@@ -151,7 +151,15 @@ it('rechecks a grant at press time and retires DOM, mark readers and context on 
     { encoding: { field: 'desk', kind: 'point' }, rawValue: 7 });
   allowed = false;
   press();
+  expect(view.container.querySelector('.vzf-bar')).toBeNull();
+  expect(context.read().charts.map(c => c.title)).toEqual([trend.title]);
+  expect(detach).toHaveBeenCalled();
+  expect(read!()).toBeUndefined();
+  allowed = true;
+  view.rerender(draw());
+  allowed = false;
   bar();
+  expect(view.container.querySelector('.vzf-bar')).toBeNull();
   expect(onSave).toHaveBeenCalledOnce();
   expect(onSelect).toHaveBeenCalledOnce();
   view.rerender(draw());
@@ -167,21 +175,21 @@ it('rechecks a grant at press time and retires DOM, mark readers and context on 
 it('never resolves a panel copied in from another conversation', () => {
   const { state } = input(comparison);
   const resolve = vi.fn(() => comparison);
-  const view = render(<ConversationDashboard state={{ ...state, conversation: 'two' }} resolve={resolve} />);
+  const view = render(<ConversationDashboard conversation="one" state={{ ...state, conversation: 'two' }} resolve={resolve} />);
   expect(resolve).not.toHaveBeenCalled();
   expect(view.getByRole('status').textContent).toBe('Result unavailable');
   expect(view.queryByRole('button')).toBeNull();
   const get = vi.fn(() => 'one');
   const bad = Object.defineProperty({ ...state }, 'conversation', { get });
-  view.rerender(<ConversationDashboard state={bad} resolve={resolve} />);
-  view.rerender(<ConversationDashboard state={{} as typeof state} resolve={resolve} />);
+  view.rerender(<ConversationDashboard conversation="one" state={bad} resolve={resolve} />);
+  view.rerender(<ConversationDashboard conversation="one" state={{} as typeof state} resolve={resolve} />);
   expect(get).not.toHaveBeenCalled();
   expect(resolve).not.toHaveBeenCalled();
 });
 
 it('outlines only numeric line intervals on the bound timestamp field', () => {
   const props = input({ ...trend, rows: [{ day: 1, wait: 4 }, { day: 2, wait: 8 }] });
-  const draw = (field: string) => <ConversationDashboard {...props} selectionFor={() => ({
+  const draw = (field: string) => <ConversationDashboard conversation="one" {...props} selectionFor={() => ({
     selfClauseId: 'plot', resolve: 'intersect', clauses: new Map([
       ['plot', { field, kind: 'interval', value: [1, 2], predicate: () => true }],
     ]),
@@ -206,7 +214,7 @@ it('does not clear a stale bar or histogram clause for another field at a reused
         ['linked', { ...own, response: 'highlight' }],
       ]) };
     }
-    return <ConversationDashboard {...props} onSelect={onSelect} selectionFor={selectionFor} />;
+    return <ConversationDashboard conversation="one" {...props} onSelect={onSelect} selectionFor={selectionFor} />;
   };
   const view = render(draw(false));
   const press = () => {
@@ -231,7 +239,7 @@ it('distinguishes a numeric desk from a new string desk with the same spelling',
         field: 'desk', kind, value, predicate: () => true, response: mirror ? 'mirror' : undefined,
       }]]),
     };
-    return <ConversationDashboard {...props} onSelect={onSelect} selectionFor={() => selection} />;
+    return <ConversationDashboard conversation="one" {...props} onSelect={onSelect} selectionFor={() => selection} />;
   }
   const view = render(draw('point', 7));
   const bars = () => [...view.container.querySelectorAll('.vzf-barrect')];
@@ -266,7 +274,7 @@ it('leaves missing pairs unselectable and clears only the exact committed typed 
   const props = input(matrix);
   const onSelect = vi.fn();
   const draw = (selection?: RenderSelection) =>
-    <ConversationDashboard {...props} onSelect={onSelect} selectionFor={() => selection} />;
+    <ConversationDashboard conversation="one" {...props} onSelect={onSelect} selectionFor={() => selection} />;
   const view = render(draw());
   expect(view.getByText('No measurement').closest('td')!.querySelector('button')).toBeNull();
   const button = () => view.getByRole('button', { name: 'desk 7, early true, change 0 min' });
@@ -294,7 +302,7 @@ it('leaves missing pairs unselectable and clears only the exact committed typed 
 it('keeps a zero-only matrix readable without a selection callback', () => {
   const context = createDashboardContext({ includeValues: false });
   const zero = { ...matrix, rows: matrix.rows.map(row => ({ ...row, change: 0 })) };
-  const view = render(<DashboardContextProvider context={context}><ConversationDashboard {...input(zero)} /></DashboardContextProvider>);
+  const view = render(<DashboardContextProvider context={context}><ConversationDashboard conversation="one" {...input(zero)} /></DashboardContextProvider>);
   expect(view.queryByRole('button')).toBeNull();
   expect(view.getAllByText('0')).toHaveLength(3);
   const chart = context.read().charts[0]!;

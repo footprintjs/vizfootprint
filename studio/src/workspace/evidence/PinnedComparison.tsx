@@ -1,7 +1,6 @@
 import type { JSX } from 'react';
-import { amountText } from 'vizfootprint/def';
-import { useState, useEffect } from 'react';
-import { useEmphasis } from '../../report/emphasis.js';
+import { useState } from 'react';
+import { FigureCaption, FigurePhrase, useFigureEmphasis } from './FigureCaption.js';
 import { draw, FigureBoundary } from './FigureBoundary.js';
 import { verifyFigure, type ResolveFigure, type WorkspaceCitation, type WorkspaceFigure } from './citation.js';
 import { useFigures } from './useFigures.js';
@@ -28,31 +27,22 @@ function identity(figure: WorkspaceFigure) {
 /** Read-only comparison of two detached charts. The host owns the underlying sessions. */
 export function PinnedComparison(props: PinnedComparisonProps): JSX.Element {
   const pair = useFigures(props.citations, props.resolve);
-  // Subscribe here, so pointer and keyboard changes also recheck both grants.
-  const emphasis = useEmphasis();
   const key = JSON.stringify([pair.map(figure => figure && identity(figure)), props.relation]);
-  const [previous, remember] = useState(key);
-  const { dismiss } = emphasis;
-  useEffect(() => {
-    if (previous !== key) {
-      dismiss();
-      remember(key);
-    }
-  }, [previous, key, dismiss]);
+  const emphasis = useFigureEmphasis(key);
   const [left, right] = pair;
   if (pair.length !== 2 || !left || !right || JSON.stringify(left.citation) === JSON.stringify(right.citation)) {
     return unavailable;
   }
-  return <Pair key={key} {...props} figures={[left, right]}
-    emphasis={{ ...emphasis, active: previous === key ? emphasis.active : null }} />;
+  return <Pair key={key} {...props} figures={[left, right]} emphasis={emphasis} />;
 }
 
 function Pair({ figures, resolve, relation, onSave, saving, emphasis }: PinnedComparisonProps & {
-  emphasis: ReturnType<typeof useEmphasis>;
+  emphasis: ReturnType<typeof useFigureEmphasis>;
   figures: readonly [WorkspaceFigure, WorkspaceFigure];
 }) {
   const [failed, fail] = useState(false);
-  const { active, activeButton, enter, leave, dismiss } = emphasis;
+  const { active } = emphasis;
+  const target = relation ? figures.map(figure => figure.label).join(' and ') : undefined;
   const pictures = figures.map((figure, i) => draw(figure, active === i || (!!relation && active !== null)));
   if (failed || !pictures[0] || !pictures[1]) return unavailable;
 
@@ -73,20 +63,9 @@ function Pair({ figures, resolve, relation, onSave, saving, emphasis }: PinnedCo
         {pictures.map((picture, i) => {
           const { figure, chart } = picture!;
           return <figure key={i} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>
-            <figcaption>
-              <strong>{figure.label}</strong>{' '}
-              <button type="button" className="vzf-phrase" ref={active === i ? activeButton : undefined}
-                data-hovered={active === i ? 'all' : undefined}
-                onPointerEnter={() => enter('pointer', i)} onPointerLeave={() => leave('pointer', i)}
-                onPointerCancel={() => leave('pointer', i)}
-                onFocus={() => enter('focus', i)} onBlur={() => leave('focus', i)}
-                onClick={event => event.currentTarget.focus()}
-                onKeyDown={event => {
-                  if (event.key === 'Escape') { dismiss(); event.currentTarget.blur(); }
-                }}>{figure.phrase}</button>
-              <div>{figure.measure} · {amountText(figure.value, figure.unit)}</div>
-              <small>{figure.period} · {figure.filters || 'Filters not recorded'}</small>
-            </figcaption>
+            <FigureCaption figure={figure}>
+              <FigurePhrase figure={figure} index={i} emphasis={emphasis} target={target} />
+            </FigureCaption>
             {chart}
           </figure>;
         })}

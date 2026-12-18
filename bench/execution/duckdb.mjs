@@ -64,13 +64,23 @@ try {
         if (!answer.ok) throw new Error(app.notes.join(' ') + JSON.stringify(answer));
         values.push(answer.rows[0].x);
       }
-      return { engines: app.engines, values };
+      // All schemas are now warm. Only the first SELECT may enter the single slot.
+      const [active, refused, find] = await Promise.all([
+        view.viewQuery({ table: 'a', columns: ['x'] }),
+        view.viewQuery({ table: 'b', columns: ['x'] }),
+        view.findInView({ table: 'b', columns: ['x'], text: '17', from: 0, direction: 'forward' }),
+      ]);
+      if (!active.ok || refused.ok || find.ok) throw Error('Unexpected SQL admission');
+      const fresh = await view.viewQuery({ table: 'b', columns: ['x'] });
+      if (!fresh.ok) throw Error('SQL slot failed to reopen');
+      values.push(fresh.rows[0].x);
+      return { engines: app.engines, values, busy: [refused.engineReason, find.engineReason] };
     } finally {
       await app.close();
       await app.close();
     }
   });
-  assert.deepEqual(result, { engines: { a: 'wasm', b: 'wasm' }, values: [17, 0] });
+  assert.deepEqual(result, { engines: { a: 'wasm', b: 'wasm' }, values: [17, 0, 17], busy: ['backend-busy', 'backend-busy'] });
   assert.equal(workers.length, 1);
   let timer;
   try {

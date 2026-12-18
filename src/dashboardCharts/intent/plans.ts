@@ -1,73 +1,65 @@
-import type { FitColumn } from '../../encoding/whatFits.js';
-import type { ChartIntent } from './tool.js';
+import { fitFacets, type FitColumn } from '../../encoding/whatFits.js';
+import { declaredDiscrete } from '../../encoding/validate.js';
+import { geometryIssue } from '../../encoding/proposal/charts.js';
+import type { ProposeChartsInput } from '../../encoding/propose.js';
+import type { ColumnFacet } from '../../data/types.js';
 import { GROUP_LIMIT } from '../limits.js';
+import { chartRules, type ChartIntent, type IntentChartKind } from './rules.js';
 
-export type IntentChartKind = 'line' | 'scatter' | 'bar' | 'histogram' | 'heatmap' | 'map';
-export interface ChartSubject {
+export type { IntentChartKind } from './rules.js';
+export interface ChartSubject extends Pick<ProposeChartsInput, 'columns' | 'absence' | 'geometry'> {
   readonly intent: ChartIntent;
-  /** Scope to the requested result and fields. For two measures or two dimensions, order sets the axes. */
-  readonly columns: readonly FitColumn[];
-  /** A host-verified match to available map regions. */
+  /** Region key selected by the host. Must match the registered geometry. */
   readonly region?: string;
-  /** A computed coefficient in a long-format table of measure pairs. */
+  /** @deprecated Use the signed correlation recipe on paired observations. */
   readonly coefficient?: string;
+  /** The host has verified one reported value per key (or pair), after any explicit upstream reduction. */
+  readonly grain?: { readonly keys: readonly string[]; readonly unit: string };
 }
 
-interface Plan {
+export interface Plan {
   readonly chartKind: IntentChartKind;
   readonly channels: Readonly<Record<string, string>>;
   readonly reason: string;
 }
 
-const plan = (chartKind: IntentChartKind, channels: Plan['channels'], reason: string): Plan =>
-  ({ chartKind, channels, reason });
+function role(c: ColumnFacet) {
+  if (c.role === 'note' || c.role === 'absence' || c.role === 'identifier') return;
+  if (c.scale === 'discrete' || declaredDiscrete(c)) return c.role === 'measure' ? undefined : 'category';
+  if (c.type === 'date') return 'time';
+  if (c.type === 'number') return 'measure';
+}
 
-/** Only decide the subject and eligible families. The encoding plane judges the bindings. */
-export function plansFor({ intent, columns, region, coefficient }: ChartSubject): readonly Plan[] | string {
-  const usable = columns.filter(c => c.role !== 'note' && c.role !== 'absence' && c.role !== 'identifier');
-  const measures = usable.filter(c => c.type === 'number' && c.role !== 'dimension' && c.scale !== 'discrete');
-  const dimensions = usable.filter(c => c.role !== 'measure' &&
-    (c.type === 'string' || c.type === 'boolean' || c.scale === 'discrete'));
-  const dates = usable.filter(c => c.type === 'date' && c.scale !== 'discrete');
+/** Order within one role fixes the axes. Each binding must still pass the encoding rules. */
+export function plansFor(input: ChartSubject): readonly Plan[] | string {
+  const { intent, columns, region, geometry } = input;
+  const rule = chartRules[intent];
+  if (intent === 'correlation') {
+    return 'For signed Pearson correlations use the correlation recipe with paired measurements. A column name cannot verify a coefficient.';
+  }
+  const facets = fitFacets(input);
+  const ordered: FitColumn[] = [];
   if (intent === 'geography') {
-    if (!region || !columns.some(c => c.name === region && c.type === 'string' && c.role !== 'absence' && c.role !== 'note')) {
-      return 'Choose a region field matched to the map geometry.';
+    const extra = columns.find((_, i) => role(facets[i]!) === 'measure');
+    if (extra) return `"${extra.name}" needs a measured map. Configure the map renderer with its value field and unit.`;
+    const key = columns.find(c => c.name === region);
+    const facet = facets.find(c => c.field === region);
+    if (!key || geometry?.field !== region || facet!.role === 'absence' || facet!.role === 'note') {
+      return 'Choose a region field matched to the registered map geometry.';
     }
-    return [plan('map', { region }, 'Show the locations matched to the region field.')];
-  }
-  if (intent === 'relationship') {
-    if (measures.length !== 2) return 'Choose two numeric measurements from the same observations.';
-    return [plan('scatter', { x: measures[0]!.name, y: measures[1]!.name },
-      'Each point compares two measurements from the same observation.')];
-  }
-  const selected = intent === 'correlation' ? measures.filter(c => c.name === coefficient) : measures;
-  if (selected.length !== 1) return intent === 'correlation'
-    ? 'Identify the computed correlation coefficient for each pair of measurements.'
-    : 'Choose one numeric measurement for this chart.';
-  const y = selected[0]!.name;
-  if (intent === 'trend') {
-    if (dates.length !== 1 || dates[0]!.cardinality === 1 || dates[0]!.nonMissing === 1) {
-      return 'A trend needs one time field covering at least two dates.';
+    const issue = geometryIssue(input);
+    if (issue) return issue;
+    ordered.push(key);
+  } else {
+    const roles = new Set<string>(rule.roles);
+    for (const kind of roles) {
+      const matches = columns.filter((_, i) => role(facets[i]!) === kind);
+      if (matches.length !== rule.roles.filter(r => r === kind).length) return `${rule.needs} required.`;
+      ordered.push(...matches);
     }
-    const x = dates[0]!.name;
-    return [
-      plan('line', { x, y }, 'A line shows how the measurement changes over time.'),
-      plan('scatter', { x, y }, 'Points show the observations without joining different times.'),
-    ];
   }
-  if (intent === 'distribution') {
-    return [plan('histogram', { x: y }, 'Each bin counts observations in a range of values.')];
-  }
-  if (intent === 'compare') {
-    if (dimensions.length !== 1) return 'Choose one category for the comparison.';
-    return [plan('bar', { x: dimensions[0]!.name, y }, 'Bars compare one measurement across categories.')];
-  }
-  if (dimensions.length !== 2) return 'Choose two categories and one measured value per pair.';
-  const [x, group] = [dimensions[0]!.name, dimensions[1]!.name];
-  const grid = plan('heatmap', { x, y: group, color: y }, intent === 'correlation'
-    ? 'Color shows the computed correlation for each pair of measurements.'
-    : 'Color compares a measurement across pairs of categories.');
-  const groups = dimensions[1]!.cardinality;
-  if (intent !== 'grouped' || groups === undefined || groups > GROUP_LIMIT) return [grid];
-  return [plan('bar', { x, y, group }, 'Side-by-side bars compare groups on the same scale.'), grid];
+  return rule.kinds.flatMap(({ kind, channels, reason }) => {
+    if (kind === 'bar' && intent === 'grouped' && (ordered[1]!.cardinality ?? Infinity) > GROUP_LIMIT) return [];
+    return [{ chartKind: kind, reason, channels: Object.fromEntries(channels.map((channel, i) => [channel, ordered[i]!.name])) }];
+  });
 }

@@ -1,5 +1,6 @@
 import { chartNames, refuse, requestFor, resolveRecipe, type ChartRefusal } from './receipt.js';
 import { signedComparison } from './signed.js';
+import { chartRules, recipeGoals } from './intent/rules.js';
 import type { VizToolNameStyle } from '../agent/toolNames.js';
 import type { VizTool } from '../agent/port.js';
 import { buildChart, validateChartRecipe, type ChartData, type ChartRecipe } from './model.js';
@@ -52,8 +53,9 @@ export interface DashboardChartPort {
 }
 
 export const dashboardChartSkill = [
-  'Use viz.add_chart only when the user wants a new chart. Choose compare for category or grouped comparisons,',
-  'distribution for bins or spread, and correlation for linear relationships between numeric measurements.',
+  'Use viz.add_chart only when the user wants a new chart.',
+  ...recipeGoals.map(goal => goal + ' — ' + chartRules[goal].meaning),
+  'A comparison recipe can also split categories into groups.',
   'Match the question to the registered fields and aggregation. Ask if more than one recipe fits.',
   'Use viz.remove_chart only for a named visible panel. A proposal is pending until the viewer approves it.',
   'Never infer an anomaly, significance or a cause from one of these descriptive charts.',
