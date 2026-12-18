@@ -2,9 +2,10 @@ import { GROUP_LIMIT } from './limits.js';
 import { signedComparison } from './signed.js';
 import { equalWidthBins, recountBins } from '../data/bins.js';
 import { matrix } from './matrix.js';
+import type { RecipeGoal } from './intent/rules.js';
 
 /** Approved data choices. A field is a column name, never an expression. */
-export type ChartGoal = 'compare' | 'distribution' | 'correlation';
+export type ChartGoal = RecipeGoal;
 export interface ChartField {
   readonly field: string;
   readonly label?: string;

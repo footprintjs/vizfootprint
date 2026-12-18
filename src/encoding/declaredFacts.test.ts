@@ -197,7 +197,10 @@ describe('a row name never groups', () => {
   it('a heatmap of rows by column, a map and a node-link still take a row name', () => {
     const columns = [text('gene', 30, 30), text('sample', 4, 30), num('level', { nonMissing: 30, rows: 30 })];
     expect(offeredOn({ chartKind: 'heatmap', channels: ['x', 'y', 'color'] }, 'y', columns)).toContain('gene');
-    expect(offeredOn({ chartKind: 'map', channels: ['region'] }, 'region', columns)).toContain('gene');
+    const values = Array.from({ length: 30 }, (_, i) => 'Region ' + i);
+    const geometry = { field: 'gene', values, featureKeys: values };
+    const kinds = [{ chartKind: 'map', channels: ['region'] }];
+    expect(proposeCharts({ columns, geometry, kinds }).proposals[0]!.channels.region).toBe('gene');
     expect(offeredOn({ chartKind: 'network', channels: ['key'] }, 'key', columns)).toContain('gene');
   });
 

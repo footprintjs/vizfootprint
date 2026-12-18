@@ -111,7 +111,7 @@ export async function writeColumns(session: LiveSession,
         continue;
       }
       if (isRejection(landed)) {
-        const code = landed.reason === 'not-implemented' || landed.reason === 'no-backend-connection' ? 'needs-backend-data' : 'guard-failed';
+        const code = landed.reason === 'not-implemented' || landed.reason === 'no-backend-connection' || landed.reason === 'backend-busy' ? 'needs-backend-data' : 'guard-failed';
         /* v8 ignore next -- every provider's materializeColumn() rejection (memory/wasm/server, src/data/*Provider.ts) always supplies a `detail`; the `landed.reason` fallback is unreachable via the public API */
         gap = session.gapLedger.file(code, op, landed.detail ?? landed.reason, name);
       } else {

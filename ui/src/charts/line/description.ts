@@ -1,8 +1,11 @@
 import type { ChartDescriptionInput } from '../../chartContext/types.js';
+import { measurementDetails, type ChartMeasurement } from '../measurement.js';
 import type { DrawStatus } from '../markLayers/index.js';
 import type { LineDotOptions } from '../lineDots/markers.js';
 
 interface LineMarks extends LineDotOptions {
+  readonly measurement?: ChartMeasurement;
+  readonly includeValues?: boolean;
   readonly nearby?: Pick<ChartDescriptionInput, 'actions' | 'details'>;
   readonly painted: number;
   readonly draw: DrawStatus;
@@ -22,7 +25,7 @@ interface LineMarks extends LineDotOptions {
 
 /** Project the completed render decisions only when a chart context is mounted. */
 export function describeLineMarks({
-  nearby, painted, draw, zoomed, hasOutside, dots, series, data, scoped, contributors, filtered,
+  nearby, measurement, includeValues = true, painted, draw, zoomed, hasOutside, dots, series, data, scoped, contributors, filtered,
   canEmit, canSelect, canHover, canZoom, canReencode,
 }: LineMarks): Pick<ChartDescriptionInput, 'marks' | 'partial' | 'omitted' | 'details' | 'actions'> {
   return {
@@ -32,7 +35,9 @@ export function describeLineMarks({
     omitted: scoped - contributors,
     details: {
       ...nearby?.details,
-      series, aggregate: 'mean', dots: dots ?? 'all', draw, zoomed,
+      series, ...measurementDetails(measurement, includeValues),
+      aggregate: measurement ? (includeValues ? measurement.statistic : 'supplied') : 'mean',
+      dots: dots ?? 'all', draw, zoomed,
       outsideScope: data - scoped, filtered,
     },
     actions: [

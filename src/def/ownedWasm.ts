@@ -1,3 +1,4 @@
+import { DuckDBBusyError } from '../data/duckdbBusyError.js';
 import { DuckDBStartupError } from '../data/duckdbStartupError.js';
 import { openDuckDB } from '../data/duckdbConnection.js';
 import { canLoad, type LoadingConnection, type SqlConnection } from '../data/index.js';
@@ -29,7 +30,7 @@ export function ownedWasm(limits: ReturnType<typeof wasmLimits>, opener: OpenDat
   async function run<T>(kind: string, ms: number | undefined, start: () => Promise<T>): Promise<T> {
     if (stopped) throw stopped;
     const cap = limits.maxConcurrentOperations;
-    if (cap !== undefined && pending.size >= cap) throw new Error(`DuckDB maxConcurrentOperations (${cap}) reached`);
+    if (cap !== undefined && pending.size >= cap) throw new DuckDBBusyError(`DuckDB maxConcurrentOperations (${cap}) reached`);
     let cancel!: (reason: Error) => void;
     const cancelled = new Promise<never>((_, reject) => { cancel = reject; });
     pending.add(cancel);

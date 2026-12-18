@@ -18,12 +18,35 @@ import { scaleOfType } from '../facets.js';
 import { nameRecord } from '../../data/rowRecord.js';
 import { requirementFor, chartKindsOf, KINDS_NOT_PROPOSED, channelsOf } from '../requirements.js';
 
-export function proposeCharts(input: ProposeChartsInput): ChartProposals {
+/** Match actual region keys before a map can join the candidate pool. */
+export function geometryIssue({ geometry, columns }: ProposeChartsInput): string | undefined {
+  const field = columns.find(c => c.name === geometry?.field);
+  if (!geometry || field?.type !== 'string' || !Array.isArray(geometry.values) ||
+    !Array.isArray(geometry.featureKeys) || !geometry.values.length) {
+    return 'Register the region field, its distinct values and the keys of the map geometry.';
+  }
+  const names = new Set(geometry.featureKeys);
+  const values = new Set(geometry.values);
+  if (names.size !== geometry.featureKeys.length || values.size !== geometry.values.length
+    || (field.cardinality !== undefined && field.cardinality !== values.size)
+    || geometry.values.some(key => typeof key !== 'string' || !key.trim() || !names.has(key))) {
+    return 'Match every distinct region value to one unique geometry key.';
+  }
+}
+
+export function proposeCharts(request: ProposeChartsInput): ChartProposals {
+  const { fields } = request;
+  const input = fields ? { ...request, columns: request.columns.filter(c => fields.includes(c.name)) } : request;
   const limit = input.limit ?? PROPOSAL_LIMIT;
   const overrides = input.rules?.channels;
   const ports: EncodingPorts = { ...input.ports, recommender: input.ports?.recommender ?? policyRecommender() };
-  const kinds = input.kinds ?? proposableKinds(overrides);
+  const kinds = input.kinds ?? proposableKinds(overrides, !!input.geometry);
   const notEnumerated: string[] = [];
+  if (fields) {
+    for (const field of fields) {
+      if (!input.columns.some(c => c.name === field)) notEnumerated.push(`No column named "${field}" was supplied.`);
+    }
+  }
   const unoffered = new Set<string>();
   for (const column of input.columns) {
     const why = unofferedBecause(column);
@@ -34,9 +57,20 @@ export function proposeCharts(input: ProposeChartsInput): ChartProposals {
   const found: ChartProposal[] = [];
   for (const kind of kinds) {
     // a kind that binds nothing has nothing to propose — `table` is the one built-in
+    if (fields && (kind.channels.length !== fields.length || fields.length !== input.columns.length)) continue;
+    if (kind.chartKind === 'map') {
+      const issue = kind.channels.includes('region') ? geometryIssue(input) : 'A map requires the region channel.';
+      if (issue) {
+        notEnumerated.push(issue);
+        continue;
+      }
+    }
     if (kind.channels.length > 0) found.push(...proposeKind(input, kind, ports, limit, notEnumerated, unoffered));
   }
-  const byCost = found.sort((a, b) => a.cost - b.cost);
+  // Among equally ranked bindings prefer a chart covering the entire subject.
+  // Otherwise retain declaration order, including the host's order of kinds.
+  const complete = (p: ChartProposal) => Number(Object.keys(p.channels).length === input.columns.length);
+  const byCost = found.sort((a, b) => a.cost - b.cost || complete(b) - complete(a));
   // the ruling is made on the FACTS, before anything is cut: a caller that
   // asked with a graph fact is told which picture reads better even when only
   // one of the two was proposable here
@@ -88,7 +122,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   // Keep every other constraint in force while ranking the individual fields.
   const rules = input.rules?.rules?.filter(rule => rule.rule !== 'only-with');
   const open = whatFits(rules ? { ...asked, rules: { ...input.rules, rules } } : asked);
-  const candidates = nameRecord<readonly Fit[]>();
+  const possible = nameRecord<readonly Fit[]>();
   for (const channel of channels) {
     const requirement = requirementFor(chartKind, channel, overrides);
     const context: RankContext = { chartKind, ...(requirement === undefined ? {} : { requirement }) };
@@ -99,7 +133,16 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
         notEnumerated.push(fill(OFFER_SENTENCES.rowName, { chart: chartKind, column: column.name, channel, cardinality: String(column.cardinality), nonMissing: String(column.nonMissing) }));
       }
     }
-    const fitting = open[channel]!.filter((fit) => fit.ok && !unoffered.has(fit.field) && !rowNames.has(fit.field));
+    possible[channel] = open[channel]!.filter(fit => fit.ok && !unoffered.has(fit.field) && !rowNames.has(fit.field)
+      && (chartKind !== 'map' || channel !== 'region' || fit.field === input.geometry!.field));
+  }
+  // An impossible companion must not take one of the four places. The full
+  // binding is still checked below, including conflicts between companions.
+  const candidates = nameRecord<readonly Fit[]>();
+  for (const channel of channels) {
+    const fitting = possible[channel]!.filter(fit => input.rules?.rules?.every(rule =>
+      rule.rule !== 'only-with' || rule.column !== fit.field || rule.companion === fit.field ||
+      channels.some(other => other !== channel && possible[other]!.some(f => f.field === rule.companion))) ?? true);
     if (fitting.length > PROPOSAL_CANDIDATES) {
       notEnumerated.push(fill(OFFER_SENTENCES.channelCapped, { channel, chart: chartKind, n: String(fitting.length), cap: String(PROPOSAL_CANDIDATES) }));
     }
@@ -163,9 +206,9 @@ function reasonsOf(chartKind: string, channels: readonly string[], bindings: Bin
 }
 
 /** The built-in kinds a proposal can be made of, with the channels each binds — what `proposeCharts` enumerates by default. */
-export function proposableKinds(overrides?: ChannelRequirements): readonly ProposalKind[] {
+export function proposableKinds(overrides?: ChannelRequirements, hasGeometry = false): readonly ProposalKind[] {
   return chartKindsOf(overrides)
-    .filter((chartKind) => !KINDS_NOT_PROPOSED.includes(chartKind))
+    .filter((chartKind) => !KINDS_NOT_PROPOSED.includes(chartKind) || (chartKind === 'map' && hasGeometry))
     .map((chartKind) => ({ chartKind, channels: channelsOf(chartKind, overrides) }))
     .filter((kind) => kind.channels.length > 0);
 }

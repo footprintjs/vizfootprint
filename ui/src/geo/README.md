@@ -20,7 +20,7 @@ export function MapPanel({ scene }: { scene: MapScene }) {
 }
 ```
 
-Supply a refreshed user session `view`, its registered `viewId`, the table's `regionField`, a GeoJSON Polygon or MultiPolygon collection in `geo`, and `data` containing one `{ region, value }` per key. Use immutable boundaries. Counts are the default. Use `valueKind="metric"` for nonnegative measurements where zero is a measured value. A repeated measurement is ambiguous. Unmatched values cannot stretch the colour scale. Use [regional counts](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/data/regions/README.md) to aggregate before rendering.
+Supply a refreshed user session `view`, its registered `viewId`, the table's `regionField`, a GeoJSON Polygon or MultiPolygon collection in `geo`, and `data` containing one `{ region, value }` per key. Use immutable boundaries. Counts are the default. Use `valueKind="metric"` for nonnegative measurements where zero is a measured value. A repeated measurement is ambiguous. Unmatched values cannot stretch the colour scale. Use [regional counts](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/data/regions/README.md) to aggregate before rendering.
 
 ## Choose a frame
 

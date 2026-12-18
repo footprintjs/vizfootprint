@@ -241,11 +241,23 @@ Seven things it states because they are not the plane's:
 - **a picture that shows nothing is not proposed.** A combination in which every bound column holds one value in at least two cells (`cardinality` 1, `nonMissing` ≥ 2) would draw no difference; it is skipped and `notEnumerated` says so once per kind and columns — *no histogram was proposed of only "spread": every column it would bind holds one value in every row that has one, so the picture would show no difference*. A table whose every column is like that is proposed nothing, with that sentence as the why. A one-value column beside a column that varies is still proposed (at the end, by rule 1).
 - **the caps say when they bit.** `PROPOSAL_CANDIDATES` (4 per channel), `PROPOSAL_BINDINGS` (64 per kind) and the caller's `limit` (8) each come back as a sentence in `notEnumerated` naming what was left out. The first bites on any ordinary table — five columns fitting one channel is nothing unusual — and the second cannot bite on a built-in kind at all, because four candidates on at most three channels is sixty-four.
 
-`cost` is the sum of each channel's offer index: `0` means every channel took the recommender's first choice, and the list is sorted by it, lowest first. It is a **cost** and not a score because lower is better here, and a name that fights its own semantics is a bug waiting for a consumer — it measures how far a binding sat from the policy's first choices, and nothing else.
+`cost` sums the offer index on each channel. Zero means every channel took
+the first candidate. Lower costs come first. At equal cost, a proposal
+covering all supplied fields precedes a partial one. Remaining ties keep
+the order of the chart kinds. An explicit graph rule may reorder the graph
+pictures. For an analytical goal, [recommendChart](../dashboardCharts/intent/README.md)
+chooses among individually checked families in the goal's own order.
 
-**What a host that hands no new fact gets is pinned to what it got before.** `mainParity.test.ts` runs `proposeCharts` over a table of inputs that reaches every proposable kind and compares each proposal's bindings, order, cost and reasons, and every `notEnumerated` sentence, with answers computed once from the main line before the facts were read (`mainParity.fixture.ts`, generated, never edited by hand). "No new fact" means no `rows`, `better`, `origin`, `group`, `note` role, empty column, one-value column, nearly-all-different text or number declared a dimension.
+Pass `fields` to restrict proposals to charts using every named column.
+This scopes the candidate pool before the four-column cap. An unknown,
+empty or note field leaves no proposal and a sentence in `notEnumerated`.
 
-**A proposal only ever comes from the kinds a host says it can draw**: pass `kinds` (a `chartKind` and the channels it binds) and nothing outside that list is enumerated; pass none and the default is every kind the requirement tables know. The studio wizard's `bar` binds `category` and counts rows where this library's binds `x` and `y`, and a proposal a host cannot draw is a proposal it must not be offered.
+Pass `kinds` to limit the offer to supported renderers and their channels.
+The default omits networks and unregistered maps. Even an explicit map
+requires `geometry` with the region `field`, its distinct `values` and
+the host's `featureKeys`. A matching field name alone cannot establish
+a geometry match. The Studio wizard binds its bar to `category` and
+counts rows while the standard bar binds `x` and `y`.
 
 ## Matrix or node-link: the reading rule, as data
 

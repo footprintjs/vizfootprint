@@ -42,7 +42,13 @@ export function fitsFor(input: FitsInput): Readonly<Record<string, readonly Fit[
     const requirement = requirementFor(input.view.chartKind, channel, input.rules?.channels);
     const origins = originsOf(ok, input.facets);
     const context = { chartKind: input.view.chartKind, ...(requirement === undefined ? {} : { requirement }), ...(origins.length === 0 ? {} : { origins }) };
-    const ranked = input.ports?.recommender !== undefined ? input.ports.recommender.rank(channel, ok, input.facets, context) : ok;
+    // Snapshot accepted names before calling the port. A stale ranking can
+    // order or trim the current fits, never invent one or use two slots.
+    const eligible = new Set(ok.map(f => f.field));
+    const ranked = input.ports?.recommender !== undefined
+      ? input.ports.recommender.rank(channel, ok, input.facets, context)
+        .filter(f => f.ok && eligible.delete(f.field))
+      : ok;
     out[channel] = [...ranked, ...judged.filter((f) => !f.ok)];
   }
   return out;

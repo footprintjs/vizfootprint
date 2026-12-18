@@ -28,8 +28,8 @@ done
 
 ## First gesture and repeated searches
 
-Automatic search scans below 512 points and uses a static k-d tree from
-512 onwards. [The strategy](../../src/interaction/search/README.md) is
+Automatic search scans below 512 points and expands k-d tree branches on demand from
+512 onwards. A broad envelope can scan in source order. [The strategy](../../src/interaction/search/README.md) is
 fixed for a snapshot before any gesture. The grid remains an explicit option.
 
 Run `node bench/interaction/mixed.mjs` for a second workload. Three quarters
@@ -39,11 +39,23 @@ queries in the cluster. Each of five passes includes the snapshot and build.
 The explicit scan checks every answer outside the timer. See the
 [performance guide](../../PERFORMANCE.md) for the measured tradeoffs.
 
-## Recorded timings
+## Cold and repeated area queries
+
+Run `node bench/interaction/regions.mjs` on a clean build. Each of five rotating
+passes measures a fresh index for every query, followed by seven repetitions on
+that same snapshot. Cold time adds creation and the first query within each pass.
+Repeated time takes the median of all 35 subsequent queries. Results must match
+an independent pinned scan in exact order, including the two coincident positions.
+The clustered case places 80% of points inside the central 2% of each axis. Three
+box sizes cover 6.25%, 12.5% and 25% of the unit square around the center. A
+small central box tests a crowded region. Small off-center and broad central
+radius and lasso cases check the same ordering through their exact predicates.
+
+## Recorded timings before lazy construction
 
 [Search samples](results/2026-12-17.jsonl) and [mixed samples](results/mixed-2026-12-17.jsonl) came from `6bf18e5aeeb5146c9614daee0f500eca83f1e49e` on Node 24.21.0.
 The first table gives medians in milliseconds for queries 3–51 with 200,000 points.
-Automatic and explicit tree timings are separate runs of the same algorithm.
+At this earlier revision automatic and explicit tree timings were separate runs of the same eager algorithm.
 The cutoff is a stable default. A scan may still win for a large region that returns most rows.
 
 | Points | Query | Auto | Grid | Tree | Scan |

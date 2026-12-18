@@ -19,6 +19,7 @@ import { nothingDrawn, EmptyNote } from '../../primitives/nothingDrawn.js';
 import { drawingName, MarkSlices, DrawingNote } from '../markLayers/index.js';
 import { Axis, placeTicks } from '../../primitives/Axis.js';
 import { BrushBox, BrushBand } from '../../primitives/brushAxis.js';
+import { measurementWords, measurementDetails } from '../measurement.js';
 import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { EncodingPicker } from '../EncodingPicker.js';
@@ -93,12 +94,12 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     } } : {}),
   }));
   const chartTitle = props.ariaLabel ?? `scatter of ${yLabel} against ${xLabel}`;
-  useChartDescription(() => ({
+  useChartDescription(includeValues => ({
     viewId, kind: 'scatter', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: cramped,
     channels: {
       x: { field: xField, label: xLabel, scale: xKind ?? 'linear', domain: tickX ? x.domain : undefined },
-      y: { field: yField, label: yLabel, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
+      y: { field: yField, label: yLabel, unit: props.measurement?.unit, scale: yKind ?? 'linear', domain: tickY ? y.domain : undefined },
       color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
     },
     // Clipping and partial draws leave the total of paintable points intact.
@@ -106,14 +107,14 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
     marks: draw.status === 'whole' && !windowX && !windowY && !hasOutside ? painted : undefined,
     partial: draw.status !== 'whole' ? true : undefined,
     omitted: data.length - painted,
-    details: { ...nearby.details, draw: draw.status, zoomed: !!(windowX || windowY), brushAxis: mode, filtered: props.undrawn?.filtered },
+    details: { ...measurementDetails(props.measurement, includeValues), ...nearby.details, draw: draw.status, zoomed: !!(windowX || windowY), brushAxis: mode, filtered: props.undrawn?.filtered },
     actions: [
       ...nearby.actions,
       ...(onEmit && painted ? ['brush'] : []),
       ...(press && legendOn ? ['select'] : []),
       ...(gestures.on ? ['zoom'] : []),
       ...(voiced && painted ? ['hover'] : []),
-      ...(drawY && (onReencode || onReencodeRequest) ? ['reencode'] : []),
+      ...(drawY && !props.measurement && (onReencode || onReencodeRequest) ? ['reencode'] : []),
     ],
   }));
   if (cramped !== undefined) return <>{report}<ChartRefusal sentence={cramped} /></>;
@@ -154,7 +155,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         viewBox={`0 0 ${width} ${height}`}
         // a root that holds controls (label buttons, the brush's keys) is a group: an image's children are presentational
         role={labels || brushEdges !== null || legendOn || gestures.on || nearby.controls ? 'group' : 'img'}
-        aria-label={chartTitle + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
+        aria-label={chartTitle + measurementWords(props.measurement) + (empty?.name ?? ownCounts) + [...zero, ...outside, ...stopped, ...inForce.notes, ...sharedInk].map((note) => ` — ${note}`).join('') + drawingName(draw) + target.words + (windowWords === '' ? '' : ` — ${windowWords}`)}
         aria-busy={draw.status === 'drawing' ? true : undefined}
         {...gestures.over(nearby.over(handlers), dropBrush)}
         {...nearby.capture}
@@ -205,8 +206,8 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
         {/* the legend, above the plot and below the notes: each group, its count, and its press where it takes one */}
         {legendOn && <LegendBand className="vzf-scatter-legend" label={legendTitle} field={colorField} items={legendItems} layout={legendLayout.items} left={pad.l} top={legendTop} notes={sharedInk} />}
         {/* interactive axis labels — the y label faces its edge: rotated to read upward on the left, downward on the right */}
-        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={xField} onOpen={openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
-        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={yField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}
+        {drawX && <AxisLabel x={(pad.l + width - pad.r) / 2} y={height - 8} text={xLabel} channel="x" field={xField} onOpen={props.measurement ? undefined : openPicker} {...(xTitle.declared ? { room: width - pad.l - pad.r } : {})} />}
+        {drawY && <AxisLabel x={props.axisSide === 'right' ? width - 14 : 14} y={height / 2} text={yLabel} channel="y" field={yField} anchor="middle" rotate={props.axisSide === 'right' ? 90 : -90} hue={props.scaleHue} onOpen={props.measurement ? undefined : openPicker} {...(yTitle.declared ? { room: height - pad.t - pad.b } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself), in ONE
             stack from the top margin down: what a logarithm could not place, a zero guide refused in words
             (never clamped to an edge), a value outside the span its axis was given. Never inside the plot

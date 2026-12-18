@@ -1,4 +1,4 @@
-import type { Row, SortSpec } from '../../data/index.js';
+import type { RejectionReason, Row, SortSpec } from '../../data/index.js';
 import type { NearestView, NearestColumn } from './gaps.js';
 import type { NotJudged } from './time.js';
 import type { ReachingClause } from './clauses.js';
@@ -81,7 +81,7 @@ export type ViewQueryResult =
        */
       readonly notJudged?: readonly NotJudged[];
     }
-  | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly engineReason?: string; readonly rejected: string };
+  | { readonly ok: false; readonly reason: ViewQueryRefusal; readonly engineReason?: RejectionReason; readonly rejected: string };
 
 /**
  * ONE MARK OF ONE VIEW, COUNTED — what a pointer at a mark (a hover) reads:
@@ -207,6 +207,6 @@ export type FindInViewResult =
       readonly ok: false;
       /** Every refusal a window has, plus the one only a find has: an engine that cannot answer where the next match is. */
       readonly reason: ViewQueryRefusal | 'unsupported-find';
-      readonly engineReason?: string;
+      readonly engineReason?: RejectionReason;
       readonly rejected: string;
     };

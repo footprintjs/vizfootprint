@@ -2,6 +2,7 @@
  * Builds dist/ from the TypeScript source — one bundle per DOOR, plus the
  * .d.ts types (the `ui/build.mjs` pattern, one step smaller):
  *   dist/desk.js       ESM, React + `vizfootprint` + `vizfootprint/ui` externalized  → bundler users
+ *   dist/conversation.js  panels from completed, authorized tool results
  *   dist/make.js       the wizard, the same way — its own door because a host
  *                      that only mounts a desk should not bundle an authoring flow
  *   dist/cards.js      the demo card and its filter — a gallery's program, and

@@ -4,6 +4,10 @@ Use [Context Binding](../binding/README.md) for charts drawn by Highcharts, visx
 
 One dashboard can describe its committed charts to a local inspector, an assistant, or both. Registration is optional. A chart outside a provider does no description work. Enabling it adds no markup, tool calls, network traffic or automatic prompts.
 
+The React provider and renderer attach the description builder to a shared registry.
+Standalone chart imports can omit that builder, while a bound chart still commits
+its description after render.
+
 Use one `DashboardContextProvider` for the dashboard position. For charts in
 other React roots, wrap each subtree in
 `<DashboardContextScope context={dashboard}>…</DashboardContextScope>`.
@@ -126,7 +130,7 @@ Hover keys are off by default. `hoverKeys: true` permits up to 12 full-hover row
 
 ## Custom React charts
 
-`useChartDescription` is a public export of `vizfootprint/ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
+`useChartDescription` is a public export of `vizfootprint/ui`. Call it unconditionally in the component that draws the chart. Supply a pure function that returns the public view ID, kind, channels and the actual visible state. The hook runs its callback only with an active context and passes the configured `includeValues` boolean. Built-in charts use that flag to withhold a supplied measurement’s statistic, scope and window when values are disabled. Remove a chart by unmounting it. Avoid raw rows or identifiers in titles and details. The projector keeps up to 16 detail entries, skips unsupported values and marks incomplete descriptions as partial.
 
 The stock layered renderer reports each mark under its session address, such as `sales~trend`. For a direct frame callback, pass distinct child addresses. Array positions track registration order. For visual order or placement use the layout, never infer position from a context index.
 

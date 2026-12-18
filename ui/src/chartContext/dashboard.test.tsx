@@ -22,6 +22,22 @@ function fold(entries: Record<string, SelectionClauseView>): RenderSelection {
 }
 
 describe('one local snapshot of committed charts', () => {
+  it('renders without binding for a foreign reader and enrolls when given the local context', () => {
+    const local = createDashboardContext();
+    const chart = (context: DashboardContext) => (
+      <DashboardContextProvider context={context} cursor={3}>
+        <VizBar viewId="north" data={[{ category: 'N', count: 2 }]} />
+      </DashboardContextProvider>
+    );
+    const { container, rerender } = render(chart({ ...local }));
+    expect(container.querySelector('svg')).toBeTruthy();
+    expect(local.read()).toEqual({ revision: 0, charts: [], omittedCharts: 0 });
+    rerender(chart(local));
+    expect(local.read()).toMatchObject({ cursor: 3, charts: [{ viewId: 'north' }] });
+    rerender(chart({ ...local }));
+    expect(local.read().charts).toEqual([]);
+  });
+
   it('batches a multi-chart commit, preserves identity for a repaint and removes detached views', async () => {
     const ctx = createDashboardContext();
     const before = ctx.read();

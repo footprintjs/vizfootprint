@@ -64,6 +64,8 @@ export interface NumericLinePoint extends LineSeriesPoint, HoverRows {
 export type LinePoint = DatedLinePoint | BandLinePoint | NumericLinePoint;
 
 export interface VizLineProps extends LineDotOptions {
+  /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
+  readonly measurement?: import('../measurement.js').ChartMeasurement;
   /** Pick neighbors of a drawn dot. Series selection, when active, owns the tap instead. */
   readonly nearby?: NearbyInput;
   /** Pick and highlight the original value of the bound colour field. */
@@ -79,7 +81,7 @@ export interface VizLineProps extends LineDotOptions {
   /** Authoritative folded reading, or false when the containing frame draws the note. Absent: original drawn date strings. */
   readonly dateOrder?: DateOrderReading | false;
   readonly viewId?: string;
-  /** RAW points, already crossfiltered by the consumer — the chart aggregates (mean per date — or per category, on a band — per series). */
+  /** Filtered points. Raw rows use the mean per x and series. A supplied measurement requires one value per x and series. */
   readonly data: readonly LinePoint[];
   /** The DATA field the time axis encodes (also the brush emit field) — a default, overridden by `encoding.x`. */
   readonly dateField?: string;
@@ -144,7 +146,7 @@ export interface VizLineProps extends LineDotOptions {
   readonly hover?: HoverPort;
   /** The host's locate port (`../contract/locate.ts`): asked where an x or y value, a range, a box or a point (by a row id it is taken over) is on screen, the chart answers from its own scales. */
   readonly locate?: LocatePort;
-  /** Read means on drawn dots, named by their position and series from this mount. */
+  /** Read the values on drawn dots, named by position and series from this mount. */
   readonly screen?: MarkScreen;
   /**
    * Columns the x picker may treat as date-capable even when their REPORTED

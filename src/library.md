@@ -36,6 +36,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Compare paths](branches/README.md) | `vizfootprint/branches` | [src/branches/index.ts](branches/index.ts) | `commonAncestor` |
 | [Check a chart specification](renderer/README.md) | `vizfootprint/renderer` | [src/renderer/index.ts](renderer/index.ts) | `gateChartSpec` |
 | [Serve tools over MCP](mcp/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
+| [Collect authorized results by conversation](conversation/README.md) | `vizfootprint/conversation` | [src/conversation/index.ts](conversation/index.ts) | [`createConversationDashboard`](../examples/conversation.mjs) |
 
 - **Agent** · [attention](agent/attention/README.md) · [chart kinds](agent/chartKinds/README.md) · [compare result](agent/compareResult/README.md) · [declared acts](agent/declaredActs/README.md) · [gestures](agent/gestures/README.md) · [note](agent/note/README.md) · [overview budget](agent/overviewBudget/README.md) · [path event paging](agent/pathEventPaging/README.md) · [point approval](agent/pointApproval/README.md) · [application](agent/pointApproval/application/README.md) · [tool arguments](agent/toolArguments/README.md) · [tool call](agent/toolCall/README.md) · [tool menu](agent/toolMenu/README.md) · [walk selection](agent/walkSelection/README.md) · [prepare](agent/walkSelection/prepare/README.md)
 - **Analysis** · [bring over](analysis/bringOver/README.md) · [formula](analysis/formula/README.md) · [layout](analysis/layout/README.md) · [scalar provenance](analysis/scalarProvenance/README.md)
@@ -126,6 +127,7 @@ Every guide and entry below ships in the same `vizfootprint` package. Open them 
 | [Replay approved chart changes](../studio/src/dashboardCharts/README.md) | `vizfootprint/studio/dashboard-charts` | [src/dashboardCharts/index.ts](../studio/src/dashboardCharts/index.ts) | [`createDashboardChartHistory`](../skills/vizfootprint/examples/history.mjs) |
 | [Compare independent sheets and save a story](../studio/src/workspace/README.md) | `vizfootprint/studio/workspace` | [src/workspace/index.ts](../studio/src/workspace/index.ts) | `DashboardWorkspace` |
 | [Read a saved report](../studio/src/report/README.md) | `vizfootprint/studio/report` | [src/report/index.ts](../studio/src/report/index.ts) | `ReportReader` |
+| [Display a conversation dashboard](../studio/src/conversation/README.md) | `vizfootprint/studio/conversation` | [src/conversation/index.ts](../studio/src/conversation/index.ts) | `ConversationDashboard` |
 
 - **Desk** · [panels](../studio/src/desk/panels/README.md)
 - **Make** · [panels](../studio/src/make/panels/README.md) · [steps](../studio/src/make/steps/README.md)

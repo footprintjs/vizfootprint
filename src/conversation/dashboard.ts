@@ -1,0 +1,68 @@
+import { address, ResultIssue, text } from './input.js';
+import { prepare } from './result.js';
+import { current, seal } from './storage.js';
+import type {
+  ConversationPanel, ConversationResult, ConversationState,
+} from './types.js';
+
+/** Start an empty preview. Persist this state only for its owner and conversation. */
+export function createConversationDashboard(conversation: string): ConversationState {
+  return seal({ format: 2, conversation: text(conversation), panels: [], dismissed: [], latest: [] });
+}
+
+/**
+ * Deliver a completed snapshot. Reject late or repeated deliveries before reading
+ * a single cell. A new window, grouping or measurement is a separate comparison.
+ */
+export function addResult(state: ConversationState, result: ConversationResult): ConversationState {
+  const base = current(state);
+  if (!base) return state;
+  let ref;
+  try {
+    ref = address(result);
+  } catch (error) {
+    if (error instanceof ResultIssue) return state;
+    throw error;
+  }
+  if (ref.conversation !== base.conversation) return state;
+  const latest = [...base.latest];
+  const stream = latest.findIndex(item => item.resultId === ref.resultId);
+  if (stream >= 0 && latest[stream]!.revision >= ref.revision) return state;
+  let panel: ConversationPanel | undefined;
+  try {
+    panel = prepare(result, ref).panel;
+  } catch (error) {
+    if (!(error instanceof ResultIssue)) throw error;
+  }
+  // A completed, authorized delivery advances the stream even if the body
+  // cannot be plotted. A null head retires old panels without dismissing them.
+  latest[stream < 0 ? latest.length : stream] = panel ?? { ...ref, id: null, snapshot: null };
+  const panels = [...base.panels];
+  if (panel && !base.dismissed.includes(panel.id)) {
+    const id = panel.id;
+    const at = panels.findIndex(item => item.id === id);
+    panels[at < 0 ? panels.length : at] = panel;
+  }
+  return seal({ ...base, latest, panels });
+}
+
+/** Dismiss this panel across future refreshes. Leave independent comparisons intact. */
+export function dismissPanel(state: ConversationState, id: string): ConversationState {
+  const base = current(state);
+  if (!base) return state;
+  const panels = base.panels.filter(item => item.id !== id);
+  if (panels.length === base.panels.length) return state;
+  return seal({ ...base, panels, dismissed: [...base.dismissed, id] });
+}
+
+/** Move one panel to a zero-based position without reordering the other panels. */
+export function movePanel(state: ConversationState, id: string, zeroBasedIndex: number): ConversationState {
+  const base = current(state);
+  if (!base) return state;
+  const from = base.panels.findIndex(item => item.id === id);
+  if (from < 0 || from === zeroBasedIndex || !Number.isInteger(zeroBasedIndex)
+    || zeroBasedIndex < 0 || zeroBasedIndex >= base.panels.length) return state;
+  const panels = [...base.panels];
+  panels.splice(zeroBasedIndex, 0, ...panels.splice(from, 1));
+  return seal({ ...base, panels });
+}

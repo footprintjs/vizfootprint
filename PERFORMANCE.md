@@ -2,6 +2,62 @@
 
 [Workers](#workers-and-responsiveness) · [Choosing a renderer](#choosing-a-renderer) · [Selections](#selections) · [Live data](#live-data) · [Rerun the checks](#rerun-the-checks)
 
+The current [interaction and input checks](#interaction-and-input-checks) measure branch construction, area queries, Canvas preparation and pointer delay separately.
+
+## Interaction and input checks
+
+Direct automatic search keeps a snapshot of projected centers. It scans below 512 points and builds k-d tree branches on demand from 512. Dense plots reuse their frozen centers on both the synchronous path and the page after a worker returns. A prepared point index or a pinned k-d tree builds every branch up front. A first automatic tap pays for the branches it reaches, and a tap in a different part of the picture can open more.
+
+For an area covering at least one eighth of the picture’s extent, automatic search scans in source order. This avoids building a tree for a single broad drag. Smaller windows can still enclose a cluster. For each smaller envelope, 16 hits among 127 evenly spaced source positions also trigger a scan for that request. The tree accepts whole contained subtrees and orders large result sets with a byte per source position. Circle and polygon checks keep their exact boundaries. These thresholds are heuristics for the measured workloads.
+
+Run the [browser input and scatter checks](bench/execution/README.md#pointer-input-and-scatter-latency) and the [region comparisons](bench/interaction/README.md#cold-and-repeated-area-queries) from a clean build. A queue deadline includes waiting time. The sliced adapter reads that clock between generator steps even when a timer cannot run. A single synchronous step remains non-preemptible.
+
+**18 December 2026** · Clean source `8e817624e0a32c826bdcdbe03a862ab99b181a4f` · Apple M5 Pro · 18 logical processors · Node v24.21.0 · Chromium 149.0.7827.55
+
+### Authorized conversation reads
+
+For the [100,000-row conversation panel](bench/conversation/reads.mjs), one cold admission took 95.4 ms with mutable input and 112.5 ms including preparation of a detached snapshot. For ten subsequent authorized reads, the median was 111.4 ms with full validation on each read and 0.00135 ms with the prepared snapshot. Both paths called the resolver 11 times and denied the last read. The fixture excludes network and drawing time. [Read samples](bench/conversation/results/reads-2026-12-18.jsonl)
+
+After adding the check for conflicting snapshots at the same revision, a [second run](bench/conversation/results/reads-final-2026-12-18.jsonl) on clean source `eac6a2acd21306e38fd4acddf807874a405590a7` measured 119.3 and 111.2 ms for cold admission. Median repeated reads took 114.6 ms for mutable input and 0.00144 ms for the prepared snapshot. Both paths repeated all 11 authorization checks.
+
+### Pointer delay and Canvas readiness
+
+Over seven runs of 80 one-millisecond steps, median pointer delay was **0.7 ms sliced** and **79.7 ms inline**. Chromium handled the pointer during all seven sliced jobs. The median zero-delay timer still waited 80.2 ms. The [browser fixture](bench/execution/input.mjs) uses a Playwright press and measures from the event timestamp to handler entry. It measures synthetic load on one machine.
+
+The same fixture mounted 100,000 unsampled scatter points. Each cell is a median in milliseconds. Ready time includes plot preparation and the React commit to Canvas. The second animation frame is a presentation proxy. The first pick runs afterward and checks two coincident points.
+
+| Mode | Prepare | Render | Ready | Second frame | First pick |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 8.9 | 10.0 | 19.0 | 124.7 | 6.5 |
+| Reused worker | 13.0 | 10.0 | 23.0 | 126.9 | 6.2 |
+
+The worker exchanged 1,600,000 input bytes and 2,000,004 result bytes. Page capture and dispatch took 2.7 ms, the round trip including compute took 5.9 ms and page restoration took 4.3 ms. The median synchronous `postMessage` call rounded to zero at the browser’s timer resolution. This call transfers the input and is included in the round trip. [Raw timing samples](bench/execution/results/input-2026-12-18.jsonl)
+
+### First and repeated point searches
+
+Each cell shows **cold / repeated** milliseconds for 200,000 points. Cold includes creation and the first query on each of five new snapshots. The first figure is the median of those five runs. The second is the median of 35 repetitions. A small box is off-center. The pocket spans 4% on each axis and contains most of the cluster. The broad box covers 25% of the unit square. Every result matched a scan in source order for regions and distance order with ties for nearest queries.
+
+| Distribution | Query | Automatic | Pinned tree | Scan |
+| --- | --- | ---: | ---: | ---: |
+| scattered | Tied tap | 12.5 / 0.0031 | 57.3 / 0.0028 | 6.8 / 3.2186 |
+| scattered | Small box | 14.9 / 0.18 | 57.7 / 0.17 | 3.8 / 0.53 |
+| scattered | Central pocket | 23.3 / 0.02 | 55.2 / 0.02 | 4.3 / 0.99 |
+| scattered | Broad box | 4.7 / 1.44 | 57.1 / 0.57 | 4.8 / 1.43 |
+| scattered | Large radius | 6.1 / 2.29 | 61.0 / 1.52 | 6.1 / 2.36 |
+| scattered | Large lasso | 5.8 / 2.15 | 60.3 / 1.39 | 5.5 / 2.20 |
+| clustered | Tied tap | 11.2 / 0.0028 | 53.6 / 0.0025 | 8.0 / 3.2815 |
+| clustered | Small box | 12.3 / 0.04 | 55.0 / 0.03 | 3.6 / 0.25 |
+| clustered | Central pocket | 4.2 / 0.71 | 54.3 / 0.76 | 4.4 / 0.72 |
+| clustered | Broad box | 4.1 / 0.78 | 55.5 / 0.87 | 4.0 / 0.84 |
+| clustered | Large radius | 7.1 / 3.08 | 58.6 / 3.19 | 6.2 / 3.15 |
+| clustered | Large lasso | 7.1 / 3.49 | 59.6 / 3.58 | 6.6 / 3.47 |
+
+A pinned scan is worth considering for a single lookup. For many repeated nearest searches, a tree recovers its build cost quickly. An explicitly pinned k-d tree can also pay off for repeated broad searches in scattered points. [Cold and warm samples including 511 and 512 positions](bench/interaction/results/regions-2026-12-18.jsonl) · [Recompute medians](bench/execution/interaction-summary.mjs)
+
+The [one-slot DuckDB control](bench/execution/results/duckdb-2026-12-18.jsonl) preserved a zero value, reported `backend-busy` for both the concurrent window and find, served a fresh read and closed its worker.
+
+## Earlier measurements
+
 **17 December 2026** · Measured against clean source `6bf18e5aeeb5146c9614daee0f500eca83f1e49e`.
 All 332 JSONL records in this measurement set carry that commit and `dirty: false`. The results and this page live in a later evidence-only commit.
 The fixtures use synthetic data. Use them to compare alternatives under the same conditions on your hardware.
@@ -22,7 +78,7 @@ Each cell shows **timer delay / total time** in milliseconds, medians of seven r
 | Shuffled line | 20.7 / 20.5 | 25.1 / 25.0 | 22.3 / 22.3 | 5.3 / 45.4 | 5.2 / 27.0 |
 | Index and two searches | 21.8 / 21.6 | 23.3 / 23.2 | 23.1 / 23.1 | 1.9 / 40.7 | 1.8 / 26.0 |
 
-Both line fixtures use a budgeted envelope with an 800-mark target. At these sizes both the direct and asynchronous APIs build a static tree before returning the index. The totals include that build. A fresh worker starts with the HTTP cache available. Compare the timer delay and total before choosing to offload.
+Both line fixtures use a budgeted envelope with an 800-mark target. At the December 17 revision both the direct and asynchronous APIs built a static tree at these sizes before returning the index. The totals include that build. A fresh worker starts with the HTTP cache available. Compare the timer delay and total before choosing to offload.
 
 ### Automatic placement
 
@@ -94,7 +150,7 @@ Two linked plots had to agree on the selected row in a prepared 100,000-point sc
 
 ### Does the first tap affect later queries?
 
-A scan handles fewer than 512 marks. Otherwise the automatic index is a static k-d tree, independent of the query location. The explicit grid is still available. A fixed strategy avoids picking an index from two unrepresentative opening taps. It does not guarantee the fastest time for every distribution.
+In this December 17 comparison a scan handled fewer than 512 marks. Otherwise the automatic index was a fully built k-d tree, independent of the query location. The explicit grid is still available. A fixed strategy avoids picking an index from two unrepresentative opening taps. It does not guarantee the fastest time for every distribution.
 
 The table shows medians in milliseconds over five snapshots of 200,000 points, including the build, two opening taps and 300 searches in a cluster. Auto and the explicit tree are separate runs of the same method. Every result was checked against a scan.
 
@@ -144,6 +200,6 @@ node bench/offscreen/run.mjs
 
 The [dense chart runners](bench/dense/README.md) exercise palette changes, selections and live corrections. To require hardware WebGL on a Mac with Chrome installed, run `VZF_METAL=1 node bench/dense/stream.mjs`.
 
-Run `node bench/execution/summary.mjs` to verify the medians directly from the saved runner outputs. To summarize another day, save the nine primary JSONL files under the same prefixes with a new date and pass it as the argument. Keep browser, hardware and workload fixed for a comparison.
+Run `node bench/execution/summary.mjs` for the December 17 medians. For the newer interaction checks, run `node bench/execution/input.mjs`, `node bench/execution/duckdb.mjs` and `node bench/interaction/regions.mjs` separately. Keep their output under `input-`, `duckdb-` and `regions-` prefixes. Run `node bench/execution/interaction-summary.mjs` to verify them. To summarize another day, save the nine primary JSONL files under the same prefixes with a new date and pass it as the argument. Keep browser, hardware and workload fixed for a comparison.
 
 [Older rendering samples](bench/dense/results/2026-12-17.jsonl) used a different harness and an earlier search implementation. They are archived separately and excluded from the tables above. This guide and the benchmark files live in the repository, outside the npm archive.

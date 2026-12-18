@@ -10,6 +10,8 @@ import type { ChartDomain } from '../../primitives/scales.js';
 import type { UndrawnRows } from '../../contract/marks/types.js';
 
 export interface VizHistogramProps {
+  /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
+  readonly measurement?: import('../measurement.js').ChartMeasurement;
   /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;

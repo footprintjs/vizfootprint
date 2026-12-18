@@ -36,12 +36,14 @@ export type RejectionReason =
    * A backend handle (Coordinator / DuckDB-WASM connection) was required but
    * not supplied — OR it was there and the exchange with it failed: a statement
    * the backend refused (its own error quoted in `detail`), an opener that
-   * threw, a count that came back without a number. Every outcome that depends
-   * on the backend rather than on the caller's ask is filed here, so `detail`
+   * threw, a count that came back without a number. Admission capacity has its
+   * own reason below. For connection or driver failures, `detail`
    * is the only place that says WHICH — read it, never branch on this word
    * alone to mean "pass a connection".
    */
   | 'no-backend-connection'
+  /** The connection is at capacity. The refused operation was never dispatched. */
+  | 'backend-busy'
   /** The named table is not known to this provider. */
   | 'unknown-table'
   /** The clause's `field` is not a column of the named table. */

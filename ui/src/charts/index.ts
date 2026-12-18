@@ -1,3 +1,6 @@
+export { categoricalMatrix } from './categoricalMatrix.js';
+export { measurementDetails } from './measurement.js';
+export type { ChartMeasurement } from './measurement.js';
 export { VizScatter } from './VizScatter.js';
 export type { VizScatterProps, ScatterDatum, RegressionGeom } from './VizScatter.js';
 export { VizBar } from './VizBar.js';

@@ -1,15 +1,13 @@
 /**
- * THE LINE THE CHOOSER MUST NOT CROSS: a host that hands no new fact gets what
- * it got before.
+ * Default proposals with no geometry registration. At equal cost, charts
+ * using all supplied fields precede charts using a subset.
  *
  * "No new fact" means no `rows`, no `better` / `origin` / `group`, no `note`
  * role, and none of the four facts the chooser now reads differently: a column
  * with no value in any row, a column of one value, text whose values are nearly
  * all different, and a number declared a dimension. For such a host, every
  * proposal's chart kind, bindings, order, cost and reasons, and every
- * `notEnumerated` sentence, equal the main line's before that change — pinned
- * in `mainParity.fixture.ts`, computed once from an untouched build over tables
- * that reach every chart kind the chooser proposes.
+ * `notEnumerated` sentence are pinned in `mainParity.fixture.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import { proposableKinds, proposeCharts } from './index.js';

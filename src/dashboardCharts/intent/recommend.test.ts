@@ -4,13 +4,13 @@ import { chartIntentTool, type ChartIntent } from './tool.js';
 import { proposeCharts } from '../../encoding/propose.js';
 import type { FitColumn } from '../../encoding/whatFits.js';
 
-const field: FitColumn = { name: 'field', type: 'string', role: 'dimension' };
-const year: FitColumn = { name: 'year', type: 'date' };
+const field: FitColumn = { name: 'field', type: 'string', role: 'dimension', cardinality: 10, nonMissing: 10 };
+const year: FitColumn = { name: 'year', type: 'date', cardinality: 2, nonMissing: 2 };
 const value: FitColumn = { name: 'value', type: 'number', role: 'measure' };
 const volume = { ...value, name: 'volume' };
 const group = { ...field, name: 'region', cardinality: 8 };
 const trend = { intent: 'trend', columns: [year, value] } as const;
-const grouped = { intent: 'grouped', columns: [field, group, value] } as const;
+const grouped = { intent: 'grouped', columns: [field, group, value], grain: { keys: ['field', 'region'], unit: 'kg' } } as const;
 
 function accepted(input: ChartRequest) {
   const result = recommendChart(input);
@@ -57,14 +57,16 @@ describe('Goal before ranking', () => {
     refused({ intent: 'matrix', columns: [value, field] });
   });
 
-  it('requires an actual region binding and an identified computed coefficient', () => {
+  it('requires matched region keys and directs computed coefficients to the recipe', () => {
     const geography = { intent: 'geography', columns: [field] } as const;
     refused(geography);
     refused({ ...geography, region: 'unknown' });
-    expect(accepted({ ...geography, region: 'field' })).toMatchObject({ chartKind: 'map', channels: { region: 'field' } });
+    const values = Array.from({ length: 10 }, (_, i) => String(i));
+    expect(accepted({ ...geography, region: 'field', geometry: { field: 'field', values, featureKeys: values } }))
+      .toMatchObject({ chartKind: 'map', channels: { region: 'field' } });
     const correlation = { ...grouped, intent: 'correlation' } as const;
     refused(correlation);
-    expect(accepted({ ...correlation, coefficient: 'value' })).toMatchObject({ chartKind: 'heatmap', channels: { color: 'value' } });
+    refused({ ...correlation, coefficient: 'value' });
     refused({ intent: 'correlation', columns: [value, volume] });
   });
 
@@ -97,20 +99,20 @@ describe('Goal before ranking', () => {
     refused({ intent: 'relationship', columns: [volume, { ...value, rows: 1 }] });
   });
 
-  it('keeps absence fields off all axes and uses only the named coefficient', () => {
+  it('keeps absence fields off all axes and rejects unverified coefficients', () => {
     const status = { field: 'region', states: ['present', 'unknown'] } as const;
     refused({ ...grouped, absence: status });
     refused({ ...grouped, intent: 'matrix', absence: [{ ...status, field: 'value' }] });
     refused({ intent: 'geography', region: 'region', columns: [group], absence: [status] });
     refused({ intent: 'geography', region: 'region', columns: [{ ...group, role: 'absence' }] });
-    expect(accepted({ intent: 'correlation', columns: [field, group, volume, value], coefficient: 'value' }))
-      .toMatchObject({ chartKind: 'heatmap', channels: { color: 'value' } });
+    refused({ intent: 'correlation', columns: [field, group, volume, value], coefficient: 'value' });
   });
 
-  it('accepts a unique label per bar but never an identifier as the category', () => {
-    const summary = { ...field, cardinality: 51, nonMissing: 51, rows: 51 };
+  it('accepts up to 24 unique labels per bar but never an identifier as the category', () => {
+    const summary = { ...field, cardinality: 24, nonMissing: 24, rows: 24 };
     const input = { intent: 'compare', columns: [summary, value] } as const;
     expect(accepted(input).chartKind).toBe('bar');
+    refused({ ...input, columns: [{ ...field, cardinality: 51, nonMissing: 51, rows: 51 }, value] });
     refused({ ...input, columns: [{ ...summary, role: 'identifier' }, value] });
     expect(accepted({ ...input, columns: [{ ...summary, role: undefined }, value] }).chartKind).toBe('bar');
     refused({ ...input, rules: { rules: [{ rule: 'never-on', column: 'field', channels: ['x'] }] } });

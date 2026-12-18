@@ -9,6 +9,8 @@ export interface Query {
   readonly limit: number;
   lowerBound(bounds: Bounds): number;
   visit(index: number): void;
+  /** An area query can accept a contained subtree directly, in any order. */
+  take?(ids: Uint32Array, start: number, end: number): void;
 }
 
 export type Visit = (query: Query) => void;

@@ -26,11 +26,12 @@ export interface AxisTitle {
 }
 
 /** The title for `field`: the caller's words when given, else the declared label and unit off `fieldLabels`, else off `columns`, else the field. */
-export function axisTitleOf(field: string, columns: readonly TitledColumn[] | undefined, given?: string, fieldLabels?: readonly TitledColumn[]): AxisTitle {
+export function axisTitleOf(field: string, columns: readonly TitledColumn[] | undefined, given?: string, fieldLabels?: readonly TitledColumn[], measuredUnit?: string): AxisTitle {
   if (given !== undefined) return { text: given, declared: false };
   const column = fieldLabels?.find((c) => c.field === field) ?? columns?.find((c) => c.field === field);
-  if (column === undefined) return { text: field, declared: false };
-  const titled = { field, ...(column.label === undefined ? {} : { label: column.label }), ...(column.unit === undefined ? {} : { unit: column.unit }) };
+  if (column === undefined && measuredUnit === undefined) return { text: field, declared: false };
+  const unit = measuredUnit ?? column?.unit;
+  const titled = { field, ...(column?.label === undefined ? {} : { label: column.label }), ...(unit === undefined ? {} : { unit }) };
   return { text: columnTitle(titled), declared: titleIsDeclared(titled) };
 }
 

@@ -1,9 +1,10 @@
 import { useSyncExternalStore, useContext, type JSX, type ReactNode } from 'react';
-import { storeFor, type DashboardContext } from './store.js';
+import type { DashboardContext } from './store.js';
+import { chartRegistry } from './chartRegistry.js';
 import { Registry } from './useChartDescription.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
-function useCoverage(store: ReturnType<typeof storeFor> | null, addresses?: readonly string[]) {
+function useCoverage(store: ReturnType<typeof chartRegistry>, addresses?: readonly string[]) {
   useIsomorphicLayoutEffect(() => {
     if (store && addresses?.length) return store.expectCharts(addresses);
   }, [store, addresses]);
@@ -22,7 +23,7 @@ export function DashboardContextScope({ context, children }: {
   readonly context: DashboardContext;
   readonly children: ReactNode;
 }): JSX.Element {
-  return <Registry.Provider value={storeFor(context)}>{children}</Registry.Provider>;
+  return <Registry.Provider value={chartRegistry(context)}>{children}</Registry.Provider>;
 }
 
 /** Scope a group of charts to one live dashboard. Use null to exclude a nested story or preview. */
@@ -36,7 +37,7 @@ export function DashboardContextProvider({ context, children, cursor, session, d
   /** Live views or full layer addresses. Missing descriptions increase omittedCharts. */
   readonly expectedCharts?: readonly string[];
 }): JSX.Element {
-  const store = context && storeFor(context);
+  const store = context && chartRegistry(context);
   const read = () => session?.getState().cursor;
   const position = useSyncExternalStore(session?.subscribe ?? idle, read, read);
   useCoverage(store, expectedCharts);

@@ -9,7 +9,7 @@ export interface WasmLimits {
   readonly startupTimeoutMs?: number;
   /** Milliseconds per load or SQL statement. No deadline unless supplied. */
   readonly operationTimeoutMs?: number;
-  /** Overlapping loads and statements per connection. Excess requests are refused, never queued. */
+  /** Overlapping loads and statements per connection. Excess operations report backend-busy before dispatch. */
   readonly maxConcurrentOperations?: number;
 }
 

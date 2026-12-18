@@ -5,7 +5,7 @@ The [runnable example](../../examples/dense.mjs) queries a projected line across
 
 1. [Capture](data.ts) detaches an ordered snapshot with unique IDs. Prepare a new handle when the data changes.
 2. [Projection](plot.ts) reuses the last picture while the window and dimensions match. A missing observation separates line runs. Only drawn marks participate in screen queries.
-3. [Async preparation](async.ts) sends numeric inputs to an [executor](../execution/README.md). The ID lookup and source evidence stay local.
+3. [Async preparation](async.ts) sends numeric inputs to an [executor](../execution/README.md). The ID lookup and source evidence stay local. Both paths retain the frozen projected centers as the search snapshot. The first narrow query builds just the branches it visits and reuses them on later queries. See the [index guide](../interaction/search/README.md) or run `src/interaction/search/area.test.ts` in the repository.
 
 Use `data.row(id)` for the original observation, `plot.mark(id)` for the displayed center and `plot.detail(id)` for the source bucket. A bucket can include multiple observations. Read its rows before attributing a value to a specific ID.
 

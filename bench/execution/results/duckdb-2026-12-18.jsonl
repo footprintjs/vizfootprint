@@ -1,0 +1,1 @@
+{"chromium":"149.0.7827.55","requests":["duckdb-browser-eh.worker.js","duckdb-eh.wasm"],"engines":{"a":"wasm","b":"wasm"},"values":[17,0,17],"busy":["backend-busy","backend-busy"],"workersClosed":1,"commit":"8e817624e0a32c826bdcdbe03a862ab99b181a4f","dirty":false}

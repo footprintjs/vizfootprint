@@ -27,6 +27,7 @@ import { MIN_SELECTED_HEIGHT, SelectedBinOutline } from '../selectedBin.js';
 import { unitSign } from '../../primitives/amount.js';
 import { keyActivates } from '../../primitives/pointSelect.js';
 import { BrushBand } from '../../primitives/brushAxis.js';
+import { measurementWords, measurementDetails } from '../measurement.js';
 import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { GroupKey } from '../groups/GroupKey.js';
@@ -168,12 +169,12 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     ...(axes ? { labelsFit: { width: (length: number) => { const at = scaleFor(xKind)(d0, d1, 0, length); return edgeLabelsFit(spans, edgeTicks(spans, at, length), at); } } } : {}),
   }, view);
   const chartTitle = props.ariaLabel ?? `histogram of ${label}`;
-  useChartDescription(() => ({
+  useChartDescription(includeValues => ({
     viewId, kind: 'histogram', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: cramped,
     channels: {
       x: {
-        field, label, scale: dated ? 'date' : xKind ?? 'linear',
+        field, label, unit: props.measurement?.unit, scale: dated ? 'date' : xKind ?? 'linear',
         domain: spans.length || props.domain?.x ? x.domain : undefined,
       },
       y: { label: countLabel, scale: 'linear', domain: spans.length || props.domain?.y ? [0, max] : undefined },
@@ -181,11 +182,11 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
     },
     marks: hasOutside ? undefined : geoms.length,
     omitted: input.length - geoms.length,
-    details: { bins: spans.length, aggregate: 'count', filtered: props.undrawn?.filtered },
+    details: { ...measurementDetails(props.measurement, includeValues), bins: spans.length, aggregate: 'count', filtered: props.undrawn?.filtered },
     actions: [
       ...(onEmit && geoms.length ? ['brush', 'select'] : []),
       ...(props.hover?.say && geoms.length ? ['hover'] : []),
-      ...(axes && (onReencode || onReencodeRequest) ? ['reencode'] : []),
+      ...(axes && !props.measurement && (onReencode || onReencodeRequest) ? ['reencode'] : []),
     ],
   }));
   if (refusal !== undefined) return <ChartRefusal sentence={refusal} />;
@@ -201,7 +202,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         className={`vzf-chart vzf-histogram${props.className ? ' ' + props.className : ''}`}
         viewBox={`0 0 ${width} ${height}`}
         role="group"
-        aria-label={chartTitle + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) + noValueNote(missing) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
+        aria-label={chartTitle + measurementWords(props.measurement) + (empty?.name ?? '') + (groupRead === undefined ? '' : groupedName(groupRead)) + (empty === undefined ? excludedNote(unheld) + noValueNote(missing) : '') + [...named, ...inForce.notes].map((note) => ` — ${note}`).join('') + target.words}
         {...handlers}
       >
         {/* baseline */}
@@ -289,7 +290,7 @@ export function VizHistogram(props: VizHistogramProps): JSX.Element {
         {empty !== undefined && <EmptyNote text={empty.text} plot={{ left: PAD.l, right: width - PAD.r, top, bottom: plotBottom }} />}
         {brushEdges}
         {/* the interactive x axis label — the re-encode affordance */}
-        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" field={field} onOpen={openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
+        {axes && <AxisLabel x={(PAD.l + width - PAD.r) / 2} y={height - 8} text={label} channel="x" field={field} onOpen={props.measurement ? undefined : openPicker} {...(title.declared ? { room: width - PAD.l - PAD.r } : {})} />}
         {/* the notes no warning collection holds (static markup, or this chart used by itself): one stack
             in the top margin, never inside the plot or over an axis label. The accessible name carries the same. */}
         <MarginNotes groups={groups} x={PAD.l} y={PAD.t - 6} />

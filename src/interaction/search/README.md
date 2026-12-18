@@ -6,24 +6,30 @@ fixed. Replace it when the visible points, projection or scales change.
 
 ## Automatic selection
 
-[One rule](choose.ts) applies to nearest, box, radius and lasso queries.
+The [size rule](choose.ts) selects an index. The query envelope determines whether to use it.
 
 - Below 512 points, scan in source order.
-- At 512 or more, [build](pack.ts) a static k-d tree. Each median split uses
-  the longer axis. Source positions and node boxes live in two typed arrays.
-  [Search](kdTree.ts) reads them without partitioning any points.
+- At 512 or more, the direct index [builds](pack.ts) branches as queries
+  reach them. Each median split uses the longer axis. Repeated queries reuse
+  the same partition. [Prepared indexes](../../execution/points/README.md)
+  build the entire tree before returning.
+- A box, radius or lasso whose envelope covers at least one eighth of the
+  picture's bounding area uses a [source-order scan](area.ts). Each axis
+  contributes its overlapping fraction. A collapsed axis contributes one
+  when covered. For a smaller region, the same shortcut applies when at least
+  16 of 127 evenly spaced input positions fall inside. The estimate applies
+  only to the current query. Final distance and polygon checks stay exact.
 
-This is a size heuristic. Neither the first tap nor the distribution of points
-changes the method for a snapshot. `index.lastStrategy` reports it immediately.
-[Prepared indexes](../../execution/points/README.md) follow the same rule.
+These are workload heuristics. `index.lastStrategy` reports the snapshot
+choice immediately. It stays fixed across gestures, including broad scans.
 
 ## Choosing a strategy
 
 `createPointIndex(points, { strategy: 'scan' })` avoids building a tree for a
 single lookup or a broad region. Pin `'grid'` to try [cells](grid.ts) with
 regularly spaced data, or `'kd-tree'` to use the tree at any size. The direct
-factory builds the chosen structure synchronously. Include that cost when you
-[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
+factory builds a pinned grid or tree synchronously. Include that cost when you
+[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/bench/interaction/README.md)
 at your redraw rate.
 
 ## Result guarantees
@@ -31,8 +37,9 @@ at your redraw rate.
 - The same inclusive box and [Euclidean distance](nearest.ts) tests run in every
   mode. The original array position breaks distance ties in output order. A tie
   at the kth distance returns every matching position. Regions return source order.
-- A broad region or a large tie can visit every point. Ordering m hits can cost
-  O(m log m). Coincident points stay together when a tree node has zero extent.
+- A broad region or a large tie can visit every point. Sparse regions sort their
+  positions. At 128 or more hits covering at least 1/32 of the snapshot, a
+  one-byte-per-point mask restores order in linear time. Coincident points stay together when a tree node has zero extent.
 - The [radius envelope](bounds.ts) includes a rounding margin for candidates only.
   The final comparison uses the requested distance exactly.
 - Queries compare centers. To determine which mark receives a click, check the

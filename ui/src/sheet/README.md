@@ -175,7 +175,7 @@ Four laws, and they are all the same law seen from four sides:
 - **What landed is said too**, in the column's own name (*"rate is on the sheet"*), and the fields clear. The column itself appears in the grid at the next refresh, through the ordinary window — the sheet learns nothing special about it, because there is nothing special about it.
 - **`readOnly` closes it.** Present mode is reading; the inputs and the button are disabled and the strip says why. An act in flight cannot be sent twice.
 
-The columns the form lists are the ones a formula may READ — the number columns the table has at the cursor. They are listed, never enforced: a name that is not among them is refused by the session, in the session's words. The grammar itself, the five functions it knows and every refusal it makes are in [`vizfootprint/src/analysis/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/analysis/README.md).
+The columns the form lists are the ones a formula may READ — the number columns the table has at the cursor. They are listed, never enforced: a name that is not among them is refused by the session, in the session's words. The grammar itself, the five functions it knows and every refusal it makes are in [`vizfootprint/src/analysis/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/analysis/README.md).
 
 The act rides `SessionView.addColumn`, which is the `analyze` verb carrying its own declaration — a builtin `formula` record, which is data, so an in-process session and a polled endpoint get the same bytes and the same library judges them.
 
@@ -223,7 +223,7 @@ clauses that reached the view. The receipt is there so a reader can come back to
 the exact state the file was read at — the cursor is the address, the clauses are
 the courtesy copy. Both files, and the walk that builds them, are the LIBRARY's
 (`vizfootprint/session`'s `exportWindows`; the laws are in
-[`src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/session/README.md), "Export is a read that
+[`src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/session/README.md), "Export is a read that
 carries its address"). This component places a form beside the grid, the way
 `<AddColumn>` does, and hands the files somewhere — nothing more.
 
@@ -299,9 +299,9 @@ cannot be answered without walking the table, so the grid never walks it. The
 `sort` and `viewId` it asks with are the ones the WINDOW was read with, which is
 what makes the answer's `position` the `offset` the grid then opens at. The laws
 of the answer itself are the library's:
-[`src/data/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/data/README.md), "A find is a READ, and it is
+[`src/data/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/data/README.md), "A find is a READ, and it is
 a TEXT question", and
-[`src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/session/README.md), "Find is a read too".
+[`src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/session/README.md), "Find is a read too".
 
 **Four sentences, and each one is said in the status line:**
 

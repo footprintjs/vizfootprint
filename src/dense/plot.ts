@@ -1,4 +1,6 @@
-import { createPointIndex, type Point, type SearchBox } from '../interaction/index.js';
+import type { Point, SearchBox } from '../interaction/index.js';
+import { indexOnSnapshot } from '../interaction/pointIndex.js';
+import { coordinate } from '../interaction/coordinates.js';
 import { capture, observation, type DenseRow, type DenseSnapshot, type DenseSource, type DenseView, type Reading } from './data.js';
 import { checkDenseGeometry, defaultDenseBudget, projectDense, type DenseGeometry as Geometry } from '../execution/dense/index.js';
 
@@ -101,18 +103,19 @@ export function assemble(
   const groups = new Map<string, Bucket>();
   let maxBucket = 0;
   populate(() => starts.push(points.length), ({ ordinal, id }, x, y, bucket) => {
-    const at = points.push(Object.freeze({ id, x, y }));
+    const at = points.push(Object.freeze({ id, x: coordinate(x), y: coordinate(y) }));
     if (positions instanceof Map) positions.set(ordinal, at);
     else positions[ordinal] = at; // one-based, zero means absent
     maxBucket = Math.max(maxBucket, bucket ? bucket.end - bucket.start : 1);
     if (bucket) groups.set(id, bucket);
   });
-  const index = createPointIndex(points);
+  // These validated, frozen centers already are the detached picture. Reuse them on every query.
+  const index = indexOnSnapshot(Object.freeze(points), 'auto');
   const idAt = (i: number) => points[i]!.id;
   const plot: DensePlot = {
     kind, width, height,
     summary: Object.freeze({ version, sampling, budget, gaps, input, drawn: points.length, runs: starts.length, maxBucket }),
-    xDomain, yDomain, points: Object.freeze(points), starts: Object.freeze(starts),
+    xDomain, yDomain, points, starts: Object.freeze(starts),
     mark(id) {
       const row = source.get(id);
       const at = row && position(row.ordinal);

@@ -98,8 +98,10 @@ describe('what an NNDSS-shaped table is offered', () => {
     });
   });
 
-  it('a map of the jurisdiction, because somebody called the column that', () => {
-    const map = proposals.find((p) => p.chartKind === 'map')!;
+  it('offers a map only on a verified region field', () => {
+    expect(proposals.some(p => p.chartKind === 'map')).toBe(false);
+    const geometry = { field: 'jurisdiction', values: ['Ohio'], featureKeys: ['Ohio'] };
+    const map = proposeCharts({ columns: COLUMNS, absence: ABSENCE, geometry }).proposals.find((p) => p.chartKind === 'map')!;
     expect(map.channels).toEqual({ region: 'jurisdiction' });
     expect(map.reasons['region']).toBe('the region of a map takes a string; "jurisdiction" is named for the region channel — somebody called it that, which is the most specific thing anybody has said about it');
   });
@@ -118,19 +120,19 @@ describe('what an NNDSS-shaped table is offered', () => {
     expect(proposeCharts({ columns: COLUMNS, absence: ABSENCE, limit: 2 }).proposals.length).toBe(2);
   });
 
-  it('a table of one category and one measure is offered its bar first and a line over the category LAST — with the reason, not by the table\'s order', () => {
+  it('at equal cost, bar and boxplot cover both fields and precede the histogram', () => {
     // THE DOOR WIDENED (a line's x takes a category, `CHART_REQUIREMENTS.line.x`) and this file adds no rule of
     // its own, so a line over the region IS proposed now — it was not before. WHERE it sits is the policy's:
     // `an-order-on-an-axis` prefers the measure on x, so the region is the x offer at index 1 and the line
     // costs 1, after every cost-0 kind. Pinned both with declarations and BARE, because without the rule the
     // bare table (no roles, table order alone) was offered the line FIRST with a sentence saying nobody named it.
     const declared = proposeCharts({ columns: [{ name: 'region', type: 'string', role: 'dimension' }, { name: 'sales', type: 'number', role: 'measure' }] });
-    expect(declared.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['histogram', 0], ['bar', 0], ['boxplot', 0], ['map', 0], ['line', 1]]);
+    expect(declared.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['bar', 0], ['boxplot', 0], ['histogram', 0], ['line', 1]]);
     const line = declared.proposals.find((p) => p.chartKind === 'line')!;
     expect(line.channels).toEqual({ x: 'region', y: 'sales' });
     expect(line.reasons['x']).toBe('the x of a line takes a number, a date, a string or a boolean; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them');
     const bare = proposeCharts({ columns: [{ name: 'region', type: 'string' }, { name: 'sales', type: 'number' }] });
-    expect(bare.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['histogram', 0], ['bar', 0], ['boxplot', 0], ['map', 0], ['line', 1]]);
+    expect(bare.proposals.map((p) => [p.chartKind, p.cost])).toEqual([['bar', 0], ['boxplot', 0], ['histogram', 0], ['line', 1]]);
     // the bar's x reason is untouched: a preference for the ordered column, never a demotion of the category
     expect(bare.proposals.find((p) => p.chartKind === 'bar')!.reasons['x']).toBe('the x of a bar takes a discrete column; no rule in this policy names "region" for x — it is offered among the columns no rule names, in the order the table lists them');
     // and a scatter is still not offered a category: its x stays a number or a date (the frame refuses a point on a band)
@@ -236,7 +238,7 @@ describe('the caps, and saying when they bit', () => {
     // and the renderer both know it — but `proposeCharts` sees only FitColumns and
     // could never tell a laid-out nodes table from any table with two numbers.
     expect(chartKindsOf()).toContain('network');
-    expect(KINDS_NOT_PROPOSED).toEqual(['network']);
+    expect(KINDS_NOT_PROPOSED).toEqual(['network', 'map']);
     expect(proposableKinds().map((k) => k.chartKind)).not.toContain('network');
     const { proposals } = proposeCharts({ columns: COLUMNS, absence: ABSENCE, limit: 100 });
     expect(proposals.some((p) => p.chartKind === 'network')).toBe(false);

@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 11.0.0-beta.1 — 2026-12-18
+
+- Load the chart description builder with the dashboard provider. The standalone bar chart stays within its existing compressed size limit. This preview is distributed on GitHub only.
+
+- **Breaking for beta hosts.** Supply the active `conversation` separately to Studio. Rebuild saved dashboard state in format 2 from authorized original revisions. Use a host identity mapping for persistence across runtimes. Recapture unbound saved figures at the original revision. Relationships need both units and distributions require raw observations labeled `Observed`.
+- Advance completed result streams past invalid data, label historical evidence and retire withdrawn visuals on a failed action. Preserve supplied chart statistics in marks and context. Share detached projections through `prepareConversationResult` and inspect freshness with `inspectPanel`.
+- **Breaking for recommendation hosts.** Declare verified grain when counts alone cannot prove unique marks. Maps require matching geometry. Use the signed Pearson recipe for correlations. Chart suggestions report unused fields and specific refusals.
+- **Breaking for exhaustive switches.** Add `backend-busy` to provider rejection reasons. Enforce deadlines between slices. Automatic point indexes build branches on demand and can scan broad regions. `lastStrategy` names the snapshot strategy.
+
+## 11.0.0-beta.0 — 2026-12-17
+
+- Turn completed results into a conversation dashboard. Load `vizfootprint/conversation` for the JavaScript state and `vizfootprint/studio/conversation` for the optional React grid. A saved finding pins the exact revision and must still pass the host’s access check. This preview is distributed on GitHub only.
+
+- Keep the saved charts, article view and pinned comparisons from the 9.5 preview under `vizfootprint/studio/workspace`.
 
 - Check required companion fields on the complete chart in `proposeCharts`. A custom ranking cached from an earlier request can no longer override the final binding check.
 

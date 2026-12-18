@@ -73,8 +73,9 @@ describe('a column of one value is offered last, through the wizard\'s door', ()
   it('proposeCharts stops building charts on it while a varying column can take the slot', () => {
     const proposals = proposeCharts({ columns }).proposals;
     expect(proposals.map((p) => Object.values(p.channels)).flat()).not.toContain('spread');
-    // and before, it sat on half of the eight proposals
-    const before = proposeCharts({ columns: uncounted(columns) }).proposals;
+    // Compare the original eight offers, including the registered pair map.
+    const values = ['A', 'B', 'C', 'D'];
+    const before = proposeCharts({ columns: uncounted(columns), geometry: { field: 'pair', values, featureKeys: values } }).proposals;
     expect(before.filter((p) => Object.values(p.channels).includes('spread'))).toHaveLength(4);
   });
 
