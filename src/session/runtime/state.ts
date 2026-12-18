@@ -146,6 +146,8 @@ export abstract class SessionState {
   _head: string | null = null;
   /** The read-only navigation cursor — the parent the next act commits from. `seek`/`fork` move it. */
   _cursor: string | null = null;
+  /** Replay visits earlier positions to recompute analyses before restoring the head. */
+  _replaying = false;
   /**
    * BR-1 named refs + HEAD, beside the log (never in it): act-at-tip advances
    * the ref, act-while-detached auto-creates a cause-slugged one; every

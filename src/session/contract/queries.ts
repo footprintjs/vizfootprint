@@ -11,9 +11,11 @@ export interface SessionQueries {
   /**
    * Schedule a fresh read after a session write or a shared dashboard change.
    * Notifications carry no data, can be batched, and stop on unsubscribe.
+   * The unsubscribe function's optional `ready()` is false while replay visits
+   * temporary positions. Read on the next notification in that case.
    * Optional for compatibility with earlier session adapters.
    */
-  onSessionChange?(listener: () => void): () => void;
+  onSessionChange?(listener: () => void): (() => void) & { ready?(): boolean };
 
   /**
    * THE COMMITS — the door every reader of the trace walks through, instead of

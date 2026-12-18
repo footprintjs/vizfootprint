@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools } from 'vizfootprint';
+import { clusteringAnalysis } from 'vizfootprint/analysis';
 import { createSessionView, sessionSource } from '../sessionView.js';
 
 function fixture(automatic = true) {
@@ -25,6 +26,74 @@ function hold<T>() {
 }
 
 const nextTurn = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+it('never publishes a new agent commit with the preceding head, cursor or selection', async () => {
+  // Cross the read at several boundaries, including after append but before the
+  // async dispatch finishes publishing. Use real tools and the native overview.
+  for (let delay = 0; delay < 16; delay++) {
+    const { view, select } = fixture();
+    await view.refresh();
+    const snapshots: ReturnType<typeof view.getState>[] = [];
+    view.subscribe(() => snapshots.push(view.getState()));
+    await select('Tea');
+    for (let turn = 0; turn < delay; turn++) await Promise.resolve();
+    await select('Coffee');
+    await view.refresh();
+    view.dispose();
+    expect(snapshots.at(-1)?.selections[0]?.value).toBe('Coffee');
+    for (const snapshot of snapshots) {
+      const latest = snapshot.commits.at(-1)!;
+      expect(snapshot.head, `delay ${delay}`).toBe(latest.id);
+      expect(snapshot.cursor).toBe(latest.id);
+      expect(snapshot.selections[0]?.value).toBe(latest.value);
+    }
+  }
+});
+
+it('publishes a newly mounted adapter without adding a commit', async () => {
+  const { session, view } = fixture();
+  await view.refresh();
+  expect(view.getState().views[0]?.mounted).toBe(false);
+  expect(session.mountView('drinks', { capabilities: { canProbe: true } })).toEqual({ ok: true });
+  await nextTurn();
+  expect(view.getState().views[0]?.mounted).toBe(true);
+  expect(view.getState().commits).toHaveLength(0);
+  view.dispose();
+});
+
+it('opens a view during replay without publishing the temporary analysis cursor', async () => {
+  const started = hold<void>();
+  const gate = hold<void>();
+  const cluster = clusteringAnalysis({ column: 'price', k: 2 });
+  const def = {
+    data: { data: { rows: Array.from({ length: 16 }, (_, i) => ({ price: i })) } },
+    defaultTable: 'data',
+    actors: { bar: { actor: 'user' as const } },
+  };
+  const writer = buildDashboard({ ...def, analyses: { cluster } }).createSession();
+  await writer.declareAnalysis('cluster');
+  await writer.dispatch({ verb: 'select', viewId: 'bar', field: 'price', value: 4,
+    cause: { requestedBy: 'user', computedBy: 'user' } });
+  const delayed: typeof cluster = { ...cluster, async run(input, opts) {
+    started.resolve();
+    await gate.promise;
+    return cluster.run(input, opts);
+  } };
+  const session = buildDashboard({ ...def, analyses: { cluster: delayed } }).createSession();
+  const view = createSessionView(sessionSource(session));
+  const seen: (string | null)[] = [];
+  view.subscribe(() => seen.push(view.getState().cursor));
+  const replay = session.replay(writer.commits('anywhere'));
+  await started.promise;
+  await nextTurn();
+  expect(session.cursor()).not.toBe(session.head);
+  gate.resolve();
+  expect((await replay).ok).toBe(true);
+  await nextTurn();
+  expect(seen).toEqual([writer.head]);
+  expect(view.getState().selections[0]?.value).toBe(4);
+  view.dispose();
+});
 
 it('publishes a consistent first snapshot when two session writes overtake the first overview', async () => {
   const { session, view: initial } = fixture();

@@ -50,6 +50,7 @@ it('notifies after replay restores its head, including all records, without reco
   await replay.overview();
   expect(observations).toEqual([[2, true]]);
   expect(await replay.replay([])).toMatchObject({ ok: false });
+  expect(off.ready?.()).toBe(true);
   expect(replay.gaps()).toHaveLength(1);
   expect(observations).toEqual([[2, true], [2, true]]);
   off();

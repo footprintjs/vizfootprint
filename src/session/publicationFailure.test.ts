@@ -150,9 +150,13 @@ describe('escaped provider failures and replay finalization', () => {
     const s = buildDashboard(makeDashboardDef(), { providers: { data: provider } }).createSession();
     const failure = new Error('replay metadata unavailable');
     provider.columns = async (...args) => { if (s.log.records.length > 0) throw failure; return columns(...args); };
+    const ready: (boolean | undefined)[] = [];
+    const stop = s.onSessionChange!(() => ready.push(stop.ready?.()));
     const seen: unknown[] = [];
     s.log.port.listen(() => seen.push({ head: s.head, cursor: s.cursor(), selections: s.clausesFor('scatter').map(r => r.clause) }));
     await expect(s.replay(source.log.records)).rejects.toBe(failure);
+    expect(ready).toEqual([true]);
+    stop();
     expect(seen).toEqual(Array.from({ length: 2 }, () => ({ head: 's2', cursor: 's2', selections: [{ kind: 'point', field: 'category', value: 'Formal' }] })));
     expect(s.log.port.clauses()).toHaveLength(2);
   });

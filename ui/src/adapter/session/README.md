@@ -26,3 +26,5 @@ view.dispose()
 `view.getState()` returns the last published snapshot synchronously. It starts empty. Awaiting a direct `session.dispatch()` or tool call tells you the session has answered. Its view can still be reading the new state. Subscribe before the write and read the new snapshot in the listener. For example, before seeking to a newly added step, check that its ID appears in the published history. A host that needs an explicit read after a write can instead await `view.refresh()`.
 
 Set `refreshOnAction: false` to control refresh manually. Older in-process adapters without `onSessionChange` still refresh after their own view actions. Refresh separately after another writer acts on such an adapter. HTTP polling keeps its configured interval. See [the integration tests](updates.test.ts).
+
+While replay reconstructs an earlier step, an automatic view keeps its last snapshot until the session publishes the restored position. If your host needs to read the result explicitly, await replay before calling `view.refresh()`.

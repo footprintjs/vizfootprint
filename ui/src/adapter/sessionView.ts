@@ -84,7 +84,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   const notebook = rememberedNotebook();
   async function refresh(): Promise<void> {
     if (source.kind === 'session') {
-      return position.refresh(() => mapSession(source.session, options.defaultLayout, notebook), setState);
+      return position.refresh(() => mapSession(source.session, options.defaultLayout, notebook), setState, updates?.historySize);
     }
     const mine = ++pollSeq;
     try {

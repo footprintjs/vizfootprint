@@ -1,4 +1,5 @@
 import { parseAgentCall } from '../../../log/agentCall.js';
+import { changed } from '../../../def/changeSignal.js';
 import { takeNativeUndo } from '../../orderedHistory/undo/operation.js';
 import { actTarget, commitFree, readApproved, NO_COMMIT_TO_APPROVE } from '../../approvedAct.js';
 import type { MatchValue } from '../../../data/index.js';
@@ -30,6 +31,7 @@ export function mountView(session: LiveSession, viewId: string, adapter: ViewAda
     return { ok: false, gap: missingView(session, 'mountView', viewId) };
   }
   session.adapters.set(viewId, adapter);
+  changed(session);
   return { ok: true };
 }
 

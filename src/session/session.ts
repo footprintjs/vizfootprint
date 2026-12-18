@@ -164,9 +164,10 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
     this.rebuildFold(this._cursor);
   }
 
-  onSessionChange(listener: () => void): () => void {
+  onSessionChange(listener: () => void) {
     const { bookmarks, saved, journal } = this.runtime;
-    return watchChanges([this, this.gapLedger, bookmarks, saved, journal], listener);
+    const stop = watchChanges([this, this.gapLedger, bookmarks, saved, journal], listener);
+    return Object.assign(stop, { ready: () => !this._replaying });
   }
 
   get head(): string | null {

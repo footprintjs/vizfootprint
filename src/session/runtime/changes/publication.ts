@@ -44,6 +44,7 @@ export function landRecord(session: LiveSession, record: CommitRecord, operation
 export function withPublication<T>(session: LiveSession, op: GapOp, operation: (publication: PublicationScope) => T, restoreHead = false): T {
   // the position this invocation opens at is the one its reads are of (`heldGuard`)
   const publication = new PublicationScope(session.log, session._cursor);
+  if (restoreHead) session._replaying = true;
   return publication.run(() => operation(publication), [
     (failure) => {
       if (failure !== undefined && publication.hasRecords) {
@@ -59,7 +60,10 @@ export function withPublication<T>(session: LiveSession, op: GapOp, operation: (
       }
     },
     // Replay can file gaps and land many records. Read its final position once.
-    () => { if (publication.hasRecords || op === 'replay') changed(session); },
+    () => {
+      if (restoreHead) session._replaying = false;
+      if (publication.hasRecords || op === 'replay') changed(session);
+    },
   ], (cleanupError) => {
     session.gapLedger.file('effect-failed', op, `commit ${publication.lastRecord!.id} landed, but finalizing its publication also threw: ${messageOf(cleanupError)}`, publication.lastRecord!.id);
   });

@@ -10,6 +10,9 @@ export function sessionUpdates(session: SessionLike, refresh: () => Promise<void
     try {
       do {
         dirty = false;
+        // Replay schedules another read when it restores the final cursor,
+        // including on failure. Never wait on the replaying analysis itself.
+        if (stop.ready?.() === false) return;
         try {
           await refresh();
         } catch (error) {
@@ -32,6 +35,8 @@ export function sessionUpdates(session: SessionLike, refresh: () => Promise<void
 
   return {
     read,
+    // Native history is append-only, including when the active path changes.
+    historySize: () => session.commits('anywhere').length,
     async afterAction() {
       // A synchronous seek can return just before its queued change notification.
       await Promise.resolve();

@@ -16,11 +16,15 @@ export function nativePosition() {
     async refresh(
       project: () => Promise<{ state: SessionViewState; asOf: string }>,
       publish: (state: SessionViewState) => void,
+      historySize?: () => number,
     ) {
       if (generation === undefined) return;
       const read = ++generation;
+      const size = historySize?.();
       const next = await project();
-      if (read !== generation) return;
+      // A commit can land after overview() answered but before its publication
+      // queues our notification. Leave that read to the pending notification.
+      if (read !== generation || size !== historySize?.()) return;
       published = { ...next, path: next.state.paths.current };
       publish(next.state);
     },
