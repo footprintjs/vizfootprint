@@ -1,5 +1,5 @@
 /**
- * CLEAR EVERY SELECTION IN FORCE, AS ONE ACT — the one rule, below any screen
+ * CLEAR EVERY SELECTION IN FORCE, AS ONE ACT — the shared rule, below any screen
  * or port. The screen's `clearAll` (`vizfootprint/ui`) and the agent's
  * `clear_all` both send the act it builds ({@link clearAllAction}); the
  * screen's one-view `clear` sends the kind-faithful clear of that one view

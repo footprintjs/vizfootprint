@@ -38,7 +38,7 @@ export interface Overview {
   readonly defaultTable: string;
   readonly views: readonly ViewInfo[];
   /**
-   * The prose plane's one non-view subject: the DASHBOARD's own words at the
+   * The chart text layer's one non-view subject: the DASHBOARD's own words at the
    * cursor (`describe` with viewId `'dashboard'`) — its `caption` is the
    * summary of what the whole cockpit shows now, judged stale on its basis
    * like any view's slot; `proposals` = the drafts on the table for it.
@@ -149,7 +149,7 @@ export interface Overview {
   readonly time: TimeState;
   /** Named paths (BR-1): the refs, where HEAD is, and the ref-event journal. */
   readonly paths: PathsState;
-  /** RP-3: the agent-authored charts registered this session + their ledger status. */
+  /** the agent-authored charts registered this session + their ledger status. */
   readonly charts: readonly ChartInfo[];
   /** Layer 4: the materialized link graph — what each view's emission does to every other view (src/links). */
   readonly links: LinkGraph;

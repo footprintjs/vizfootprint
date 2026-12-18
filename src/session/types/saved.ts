@@ -3,7 +3,7 @@ import type { CommitRecord } from '../../log/index.js';
 import type { ProseStatus, ProposalStatus } from '../../prose/index.js';
 import type { SavedClause, SavedSelection, Bookmark } from '../../def/types.js';
 
-/** One note on the dashboard: words with an author and refs, addressed `note:<id>` in the prose plane. */
+/** One note on the dashboard: words with an author and refs, addressed `note:<id>` in the chart text layer. */
 export interface NoteInfo {
   readonly id: string;
   readonly prose: readonly ProseStatus[];

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { localSuites } from './scripts/testing/localSuites.mjs';
 // The doors resolve to SOURCE in a test run and to dist everywhere else —
 // vitest.alias.mjs says why, and is the one list all three configs share.
 import { vizfootprintAliases } from './vitest.alias.mjs';
@@ -19,6 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const own = (...globs: readonly string[]): string[] => globs.map((g) => path.join(HERE, g));
 
 export default defineConfig({
+  plugins: [localSuites()],
   // `dedupe`: this run globs the ui suite too; React is a peer, and one copy is the contract.
   resolve: { alias: vizfootprintAliases, dedupe: ['react', 'react-dom'] },
   test: {

@@ -1,57 +1,70 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { atRelease, guideFiles, isGuide } from '../../scripts/guides/release-links.mjs';
+import { atRelease, guideFiles, installGuide, isGuide } from '../../scripts/guides/release-links.mjs';
 import { brokenLinks } from '../../scripts/release/consumer/readme-links.mjs';
+import { packWorkspace } from '../../scripts/release/unified/pack.mjs';
+import { verifyPackedFiles } from '../../scripts/release/snapshot.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-/** What npm would pack for one package, read from the checkout: its files and version. Nothing is written into it. */
-function packed() {
+/** Check the final staged npm archive. Local guides can point into the source checkout. */
+function packed(manifest, onTestFinished) {
   const cache = mkdtempSync(join(tmpdir(), 'viz-pack-list-'));
-  try {
-    const args = ['pack', '--workspaces=false', '--dry-run', '--json', '--ignore-scripts', '--cache', cache];
-    const [report] = JSON.parse(execFileSync('npm', args, {
-      cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, npm_config_update_notifier: 'false' }, shell: process.platform === 'win32',
-    }));
-    return { files: report.files.map((file) => file.path), version: report.version };
-  } finally {
-    rmSync(cache, { recursive: true, force: true });
-  }
+  onTestFinished(() => rmSync(cache, { recursive: true, force: true }));
+  const npm = (args, capture, cwd = ROOT) => execFileSync('npm', [...args, '--cache', cache], {
+    cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, npm_config_update_notifier: 'false' }, shell: process.platform === 'win32',
+  });
+  const [report] = packWorkspace(npm, ROOT, manifest, cache);
+  verifyPackedFiles(manifest, report);
+  execFileSync('tar', ['-xzf', report.filename], { cwd: cache });
+  const read = file => readFileSync(join(cache, 'package', file), 'utf8');
+  return { files: report.files.map(file => file.path), version: report.version, read };
 }
 
 describe('a guide that ships in a package', () => {
-  it('resolves every link inside the actual package or its release source', { timeout: 60_000 }, () => {
-    const { files, version } = packed();
+  it('resolves every link inside the actual package or its release source', { timeout: 60_000 }, ({ onTestFinished }) => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    const { files, version, read } = packed(manifest, onTestFinished);
     // Readers follow a release link to the measurements. The guide and fixtures stay in Git.
     expect(files.filter(file => file === 'PERFORMANCE.md' || file.startsWith('bench/'))).toEqual([]);
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const inventory = guideFiles('', manifest.files);
     for (const dir of ['', ...manifest.workspaces]) {
-      expect(files).toContain(posix.join(dir, 'README.md'));
-      expect(files.some(f => f.startsWith(posix.join(dir, 'src') + '/'))).toBe(true);
+      const path = posix.join(dir, 'README.md');
+      const anchors = text => [...text.matchAll(/\]\([^)]*(#[^\s)]+)\)/g)].map(match => match[1]);
+      expect(anchors(read(path)), path).toEqual(anchors(readFileSync(join(ROOT, path), 'utf8')));
     }
+    expect(files).toContain('dist/links/route.js');
+    expect(files.filter(f => /\.(?:js|cjs|d\.ts)$/.test(f) && /^\/\/# sourceMappingURL=/m.test(read(f)))).toEqual([]);
+    const tag = 'v' + version;
+    expect(read('src/library.md')).toContain(`${REPOSITORY}/blob/${tag}/src/agent/index.ts`);
     expect(inventory).toEqual(files.filter(isGuide).sort());
+    // The source guides the package links to remain subject to the same
+    // link and import checks, including those outside the installed set.
+    const checkout = file => readFileSync(join(ROOT, file), 'utf8');
+    const source = ['', ...manifest.workspaces].flatMap(dir => {
+      const tree = posix.join(dir, 'src');
+      return readdirSync(join(ROOT, tree), { recursive: true }).map(name => posix.join(tree, name.replaceAll('\\', '/')));
+    });
+    const inRepository = path => existsSync(join(ROOT, path));
+    const checkoutFiles = [...new Set([...files, ...source])];
+    expect(brokenLinks({ files: checkoutFiles, version, read: checkout, inRepository })).toEqual([]);
+    expect(brokenLinks({ files, version, read, inRepository })).toEqual([]);
     // Migration tables can name the old packages, but a copied command must work today.
     const splitImport = /\b(?:import|from)\s*\(?\s*['"]vizfootprint-(?:ui|studio|vega-lite)\b/;
     const splitInstall = /\bnpm (?:i|install) [^\n]*\bvizfootprint-(?:ui|studio|vega-lite)\b/;
-    for (const file of files.filter(f => isGuide(f) || (f.startsWith('skills/') && f.endsWith('.mjs')))) {
-      const text = readFileSync(join(ROOT, file), 'utf8');
+    for (const file of checkoutFiles.filter(f => isGuide(f) || (f.startsWith('skills/') && f.endsWith('.mjs')))) {
+      const text = files.includes(file) ? read(file) : checkout(file);
       expect(text, file).not.toMatch(splitImport);
       expect(text, file).not.toMatch(splitInstall);
       for (const [, name] of text.matchAll(/`vizfootprint\/((?:ui|studio|vega-lite)(?:\/[\w./-]+)?)`/g)) {
         expect(manifest.exports['./' + name], file).toBeDefined();
       }
     }
-    expect(brokenLinks({
-      files, version,
-      read: (file) => readFileSync(join(ROOT, file), 'utf8'),
-      inRepository: (path) => existsSync(join(ROOT, path)),
-    })).toEqual([]);
   });
 
   it('retags guides, source folders and images through stable and preview releases', () => {
@@ -73,6 +86,32 @@ describe('a guide that ships in a package', () => {
   });
 
   const REPOSITORY = 'https://github.com/footprintjs/vizfootprint';
+  it('updates only matching stable install archives and keeps them usable during previews', () => {
+    const download = version => new URL('v' + version + '/vizfootprint-' + version + '.tgz',
+      REPOSITORY + '/releases/download/').href;
+    const stable = download('11.0.0');
+    for (const version of ['11.0.1-beta.1', '11.1.0-rc.2', '11.0.1+snapshot.1']) {
+      expect(atRelease(stable, version)).toBe(stable);
+    }
+    const text = link => [
+      'npm install ' + link, '[archive](' + link + ')', link + '?raw=true',
+      stable.replace('footprintjs/', 'someone/'), stable.replace('/v11.0.0/', '/v9.0.0/'),
+      stable + '.sha256', stable.replace('vizfootprint-', 'other-'), download('11.0.0-beta.1'),
+    ].join('\n');
+    expect(atRelease(text(stable), '11.0.1')).toBe(text(download('11.0.1')));
+  });
+
+  it('rewrites only excluded source links while preserving local files, headings, queries and examples', () => {
+    const source = path => [
+      '[guide](src/guide.md)', '[entry](<' + path + '#L7> "source")',
+      '[entry]: ' + path + '?raw=true', '<a href="' + path + '">source</a>',
+      '<!-- [comment](src/index.ts) -->', '`[literal](src/index.ts)`',
+      '```md', '[literal](src/index.ts)', '```',
+    ].join('\n');
+    expect(installGuide('ui/README.md', source('src/index.ts'), new Set(['ui/src/guide.md']), '11.0.1'))
+      .toBe(source(REPOSITORY + '/blob/v11.0.1/ui/src/index.ts'));
+  });
+
   /** The wrong links of a package that holds these guides and `src/a.ts`, from a checkout that also holds `ui/README.md`. */
   const wrong = (texts) => brokenLinks({
     files: [...Object.keys(texts), 'src/a.ts'],

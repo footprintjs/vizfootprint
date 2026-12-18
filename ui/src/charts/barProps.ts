@@ -58,7 +58,7 @@ export interface BarDatum extends HoverRows {
 export interface VizBarProps {
   /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
   readonly measurement?: import('./measurement.js').ChartMeasurement;
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly data: readonly BarDatum[];
@@ -76,7 +76,7 @@ export interface VizBarProps {
    * of that bar's total a highlight keeps. Host-computed, like `data`. Absent, or
    * naming no bar of this chart = an ordinary chart. Once it names any bar, a
    * count that is not a number from 0 to the bar's total (and a bar it does not
-   * name) is drawn as not known (`./share/README.md`, the one rule).
+   * name) is drawn as not known (`./share/README.md`, the shared rule).
    */
   readonly highlight?: readonly BarDatum[];
   /** The DATA field the category axis encodes (also the emit field) — a default, overridden by `encoding.category`. */
@@ -86,7 +86,7 @@ export interface VizBarProps {
   readonly colorOf?: (category: string) => string;
   /** The selected category (controlled). Omit it and the outline derives from `selection`'s own point clause. */
   readonly selected?: string | null;
-  /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
+  /** The clause-addressable crossfilter selection — feeds the `selected` derivation. */
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a bar any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bar, or focus on it, says the bar's row ids. */
   readonly hover?: HoverPort;

@@ -17,11 +17,20 @@ The demo and the documentation site also stay private.
 | Check | What it verifies |
 | --- | --- |
 | [lockstep](lockstep.mjs) and [export generation](unified/manifest.mjs) | Manifest names, private build workspaces, version alignment, lock entries, licenses and public paths. |
-| [Package tests](../../ui/packaging.test.mjs) | One manifest, production source and declarations, built modules, lazily loaded entries and a real Node import. |
-| [Snapshot](snapshot.mjs) | Every export target exists. CI retains the archive, both checksums, npm reports and the source and run identity. |
+| [Package tests](../../ui/packaging.test.mjs) | One manifest, declarations, all built modules and styles, lazily loaded entries and a real Node import. |
+| [Snapshot](snapshot.mjs) | Every export target exists. Production source and maps stay out. The archive must be smaller than 3,000,000 bytes. CI retains the archive, both checksums, npm reports and the source and run identity. |
 | [Install proof](installProof.mjs) | All public entries resolve to this release in a workspace with an older installation nearby. |
 
 ## Examples and generated guides
+
+Measure the final archive from `npm run pack:release`. A direct `npm pack` in
+the checkout runs before release staging. The [packer](unified/pack.mjs)
+removes private workspace scripts and source map references, compacts each
+core module separately, and keeps the original declaration documentation.
+It preserves the file list from npm's dry run. Users can still open selected
+guides offline. Links to other guides and implementation files open the same
+release tag, including any section or line anchors. For debugging, use the
+[local build with maps](../../PACKAGING.md#debug-a-release).
 
 Keep runnable code in the example files. Run `npm run docs:generate` to rebuild the [index](../../examples/README.md), the [two-turn guide](../../skills/vizfootprint/README.md) and the comparison from a mounted chart click. Commit the reviewed output with the code. `npm run docs:check` recomputes it without writing, checks the links and executes the root guide.
 

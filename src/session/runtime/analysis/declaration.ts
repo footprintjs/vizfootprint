@@ -5,7 +5,7 @@ import type { DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
 
 /**
- * THE ONE RULE for a commit that carries a declaration, on replay: the
+ * The shared rule for a commit that carries a declaration, on replay: the
  * declaration it carries takes force, and its commit is who declared it —
  * unless it is the declaration already in force (the same record, carried
  * again by a plain run of it, or re-declared unchanged), whose declarer

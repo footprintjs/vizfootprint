@@ -29,7 +29,7 @@ export interface BoxPlotDatum {
 }
 
 export interface VizBoxPlotProps {
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   /** READY per-category summaries, host-computed (the chart never computes a quantile). */
@@ -44,7 +44,7 @@ export interface VizBoxPlotProps {
   readonly countLabel?: string;
   /** The selected category (controlled). Omit it and the outline derives from `selection`'s own point clause. */
   readonly selected?: string | null;
-  /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
+  /** The clause-addressable crossfilter selection — feeds the `selected` derivation. */
   readonly selection?: RenderSelection;
   /** Columns offered by the encoding pickers (from adapter state). */
   readonly columns?: readonly ColumnView[];
@@ -66,7 +66,7 @@ export interface VizBoxPlotProps {
   readonly encoding?: ViewEncoding;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly onReencode?: (viewId: string, channel: string, field: string) => void;
-  /** Contract mode (RP-1 `reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
+  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
   readonly onReencodeRequest?: (channel: string) => void;
   readonly width?: number;
   readonly height?: number;

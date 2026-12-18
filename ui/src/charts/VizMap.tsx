@@ -81,7 +81,7 @@ export interface VizMapProps {
   /** Optional projected camera and clip, shared with the layers in vizfootprint/ui/geo. */
   readonly mapSpace?: MapSpace;
   readonly overlay?: ReactNode;
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   /** GeoJSON FeatureCollection; each feature's `properties[nameProperty]` is its region name. */
@@ -103,9 +103,9 @@ export interface VizMapProps {
   readonly valueKind?: 'count' | 'metric';
   /** The unit word for tooltips/legend (default `'rows'`). */
   readonly valueLabel?: string;
-  /** The selected region (controlled). Omit it and the outline derives from `selection`'s own point clause (RP-1). */
+  /** The selected region (controlled). Omit it and the outline derives from `selection`'s own point clause. */
   readonly selected?: string | null;
-  /** The clause-addressable crossfilter selection (RP-1) — feeds the `selected` derivation. */
+  /** The clause-addressable crossfilter selection — feeds the `selected` derivation. */
   readonly selection?: RenderSelection;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly width?: number;

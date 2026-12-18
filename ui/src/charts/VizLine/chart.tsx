@@ -1,3 +1,4 @@
+import { type RawLineProps, useLineRows } from '../observations/line.js';
 import type { VizLineProps } from './types.js';
 import type { JSX } from 'react';
 import { useLineScales } from './scales.js';
@@ -24,9 +25,12 @@ import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { EncodingPicker } from '../EncodingPicker.js';
 import { boundField } from '../binding.js';
 
-export function VizLine(props: VizLineProps): JSX.Element {
-  const layout = useLineScales(props);
-  const marks = useLineMarks(props, layout);
+export function VizLine(props: RawLineProps): JSX.Element;
+export function VizLine(props: VizLineProps): JSX.Element;
+export function VizLine(inputProps: VizLineProps | RawLineProps): JSX.Element {
+  const { props, aggregate, readingLabel, missingSeries } = useLineRows(inputProps);
+  const layout = useLineScales(props, aggregate, missingSeries);
+  const marks = useLineMarks(props, layout, readingLabel);
   const {
     top, bottom, band, dateField, painted, windowX, xKind, kind, x, y, yKind, valueField, placed,
     data, yLabel, xLabel, viewId, columns, banded, hasOutside, scoped, contributors, onEmit,
@@ -74,7 +78,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   const seriesGroups = noPlot || cramped !== undefined ? [] : placed.map((s, run) =>
     controls.group(s.name, layer[run]!.visible, keyActions));
   useChartDescription(includeValues => ({
-    viewId, kind: 'line', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
+    viewId, kind: 'line', unitlessY: aggregate === 'count', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: noPlot ? 'No room for the date-order notes and plot' : cramped,
     channels: {
       x: {
@@ -85,9 +89,9 @@ export function VizLine(props: VizLineProps): JSX.Element {
       color: colorField === undefined ? undefined : { field: colorField, scale: 'band' },
     },
     ...describeLineMarks({
-      nearby, measurement: props.measurement, includeValues,
+      nearby, measurement: props.measurement, includeValues, aggregate,
       painted, draw: draw.status, zoomed: !!windowX, hasOutside, dots,
-      series: placed.length, data: data.length, scoped: scoped.length, contributors, filtered: props.undrawn?.filtered,
+      series: placed.length, data: inputProps.data.length, scoped: scoped.length + missingSeries, contributors, filtered: props.undrawn?.filtered,
       canEmit: !!onEmit, canZoom: gestures.on, canReencode: !!(drawY && !props.measurement && (onReencode || onReencodeRequest)),
       canSelect: !!(banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)),
       canHover: !!(voiced && painted && layer.some(run => run.visible)),
@@ -117,7 +121,7 @@ export function VizLine(props: VizLineProps): JSX.Element {
   // WHY IT IS EMPTY, when no point is painted: the host's count, or the chart's own counts
   const empty = nothingDrawn({
     drawn: painted,
-    given: data.length,
+    given: inputProps.data.length,
     ...(props.undrawn === undefined ? {} : { undrawn: props.undrawn }),
     takes: 'number or date',
     said: [excludedNote(unheld), noValueNote(missing), undatedNote(unplaced), valuesUndrawn === '' ? '' : ` — ${valuesUndrawn}`],

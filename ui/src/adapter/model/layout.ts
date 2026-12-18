@@ -91,10 +91,10 @@ export function parseLayout(raw: Readonly<Record<string, string>> | undefined, f
 }
 
 /**
- * An agent-authored chart (RP-3): a runtime-proposed spec that passed the
+ * An agent-authored chart: a runtime-proposed spec that passed the
  * governed pipeline (schema-valid → capability-check → LORD++ hypothesis) and
  * is now a real, renderable cockpit cell. The `spec` is the gated Vega-Lite
- * JSON a consumer binds via its own RP-2 bridge (the ui package never depends
+ * JSON a consumer binds via its own Vega-Lite bridge (the ui package never depends
  * on a bridge — the consumer supplies the renderer).
  */
 export interface ChartCellView {

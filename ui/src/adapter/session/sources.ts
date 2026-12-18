@@ -1,6 +1,7 @@
 import type { Actor, Cause } from 'vizfootprint/cause';
 import type { CommitRecord } from 'vizfootprint/log';
 import type {
+  InteractionSession,
   Overview,
   GapRow,
   BranchInfo,
@@ -23,7 +24,7 @@ import type { PathEventView } from '../model/paths.js';
 import type { ViewEncoding } from '../model/charts.js';
 
 /** The subset of a vizfootprint `InteractionSession` the adapter reads/drives. */
-export interface SessionLike {
+export interface SessionLike extends Pick<InteractionSession, 'onSessionChange'> {
   overview(): Promise<Overview> | Overview;
   gaps(): readonly GapRow[];
   branches(): readonly BranchInfo[];
@@ -44,7 +45,7 @@ export interface SessionLike {
   restorePath(name: string, opts?: { as?: Actor }): unknown;
   discardFromHere(opts?: { at?: string; as?: Actor }): unknown;
   adoptPath(name: string, opts?: { as?: Actor }): Promise<RawAdoptResult> | RawAdoptResult;
-  /** RP-3: agent-authored charts (with their gated specs). Optional — a pre-RP-3 session simply has none. */
+  /** agent-authored charts (with their gated specs). Optional — a legacy session simply has none. */
   charts?(): readonly RawChart[];
   // ── saved selections: saved LOGIC in the library's store, beside the log ──
   // WRITE doors only. These are not dispatch verbs — naming a picture lands no
@@ -153,7 +154,7 @@ export interface RawPollState {
   readonly notJudged?: unknown;
   readonly defaultTable?: string;
   readonly mode?: string;
-  /** RP-3: the agent-authored charts (`session.charts()` serialized). */
+  /** the agent-authored charts (`session.charts()` serialized). */
   readonly charts?: readonly RawChart[];
   /** LY-1: the layout fold (`overview().layouts` serialized) — scope → prop → value. */
   readonly layouts?: Readonly<Record<string, Readonly<Record<string, string>>>>;

@@ -1,7 +1,7 @@
 /**
  * THE TEXT TOOL — a note on the dashboard as a cockpit cell.
  *
- * A note is words with an author and refs: the prose plane's `note:<id>`
+ * A note is words with an author and refs: the chart text layer's `note:<id>`
  * subject. Reading it shows the title, the body with each cited phrase as its
  * own link (a click seeks the commit or the bookmark; pointing never does), and
  * whether the words went stale.

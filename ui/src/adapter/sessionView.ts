@@ -18,6 +18,7 @@
  * of `ViewInfo.encodings` is now `selectionKinds`.
  */
 
+import { sessionUpdates } from './session/updates.js';
 import { nativePosition } from './nativePosition.js';
 import { emptyState, type SessionViewState } from './model/state.js';
 import { rememberedNotebook } from './notebook.js';
@@ -83,7 +84,7 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   const notebook = rememberedNotebook();
   async function refresh(): Promise<void> {
     if (source.kind === 'session') {
-      return position.refresh(() => mapSession(source.session, options.defaultLayout, notebook), setState);
+      return position.refresh(() => mapSession(source.session, options.defaultLayout, notebook), setState, updates?.historySize);
     }
     const mine = ++pollSeq;
     try {
@@ -101,14 +102,17 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
   }
 
   const getState: SessionView['getState'] = () => state;
-  const actions = actionContext(source, options, endpoints, doFetch, getState, position, refresh);
+  const updates = source.kind === 'session' && options.refreshOnAction !== false
+    ? sessionUpdates(source.session, refresh, position.invalidate)
+    : undefined;
+  const actions = actionContext(source, options, endpoints, doFetch, getState, position, updates?.afterAction ?? refresh);
   const view: SessionView = {
     getState,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    refresh,
+    refresh: updates?.read ?? refresh,
     ...selectionActions(actions),
     ...chartActions(actions),
     ...layoutActions(actions),
@@ -119,17 +123,18 @@ export function createSessionView(source: SessionViewSource, options: SessionVie
     ...pathActions(actions),
 
     dispose() {
+      updates?.dispose();
       position.dispose();
       if (timer) clearInterval(timer);
       listeners.clear();
     },
   };
 
-  // poll sources tick on their own interval (in-process sessions refresh on action)
+  // Poll sources tick on their own interval.
   if (source.kind === 'poll' && source.intervalMs && source.intervalMs > 0) {
     timer = setInterval(() => void refresh(), source.intervalMs);
   }
-  void refresh();
+  void view.refresh().catch(() => {});
 
   return view;
 }

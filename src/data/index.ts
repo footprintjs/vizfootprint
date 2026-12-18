@@ -302,3 +302,4 @@ export { sqlRegionAdapter } from './regions/sql.js';
 export type { RegionAdapter, RegionQuery, RegionOptions, RegionCounts, RegionResult } from './regions/types.js';
 export { executeBySize, type ExecutionOptions } from './executeBySize.js';
 export type { ExecutionBudget } from './eligibleEngines.js';
+export { aggregateChartRows, missingPosition, observationReader, type ChartAggregate, type ObservationFields } from './chartRows/index.js';

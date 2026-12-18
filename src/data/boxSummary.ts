@@ -40,7 +40,7 @@
  * full ISO otherwise. Mixing numbers and dates in one call is an error (like
  * `equalWidthBins`: summarize one column at a time). Unusable values (NaN,
  * non-finite numbers, text that names no moment) are skipped, never guessed.
- * A date string is read by the one rule a range reads an end by
+ * A date string is read by the shared rule a range reads an end by
  * (`./rangeEnd.ts` · `momentOf`): a date-time with no zone is UTC in every
  * zone, and `Jan 5 2020` or `2024-02-30` is no date.
  *

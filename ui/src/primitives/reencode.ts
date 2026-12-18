@@ -4,7 +4,7 @@
  *
  *   - CONTRACT mode (`onReencodeRequest` present): an axis-label click asks
  *     the HOST to re-encode the channel — the host owns the picker and the
- *     `reencode` verb (RP-1's `reencodeRequest` callback); the chart's
+ *     `reencode` verb (`reencodeRequest` callback); the chart's
  *     built-in picker never opens.
  *   - convenience mode (no `onReencodeRequest`): the chart's built-in
  *     `<EncodingPicker>` opens on the channel; `pickerChannel` drives it and

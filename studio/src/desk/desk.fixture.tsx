@@ -42,6 +42,20 @@ export function openLibrary(key?: 'id'): { readonly view: SessionView; readonly 
   return { session, view: createSessionView(sessionSource(session), { as: 'user' }) };
 }
 
+/** Direct session writes finish before the desk's async projection. Wait for the published history. */
+export function historyReady(view: SessionView, count: number): Promise<void> {
+  return new Promise(resolve => {
+    function check() {
+      if (view.getState().commits.length === count) {
+        stop();
+        resolve();
+      }
+    }
+    const stop = view.subscribe(check);
+    check();
+  });
+}
+
 /**
  * The host's cells. Each reads its own field off the PROJECTION rather than
  * naming a column here — the whole point of the callback: re-encode the bar and

@@ -5,7 +5,7 @@ import type { LayoutPreset } from '../model/layout.js';
 export interface SessionViewOptions {
   /** The acting principal for UI-initiated commits. Default `'user'`. */
   readonly as?: Actor;
-  /** Refresh the snapshot after each action (default true). */
+  /** Refresh after actions and watch supported native sessions for external changes. Set false to refresh manually. */
   readonly refreshOnAction?: boolean;
   /** Only for a polling host whose bookmark endpoint returns a dispatch result. */
   readonly bookmarkReplies?: boolean;

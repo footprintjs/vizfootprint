@@ -31,7 +31,7 @@
  *     ({@link binRange}, the one owner beside the count): every bin but the
  *     last lands `[x0, { exclusive: x1 }]`, the last `[x0, x1]`, so a press
  *     selects exactly the rows the bin counts. For dates both read the
- *     INSTANT (a range by the one rule for its ends, `./rangeEnd.ts`), so a
+ *     INSTANT (a range by the shared rule for its ends, `./rangeEnd.ts`), so a
  *     column mixing offsets, a UTC instant written without milliseconds and a
  *     maximum on a UTC midnight are selected as they are counted (pinned in
  *     `bins.test.ts`). A bin reads a cell by the same rule a range reads an
@@ -84,7 +84,7 @@ export function binLocator(bins: Bins): (value: unknown) => number | null {
 /** A value's position in the number domain, or null when it does not belong. */
 const numberAt = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
-/** A value's instant in the date domain (the one rule a range reads an end by), or null when it does not belong. */
+/** A value's instant in the date domain (the shared rule a range reads an end by), or null when it does not belong. */
 const instantAt = (value: unknown): Instant | null => (typeof value === 'string' ? instantOfValue(value) : null);
 
 /** {@link binLocator} over one domain's positions and its order. */

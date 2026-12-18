@@ -1,3 +1,4 @@
+import type { ChartAggregate } from 'vizfootprint/data';
 import { CompensatedSum } from 'vizfootprint/data';
 import { lineXMissing, lineSections } from '../positions/line.js';
 import { epochOf, bandOrder, placeable, type ScaleKind } from '../../primitives/scales.js';
@@ -150,14 +151,21 @@ function bucketise(data: readonly LinePoint[]): Map<string | undefined, Map<stri
   return bySeries;
 }
 
-/** Mean per (series, position): each series' points in position order, only where it has a bucket. */
-function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): SeriesGeom[] {
+/** A bucket with no finite readings is a gap, including for counts. */
+function bucketValue(b: Bucket, aggregate?: ChartAggregate): number {
+  if (!b.n) return NaN;
+  if (aggregate === 'count') return b.n;
+  if (typeof b.sum === 'number') return b.sum;
+  return aggregate === 'sum' ? b.sum.total() : b.sum.mean(b.n);
+}
+
+function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[], aggregate?: ChartAggregate): SeriesGeom[] {
   const byKey = new Map(positions.map(pos => [pos.key, pos]));
   return [...bucketise(data)].map(([name, buckets]) => ({
     name,
     points: [...buckets.values()].flatMap((b) => {
       const pos = byKey.get(b.key);
-      return pos ? [{ ...pos, mean: typeof b.sum === 'number' ? b.sum : b.sum.mean(b.n), n: b.n, ids: b.ids, allContributorsNamed: b.allContributorsNamed, section: b.section }] : [];
+      return pos ? [{ ...pos, mean: bucketValue(b, aggregate), n: b.n, ids: b.ids, allContributorsNamed: b.allContributorsNamed, section: b.section }] : [];
     }).sort((a, b) => a.section - b.section || a.at - b.at),
   }));
 }
@@ -169,18 +177,18 @@ function seriesOf(data: readonly LinePoint[], positions: readonly XPosition[]): 
  * number that is not finite) — which is the date arm's own law, now asked
  * through {@link runPositionOf} so a numeric run keeps it for free.
  */
-export function runGeometry(data: readonly LinePoint[]): { series: SeriesGeom[]; positions: XPosition[] } {
+export function runGeometry(data: readonly LinePoint[], aggregate?: ChartAggregate): { series: SeriesGeom[]; positions: XPosition[] } {
   const placed = data.filter((p) => runPositionOf(p) !== null);
   const ats = new Map<string, number>();
   for (const p of placed) ats.set(keyOf(p), runPositionOf(p)!);
   const positions = [...ats.entries()].map(([key, at]) => ({ key, at })).sort((a, b) => a.at - b.at);
-  return { series: seriesOf(data, positions), positions };
+  return { series: seriesOf(data, positions, aggregate), positions };
 }
 
 /** A BAND's geometry: one position per slot, in the band's order, and the series over those slots. */
-export function bandGeometry(data: readonly LinePoint[], band: readonly string[]): { series: SeriesGeom[]; positions: XPosition[] } {
+export function bandGeometry(data: readonly LinePoint[], band: readonly string[], aggregate?: ChartAggregate): { series: SeriesGeom[]; positions: XPosition[] } {
   const positions = band.map((key, at) => ({ key, at }));
-  return { series: seriesOf(data, positions), positions };
+  return { series: seriesOf(data, positions, aggregate), positions };
 }
 
 /**
@@ -190,6 +198,7 @@ export function bandGeometry(data: readonly LinePoint[], band: readonly string[]
  */
 export function projectSeries(series: readonly SeriesGeom[], band: boolean, x: ScaleKind | undefined, y: ScaleKind | undefined) {
   let excluded = 0;
+  let overflow = 0;
   let contributors = 0;
   const placed = series.map(({ name, points }) => {
     const runs: SeriesPoint[][] = [];
@@ -197,9 +206,10 @@ export function projectSeries(series: readonly SeriesGeom[], band: boolean, x: S
     let complete = true;
     for (const p of points) {
       if (!placeable(x, p.at) || !placeable(y, p.mean)) {
-        // Only the log scale can refuse a finite position or mean. A missing
-        // observation is already counted in the chart's missing-value note.
-        if (p.n || !placeable(x, p.at)) excluded++;
+        // A sum of finite values can exceed the numeric range even on a
+        // linear scale. A bucket without readings already has a missing-value note.
+        if (p.n && !Number.isFinite(p.mean)) overflow++;
+        else if (p.n || !placeable(x, p.at)) excluded++;
         complete = false;
         prev = undefined;
         continue;
@@ -211,5 +221,5 @@ export function projectSeries(series: readonly SeriesGeom[], band: boolean, x: S
     }
     return { name, runs, points: complete ? points : runs.flat() };
   });
-  return { placed, contributors, excluded };
+  return { placed, contributors, excluded, overflow };
 }

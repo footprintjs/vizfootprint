@@ -1,3 +1,4 @@
+import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
 import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
 import { tableFilledBy } from '../../../def/actFilled.js';
@@ -13,7 +14,10 @@ import { aggregateOf } from '../analysis/tables.js';
 
 /** One refusal shape for every arm of {@link replay}'s judge — filed, then handed back. */
 export function replayRefusal(session: LiveSession, detail: string): { ok: false; gap: GapRow } {
-  return { ok: false, gap: session.gapLedger.file('guard-failed', 'replay', detail) };
+  const gap = session.gapLedger.file('guard-failed', 'replay', detail);
+  // Admission failed before the replay publication could open.
+  changed(session);
+  return { ok: false, gap };
 }
 
 /**

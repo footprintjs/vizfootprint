@@ -12,7 +12,7 @@ import type { UndrawnRows } from '../../contract/marks/types.js';
 export interface VizHistogramProps {
   /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
   readonly measurement?: import('../measurement.js').ChartMeasurement;
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   /** READY bins, in edge order — host-computed (the chart never bins or counts). */
@@ -25,7 +25,7 @@ export interface VizHistogramProps {
   readonly countLabel?: string;
   /** CSS colour of a bin’s solid highlighted part. Defaults to the bin colour. */
   readonly highlightColor?: string;
-  /** The clause-addressable crossfilter selection (RP-1) — the own-interval outline + click-again-clear derive from it. */
+  /** The clause-addressable crossfilter selection — the own-interval outline + click-again-clear derive from it. */
   readonly selection?: RenderSelection;
   /** The host's hover and the `hover` verb (`./hover`): a bin any of whose rows is hovered wears the outline (dashed when only some are) and says how many in its name; the pointer over a bin, or focus on it, says the bin's row ids. */
   readonly hover?: HoverPort;
@@ -55,7 +55,7 @@ export interface VizHistogramProps {
   readonly encoding?: ViewEncoding;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly onReencode?: (viewId: string, channel: string, field: string) => void;
-  /** Contract mode (RP-1 `reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
+  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
   readonly onReencodeRequest?: (channel: string) => void;
   readonly width?: number;
   readonly height?: number;

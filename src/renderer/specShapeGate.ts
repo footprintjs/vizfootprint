@@ -1,6 +1,6 @@
 /**
  * The PURE, runtime-free chart-spec shape gate — the ONE place the renderer
- * protocol's structural rules live (RP-3 / D28). It answers "may an
+ * protocol's structural rules live. It answers "may an
  * agent-proposed chart spec ride the governed pipeline at all?" over a plain
  * JSON object, with NO Vega-Lite runtime (not even a `import type` from
  * `vega-lite`): a spec is an opaque `Record<string, unknown>`.
@@ -176,7 +176,7 @@ export type ChartShapeVerdict =
   | { readonly ok: false; readonly reason: ChartGateReason; readonly detail: string; readonly facts: SpecShapeFacts };
 
 /**
- * The governed pipeline's shape gate (RP-3 stages "schema-valid" +
+ * The governed pipeline's shape gate (validation stages "schema-valid" +
  * "capability-check"): a spec passes iff it is a single-view object with a mark
  * that carries no host-owned transforms. Order matters — a not-an-object spec
  * can't be inspected for composition, and composition is reported before the

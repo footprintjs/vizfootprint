@@ -1,3 +1,4 @@
+import { changed } from '../../../def/changeSignal.js';
 import { restoreSavedInto } from '../../../def/restore.js';
 import { PICTURE_ID_PREFIX, mintRecordId } from '../../../def/recordIds.js';
 import type { Actor } from '../../../cause/index.js';
@@ -26,6 +27,7 @@ export function replaceSaved(session: LiveSession, id: string, next: SavedSelect
   const at = store.list.findIndex((c) => c.id === id);
   if (next === null) store.list.splice(at, 1);
   else store.list[at] = next;
+  changed(store);
 }
 
 export function restoreSaved(session: LiveSession, list: readonly RestorableSaved[]): RestoreResult {
@@ -41,6 +43,7 @@ export function saveSelection(session: LiveSession, name: string, source: SaveSe
   const on = { table: session.defaultTable, version: session.sourceVersion(session.defaultTable) };
   const saved: SavedSelection = { id: mintRecordId(PICTURE_ID_PREFIX, session.runtime.saved), name: trimmed, conditions: gathered.conditions, by: as, at: new Date().toISOString(), on, ...(gathered.from.length > 0 ? { from: gathered.from } : {}) };
   session.runtime.saved.list.push(saved);
+  changed(session.runtime.saved);
   return { ok: true, saved };
 }
 

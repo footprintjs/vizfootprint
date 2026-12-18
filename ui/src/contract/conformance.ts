@@ -1,5 +1,5 @@
 /**
- * Conformance kit v0 (RP-1) — internal CI, no badges. `runConformance` mounts
+ * Conformance kit v0 — internal CI, no badges. `runConformance` mounts
  * ANY renderer implementing the contract against a REAL scripted session (the
  * gallery-smoke discipline: a live `InteractionSession` behind a
  * `SessionView`, never a mock of the loop) and walks the FULL loop in order:

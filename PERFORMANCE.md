@@ -1,6 +1,6 @@
 # VizFootprint performance
 
-[Workers](#workers-and-responsiveness) · [Choosing a renderer](#choosing-a-renderer) · [Selections](#selections) · [Live data](#live-data) · [Rerun the checks](#rerun-the-checks)
+[Workers](#workers-and-responsiveness) · [Choosing a renderer](#choosing-a-renderer) · [Selections](#selections) · [Live data](#live-data) · [Windows and physical phones](#windows-and-physical-phones) · [Rerun the checks](#rerun-the-checks)
 
 The current [interaction and input checks](#interaction-and-input-checks) measure branch construction, area queries, Canvas preparation and pointer delay separately.
 
@@ -179,6 +179,32 @@ A selected spike alternated between the minimum and maximum. Every correction ha
 | WebGL, emulated touch | 390 | 12,000 | 412 | 0.50 | 25.00 |
 
 Medians of 20 corrections after four warmups. The [live results](bench/execution/results/stream-2026-12-17.jsonl) identify SwiftShader for both WebGL cases. Both viewport sizes used the same computer. Physical phone performance remains unmeasured.
+
+## Windows and physical phones
+
+Use the [portable page](bench/portable/page.html) to compare point lookup across devices. Its [builder](bench/portable/build.mjs) bundles `createPointIndex` from the built `vizfootprint/interaction` entry into one HTML file. Use the **same file** on every device. No installation or network access is needed on the phone once the page opens.
+
+### Windows
+
+To build from a clean checkout, open PowerShell at the repository root with Node.js 22 or 24. Skip the install if you already have a current build. You can also copy the generated file from another computer and open it directly in Edge or Chrome.
+
+```powershell
+npm.cmd ci --strict-peer-deps --ignore-scripts=false
+node .\bench\portable\build.mjs
+Start-Process (Resolve-Path .\bench\portable\dist\index.html).Path
+```
+
+For the original Node.js selection benchmarks in PowerShell, run `foreach ($n in 511, 512, 32768, 200000) { node .\bench\interaction\run.mjs $n }` with Git on your path. Those workloads differ from the portable page.
+
+### Physical phone
+
+1. On a computer with the library built, run `node bench/portable/build.mjs`. Transfer only `bench/portable/dist/index.html` to the phone. Open it in a browser. If a file preview blocks scripts, serve just that file from a trusted static HTTPS site that permits inline scripts and `blob:` module imports, then open its URL in the phone browser.
+2. On each device, enter the model, OS and browser version in the label. Record orientation and power-saving mode. Tap **Run benchmark** and keep the page in front. Expect **325 lookups passed**.
+3. Choose **Save JSON** or copy the displayed JSON. Reload before repeating. Keep the five raw samples per run. Match the version, module and page template hashes, seed and point count across devices. Browser timers can round short samples to zero.
+
+The button imports the embedded module on demand. `importMs` includes creating the module URL and evaluating the code. Each pass builds a fresh automatic index of 32,768 synthetic points and checks that a tied lookup returns both source positions in order (`buildAndFirstMs`). `batchMs` covers the next 64 nearest searches on that index. All 64 must match a scan. Data generation, reference searches and result checks run outside the timers. Page loading, chart rendering and input latency are outside this measurement.
+
+For the [offline smoke check](bench/portable/check.mjs), install the Playwright shell as below (use `npx.cmd` in PowerShell), build the page and run `node bench/portable/check.mjs`. Desktop Chromium on macOS passed at 1,280 × 850 with a mouse and 390 × 850 with emulated touch. The check compares the export with the displayed JSON and tests for horizontal overflow. Windows and physical-phone timings remain unmeasured.
 
 ## Rerun the checks
 

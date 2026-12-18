@@ -1,5 +1,5 @@
 /**
- * WHICH WINDOW AN AXIS DRAWS: the one rule, in a file of its own so that
+ * WHICH WINDOW AN AXIS DRAWS: the shared rule, in a file of its own so that
  * whoever must not offer a window the chart refuses (the pointer's
  * `placementOf`) asks the chart's rule and not a copy of it
  * (`../../layers.test.ts`, rule 5). Types only from the session, and one value:

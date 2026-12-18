@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Ask a question. See the evidence on the chart. Replay how you got there.</strong></p>
 
-<p align="center">A TypeScript library for dashboards that people and AI agents explore together.<br>
+<p align="center">Add agent context to your existing charts or build a dashboard with React.<br>
 Charts describe what they draw. Agents can point to a mark, filter a view and save a finding linked to that exact step.</p>
 
 <p align="center">
@@ -29,46 +29,13 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
 
-![The agent points to North at eight minutes. You click North. Your next question includes the changed Wait chart. A saved finding reopens that step.](skills/vizfootprint/turns.svg)
-
-<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/host-walkthrough/README.md">Run the browser walkthrough</a> · Scripted conversation with synthetic data</p>
-
-| | What happens on the dashboard |
-| --- | --- |
-| **You ask** “Which desk has the longest wait?” | The agent reads the authorized measurements and points to North at eight minutes. Your selection stays unchanged. |
-| **You select** North | The chart updates locally. If the conversation still has the previous context, your next question can carry just the changes. |
-| **You save** the finding | A [citation](skills/vizfootprint/references/findings.md) connects the note to that step. Reopen it to inspect the original evidence. |
-
-Your app chooses the model, permissions and conversation history. Rendering makes no model calls. [Read measurements](skills/vizfootprint/references/render.md) for exact values, even if the axes and labels stayed the same. Start with a full read whenever the earlier context is missing.
-
-### Conversation Dashboard
-
-As each question finishes, [add its authorized results](src/conversation/README.md) to a temporary dashboard. A compatible refresh updates the same panel. A new time window stays alongside it for comparison. [Load the Studio grid](studio/src/conversation/README.md) when someone opens the dashboard.
-
-[Try the interactive demo](https://footprintjs.github.io/vizfootprint-demos/recipes/conversation/). Save two findings, open Story and focus a phrase to highlight its chart. Supply the active conversation ID separately from saved state. [Opaque pins](src/conversation/README.md#preparing-and-reopening-evidence) identify the exact evidence to recheck when a reader returns.
-
-[Install the release archive](#install-from-github), then run `node node_modules/vizfootprint/examples/conversation.mjs` for the JavaScript example.
-
 ## Quick start
 
-Use **Node.js 22 or 24**. For **VizFootprint 11**, [install from GitHub](#install-from-github). The archive includes core, UI, Studio and the Vega-Lite bridge.
-
-Use the following registry commands only when the [npm default version](https://www.npmjs.com/package/vizfootprint) is 11.x. In an existing React 18 or 19 app with React DOM, install one package.
+In a React 18 or 19 app with React DOM, use Node.js 22 or 24 to install the [GitHub release](#install-from-github).
 
 ```sh
-npm install vizfootprint
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.0.0/vizfootprint-11.0.0.tgz
 ```
-
-To try the history example in an empty directory, install React and the tested engine versions alongside VizFootprint. No model key is needed.
-
-```sh
-npm install vizfootprint footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1
-node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs
-```
-
-Expect `PASS — Add, Select, Save note and Remove replayed. North resolved to row n.`
-
-### Draw your first chart
 
 In a React app, render `<FirstChart />`. You should see Tea at four and Coffee at seven. The stylesheet applies inside `VizTheme`.
 
@@ -80,13 +47,61 @@ export function FirstChart() {
   const data = [{ category: 'Tea', count: 4 }, { category: 'Coffee', count: 7 }];
   return (
     <VizTheme>
-      <VizBar field="drink" data={data} width={560} height={240} />
+      <VizBar data={data} width={560} height={240} />
     </VizTheme>
   );
 }
 ```
 
+### Ask a question
+
+**“Which desk had the longest wait?”** In the scripted example below, the agent points to North at eight minutes. The chart above makes no network calls.
+
+[Try pointing on a live chart](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/). Choose **North** under **Region** and press **Point on chart**. Change a value to see what the agent can read after a redraw.
+
+![The agent points to North at eight minutes. You click North. Your next question includes the changed Wait chart. A saved finding reopens that step.](skills/vizfootprint/turns.svg)
+
+<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/host-walkthrough/README.md">Run the headless check from source</a> · Scripted conversation with synthetic data</p>
+
+| | What happens on the dashboard |
+| --- | --- |
+| **You ask** “Which desk has the longest wait?” | The agent reads the authorized measurements and points to North at eight minutes. Your selection stays unchanged. |
+| **You select** North | The chart updates locally. If the conversation still has the previous context, your next question can carry just the changes. |
+| **You save** the finding | A [citation](skills/vizfootprint/references/findings.md) connects the note to that step. Reopen it to inspect the original evidence. |
+
+Your app chooses the model, permissions and conversation history. Rendering makes no model calls. [Read measurements](skills/vizfootprint/references/render.md) for exact values, even if the axes and labels stayed the same. Start with a full read whenever the earlier context is missing.
+
+### Choose a starting point
+
+| Goal | Named import | Package entry |
+| --- | --- | --- |
+| Keep an existing chart and report changes | `createDashboardContext`, `bindChartContext` | `vizfootprint/ui/binding` |
+| Give a chart an accessible table | `ChartAccess` | `vizfootprint/ui/accessibility` |
+| Apply a React theme | `VizTheme` | `vizfootprint/ui/theme` |
+| Compare categories | `VizBar` | `vizfootprint/ui/bar` |
+| Follow a trend | `VizLine` | `vizfootprint/ui/line` |
+| Inspect records | `VizTable` | `vizfootprint/ui/table` |
+| Draw a map | `VizMap` | `vizfootprint/ui/map` |
+| Expose session tools | `vizAsTools` | `vizfootprint/agent` |
+| Serve tools over MCP | `mcpServer` | `vizfootprint/mcp` |
+
+Use `vizfootprint/ui/binding` without React or a session. Keep the previous context only for a conversation that has already received it. [All supported entries](src/library.md) remain available in the same package.
+
+### Conversation Dashboard
+
+**For large results**, call `prepareConversationResult(result)` once per immutable revision. Recheck access every time you return that snapshot. [See the resolver](src/conversation/README.md#preparing-and-reopening-evidence).
+
+As each question finishes, [add its authorized results](src/conversation/README.md) to a temporary dashboard. A compatible refresh updates the same panel. A new time window stays alongside it for comparison. [Load the Studio grid](studio/src/conversation/README.md) when someone opens the dashboard.
+
+[Try the interactive demo](https://footprintjs.github.io/vizfootprint-demos/recipes/conversation/). Save two findings, open Story and focus a phrase to highlight its chart. Supply the active conversation ID separately from saved state. [Opaque pins](src/conversation/README.md#preparing-and-reopening-evidence) identify the exact evidence to recheck when a reader returns.
+
+[Install the release archive](#install-from-github), then run `node node_modules/vizfootprint/examples/conversation.mjs` for the JavaScript example.
+
 [Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/ui/src/entries/README.md) · [See how chart context changes](skills/vizfootprint/references/comparison.md)
+
+### Plot source rows in a development build
+
+Keep the prepared inputs above with 11.0.0. In a build from this checkout, try [raw rows](ui/src/charts/observations/README.md). For example, `<VizBar data={orders} x="drink" y="price" aggregate="sum" />` totals prices by drink. For dates, try `<VizLine data={orders} x="day" y="price" aggregate="mean" />`.
 
 ### Load a chart on demand
 
@@ -103,7 +118,7 @@ export function Results({ open }: { open: boolean }) {
   return (
     <div className="vzf">
       <Suspense fallback={<p>Loading chart…</p>}>
-        <Bar field="drink" width={560} height={240}
+        <Bar width={560} height={240}
           data={[{ category: 'Tea', count: 4 }, { category: 'Coffee', count: 7 }]} />
       </Suspense>
     </div>
@@ -112,6 +127,30 @@ export function Results({ open }: { open: boolean }) {
 ```
 
 npm downloads the whole archive at install time. With a bundler that splits dynamic imports, React requests this chart when `open` first becomes true. For a report button, call `await import('vizfootprint/studio/report')` in its handler. Both entries can use the same [dashboard context](ui/src/entries/README.md).
+
+<details>
+<summary>Run the raw observations example in a local build</summary>
+
+Use the same stylesheet and render `<Readings />` inside `VizTheme`. North averages six minutes. March 2 totals ten.
+
+```tsx
+import { VizBar } from 'vizfootprint/ui/bar';
+import { VizLine } from 'vizfootprint/ui/line';
+
+export function Readings() {
+  const rows = [
+    { id: 1, desk: 'North', day: '2026-03-01', minutes: 4 },
+    { id: 2, desk: 'North', day: '2026-03-02', minutes: 8 },
+    { id: 3, desk: 'South', day: '2026-03-02', minutes: 2 },
+  ];
+  return <>
+    <VizBar data={rows} x="desk" y="minutes" aggregate="mean" />
+    <VizLine data={rows} x="day" y="minutes" aggregate="sum" />
+  </>;
+}
+```
+
+</details>
 
 ### Install from GitHub
 
@@ -127,6 +166,26 @@ The repository’s development lock uses `footprintjs@14.11.0`, `foottrace@3.3.1
 
 [Install options](#status-and-install) · [Upgrade guide](#release-notes-and-upgrades) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
 
+<details>
+<summary>Registry commands for after npm publication</summary>
+
+Use the following registry commands only when the [npm default version](https://www.npmjs.com/package/vizfootprint) is 11.x. In an existing React 18 or 19 app with React DOM, install one package.
+
+```sh
+npm install vizfootprint
+```
+
+To try the history example in an empty directory, install React and the tested engine versions alongside VizFootprint. No model key is needed.
+
+```sh
+npm install vizfootprint footprintjs@15.1.0 foottrace@3.4.0 react@19.3.1 react-dom@19.3.1
+node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs
+```
+
+Expect `PASS — Add, Select, Save note and Remove replayed. North resolved to row n.`
+
+</details>
+
 AgentFootprint is optional. Use your own framework to call the tools. [Run the agent example](skills/vizfootprint/README.md).
 
 <details>
@@ -141,7 +200,7 @@ A person and an agent look at the same charts, and each can see what the other c
 3. **The drag is recorded.** The library keeps a log. The drag becomes one entry in it, called a *commit*. The commit carries its *cause*: who asked, who computed it and the reason they gave.
 4. **The agent asks what moved since its last look.** It gets the parts of the picture that changed, and a list of the parts that did not.
 5. **The agent acts through a tool.** For example, it selects a bar.
-6. **The screen shows the agent's act.** The agent's act is a commit in the same log. Your app asks the screen to read the log again, and it shows the agent's selection the way it shows a person's. (The library does not yet tell the screen by itself; see [Not yet](#not-yet).)
+6. **The screen shows the agent's act.** The selection enters the same log. On this development branch, a local view follows the session automatically. For 11.0.0 or remote sessions, call `await screen.refresh()` after the change.
 
 ```mermaid
 flowchart LR
@@ -179,7 +238,7 @@ flowchart LR
 | Stage | Works today | Does not work yet |
 |---|---|---|
 | Data → chart | A dashboard declared as data. Rows read in memory or in DuckDB. New columns and declared analyses. A check of which column fits which axis. [Bounded live updates](src/live/README.md) supplied by the app. | Connecting to the stream and replaying missed events. |
-| Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | A zoom by hand is on a scatter and a line over numbers only. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
+| Research | Recorded acts by a person or an agent. Linked charts. A host can record table header sorts. Named paths through the history. Nine tools for an agent. | Hand zoom requires continuous axes. A standalone table keeps its sort locally. Going back, bookmarking and renaming a path add no commit. |
 | Story | Words with an author. Notes whose phrases cite a commit, a bookmark or a saved selection (a set of filters kept under a name). Bookmarks and notes told as a story, act by act. | A missing or unverifiable citation cannot light a chart mark. |
 
 [Not yet](#not-yet) lists the gaps, one line each.
@@ -425,11 +484,11 @@ Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/s
 These are gaps between the idea above and the code today.
 
 - **The words a desk prints beside a chart are not linked to the charts.** A cited phrase in a note, in a reply added as a note, and in a story's words and strip is linked both ways. The dashboard's own words beside a chart in the studio's desk link by click only. A phrase that cites a commit or a bookmark lights the rows the selection in force at that step picked, as they stood at that step; a table replaced since then lights nothing and says so. On a session that a server holds, neither a saved selection's rows nor a step's can be read yet, so pointing at their phrases lights nothing.
-- **A line over dates cannot be zoomed by hand.** A view's window, the range of x and y it shows, is recorded (`navigate` with `window`) and drawn by `VizLine` and `VizScatter`, with a reset on the chart. A person zooms a scatter and a line over a run of numbers (Ctrl or ⌘ with the wheel, a pinch, a drag with Shift held, keys), one recorded act per gesture. On a line over dates an agent or a host sets the window. No other chart has one. A `navigate` with no window is accepted and adds no commit.
+- **Date zoom needs a continuous axis.** With `window` and `onWindow`, a line over ISO dates supports wheel, pinch, Shift-drag and keyboard zoom. A categorical axis keeps its bands. A `navigate` action without a window adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
 - **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/ui/src/contract/arrangement/README.md)
-- **A legend cannot be clicked.** The legends of `VizLine`, `VizMap` and `VizHeatmap` are labels only.
-- **The screen is not told when an agent acts.** After an agent's tool call, a host on the same session calls `refresh()`. A host that polls a server sees the act on its next poll.
+- **Legend actions depend on the chart.** `VizLine` can select a series with `selectSeries`, `seriesField` and `onEmit`. Map and heatmap keys are labels.
+- **Remote sessions need synchronization.** Development builds follow local sessions automatically. For 11.0.0 or a remote host, poll or call `refresh()` after a change.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
 - **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run.
 - **The app owns the stream.** `vizfootprint/live` applies bounded, numbered row updates. Your app connects to the source, checks access and resynchronizes missing updates.
@@ -752,7 +811,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 112 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 112 released · 1 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -926,6 +985,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Released | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. 11.0.0. |
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
+| F106 | Testing | First use and installation | Installed examples passed on Node 22 and 24. Review added checks for prepared bars, gaps, units and session replay. Recheck the [starter imports](#choose-a-starting-point) before release. |
 | F101 | Released | Conversation dashboard | [State and replay](src/conversation/README.md) · [Studio grid](studio/src/conversation/README.md). 11.0.0. |
 | F103 | Released | Conversation evidence and chart intent | Active chat, failed refresh, supplied statistics and withdrawal have focused regressions. [Grid and Story](studio/src/conversation/README.md) · [Chart recommendations](src/dashboardCharts/intent/README.md). Tested on Node 22 and 24. 11.0.0. |
 | F100 | Released | Goal-based chart suggestions | [Eight goals](src/dashboardCharts/intent/README.md) use the existing encoding rules. UAE and CDC passed three live goals and one unsupported question each with Haiku. Both kept the same observations when switching from line to scatter. 11.0.0. |

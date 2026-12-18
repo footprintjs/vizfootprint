@@ -95,7 +95,7 @@ export interface SelectionClauseView {
 }
 
 /**
- * The clause-addressable selection (RP-1) — REPLACES the old flat
+ * The clause-addressable selection — REPLACES the old flat
  * keep-predicate. Keyed by source viewId so a renderer can implement "dim
  * under everyone's brush but my own" without side channels: skip the
  * `selfClauseId` entry, fold the rest under `resolve`.

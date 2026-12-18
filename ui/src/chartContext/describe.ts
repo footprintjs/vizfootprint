@@ -99,7 +99,8 @@ export function projectDescription(
       return copy;
     }) : undefined;
     channels.push([text(key), {
-      field: words(field), label: words(declared?.label ?? channel.label), unit: words(channel.unit ?? declared?.unit ?? column?.unit),
+      field: words(field), label: words(declared?.label ?? channel.label),
+      unit: source === 'native' && key === 'y' && input.unitlessY ? undefined : words(channel.unit ?? declared?.unit ?? column?.unit),
       scale: words(channel.scale), domain,
     }]);
   }

@@ -27,7 +27,7 @@ export interface SessionViewState {
   readonly sources?: Readonly<Record<string, SourceInfoView>>;
   /** What each declared RESOURCE vouched for (name → facts, never a payload). Absent on an older wire, and when the def declares none. */
   readonly resources?: Readonly<Record<string, ResourceInfoView>>;
-  /** The prose plane's one non-view subject: the dashboard's own words at the cursor (its caption = the summary), with the proposals on the table for them. Absent on an older wire. */
+  /** The chart text layer's one non-view subject: the dashboard's own words at the cursor (its caption = the summary), with the proposals on the table for them. Absent on an older wire. */
   readonly dashboard?: DashboardWordsView;
   /** The notes on the dashboard (the Text tool): every `note:<id>` with words at the cursor, oldest first. Absent on an older wire. */
   readonly notes?: readonly NoteView[];
@@ -65,7 +65,7 @@ export interface SessionViewState {
   readonly ledger: LedgerView;
   readonly gaps: readonly GapView[];
   readonly readiness: readonly ReadinessView[];
-  /** RP-3: agent-authored charts, each a real cockpit cell the consumer renders via its RP-2 bridge. */
+  /** agent-authored charts, each a real cockpit cell the consumer renders via its Vega-Lite bridge. */
   readonly charts: readonly ChartCellView[];
   /** LY-1: the dashboard arrangement at the cursor (the `layout:dashboard` fold) — drives the cockpit. */
   readonly layout: LayoutView;

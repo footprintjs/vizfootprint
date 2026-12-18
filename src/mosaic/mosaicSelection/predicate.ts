@@ -19,7 +19,7 @@ function readsAsMoments(bounds: unknown): boolean {
 }
 
 /**
- * A RANGE OF MOMENTS, AS THE ONE RULE COMPARES IT. Mosaic's own factories
+ * A RANGE OF MOMENTS, AS The shared rule COMPARES IT. Mosaic's own factories
  * read a date string as a column name (`isBetween` → `asNode`) or, as a
  * literal, compare its text; neither is the comparison the data engines run
  * (each cell as the moment it is, by its column's own type, against each end

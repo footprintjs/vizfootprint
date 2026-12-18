@@ -45,9 +45,9 @@ const OUTLINES = ['', ' vzf-selected', ' vzf-excluded'];
 /** The hover of a series nobody hovers and nobody listens to: it says and shows nothing. */
 const UNHOVERED = markHover(undefined);
 
-export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useLineScales>) {
+export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useLineScales>, readingLabel?: string) {
   const {
-    encoding, data, onEmit, names, dateField, kind, band, allMeans, x, xKind, positions, slot,
+    encoding, data, aggregate, missingSeries, onEmit, names, dateField, kind, band, allMeans, x, xKind, positions, slot,
     slotRows, width, height, top, pad, xLabel, formatDate, columns, gestures, bottom,
     onReencodeRequest, windowX, bandLabels, slanted, row, textScale, banded, painted, y, yKind,
     vlo, vhi, zeroAsk, colorOf, placed, elo, ehi, viewId, valueField, yLabel, dateLayout, sided,
@@ -230,7 +230,8 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
   // they built for as long (`MarkSlices`, `PathSlices`).
   const dots = props.dots;
   const measurement = props.measurement;
-  const screenMark = useMarkScreen(props.screen, svgRef, ['line', viewId, dateField, valueField, colorField, kind], data.length);
+  const isMean = !measurement && (aggregate === undefined || aggregate === 'mean');
+  const screenMark = useMarkScreen(props.screen, svgRef, ['line', viewId, dateField, valueField, colorField, kind], data.length + missingSeries);
   const layer = useMemo(() => placed.map((s, run) => {
     const base = bases[run]!;
     const count = s.points.length;
@@ -279,13 +280,13 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
       const name = nameOf(p.key) + (s.name ? ' · ' + s.name : '');
       const reading = measurement
         ? `${measurement.statistic} ${yLabel} ${numberText(p.mean)}`
-        : `mean ${yLabel} ${meanText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})`;
+        : `${readingLabel ?? 'mean ' + yLabel} ${isMean ? meanText(p.mean) : numberText(p.mean)} (${numberText(p.n)} row${p.n === 1 ? '' : 's'})`;
       return (
         <circle key={sectionKey(p.section, p.key)}
           data-vzf-nearby={nearbyEnabled ? lineMarkId(s.name, p) : undefined}
           ref={cx >= left && cx <= right && cy >= top && cy <= bottom ? screenMark?.({
-            address: [s.name, p.section, p.key], label: name + measurementWords(measurement), measure: p.mean,
-            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, ...(!measurement && { mean: true }),
+            address: [s.name, p.section, p.key], label: name + (readingLabel ? ' · ' + readingLabel : measurementWords(measurement)), measure: p.mean,
+            outline: markOutline(look.selection !== 0, look.selection === 2), rows: p.n, ...(isMean && { mean: true }),
           }) : undefined}
           className={`vzf-line-dot${OUTLINES[look.selection]!}${hoverClass(hovered)}`} {...hoverAttrs(hovered)} {...(voiced ? speak.current.pointer(hovered, JSON.stringify(['dot', s.name ?? null, sectionKey(p.section, p.key)])) : {})} cx={cx} cy={cy} r={3.5} fill={stroke}>
           <title>{`${name} · ${reading}${said === undefined ? '' : ' · ' + said}`}</title>
@@ -295,7 +296,7 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
     // whether the series draws anything at all: a path, or a dot
     return { paths, dot, marked, visible: s.runs.some((joined) => joined.length > 1) || (dots !== 'none' && count > 0) };
     // (`nameOf` is `kind` and `formatDate`)
-  }), [placed, bases, dots, measurement, strokes, place, yLabel, kind, formatDate, voiced, screenMark, nearbyEnabled, left, right, top, bottom]);
+  }), [placed, bases, dots, measurement, isMean, readingLabel, strokes, place, yLabel, kind, formatDate, voiced, screenMark, nearbyEnabled, left, right, top, bottom]);
   /** A series' place by its name, and a dot's among its points by its key: read once per data, a series at a time, when the voice first asks. */
   const { runOf, dotAt } = useMemo(() => {
     let runs: Map<string | null, number> | undefined;

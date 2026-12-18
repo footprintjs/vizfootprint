@@ -39,7 +39,7 @@ export interface RegressionGeom {
 export interface VizScatterProps {
   /** Supplied measurements with fixed field bindings. Omit to use normal encoding controls. */
   readonly measurement?: import('../measurement.js').ChartMeasurement;
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly data: readonly ScatterDatum[];
@@ -80,7 +80,7 @@ export interface VizScatterProps {
    */
   readonly selectGroups?: boolean;
   /**
-   * The clause-addressable crossfilter selection (RP-1) — REPLACES the old
+   * The clause-addressable crossfilter selection — REPLACES the old
    * flat `highlight` keep-predicate. Points whose source `row` fails the
    * non-self clauses are dimmed; the chart's OWN clause never dims it.
    * Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.cleared)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.

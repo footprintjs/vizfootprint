@@ -6,7 +6,7 @@
  * many cells it was taken), the first spellings of numbers and the pieces of
  * joined lists up to the same cap, and everything else is a counter.
  *
- * A cell holds a value by the one rule `describeTable` counts with
+ * A cell holds a value by the shared rule `describeTable` counts with
  * (`holdsValue`: null, undefined, `NaN` and an invalid Date hold none).
  */
 import type { RowRecorder } from '../fold.js';

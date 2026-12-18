@@ -40,7 +40,7 @@ export function tellable(note: LineageNote): LineageNote[] {
   return words.length === 0 ? [] : [words.length === note.words.length ? note : { ...note, words }];
 }
 
-/** One note as the story tells it: its words, its author in words, and its refs landed on the spine by the one rule. */
+/** One note as the story tells it: its words, its author in words, and its refs landed on the spine by the shared rule. */
 export function storyNote(note: LineageNote, spine: Spine): StoryNote {
   const words: Partial<Record<ProseSlot, string>> = {};
   const refs: Partial<Record<ProseSlot, readonly ProseRefView[]>> = {};

@@ -121,6 +121,10 @@ export const NOT_ACTS: readonly Aside[] = [
     members: ['prop.DataTimeProps.onPreview'],
   },
   {
+    why: 'a listener observes changes after an act. Subscribing leaves the session and its history unchanged',
+    members: ['session.onSessionChange'],
+  },
+  {
     why: 'a read: it answers and changes nothing',
     members: [
       'store.getState', 'store.subscribe', 'store.refresh', 'store.compare', 'store.dispose',

@@ -24,7 +24,7 @@ export interface ClaimAtDoor {
 
 /**
  * Judge one claim: the target (a claim is made about a commit, never about a
- * bookmark or a saved selection), the shape (the one rule, `./claim.ts` ·
+ * bookmark or a saved selection), the shape (the shared rule, `./claim.ts` ·
  * `claimFaults`), the digit rule and the table.
  */
 export function judgeClaim({ claim, citesSaved, citesBookmark, bookmarkCommit, spanText, tables, refuse }: ClaimAtDoor): void {

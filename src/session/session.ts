@@ -1,4 +1,5 @@
 /** Open and wire the session. See runtime/README.md for the operations behind each method. */
+import { watchChanges } from '../def/changeSignal.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity, CommitRecord } from '../log/index.js';
 import { hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter } from './orderedHistory/recording.js';
@@ -161,6 +162,12 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
     // path, so this only applies each declared view's `initial` map — no
     // filter/commit state exists yet to touch).
     this.rebuildFold(this._cursor);
+  }
+
+  onSessionChange(listener: () => void) {
+    const { bookmarks, saved, journal } = this.runtime;
+    const stop = watchChanges([this, this.gapLedger, bookmarks, saved, journal], listener);
+    return Object.assign(stop, { ready: () => !this._replaying });
   }
 
   get head(): string | null {

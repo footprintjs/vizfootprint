@@ -38,7 +38,7 @@ function drawsCount(count: unknown): boolean {
 /** A bar's slots take any column, whichever channel they are bound on: an `x` here is a category, never a magnitude. */
 export const slotCompat = (_channel: string, column: ColumnView): Compatibility => defaultCompat('category', column);
 
-export function useBarLayout(props: VizBarProps, textScale: number) {
+export function useBarLayout(props: VizBarProps, textScale: number, omitted: number) {
   const {
     data: input,
     columns = [],
@@ -58,7 +58,7 @@ export function useBarLayout(props: VizBarProps, textScale: number) {
   // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
   // one owner the adapter's words read too). Ungrouped, `data` is what was given, untouched.
   const given = input.filter((d) => !missingSlot(d.category, d));
-  const absentSlot = input.length - given.length;
+  const absentSlot = input.length - given.length + omitted;
   const grouping = props.groupField === undefined ? undefined : groupedBars(props.groupField, given, props.domain?.groups);
   const groupRead = grouping?.read;
   const data = grouping === undefined ? given : grouping.marks;

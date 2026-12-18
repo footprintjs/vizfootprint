@@ -5,8 +5,9 @@ import { readme, section, person, smallSession } from './fixture.mjs';
 describe('README.md: each pinned "Not yet" line is still a gap in the code', () => {
   const notYet = section('Not yet');
 
-  it('a navigate with no window is accepted and lands no commit (a zoom by hand on a line over dates is not yet)', async () => {
-    expect(notYet).toContain('**A line over dates cannot be zoomed by hand.**');
+  it('a navigate with no window is accepted and lands no commit', async () => {
+    expect(notYet).toContain('**Date zoom needs a continuous axis.**');
+    expect(notYet).toContain('A `navigate` action without a window adds no commit.');
     const session = smallSession();
     const moved = await session.dispatch({ verb: 'navigate', viewId: 'chart', cause: person('zoom in') });
     expect(moved.ok).toBe(true);

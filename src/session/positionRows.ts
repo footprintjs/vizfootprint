@@ -1,5 +1,5 @@
 /**
- * WHICH ROWS A POSITION READS — the one rule for whether a commit can still
+ * WHICH ROWS A POSITION READS — the shared rule for whether a commit can still
  * be read over a table, used by every read that answers at a position: the
  * claim reader (`./claims/position.ts` · `standAt`), the overview's counts
  * (`selectedRowCount`, `analyses[].selectedRows`, `views[].rowCount`) and the

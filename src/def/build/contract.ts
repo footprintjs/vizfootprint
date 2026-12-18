@@ -95,7 +95,7 @@ export interface Dashboard {
    * its columns (a stub engine) — nothing to judge is not "nothing wrong".
    */
   lint(): Promise<EncodingProblem[]>;
-  /** The LINT door of the prose plane: every declared slot judged with the data's real columns and the declared analyses. */
+  /** The LINT door of the chart text layer: every declared slot judged with the data's real columns and the declared analyses. */
   lintProse(): Promise<ProseProblem[]>;
   /**
    * The LINT door of the FRAME: what a reader will struggle with in a view's

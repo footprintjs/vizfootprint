@@ -82,7 +82,7 @@ export interface NetworkWalkQuestion {
 }
 
 export interface VizNetworkProps {
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   readonly nodes: readonly NetworkNode[];
@@ -90,7 +90,7 @@ export interface VizNetworkProps {
   /** The DATA field a node click emits on — the nodes table's key. */
   readonly keyField: string;
   /**
-   * The clause-addressable crossfilter selection (RP-1) — the NODES layer's
+   * The clause-addressable crossfilter selection — the NODES layer's
    * fold: nodes whose source `row` fails the non-self clauses are dimmed, and
    * an edge is only as bright as its two ends. The chart's OWN clause never
    * dims it.

@@ -27,7 +27,7 @@ export interface HeatmapCellDatum {
 }
 
 export interface VizHeatmapProps {
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   /** READY cells, host-computed (the chart never bins or counts). */
@@ -38,7 +38,7 @@ export interface VizHeatmapProps {
   readonly yField?: string;
   /** The unit word for tooltips/legend (default `'rows'`). */
   readonly countLabel?: string;
-  /** The clause-addressable crossfilter selection (RP-1) — the selected-cell outline + click-again-clear derive from it. */
+  /** The clause-addressable crossfilter selection — the selected-cell outline + click-again-clear derive from it. */
   readonly selection?: RenderSelection;
   /** Columns offered by the encoding pickers (from adapter state). */
   readonly columns?: readonly ColumnView[];
@@ -60,7 +60,7 @@ export interface VizHeatmapProps {
   readonly encoding?: ViewEncoding;
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly onReencode?: (viewId: string, channel: string, field: string) => void;
-  /** Contract mode (RP-1 `reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
+  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
   readonly onReencodeRequest?: (channel: string) => void;
   readonly width?: number;
   readonly height?: number;

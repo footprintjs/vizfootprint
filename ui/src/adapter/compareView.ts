@@ -36,7 +36,7 @@ interface RawFoldEntry {
   /** layer 4: the edited edge (kind:'link'). */
   readonly link?: { readonly source: string; readonly kind: string; readonly target: string; readonly response: string };
   readonly edgeId?: string;
-  /** the prose plane: the slot and its record (kind:'prose'). */
+  /** the chart text layer: the slot and its record (kind:'prose'). */
   readonly slot?: string;
   readonly record?: { readonly text?: unknown; readonly author?: { readonly kind?: unknown } } | null;
   /** the last writer of the key (rides the wire; informational here). */

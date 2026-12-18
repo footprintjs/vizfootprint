@@ -24,7 +24,7 @@ function importsHost(text, path) {
   return found;
 }
 
-/** Inspect the files extracted from the actual npm archive, never a dist sibling. */
+/** Inspect an explicit inventory. The release check repeats this on the extracted npm archive. */
 export async function checkRoutingPackage(packageDir, files) {
   const manifest = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'));
   const isHost = name => typeof name === 'string' && name.toLowerCase() === 'agentfootprint';

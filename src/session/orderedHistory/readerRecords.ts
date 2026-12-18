@@ -67,7 +67,7 @@ const unread =
 export type ReaderRecordsRuling = 'ready' | 'waiting' | 'unread' | 'not-needed' | 'other-value';
 
 /**
- * The one rule for a checkpoint body and the host's statement. `ready`: readers
+ * The shared rule for a checkpoint body and the host's statement. `ready`: readers
  * may open. `waiting`: an earlier checkpoint and no statement yet. The other
  * three are refused at restore, each with its sentence in `RESTORE_REFUSALS`.
  */

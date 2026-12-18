@@ -146,9 +146,9 @@ export interface ViewView {
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;
   /** Encoding links: what the view shows, which channels it follows (and through which edge), and which follows its own rules refused. */
   readonly effective?: EffectiveEncodingView;
-  /** The prose plane: the view's words at the cursor — each slot with its author kind and whether it went stale. Absent on a server that predates prose. */
+  /** The chart text layer: the view's words at the cursor — each slot with its author kind and whether it went stale. Absent on a server that predates prose. */
   readonly prose?: readonly ProseStatusView[];
-  /** The prose plane: proposals on the table for this view, one per slot, with their derived status. */
+  /** The chart text layer: proposals on the table for this view, one per slot, with their derived status. */
   readonly proposals?: readonly ProposalView[];
 }
 

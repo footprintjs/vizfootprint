@@ -23,7 +23,7 @@ export interface ProposeChartInput {
 }
 
 /**
- * A proposed chart's LEDGERED HYPOTHESIS — the honest record shape (RP-3 / D28).
+ * A proposed chart's LEDGERED HYPOTHESIS — the honest record shape.
  * A chart is an inferential claim, so it is registered in the SAME LORD++
  * ledger that governs every other claim. But it carries NO computed statistic:
  * it is an UNTESTED visual claim, entered at p = 1.0 (the null-est value) so it

@@ -9,7 +9,7 @@ const write = process.argv.length === 2;
 if (!write) deepStrictEqual(process.argv.slice(2), ['--check']);
 const programs = readdirSync(new URL('../../examples/', import.meta.url))
   .filter(file => file.endsWith('.mjs')).sort();
-const { files, version } = JSON.parse(read('package.json'));
+const { files, version, workspaces } = JSON.parse(read('package.json'));
 const shipped = files.filter(name => /^examples\/[^/]+\.mjs$/.test(name)).sort();
 deepStrictEqual(shipped, programs.map(file => 'examples/' + file));
 const rows = programs.map(file => {
@@ -18,7 +18,8 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
-const guides = guideFiles('', files);
+// Retag feature guides in the checkout even when only their links ship.
+const guides = new Set(guideFiles('', [...files, 'src', ...workspaces.map(dir => dir + '/src')]));
 const generated = ['src/library.md', 'examples/README.md', 'skills/vizfootprint/README.md', 'skills/vizfootprint/references/comparison.md'];
 for (const file of guides) {
   if (generated.includes(file)) continue;

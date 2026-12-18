@@ -6,29 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { routeIntent, routeNodes } from '../../src/links/route.js';
 import { hostPort } from './host.fixture.js';
-import type { LinkView } from '../../src/links/index.js';
-
-const views: LinkView[] = [
-  { viewId: 'map', voice: ['point', 'match'] },
-  { viewId: 'weeks', voice: ['interval'] },
-  { viewId: 'diseases', voice: ['point'] },
-  { viewId: 'trend', voice: ['encoding'] },
-  { viewId: 'silent', voice: ['point'] },
-];
-const does = {
-  map: 'click a state on the map to select it, shift-click for several',
-  weeks: 'brush a range of weeks to narrow the time window',
-  diseases: 'pick a disease to focus the dashboard on it',
-  trend: "follow one area's weekly trend",
-};
-
-describe('routeNodes', () => {
-  it('one node per VIEW with a sentence and a voice; an encoding-only view and a silent view are not nodes', () => {
-    const nodes = routeNodes(views, does);
-    expect(nodes.map((n) => n.id)).toEqual(['map', 'weeks', 'diseases']);
-    expect(nodes[0]).toEqual({ id: 'map', viewId: 'map', kinds: ['point', 'match'], does: does.map });
-  });
-});
+import { views, does } from './views.fixture.js';
 
 describe('routeIntent', () => {
   const nodes = routeNodes(views, does);

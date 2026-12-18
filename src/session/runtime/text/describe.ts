@@ -78,7 +78,7 @@ export function proseEncodingsNow(session: LiveSession, viewId: string, facets: 
 }
 
 /**
- * The `describe` verb (the prose plane's dispatch door): one slot of one
+ * The `describe` verb (the chart text layer's dispatch door): one slot of one
  * view set to a record — judged by the one prose validator against the
  * columns on this branch and the declared analyses, refused as a gap with
  * the sentence — or null, back to the def's own words. One commit under

@@ -5,6 +5,7 @@ import { join, sep } from 'node:path';
 import { assertUnified } from './isolated.mjs';
 import { archivesFor } from './archives.mjs';
 import { readerDependencies, verifyReaderGraph } from './reader-cohort.mjs';
+import { installGuide } from '../../guides/release-links.mjs';
 
 const optional = ['vizfootprint/mosaic', 'vizfootprint/mcp'];
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -30,8 +31,10 @@ function inspect({ name, bytes, version }, { root, scratch, report, full }, entr
   assert.deepEqual(active.exports, json(join(root, 'package.json')).exports, name + ' stale exports');
   const files = new Set(readdirSync(installed, { recursive: true })
     .filter(path => statSync(join(installed, path)).isFile()).map(path => path.split(sep).join('/')));
-  for (const path of ['LICENSE', 'README.md', 'ui/README.md', 'studio/README.md', 'bridges/vega-lite/README.md']) {
-    assert(readFileSync(join(installed, path)).equals(readFileSync(join(root, path))), name + ' stale ' + path);
+  assert(readFileSync(join(installed, 'LICENSE')).equals(readFileSync(join(root, 'LICENSE'))), name + ' stale LICENSE');
+  for (const path of ['README.md', 'ui/README.md', 'studio/README.md', 'bridges/vega-lite/README.md']) {
+    const expected = installGuide(path, readFileSync(join(root, path), 'utf8'), files, version);
+    assert.equal(readFileSync(join(installed, path), 'utf8'), expected, name + ' stale ' + path);
   }
   const tests = [...files].filter(path => /(?:^|[./])(?:__tests__|tests?|fixtures?|coverage\.helpers)[./]|\.spec\./.test(path));
   report.packs.push({

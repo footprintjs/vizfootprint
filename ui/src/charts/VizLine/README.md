@@ -36,6 +36,26 @@ Read the scale via `xKindOf`. A numeric position must never pass through date pa
 
 Use the same `bandOrder` for marks and gestures. Append a category omitted from the declared order. Leave a gap at a slot with no point. A connector only joins adjacent occupied slots. The slots tile the plot for taps, while a drag uses `slotsCovered` in either direction. Warn when slots are too narrow for reliable pressing. Use the shared brush rules for tap distance, plus the mark action when nearby or series picking is enabled.
 
+## Zoom a date axis and select a series
+
+In the [daily waits example](https://footprintjs.github.io/vizfootprint-demos/recipes/calendar/),
+choose South in the legend, focus the plot and press **+**. The chart
+zooms from 1–17 March to 5–13 March. South stays selected. Press **0**
+to reset the scale, or drag across the plot to select dates.
+
+Use `onWindow` for [zoom and pan](../window/README.md). A line over two
+or more distinct `YYYY-MM-DD` values places each day at midnight UTC.
+A zoom can end between days, so its bounds include the time in UTC.
+Return the view’s recorded `window` to the chart to keep the gesture.
+The chart clips the lines and dots and keeps all the data. An ordinary
+drag still emits the original source dates as selection bounds.
+
+Enable [series selection](../lineSelection/README.md) with `selectSeries`
+and `onEmit`. Bind `seriesField` on raw rows or `encoding.color` on
+prepared points. A legend button and the matching line pick the same
+typed value. Press Enter or Space to select or clear it. A continuous
+colour ramp describes a range and has no series to pick.
+
 ## Mark updates
 
 Read the recorded selection for outlines. Keep the base paths and dots separate from selection and hover layers. Index updates by row ID. On large data the scheduler adds points and the portion of each path they complete in slices. Keep progress visible until the entire picture is drawn.

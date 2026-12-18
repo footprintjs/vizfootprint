@@ -6,6 +6,16 @@ import { CHECKSUM_FILES, checksumText } from './checksums.mjs';
 /** Catch missing output even when npm packs an unbuilt workspace successfully. */
 export function verifyPackedFiles(manifest, report) {
   const files = new Set(report.files.map(file => file.path));
+  if (manifest.name === 'vizfootprint') {
+    if (!Number.isSafeInteger(report.size) || report.size <= 0 || report.size >= 3_000_000) {
+      throw new Error(`Expected a release archive smaller than 3 MB, got ${report.size} bytes`);
+    }
+    for (const path of files) {
+      if (path.endsWith('.map') || (/(?:^|\/)src\//.test(path) && !path.endsWith('.md'))) {
+        throw new Error(`Unexpected development file in the release archive: ${path}`);
+      }
+    }
+  }
   function requireFile(target) {
     if (typeof target !== 'string') {
       for (const value of Object.values(target)) requireFile(value);
