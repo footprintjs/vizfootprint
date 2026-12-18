@@ -1,5 +1,5 @@
 /**
- * The bounds of the meaning table and the one rule for its words. Every
+ * The bounds of the meaning table and the shared rule for its words. Every
  * number here is stated in `./README.md`.
  */
 import { visible } from '../name/visible.js';

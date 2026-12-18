@@ -1,6 +1,6 @@
 /**
  * The SELECTION-CONSUMPTION primitives — how a chart CONSUMES the contract's
- * clause-addressable `RenderSelection` (RP-1), extracted from the five
+ * clause-addressable `RenderSelection`, extracted from the five
  * first-party charts so a consumer-built chart inherits the discipline:
  *
  *   - `useKeepPredicate` — the memoized self-excluded crossfilter fold

@@ -10,7 +10,7 @@ export interface TableRow {
 }
 
 export interface VizTableProps {
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   readonly viewId?: string;
   /** ALL rows (already crossfiltered by the consumer is NOT required — dim, never hide; see file header). */
@@ -24,7 +24,7 @@ export interface VizTableProps {
   /** The selected row's id (controlled). Omit it and the outline derives from `selection`'s own point clause. */
   readonly selected?: string | null;
   /**
-   * The clause-addressable crossfilter selection (RP-1) — rows failing the
+   * The clause-addressable crossfilter selection — rows failing the
    * non-self clauses are DIMMED, never removed (the VizScatter pattern; see
    * file header). Build it with `selectionForView(state.selections, viewId, 'intersect', state.links, state.cleared)` — the graph decides which clauses reach this view (a `highlight` edge dims, a `none` edge never arrives) and a cleared source is remembered per its edge; the two-argument form applies every clause and ignores both.
    */

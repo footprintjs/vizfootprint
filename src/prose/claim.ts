@@ -129,7 +129,7 @@ export interface ReadableClaimRef {
  * span's digits agree with its value ({@link spanDigitsAgree}). The door
  * refuses each of these in its own sentence (`./validate.ts`,
  * `./claimDoor.ts`); the reader serves a ref that fails any of them
- * `not-checked` with `claim-not-read` and reads nothing. The one rule the
+ * `not-checked` with `claim-not-read` and reads nothing. The shared rule the
  * reader judges apart is the table, which can be cut on one branch and not
  * another (`table-missing`).
  */

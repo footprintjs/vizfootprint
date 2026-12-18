@@ -8,7 +8,7 @@ import type { DispatchVerb } from '../../def/types.js';
  * it. It repeated it once, and drifted: `stale-offer` was added to the type and
  * not to the histogram, which then counted it as `undefined + 1` = `NaN`.
  *
- * The `chart-*` codes (RP-3) are the four governed `proposeChart` pipeline
+ * The `chart-*` codes are the four governed `proposeChart` pipeline
  * refusals — each a stage of schema-valid → capability-check → hypothesis,
  * landed instead of a silent drop so the agent reads the reason back and
  * repairs.

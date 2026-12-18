@@ -1,5 +1,5 @@
 /**
- * THE PROSE PLANE, DRAWN — a view's words, the dashboard's summary, and the
+ * The chart text layer, DRAWN — a view's words, the dashboard's summary, and the
  * drafts waiting on a person.
  *
  * Two rules, and both are the library's rather than this module's:

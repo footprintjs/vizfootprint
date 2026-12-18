@@ -1,5 +1,5 @@
 /**
- * WHICH STEP "BACK" AND "FORWARD" LEAD TO — the one rule, below any screen.
+ * WHICH STEP "BACK" AND "FORWARD" LEAD TO — the shared rule, below any screen.
  *
  * History is a TREE: acting from a past cursor branches, so back and forward
  * are a rule over parent pointers, not slider arithmetic:

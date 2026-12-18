@@ -1,5 +1,5 @@
 /**
- * A LIST IN A SENTENCE — the one rule for shortening it: the first
+ * A LIST IN A SENTENCE — the shared rule for shortening it: the first
  * {@link LISTED_ITEMS} items, then how many more there are ("a, b, c, d, e,
  * and 35 more"). The count is exact and the items keep their order, so a cut
  * list never says more or less than the list held.

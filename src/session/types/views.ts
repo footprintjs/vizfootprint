@@ -102,9 +102,9 @@ export interface ViewInfo {
    * edit `encodings`.
    */
   readonly effective?: EffectiveEncoding;
-  /** The prose plane: every slot the view carries at the cursor, each with its staleness judged against what is on screen. */
+  /** The chart text layer: every slot the view carries at the cursor, each with its staleness judged against what is on screen. */
   readonly prose: readonly ProseStatus[];
-  /** The prose plane: the proposals on the table for this view at the cursor, one per slot (the latest), with their derived status. */
+  /** The chart text layer: the proposals on the table for this view at the cursor, one per slot (the latest), with their derived status. */
   readonly proposals: readonly ProposalStatus[];
   /**
    * The view's layers, when it draws more than one table on one frame (a

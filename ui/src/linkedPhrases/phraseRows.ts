@@ -1,5 +1,5 @@
 /**
- * WHAT A CITED PHRASE LIGHTS, AND WHAT IT SAYS — the one rule, both ways.
+ * WHAT A CITED PHRASE LIGHTS, AND WHAT IT SAYS — the shared rule, both ways.
  *
  * Text → charts: a phrase citing a SAVED SELECTION lights the rows that
  * selection holds, ON ITS TABLE (`SavedRowsResult.table`/`rowIds`), and on each
@@ -69,7 +69,7 @@ export function phraseRows(cites: string | CitedTarget | undefined, answer: Save
 /**
  * How much of a phrase the dashboard's hover reaches: its rows read ON THE
  * HOVER'S TABLE (its own, or the rows a relation carried there), by the hover
- * owner's rule (`markHover`). The one rule both a drawn phrase's look
+ * owner's rule (`markHover`). The shared rule both a drawn phrase's look
  * (`useLinkedPhrases`) and a host's question (`litRefs`) answer with.
  */
 export function phraseMark(rows: TableHover, hover: HoverState): MarkHover {

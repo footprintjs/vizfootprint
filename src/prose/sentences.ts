@@ -1,4 +1,4 @@
-/** The prose plane's refusal sentences — templates beside the rules, the same words at every door. */
+/** The chart text layer's refusal sentences — templates beside the rules, the same words at every door. */
 export const PROSE_SENTENCES = Object.freeze({
   slot: '"{slot}" is not a prose slot — the slots are {slots}',
   record: 'prose for "{view}".{slot} must be a record { text, author, levels?, basis?, role? }, never a bare string',

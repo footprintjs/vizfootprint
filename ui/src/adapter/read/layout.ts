@@ -10,7 +10,7 @@ import type { RawChart } from '../session/sources.js';
  */
 export const LAYOUT_DASHBOARD_VIEW_ID = layoutViewId(COCKPIT_LAYOUT_SCOPE);
 
-/** Normalize agent-authored charts (RP-3). A pre-RP-3 source has none — render the empty case. */
+/** Normalize agent-authored charts. A legacy source has none — render the empty case. */
 export function mapCharts(charts: readonly RawChart[] | undefined): ChartCellView[] {
   return (charts ?? []).map((c) => ({
     chartId: c.chartId,

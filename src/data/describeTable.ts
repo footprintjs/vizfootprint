@@ -182,7 +182,7 @@ function distinctValues(field: string, cap: number): RowRecorder<{ readonly valu
 }
 
 /**
- * WHETHER A CELL HOLDS A VALUE — the one rule `cardinality` and `nonMissing`
+ * WHETHER A CELL HOLDS A VALUE — the shared rule `cardinality` and `nonMissing`
  * share. Missing: null and undefined (an empty CSV cell reads as null), `NaN`
  * (a number that is not one — such a column "honestly has no span"), and an
  * invalid Date (a date that is not one, which {@link dateExtent} skips too).

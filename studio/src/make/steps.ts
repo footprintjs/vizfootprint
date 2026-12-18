@@ -6,7 +6,7 @@
  * host drive the whole flow headlessly (and lets the suite hold every refusal
  * to its exact sentence without rendering anything).
  *
- * ## The one rule this file keeps about itself
+ * ## The shared rule this file keeps about itself
  *
  * **It states no law the library already states.** Two kinds of judgement live
  * here and they are told apart on purpose:

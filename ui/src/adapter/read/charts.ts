@@ -29,9 +29,9 @@ export function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       fits?: unknown;
       /** Encoding links: `views[].effective` serialized. */
       effective?: unknown;
-      /** The prose plane: `views[].prose` serialized. */
+      /** The chart text layer: `views[].prose` serialized. */
       prose?: unknown;
-      /** The prose plane: `views[].proposals` serialized. */
+      /** The chart text layer: `views[].proposals` serialized. */
       proposals?: unknown;
       /** Layers (1.2): `views[].layers` serialized — the key is absent on a plain view, and stays absent here. */
       layers?: unknown;

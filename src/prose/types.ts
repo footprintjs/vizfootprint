@@ -1,7 +1,7 @@
 import type { ClaimCheck, ProseClaim } from './claim.js';
 
 /**
- * The PROSE plane (layer 4, fourth plane beside data, encoding and
+ * The chart text layer (layer 4, fourth plane beside data, encoding and
  * arrangement): the words a view carries — title, caption, alt text, how to
  * read it — as declared DATA with a cause. Every slot is a record, never a
  * bare string: who wrote it (a person, an agent, or derived from the encoding
@@ -23,7 +23,7 @@ export const PROSE_SLOTS = ['title', 'caption', 'altShort', 'altLong', 'howToRea
 export const DASHBOARD_PROSE_ID = 'dashboard';
 
 /**
- * NOTES — the prose plane's other non-view subjects: a note is words on the
+ * NOTES — the chart text layer's other non-view subjects: a note is words on the
  * dashboard (the Text tool), addressed `note:<id>`, created by the first
  * `describe` on a fresh id and gone when its last slot goes back to nothing.
  * A note carries a `title` and a `caption` (the body) whose refs link words

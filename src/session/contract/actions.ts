@@ -19,7 +19,7 @@ export interface SessionActions {
   declareAnalysis(id: string, opts?: DeclareAnalysisOptions): Promise<AnalysisCommit>;
 
   /**
-   * RP-3 — an agent PROPOSES a chart at runtime as a Vega-Lite spec, through a
+   * an agent PROPOSES a chart at runtime as a Vega-Lite spec, through a
    * GOVERNED pipeline, never trust-and-render (renderer-protocol.md §5 / D28):
    *   schema-valid → capability-check (no host-owned transforms, no unsupported
    *   composition) → registered as a HYPOTHESIS in the LORD++ ledger BEFORE it

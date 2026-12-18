@@ -1,5 +1,5 @@
 /**
- * IS THIS MARK HOVERED, and how does it say so — the one rule every chart
+ * IS THIS MARK HOVERED, and how does it say so — the shared rule every chart
  * asks. The host's hover is a list of row ids (`RenderState.hover`); a mark
  * stands for its own ROWS (`HoverRows.rowIds`, one entry per row); the mark is
  * hovered when any of its rows is in the list. Set membership over row ids,
@@ -103,7 +103,7 @@ export function markHover(port: HoverPort | undefined, rowIds: readonly (string 
 
 /**
  * The hover of a mark whose rows are OTHER marks' rows (a line's series: its
- * rows are its points' rows): the sum of theirs, so the one rule above is
+ * rows are its points' rows): the sum of theirs, so the shared rule above is
  * asked only of the parts a hovered id names. `whole` is what is known of the
  * mark once per data (its ids, its row count, whether every row was listed);
  * `parts` are its hovered parts' answers.

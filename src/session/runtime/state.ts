@@ -114,7 +114,7 @@ export abstract class SessionState {
   readonly activeLayouts = new Map<string, Record<string, string>>();
   /** R4 — layout scope → prop → the commit that landed the live arrangement (the {@link activeLayouts} twin). */
   readonly activeLayoutCommits = new Map<string, Record<string, string>>();
-  /** The prose plane's fold: viewId → slot → record, seeded from the def, overridden by `describe` commits (null = the def's words again). */
+  /** The chart text layer's fold: viewId → slot → record, seeded from the def, overridden by `describe` commits (null = the def's words again). */
   readonly activeProse = new Map<string, Map<ProseSlot, ProseRecord>>();
   /** The proposal lane's fold: viewId → slot → the latest proposal (with the proposing commit's id). */
   readonly activeProposals = new Map<string, Map<ProseSlot, ProseProposal & { readonly proposal: string }>>();
@@ -138,7 +138,7 @@ export abstract class SessionState {
   readonly whyByAnalysisId = new Map<string, WhyProvenance[]>();
   abstract readonly fdrStepper: FdrStepper;
   readonly _ledger: FdrStep[] = [];
-  /** RP-3: agent-authored charts registered this session, in proposal order (chartId → view). */
+  /** agent-authored charts registered this session, in proposal order (chartId → view). */
   readonly _charts = new Map<string, ChartView>();
   abstract readonly initialWealth: number;
 

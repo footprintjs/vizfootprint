@@ -1,6 +1,6 @@
 /**
  * `vegaLiteRenderer(spec, opts)` — a consumer Vega-Lite spec, mounted as a
- * contract {@link Renderer} (RP-1, ui/src/contract): the ONE first-party
+ * contract {@link Renderer} (ui/src/contract): the ONE first-party
  * bridge the renderer-protocol panel mandated (D27 §2).
  *
  * How the pieces land:

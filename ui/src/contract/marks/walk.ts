@@ -34,7 +34,7 @@ export const isFiniteNumber = (cell: unknown): cell is number => typeof cell ===
 export const isDateCell = (cell: unknown): cell is string => typeof cell === 'string' && dateValue(cell) !== null;
 
 /**
- * A cell as the text a date position places, the one rule the histogram and the line doors share: a
+ * A cell as the text a date position places, the shared rule the histogram and the line doors share: a
  * `Date` that names a moment is its ISO instant (`toISOString`), a date string that names one
  * (`isDateCell`) is itself, and anything else, an invalid `Date` or one outside the years 0001 to 9999
  * included, is `null`.

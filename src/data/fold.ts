@@ -161,7 +161,7 @@ export function columnar(names: readonly string[]): RowRecorder<Readonly<Record<
 }
 
 /**
- * The ONE rule for a column's type, as a running tally: `number`, `boolean` or
+ * The shared rule for a column's type, as a running tally: `number`, `boolean` or
  * `date` when every non-null value seen is one, `unknown` when none was seen,
  * else `string`. The engine's column inference and the fold's recorder both
  * run this, so there is one law in one place.

@@ -36,6 +36,25 @@ Run [the refresh and replay example](../../examples/conversation.mjs) with
 [`ConversationDashboard`](../../studio/src/conversation/README.md)
 for the optional Studio grid.
 
+## Read large results repeatedly
+
+For repeated reads, prepare one detached snapshot as each authorized revision arrives. The example below uses the same result and grant as above.
+
+```js
+import { prepareConversationResult } from 'vizfootprint/conversation';
+
+const snapshot = prepareConversationResult(result);
+const preparedState = addResult(createConversationDashboard('chat-7'), snapshot);
+const [address] = preparedState.panels;
+const read = ref => resolve(ref) === result ? snapshot : undefined;
+granted = true;
+console.log(readPanel(address, read)?.chartKind); // bar
+granted = false;
+console.log(readPanel(address, read)); // undefined
+```
+
+Check authorization and expiry on every lookup. Replace the snapshot on a new revision. Discard it on withdrawal. The [evidence guide](#preparing-and-reopening-evidence) covers identity across restarts.
+
 ## Supply a complete measurement
 
 | Intent | Ordered fields | What the app must supply |

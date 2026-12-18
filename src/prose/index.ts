@@ -1,5 +1,5 @@
 /**
- * vizfootprint/prose — the prose plane: a view's words as declared data with
+ * vizfootprint/prose — the chart text layer: a view's words as declared data with
  * an author, a level of claim, and a basis; one validator behind three doors;
  * staleness derived at read. See ./README.md.
  */

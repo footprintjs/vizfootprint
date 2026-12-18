@@ -22,7 +22,7 @@ function refused(what: string, fault: string, rule: string): { error: string } {
   return { error: `${what} refused — ${fault}. ${rule}` };
 }
 
-/** The words a call gives for its act: its `intent` when that is a text; anything else is no words at all. The one rule every tool reads `intent` by. */
+/** The words a call gives for its act: its `intent` when that is a text; anything else is no words at all. The shared rule every tool reads `intent` by. */
 export function statedIntent(args: Record<string, unknown>): string | undefined {
   return typeof args['intent'] === 'string' ? args['intent'] : undefined;
 }

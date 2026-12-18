@@ -64,7 +64,7 @@ export interface RenderState {
   readonly rows: readonly RenderRow[];
   readonly encodings: RenderEncodings;
   /**
-   * The frame's one fold (RP-1). On a layered frame it is the FALLBACK: a layer
+   * The frame's one fold. On a layered frame it is the FALLBACK: a layer
    * that carries its own `RenderLayer.selection` (protocol 1.8) reads that, and
    * a layer that carries none reads this — so a 1.7 host, which pushes only
    * this, draws exactly what it drew.

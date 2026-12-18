@@ -70,7 +70,7 @@ export type IntervalBounds<T> = readonly [T | ExclusiveEnd<T>, RangeEnd<T>] | re
  * strings in the documented spellings (the format a time-series chart's
  * brush emits, or an agent's `filter` tool call), compared as the MOMENTS
  * they are with the moment each cell is — never as text (`./rangeEnd.ts`,
- * the one rule for a range's two ends). The two bound types never mix: one
+ * the shared rule for a range's two ends). The two bound types never mix: one
  * interval is either numeric or string on both (non-null) ends.
  */
 export interface IntervalClause {

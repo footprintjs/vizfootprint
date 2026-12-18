@@ -42,7 +42,7 @@ export const ANNOTATION_FIELD = '__annotation__';
  * a bookmark that never was.
  */
 export const BOOKMARK_FIELD = '__bookmark__';
-/** RP-3: the field an agent-authored chart's spec-registration commit lands under. */
+/** the field an agent-authored chart's spec-registration commit lands under. */
 export const CHART_FIELD = '__chart__';
 
 /**
@@ -191,7 +191,7 @@ export const linkViewId = (id: string): string => `${LINK_VIEW_PREFIX}${id}`;
 
 /**
  * The `chart:${id}` synthetic identity an agent-authored chart's commits land
- * under (RP-3). Single-sourced from `src/branches/fold` like the other
+ * under. Single-sourced from `src/branches/fold` like the other
  * prefixes, so the branches fold and the session cannot drift on the wire.
  * A chart commit is INERT in the fold (`keyOf` returns null for it) — a chart
  * registration is not crossfilter state; it renders as its own view.

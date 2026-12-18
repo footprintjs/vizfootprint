@@ -92,7 +92,7 @@ export interface DashboardDef {
   readonly relations?: readonly RelationDecl[];
   /** The encoding plane's rule set as data: channel requirements per chart kind, business rules, and the policy (see src/encoding/README.md). */
   readonly encodingRules?: EncodingRules;
-  /** The prose plane: a view's words — title, caption, alt text, how to read it — as records with an author, a level of claim and a basis (see src/prose/README.md). */
+  /** The chart text layer: a view's words — title, caption, alt text, how to read it — as records with an author, a level of claim and a basis (see src/prose/README.md). */
   readonly prose?: readonly ProseDecl[];
   /**
    * The RESOURCES: declared sources that are not tables — a protein structure

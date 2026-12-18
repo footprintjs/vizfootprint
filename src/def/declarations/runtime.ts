@@ -75,7 +75,7 @@ export interface DashboardRuntime {
   readonly links: LinkGraph;
   /** The encoding plane: the def's rule set, the ports passed at build, and column → facet resolution per table. */
   readonly encoding: EncodingRuntime;
-  /** The prose plane: each view's declared slots (the fold's root before any `describe` commit). */
+  /** The chart text layer: each view's declared slots (the fold's root before any `describe` commit). */
   readonly prose: ReadonlyMap<string, ProseDecl['slots']>;
   /** The data-source layer: what each declared source vouched for when it was read (absent for `rows` / `csv` tables). */
   readonly sources: Readonly<Record<string, SourceInfo>>;

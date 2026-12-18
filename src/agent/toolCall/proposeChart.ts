@@ -6,7 +6,7 @@ import type { VizProposeChartResult } from './results.js';
 
 export function proposeChartCall(session: InteractionSession, source: Actor) {
   /**
-   * Route `propose_chart` (RP-3). Fire-time validates the payload (Mode B) then
+   * Route `propose_chart`. Fire-time validates the payload (Mode B) then
    * runs the governed pipeline. The result is LEAN — the ledger status + the
    * honest untested-hypothesis marker, never the spec echoed back (the agent
    * already sent it; whats_here later lists the chart, the host renders it).

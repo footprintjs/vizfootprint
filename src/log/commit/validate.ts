@@ -66,7 +66,7 @@ export function copyAgentCall(raw: AgentCallIdentity): AgentCallIdentity {
   return parsed.identity!;
 }
 
-/** The approval a record keeps: judged and copied by the one rule (`../approval.ts`), or the log refuses the commit. */
+/** The approval a record keeps: judged and copied by the shared rule (`../approval.ts`), or the log refuses the commit. */
 export function copyApproval(raw: Approval): Approval {
   const parsed = parseApproval(raw);
   if (!parsed.ok) throw new Error(`vizfootprint log: ${parsed.detail}`);

@@ -121,7 +121,7 @@ export type DispatchAction =
       readonly correlationId?: string;
     }
   /**
-   * The prose plane, in three modes told apart by the key each mode REQUIRES —
+   * The chart text layer, in three modes told apart by the key each mode REQUIRES —
    * never by a sibling key's presence. WHY three members and not one with
    * optional `accept`/`decline`: `record: null` is the live spelling of "back
    * to the def's own words", so one shape would let an accept whose key was
@@ -141,7 +141,7 @@ export type DispatchAction =
    * `navigate` — record a VIEW-state move; deliberately NON-filtering (a
    * viewport or an arrangement is not a data claim). Two shapes share the verb:
    *   • a declared view (pan/zoom): the verb itself is the record — no commit
-   *     lands; the view state rides `cause.intent` as inert data (RP-1).
+   *     lands; the view state rides `cause.intent` as inert data.
    *   • the `layout:${scope}` synthetic identity (LY-1 — e.g.
    *     `layout:dashboard`): `field` names the arrangement prop (`preset` /
    *     `order` / `focus`), `value` its plain-string value, and ONE

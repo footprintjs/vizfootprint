@@ -6,7 +6,7 @@
  * mention resolved against what the session holds. The desk owns this outright:
  * nothing about a note is definition-specific.
  *
- * The one rule worth writing down: **a new note is OPENED, not committed.**
+ * The shared rule worth writing down: **a new note is OPENED, not committed.**
  * Nothing lands until its first Save, so the log never holds words nobody
  * wrote — and once it has been saved it is the SESSION's note, not a local id,
  * which is what stops a seek back before its first commit from re-opening a

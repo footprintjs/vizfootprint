@@ -26,7 +26,7 @@ export interface MarkInput {
   readonly total: unknown;
 }
 
-/** Every mark of one chart, read by the one rule. */
+/** Every mark of one chart, read by the shared rule. */
 export interface Shares {
   /** At least one mark carries a highlighted count. `false` = an ordinary chart: every share is `none`. */
   readonly live: boolean;

@@ -31,7 +31,7 @@
  *   log does not hold, one on another branch, a bookmark or a saved selection
  *   that does not exist, in its own words.
  *
- * A note binds nothing: it lands in the prose plane only, so no count,
+ * A note binds nothing: it lands in the chart text layer only, so no count,
  * selection or chart moves (`law.test.ts`).
  *
  * WHO WROTE IT is the commit's `cause.requestedBy` (this port's actor) and the

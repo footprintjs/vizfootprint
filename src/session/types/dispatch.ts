@@ -23,9 +23,9 @@ export type DispatchResult =
       readonly coerced?: readonly EncodingProblem[];
       /** Layer 4: the edge as it now stands (an edited edge, or the base edge after an un-declare). */
       readonly linked?: LinkEdge;
-      /** The prose plane: the slot as it now stands at the cursor (null after a back-to-the-def that leaves no declared words). */
+      /** The chart text layer: the slot as it now stands at the cursor (null after a back-to-the-def that leaves no declared words). */
       readonly described?: ProseStatus | null;
-      /** The prose plane: the proposal as it now stands (after a propose, an accept, or a decline). */
+      /** The chart text layer: the proposal as it now stands (after a propose, an accept, or a decline). */
       readonly proposed?: ProposalStatus;
     }
   | {

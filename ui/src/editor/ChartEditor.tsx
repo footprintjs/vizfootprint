@@ -3,7 +3,7 @@
  * commit through the host (this component never talks to a session — the
  * matrix's law). Three sections, three planes:
  *
- *   - WORDS (the prose plane): every slot the chart may carry, with who wrote
+ *   - WORDS (the chart text layer): every slot the chart may carry, with who wrote
  *     it and whether it went stale; save = `describe`, "back to the
  *     declaration" = `describe` with null. A derived slot is the library's
  *     and reads only.

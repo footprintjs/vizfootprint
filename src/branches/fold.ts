@@ -12,7 +12,7 @@
  *   - `annotation:${actor}`    → INERT (a note is never state)
  *   - `chart:${chartId}`       → INERT (an agent-authored chart registration
  *                                and its ledgered hypothesis are not crossfilter
- *                                state — RP-3; the chart renders as its own view)
+ *                                state — the chart renders as its own view)
  *   - `layout:${scope}`        → INERT here (a cockpit arrangement is VIEW-state,
  *                                never a data claim — LY-1; the session's OWN fold
  *                                carries it so seek/switchPath restore it)
@@ -51,7 +51,7 @@ export function encodingSetOf(record: Pick<CommitRecord, 'value'>): Readonly<Rec
 }
 export const ANALYSIS_VIEW_PREFIX = 'analysis:';
 export const ANNOTATION_VIEW_PREFIX = 'annotation:';
-/** RP-3: an agent-proposed chart's registration + ledgered-hypothesis commits. */
+/** an agent-proposed chart's registration + ledgered-hypothesis commits. */
 export const CHART_VIEW_PREFIX = 'chart:';
 /**
  * LY-1: a cockpit-layout note (`navigate` verb, `layout:${scope}` synthetic

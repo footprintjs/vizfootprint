@@ -199,7 +199,7 @@ const namesItself = (words: string, ref: ProseRef, world: MentionWorld): boolean
 
 /**
  * Can `@[name]` carry this name back out unchanged? The bracketed mention stops at the first `]` or `\n` and trims
- * the name, and a typed link's words hold one line, so a `\r` is refused too. The one rule, asked here and by the
+ * the name, and a typed link's words hold one line, so a `\r` is refused too. The shared rule, asked here and by the
  * ui's picker.
  */
 export const bracketSafe = (name: string): boolean => name.length > 0 && name === name.trim() && !/[\]\n\r]/.test(name);

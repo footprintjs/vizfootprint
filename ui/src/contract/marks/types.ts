@@ -26,7 +26,7 @@ export interface MarksInput {
   /**
    * The row field holding a row's id. Each mark lists its rows by it
    * (`rowIds`, one entry per row), so the shared hover and the locate port
-   * work from the marks. A cell is read as an id by the one rule
+   * work from the marks. A cell is read as an id by the shared rule
    * (`rowIdText` from `vizfootprint/data`, through `../../charts/hover` ·
    * `rowIdOf`): a text as written, a number no further than 2^53 - 1 from
    * zero as its shortest decimal (`7` is the row `"7"`), a bigint as its

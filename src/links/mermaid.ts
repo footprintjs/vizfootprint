@@ -2,7 +2,7 @@
  * DRAW — "declared === drawn". One Mermaid flowchart from the materialized
  * graph: a node per view with its voice, an edge per link labelled by its
  * response (default edges say so). Default edges can be left out of the
- * drawing when they would only say the one rule n² times.
+ * drawing when they would only say the shared rule n² times.
  *
  * …and the law cuts the other way too: an edge the default rule DECLINED
  * (`./reach.ts` — its clause could never be judged where it lands) is drawn as

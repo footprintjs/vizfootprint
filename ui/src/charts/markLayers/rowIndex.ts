@@ -5,7 +5,7 @@
  * never walks the others.
  *
  * It finds the marks; it does not judge them. Whether a mark is hovered, by
- * how many of its rows and in what words is still the one rule (`../hover` ·
+ * how many of its rows and in what words is still the shared rule (`../hover` ·
  * `markHover`), asked for each mark the index names.
  */
 import { markHover, type HoverPort, type MarkHover } from '../hover/index.js';

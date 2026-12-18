@@ -2,7 +2,7 @@
  * TEXT TO BYTES, folded: a string's UTF-8 bytes, pushed to a sink in chunks as
  * the pieces of the text arrive, so a text body is never copied whole.
  *
- * THE ONE RULE: a well-formed string gives exactly its UTF-8 (what
+ * The shared rule: a well-formed string gives exactly its UTF-8 (what
  * `TextEncoder` gives). A LONE surrogate, which UTF-8 cannot carry, is written
  * as the three bytes its code unit would take in the same pattern (the form
  * known as WTF-8), never as U+FFFD: `TextEncoder` writes U+FFFD for every lone

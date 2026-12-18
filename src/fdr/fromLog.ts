@@ -118,7 +118,7 @@ export type UnreadableTestReason =
   | 'bad-p-value';
 
 /**
- * THE ONE RULE for a p-value: a finite number in [0,1]. Every door a p-value
+ * The shared rule for a p-value: a finite number in [0,1]. Every door a p-value
  * comes through asks it — the analysis builder's judge, the session's sink and
  * the log reader — so no door can spend budget on a number another refuses.
  */

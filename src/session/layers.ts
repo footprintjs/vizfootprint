@@ -103,7 +103,7 @@ export function labelAt(views: ReadonlyMap<string, ViewDecl>, address: string): 
  * view does), or the view's when the address named no layer. Undefined where
  * there is no surface at all — a view that declares no encoding.
  *
- * WHY the prose plane asks: a `derived` slot is the library's own construction
+ * WHY the chart text layer asks: a `derived` slot is the library's own construction
  * line, written from the surface it describes. Reading the frame's surface for
  * a layer would say "a network with nothing bound" over a drawn layer.
  */
