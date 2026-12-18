@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 11.0.0-beta.0 — 2026-12-17
+
+- Turn completed results into a conversation dashboard. Load `vizfootprint/conversation` for the JavaScript state and `vizfootprint/studio/conversation` for the optional React grid. A saved finding pins the exact revision and must still pass the host’s access check. This preview is distributed on GitHub only.
+
+- Keep the saved charts, article view and pinned comparisons from the 9.5 preview under `vizfootprint/studio/workspace`.
 
 - Check required companion fields on the complete chart in `proposeCharts`. A custom ranking cached from an earlier request can no longer override the final binding check.
 

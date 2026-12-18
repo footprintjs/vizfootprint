@@ -59,7 +59,7 @@ redraws after a seek. Send a selection through the session to record it.
 ## Large histories
 
 The full rail uses the commits in the view. For a drawer of recent ancestors,
-use [openHistoryPages](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/src/session/historyPages/README.md)
+use [openHistoryPages](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.0/src/session/historyPages/README.md)
 from `vizfootprint/session`. It can use the session's index or your own async
 lookup. Loading this small UI entry does not change how the application stores
 history or how the full view is refreshed.

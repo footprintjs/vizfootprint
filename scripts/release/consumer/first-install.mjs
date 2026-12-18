@@ -35,12 +35,14 @@ async function chartImports() {
     ['vizfootprint/ui/pointer', 'createVizDashboardAssistant'],
     ['vizfootprint/agent', 'vizAsTools'],
     ['vizfootprint', 'buildDashboard'],
+    ['vizfootprint/conversation', 'createConversationDashboard, addResult, readPanel, restoreConversationDashboard'],
+    ['vizfootprint/studio/conversation', 'ConversationDashboard'],
     ['vizfootprint/studio/report', 'ReportReader'],
     ['vizfootprint/studio/workspace', 'DashboardWorkspace, WorkspaceStory, createWorkspaceAssistant'],
   ];
   // In-memory hosts must resolve all these imports without any database workaround.
   for (const [path, names, budget] of entries) {
-    const headless = path === 'vizfootprint/dense' || path === 'vizfootprint/ui/session';
+    const headless = path === 'vizfootprint/conversation' || path === 'vizfootprint/dense' || path === 'vizfootprint/ui/session';
     const { outputFiles, metafile } = await build({
       stdin: { contents: 'export {' + names + '} from ' + JSON.stringify(path), resolveDir: process.cwd() },
       write: false, bundle: true, format: 'esm', platform: 'browser', minify: true,

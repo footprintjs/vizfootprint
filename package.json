@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint",
-  "version": "10.1.0",
+  "version": "11.0.0-beta.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git"
@@ -125,6 +125,10 @@
       "default": "./dist/mcp/index.js"
     },
     "./package.json": "./package.json",
+    "./conversation": {
+      "types": "./dist/conversation/index.d.ts",
+      "default": "./dist/conversation/index.js"
+    },
     "./ui": {
       "types": "./ui/types/index.d.ts",
       "import": "./ui/dist/vizfootprint-ui.js",
@@ -368,6 +372,11 @@
       "import": "./studio/dist/report.js",
       "default": "./studio/dist/report.js"
     },
+    "./studio/conversation": {
+      "types": "./studio/types/conversation/index.d.ts",
+      "import": "./studio/dist/conversation.js",
+      "default": "./studio/dist/conversation.js"
+    },
     "./vega-lite": {
       "types": "./bridges/vega-lite/dist/index.d.ts",
       "import": "./bridges/vega-lite/dist/index.js",
@@ -401,6 +410,7 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/nearby.mjs",
+    "examples/conversation.mjs",
     "examples/dense.mjs",
     "examples/execution.mjs",
     "examples/group-profile-data.mjs",

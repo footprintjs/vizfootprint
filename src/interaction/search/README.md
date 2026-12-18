@@ -23,7 +23,7 @@ changes the method for a snapshot. `index.lastStrategy` reports it immediately.
 single lookup or a broad region. Pin `'grid'` to try [cells](grid.ts) with
 regularly spaced data, or `'kd-tree'` to use the tree at any size. The direct
 factory builds the chosen structure synchronously. Include that cost when you
-[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v10.1.0/bench/interaction/README.md)
+[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.0/bench/interaction/README.md)
 at your redraw rate.
 
 ## Result guarantees
