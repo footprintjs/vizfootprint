@@ -84,10 +84,10 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
     ports,
   };
   const oneValue = new Set(input.columns.filter(holdsOneValue).map((column) => column.name));
-  // The OPEN pass: every column judged alone on every channel, ranked. It is
-  // where the candidates and their reasons come from — and where a channel
-  // nothing fits ends the kind.
-  const open = whatFits(asked);
+  // A required companion can only be present once we bind multiple channels.
+  // Keep every other constraint in force while ranking the individual fields.
+  const rules = input.rules?.rules?.filter(rule => rule.rule !== 'only-with');
+  const open = whatFits(rules ? { ...asked, rules: { ...input.rules, rules } } : asked);
   const candidates = nameRecord<readonly Fit[]>();
   for (const channel of channels) {
     const requirement = requirementFor(chartKind, channel, overrides);
@@ -125,6 +125,9 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
   }
   if (capped) notEnumerated.push(fill(OFFER_SENTENCES.bindingsCapped, { chart: chartKind, cap: String(PROPOSAL_BINDINGS) }));
 
+  // Rank only the candidates. A cached order must never decide whether a pair
+  // is legal. Recheck with the original rules, coercers and explainer.
+  const { recommender: _ranker, ...validationPorts } = ports;
   const kept: ChartProposal[] = [];
   for (const combination of combinations.sort((a, b) => a.cost - b.cost)) {
     // more than the caller asked for, from one kind, is work nobody reads
@@ -137,10 +140,7 @@ function proposeKind(input: ProposeChartsInput, kind: ProposalKind, ports: Encod
       if (!notEnumerated.includes(said)) notEnumerated.push(said);
       continue;
     }
-    // THE VERIFICATION: the whole binding judged at once, because a rule about
-    // two columns (`never-together`, `only-with`) cannot fire while each column
-    // is judged alone. Every proposal that survives is one `whatFits` accepts.
-    const judged = whatFits({ ...asked, bindings: combination.bindings });
+    const judged = whatFits({ ...asked, ports: validationPorts, bindings: combination.bindings });
     if (channels.every((channel) => judged[channel]!.some((fit) => fit.field === combination.bindings[channel] && fit.ok))) {
       kept.push({ chartKind, channels: combination.bindings, reasons: reasonsOf(chartKind, channels, combination.bindings, open, overrides), cost: combination.cost });
     }

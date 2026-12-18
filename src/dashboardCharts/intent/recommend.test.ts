@@ -68,6 +68,14 @@ describe('Goal before ranking', () => {
     refused({ intent: 'correlation', columns: [value, volume] });
   });
 
+  it.each(['view', 'dashboard'] as const)('checks a required companion once the whole %s binding is known', scope => {
+    const rules = { rules: [{ rule: 'only-with', column: 'value', companion: 'field', scope }] } as const;
+    const request = { columns: [field, value], rules };
+    expect(accepted({ ...request, intent: 'compare' }).channels).toEqual({ x: 'field', y: 'value' });
+    refused({ ...request, intent: 'distribution' });
+    refused({ ...request, intent: 'compare', columns: [group, value] });
+  });
+
   it('respects mandatory host channels before offering a choice', () => {
     const rules = { channels: { line: [{ channel: 'color' }], bar: [{ channel: 'group' }] } };
     expect(accepted({ ...trend, rules }).chartKind).toBe('scatter');

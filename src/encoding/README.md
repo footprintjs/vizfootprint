@@ -231,7 +231,7 @@ For each chart kind the requirement tables know it enumerates the bindings that 
 
 Seven things it states because they are not the plane's:
 
-- **the verification is the pin.** Every binding in a proposal is one `whatFits` accepts, and a binding it refuses never appears. The second pass matters: a rule about two columns (`never-together`, `only-with`) cannot fire while each column is judged alone, so the combination is judged as a whole before it is offered.
+- **Every proposal must pass a whole-chart check.** The first pass ranks individual fields. It defers `only-with` until the companion can bind to another channel. The second pass checks the complete binding against all the original rules, including `never-together`, without asking the ranker again.
 - **one column never sits on two channels of one chart.** The plane would allow `x = cases, y = cases`; it is still not a chart anybody meant to be offered. That is enumeration, not law.
 - **a kind that binds nothing is not proposed.** `table` names no channel — nothing to bind, nothing to rank, nothing to give a reason for. `channelsOf(kind)` is the list, and a channel a requirement marks `optional` is not in it: a line draws without its colour, and a heatmap does not.
 

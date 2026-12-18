@@ -11,6 +11,7 @@
  * they bite.
  */
 import { describe, expect, it } from 'vitest';
+import type { Fit } from './types.js';
 import {
   KINDS_NOT_PROPOSED,
   OFFER_SENTENCES,
@@ -44,6 +45,19 @@ function accepts(proposal: ChartProposal, rules?: EncodingRules): boolean {
 }
 
 describe('the law: a proposal is only ever what whatFits accepts', () => {
+  it('does not let a ranker reuse stale candidates during joint verification', () => {
+    const columns = COLUMNS.filter(c => c.name === 'disease' || c.name === 'cases');
+    const kinds = [{ chartKind: 'bar', channels: ['x', 'y'] }];
+    const cached = new Map<string, readonly Fit[]>();
+    const ports = { recommender: { rank(channel: string, fits: readonly Fit[]) {
+      if (!cached.has(channel)) cached.set(channel, fits);
+      return cached.get(channel)!;
+    } } };
+    const rules: EncodingRules = { rules: [{ rule: 'never-together', columns: ['disease', 'cases'] }] };
+    expect(proposeCharts({ columns, kinds, ports }).proposals).toHaveLength(1);
+    expect(proposeCharts({ columns, kinds, ports, rules }).proposals).toEqual([]);
+  });
+
   it('every binding of every proposal, judged again as a whole', () => {
     const { proposals } = proposeCharts({ columns: COLUMNS, absence: ABSENCE, limit: 40 });
     expect(proposals.length).toBeGreaterThan(10);
