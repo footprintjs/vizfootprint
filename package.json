@@ -418,6 +418,7 @@
     "studio/src/workspace/README.md",
     "bridges/vega-lite/dist",
     "bridges/vega-lite/peers.node.mjs",
+    "bridges/vega-lite/engine.d.ts",
     "bridges/vega-lite/README.md",
     "!**/*.map",
     "!**/*.test.*",
@@ -575,7 +576,7 @@
   },
   "imports": {
     "#viz-vega": {
-      "types": "./bridges/vega-lite/src/engine.d.ts",
+      "types": "./bridges/vega-lite/engine.d.ts",
       "node": "./bridges/vega-lite/peers.node.mjs",
       "default": "vega"
     },

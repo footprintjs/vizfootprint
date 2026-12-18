@@ -6,6 +6,14 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const host = createRequire(import.meta.url);
+// Check the installed archive. The development checkout may have files the consumer lacks.
+const manifestPath = host.resolve('vizfootprint/package.json');
+const installed = createRequire(manifestPath);
+for (const entry of Object.values(host(manifestPath).imports)) {
+  for (const path of Object.values(entry)) {
+    if (path.startsWith('./')) installed.resolve(path);
+  }
+}
 if (process.argv[2] === 'with-db') {
   const { metafile } = await build({
     stdin: { contents: "export { duckdbConnection } from 'vizfootprint/data'", resolveDir: process.cwd() },
