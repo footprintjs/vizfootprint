@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point lookup · VizFootprint</title>
+<style>
+  body { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; color: #152835; }
+  label, input, button { display: block; }
+  input, button { box-sizing: border-box; font: inherit; padding: .6rem; margin: .4rem 0 1rem; border: 1px solid #546675; border-radius: .4rem; }
+  input { width: 100%; }
+  button { background: #164e60; color: white; cursor: pointer; padding-inline: 1.4rem; }
+  button:disabled { opacity: .6; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; }
+</style>
+<h1>Point lookup</h1>
+<p>Check a tied pick and 64 more searches on 32,768 synthetic points. Five passes run on this device. Reload for another run.</p>
+<label>Device and browser label (optional)
+  <input maxlength="120" placeholder="Model, OS and browser version">
+</label>
+<button>Run benchmark</button>
+<p role="status">Ready</p>
+<a hidden download="viz-lookup.json">Save JSON</a>
+<pre></pre>
+<script type="module">
+  const { code, ...build } = __BUILD__;
+  const button = document.querySelector('button');
+  const status = document.querySelector('[role=status]');
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const now = () => performance.now();
+  const rows = 32768, seed = 192401, passes = 5;
+  let interrupted = false;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && button.disabled) interrupted = true; });
+
+  async function measure() {
+    const start = now();
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const { createPointIndex } = await import(url);
+    const importMs = now() - start;
+    URL.revokeObjectURL(url);
+    let state = seed;
+    const random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32);
+    const center = { x: .5, y: .5 };
+    const points = Array.from({ length: rows }, (_, i) => i < 2 ? center : { x: random(), y: random() });
+    const targets = Array.from({ length: 64 }, () => ({ x: random(), y: random() }));
+    const scan = createPointIndex(points, { strategy: 'scan' });
+    const expected = targets.map(p => JSON.stringify(scan.nearest(p)));
+    const samples = [];
+    for (let pass = 1; pass <= passes; pass++) {
+      status.textContent = 'Pass ' + pass + ' of ' + passes;
+      await frame();
+      const begin = now();
+      const index = createPointIndex(points);
+      const first = index.nearest(center);
+      const picked = now();
+      const later = targets.map(p => index.nearest(p));
+      const batchMs = now() - picked;
+      if (JSON.stringify(first) !== '[0,1]' || later.some((hit, i) => JSON.stringify(hit) !== expected[i]))
+        throw Error('Search results disagreed on pass ' + pass);
+      if (interrupted) throw Error('Page hidden during the run. Reload and keep it in front.');
+      samples.push({ buildAndFirstMs: picked - begin, batchMs });
+    }
+    return { ...build, timestamp: new Date().toISOString(), device: document.querySelector('input').value,
+      browser: navigator.userAgent, viewport: [innerWidth, innerHeight], pixelRatio: devicePixelRatio,
+      rows, seed, batchSize: targets.length, checked: passes * (targets.length + 1), importMs, samples };
+  }
+
+  button.onclick = async () => {
+    button.disabled = document.querySelector('input').disabled = true;
+    try {
+      const result = await measure();
+      const median = key => result.samples.map(s => s[key]).sort((a, b) => a - b)[2].toFixed(2);
+      status.textContent = result.checked + ' lookups passed. Median build and first lookup ' +
+        median('buildAndFirstMs') + ' ms. Median 64 more lookups ' + median('batchMs') + ' ms.';
+      const json = JSON.stringify(result, null, 2);
+      document.querySelector('pre').textContent = json;
+      const save = document.querySelector('a');
+      save.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      save.hidden = false;
+    } catch (error) {
+      status.textContent = 'Failed. ' + error.message;
+    }
+  };
+</script>
+</html>
