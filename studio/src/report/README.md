@@ -70,7 +70,7 @@ For a group enable `recordNoteGroups: true` at authoring time and
 the ordered checkpoint. Verify that all projected IDs are present on
 distinct marks in the chart at the saved version and extent. The default
 point reader still refuses multiple filters. See the
-[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
+[group citation contract](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/src/session/noteCitation/README.md#verify-a-group-of-rows)
 for the table limit and the difference between a saved rule and a position.
 
 ## Save the words with the evidence
@@ -89,7 +89,7 @@ for the table limit and the difference between a saved rule and a position.
    authorized storage. Reopen it with the same dashboard definition,
    session options and data revision. Give the reader the restored session
    and a fresh immutable grant for that reader. See the
-   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/src/session/noteCitation/README.md).
+   [source checking rules](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/src/session/noteCitation/README.md).
 
 Two sources can cite exactly the same words, as when a note comes from
 `noteFromMarkers('Both reached 83 [1][2].', steps)`. If spans coincide,
@@ -309,3 +309,42 @@ old result and checks the finding again, including any outstanding reads.
 Renaming a bookmark or editing an unrelated one leaves the highlight in
 place. A verified reference locates a mark. The author still needs to verify the
 words and numbers.
+
+## Offline Blog and Slides (experimental)
+
+Use `renderOfflineStory` when a recipient needs one HTML file without an app,
+server or network. Give it only approved text and PNGs. The reader shows the same
+findings in order as an article or one slide at a time. It includes the highlights
+visible at capture. Its charts are fixed snapshots. For hover, data queries or
+new selections, open the linked report in your application.
+
+```ts
+import { renderOfflineStory, type OfflineFinding } from 'vizfootprint/studio/report';
+import { downloadHtml } from 'vizfootprint/studio/make';
+
+function share(findings: OfflineFinding[], stillApproved: () => boolean) {
+  const html = renderOfflineStory({
+    title: 'Where did queues grow?', theme: 'light', colors: { brand: '#165e55' }, findings,
+  });
+  if (stillApproved()) downloadHtml(document, html, 'queues.html');
+}
+```
+
+Each finding has a title, text, optional focus and linked captions, and one or
+two charts. Put the finding first. For each chart supply a title, subject,
+statistic, scope, window, unit, an image from
+[`captureConversationPlot`](../conversation/README.md#capture-one-plot-experimental)
+or another trusted PNG producer, and preferably descriptive alt text.
+Use matching units and scales for a side-by-side comparison. The renderer
+does not rescale captured pixels. Add an optional brand and light or dark
+theme. Three or six digit hex overrides use the paper, surface, ink, inkSoft,
+line, brand and brandTint roles.
+
+Allow 1–256 findings, up to 65,536 characters per text field, 8 million
+per PNG data URL and 32 million for combined finding markup. Invalid input
+throws. Image format checks cannot attest to content or permissions. Recheck
+the exact saved revisions and export rights before capture and immediately
+before download. A recipient can copy the file and retain it after revocation.
+No conversation history, resolver, session or credentials are required.
+The Blog works with scripts disabled. With scripts enabled, use the format
+buttons and ArrowLeft, ArrowRight, Home or End for slide navigation.

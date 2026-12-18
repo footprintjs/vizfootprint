@@ -69,3 +69,28 @@ no live dashboard context or gesture handlers. Clear saved text and invalidate
 the host's figure on withdrawal. Default pin tokens last one runtime. See
 [durable identities](../../../src/conversation/README.md#preparing-and-reopening-evidence)
 when the page and server must exchange references.
+
+## Capture one plot (experimental)
+
+After checking the saved revision and export permission, mount an authorized
+`ConversationFigure` with its saved focus. Wait for layout and fonts. Pass
+its article element to the browser helper. Keep the figure stable during
+capture and abort if the revision, user or access changes.
+
+```ts
+import { captureConversationPlot } from 'vizfootprint/studio/conversation';
+
+async function snapshot(article: HTMLElement, signal: AbortSignal) {
+  await document.fonts.ready;
+  return captureConversationPlot(article, {
+    signal, highlighted: mark => mark.classList.contains('comparison'), highlightColor: '#00786d',
+  });
+}
+```
+
+The helper returns one PNG data URL from a mounted SVG or matrix table.
+The optional predicate adds emphasis to marks or cells. Supply a six digit
+hex colour. Detached, incomplete, oversized or multiple plots can fail.
+Handle a failure by stopping the download. Include only reviewed images
+and captions in [the offline Story](../report/README.md#offline-blog-and-slides-experimental).
+Recheck access before delivery. A downloaded copy cannot be withdrawn.

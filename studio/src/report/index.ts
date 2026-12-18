@@ -10,3 +10,4 @@ export { reportFromNotes, type ReportNoteOptions } from './reportFromNotes.js';
 export { renderStaticReport } from './staticReport.js';
 export { ReportTemplatePicker } from './ReportTemplatePicker.js';
 export type { ReportTemplate, ReportTemplatePickerProps } from './ReportTemplatePicker.js';
+export { renderOfflineStory, type OfflineFigure, type OfflineFinding, type OfflineStoryOptions } from './offlineStory.js';

@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+
+## 11.1.0-beta.0 — 2026-12-18
+
+- **Experimental.** Capture a conversation plot with its highlights and download one offline Story. Readers can switch between Blog and Slides. The host approves the text and images before sharing. Distributed on GitHub only.
 - Supply raw observations to `VizBar` and `VizLine` with `x`, `y` and `aggregate`. Prepared data continues to work.
 - Zoom date-only lines directly. Local session views now follow agent changes automatically. Manual refresh remains available.
 

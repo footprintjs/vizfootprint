@@ -1,6 +1,6 @@
 # Choosing how to draw a map
 
-[GeoMap](../GeoMap.tsx) checks the complete set of boundaries before it projects or draws them. By default it allows 4,096 features and 65,000 input positions in SVG. These are configurable limits. [The local benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/bench/geo/README.md) measures the effect of changing each independently.
+[GeoMap](../GeoMap.tsx) checks the complete set of boundaries before it projects or draws them. By default it allows 4,096 features and 65,000 input positions in SVG. These are configurable limits. [The local benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/bench/geo/README.md) measures the effect of changing each independently.
 
 ```tsx
 import { GeoMap, type GeoMapProps, type MapScene } from 'vizfootprint/ui/geo';
@@ -19,4 +19,4 @@ Within both limits, the built-in SVG renderer draws the map. If either limit is 
 
 The pure [boundaryRoute](index.ts) helper returns `svg`, `host` or `refuse`. It checks feature count first, then sums ring lengths across islands and holes, counting the closing position. It reads no coordinates and stops at the first excess ring. The reported `atLeast` is a lower bound. Limits must be nonnegative safe integers. Empty polygons and empty rings are rejected if reached during this check. Projection and coordinate validation happen separately.
 
-Keep geometry and limits immutable. A resize, pan or zoom changes the viewport independently of this decision. Zooming into an expensive collection still requires an explicit renderer for the whole scene. Filtering millions of records down to a few regions is a separate [data operation](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/src/data/regions/count.ts). The budget helper never changes a selection or opens a data connection.
+Keep geometry and limits immutable. A resize, pan or zoom changes the viewport independently of this decision. Zooming into an expensive collection still requires an explicit renderer for the whole scene. Filtering millions of records down to a few regions is a separate [data operation](https://github.com/footprintjs/vizfootprint/blob/v11.1.0-beta.0/src/data/regions/count.ts). The budget helper never changes a selection or opens a data connection.
