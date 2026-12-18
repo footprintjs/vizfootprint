@@ -2,7 +2,7 @@
 
 Use this for a short list of recent actions. A reader starts at the cursor and
 walks one parent per step, newest first. It never seeks, changes a filter or
-requests a sibling branch. Use [History Binding](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/ui/src/history/README.md)
+requests a sibling branch. Use [History Binding](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/ui/src/history/README.md)
 for navigation, the entire timeline and bookmark tours.
 
 ```ts

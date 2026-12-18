@@ -13,8 +13,8 @@ then replaces its SVG marker at the same position with the same value.
 Use Node 22 or 24, npm and a Playwright 1.61.1 Chromium installation. Use the VizFootprint archive built from the same checkout as this example. To use a local Chrome executable instead, set `CHROME` to its full path.
 
 ```sh
-node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-10.1.0.tgz
-node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-10.1.0.tgz --matrix=current
+node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-11.0.0.tgz
+node examples/renderer-bridge/smoke.mjs /path/to/vizfootprint-11.0.0.tgz --matrix=current
 ```
 
 Use the same archive for both runs. Each command creates a temporary project, installs the archive and [pinned example dependencies](matrix.mjs) with strict peer checks, compiles [the public TypeScript caller](contract.tsx), runs Chromium, prints JSON and removes the project. The `installed` section records the matrix, installed versions and SHA-256 of the archive. No server, model, external dataset or published Viz package is needed. The renderer libraries stay in the example install. Use your own Highcharts license as applicable.

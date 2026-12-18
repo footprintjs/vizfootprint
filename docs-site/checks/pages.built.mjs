@@ -53,6 +53,7 @@ test('the demos page links to the selection example and its live view', () => {
   const recipe = 'https://footprintjs.github.io/vizfootprint-demos/recipes/selections/';
   assert.equal(links.find((a) => a.textContent === 'Choose a chart for UAE graduates')?.href, new URL('../../education/explore/#graduates', recipe).href);
   assert.equal(links.find((a) => a.textContent === 'CDC dashboard · open Chart ideas')?.href, new URL('../../nndss/', recipe).href);
+  assert.equal(links.find((a) => a.textContent === 'Conversation Dashboard and Story')?.href, new URL('../conversation/', recipe).href);
   assert.equal(links.find((a) => a.textContent === 'Chart execution lab')?.href, new URL('../execution/', recipe).href);
   assert.equal(links.find((a) => a.textContent === 'Selection, context and replay')?.href, recipe);
   assert.equal(links.find((a) => a.textContent === 'Themes and M4 sampling')?.href, recipe + '#live');

@@ -15,7 +15,7 @@ npm install --save-exact --ignore-scripts --strict-peer-deps vizfootprint agentf
 node examples/agent.mjs
 ```
 
-For an archive build, replace `vizfootprint` in the install command with the path to its single `.tgz` from a [GitHub release](https://github.com/footprintjs/vizfootprint/releases) or `npm run pack:release`. Use version 10 or later.
+For VizFootprint 11 on GitHub, replace `vizfootprint` in the install command with the path to its single `.tgz` from a [GitHub release](https://github.com/footprintjs/vizfootprint/releases) or `npm run pack:release`. Check the release checksums before installing.
 
 The [runnable program](examples/agent.mjs) uses a scripted model and a real Viz session. It registers one read, asks which views are available and follows up with “Then do that.” The second request must contain the earlier question and delivered answer. The program checks that both calls reached the session.
 

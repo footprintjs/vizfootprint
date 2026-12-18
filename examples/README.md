@@ -23,10 +23,10 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 
 For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).
 
-[Run the complete browser walkthrough](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/examples/host-walkthrough/README.md) from the source checkout with the release archive. Follow two turns, decline a change, approve another and reopen a saved citation.
+[Run the complete browser walkthrough](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/host-walkthrough/README.md) from the source checkout with the release archive. Follow two turns, decline a change, approve another and reopen a saved citation.
 
-[Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/examples/composition/README.md) from the source checkout. Load a custom forecast diamond beside a stock bar and check the evidence after a value changes.
+[Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/composition/README.md) from the source checkout. Load a custom forecast diamond beside a stock bar and check the evidence after a value changes.
 
-[Check responsive charts and overlays](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/examples/frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.
+[Check responsive charts and overlays](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/frame-foundations/README.md) against an installed package. In a built checkout run `node test/native-mark-browser/lazy.mjs` to exercise a delayed chart beside a main-entry chart.
 
-[Renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/examples/renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <vizfootprint.tgz>` with the release archive. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.
+[Renderer comparison](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/examples/renderer-bridge/README.md) (source checkout only). Run `node examples/renderer-bridge/smoke.mjs <vizfootprint.tgz>` with the release archive. It checks the same two charts in VizBar, visx and Highcharts, including keyboard selection, temporary pointing and revoked access.
