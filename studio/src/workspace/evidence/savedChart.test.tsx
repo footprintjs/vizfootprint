@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { captureChart, restoreChart, WorkspaceArticle, WorkspaceStory, type ChartRenderer, type SavedChart } from './index.js';
 
@@ -34,7 +34,10 @@ it('round trips the chart and targets only its cited mark in both readers', asyn
   render(<WorkspaceStory {...props} index={0} onIndexChange={vi.fn()} />);
   const button = await screen.findByText('May', {}, {timeout: 12000});
   act(() => button.focus());
-  expect(point()).toBe('May');
+  // A lazy slide can accept focus before its emphasis subscription mounts.
+  // Observe that single focus through the first paint without refocusing.
+  await waitFor(() => expect(point()).toBe('May'));
+  expect(document.activeElement).toBe(button);
   act(() => abort.abort());
   expect(screen.queryByTestId('plot')).toBeNull();
   expect(held.render(true)).toBeNull();
