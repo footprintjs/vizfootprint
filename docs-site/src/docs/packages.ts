@@ -3,13 +3,16 @@ import library from '../../../package.json' with { type: 'json' };
 export const VERSION = library.version;
 export const TAG = `v${VERSION}`;
 export const RELEASES = 'https://github.com/footprintjs/vizfootprint/releases';
-export const DOWNLOAD = `${RELEASES}/download/${TAG}`;
-export const ARCHIVE = `${library.name}-${VERSION}.tgz`;
+export function releaseFiles(version: string) {
+  return { download: `${RELEASES}/download/v${version}`, archive: `${library.name}-${version}.tgz` };
+}
+export const { download: DOWNLOAD, archive: ARCHIVE } = releaseFiles(VERSION);
+export const stableVersion = /^\d+\.\d+\.\d+$/;
 
 /** Only the manual Website build receives a version from the successful public install check. */
-export function useNpm(env: NodeJS.ProcessEnv): boolean {
-  return env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === 'refs/heads/main' &&
-    env.VIZ_VERIFIED_NPM_VERSION === VERSION;
+export function useNpm(env: NodeJS.ProcessEnv, version = VERSION): boolean {
+  return stableVersion.test(version) && env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === 'refs/heads/main' &&
+    env.VIZ_VERIFIED_NPM_VERSION === version;
 }
 export const ON_NPM = useNpm(process.env);
 

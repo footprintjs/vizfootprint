@@ -3,17 +3,26 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { useNpm, VERSION } from '../src/docs/packages.ts';
+import { useNpm, VERSION as checkoutVersion } from '../src/docs/packages.ts';
 import { verifyPublicInstall } from '../scripts/verify-public-install.mjs';
 
+// The proof for an actual stable install also runs on branches preparing a prerelease.
+const VERSION = '10.1.0';
 const dispatch = { GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main' };
 test('only a verified dispatch from main uses npm instructions', () => {
   const verified = { ...dispatch, VIZ_VERIFIED_NPM_VERSION: VERSION };
-  assert.equal(useNpm(verified), true);
-  assert.equal(useNpm(dispatch), false);
-  assert.equal(useNpm({ ...verified, VIZ_VERIFIED_NPM_VERSION: '0.0.0' }), false);
-  assert.equal(useNpm({ ...verified, GITHUB_REF: 'refs/heads/other' }), false);
-  for (const event of ['push', 'pull_request']) assert.equal(useNpm({ ...verified, GITHUB_EVENT_NAME: event }), false);
+  assert.equal(useNpm(verified, VERSION), true);
+  assert.equal(useNpm(dispatch, VERSION), false);
+  assert.equal(useNpm({ ...verified, VIZ_VERIFIED_NPM_VERSION: '0.0.0' }, VERSION), false);
+  assert.equal(useNpm({ ...verified, GITHUB_REF: 'refs/heads/other' }, VERSION), false);
+  for (const event of ['push', 'pull_request']) assert.equal(useNpm({ ...verified, GITHUB_EVENT_NAME: event }, VERSION), false);
+});
+
+test('a prerelease cannot enable npm instructions or reach the installer', async () => {
+  const version = '11.0.0-beta.0';
+  assert.equal(useNpm({ ...dispatch, VIZ_VERIFIED_NPM_VERSION: version }, version), false);
+  assert.equal(useNpm({ ...dispatch, VIZ_VERIFIED_NPM_VERSION: checkoutVersion }), /^\d+\.\d+\.\d+$/.test(checkoutVersion));
+  await assert.rejects(verifyPublicInstall({ npm: 'npm-cli.js', version, run: () => assert.fail('ran installer') }), /stable release/);
 });
 
 // These doubles write only package metadata. No npm invocation or external request.
@@ -21,7 +30,7 @@ function check(t, { installed, lock, body = 'archive', status = 200, installFail
   const file = `vizfootprint-${VERSION}.tgz`;
   const tag = `v${VERSION}`;
   return verifyPublicInstall({
-    npm: 'npm-cli.js',
+    npm: 'npm-cli.js', version: VERSION,
     run(command, args, { cwd, env }) {
       t.after(() => assert.equal(existsSync(cwd), false, 'temporary project and cache were removed'));
       assert.deepEqual(readdirSync(cwd), ['package.json']);

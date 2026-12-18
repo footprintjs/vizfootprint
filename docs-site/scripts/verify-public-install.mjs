@@ -7,14 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import library from '../../package.json' with { type: 'json' };
-import { ARCHIVE, DOWNLOAD, VERSION } from '../src/docs/packages.ts';
+import { releaseFiles, stableVersion, VERSION } from '../src/docs/packages.ts';
 
 const registry = 'https://registry.npmjs.org/';
 
-export async function verifyPublicInstall({ npm = process.env.npm_execpath, run = execFileSync, request = fetch } = {}) {
+export async function verifyPublicInstall({ npm = process.env.npm_execpath, run = execFileSync, request = fetch, version = VERSION } = {}) {
   assert.ok(npm, 'Run via npm run verify:public');
   assert.equal(library.name, 'vizfootprint');
-  assert.match(VERSION, /^\d+\.\d+\.\d+$/, 'The website requires a stable release');
+  assert.match(version, stableVersion, 'The website requires a stable release');
+  const { download, archive } = releaseFiles(version);
   const cwd = mkdtempSync(join(tmpdir(), 'viz-site-install-'));
   const json = (file) => JSON.parse(readFileSync(join(cwd, file), 'utf8'));
   try {
@@ -28,16 +29,16 @@ export async function verifyPublicInstall({ npm = process.env.npm_execpath, run 
     const installed = json('node_modules/vizfootprint/package.json');
     const locked = json('package-lock.json').packages['node_modules/vizfootprint'];
     assert.equal(installed.name, library.name, 'Unexpected installed package');
-    assert.equal(installed.version, VERSION, 'The default npm install is on another version');
-    assert.equal(locked.version, VERSION, 'Unexpected locked version');
-    assert.equal(locked.resolved, registry + library.name + '/-/' + ARCHIVE, 'Unexpected npm tarball URL');
+    assert.equal(installed.version, version, 'The default npm install is on another version');
+    assert.equal(locked.version, version, 'Unexpected locked version');
+    assert.equal(locked.resolved, registry + library.name + '/-/' + archive, 'Unexpected npm tarball URL');
 
-    const response = await request(DOWNLOAD + '/' + ARCHIVE, { signal: AbortSignal.timeout(60_000) });
+    const response = await request(download + '/' + archive, { signal: AbortSignal.timeout(60_000) });
     assert.ok(response.ok, 'GitHub release archive returned HTTP ' + response.status);
     const hash = createHash('sha512');
     for await (const chunk of response.body) hash.update(chunk);
     assert.equal(locked.integrity, 'sha512-' + hash.digest('base64'), 'npm and GitHub archive integrity differ');
-    return VERSION;
+    return version;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
