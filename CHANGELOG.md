@@ -1,5 +1,13 @@
 # Changelog
 
+## 11.0.0 — 2026-12-18
+
+- Build a Conversation Dashboard from authorized results. Choose a chart with `recommendChart`, load the Studio grid on demand and reopen cited charts in a Story. The host checks access to each revision. Cross-sheet articles, comparisons and snapshots now ship in the same package.
+- **Breaking for 10.x hosts.** Supply a table key for session picks or an explicit `idField` for dispatch-only charts. Handle `m4-pixel` and `bucket-envelope` in exhaustive `DenseSampling` switches and `backend-busy` in provider rejections. Existing `m4` keeps its budgeted behavior.
+- Load dense plots from `vizfootprint/dense` without React. Optional workers prepare lines and point indexes. Keyboard focus survives offscreen redraws.
+- **Upgrading a preview.** Supply the trusted conversation ID separately, rebuild format 2 from authorized revisions and use host-issued identities across runtimes. Supply both units for paired readings and individual observations for distributions. See the two preview entries below for detailed migration notes.
+- The runtime matches 11.0.0-beta.1. This stable GitHub release updates package versions, peer ranges and guides.
+
 ## 11.0.0-beta.1 — 2026-12-18
 
 - Load the chart description builder with the dashboard provider. The standalone bar chart stays within its existing compressed size limit. This preview is distributed on GitHub only.

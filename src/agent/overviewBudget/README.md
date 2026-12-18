@@ -46,7 +46,7 @@ These are UTF-8 byte counts for complete serialized replies from the public test
 | One-view fixture, pick then bookmark, read the current position, then request a delta from that position | 1,985 |
 | Nine-view fixture, pick and read a position, save a bookmark, then request a delta from the pre-bookmark position | 2,103 |
 
-Both delta examples include `since.madeFrom`. The corresponding unnamed controls measure 1,898 and 2,016 bytes. An empty cursor uses `o-root`, and the first selection uses `o-s1`. The byte savings depend on which stamp is present and how many times the reply carries it. The public boundary test still admits a complete 16,000-byte reply and refuses to include the extra byte at 16,001. [Public fixture and byte checks](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/src/agent/overviewBudget/public.test.mjs)
+Both delta examples include `since.madeFrom`. The corresponding unnamed controls measure 1,898 and 2,016 bytes. An empty cursor uses `o-root`, and the first selection uses `o-s1`. The byte savings depend on which stamp is present and how many times the reply carries it. The public boundary test still admits a complete 16,000-byte reply and refuses to include the extra byte at 16,001. [Public fixture and byte checks](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/src/agent/overviewBudget/public.test.mjs)
 
 ## A refusal says why
 
