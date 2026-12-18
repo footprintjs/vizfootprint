@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 11.0.0-beta.1 — 2026-12-18
+
+- Load the chart description builder with the dashboard provider. The standalone bar chart stays within its existing compressed size limit. This preview is distributed on GitHub only.
 
 - **Breaking for beta hosts.** Supply the active `conversation` separately to Studio. Rebuild saved dashboard state in format 2 from authorized original revisions. Use a host identity mapping for persistence across runtimes. Recapture unbound saved figures at the original revision. Relationships need both units and distributions require raw observations labeled `Observed`.
 - Advance completed result streams past invalid data, label historical evidence and retire withdrawn visuals on a failed action. Preserve supplied chart statistics in marks and context. Share detached projections through `prepareConversationResult` and inspect freshness with `inspectPanel`.

@@ -149,7 +149,7 @@ The file `make` hands over is **a copy of the page the wizard is running in**,
 with a payload block written into it and its mount emptied. Opening that file,
 the same bundle finds a payload where it found none and becomes the desk rather
 than the wizard. The desk mounts through
-[`vizfootprint/ui/story/page`'s `DashboardPage`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.0/ui/src/story/page/README.md)
+[`vizfootprint/ui/story/page`'s `DashboardPage`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0-beta.1/ui/src/story/page/README.md)
 — the same boot sequence the story page walks, one lens instead of two.
 
 A story page has to be a BUILD because a definition's analyses are code and code

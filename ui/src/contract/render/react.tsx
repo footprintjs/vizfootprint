@@ -1,5 +1,6 @@
 import { rendererTextScale, TextScale } from '../../theme/TextScale.js';
-import { mountContexts, storeFor } from '../../chartContext/store.js';
+import { mountContexts } from '../../chartContext/store.js';
+import { chartRegistry } from '../../chartContext/chartRegistry.js';
 import { Registry } from '../../chartContext/useChartDescription.js';
 import type { JSX, CSSProperties } from 'react';
 import { paintReceiptRef } from '../paintReceipt.js';
@@ -29,7 +30,7 @@ export function reactRenderer(spec: ReactRendererSpec): Renderer {
     mount(el, handshake) {
       const root = createRoot(el as HTMLElement);
       const context = mountContexts.get(handshake);
-      const registry = context ? storeFor(context) : null;
+      const registry = context ? chartRegistry(context) : null;
       return {
         hello: {
           protocolVersion: RENDERER_PROTOCOL_VERSION,

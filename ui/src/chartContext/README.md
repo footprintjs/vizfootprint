@@ -4,6 +4,10 @@ Use [Context Binding](../binding/README.md) for charts drawn by Highcharts, visx
 
 One dashboard can describe its committed charts to a local inspector, an assistant, or both. Registration is optional. A chart outside a provider does no description work. Enabling it adds no markup, tool calls, network traffic or automatic prompts.
 
+The React provider and renderer attach the description builder to a shared registry.
+Standalone chart imports can omit that builder, while a bound chart still commits
+its description after render.
+
 Use one `DashboardContextProvider` for the dashboard position. For charts in
 other React roots, wrap each subtree in
 `<DashboardContextScope context={dashboard}>…</DashboardContextScope>`.
