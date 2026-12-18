@@ -23,9 +23,11 @@ describe('README boundaries', () => {
   it('intent routing is behind no package door', () => {
     expect(notYet).toContain('**Intent routing has no package entry.**');
     expect(notYet).toContain('can be imported only by a file path, never by a package name.');
-    // the file path: the function's module is a file of the package, in a checkout and in the packed file alike
+    // The built module exists in the archive. Its TypeScript source stays in the checkout.
     expect(read('./src/links/route.ts')).toMatch(/export (async )?function routeIntent\b/);
-    expect(JSON.parse(read('./package.json')).files).toEqual(expect.arrayContaining(['dist', 'src']));
+    const { files } = JSON.parse(read('./package.json'));
+    expect(files).toContain('dist');
+    expect(files).not.toContain('src');
     const doors = Object.values(JSON.parse(read('./package.json')).exports).map((door) => door.default ?? door);
     expect(doors.filter((path) => path.includes('route'))).toEqual([]);
     for (const barrel of ['./src/agent/index.ts', './src/links/index.ts', './src/session/index.ts']) expect(read(barrel)).not.toContain('routeIntent');

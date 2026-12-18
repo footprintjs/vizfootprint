@@ -5,8 +5,14 @@ const repo = /https:\/\/(?:github\.com\/footprintjs\/vizfootprint\/(?:blob|tree|
 const source = new RegExp('^' + repo.source + '([^/]+)/?(.*)$');
 const tagged = new RegExp('(' + repo.source + ')v' + /\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?(?=\/)/.source, 'g');
 
-// Keep branches and commit IDs visible to the installed link check. Only release tags move.
-export const atRelease = (text, version) => text.replace(tagged, (_, prefix) => prefix + 'v' + version);
+// A preview has matching source guides but the install link stays on the
+// last stable archive. Match both copies of the version in that URL.
+const archive = /(https:\/\/github\.com\/footprintjs\/vizfootprint\/releases\/download\/v)(\d+\.\d+\.\d+)\/vizfootprint-\2\.tgz(?=$|[\s"'\x60)<>?#])/g;
+export function atRelease(text, version) {
+  const guides = text.replace(tagged, (_, prefix) => prefix + 'v' + version);
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return guides;
+  return guides.replace(archive, (_, prefix) => prefix + version + '/vizfootprint-' + version + '.tgz');
+}
 export const repositoryPath = path => source.exec(path) ?? [];
 export const isGuide = file => file.endsWith('.md') && file !== 'CHANGELOG.md';
 
@@ -18,4 +24,18 @@ export function guideFiles(dir, files) {
     return readdirSync(folder, { recursive: true }).map(name => posix.join(file, name.replaceAll('\\', '/')));
   });
   return paths.filter(isGuide).map(file => posix.join(dir, file)).sort();
+}
+
+// Keep local examples and guides local. Link omitted source and deeper guides
+// to this release, preserving headings and line numbers. Code samples are literal.
+const references = /^```[\s\S]*?^```.*$|`[^`\n]*`|<!--[\s\S]*?-->|(\]\(\s*<?|^ {0,3}\[(?!\^)[^\]]+\]:\s*<?|\b(?:href|src)=["'])([^\s)>"']+)/gim;
+export function installGuide(file, text, files, version) {
+  const tag = 'v' + version;
+  return text.replace(references, (match, prefix, href) => {
+    if (!href || /^(?:[a-z]+:|\/|[?#])/i.test(href)) return match;
+    const path = href.split(/[?#]/)[0];
+    const target = posix.join(posix.dirname(file), path);
+    if (files.has(target) || !/^(?:(?:ui|studio|bridges\/vega-lite)\/)?src\/.+\.(?:md|tsx?|css|mjs)$/.test(target)) return match;
+    return prefix + 'https://github.com/footprintjs/vizfootprint/blob/' + tag + '/' + target + href.slice(path.length);
+  });
 }

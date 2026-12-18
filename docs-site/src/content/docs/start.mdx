@@ -16,6 +16,14 @@ You need Node.js 22 or newer and an app that uses React and React DOM 18 or 19.
 
 <Install />
 
+## Choose an entry
+
+Already use charts? Import `createDashboardContext` and `bindChartContext` from [`vizfootprint/ui/binding`](../your-charts/). That entry runs without React.
+
+For React, start with `VizTheme` from `vizfootprint/ui/theme` and one chart. Load `VizBar`, `VizLine`, `VizTable` and `VizMap` from `vizfootprint/ui/bar`, `/line`, `/table` and `/map` respectively, keeping the `vizfootprint/ui` prefix. Add `ChartAccess` from `vizfootprint/ui/accessibility` for a readable table.
+
+For tools, use `vizAsTools` from `vizfootprint/agent` or `mcpServer` from `vizfootprint/mcp`. Each entry belongs to the same package. Load optional views on demand.
+
 ## Draw two linked charts
 
 <Snippet file={start} lang="tsx" title="Dashboard.tsx" />

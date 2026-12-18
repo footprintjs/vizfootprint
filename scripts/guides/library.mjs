@@ -127,7 +127,7 @@ export function libraryIndex() {
   const rows = [
     '# Package guide', '',
     'Choose a task to open its guide. Use the public import in your app. Each entry file lists its exports. Linked symbols open examples.', '',
-    'Every guide and entry below ships in the same `vizfootprint` package. Open them locally, even offline.', '',
+    'The package includes the runnable examples and selected guides. Other guides and source files open at the matching release on GitHub.', '',
   ];
   const found = [];
   const entries = typedEntries(core);

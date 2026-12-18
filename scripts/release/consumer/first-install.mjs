@@ -27,6 +27,7 @@ async function chartImports() {
     ['vizfootprint/dense', 'prepareDensePlot, prepareDensePlotAsync'],
     ['vizfootprint/ui/session', 'createSessionView'],
     ['vizfootprint/ui/bar', 'VizBar', 26000],
+    ['vizfootprint/ui/binding', 'createDashboardContext, bindChartContext', 5000],
     ['vizfootprint/ui', 'VizBar', 32000],
     ['vizfootprint/ui', 'ChartFrame, Axis, linearScale', 8000],
     ['vizfootprint/ui/context', 'createDashboardContext', 1500],
@@ -50,6 +51,11 @@ async function chartImports() {
     });
     if (headless) {
       assert(!Object.keys(metafile.inputs).some(file => /node_modules\/react(-dom)?\//.test(file)), path);
+    }
+    if (path === 'vizfootprint/ui/binding') {
+      const emitted = Object.values(metafile.outputs).flatMap(output => Object.keys(output.inputs));
+      assert(!emitted.some(file => /\b(?:def|session|studio)\//.test(file)), path);
+      assert(Object.values(metafile.outputs).every(file => !file.imports.length), 'Binding must load without peers');
     }
     const bytes = gzipSync(outputFiles[0].contents).length;
     if (budget) assert(bytes <= budget, path + ' ' + names + ' grew to ' + bytes + ' gzip bytes');

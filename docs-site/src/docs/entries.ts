@@ -14,7 +14,7 @@ export const LAYERS: readonly Entry[] = [
 
 export const ENTRIES: readonly Entry[] = [
   { from: 'vizfootprint/session', what: 'The session itself, its paths and saved pictures.' },
-  { from: 'vizfootprint/agent', what: 'The agent’s tools, without the rest.' },
+  { from: 'vizfootprint/agent', what: 'Same tools as vizfootprint. For chart context alone use vizfootprint/ui/binding.' },
   { from: 'vizfootprint/mcp', what: 'The same tools over the Model Context Protocol.' },
   { from: 'vizfootprint/data', what: 'Filters, groups and exact measures, in memory or in DuckDB.' },
   { from: 'vizfootprint/analysis', what: 'Declared analyses and formulas.' },

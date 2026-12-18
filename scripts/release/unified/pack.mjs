@@ -2,7 +2,8 @@
 // published package cannot run the private workspaces' prepare scripts.
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { reuseSources } from './sourceMaps.mjs';
+import { installCode } from './artifacts.mjs';
+import { installGuide, isGuide } from '../../guides/release-links.mjs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -21,11 +22,12 @@ export function packWorkspace(npm, root, manifest, destination) {
       assert(!path.startsWith('/') && !path.split(/[\\/]/).includes('..'), path);
       const target = join(stage, path);
       mkdirSync(dirname(target), { recursive: true });
-      if (path.endsWith('.js.map') || path.endsWith('.cjs.map')) {
-        const map = JSON.parse(readFileSync(join(root, path), 'utf8'));
-        reuseSources(path, map, file => included.has(file) ? readFileSync(join(root, file), 'utf8') : undefined);
-        writeFileSync(target, JSON.stringify(map) + '\n');
-      } else copyFileSync(join(root, path), target);
+      const input = join(root, path);
+      if (isGuide(path)) {
+        writeFileSync(target, installGuide(path, readFileSync(input, 'utf8'), included, manifest.version));
+      } else if (/\.(?:js|cjs|d\.ts)$/.test(path)) {
+        writeFileSync(target, installCode(path, readFileSync(input, 'utf8')));
+      } else copyFileSync(input, target);
     }
     writeFileSync(join(stage, 'package.json'), JSON.stringify(forInstall(manifest), null, 2) + '\n');
     const reports = JSON.parse(npm([...command, '--pack-destination', destination], true, stage));

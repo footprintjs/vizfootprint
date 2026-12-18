@@ -10,6 +10,19 @@ import { verifyPackedFiles, writeSnapshot } from './snapshot.mjs';
 
 const { packages } = readRelease(fileURLToPath(new URL('../..', import.meta.url)));
 
+it('refuses archive growth, development sources and maps in any build workspace', () => {
+  const manifest = { name: 'vizfootprint', exports: { '.': './dist/index.js' } };
+  const verify = (size, extra = []) => verifyPackedFiles(manifest, {
+    filename: 'vizfootprint.tgz', size,
+    files: ['README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts', 'ui/src/entries/README.md', ...extra].map(path => ({ path })),
+  });
+  expect(() => verify(2_999_999)).not.toThrow();
+  for (const size of [undefined, 0, 3_000_000, 3_000_001]) expect(() => verify(size)).toThrow('3 MB');
+  for (const path of ['src/a.ts', 'ui/src/a.tsx', 'studio/src/a.js', 'bridges/vega-lite/src/a.ts', 'dist/a.js.map', 'ui/types/a.d.ts.map']) {
+    expect(() => verify(1, [path])).toThrow(path);
+  }
+});
+
 describe('release package contents', () => {
   const { manifest } = packages.find(pkg => pkg.dir === 'bridges/vega-lite');
   const required = ['dist/index.js', 'dist/index.d.ts', 'package.json', 'LICENSE', 'README.md'];

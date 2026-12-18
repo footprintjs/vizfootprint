@@ -1,6 +1,6 @@
 /**
- * Case                         | 4.0.1                          | Source package
- * Production implementation    | Included                       | Included with styles and source guides
+ * Case                         | 4.0.1                          | Release package
+ * Production implementation    | Included                       | Built modules, styles, declarations and selected guides
  * Tests, fixtures and helpers  | Included, some reaching outside | Excluded from sources and declarations
  * Public entry points          | Root plus ten subpaths          | The same exports and built entry points
  * The frame scheduler          | Its own entry, used by nothing | Loaded by a big chart with import(): kept out of every ESM bundle, inlined in none
@@ -30,12 +30,12 @@ const dryPack = (cwd) => {
   return archive;
 };
 
-it('packs the UI implementation and leaves test-only sources and declarations in the repository', () => {
+it('packs every built UI module, style and declaration while leaving source and maps in the checkout', () => {
   const cwd = fileURLToPath(new URL('.', import.meta.url));
   const archive = dryPack(join(cwd, '..'));
   const paths = archive.files.map(file => file.path).filter(p => p.startsWith('ui/')).map(p => p.slice(3));
-  const sources = readdirSync(join(cwd, 'src'), { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile() && !/\.(?:test|fixture|coverage\.helpers)\./.test(entry.name))
+  const outputs = ['dist', 'types'].flatMap(dir => readdirSync(join(cwd, dir), { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && !entry.name.endsWith('.map'))
     .map(entry => relative(cwd, join(entry.parentPath, entry.name)).split(sep).join('/'));
   expect(paths).toEqual(expect.arrayContaining(['dist/screen.cjs', 'dist/screen.js', 'types/screen/index.d.ts']));
   expect(paths).toContain('src/binding/README.md');
@@ -44,7 +44,8 @@ it('packs the UI implementation and leaves test-only sources and declarations in
     const output = adapter === 'index' ? 'binding' : 'binding-' + adapter;
     expect(paths).toEqual(expect.arrayContaining(['dist/' + output + '.js', 'types/binding/' + adapter + '.d.ts']));
   }
-  expect(paths.filter(path => path.startsWith('src/')).sort()).toEqual(sources.sort());
+  expect(paths.filter(path => /^(?:dist|types)\//.test(path)).sort()).toEqual(outputs.sort());
+  expect(paths.filter(path => path.startsWith('src/') && !path.endsWith('.md'))).toEqual([]);
   expect(paths.filter(path => /\.(?:test|fixture|coverage\.helpers)\./.test(path))).toEqual([]);
 }, 30_000);
 

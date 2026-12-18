@@ -100,6 +100,7 @@ export const ALSO: readonly (readonly [name: string, at: string])[] = [
   ['Choose a chart for UAE graduates', 'education/explore/#graduates'],
   ['CDC dashboard · open Chart ideas', 'nndss/'],
   ['Conversation Dashboard and Story', 'recipes/conversation/'],
+  ['Zoom dates and select a team', 'recipes/calendar/'],
   ['Chart execution lab', 'recipes/execution/'],
   ['Sales by month', 'recipes/'],
   ['Low to high', 'recipes/ranges/'],

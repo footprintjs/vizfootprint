@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Supply raw observations to `VizBar` and `VizLine` with `x`, `y` and `aggregate`. Prepared data continues to work.
+- Zoom date-only lines directly. Local session views now follow agent changes automatically. Manual refresh remains available.
+
 ## 11.0.0 — 2026-12-18
 
 - Build a Conversation Dashboard from authorized results. Choose a chart with `recommendChart`, load the Studio grid on demand and reopen cited charts in a Story. The host checks access to each revision. Cross-sheet articles, comparisons and snapshots now ship in the same package.

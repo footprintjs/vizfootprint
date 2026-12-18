@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp, lstat, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { checkAgentConsumer } from './check-agent-consumer.mjs';
 import { checkRoutingPackage } from './routing-package/check.mjs';
+import { forInstall, packWorkspace } from './release/unified/pack.mjs';
+import { verifyPackedFiles } from './release/snapshot.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch = await mkdtemp(join(tmpdir(), 'viz-profile-package-'));
@@ -25,8 +27,18 @@ try {
     run('npm', ['run', 'build']);
     run('npm', ['run', 'postprepare']);
   }
-  const packed = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json', '--workspaces=false', '--pack-destination', scratch]));
+  // Keep the original source-import and debug-map checks even though the
+  // release only contains compiled modules and declarations.
+  for (const folder of ['src', 'dist']) {
+    const entries = await readdir(join(root, folder), { recursive: true, withFileTypes: true });
+    const files = entries.filter(entry => entry.isFile() && !/\b(?:test|fixture|coverage\.helpers)\./.test(entry.name))
+      .map(entry => ({ path: relative(root, join(entry.parentPath, entry.name)).split(sep).join('/') }));
+    await checkRoutingPackage(root, files);
+  }
+  const sourceManifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  const packed = packWorkspace((args, capture, cwd) => run('npm', args, cwd), root, sourceManifest, scratch);
   assert.equal(packed.length, 1);
+  verifyPackedFiles(sourceManifest, packed[0]);
   assert(!packed[0].files.some(file => file.path.startsWith('node_modules/')),
     'The packed library bundles no dependency: ContextFootprint is a host\'s install, never ours');
   await checkAgentConsumer(root, scratch, join(scratch, packed[0].filename), run);
@@ -34,9 +46,8 @@ try {
   const packageDir = join(consumer, 'node_modules', 'vizfootprint');
   await mkdir(packageDir, { recursive: true });
   run('tar', ['-xzf', join(scratch, packed[0].filename), '--strip-components=1', '-C', packageDir]);
-  const sourceManifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  assert.deepEqual(JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8')), sourceManifest,
-    'The packed manifest must equal the reviewed source manifest');
+  assert.deepEqual(JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8')), forInstall(sourceManifest),
+    'The packed manifest must equal the reviewed consumer manifest');
   await checkRoutingPackage(packageDir, packed[0].files);
   const controlPath = join(packageDir, packed[0].files.find(file => file.path.startsWith('dist/') && file.path.endsWith('.js')).path);
   const originalControl = await readFile(controlPath);

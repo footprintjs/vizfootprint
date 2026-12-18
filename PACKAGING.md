@@ -5,7 +5,8 @@
 Use `vizfootprint/dense` for plot preparation and `vizfootprint/ui/session` for the session adapter without React.
 Import the React pieces individually through `vizfootprint/ui/theme`, `vizfootprint/ui/primitives`,
 `vizfootprint/ui/layout`, `vizfootprint/ui/sheet` and `vizfootprint/ui/time`.
-Source maps reference the matching source files shipped in the package. Keep those files when copying a build for debugging.
+The release includes compiled modules, editor declarations, styles, runnable examples and selected guides.
+Use the [package guide](src/library.md) to find the corresponding source and longer guides at the release tag.
 
 Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/scripts/release/README.md).
 
@@ -230,10 +231,9 @@ throw at runtime.
 
 Two consequences worth stating plainly:
 
-- **`files` is not the surface. `exports` is.** `src/` ships (the source maps
-  point into it, and reading the code beside a `.d.ts` is worth the bytes), but
-  shipping a file and exporting it are unrelated. Everything under `src/` is
-  present and unreachable, and that is the intended state.
+- **`exports` defines public imports.** The `files` list includes private
+  chunks and declarations needed by those imports. Only selected Markdown
+  guides ship from the source folders.
 - **A relative path is not governed by any of this** — which is precisely why
   the demos stopped taking one. `demo/`, `demo-agent/`, `bench/` and `spikes/`
   live inside the package, so `../../src/...` resolves for them and the exports
@@ -304,6 +304,16 @@ The core remains a plain ESM graph so entries can share modules and keep
 bundles and separate declarations. The root install builds core first, then
 UI, the Vega-Lite bridge and Studio. Rebuild affected workspaces before
 testing a change in the demos.
+
+### Debug a release
+
+Read the installed version with `node -p "require('vizfootprint/package.json').version"`.
+Open the matching `v<version>` tag in a separate checkout and run
+`npm ci --strict-peer-deps`. Reproduce the issue against that local build with
+its matching source and maps. For a Node script, use `node --enable-source-maps`.
+The release packer removes implementation comments and extra whitespace in
+the core JavaScript, so maps from a local build apply only to its own output.
+The release keeps declaration documentation for editor help.
 
 ### Two resolutions, one list
 

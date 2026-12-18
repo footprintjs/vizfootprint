@@ -39,6 +39,7 @@ export function checkReact({ scratch, run, write }) {
   assert.equal(example('vizfootprint/ui'), chart, 'Keep the two first charts in sync');
   write('chart.tsx', chart);
   write('lazy.tsx', example('vizfootprint', 1));
+  write('raw.tsx', example('vizfootprint', 2));
   write('layout.tsx', example('vizfootprint/studio'));
   const pkg = JSON.parse(read('node_modules/vizfootprint/package.json'));
   const entries = Object.keys(pkg.exports).filter(key => (key === './ui' || key.startsWith('./ui/'))
@@ -47,7 +48,7 @@ export function checkReact({ scratch, run, write }) {
   const imports = entries.map(key => 'vizfootprint' + key.slice(1));
   imports.push('vizfootprint', 'vizfootprint/studio/workspace', 'vizfootprint/studio/report');
   write('public.mts', imports.map((id, i) => "import * as P" + i + " from '" + id + "';").join('\n'));
-  const files = ['chart.tsx', 'lazy.tsx', 'layout.tsx', 'public.mts'];
+  const files = ['chart.tsx', 'lazy.tsx', 'layout.tsx', 'raw.tsx', 'public.mts'];
   compile(run, files, true);
   compile(run, files, false, true);
 
