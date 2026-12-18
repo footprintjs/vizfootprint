@@ -18,6 +18,8 @@ Run the [browser input and scatter checks](bench/execution/README.md#pointer-inp
 
 For the [100,000-row conversation panel](bench/conversation/reads.mjs), one cold admission took 95.4 ms with mutable input and 112.5 ms including preparation of a detached snapshot. For ten subsequent authorized reads, the median was 111.4 ms with full validation on each read and 0.00135 ms with the prepared snapshot. Both paths called the resolver 11 times and denied the last read. The fixture excludes network and drawing time. [Read samples](bench/conversation/results/reads-2026-12-18.jsonl)
 
+After adding the check for conflicting snapshots at the same revision, a [second run](bench/conversation/results/reads-final-2026-12-18.jsonl) on clean source `eac6a2acd21306e38fd4acddf807874a405590a7` measured 119.3 and 111.2 ms for cold admission. Median repeated reads took 114.6 ms for mutable input and 0.00144 ms for the prepared snapshot. Both paths repeated all 11 authorization checks.
+
 ### Pointer delay and Canvas readiness
 
 Over seven runs of 80 one-millisecond steps, median pointer delay was **0.7 ms sliced** and **79.7 ms inline**. Chromium handled the pointer during all seven sliced jobs. The median zero-delay timer still waited 80.2 ms. The [browser fixture](bench/execution/input.mjs) uses a Playwright press and measures from the event timestamp to handler entry. It measures synthetic load on one machine.
