@@ -1,3 +1,4 @@
+import { GROUP_LIMIT } from './limits.js';
 import { signedComparison } from './signed.js';
 import { equalWidthBins, recountBins } from '../data/bins.js';
 import { matrix } from './matrix.js';
@@ -239,7 +240,7 @@ export function buildChart(recipe: ChartRecipe, rows: readonly Row[]): ChartData
       omitted++;
       continue;
     }
-    if (group !== undefined) remember(groups, group, 8);
+    if (group !== undefined) remember(groups, group, GROUP_LIMIT);
     const label = group === undefined ? '' : shown(group);
     if (cell !== undefined) {
       if (value < 0) throw signedComparison;

@@ -1,5 +1,10 @@
 # Place an approved chart in the existing grid
 
+For a read-only preview, import `recommendChart` from `vizfootprint/dashboard-charts`.
+Supply the requested goal and the scoped result's columns. Show its reason on refusal.
+Use `chartIntentTool` if a model identifies the goal. Keep field selection and computation in the host.
+For a request to add a panel, continue with the recipe and approval steps below.
+
 Load `useDashboardCharts` from `vizfootprint/studio/dashboard-charts` on the dashboard route.
 Register only the measurements this person can read. Pair a stable id with a title and a typed recipe.
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check required companion fields on the complete chart in `proposeCharts`. A custom ranking cached from an earlier request can no longer override the final binding check.
+
+- Choose a chart from an analytical goal and a scoped schema with `recommendChart` in `vizfootprint/dashboard-charts`. An app can limit chart kinds or choose among valid alternatives. The optional `chartIntentTool` gives a model only the goals the app offers.
+
 - Prepare dense plots in plain JavaScript with `vizfootprint/dense`. The existing UI entry uses the same implementation.
 - Load the session adapter, theme, chart primitives, layout, sheet or time controls separately. The original UI imports remain available.
 - Avoid embedding a second copy of packaged source files in source maps. Keep sources beside the build for source-level debugging.

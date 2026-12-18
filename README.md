@@ -740,7 +740,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 79 released · 30 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 79 released · 31 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -803,6 +803,8 @@ Use direct JS for occasional work. Keep a [browser executor](src/execution/brows
 **Pick the level of detail.** For a target count, use `sampling: 'bucket-envelope'`. To retain highs and lows per plot column, choose [`sampling: 'm4-pixel'`](ui/src/dense/README.md). This mode derives its own budget. Gaps split lines in both modes. For nearby picks, use the table key as the field. Hosts supplying only a dispatch function must also declare [`idField`](src/selection/picking/README.md).
 
 ## Dashboard foundations
+
+**[Choose a chart from a question](src/dashboardCharts/intent/README.md)** · Load `vizfootprint/dashboard-charts` on demand. Give `recommendChart` a goal and the fields in the current result. A trend defaults to a line. Your app can prefer points when connecting observations would be misleading.
 
 **Execution and resource limits (F70–F75, local candidate).** [Choose where to compute](src/execution/README.md) independently of [where to draw](ui/src/dense/offscreen/README.md). See [execution costs](#execution-costs). The simple synchronous APIs keep their behavior. [Limit memory fallback](src/def/README.md#wasm-limits) for dashboards using DuckDB.
 
@@ -912,6 +914,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Testing | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. Pending release. |
 | F98 | Testing | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. Pending release. |
 | F99 | Testing | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. Pending release. |
+| F100 | Testing | Goal-based chart suggestions | [Eight goals](src/dashboardCharts/intent/README.md) use the existing encoding rules. UAE and CDC passed three live goals and one unsupported question each with Haiku. Both kept the same observations when switching from line to scatter. Pending release. |
 | F27 | Released | Geographic replay | 9.4.0. Node 22 and 24 Chromium restored 2024 and the map at step 3 of 7. Missing observations, withdrawal and stale targets passed on synthetic geography. |
 | F28 | Released | Shared data time | 9.4.0. Keyboard, touch, cancellation and replay passed on Node 22 and 24. An agent’s year change cancels a pending user preview. The trend keeps all years. |
 | F29 | Released | Group previews | 9.4.0. All 74 focused checks passed per Node 22 and 24. Ambiguous or incomplete groups stay unlit. Ending a guide restores the viewer’s current focus. |
