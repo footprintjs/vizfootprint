@@ -92,3 +92,28 @@ it('preserves prepared numeric points when a spread supplies an undefined x', ()
   page.rerender(<VizLine {...{ data, x: undefined }} />);
   expect(page.container.querySelector('.vzf-line-dot title')!.textContent).toBe('1 · mean value 3 (1 row)');
 });
+
+it.each([NaN, Infinity, -Infinity])('keeps calendar zoom and a gap across a nonfinite position %s', position => {
+  const { frame, chart } = reader();
+  const dates = ['2026-03-01', '2026-03-02', position, '2026-03-03', '2026-03-04'];
+  const data = dates.map((day, i) => ({ day, v: i + 4 }));
+  const page = render(frame(<VizLine x="day" y="v" data={data} onWindow={() => {}}
+    window={{ x: ['2026-03-02', '2026-03-03'] }} />));
+  expect(chart().channels.x?.scale).toBe('date');
+  expect(page.container.querySelector('.vzf-window-reset')).toBeTruthy();
+  page.rerender(frame(<VizLine x="day" y="v" data={data} />));
+  expect(page.container.querySelectorAll('.vzf-line-series path')).toHaveLength(2);
+  expect(chart().omitted).toBe(1);
+});
+
+it('uses the declared measure title on the axis and the mark unless the host overrides it', () => {
+  const { frame, chart } = reader();
+  const props = { data: [{ t: 1, reading: 12 }], x: 't', y: 'reading',
+    fieldLabels: [{ field: 'reading', label: 'Latency', unit: 'ms' }] };
+  const page = render(frame(<VizLine {...props} aggregate="sum" />));
+  expect(chart().channels.y?.label).toBe('sum Latency (ms)');
+  expect(page.container.querySelector('.vzf-line-dot title')!.textContent).toContain('sum Latency (ms) 12');
+  page.rerender(frame(<VizLine {...props} aggregate="count" />));
+  expect(chart().channels.y?.label).not.toContain('ms');
+  expect(chart().channels.y?.unit).toBeUndefined();
+});

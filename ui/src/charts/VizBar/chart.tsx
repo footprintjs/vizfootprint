@@ -231,7 +231,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
   const measured = measureTitle(props.measure);
   const name = props.ariaLabel ?? `${measured} by ${label}`;
   useChartDescription(includeValues => ({
-    viewId, kind: 'bar', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
+    viewId, kind: 'bar', unitlessY: aggregate === 'count', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
     channels: {
       x: { field, label, scale: 'band', domain: categories },
       y: { field: props.measure?.field, label: measured,

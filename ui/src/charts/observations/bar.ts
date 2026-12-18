@@ -6,7 +6,7 @@ export type RawBarProps = Omit<VizBarProps, 'data' | 'field' | 'undrawn' | 'grou
   & ObservationFields & { readonly data: readonly object[] };
 
 export function useBarRows(input: RawBarProps | VizBarProps): { props: VizBarProps; aggregate?: string; omitted?: number } {
-  const raw = 'x' in input ? input : undefined;
+  const raw = 'x' in input && input.x !== undefined ? input : undefined;
   const x = raw && (raw.encoding?.category ?? raw.encoding?.x ?? raw.x);
   const y = raw && (raw.encoding?.y ?? raw.y);
   const projection = useMemo(() => x === undefined ? undefined :

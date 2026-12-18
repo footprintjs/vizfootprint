@@ -78,9 +78,6 @@ export function projectDescription(
     return undefined;
   }
   const meta = Object.hasOwn(options.metadata ?? {}, viewId) ? options.metadata![viewId] : undefined;
-  // A host adapter can attach arbitrary data even to a familiar chart kind.
-  const details = !include && source === 'external' ? undefined :
-    readDetails(input, include, text, () => { partial = true; });
   const channels: [string, ChartChannel][] = [];
   for (const [key, channel] of Object.entries(input.channels)) {
     if (!channel) continue;
@@ -103,7 +100,7 @@ export function projectDescription(
     }) : undefined;
     channels.push([text(key), {
       field: words(field), label: words(declared?.label ?? channel.label),
-      unit: key === 'y' && details?.aggregate === 'count' ? undefined : words(channel.unit ?? declared?.unit ?? column?.unit),
+      unit: source === 'native' && key === 'y' && input.unitlessY ? undefined : words(channel.unit ?? declared?.unit ?? column?.unit),
       scale: words(channel.scale), domain,
     }]);
   }
@@ -125,6 +122,9 @@ export function projectDescription(
     hoveredKeys.push(text(key));
   }
   const outline = include && input.outline ? capture(() => match(input.outline!)) : undefined;
+  // A host adapter can attach arbitrary data even to a familiar chart kind.
+  const details = !include && source === 'external' ? undefined :
+    readDetails(input, include, text, () => { partial = true; });
   return {
     // The registry omits an overlong address. Shortening it could identify another view.
     viewId, kind: input.kind, title: words(meta?.title ?? input.title),

@@ -86,3 +86,12 @@ it('keeps the active measure separate from a previous encoding and removes sourc
   page.rerender(frame(<VizLine {...common} aggregate="count" />));
   expect(axis().unit).toBeUndefined();
 });
+
+it.each(['desk', 'category'])('keeps prepared bar heights when x is undefined and category binds to %s', category => {
+  const props = { data: [{ category: 'Tea', count: 4 }], encoding: { category } };
+  const page = render(<VizBar {...props} />);
+  expect(page.getByRole('button', { name: /Tea \(4\)/ })).toBeTruthy();
+  const original = page.container.innerHTML;
+  page.rerender(<VizBar {...{ ...props, x: undefined }} />);
+  expect(page.container.innerHTML).toBe(original);
+});

@@ -78,7 +78,7 @@ export function VizLine(inputProps: VizLineProps | RawLineProps): JSX.Element {
   const seriesGroups = noPlot || cramped !== undefined ? [] : placed.map((s, run) =>
     controls.group(s.name, layer[run]!.visible, keyActions));
   useChartDescription(includeValues => ({
-    viewId, kind: 'line', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
+    viewId, kind: 'line', unitlessY: aggregate === 'count', title: chartTitle, selection, hover: props.hover, columns, fieldLabels: props.fieldLabels,
     unavailable: noPlot ? 'No room for the date-order notes and plot' : cramped,
     channels: {
       x: {

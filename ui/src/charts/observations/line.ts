@@ -2,6 +2,7 @@ import { dateTextOf } from '../../contract/marks/walk.js';
 import { useMemo } from 'react';
 import { observationReader, cellReader, type ObservationFields } from 'vizfootprint/data';
 import type { LinePoint, VizLineProps } from '../VizLine/types.js';
+import { axisTitleOf } from '../axisTitle.js';
 import { missingPosition } from '../positions/missing.js';
 
 export type RawLineProps = Omit<VizLineProps, 'data' | 'dateField' | 'valueField' | 'undrawn' | 'measurement'>
@@ -24,7 +25,8 @@ export function useLineRows(input: RawLineProps | VizLineProps) {
       if (series && missingPosition(name)) continue;
       const { cell, value, id } = read(record);
       data.push({
-        ...(typeof cell === 'number' ? { at: cell } : { date: dateTextOf(cell) ?? '', cell }),
+        ...(typeof cell !== 'number' ? { date: dateTextOf(cell) ?? '', cell }
+          : Number.isFinite(cell) ? { at: cell } : { date: '', cell: null }),
         ...(series && { series: String(name), seriesValue: name }),
         value, rowIds: [id],
       });
@@ -34,7 +36,8 @@ export function useLineRows(input: RawLineProps | VizLineProps) {
   if (!projection) return { props: input as VizLineProps, missingSeries: 0 };
   const { data, aggregate } = projection;
   const encoding = color === undefined ? input.encoding : { ...input.encoding, color };
-  const yLabel = input.yLabel ?? (y === undefined ? 'Count' : aggregate + ' ' + y);
+  const yLabel = input.yLabel ?? (y === undefined ? 'Count' : aggregate + ' ' +
+    (aggregate === 'count' ? y : axisTitleOf(y, input.columns, undefined, input.fieldLabels).text));
   const readingLabel = input.yLabel === undefined ? yLabel : aggregate + ' ' + input.yLabel;
   return { props: { ...input, data, encoding, dateField: x, valueField: y ?? 'count', yLabel } as VizLineProps,
     aggregate, readingLabel, missingSeries: input.data.length - data.length };

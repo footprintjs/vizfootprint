@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { describe as project } from './describe.js';
+import { describe as project, projectDescription } from './describe.js';
 import type { ChartDescriptionInput } from './types.js';
 
 const base: ChartDescriptionInput = { viewId: 'sample', kind: 'bar', channels: {}, marks: 2 };
@@ -56,4 +56,13 @@ it('preserves valid chart facts when the entire details record is malformed or r
   for (const value of [null, 'secret', ['secret'], proxy]) {
     expect(read(value)).toMatchObject({ partial: true, details: undefined, marks: 2 });
   }
+});
+
+it.each([true, false])('keeps count units supplied by a renderer when includeValues is %s', includeValues => {
+  const input = { ...base, channels: { y: { field: 'n', unit: 'orders' } }, details: { aggregate: 'count' } };
+  expect(project(input, { includeValues }).channels.y?.unit).toBe('orders');
+  const custom = { ...input, kind: 'custom' as const };
+  const external = projectDescription(custom, { includeValues }, base.viewId, 'external');
+  expect(external.channels.y?.unit).toBe('orders');
+  expect(external.details).toEqual(includeValues ? input.details : undefined);
 });

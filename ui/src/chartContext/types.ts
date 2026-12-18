@@ -16,6 +16,8 @@ export interface ChartDescriptionInput extends ChartFields {
   readonly selection?: RenderSelection | undefined;
   readonly hover?: { readonly hovered: ReadonlySet<string> | null; readonly partly?: ReadonlySet<string> } | undefined;
   readonly columns?: readonly ColumnTitle[] | undefined;
+  /** A count derived from rows has no measurement unit, even when the source column has one. */
+  readonly unitlessY?: boolean;
   readonly fieldLabels?: readonly ColumnTitle[] | undefined;
 }
 
