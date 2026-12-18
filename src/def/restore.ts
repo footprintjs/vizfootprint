@@ -1,3 +1,4 @@
+import { changed } from './changeSignal.js';
 /** Restore persisted selections and bookmarks for either a dashboard or a live session. */
 import { isPairKind } from '../data/index.js';
 import type { RestorableSaved, RestorableBookmark, RestoreResult, SavedClause, SavedStore, BookmarkStore, CommitIdStore } from './types.js';
@@ -54,6 +55,7 @@ export function restoreSavedInto(store: SavedStore, list: readonly RestorableSav
     raiseMinted(COMMIT_ID_PREFIX, r.from ?? [], commitIds);
     restored.push(name);
   }
+  if (restored.length) changed(store);
   return { restored, refused, reidentified };
 }
 
@@ -94,5 +96,6 @@ export function restoreBookmarksInto(store: BookmarkStore, list: readonly Restor
   }
   // Observers see the complete batch, even when a saved finding cites several of its targets.
   for (const id of added) bookmarkChanged(store, id);
+  if (restored.length) changed(store);
   return { restored, refused, reidentified };
 }

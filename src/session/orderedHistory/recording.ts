@@ -1,3 +1,4 @@
+import { changed } from '../../def/changeSignal.js';
 import { recordCount } from '../../log/recordIndex.js';
 import type { LinkDecl } from '../../links/types.js';
 import type { CommitRecord } from '../../log/index.js';
@@ -69,6 +70,9 @@ export function rememberLinkLanding(session: InteractionSession, record: CommitR
   if (entry?.kind === 'commit') rememberNativeLink(session.log, entry, record, link);
 }
 export function side(session: InteractionSession, actor: unknown, act: SideAct, at?: string | null) {
+  // Path changes matter even with journaling off. Bookmarks and refusals
+  // already invalidate readers of the shared store or the gap ledger.
+  if (act.kind !== 'refused' && act.kind !== 'bookmark') changed(session);
   const rows = active.get(session)?.entries;
   if (!rows) return;
   const row = { ...act, witness:crypto.randomUUID(), at: at === undefined ? session.cursor() : at, by: isActor(actor) ? actor : 'unknown', id: crypto.randomUUID() } as const;

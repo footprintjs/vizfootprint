@@ -10,6 +10,9 @@ export function nativePosition() {
   let generation: number | undefined = 0;
   let published: { asOf: string; state: SessionViewState; path: string | null } | undefined;
   return {
+    invalidate() {
+      if (generation !== undefined) generation++;
+    },
     async refresh(
       project: () => Promise<{ state: SessionViewState; asOf: string }>,
       publish: (state: SessionViewState) => void,

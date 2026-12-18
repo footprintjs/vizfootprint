@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { SessionView } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
-import { bareCells, cause, openLibrary, stubObservers, twoCells } from './desk.fixture.js';
+import { bareCells, cause, historyReady, openLibrary, stubObservers, twoCells } from './desk.fixture.js';
 
 stubObservers();
 afterEach(() => {
@@ -165,9 +165,13 @@ describe('Present, on the time bar', () => {
   it('entering the show from a cursor that reaches no beat starts at the first one', async () => {
     const { session, view } = openLibrary();
     await act(async () => {
+      const ready = historyReady(view, 2);
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       session.bookmark('one');
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
+      await ready;
+      expect(view.getState().commits).toMatchObject([{ value: 'poetry' }, { value: 'letters', id: session.head, isCursor: true }]);
+      expect(view.getState().selections).toMatchObject([{ field: 'shelf', value: 'letters' }]);
       await view.seek(view.getState().commits[0]!.id); // off the beat
       await view.refresh();
     });

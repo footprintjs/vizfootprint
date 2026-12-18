@@ -7,6 +7,7 @@
  * verbatim, never parsed or dispatched on.
  */
 
+import { changed } from '../def/changeSignal.js';
 import { GAP_CODES } from './types.js';
 import type { GapCode, GapOp, GapRow } from './types.js';
 
@@ -39,6 +40,8 @@ export class GapLedger {
     };
     Object.freeze(row);
     this._rows.push(row);
+    // Replay publishes its complete result once it has restored the cursor.
+    if (op !== 'replay') changed(this);
     return row;
   }
 

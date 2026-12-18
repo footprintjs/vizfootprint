@@ -14,7 +14,7 @@ import type { SessionView, SessionViewState } from 'vizfootprint/ui';
 import { Desk } from './Desk.js';
 import { DataPanel } from './panels/DataPanel.js';
 import { DashboardSummary } from './prose.js';
-import { cause, openLibrary, stubObservers, twoCells } from './desk.fixture.js';
+import { cause, historyReady, openLibrary, stubObservers, twoCells } from './desk.fixture.js';
 
 stubObservers();
 afterEach(() => {
@@ -48,8 +48,12 @@ describe('the menu, in its other arms', () => {
   it('counts the paths once there is more than one', async () => {
     const { session, view } = openLibrary();
     await act(async () => {
+      const ready = historyReady(view, 2);
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
       await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
+      await ready;
+      expect(view.getState().commits).toMatchObject([{ value: 'poetry' }, { value: 'letters', id: session.head, isCursor: true }]);
+      expect(view.getState().selections).toMatchObject([{ field: 'shelf', value: 'letters' }]);
       await view.newPathAt(view.getState().commits[0]!.id);
       await view.refresh();
     });

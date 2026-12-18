@@ -1,3 +1,4 @@
+import { changed } from '../../../def/changeSignal.js';
 import { recordById } from '../../../log/log.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { AnalysisSlot, RegisteredAnalysis } from '../../../def/types.js';
@@ -10,6 +11,7 @@ export function registerAnalysis(session: LiveSession, id: string, slot: Analysi
   session.localAnalyses.set(id, registerAnalysisSlot(id, slot, builtinContext(session)));
   // until an act's commit lands for it, the declaration in force is nobody's act
   session.localDeclaredBy.set(id, null);
+  changed(session);
 }
 
 /** Is the declaration in force under `id` one an act brought and has not landed (no commit, and not the host's own)? */

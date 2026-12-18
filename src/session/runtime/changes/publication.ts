@@ -1,3 +1,4 @@
+import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { landed as recordLanding, prepareUndoLanding } from '../../orderedHistory/recording.js';
 import type { UndoOperation } from '../../orderedHistory/undo/operation.js';
@@ -57,6 +58,8 @@ export function withPublication<T>(session: LiveSession, op: GapOp, operation: (
         else session.rebuildFold(session._cursor);
       }
     },
+    // Replay can file gaps and land many records. Read its final position once.
+    () => { if (publication.hasRecords || op === 'replay') changed(session); },
   ], (cleanupError) => {
     session.gapLedger.file('effect-failed', op, `commit ${publication.lastRecord!.id} landed, but finalizing its publication also threw: ${messageOf(cleanupError)}`, publication.lastRecord!.id);
   });

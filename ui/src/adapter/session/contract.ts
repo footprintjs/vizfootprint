@@ -31,7 +31,9 @@ import type { LinkEdit, DescribeOutcome, ApplySavedOutcome } from './outcomes.js
  * made.
  */
 export interface SessionView {
+  /** The last published snapshot, initially empty. A direct session write can finish before the view reads it. */
   getState(): SessionViewState;
+  /** Runs when a new snapshot is ready. Read it with `getState()` inside the listener. */
   subscribe(listener: () => void): () => void;
   /** Re-read the source. A READ, not an act — there is no gesture here for the session to refuse. */
   refresh(): Promise<void>;
@@ -76,17 +78,17 @@ export interface SessionView {
   reencode(viewId: string, channel: string, field: string, intent?: string): Promise<DescribeOutcome>;
   /** Encoding plane: rebind SEVERAL channels in one act — a swap is `{ x: <the y field>, y: <the x field> }` and lands as ONE commit. */
   reencodeSet(viewId: string, bindings: Readonly<Record<string, string>>, intent?: string): Promise<DescribeOutcome>;
-  /** The prose plane: set one of a view's words as a record (the person as author unless the record says otherwise); null = back to the def's own words. */
+  /** The chart text layer: set one of a view's words as a record (the person as author unless the record says otherwise); null = back to the def's own words. */
   /** Land a prose record (null = back to the declaration). The answer says whether it landed — a refusal carries the session's sentence, so the words are never lost to a silent no. */
   describe(viewId: string, slot: ProseStatusView['slot'], record: Readonly<Record<string, unknown>> | null, intent?: string): Promise<DescribeOutcome>;
-  /** The prose plane: PROPOSE words for a slot — they land in its proposal lane for a person to accept, never as the live words. */
+  /** The chart text layer: PROPOSE words for a slot — they land in its proposal lane for a person to accept, never as the live words. */
   propose(viewId: string, slot: ProseStatusView['slot'], record: Readonly<Record<string, unknown>>, intent?: string): Promise<DescribeOutcome>;
   /** Accept the open proposal (by its commit id): its words land on the slot, marked as accepted from it. */
   acceptProposal(viewId: string, slot: ProseStatusView['slot'], proposal: string, intent?: string): Promise<DescribeOutcome>;
   /** Decline the open proposal with a reason that stays on the record. */
   declineProposal(viewId: string, slot: ProseStatusView['slot'], proposal: string, reason: string, intent?: string): Promise<DescribeOutcome>;
   /**
-   * RP-1: record a pan/zoom view state through the `navigate` dispatch verb.
+   * record a pan/zoom view state through the `navigate` dispatch verb.
    * Deliberately NON-filtering — a viewport is not a data claim. With a view
    * state it is the whole window the view is asked to show next, landed as the view's
    * window (`views[].window`; a position channel it does not name shows its

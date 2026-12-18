@@ -1,3 +1,4 @@
+import { changed } from '../changeSignal.js';
 import type { Landing } from './landing.js';
 import { type LandedResource, markArriving, landResource } from './resources.js';
 import {
@@ -213,6 +214,7 @@ export function createRefresh(state: RefreshState): Dashboard['refresh'] {
       }
     }
     journal.push(journalRecord(asked, out, outResources));
+    changed(journal);
     // the key is absent when no resource was asked (see `RefreshResult.resources`)
     return { tables: out, ...(Object.keys(outResources).length > 0 ? { resources: outResources } : {}) };
   };

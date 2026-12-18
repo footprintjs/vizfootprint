@@ -74,6 +74,8 @@ it('refuses an unrefreshed view and a replaced snapshot even at the same cursor'
 
 it('lets the session reject a stale asOf when a second view has already written', async () => {
   const session = networkDashboard().createSession();
+  // Simulate a delayed notification so the stale approval reaches the session guard.
+  vi.spyOn(session, 'onSessionChange').mockReturnValueOnce(() => {});
   const viewer = createSessionView(sessionSource(session));
   const other = createSessionView(sessionSource(session));
   await viewer.refresh();

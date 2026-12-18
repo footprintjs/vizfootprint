@@ -1,3 +1,4 @@
+import { changed } from '../changeSignal.js';
 import {
   type DashboardDef,
   type FdrStepper,
@@ -246,6 +247,7 @@ export function assemble(input: Assembly): Dashboard {
       );
       const result: RefreshResult = { tables, ...(askedResources.length > 0 ? { resources: outResources } : {}) };
       journal.push(journalRecord(asked, result.tables, outResources));
+      changed(journal);
       return result;
     }),
     journal: () => Object.freeze([...journal]), // the entries are already frozen; the list is a fresh one each read

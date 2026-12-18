@@ -1,3 +1,4 @@
+import { changed } from '../../../def/changeSignal.js';
 import { bookmarkChanged } from '../../../def/bookmarkChanges.js';
 import { restoreBookmarksInto } from '../../../def/restore.js';
 import { BOOKMARK_ID_PREFIX, mintRecordId } from '../../../def/recordIds.js';
@@ -20,6 +21,7 @@ export function replaceBookmark(session: LiveSession, id: string, next: Bookmark
   const at = store.list.findIndex((t) => t.id === id);
   if (next === null) store.list.splice(at, 1);
   else store.list[at] = next;
+  changed(store);
 }
 
 export function bookmark(session: LiveSession, name: string, commitId?: string, as: Actor = 'user', description?: string): BookmarkResult {
@@ -35,6 +37,7 @@ export function bookmark(session: LiveSession, name: string, commitId?: string, 
   if (words !== undefined && words.length > 2000) return { ok: false, rejected: 'a bookmark description is at most 2000 characters' };
   const bookmark: Bookmark = { id: mintRecordId(BOOKMARK_ID_PREFIX, session.runtime.bookmarks), name: trimmed, commitId: target, ...(words !== undefined && words.length > 0 ? { description: words } : {}), by: as, at: new Date().toISOString() };
   session.runtime.bookmarks.list.push(bookmark);
+  changed(session.runtime.bookmarks);
   side(session, as, { kind: 'bookmark', op: 'create', bookmark: bookmark.id, name: bookmark.name });
   bookmarkChanged(session.runtime.bookmarks, bookmark.id);
   return { ok: true, bookmark };
