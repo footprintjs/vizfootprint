@@ -65,7 +65,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const g = useRef<Running>({ live: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
 
   const recordedSpans = (): Spans => Object.fromEntries(channels.map((c) => [c.channel, c.recorded ?? c.full]));
-  /** Spans over the same channels, each the same two ends within the tolerance (`sameSpan`, the one rule). */
+  /** Spans over the same channels, each the same two ends within the tolerance (`sameSpan`, the shared rule). */
   const sameSpans = (a: Spans, b: Spans | null): boolean =>
     b !== null && Object.keys(a).join() === Object.keys(b).join() && channels.every((c) => sameSpan(a[c.channel]!, b[c.channel]!, c.full, c.kind));
   /** Does a span show its channel's whole range? */

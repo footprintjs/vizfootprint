@@ -1,3 +1,4 @@
+import { type RawBarProps, useBarRows } from '../observations/bar.js';
 import { useTextScale } from '../../theme/TextScale.js';
 import { useViewRoom } from '../refusal/viewRoom.js';
 import { useFrameYFormat } from '../../primitives/yTarget.js';
@@ -39,7 +40,10 @@ import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { EncodingPicker } from '../EncodingPicker.js';
 import { boundField } from '../binding.js';
 
-export function VizBar(props: VizBarProps): JSX.Element {
+export function VizBar(props: RawBarProps): JSX.Element;
+export function VizBar(props: VizBarProps): JSX.Element;
+export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
+  const { props, aggregate, omitted = 0 } = useBarRows(inputProps);
   const { viewId = 'bar', highlight, colorOf, onEmit, onReencode, onReencodeRequest, fits } = props;
   const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
@@ -60,7 +64,7 @@ export function VizBar(props: VizBarProps): JSX.Element {
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,
     uncounted, crowded, baseline, hitWidth, plot, showValues, markInk, valueText, groups, key,
     keyTop, slotChannel, title, encoding,
-  } = useBarLayout(props, textScale);
+  } = useBarLayout(props, textScale, omitted);
   const hl = highlightedParts(
     slots === undefined
       ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
@@ -234,8 +238,8 @@ export function VizBar(props: VizBarProps): JSX.Element {
         unit, scale: 'linear', domain: tickY ? span : undefined },
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
-    marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn,
-    selection, outline: set, hover: props.hover, details: { ...measurementDetails(props.measurement, includeValues), outsideAxis: hasOutside },
+    marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn + omitted,
+    selection, outline: set, hover: props.hover, details: { ...(aggregate ? { aggregate } : {}), ...measurementDetails(props.measurement, includeValues), outsideAxis: hasOutside },
     actions: [
       ...(onEmit && barsDrawn ? ['select', 'brush'] : []),
       ...(props.hover?.say && barsDrawn ? ['hover'] : []),

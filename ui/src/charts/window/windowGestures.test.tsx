@@ -7,7 +7,7 @@
  * | a burst of wheel events with Ctrl         | drawn live; ONE `onWindow` 150 ms after the last, the value under the pointer still under it (an oracle over the dots' places, not the chart's scale) |
  * | a wheel with ⌘, in lines, in pages        | the same act; one event never zooms past √2                                       |
  * | a plain wheel, a sideways wheel           | not taken: the page scrolls, nothing drawn, nothing recorded                      |
- * | a wheel over a chart that cannot zoom     | not taken (no `onWindow`, a run of dates, a band, a bar)                          |
+ * | a wheel over a chart that cannot zoom     | not taken (no `onWindow`, a single calendar date, a band, a bar)                  |
  * | a drag with Shift held                    | a pan: ONE act at the release; a cancel records nothing; the brush lands nothing  |
  * | two fingers                               | a pinch about their middle: ONE act when a finger lifts; the first finger's drag is dropped |
  * | a finger whose release is heard nowhere   | none: the chart holds each one until it lifts, and forgets them when it goes away or is moved in the page |
@@ -169,10 +169,11 @@ describe('the wheel', () => {
     expect(plain.container.querySelector('.vzf-window-keys')).toBeNull();
     cleanup();
     const onWindow = vi.fn();
-    // a run of dates and a band take no gesture
+    // A single calendar date has no range. An unplaceable date adds none.
     for (const data of [
-      [{ date: '2026-04-01', value: 1 }, { date: '2026-04-09', value: 4 }],
+      [{ date: '2026-04-01', value: 1 }, { date: '2026-04-01', value: 4 }],
       [{ date: 'North', value: 1 }, { date: 'South', value: 2 }],
+      [{ category: 'North', value: 1 }, { category: 'South', value: 2 }],
     ]) {
       const { container } = render(<VizLine data={data} onWindow={onWindow} onEmit={vi.fn()} />);
       expect(taken(container)).toBe(false);
@@ -1130,16 +1131,62 @@ describe('the line', () => {
     expect(onWindow).toHaveBeenLastCalledWith({});
   });
 
-  it('a run of dates keeps its recorded window, its words and its reset, and takes no gesture', () => {
+  it('keeps calendar zoom, pan and brush separate across a daylight-saving weekend', () => {
+    const data = ['07', '08', '09', '10', '11'].map((day, value) => ({ date: '2026-03-' + day, value }));
+    const onWindow = vi.fn();
+    const onEmit = vi.fn();
+    const draw = (window?: ChartWindow, record = true) =>
+      <VizLine data={data} window={window} onWindow={record ? onWindow : undefined} onEmit={onEmit} />;
+    const { container, rerender } = render(draw(undefined, false));
+    const svg = container.querySelector('svg.vzf-line')!;
+    const spin = { ctrlKey: true, deltaY: -100 };
+    expect(keys(container)).toBeNull();
+    expect(wheel(svg, spin)).toBe(false);
+    rerender(draw());
+    const box = keys(container);
+    const atShare = (share: number) => ({
+      clientX: Number(box.getAttribute('x')) + share * Number(box.getAttribute('width')),
+      clientY: Number(box.getAttribute('y')) + 10,
+    });
+    const zoom = { x: ['2026-03-08T00:00:00.000Z', '2026-03-10T00:00:00.000Z'] } as const;
+    expect(wheel(svg, { deltaY: -100, ...atShare(0.5) })).toBe(false);
+    for (let i = 0; i < 2; i++) expect(wheel(svg, { ...spin, ...atShare(0.5) })).toBe(true);
+    expect(words(container)).toContain(zoom.x.join(' – '));
+    expect(onWindow).not.toHaveBeenCalled();
+    settle();
+    expect(onWindow).toHaveBeenCalledExactlyOnceWith(zoom);
+    rerender(draw(zoom));
+    fireEvent.pointerDown(svg, { pointerId: 1, shiftKey: true, ...atShare(0.5) });
+    fireEvent.pointerMove(svg, { pointerId: 1, ...atShare(0) });
+    fireEvent.pointerUp(svg, { pointerId: 1, ...atShare(0) });
+    expect(onWindow).toHaveBeenCalledTimes(2);
+    expect(onWindow).toHaveBeenLastCalledWith({ x: ['2026-03-09T00:00:00.000Z', '2026-03-11T00:00:00.000Z'] });
+    expect(onEmit).not.toHaveBeenCalled();
+
+    // The host kept the previous window. An ordinary drag still snaps to the original day strings.
+    fireEvent.pointerDown(svg, { pointerId: 2, ...atShare(0) });
+    fireEvent.pointerMove(svg, { pointerId: 2, ...atShare(1) });
+    fireEvent.pointerUp(svg, { pointerId: 2, ...atShare(1) });
+    expect(onEmit).toHaveBeenCalledExactlyOnceWith({
+      rawValue: ['2026-03-08', '2026-03-10'], encoding: { kind: 'interval', field: 'date' },
+    });
+    expect(onWindow).toHaveBeenCalledTimes(2);
+  });
+
+  it('zooms a recorded calendar window from its current bounds without changing the original dates', () => {
     const onWindow = vi.fn();
     const dated = [{ date: '2026-04-01', value: 1 }, { date: '2026-04-09', value: 4 }, { date: '2026-04-20', value: 2 }];
     const { container } = render(<VizLine data={dated} window={{ x: ['2026-04-05', '2026-04-15'] }} onWindow={onWindow} />);
     expect(words(container)).toBe('showing x 2026-04-05 – 2026-04-15; nothing is filtered');
-    expect(container.querySelector('.vzf-window-keys')).toBeNull();
-    expect(wheel(container.querySelector('svg.vzf-line')!, { deltaY: -100, ctrlKey: true, clientX: 200, clientY: 100 })).toBe(false);
+    expect(key(container, '+')).toBe(true);
+    const bounds = ['2026-04-07T12:00:00.000Z', '2026-04-12T12:00:00.000Z'];
+    expect(words(container)).toContain(bounds.join(' – '));
     expect(onWindow).not.toHaveBeenCalled();
+    settle();
+    expect(onWindow).toHaveBeenCalledExactlyOnceWith({ x: bounds });
+    expect(words(container)).toContain('2026-04-05 – 2026-04-15');
     fireEvent.click(container.querySelector('.vzf-window-reset')!);
-    expect(onWindow).toHaveBeenCalledWith({});
+    expect(onWindow).toHaveBeenLastCalledWith({});
   });
 });
 

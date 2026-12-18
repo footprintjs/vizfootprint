@@ -76,7 +76,7 @@ export interface VizLineProps extends LineDotOptions {
   readonly endLabels?: boolean;
   /** Show only these series names in the legend, or hide the key entirely. */
   readonly legend?: LineLegend;
-  /** The chart's accessible name — the prose plane's `altShort` lands here; absent = the chart names itself from its bindings. */
+  /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself from its bindings. */
   readonly ariaLabel?: string;
   /** Authoritative folded reading, or false when the containing frame draws the note. Absent: original drawn date strings. */
   readonly dateOrder?: DateOrderReading | false;
@@ -121,7 +121,7 @@ export interface VizLineProps extends LineDotOptions {
    */
   readonly encoding?: ViewEncoding;
   /**
-   * The clause-addressable crossfilter selection (RP-1) — read for the view's
+   * The clause-addressable crossfilter selection — read for the view's
    * OWN live clause, in the one form the x it stands on can draw:
    *
    *   - on a BAND, which slots its match/point holds, outlined on their points
@@ -158,7 +158,7 @@ export interface VizLineProps extends LineDotOptions {
   readonly dateFields?: readonly string[];
   readonly onEmit?: (emission: ChartEmission) => void;
   readonly onReencode?: (viewId: string, channel: string, field: string) => void;
-  /** Contract mode (RP-1 `reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
+  /** Contract mode (`reencodeRequest`): an axis click asks the HOST instead of opening the built-in picker. */
   readonly onReencodeRequest?: (channel: string) => void;
   readonly width?: number;
   readonly height?: number;
@@ -243,9 +243,9 @@ export interface VizLineProps extends LineDotOptions {
   readonly windowNote?: string;
   /**
    * Record a window: the whole window the chart should show next (`{}` = the whole range). The host lands it
-   * (`navigate`). Numbers and timestamps support zoom on x using the wheel,
-   * pinch, Shift drag and keys. Timestamp windows record UTC ISO bounds.
-   * A date-only axis or a band has no gesture. The picture stays until a returned promise
+   * (`navigate`). Numbers, dates and timestamps support zoom on x using the wheel,
+   * pinch, Shift drag and keys. Date and timestamp windows record UTC ISO bounds.
+   * Calendar dates need two distinct days. Bands cannot zoom. The picture stays until a returned promise
    * settles, and the chart says meanwhile that the window is not recorded yet; then the record is drawn.
    */
   readonly onWindow?: (window: ChartWindow) => unknown;

@@ -4,6 +4,7 @@ import type { DrawStatus } from '../markLayers/index.js';
 import type { LineDotOptions } from '../lineDots/markers.js';
 
 interface LineMarks extends LineDotOptions {
+  readonly aggregate?: string;
   readonly measurement?: ChartMeasurement;
   readonly includeValues?: boolean;
   readonly nearby?: Pick<ChartDescriptionInput, 'actions' | 'details'>;
@@ -25,7 +26,7 @@ interface LineMarks extends LineDotOptions {
 
 /** Project the completed render decisions only when a chart context is mounted. */
 export function describeLineMarks({
-  nearby, measurement, includeValues = true, painted, draw, zoomed, hasOutside, dots, series, data, scoped, contributors, filtered,
+  nearby, measurement, aggregate, includeValues = true, painted, draw, zoomed, hasOutside, dots, series, data, scoped, contributors, filtered,
   canEmit, canSelect, canHover, canZoom, canReencode,
 }: LineMarks): Pick<ChartDescriptionInput, 'marks' | 'partial' | 'omitted' | 'details' | 'actions'> {
   return {
@@ -36,7 +37,7 @@ export function describeLineMarks({
     details: {
       ...nearby?.details,
       series, ...measurementDetails(measurement, includeValues),
-      aggregate: measurement ? (includeValues ? measurement.statistic : 'supplied') : 'mean',
+      aggregate: measurement ? (includeValues ? measurement.statistic : 'supplied') : aggregate ?? 'mean',
       dots: dots ?? 'all', draw, zoomed,
       outsideScope: data - scoped, filtered,
     },

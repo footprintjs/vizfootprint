@@ -34,7 +34,7 @@ export function windowWordsNow(at: WindowShown, waiting: boolean): string {
 /** The window a chart is handed: the one name across the session and the charts. */
 export type ChartWindow = ViewWindow;
 
-/** Which window an axis draws, and why it draws none: the one rule (`./windowSpan.ts`). */
+/** Which window an axis draws, and why it draws none: the shared rule (`./windowSpan.ts`). */
 export { windowSpan, windowRefusal, type WindowAxisKind } from './windowSpan.js';
 
 /** Is a window set on any channel this chart draws? */
