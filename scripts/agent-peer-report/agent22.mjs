@@ -7,10 +7,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { owner } from '../native-cohort/installed.mjs';
 
-const agent = '22.0.0-rc.0';
+const agent = '22.0.0-rc.1';
 const reader = '3.4.0';
 const sri = {
-  agentfootprint: 'sha512-CcIAMSk35Crtus8TRR6qOlD6dvDolFqD4Lqh2VTdZmNUnq+i8BW6FqBbV7VG8nr+63BeVoMUu4bgvoUgbNM1Fg==',
+  agentfootprint: 'sha512-SmCAwFY8d5ZtCl1x5mhEvTBBSaXc2qmhUWG2/kKyRnKxTKmRFoife4JWv/KwAmhNj5XLhdAzjQg1tBF0pNBWZg==',
   foottrace: 'sha512-HUUTXCnESWKVMQxYGnYEqWeHVU74+yRiSqdo9ql3e2S3VLhjufxNommS8FrdzK7KZnCt68Pr/Hbn/cucXAxtlg==',
 };
 const read = path => JSON.parse(readFileSync(path, 'utf8'));

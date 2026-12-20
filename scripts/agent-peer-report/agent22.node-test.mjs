@@ -10,7 +10,7 @@ const copy = () => ['package-lock.json', 'demo-agent/package-lock.json', 'demo-a
 test('the isolated demo uses the candidate and the engine shares its reader', () => {
   const [root, demo, manifest] = candidate(...copy());
   const agent = demo.packages['node_modules/agentfootprint'];
-  assert.equal(agent.version, '22.0.0-rc.0');
+  assert.equal(agent.version, '22.0.0-rc.1');
   assert.equal(manifest.dependencies.agentfootprint, agent.version);
   assert.deepEqual(demo.packages[''].dependencies, manifest.dependencies);
   assert.equal(root.packages['node_modules/agentfootprint'], undefined);
