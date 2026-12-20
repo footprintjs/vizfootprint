@@ -1,0 +1,39 @@
+name: AgentFootprint 22 candidate
+on:
+  pull_request:
+    paths:
+      - .github/workflows/agent22.yml
+      - scripts/agent-peer-report/agent22*
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm install --global npm@11.19.0
+      - name: Exercise the published candidate outside the stable source tree
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/viz-agent22"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/viz-agent22"
+          cd "$RUNNER_TEMP/viz-agent22"
+          node scripts/agent-peer-report/agent22.mjs stage
+          npm ci --ignore-scripts --strict-peer-deps --no-audit --no-fund
+          npm run build
+          npm run postprepare
+          npm run install:demo-agent
+          node scripts/agent-peer-report/agent22.mjs verify
+          npm run typecheck:demo-agent
+          npm test -- --maxWorkers=2 test/agent-routing demo-agent/src/

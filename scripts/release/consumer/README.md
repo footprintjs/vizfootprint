@@ -13,7 +13,14 @@ VIZ_ARCHIVES=release npm run check:consumer -- --full --online
 npm run check:consumer -- --full --online
 ```
 
-## Check both reader versions
+## Check the default install and Foottrace 4
+
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online`.
+The first app lets npm choose the engine and reader. A separate app pins
+FootPrintJS 15.2.0 and Foottrace 4.0.0 by version and integrity. Both check
+for one physical reader and exercise a recorded value and a missing link.
+
+## Check the historical reader versions
 
 Use the same archive for each consumer. The ordinary full check uses
 AgentFootprint 20.23.0, FootPrintJS 14.6.0 and Foottrace 2.3.2. The separate
@@ -62,10 +69,11 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 
 ## One installation and deferred loading
 
-Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test four fresh apps.
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test five fresh apps.
 A headless app installs only the tarball. Its reader and CommonJS entry run without React.
 Adding React enables the chart and report. That host checks the missing Vega and StoryDeck
-diagnostics, then exercises the pinned minimum Vega pair. A second app installs the latest
+diagnostics, then exercises the pinned minimum Vega pair. The second app checks the Foottrace 4 floor
+with FootPrintJS 15.2.0. A third app installs the latest
 Vega and Vega-Lite first, adds the archive and compiles a chart without changing either engine.
 The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
 in both NodeNext and bundler mode. These isolated hosts reject legacy packages and duplicate copies

@@ -35,3 +35,14 @@ Run the host profile from a clean disposable checkout with Node 22 and npm
 ```sh
 node scripts/agent-peer-report/suite.mjs af20 /tmp/viz-af20-suite
 ```
+
+## AgentFootprint 22 qualification
+
+The candidate workflow extracts a separate checkout into runner scratch space.
+It installs the exact published 22.0.0-rc.1 archive with one shared Foottrace
+3.4.0 and the existing engine. npm checks both pinned integrity values. The
+demo and agent must resolve the same engine, reader and context package.
+The workflow typechecks the demo and runs the routing and demo suites on
+Node 22 and 24. The normal workspace and published checks still require
+stable releases. Retire this qualification profile when moving the demo
+to the reviewed stable pin.

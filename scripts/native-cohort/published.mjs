@@ -71,7 +71,7 @@ function inspectFloor(manifest, versions) {
   assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0', 'authored engine range changed');
   assert.equal(manifest.devDependencies.footprintjs, '14.11.0', 'authored development engine changed');
   assert.equal(versions.footprintjs, manifest.devDependencies.footprintjs, 'authored development engine differs');
-  const floors = [[2, 1, 0], [3, 1, 0]];
+  const floors = [[2, 1, 0], [3, 1, 0], [4, 0, 0]];
   assert.equal(manifest.dependencies.foottrace, floors.map(v => '^' + v.join('.')).join(' || '),
     'authored stable reader ranges changed');
   const reader = versions.foottrace.split('.').map(Number);
