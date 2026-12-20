@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - run: npm install --global npm@11.19.0
       - name: Exercise the published candidate outside the stable source tree
         run: |
           set -euo pipefail
