@@ -564,7 +564,7 @@ The cross-sheet article, comparison and saved chart APIs from the 9.5 preview no
 
 Keep one physical copy of VizFootprint, FootPrintJS and Foottrace across the app. Check for duplicates with `npm ls vizfootprint footprintjs foottrace --all`.
 
-Core supports FootPrintJS 14 and 15. FootPrintJS 15 needs Foottrace 3.1 or later in major 3. For an existing project, keep your compatible React and React DOM versions together.
+Core supports FootPrintJS 14 and 15. FootPrintJS 15.0 and 15.1 use Foottrace 3.1 or later in major 3. FootPrintJS 15.2 also accepts Foottrace 4. For an existing project, keep your compatible React and React DOM versions together.
 
 To build locally, run these commands in a checkout of your chosen tag.
 
@@ -653,8 +653,8 @@ the full projection and rechecks authority at send. See the
 
 Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
 Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0` and reads records with
-`foottrace ^2.1.0 || ^3.1.0`. With FootPrintJS 15, choose Foottrace 3.1 or
-later in major 3. The installed core check uses 15.0.0 with 3.3.1. Keep one
+`foottrace ^2.1.0 || ^3.1.0 || ^4.0.0`. The installed core checks cover
+15.0.0 with 3.3.1 and 15.2.0 with 4.0.0. Keep one
 copy of each package across the chart and host so both can read the same values.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.

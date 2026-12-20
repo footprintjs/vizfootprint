@@ -13,7 +13,14 @@ VIZ_ARCHIVES=release npm run check:consumer -- --full --online
 npm run check:consumer -- --full --online
 ```
 
-## Check both reader versions
+## Check the default install and Foottrace 4
+
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online`.
+The first app lets npm choose the engine and reader. A separate app pins
+FootPrintJS 15.2.0 and Foottrace 4.0.0 by version and integrity. Both check
+for one physical reader and exercise a recorded value and a missing link.
+
+## Check the historical reader versions
 
 Use the same archive for each consumer. The ordinary full check uses
 AgentFootprint 20.23.0, FootPrintJS 14.6.0 and Foottrace 2.3.2. The separate

@@ -9,7 +9,7 @@ test('the host may supply stable engine 14 or 15 while the workspace keeps its o
   const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url)));
   assert.equal(root.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0');
   assert.equal(root.dependencies.footprintjs, undefined);
-  assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0');
+  assert.equal(root.dependencies.foottrace, '^2.1.0 || ^3.1.0 || ^4.0.0');
   assert.equal(root.devDependencies.footprintjs, '14.11.0');
   assert.equal(root.devDependencies.agentfootprint, undefined);
   assert.equal(root.devDependencies.agentthinkingui, undefined);
@@ -78,8 +78,8 @@ test('the engine is a required host peer, not an optional or hidden second owner
   }
 });
 
-test('the two explicit reader floors cannot be widened or silently dropped', () => {
-  for (const range of ['*', '^2.1.0', '^3.1.0', '^2.1.0 || ^3.0.0', '^2.1.0 || ^3.1.0 || ^4.0.0']) {
+test('the three explicit reader floors cannot be widened or silently dropped', () => {
+  for (const range of ['*', '^2.1.0', '^3.1.0', '^2.1.0 || ^3.1.0', '^2.1.0 || ^3.0.0 || ^4.0.0', '^2.1.0 || ^3.1.0 || ^4.0.0 || ^5.0.0']) {
     const root = fixture();
     try {
       const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
@@ -90,11 +90,11 @@ test('the two explicit reader floors cannot be widened or silently dropped', () 
   }
 });
 
-test('coherent stale core metadata refuses and only the two supported reader lines pass', () => {
+test('coherent stale core metadata refuses and only the three supported reader lines pass', () => {
   for (const [name, version, accepted] of [['footprintjs', '13.0.0', false],
     ['foottrace', '1.11.1', false], ['foottrace', '2.0.0', false], ['foottrace', '2.1.0', true], ['foottrace', '2.2.0', true],
     ['foottrace', '3.0.99', false], ['foottrace', '3.1.0', true], ['foottrace', '3.3.1', true],
-    ['foottrace', '4.0.0', false], ['foottrace', '3.9007199254740992.0', false]]) {
+    ['foottrace', '4.0.0', true], ['foottrace', '4.1.0', true], ['foottrace', '5.0.0', false], ['foottrace', '3.9007199254740992.0', false]]) {
     const root = fixture();
     try {
       put(root, `node_modules/${name}/package.json`, { name, version, main: 'index.js' });

@@ -1,9 +1,10 @@
-/** Run without checkout dependencies. The four fresh apps use the same verified archive. */
+/** Run without checkout dependencies. The five fresh apps use the same verified archive. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inHost, pins } from './current-host.mjs';
 import { checkHistory, checkReact, checkRuntime, checkVega, history, runExample } from './current-chart.mjs';
+import { registryEntry } from '../../native-cohort/registry-lock.mjs';
 import { noExtras } from './isolated.mjs';
 import { checkOptional } from './current-optional.mjs';
 
@@ -30,6 +31,19 @@ inHost(options, host => {
   host.verify(host.install(host.vegaPeers), { defaults: true });
   runExample(host, 'vega.mjs');
   console.log('Headless install, then React and optional Vega peers, both module formats passed.');
+});
+
+// Keep the first 4.x reader working even when a bare install resolves newer versions.
+inHost(options, host => {
+  const engine = { version: '15.2.0', integrity: 'sha512-8vy7dofTWc/ck3s7JjGCRoEZfdjJwJHZ6yYf2zsURsuliswIF/y8czI6fzOgizzCcaWUNLG0ZhNuAGua/9HRBQ==' };
+  const reader = { version: '4.0.0', integrity: 'sha512-5zfq0c60PGxWjFX2yq3BXMnTMntf0giqpNZUNGNavhANw2V51upMFBmgff/DVJZRpQLw3zBU2SoDl2ZqkBufYA==' };
+  const lock = host.install([host.archive, 'footprintjs@' + engine.version, 'foottrace@' + reader.version]);
+  noExtras(lock);
+  host.verify(lock, { defaults: true });
+  registryEntry(lock, 'footprintjs', engine);
+  registryEntry(lock, 'foottrace', reader);
+  runExample(host, 'reader.mjs');
+  console.log('FootPrintJS 15.2.0 and one shared Foottrace 4.0.0 passed.');
 });
 
 // Reproduce an application with the current Vega pair *before* it adds Viz.
