@@ -474,7 +474,7 @@ look like a rewrite. The rule is *state a fact once, at the level it is true
 at*, and the two fixes below are the same rule applied at two levels.
 
 Both are measured, checked in, and reproducible: `node bench/surface/run.mjs`
-(see [`bench/surface/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/bench/surface/README.md)).
+(see [`bench/surface/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/bench/surface/README.md)).
 
 **Worked example (a) — one position, not N stamps.** Every offer used to carry
 its own `offerId`, minted from `(position, viewId, kind)`. Because the position is in
@@ -804,7 +804,7 @@ delta.omitted;  // [{ part: 'defaultTable', reason: 'unchanged-since' },
 ```
 
 **Why `views` narrows per view and `rules` does not.** The churn arm of
-[`bench/surface`](https://github.com/footprintjs/vizfootprint/blob/v11.0.0/bench/surface/README.md) measured it: one rebind leaves
+[`bench/surface`](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/bench/surface/README.md) measured it: one rebind leaves
 99.5% of a realistic answer unchanged at any depth and only 57.7% unchanged at
 top-level KEY granularity — because the moved bytes are inside `views`, and
 `views` is 39.7% of the answer. A key-level delta after a rebind therefore saves
