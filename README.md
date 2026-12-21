@@ -660,7 +660,9 @@ For example, use FootPrintJS 15.3.0 with Foottrace 4.2.0 or FootPrintJS 15.0.0
 with Foottrace 3.3.1. Install one copy of each across the chart and host.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
-Use StoryDeck 0.43.0 with FootPrintJS 15 or 0.14.1 with FootPrintJS 14.
+With FootPrintJS 15.3.0 and Foottrace 4, use StoryDeck 0.44.0.
+StoryDeck 0.43.0 with Foottrace 3 and 0.14.1 with FootPrintJS 14 remain supported.
+See the [Studio installation commands](studio/README.md).
 The development lock selects FootPrintJS 14.11.0 and Foottrace 3.3.1. A root `npm ci` builds core, UI, Studio and the Vega-Lite bridge without AgentFootprint.
 Run `npm run build -w vizfootprint-studio` to build Studio.
 

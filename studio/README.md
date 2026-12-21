@@ -144,9 +144,10 @@ Import a specific entry. For a report alone, load `vizfootprint/studio/report` o
 
 The `desk`, `make` and `story` entries load an optional peer named `storydeck`. Use the alias for the engine in your app. The unaliased npm package `storydeck` is a different project.
 
-| Engine | Install |
+| Host | Install |
 | --- | --- |
-| FootPrintJS 15 | `npm install storydeck@npm:footprint-storydeck@0.43.0` |
+| FootPrintJS 15.3.0 and Foottrace 4 | `npm install storydeck@npm:footprint-storydeck@0.44.0` |
+| FootPrintJS 15 and Foottrace 3 | `npm install storydeck@npm:footprint-storydeck@0.43.0` |
 | FootPrintJS 14 | `npm install storydeck@npm:footprint-storydeck@0.14.1` |
 
 Studio imports have their own declarations. If you import StoryDeck directly, its declarations use extensionless paths and need TypeScript bundler resolution.

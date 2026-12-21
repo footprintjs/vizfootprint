@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Share Foottrace 4 with a compatible host such as FootPrintJS 15.3.0. The existing Foottrace 2 and 3 ranges remain available.
+- Studio accepts StoryDeck 0.44.x for Foottrace 4 hosts and retains its 0.14.x and 0.43.x options.
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
 
 ## 11.1.0-beta.1 — 2026-12-18
