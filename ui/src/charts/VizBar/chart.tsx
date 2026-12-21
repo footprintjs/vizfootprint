@@ -1,4 +1,5 @@
 import { type RawBarProps, useBarRows } from '../observations/bar.js';
+import { dateBarPress, SEVERAL_DATES } from '../observations/dateBars.js';
 import { useTextScale } from '../../theme/TextScale.js';
 import { useViewRoom } from '../refusal/viewRoom.js';
 import { useFrameYFormat } from '../../primitives/yTarget.js';
@@ -87,6 +88,13 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
       announce(pressed.note);
       return;
     }
+    if (aggregate !== undefined && pressed.value instanceof Date) {
+      const held = inSet(category, set);
+      const date = dateBarPress(field, pressed.value, { this: held, other: !held && set.values.length > 0 }, additive);
+      if ('note' in date) announce(date.note);
+      else onEmit?.(date.emission);
+      return;
+    }
     onEmit?.(additive ? toggleInSetEmission(field, pressed.value, set) : clickEmission(field, pressed.value, set));
   };
   /** The band index under a pointer event, from its x over the svg (viewBox units; identity when unmeasured); -1 for an event without a position. */
@@ -141,7 +149,9 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
     // pointer-target comment below), so the slice always holds a row and always names at least one
     // value. The band line's drag is the one that needs the guard: a BRUSH can sweep a span of purely
     // empty slots, and it says so (`noSlotValuesNote`).
-    onEmit?.(matchEmission(field, slotValues(bands.slice(lo, hi + 1).map((slot) => slot.category), slotRows), set.exclude));
+    const values = slotValues(bands.slice(lo, hi + 1).map((slot) => slot.category), slotRows);
+    if (aggregate !== undefined && values.some((value) => value instanceof Date)) announce(SEVERAL_DATES);
+    else onEmit?.(matchEmission(field, values, set.exclude));
   };
   const cancelRun = (e: { pointerId: number }): void => {
     if (run.current?.pointer === e.pointerId) run.current = null;

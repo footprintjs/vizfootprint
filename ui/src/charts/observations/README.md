@@ -23,6 +23,7 @@ North averages six minutes. On March 2 the line totals ten minutes. Supply a fre
 
 - Supply only `x` to count rows. With `y`, choose `mean` (default), `sum` or `count` of finite values. Missing values contribute nothing and a missing position interrupts a line.
 - For lines, use numbers or ISO dates on x. Add `seriesField`, `selectSeries` and `onEmit` for interactive keys. Use `window` and `onWindow` to control zoom.
+- A bar over `Date` cells draws one bar per moment. A press records the range that starts and ends at that moment, because only a range compares dates. A selection holds one date at a time. A drag over several date bars, or a press that would add a second date, records nothing and says why. See [dateBars.ts](dateBars.ts).
 - Without `x` the original prepared inputs still work, including categorical lines and grouped bars. For prepared bars, `field` is the source column used in selection events. The label and height come from `category` and `count`.
 
 The [observation reader](../../../../src/data/chartRows/README.md) handles raw cells. Lines use the same gap and position rules as prepared points. Check [rendered marks and context](observations.test.tsx) together.

@@ -4,4 +4,6 @@
 
 With only `x`, count rows. With `y`, take the mean unless the caller requests a sum or a count of finite readings. Numeric strings, absent cells and nonfinite readings do not become zero. The result includes omissions and the original row IDs. Reject categories such as 1 and "1" that would map different values to one label.
 
+Date cells group by the moment they name, whichever objects hold them. An invalid date is a missing position. The label is `String(date)`. That text stops at the second, so when two dates would share it, every date is labelled with its full ISO text.
+
 The [React adapters](../../../ui/src/charts/observations/README.md) translate the result into chart props. Lines use their existing position and series grouping so a gap remains a gap. Run `npm test -- src/data/chartRows ui/src/charts/observations`.

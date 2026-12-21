@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Fixed: `VizBar` with raw rows stopped the page when two rows held the same date in separate `Date` objects. They are one bar now, and pressing it selects the rows of that date, recorded as a range from the date to itself. Earlier the press recorded a point that found no rows in the in-memory engine. A selection holds one date at a time, and the chart says so when a press or a drag asks for more. An invalid date is now left out and counted as a missing position in every chart, where a bar labelled "Invalid Date" was drawn before.
 
 ## 11.1.0 — 2026-12-21
 
