@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint",
-  "version": "11.1.0-beta.1",
+  "version": "11.1.0-beta.2",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git"
@@ -516,7 +516,7 @@
     "footprintjs": "14.11.0"
   },
   "dependencies": {
-    "foottrace": "^2.1.0 || ^3.1.0"
+    "foottrace": "^2.1.0 || ^3.1.0 || ^4.0.0"
   },
   "peerDependencies": {
     "@duckdb/duckdb-wasm": ">=1.29.0 || >=1.33.1-dev",
@@ -526,7 +526,7 @@
     "footprintjs": "^14.0.0 || ^15.0.0",
     "react": ">=18",
     "react-dom": ">=18",
-    "storydeck": "^0.14.1 || ^0.43.0",
+    "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0",
     "vega": "^6.2.0",
     "vega-lite": "^6.4.3"
   },

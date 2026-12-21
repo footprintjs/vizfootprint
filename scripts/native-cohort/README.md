@@ -25,9 +25,11 @@ aliased namespaces refuse rather than imply a complete census.
 The checkout tests AgentFootprint 21.3.0 with FootPrintJS 14.11.0 and
 one locked Foottrace 3.3.1 reader. The [AgentFootprint 16 report](../agent-peer-report/README.md)
 still exercises the public FootPrintJS 14.0.0 floor with Foottrace 2.2.0.
-The package accepts `^2.1.0 || ^3.1.0` so a newer host can share one
+The package accepts `^2.1.0 || ^3.1.0 || ^4.0.0` so a newer host can share one
 compatible reader across packages. Choose the reader to satisfy the host's
-engine and agent too. The normal registry guard continues to reject all
+engine and agent too. The development engine stays on its existing reader.
+The installed core check pairs FootPrintJS 15.3.0 with Foottrace 4.0.0 and
+4.2.0. The normal registry guard continues to reject all
 prereleases. Use the [isolated archive checks](../release/consumer/README.md)
 to exercise the stable consumer and the exact AgentFootprint candidate.
 
