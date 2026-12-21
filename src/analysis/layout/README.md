@@ -8,7 +8,7 @@
 
 A brush or a second layout needs the same coordinates a person saw. Record the seed and algorithm, read nodes and edges together and write `x` and `y` as ordinary derived columns at the layout step. Replay can rebuild the positions and each step can read its predecessors.
 
-1. `adjacencyOf` builds an undirected graph by key.
+1. `adjacencyOf` builds an undirected graph by key. A direction the relations declare with `end` does not move a node.
 2. `distancesOf` runs breadth-first search from each node for exact unweighted hop distances.
 3. `place` uses seeded stochastic gradient descent on graph stress. `makeRng` supplies the randomness.
 

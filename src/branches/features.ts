@@ -132,7 +132,7 @@ export interface LogFeatures {
   readonly selectionKinds: readonly CommitRecord['kind'][];
   /**
    * The distinct WALKS those neighbourhood selections recorded — the
-   * `derivation` on each walk's own value (`'component'`, `'ego'`, `'path'`),
+   * `derivation` on each walk's own value (`'component'`, `'downstream'`, `'ego'`, `'path'`, `'upstream'`),
    * alphabetically; empty when nobody walked.
    *
    * Beside `selectionKinds` and not inside it because they answer different
