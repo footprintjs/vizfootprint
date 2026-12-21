@@ -25,7 +25,7 @@
  * duplicate is named there rather than hidden, and
  * folding them together is a session-side decision nobody has made yet.
  */
-import { cellFieldLabel, neighbourhoodFieldLabel, neighbourhoodValueFromWire, type CellClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type PredicateClause } from '../data/index.js';
+import { cellFieldLabel, neighbourhoodFieldLabel, neighbourhoodValueFromWire, type CellClause, type MatchValue, type NeighbourhoodClause, type NeighbourhoodValueBody, type PredicateClause } from '../data/index.js';
 import type { EmissionKind } from '../links/index.js';
 import type { Cause } from '../cause/index.js';
 import type { SavedClause } from '../def/types.js';
@@ -178,11 +178,13 @@ export function clauseOfLive(viewId: string, clause: PredicateClause, question?:
  * always landed).
  *
  * The split that matters: for an `'ego'` body `hops` is the QUESTION, so it is
- * re-asked; for a `'path'` and a `'component'` the recorded `hops` is the
+ * re-asked; for every other walk the recorded `hops` is the
  * ANSWER (the length it found, the farthest distance), and asking it back
  * would be asserting an answer — the walk's own door refuses that.
  *
- * A derivation THIS build does not mint rides through VERBATIM rather than
+ * A walk with no slot but its name (`'component'`, `'upstream'`,
+ * `'downstream'`) is re-asked by that name alone, and so is a derivation THIS
+ * build does not mint: it rides through VERBATIM rather than
  * falling back to ego: a re-ask that quietly ran a different walk under the
  * recorded name would be worse than the refusal the door answers with. (The
  * body still SELECTS by its recorded ids wherever it is read as a clause —
@@ -194,8 +196,7 @@ export function clauseOfLive(viewId: string, clause: PredicateClause, question?:
  */
 export function walkAsked(body: NeighbourhoodValueBody): { readonly walk?: WalkAsk } {
   if (body.derivation === 'path') return { walk: { derivation: 'path', to: body.to } };
-  if (body.derivation === 'component') return { walk: { derivation: 'component' } };
-  if (body.derivation !== 'ego') return { walk: { derivation: body.derivation as NeighbourhoodDerivation } };
+  if (body.derivation !== 'ego') return { walk: { derivation: body.derivation as WalkAsk['derivation'] } };
   // the cast is deliberate and safe: a RECORDED hop count is a number this build may not mint (a
   // foreign log, a hand-written picture), and handing it on unchanged is what makes the ONE owner
   // of the law refuse it by name (`walkRefusal`) instead of this reader guessing a legal one

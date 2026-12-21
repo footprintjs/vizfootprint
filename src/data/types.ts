@@ -6,7 +6,7 @@ export type {
 export {
   type PointClause, type ExclusiveEnd, type RangeEnd, type IntervalBounds,
   type IntervalClause, type MatchClause, type MatchValueBody, type MatchValue,
-  type CellSide, type CellClause, type NeighbourhoodDerivation, type WalkAsk,
+  type CellSide, type CellClause, type NeighbourhoodDerivation, type DirectedDerivation, type WalkAsk,
   type NeighbourhoodValueBody, type NeighbourhoodValue, type NeighbourhoodClause,
   type PredicateClause, cellFieldLabel, neighbourhoodFieldLabel, PAIR_CLAUSE_KINDS,
   isPairKind, clauseFields, clauseList, isPairClause,

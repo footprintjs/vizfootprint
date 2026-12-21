@@ -45,6 +45,7 @@ export type {
   MatchValueBody,
   NeighbourhoodClause,
   NeighbourhoodDerivation,
+  DirectedDerivation,
   NeighbourhoodValue,
   NeighbourhoodValueBody,
   PointClause,
