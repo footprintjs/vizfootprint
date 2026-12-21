@@ -47,6 +47,16 @@ describe('the committed checkout is one release', () => {
     ]);
   });
 
+  it('keeps the StoryDeck alias optional on both the public package and Studio', () => {
+    for (const dir of ['.', 'studio']) {
+      const { manifest } = committed.packages.find(pkg => pkg.dir === dir);
+      expect(manifest.peerDependencies.storydeck).toBe('^0.14.1 || ^0.43.0 || ^0.44.0');
+      expect(manifest.peerDependenciesMeta.storydeck.optional).toBe(true);
+      expect(manifest.dependencies?.storydeck).toBeUndefined();
+      expect(manifest.devDependencies.storydeck).toBe('npm:footprint-storydeck@^0.14.1');
+    }
+  });
+
   it('builds one public package from the four named workspaces', () => {
     expect(FIRST_PARTY).toEqual(['vizfootprint', 'vizfootprint-ui', 'vizfootprint-studio', 'vizfootprint-vega-lite']);
     expect(committed.packages[0].manifest.workspaces).toEqual(PACKAGES.slice(1).map(p => p.dir));

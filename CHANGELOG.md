@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Share Foottrace 4 with a compatible host such as FootPrintJS 15.3.0. The existing Foottrace 2 and 3 ranges remain available.
+- Studio accepts StoryDeck 0.44.x for Foottrace 4 hosts and retains its 0.14.x and 0.43.x options.
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
 - Supply raw observations to `VizBar` and `VizLine` with `x`, `y` and `aggregate`. Prepared data continues to work.
 - Zoom date-only lines directly. Local session views now follow agent changes automatically. Manual refresh remains available.
