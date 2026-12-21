@@ -17,7 +17,7 @@ import type { Row, WalkAsk } from '../data/index.js';
 import { walkNeighbourhood } from './neighbourhood.js';
 
 const WALKS_SHA256 = '3675e29906f53973accd6368d150fa9fcd8346a8a5913f79f48ceb4cb475d810';
-const SESSION_SHA256 = 'b3e72a0c2379e0198d5a47295661491ad1c325d7866e8ca9ebf1e3e260dc8e7f';
+const SESSION_SHA256 = 'e5b05a02632e51d54e932295eef6b6d8403997e971272dc5ba3970c5b52b06cc';
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -53,9 +53,10 @@ describe('the three undirected walks', () => {
   it('land the same records, the same refusals and the same overview on a dashboard that declares no direction', async () => {
     const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
     const edges = layerAddress('net', 'edges');
-    const session = buildDashboard(
+    const dashboard = buildDashboard(
       makeNetworkDef(undefined, { relations: NETWORK_RELATIONS, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'match', 'neighbourhood'] }] }),
-    ).createSession();
+    );
+    const session = dashboard.createSession();
     const asks: readonly unknown[] = [undefined, { derivation: 'ego', hops: 2 }, { derivation: 'component' }, { derivation: 'path', to: 'strep' }, { derivation: 'path' }, { derivation: 'sideways' }, { derivation: 'component', hops: 1 }];
     const answers: unknown[] = [];
     for (const field of ['source', 'target', 'weight']) {
@@ -65,6 +66,6 @@ describe('the three undirected walks', () => {
       }
     }
     const overview = await session.overview();
-    expect(sha256(JSON.stringify([answers, session.log.records, overview.relations, overview.activeSelections, overview.revision]))).toBe(SESSION_SHA256);
+    expect(sha256(JSON.stringify([answers, session.log.records, overview.relations, overview.activeSelections, dashboard.revision]))).toBe(SESSION_SHA256);
   });
 });
