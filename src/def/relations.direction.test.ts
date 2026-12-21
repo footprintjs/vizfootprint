@@ -1,0 +1,129 @@
+/**
+ * LAW 8: an edge may say which of its ends is the source and which the target.
+ * Every refusal is followed here: the fix its sentence names is applied, and
+ * the definition is accepted. A definition with no `end` says nothing new.
+ */
+import { describe, expect, it } from 'vitest';
+import { buildDashboard, validateDashboardDef } from './index.js';
+import type { DashboardDef, EdgeEnd, RelationDecl } from './index.js';
+import { declaresDirection, neighbourhoodEndpoints, relationsFrom } from './relations.js';
+import { vizAsTools } from '../agent/index.js';
+
+/** A small bakery: each step turns one item into another, on one oven, checked by one baker. */
+const bakery = (relations: readonly RelationDecl[]): DashboardDef => ({
+  data: {
+    items: { rows: [{ item: 'flour' }, { item: 'dough' }, { item: 'bread' }], key: 'item' },
+    ovens: { rows: [{ oven: 'stone' }], key: 'oven' },
+    steps: { rows: [{ uses: 'flour', makes: 'dough', also: null, from_oven: 'stone', to_oven: 'stone' }] },
+  },
+  actors: { v: { actor: 'user' } },
+  defaultTable: 'items',
+  relations,
+});
+const rel = (column: string, end?: EdgeEnd, table = 'items'): RelationDecl =>
+  ({ from: { table: 'steps', column }, to: { table, column: table === 'items' ? 'item' : 'oven' }, ...(end !== undefined && { end }) });
+const problemsOf = (...relations: RelationDecl[]): readonly string[] => validateDashboardDef(bakery(relations));
+
+describe('law 8: an edge declares both of its ends or neither', () => {
+  it('accepts a pair with a direction in either order, and a pair with none', () => {
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
+    expect(problemsOf(rel('makes', 'target'), rel('uses', 'source'))).toEqual([]);
+    expect(problemsOf(rel('uses'), rel('makes'))).toEqual([]);
+    expect(problemsOf(rel('uses'))).toEqual([]); // a plain join is not an edge, and needs no end
+  });
+
+  it('refuses a word that is not an end, and says the two that are', () => {
+    expect(problemsOf(rel('uses', 'start' as EdgeEnd), rel('makes', 'target'))).toEqual(['relations[0].end must be one of source|target']);
+    for (const end of [null, '', 'Source', true]) {
+      expect(problemsOf(rel('uses', end as EdgeEnd), rel('makes', 'target')), String(end)).toEqual(['relations[0].end must be one of source|target']);
+    }
+  });
+
+  it('refuses one end of a pair, naming the other relation; either fix it names is accepted', () => {
+    expect(problemsOf(rel('uses', 'source'), rel('makes'))).toEqual([
+      'relations[1] declares no end, and relations[0] declares end "source" for the same edge — declare end: "target" on relations[1], or remove the end on relations[0]',
+    ]);
+    expect(problemsOf(rel('uses'), rel('makes', 'target'))).toEqual([
+      'relations[0] declares no end, and relations[1] declares end "target" for the same edge — declare end: "source" on relations[0], or remove the end on relations[1]',
+    ]);
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
+    expect(problemsOf(rel('uses'), rel('makes'))).toEqual([]);
+  });
+
+  it('refuses the same end twice; changing either one is accepted', () => {
+    for (const end of ['source', 'target'] as const) {
+      const other = end === 'source' ? 'target' : 'source';
+      expect(problemsOf(rel('uses', end), rel('makes', end))).toEqual([
+        `relations[0] and relations[1] both declare end "${end}" — an edge has one source and one target; declare end: "${other}" on one of them`,
+      ]);
+      expect(problemsOf(rel('uses', other), rel('makes', end))).toEqual([]);
+      expect(problemsOf(rel('uses', end), rel('makes', other))).toEqual([]);
+    }
+  });
+
+  it('refuses an end with no other end; declaring the column at the other end, or removing it, is accepted', () => {
+    expect(problemsOf(rel('uses', 'source'))).toEqual([
+      'relations[0].end "source" — no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end',
+    ]);
+    // the two ends of an edge name ONE table: a column pointing at another table is not this edge's other end
+    expect(problemsOf(rel('uses', 'source'), rel('from_oven', 'target', 'ovens'))).toHaveLength(2);
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
+    expect(problemsOf(rel('uses'))).toEqual([]);
+  });
+
+  it('refuses a direction where three columns name one key; keeping two, or removing every end, is accepted', () => {
+    const said = ['relations[1].end "source" — "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end'];
+    expect(problemsOf(rel('also'), rel('uses', 'source'), rel('makes', 'target'))).toEqual(said);
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
+    expect(problemsOf(rel('also'), rel('uses'), rel('makes'))).toEqual([]);
+  });
+
+  it('one column cannot be both ends: that is the same relation twice, which law 3 refuses', () => {
+    expect(problemsOf(rel('uses', 'source'), rel('uses', 'target'))).toEqual([expect.stringContaining('repeats the edge')]);
+  });
+
+  it('judges two edges of one table one at a time', () => {
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'), rel('from_oven', 'source', 'ovens'), rel('to_oven', 'target', 'ovens'))).toEqual([]);
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'), rel('from_oven', undefined, 'ovens'), rel('to_oven', undefined, 'ovens'))).toEqual([]);
+    const both = problemsOf(rel('uses', 'source'), rel('makes'), rel('from_oven', 'target', 'ovens'), rel('to_oven', 'target', 'ovens'));
+    expect(both).toHaveLength(2);
+    expect(both[0]).toContain('relations[1] declares no end');
+    expect(both[1]).toContain('relations[2] and relations[3] both declare end "target"');
+  });
+
+  it('judges the pair only when each relation stands on its own, so one mistake is one sentence', () => {
+    expect(problemsOf(rel('uses', 'source'), { ...rel('makes'), kind: 'many' as never })).toEqual([expect.stringContaining('relations[1].kind must be one of')]);
+  });
+});
+
+describe('a declared direction, read back', () => {
+  const directed = [{ ...rel('makes', 'target'), label: 'makes' }, { ...rel('uses', 'source'), label: 'uses' }];
+
+  it('stands beside the label in the overview and in what an assistant reads', async () => {
+    const session = buildDashboard(bakery(directed)).createSession({ as: 'agent' });
+    const served = [
+      { from: { table: 'steps', column: 'makes' }, to: { table: 'items', column: 'item' }, kind: 'many-to-one', label: 'makes', end: 'target' },
+      { from: { table: 'steps', column: 'uses' }, to: { table: 'items', column: 'item' }, kind: 'many-to-one', label: 'uses', end: 'source' },
+    ];
+    expect((await session.overview()).relations).toEqual(served);
+    expect(await vizAsTools(session, { as: 'agent' }).call('viz.whats_here', { of: ['relations'] })).toMatchObject({ relations: served });
+  });
+
+  it('is part of the definition: declaring it moves the revision', () => {
+    expect(buildDashboard(bakery(directed)).revision).not.toBe(buildDashboard(bakery([rel('makes'), rel('uses')])).revision);
+  });
+
+  it('puts the source column first, whichever was declared first and whichever the gesture names', async () => {
+    const relationsOf = (...r: RelationDecl[]) => buildDashboard(bakery(r)).createSession().overview().then((o) => o.relations);
+    const targetFirst = await relationsOf(...directed);
+    const sourceFirst = await relationsOf(directed[1]!, directed[0]!);
+    for (const column of ['uses', 'makes']) {
+      expect(neighbourhoodEndpoints(targetFirst, 'steps', column)).toEqual({ fields: ['makes', 'uses'], directed: ['uses', 'makes'] });
+      expect(neighbourhoodEndpoints(sourceFirst, 'steps', column)).toEqual({ fields: ['uses', 'makes'], directed: ['uses', 'makes'] });
+    }
+    expect(relationsFrom(targetFirst, 'steps', 'items')).toHaveLength(2);
+    expect(declaresDirection(targetFirst)).toBe(true);
+    expect(declaresDirection(await relationsOf(rel('uses'), rel('makes')))).toBe(false);
+    expect(declaresDirection([])).toBe(false);
+  });
+});

@@ -117,7 +117,7 @@ export type {
   EncodingRuntime,
   RegisteredAnalysis,
   ViewDecl, GrainDecl,
-  RelationEnd, RelationDecl, RelationEdge, RelationKind,
+  RelationEnd, RelationDecl, RelationEdge, RelationKind, EdgeEnd,
   FdrStepper,
 } from './types.js';
 

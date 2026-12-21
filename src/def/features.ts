@@ -46,7 +46,7 @@ import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
 import { registerAnalysisSlot } from './register.js';
 import { DEFAULT_RELATION_KIND } from './relations.js';
-import type { AnalysisSlot, DashboardDef, RelationEdge, RelationKind } from './types.js';
+import type { AnalysisSlot, DashboardDef, EdgeEnd, RelationEdge, RelationKind } from './types.js';
 
 // ── The card, as data ─────────────────────────────────────────────────────────
 
@@ -115,6 +115,8 @@ export interface RelationFeature {
   readonly from: { readonly table: string; readonly column: string };
   readonly to: { readonly table: string; readonly column: string };
   readonly kind: RelationKind;
+  /** Which end of a directed edge this column is; absent when the def declared no direction. */
+  readonly end?: EdgeEnd;
 }
 
 /** One declared analysis: the kind the registry gave it, and the builtin it names when it is data. */
@@ -275,7 +277,7 @@ function linksOf(def: DashboardDef): LinkFeature {
  * never disagree about a cardinality nobody spelled out.
  */
 function relationsOf(def: DashboardDef): readonly RelationEdge[] {
-  return (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND }));
+  return (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND, ...(r.end !== undefined ? { end: r.end } : {}) }));
 }
 
 /**
