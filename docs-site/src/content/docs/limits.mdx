@@ -7,9 +7,9 @@ One [VizFootprint package](../packages/) includes the session, charts and Studio
 
 These are the gaps you are most likely to meet:
 
-- **Remote sessions need synchronization.** Development builds follow a local session automatically unless you set `refreshOnAction: false`. For 11.0.0 or remote sessions, poll or call `view.refresh()` after a change.
+- **Remote sessions need synchronization.** Starting with 11.1.0, a local view follows its session automatically unless you set `refreshOnAction: false`. For 11.0.0 or remote sessions, poll or call `view.refresh()` after a change.
 - **Your app supplies live updates.** [`vizfootprint/live`](https://github.com/footprintjs/vizfootprint/blob/main/src/live/README.md) accepts numbered batches of inserts, replacements and deletes within a row limit. Your app connects to the source and requests missing batches.
-- **Zooming by hand needs a range.** Pass `onWindow` for both axes of a scatter or the horizontal axis of a line over numbers or timestamps. Development builds also support date-only values with at least two distinct days. A categorical axis has no zoom.
+- **Zooming by hand needs a range.** Pass `onWindow` for both axes of a scatter or the horizontal axis of a line over numbers or timestamps. Version 11.1.0 also supports date-only values with at least two distinct days. A categorical axis has no zoom.
 - **Only discrete legend entries can select values.** Enable `selectSeries` on a line or `selectGroups` on a scatter, bind a colour field and handle `onEmit`. Click a named entry or press Enter or Space. A continuous colour ramp shows a scale.
 - **Going back is not a step.** The session does not keep who went back, or why.
 - **The arrow cannot find a mark on a canvas.** It needs SVG or another element for each mark.
