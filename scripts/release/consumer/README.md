@@ -78,8 +78,11 @@ check verifies identity between the direct chart and context imports and their U
 ## FootPrintJS 15 and the chart core
 
 Run `VIZ_ARCHIVES=release node scripts/release/consumer/engine-15.mjs --online`
-to check the same archive in a separate host. Omit `--online` to use the
-local npm cache. Both checksum lists and the registry pins are checked before
+to check the same archive in three isolated hosts. FootPrintJS 15.0.0 uses
+the locked Foottrace 3.3.1. FootPrintJS 15.3.0 runs once with Foottrace 4.0.0
+and once with 4.2.0. Each host must resolve one physical reader from both
+the engine and the chart package. Omit `--online` to use the local npm cache.
+Both checksum lists and the registry pins are checked before
 the program runs. The installed reader probe checks an exact writer and a
 missing link through the session and tool. This host requires no React,
 Vega-Lite, StoryDeck or AgentFootprint. The full example check above

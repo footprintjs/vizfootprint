@@ -655,9 +655,9 @@ the full projection and rechecks authority at send. See the
 
 Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
 Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0` and reads records with
-`foottrace ^2.1.0 || ^3.1.0`. With FootPrintJS 15, choose Foottrace 3.1 or
-later in major 3. The installed core check uses 15.0.0 with 3.3.1. Keep one
-copy of each package across the chart and host so both can read the same values.
+`foottrace ^2.1.0 || ^3.1.0 || ^4.0.0`. Match the reader to the engine’s peer range.
+For example, use FootPrintJS 15.3.0 with Foottrace 4.2.0 or FootPrintJS 15.0.0
+with Foottrace 3.3.1. Install one copy of each across the chart and host.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
 Use StoryDeck 0.43.0 with FootPrintJS 15 or 0.14.1 with FootPrintJS 14.
