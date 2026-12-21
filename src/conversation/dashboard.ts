@@ -1,8 +1,9 @@
+import { fromAnotherLoad } from './identity.js';
 import { address, ResultIssue, text } from './input.js';
 import { prepare } from './result.js';
 import { current, seal } from './storage.js';
 import type {
-  ConversationPanel, ConversationResult, ConversationState,
+  ConversationHead, ConversationPanel, ConversationResult, ConversationState,
 } from './types.js';
 
 /** Start an empty preview. Persist this state only for its owner and conversation. */
@@ -13,6 +14,8 @@ export function createConversationDashboard(conversation: string): ConversationS
 /**
  * Deliver a completed snapshot. Reject late or repeated deliveries before reading
  * a single cell. A new window, grouping or measurement is a separate comparison.
+ * A page reload loses the default names. Then the latest revision may be delivered
+ * again, and its panel takes the place of the one saved under the old name.
  */
 export function addResult(state: ConversationState, result: ConversationResult): ConversationState {
   const base = current(state);
@@ -27,13 +30,16 @@ export function addResult(state: ConversationState, result: ConversationResult):
   if (ref.conversation !== base.conversation) return state;
   const latest = [...base.latest];
   const stream = latest.findIndex(item => item.resultId === ref.resultId);
-  if (stream >= 0 && latest[stream]!.revision >= ref.revision) return state;
+  const head = latest[stream];
+  const again = head?.revision === ref.revision && fromAnotherLoad(head);
+  if (head && head.revision >= ref.revision && !again) return state;
   let panel: ConversationPanel | undefined;
   try {
     panel = prepare(result, ref).panel;
   } catch (error) {
     if (!(error instanceof ResultIssue)) throw error;
   }
+  if (again) return panel ? rename(base, latest, head, panel) : state;
   // A completed, authorized delivery advances the stream even if the body
   // cannot be plotted. A null head retires old panels without dismissing them.
   latest[stream < 0 ? latest.length : stream] = panel ?? { ...ref, id: null, snapshot: null };
@@ -44,6 +50,16 @@ export function addResult(state: ConversationState, result: ConversationResult):
     panels[at < 0 ? panels.length : at] = panel;
   }
   return seal({ ...base, latest, panels });
+}
+
+/** Put one panel under the name this page load gives it. Keep its position and its dismissal. */
+function rename(base: ConversationState, latest: readonly ConversationHead[], head: ConversationHead, panel: ConversationPanel) {
+  const dismissed = [...new Set(base.dismissed.map(id => id === head.id ? panel.id : id))];
+  const panels = base.panels
+    .filter(item => item.id !== panel.id)
+    .map(item => item.id === head.id ? panel : item)
+    .filter(item => !dismissed.includes(item.id));
+  return seal({ ...base, dismissed, panels, latest: latest.map(item => item === head ? panel : item) });
 }
 
 /** Dismiss this panel across future refreshes. Leave independent comparisons intact. */

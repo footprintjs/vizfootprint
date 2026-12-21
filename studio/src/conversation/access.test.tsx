@@ -99,3 +99,13 @@ it('shows an actionable reason only when the authorized resolver provides it', (
   expect(ui.getByText(/Result changed/)).toBeTruthy();
   expect(ui.queryByText('wrong')).toBeNull();
 });
+
+it('shows a dashboard saved by an earlier page load as unavailable until its result is delivered again', () => {
+  const earlier = JSON.parse(JSON.stringify(state).replace(/local-[0-9a-f]{16}/g, 'local-0123456789abcdef'));
+  const draw = (shown: typeof state) => <ConversationDashboard conversation="A" state={shown} resolve={() => a} />;
+  const ui = render(draw(earlier));
+  expect(ui.getByRole('status').textContent).toBe('Result unavailable');
+  ui.rerender(draw(addResult(earlier, a)));
+  expect(ui.getByText(a.title)).toBeTruthy();
+  expect(ui.queryByText('Result unavailable')).toBeNull();
+});
