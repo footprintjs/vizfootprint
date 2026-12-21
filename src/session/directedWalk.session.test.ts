@@ -4,12 +4,14 @@
  * brought over, a replay, and the words a person reads. The name `downstream`
  * must arrive at each of them, and never as `component` or as nothing.
  */
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
 import type { Cause } from '../cause/index.js';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
 import type { WalkAsk } from '../data/index.js';
 import { logFeatures } from '../branches/index.js';
+import { actSentence, type ActToSay } from './orderedHistory/sentence/actSentence.js';
 import { commitWords } from './orderedHistory/sentence/commitWords.js';
 
 const STEPS = [
@@ -176,6 +178,20 @@ describe('the name survives every copy of the record', () => {
       'dough and 2 more nodes (upstream, 1 hop)',
       'dough and 5 more nodes (component, 2 hops)',
     ]);
+    const [first] = s.log.records;
+    const act: ActToSay = { kind: 'select', by: 'user', computedBy: 'user', viewId: 'recipe', field: first!.field, fields: first!.fields, value: first!.value };
+    expect(actSentence(act)).toBe('user: dough and 3 more nodes (downstream, 2 hops)');
     expect(logFeatures(s.log.records).walkDerivations).toEqual(['component', 'downstream', 'upstream']);
   });
+});
+
+it('the runnable example in the guide answers what the guide says', async () => {
+  const said = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const program = fileURLToPath(new URL('../../examples/directed-network.mjs', import.meta.url));
+  try {
+    await import(/* @vite-ignore */ program); // it checks its own four answers, and throws on a wrong one
+    expect(JSON.parse(String(said.mock.calls.at(-1)?.[0]))['dough leads to']).toEqual(['dough > bread', 'dough > pizza', 'bread > toast']);
+  } finally {
+    said.mockRestore();
+  }
 });

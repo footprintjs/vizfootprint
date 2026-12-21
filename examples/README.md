@@ -11,6 +11,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 | --- | --- |
 | [conversation.mjs](conversation.mjs) | Build a temporary dashboard, refresh a panel and reopen a saved finding |
 | [dense.mjs](dense.mjs) | Query a dense line in Node and keep a gap between runs. |
+| [directed-network.mjs](directed-network.mjs) | Follow a network upstream and downstream, one step or all the way. |
 | [execution.mjs](execution.mjs) | Pick tied marks with the plain JavaScript execution queue |
 | [field-namespace.mjs](field-namespace.mjs) | Distinguish identical field names from separate tables. |
 | [group-profile-data.mjs](group-profile-data.mjs) | Compare summaries for groups in a single source. |
