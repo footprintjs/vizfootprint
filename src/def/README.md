@@ -526,10 +526,10 @@ Eight laws. The door does not judge them in this order: per end it first asks th
    `fields` keeps the order of declaration, so no recorded pair moves. `directed` always names the source column first. An edge is the relations of one table that point at one key (law 7), so a table that holds two edges, at two node tables, is judged one edge at a time. Every other shape is refused, and the sentence names the fix:
    ```
    relations[0].end must be one of source|target
-   relations[1] declares no end, and relations[0] declares end "source" for the same edge — declare end: "target" on relations[1], or remove the end on relations[0]
-   relations[0] and relations[1] both declare end "source" — an edge has one source and one target; declare end: "target" on one of them
-   relations[0].end "source" — no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end
-   relations[1].end "source" — "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end
+   relations[1] declares no end, and relations[0] declares end "source" for the same edge; declare end: "target" on relations[1], or remove the end on relations[0]
+   relations[0] and relations[1] both declare end "source", and an edge has one source and one target; declare end: "target" on one of them
+   relations[0].end "source": no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end
+   relations[1].end "source": "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end
    ```
    One column at both ends is one relation declared twice, which law 3 refuses. What reads the direction is the two directed walks (`../session/README.md`, "Upstream and downstream"). Reading across a relation (law 6) and a clause that travels one still run both ways. A version before this one refuses the key `end` by name.
 

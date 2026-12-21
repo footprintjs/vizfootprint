@@ -132,7 +132,7 @@ export function walkRefusal(question: WalkQuestion, directed = false): string | 
  */
 export function directionRefusal(derivation: unknown, fields: readonly [string, string], directed: readonly [string, string] | undefined): string | null {
   if (directed !== undefined || !isDirectedWalk(derivation)) return null;
-  return `select.walk.derivation "${derivation}" follows each edge from its source to its target, and the relations of "${fields[0]}" and "${fields[1]}" do not say which is which — declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way`;
+  return `select.walk.derivation "${derivation}" follows each edge from its source to its target, and the relations of "${fields[0]}" and "${fields[1]}" do not say which is which; declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way`;
 }
 
 /**

@@ -160,14 +160,14 @@ function judgeDirection(relations: readonly RelationDecl[], problems: string[]):
     const other = oppositeOf(end);
     const [j, ...more] = members.filter((at) => at !== i);
     if (j === undefined) {
-      problems.push(`relations[${i}].end "${end}" — no other relation points from "${from.table}" at "${to.table}.${to.column}", and an edge has two ends; declare the column at its other end with end: "${other}", or remove this end`);
+      problems.push(`relations[${i}].end "${end}": no other relation points from "${from.table}" at "${to.table}.${to.column}", and an edge has two ends; declare the column at its other end with end: "${other}", or remove this end`);
     } else if (more.length > 0) {
       const columns = members.map((at) => relations[at]!.from.column).join(', ');
-      problems.push(`relations[${i}].end "${end}" — "${from.table}" points at "${to.table}.${to.column}" through ${members.length} columns (${columns}), and an edge has two ends; keep the two relations that are its ends, or remove every end`);
+      problems.push(`relations[${i}].end "${end}": "${from.table}" points at "${to.table}.${to.column}" through ${members.length} columns (${columns}), and an edge has two ends; keep the two relations that are its ends, or remove every end`);
     } else if (relations[j]!.end === undefined) {
-      problems.push(`relations[${j}] declares no end, and relations[${i}] declares end "${end}" for the same edge — declare end: "${other}" on relations[${j}], or remove the end on relations[${i}]`);
+      problems.push(`relations[${j}] declares no end, and relations[${i}] declares end "${end}" for the same edge; declare end: "${other}" on relations[${j}], or remove the end on relations[${i}]`);
     } else if (relations[j]!.end === end) {
-      problems.push(`relations[${i}] and relations[${j}] both declare end "${end}" — an edge has one source and one target; declare end: "${other}" on one of them`);
+      problems.push(`relations[${i}] and relations[${j}] both declare end "${end}", and an edge has one source and one target; declare end: "${other}" on one of them`);
     }
   }
 }

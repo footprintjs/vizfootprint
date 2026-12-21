@@ -50,7 +50,7 @@ describe('the directed walks on a small bakery', () => {
   it('is refused over an edge that declares no direction, and never run as another walk', () => {
     expect(walkNeighbourhood(STEPS, ENDS, { seed: 'dough', derivation: 'upstream' })).toEqual({
       ok: false,
-      rejected: 'select.walk.derivation "upstream" follows each edge from its source to its target, and the relations of "uses" and "makes" do not say which is which — declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way',
+      rejected: 'select.walk.derivation "upstream" follows each edge from its source to its target, and the relations of "uses" and "makes" do not say which is which; declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way',
     });
   });
 

@@ -91,7 +91,7 @@ describe('a walk that needs a direction the edges do not declare', () => {
       ok: false,
       rejection: {
         code: 'guard-failed',
-        detail: 'select.walk.derivation "downstream" follows each edge from its source to its target, and the relations of "uses" and "makes" do not say which is which — declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way',
+        detail: 'select.walk.derivation "downstream" follows each edge from its source to its target, and the relations of "uses" and "makes" do not say which is which; declare end: "source" on the relation the edges start from and end: "target" on the other, or ask for the "component", which follows an edge either way',
       },
     });
     expect(s.log.records).toHaveLength(0);

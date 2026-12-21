@@ -41,10 +41,10 @@ describe('law 8: an edge declares both of its ends or neither', () => {
 
   it('refuses one end of a pair, naming the other relation; either fix it names is accepted', () => {
     expect(problemsOf(rel('uses', 'source'), rel('makes'))).toEqual([
-      'relations[1] declares no end, and relations[0] declares end "source" for the same edge — declare end: "target" on relations[1], or remove the end on relations[0]',
+      'relations[1] declares no end, and relations[0] declares end "source" for the same edge; declare end: "target" on relations[1], or remove the end on relations[0]',
     ]);
     expect(problemsOf(rel('uses'), rel('makes', 'target'))).toEqual([
-      'relations[0] declares no end, and relations[1] declares end "target" for the same edge — declare end: "source" on relations[0], or remove the end on relations[1]',
+      'relations[0] declares no end, and relations[1] declares end "target" for the same edge; declare end: "source" on relations[0], or remove the end on relations[1]',
     ]);
     expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
     expect(problemsOf(rel('uses'), rel('makes'))).toEqual([]);
@@ -54,7 +54,7 @@ describe('law 8: an edge declares both of its ends or neither', () => {
     for (const end of ['source', 'target'] as const) {
       const other = end === 'source' ? 'target' : 'source';
       expect(problemsOf(rel('uses', end), rel('makes', end))).toEqual([
-        `relations[0] and relations[1] both declare end "${end}" — an edge has one source and one target; declare end: "${other}" on one of them`,
+        `relations[0] and relations[1] both declare end "${end}", and an edge has one source and one target; declare end: "${other}" on one of them`,
       ]);
       expect(problemsOf(rel('uses', other), rel('makes', end))).toEqual([]);
       expect(problemsOf(rel('uses', end), rel('makes', other))).toEqual([]);
@@ -63,7 +63,7 @@ describe('law 8: an edge declares both of its ends or neither', () => {
 
   it('refuses an end with no other end; declaring the column at the other end, or removing it, is accepted', () => {
     expect(problemsOf(rel('uses', 'source'))).toEqual([
-      'relations[0].end "source" — no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end',
+      'relations[0].end "source": no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end',
     ]);
     // the two ends of an edge name ONE table: a column pointing at another table is not this edge's other end
     expect(problemsOf(rel('uses', 'source'), rel('from_oven', 'target', 'ovens'))).toHaveLength(2);
@@ -72,7 +72,7 @@ describe('law 8: an edge declares both of its ends or neither', () => {
   });
 
   it('refuses a direction where three columns name one key; keeping two, or removing every end, is accepted', () => {
-    const said = ['relations[1].end "source" — "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end'];
+    const said = ['relations[1].end "source": "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end'];
     expect(problemsOf(rel('also'), rel('uses', 'source'), rel('makes', 'target'))).toEqual(said);
     expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'))).toEqual([]);
     expect(problemsOf(rel('also'), rel('uses'), rel('makes'))).toEqual([]);
