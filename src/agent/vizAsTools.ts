@@ -35,6 +35,7 @@ import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChan
 export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
+import { directionDeclared, type DirectionOwner } from '../session/declaredDirection.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
 import { pathEventDescriptor } from './pathEventPaging/request.js';
 import { callPaths } from './pathActions.js';
@@ -88,15 +89,18 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   // the host's word on the notes the agent writes, read once: the tool is on the menu only when it was given
   const notes = readNoteOptions(opts?.notes);
 
+  // the walks that follow the edges are offered only where the edges say which way they point
+  const directedWalks = directionDeclared in session && (session as InteractionSession & DirectionOwner)[directionDeclared]();
+
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
-    attention: opts?.attention !== undefined, notes: notes !== undefined,
+    attention: opts?.attention !== undefined, notes: notes !== undefined, directedWalks,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;
 
-  const buildAction = actionBuilder(source);
+  const buildAction = actionBuilder(source, directedWalks);
 
   const projectDispatch = dispatchProjector(projectAnalysisResult);
 
