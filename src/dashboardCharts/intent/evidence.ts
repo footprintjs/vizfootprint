@@ -1,5 +1,4 @@
 import type { FitColumn } from '../../encoding/whatFits.js';
-import { GROUP_LIMIT } from '../limits.js';
 import type { ChartSubject, Plan } from './plans.js';
 
 const CATEGORY_LIMIT = 24;
@@ -55,17 +54,13 @@ export function evidenceIssue({ intent, grain }: ChartSubject, plan: Plan, bound
 }
 
 /**
- * What the counts leave open once `evidenceIssue` finds nothing against the chart: a count that could refuse it, or
- * bring in a chart the host can draw and this answer left out. What the host declares is its own check and is taken as
- * given: a grain is one measurement per key, and a geometry's `values` are all the values its field holds.
+ * What the counts leave open once `evidenceIssue` finds nothing against the chart: a missing count that could refuse
+ * it. What the host declares is its own check and is taken as given: a grain is one measurement per key, and a
+ * geometry's `values` are all the values its field holds.
  */
-export function openQuestions({ intent, available }: ChartSubject & { readonly available?: readonly string[] }, plan: Plan, bound: readonly FitColumn[]): string[] {
+export function openQuestions({ intent }: ChartSubject, plan: Plan, bound: readonly FitColumn[]): string[] {
   const rows = bound.find(c => c.rows !== undefined)?.rows;
   const open: string[] = [];
-  if (intent === 'grouped' && plan.chartKind === 'heatmap' && (available?.includes('bar') ?? true)) {
-    const group = bound.find(c => c.name === plan.channels.y)!;
-    if (group.cardinality === undefined) open.push(`Could not check that "${group.name}" has at most ${GROUP_LIMIT} groups, which side-by-side bars need. Supply its distinct count.`);
-  }
   const x = bound.find(c => c.name === plan.channels.x);
   if (x && (x.cardinality ?? x.nonMissing ?? rows) === undefined) {
     if (intent === 'compare') open.push(`Could not check that "${x.name}" has at most ${CATEGORY_LIMIT} categories. Supply its distinct count.`);

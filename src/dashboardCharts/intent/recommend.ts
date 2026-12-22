@@ -1,9 +1,10 @@
 import { channelsOf } from '../../encoding/requirements.js';
-import { whatFits } from '../../encoding/whatFits.js';
+import { whatFits, type FitColumn } from '../../encoding/whatFits.js';
 import { proposeCharts, PROPOSAL_BINDINGS, type ProposeChartsInput } from '../../encoding/propose.js';
 import { plansFor, type ChartSubject, type IntentChartKind, type Plan } from './plans.js';
 import { evidenceIssue, openQuestions } from './evidence.js';
 import { chartRules } from './rules.js';
+import { GROUP_LIMIT } from '../limits.js';
 
 export interface ChartRequest extends ChartSubject, Pick<ProposeChartsInput, 'rules'> {
   /** Omit to allow every supported family. An empty list offers nothing. */
@@ -52,8 +53,23 @@ function checkPlan(input: ChartRequest, plan: Plan) {
   }
   const issue = evidenceIssue(input, plan, columns);
   if (issue) return issue;
-  const unchecked = openQuestions(input, plan, columns);
+  const unchecked = [...uncountedBars(input, plan, columns), ...openQuestions(input, plan, columns)];
   return { ...plan, channels: match.channels, reasons: match.reasons, ...(unchecked.length > 0 && { unchecked }) };
+}
+
+/**
+ * Were side-by-side bars left out only because nobody counted the groups? They are tried with the most groups the bars
+ * and the other counts allow, by the same check as every plan, so the host's rules and renderers answer here too.
+ */
+function uncountedBars(input: ChartRequest, plan: Plan, bound: readonly FitColumn[]): string[] {
+  if (input.intent !== 'grouped' || plan.chartKind !== 'heatmap') return [];
+  const group = bound.find(c => c.name === plan.channels.y)!;
+  if (group.cardinality !== undefined) return [];
+  const cardinality = Math.min(GROUP_LIMIT, ...bound.flatMap(c => [c.rows ?? GROUP_LIMIT, c.nonMissing ?? GROUP_LIMIT]));
+  const counted = { ...input, columns: input.columns.map(c => c === group ? { ...c, cardinality } : c) };
+  const bars = (plansFor(counted) as readonly Plan[]).find(p => p.chartKind === 'bar')!;
+  if (typeof checkPlan(counted, bars) === 'string') return [];
+  return [`Side-by-side bars were left out. They take at most ${GROUP_LIMIT} groups, and nobody counted the groups of "${group.name}". Supply its distinct count.`];
 }
 
 /** Pure preview. No reads, calculation, rendering, approval or session writes. */

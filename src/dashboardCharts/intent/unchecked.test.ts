@@ -29,7 +29,8 @@ const goals: Record<string, { sizes: readonly number[]; types: readonly string[]
     tables: rows => measured(rows, columnsOf(rows).filter(distinct).map(key => [key])),
   },
   matrix: { sizes: [1, 2, 3], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } }, tables: pairs },
-  grouped: { sizes: [1, 2, 3], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } }, tables: pairs },
+  // Twenty rows over two categories need ten groups, more than the bars take.
+  grouped: { sizes: [1, 2, 3, 20], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } }, tables: pairs },
   relationship: { sizes: [1, 2, 3, 24], types: ['number', 'number'], tables: rows => measured(rows, columnsOf(rows).map(x => [x])) },
   distribution: { sizes: [1, 2, 3, 24], types: ['number'], tables: rows => measured(rows, [[]]) },
   geography: {
@@ -93,19 +94,32 @@ it('names the counts to supply, and falls silent once they are there', () => {
   expect(counted).not.toHaveProperty('unchecked');
 });
 
-it('says that nobody counted the groups when bars were left out for it, and only where bars can be drawn', () => {
-  const counts = { rows: 12, nonMissing: 12 };
-  const compare = (groups?: number, available?: ChartRequest['available']) => recommendChart({
-    intent: 'grouped', grain: { keys: ['desk', 'shift'], unit: 'min' }, ...(available && { available }),
+it('says that nobody counted the groups when bars were left out for it, and only where the count would bring them in', () => {
+  const never = (column: string, channel: string) => ({ rules: [{ rule: 'never-on' as const, column, channels: [channel] }] });
+  const compare = (groups?: number, more: Partial<ChartRequest> = {}, counts: Partial<Counts> = { rows: 12, nonMissing: 12 }) => recommendChart({
+    intent: 'grouped', grain: { keys: ['desk', 'shift'], unit: 'min' }, ...more,
     columns: [
       { name: 'desk', type: 'string', ...counts }, { name: 'shift', type: 'string', ...counts, ...(groups && { cardinality: groups }) },
       { name: 'wait', type: 'number', unit: 'min', ...counts },
     ],
   });
-  expect(compare()).toMatchObject({ ok: true, chartKind: 'heatmap', alternatives: [], unchecked: [
-    'Could not check that "shift" has at most 8 groups, which side-by-side bars need. Supply its distinct count.',
-  ] });
-  for (const [answer, chartKind] of [[compare(3), 'bar'], [compare(9), 'heatmap'], [compare(undefined, ['heatmap']), 'heatmap']] as const) {
+  const sentence = 'Side-by-side bars were left out. They take at most 8 groups, and nobody counted the groups of "shift". Supply its distinct count.';
+  const leftOut = { ok: true, chartKind: 'heatmap', alternatives: [], unchecked: [sentence] };
+  expect(compare()).toMatchObject(leftOut);
+  // five rows hold no more than five groups, and the count still brings the bars in
+  const five = { rows: 5, nonMissing: 5 };
+  expect(compare(undefined, {}, five)).toMatchObject(leftOut);
+  expect(compare(5, {}, five)).toMatchObject({ ok: true, chartKind: 'bar' });
+  for (const half of [{ rows: 5 }, { nonMissing: 5 }]) {
+    expect(compare(undefined, {}, half)).toMatchObject({ chartKind: 'heatmap', unchecked: [sentence, expect.stringMatching(/missing values/)] });
+  }
+  // a rule that leaves these bars alone changes nothing
+  expect(compare(undefined, { rules: never('desk', 'group') })).toMatchObject(leftOut);
+  for (const [answer, chartKind] of [
+    [compare(3), 'bar'], [compare(9), 'heatmap'],
+    [compare(undefined, { available: ['heatmap'] }), 'heatmap'], [compare(undefined, { rules: never('shift', 'group') }), 'heatmap'],
+    [compare(3, { rules: never('shift', 'group') }), 'heatmap'],
+  ] as const) {
     expect(answer).toMatchObject({ ok: true, chartKind });
     expect(answer).not.toHaveProperty('unchecked');
   }
