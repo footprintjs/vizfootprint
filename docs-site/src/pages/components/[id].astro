@@ -20,15 +20,17 @@ const code = files[`../../gallery/examples/${piece.id}.tsx`]!.trim();
 ---
 
 <Page title={`${piece.name}: a live example`} description={describe(piece)} skip={{ to: '#main', says: 'Skip to the example' }}>
-  <article class="one-piece">
+  <article class:list={['one-piece', { wide: piece.wide }]}>
     <p class="kicker"><a href={`${base}/components/#${group.id}`}>{group.title}</a></p>
     <h1>{piece.name}</h1>
     <p class="band-lede">{piece.says}</p>
     <p class="piece-watch"><b>Watch:</b> {piece.watch}</p>
-    <Exhibit id={piece.id} agent={piece.agent} client:load />
+    <Exhibit id={piece.id} world={piece.world} agent={piece.agent} client:load />
     <h2>The code</h2>
     {piece.id === 'globe' ? (
       <p class="band-lede">The globe uses Natural Earth boundaries from <a href="https://github.com/topojson/world-atlas">world-atlas</a>. It <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/daylight.ts">estimates daylight</a> from the latitude of each country’s geographic centre.</p>
+    ) : piece.world === 'kitchen' ? (
+      <p class="band-lede">This file is the one running above. <code>view</code> is the <a href={`${base}/start/`}>session on the screen</a>, and <code>kitchen.ts</code> holds the made-up kitchen and <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/kitchen.ts">its three tables</a>.</p>
     ) : (
       <p class="band-lede">This file is the one running above. <code>view</code> is the <a href={`${base}/start/`}>session on the screen</a>, and <code>cafe.ts</code> holds the made-up orders and <a href="https://github.com/footprintjs/vizfootprint/blob/main/docs-site/src/gallery/cafe.ts">the counting</a>.</p>
     )}

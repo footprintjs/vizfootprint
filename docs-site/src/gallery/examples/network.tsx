@@ -1,4 +1,4 @@
-import type { ExampleProps } from '../cafe.ts';
+import { colourOf, type ExampleProps } from '../cafe.ts';
 import { VizNetwork, useViewInteractions } from 'vizfootprint/ui';
 
 const place = { North: [0, 2], South: [1, 0], East: [2, 2], Bakery: [1, 1.3] } as const;
@@ -15,6 +15,8 @@ export default function Example({ view }: ExampleProps) {
       keyField="shop"
       ariaLabel="Who the bakery delivers to"
       showNodeLabels
+      nodeRadius={14}
+      colorOfNode={({ id }) => colourOf(id)}
       nodes={nodes}
       edges={edges}
       selection={chart.selection}

@@ -1,4 +1,7 @@
-/** The gallery, in the order people meet the parts: blocks, controls, charts, charts of your own, maps, dashboards, stories. */
+/** The gallery, in the order people meet the parts: blocks, controls, charts, charts of your own, networks, maps, dashboards, stories. */
+
+/** The made-up tables an example stands on: a café’s orders, or how its kitchen makes the drinks. */
+export type World = 'cafe' | 'kitchen';
 export interface Piece {
   /** The example's file, and its address. */
   readonly id: string;
@@ -9,6 +12,8 @@ export interface Piece {
   /** The button that lets an agent make a pick. */
   readonly agent?: boolean;
   readonly wide?: boolean;
+  /** The café, when it says nothing. */
+  readonly world?: World;
 }
 
 const READING = 'The kind, each axis and its range, and how many marks were drawn.';
@@ -51,7 +56,6 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'scatter', name: 'Scatter', says: 'Two numbers for each row. Drag a box around the dots you want.', watch: 'How many dots are drawn after a filter.', agent: true },
       { id: 'boxplot', name: 'Box plot', says: 'The middle half, the middle, and the ends of each group.', watch: READING, agent: true },
       { id: 'heatmap', name: 'Heatmap', says: 'A count for every pair, as a shade.', watch: 'Both sides of a cell are part of the pick.', agent: true },
-      { id: 'network', name: 'Network', says: 'What is joined to what. Press a dot to follow its lines.', watch: 'Dots and lines are counted.' },
       { id: 'table', name: 'Table', says: 'Rows are marks too. Press one to pick it everywhere.', watch: 'The columns on show, and how many rows.', agent: true },
       { id: 'candles', name: 'Candlestick', says: 'Open, high, low and close for each day. Up and down differ in shape, not only in colour.', watch: READING },
       { id: 'icons', name: 'Icon array', says: 'A part of a whole you can count.', watch: 'The amount and its unit.' },
@@ -66,6 +70,21 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'dumbbell', name: 'Dumbbell', says: 'The fastest, the middle and the slowest wait of each drink. A scale, an axis, lines and dots.', watch: 'The same lines as a ready-made chart.', agent: true },
       { id: 'layers', name: 'Bars with a line', says: 'Two charts in one frame, each on its own scale. Are the busy hours the slow ones?', watch: 'Both layers are told about, each with its own range.', agent: true },
       { id: 'own', name: 'Your own drawing', says: 'A ring in plain SVG. Say what you drew and it has everything the others have.', watch: 'The description is the one this drawing gave.', agent: true },
+    ],
+  },
+  {
+    id: 'networks',
+    title: 'Networks',
+    says: 'Things, and the lines between them. Some call it a graph. Start with dots and lines, and end with boxes you can go into.',
+    pieces: [
+      { id: 'network', name: 'Dots and lines', says: 'What is joined to what. Press a dot to follow its lines.', watch: 'Dots and lines are counted.' },
+      { id: 'arrows', name: 'Arrows', says: 'Which way it goes. Point at a line to see how much goes along it, or press it.', watch: 'A line can be picked too: it is a row of its own table.', world: 'kitchen', agent: true },
+      { id: 'kinds', name: 'Kinds of lines', says: 'Each kind has its own line, so nothing hangs on colour. Press a kind in the legend.', watch: 'The kinds are named, and each is counted.', world: 'kitchen', agent: true },
+      { id: 'layouts', name: 'Three layouts', says: 'Two tables are enough: the chart finds the places. Pick a thing, then change the layout.', watch: 'The pick stays, and no step is added.', world: 'kitchen', agent: true },
+      { id: 'boxes', name: 'Boxes', says: 'What each thing is, how it is doing, and what is left. A state has a sign and words, not only a colour.', watch: 'The agent is told which columns the boxes show.', world: 'kitchen', agent: true, wide: true },
+      { id: 'reach', name: 'What it reaches', says: 'The milk is gone. What stops? Follow the arrows on, or back to where they began.', watch: 'The question is kept as one step, with everything it found.', world: 'kitchen', agent: true },
+      { id: 'drawn', name: 'Your own pictures', says: 'Say a size and draw each thing in SVG. The chart does the places, the lines, the presses and the keys.', watch: 'The agent reads the same as for plain boxes.', world: 'kitchen', agent: true },
+      { id: 'inside', name: 'Go inside a box', says: 'A box can hold things, and other boxes. Press one to open it. The other chart follows, and the path leads back.', watch: 'An open box is an ordinary pick, so a step back closes it.', world: 'kitchen', agent: true, wide: true },
     ],
   },
   {

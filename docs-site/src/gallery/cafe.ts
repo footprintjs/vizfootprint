@@ -38,7 +38,7 @@ const COLOURS: Record<string, string> = { North: '#6747cb', South: '#0b8f84', Ea
 /** A name keeps its colour in every chart. */
 export const colourOf = (name: string | undefined) => COLOURS[name ?? ''] ?? '#6747cb';
 
-type Keep = (row: Readonly<Record<string, unknown>>) => boolean;
+export type Keep = (row: Readonly<Record<string, unknown>>) => boolean;
 const mean = (numbers: readonly number[]) => numbers.reduce((sum, n) => sum + n, 0) / numbers.length;
 const at = (sorted: readonly number[], share: number) => sorted[Math.round((sorted.length - 1) * share)]!;
 

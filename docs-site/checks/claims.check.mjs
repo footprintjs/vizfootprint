@@ -117,6 +117,36 @@ test('every component on the list has its example, and every example is on the l
   assert.deepEqual(PIECES.map(({ id }) => id).sort(), files.sort());
 });
 
+test('what the network examples say of the kitchen is in its rows', async () => {
+  const { asksOf } = await import('../src/gallery/asks.ts');
+  const { countBy } = await import('../src/gallery/cafe.ts');
+  const { careBy, jobs, steps, things } = await import('../src/gallery/kitchen.ts');
+  const { follow } = await import('./support/kitchen.mjs');
+  const named = (keep) => things.filter(keep).map(({ thing }) => thing).sort();
+  const menu = named(({ area }) => area === 'Menu');
+  assert.deepEqual(menu, countBy('drink').map(({ category }) => category).sort(), 'it makes the drinks the café sells');
+  for (const name of [...steps.flatMap(({ from, to }) => [from, to]), ...jobs.map(({ thing }) => thing)]) assert.ok(named(() => true).includes(name), name);
+
+  // the milk is gone, and exactly what it reaches is at a stand
+  const reached = follow('Milk');
+  assert.deepEqual(named(({ state }) => state === 'stopped' || state === 'waits for milk'), reached);
+  assert.deepEqual(asksOf('reach').map(({ reads }) => reads), [`what Milk reaches: ${reached.length} things`, `what leads to Mocha: ${follow('Mocha', 'back').length} things`]);
+
+  // the reasons the agent gives
+  const why = (id) => asksOf(id).map(({ intent }) => intent);
+  const row = (name) => things.find(({ thing }) => thing === name);
+  assert.deepEqual([why('boxes'), row('Milk').left, row('Syrup').left], [['none is left', 'one kilo is left'], '0 l', '1 kg']);
+  assert.equal(why('drawn')[1], 'the one drink still on sale');
+  assert.deepEqual(menu.filter((name) => row(name).state === 'on sale'), ['Tea']);
+  assert.equal(why('kinds')[1], 'see what comes from the tap and the fridge');
+  assert.deepEqual([...new Set(steps.filter(({ how }) => how === 'cold').map(({ from }) => row(from).what))], ['from the tap', 'in the fridge']);
+  const minutes = (names) => careBy(({ thing }) => names.includes(thing)).reduce((sum, { count }) => sum + count, 0);
+  const [all, bar, machines] = [() => true, ({ area }) => area === 'Bar', ({ corner }) => corner === 'Machines'].map(named);
+  assert.deepEqual(why('inside'), ['more than half of the care goes there', 'and nearly all of that to two machines']);
+  assert.ok(minutes(bar) > minutes(all) / 2 && minutes(machines) > minutes(bar) * 0.9);
+  assert.equal(machines.length, 2);
+});
+
 test('the globe knows its daylight: even at the equator, none or all of it near the poles', async () => {
   const { daylight } = await import('../src/gallery/daylight.ts');
   for (let month = 0; month < 12; month++) assert.equal(daylight(0, month), 12);
