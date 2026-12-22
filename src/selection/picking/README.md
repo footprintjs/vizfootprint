@@ -62,7 +62,7 @@ including all ties. The actor remains responsible for the cause on each call.
   browser events. The [React binding](../../../ui/src/charts/nearby/README.md)
   handles pointer capture, keyboard input and accessible feedback.
 - [Choose a search method](../../interaction/search/README.md) for your workload.
-  The [benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/bench/interaction/README.md)
+  The [benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/interaction/README.md)
   measures the first, second and later queries separately.
 
 ## One press on one value

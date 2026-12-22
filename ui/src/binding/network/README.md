@@ -184,4 +184,4 @@ Pass `locate: { nodes, edges }`, one `locatePort()` of `vizfootprint/ui` for eac
 | [chosen.ts](chosen.ts) | which marks are selected, for the drawing and for the words |
 | [frame.ts](frame.ts) | what one completed draw is |
 
-[The same network in React, D3 and on a canvas](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/demo/network/README.md) · Run `npx vitest run ui/src/binding/network`.
+[The same network in React, D3 and on a canvas](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/demo/network/README.md) · Run `npx vitest run ui/src/binding/network`.
