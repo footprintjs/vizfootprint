@@ -86,6 +86,8 @@ async function everyGesture(page, tool) {
   await step('a node', press(node('dough')), 1);
   await step('an edge', press(edge(0)), 1);
   await step('a walk', press(node('starter'), { hold: ['Alt'] }), 1);
+  await step('a second node, with Shift', press(node('flour'), { hold: ['Shift'] }), 1);
+  await step('empty space, with Shift', press(empty, { hold: ['Shift'] }), 0);
   await step('a press that began elsewhere', async () => {
     await page.mouse.move(5, 5);
     await page.mouse.down();
@@ -106,7 +108,7 @@ async function everyGesture(page, tool) {
     await page.mouse.move(...node('dough'), { steps: 4 });
     await page.mouse.up();
   }, 0);
-  await step('one of several, in area mode', press(node('bread'), { hold: ['Shift'] }), 1);
+  await step('one out of several, in area mode', press(node('bread'), { hold: ['Shift'] }), 1);
   await mode('lasso');
   await step('a line around nodes', drag(around(node('flour', -60, -26), node('starter', 60, 30))), 1);
   const input = await page.context().newCDPSession(page);
@@ -132,6 +134,7 @@ async function everyGesture(page, tool) {
   await step('into the drawing', () => element.focus(), 0);
   await step('to an edge and on', keys('Home', 'ArrowRight', 'ArrowDown', 'ArrowRight'), 0);
   await step('Enter', keys('Enter'), 1);
+  await step('another node, with Shift and Enter', keys('ArrowUp', 'Shift+Enter', 'ArrowDown'), 1);
   await step('Alt and Enter', keys('Alt+Enter'), 1);
   await step('an edge', keys('ArrowRight', 'Space'), 1);
   await step('Escape', keys('Escape'), 0);
@@ -152,13 +155,15 @@ describe('one network, drawn with React, with D3 and on a canvas', () => {
           "point recipe~items",
           "point recipe~steps",
           "neighbourhood recipe~steps",
+          "match recipe~items",
           "point selections:clear",
           "match recipe~items",
-          "point recipe~items",
+          "match recipe~items",
           "match recipe~items",
           "point recipe~items",
           "point recipe~items",
           "point recipe~items",
+          "match recipe~items",
           "neighbourhood recipe~steps",
           "point recipe~steps",
           "point selections:clear",
@@ -204,6 +209,17 @@ describe('one network, drawn with React, with D3 and on a canvas', () => {
     }
     await page.close();
   }, 120_000);
+
+  it('leaves Ctrl and a press to the menu on a Mac, and adds elsewhere', async () => {
+    const { page } = await open('');
+    for (const tool of TOOLS) {
+      const { node, empty, step, press } = await drive(page, tool);
+      await step('a node', press(node('dough')), 1);
+      await step('another node, with Ctrl', press(node('flour'), { hold: ['Control'] }), process.platform === 'darwin' ? 0 : 1);
+      await step('empty space, with Ctrl', press(empty, { hold: ['Control'] }), 0);
+    }
+    await page.close();
+  }, 60_000);
 
   it('shows what is selected and where the keyboard is', async () => {
     const { page } = await open('');

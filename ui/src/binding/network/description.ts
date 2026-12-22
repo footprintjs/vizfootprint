@@ -1,6 +1,9 @@
 import type { BoundDescription } from '../types.js';
-import { chosenIn, goneFrom, ownClause } from './chosen.js';
+import { chosenIn, notInTable, ownClause } from './chosen.js';
 import { labelsOf, type NetworkFrame } from './frame.js';
+
+/** The context keeps sixteen details, so a reason is sent only when it applies. */
+const above0 = (counts: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(counts).filter(([, count]) => count > 0));
 
 /** The clauses that reach the nodes, and what the edges have selected beside them. */
 function bothLayers({ selection, edgeSelection }: NetworkFrame): BoundDescription['selection'] {
@@ -16,7 +19,7 @@ function bothLayers({ selection, edgeSelection }: NetworkFrame): BoundDescriptio
 
 /**
  * Experimental. What the assistant reads about a drawn network, for a {@link ContextSink}. `networkSurface` commits it after
- * every draw. `details` holds counts and two yes-or-no facts, never a node's name.
+ * every draw. `details` holds counts and two yes-or-no facts, never a node's name. A reason that is not there counts 0.
  */
 export function networkDescription(frame: NetworkFrame): BoundDescription {
   const { network, picture, columns, title } = frame;
@@ -24,7 +27,7 @@ export function networkDescription(frame: NetworkFrame): BoundDescription {
   const { nodesWithoutPlace, nodesOverlapping, edgesWithoutPlace, edgesWithoutRoom, edgesBehindNodes } = picture.counts;
   const labels = labelsOf(frame);
   const chosen = chosenIn(frame);
-  const gone = goneFrom(frame);
+  const gone = notInTable(frame);
   return {
     kind: 'network', title,
     channels: {
@@ -37,15 +40,17 @@ export function networkDescription(frame: NetworkFrame): BoundDescription {
     selection: bothLayers(frame),
     details: {
       nodes: picture.nodes.length, edges: picture.edges.length, directed: network.directed,
-      nodesWithoutKey, nodesWithoutPlace, nodesOverlapping,
-      nodesWithoutEdges: picture.nodes.filter((n) => n.edgeCount === 0).length,
-      edgesWithoutEnd, edgesWithoutNode, edgesWithoutPlace, edgesWithoutRoom,
-      // what was not looked at is not said, and is never 0
+      ...above0({
+        nodesWithoutKey, nodesWithoutPlace, nodesOverlapping,
+        nodesWithoutEdges: picture.nodes.filter((n) => n.edgeCount === 0).length,
+        edgesWithoutEnd, edgesWithoutNode, edgesWithoutPlace, edgesWithoutRoom,
+        selectedNodesNotInTable: gone.nodes, selectedEdgesNotInTable: gone.edges,
+      }),
+      // here 0 is an answer: nobody looked is said by leaving it out
       ...(edgesBehindNodes !== 'not checked' && { edgesBehindNodes }),
       ...(network.typesDiffer !== undefined && { keyTypesDiffer: true }),
       ...(chosen.node && { nodesSelected: picture.nodes.filter(chosen.node).length }),
       ...(chosen.edge && { edgesSelected: picture.edges.filter(chosen.edge).length }),
-      ...(gone > 0 && { selectedButNotInTable: gone }),
     },
   };
 }

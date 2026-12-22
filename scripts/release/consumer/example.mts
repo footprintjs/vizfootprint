@@ -2,7 +2,7 @@ import { buildDashboard, vizAsTools } from 'vizfootprint';
 import { createElement } from 'react';
 import { VizBar } from 'vizfootprint/ui';
 import { layered, type NetworkLayout } from 'vizfootprint/analysis';
-import { networkOf, networkPicture, type NetworkColumns, type PlacedShape } from 'vizfootprint/interaction';
+import { networkOf, networkPicture, type NetworkColumns, type NetworkPicture, type PlacedShape } from 'vizfootprint/interaction';
 import { bindNetwork, type NetworkAnswer, type NetworkGesture } from 'vizfootprint/session';
 import { networkDescription, networkNotes, networkSelected, networkSurface, selectionForView, type NetworkSurfaceFrame } from 'vizfootprint/ui/binding';
 import { ReportTemplatePicker } from 'vizfootprint/studio/report';
@@ -26,13 +26,14 @@ export function ownNetwork(host: Awaited<typeof session>, element: SVGSVGElement
   const size = { width: 80, height: 30 };
   const places = layout.place({ nodes: network.nodes.map(() => size), edges: network.edges, directed: true });
   const picture = networkPicture(network, places.map((place): PlacedShape | null => place && { ...place, ...size }));
-  const act = bindNetwork(host, { views: { nodes: 'recipe~items' }, columns, picture: () => picture });
+  const act = bindNetwork(host, { views: { nodes: 'recipe~items' }, columns });
   const surface = networkSurface(element, {
     label: 'Recipe', say: (words: string) => words, sink: undefined,
-    act: (gesture: NetworkGesture): Promise<NetworkAnswer> => act(gesture, { requestedBy: 'user', computedBy: 'user' }),
+    act: (gesture: NetworkGesture, pressed: NetworkPicture): Promise<NetworkAnswer> => act(gesture, pressed, { requestedBy: 'user', computedBy: 'user' }),
   });
   const frame: NetworkSurfaceFrame = { network, picture, columns, mode: 'lasso', nameOf: String, selection: selectionForView([], 'recipe~items') };
   surface.show(frame);
+  void act({ kind: 'press', add: true }, undefined, { requestedBy: 'user', computedBy: 'user' });
   const chosen: boolean[] = [...picture.nodes, ...picture.edges].map(networkSelected(frame));
   // @ts-expect-error A drawing no assistant reads says so with `sink: undefined`.
   networkSurface(element, { label: 'Recipe', act: () => {}, say: () => {} });

@@ -7,13 +7,14 @@ import type { NetworkMark, NetworkPicture, Point } from 'vizfootprint/interactio
 import { pressTracker, type PickMode } from 'vizfootprint/selection';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import type { LocatePort } from '../../contract/locate.js';
+import { toHost } from '../../primitives/hostError.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import type { ContextSink } from '../types.js';
 import { networkDescription } from './description.js';
 import type { NetworkFrame } from './frame.js';
 import { outlineOf } from './outline.js';
-import { locateRow, toPicture, type SurfaceElement } from './place.js';
-import { markWords, networkNotes, plainName, type NameOf } from './words.js';
+import { locateRow, onControl, toPicture, type SurfaceElement } from './place.js';
+import { answerWords, markWords, networkNotes, plainName, type NameOf } from './words.js';
 
 /** Experimental. A draw, and how a person works on it. */
 export interface NetworkSurfaceFrame extends NetworkFrame {
@@ -37,11 +38,17 @@ export interface NetworkSurfaceState {
 export interface NetworkSurfaceOptions {
   /** What a screen reader calls the drawing. */
   readonly label: string;
-  /** Takes each gesture, usually to `bindNetwork`. Return its answer, and a refusal is said in the session's words. */
-  readonly act: (gesture: NetworkGesture) => Promise<NetworkAnswer> | void;
+  /**
+   * Takes each gesture and the picture it was made on, usually to `bindNetwork`. Return its answer, and what became of
+   * it is said: a refusal in the session's words. An error is said too, and handed on as an uncaught one is.
+   */
+  readonly act: (gesture: NetworkGesture, picture: NetworkPicture) => Promise<NetworkAnswer> | void;
   /** Takes the words for a live region (`role="status"`). */
   readonly say: (words: string) => void;
-  /** Where the words for the assistant go, from `bindChartContext`. `undefined` says that no assistant reads this drawing. */
+  /**
+   * Where the words for the assistant go, from `bindChartContext`. `undefined` says that no assistant reads this drawing.
+   * Bind a new one for each surface: `dispose` ends it.
+   */
   readonly sink: ContextSink | undefined;
   /** Called when the pointer, the keyboard or an area moved, so the drawing can show it. */
   readonly onState?: (state: NetworkSurfaceState) => void;
@@ -53,17 +60,19 @@ export interface NetworkSurfaceOptions {
 export interface NetworkSurface {
   /** Call it after each completed draw, or with why there is none: `loading`, a refusal of `networkOf`. */
   show(frame: NetworkSurfaceFrame | { readonly unavailable: string }): void;
+  /** Call it when the drawing goes away. It ends the `sink` too. After it, nothing is heard, shown or said. */
   dispose(): void;
 }
 
-const HELP = 'Arrow keys move along the edges and between the nodes. Enter selects, Alt and Enter walks from a node, Delete lets go.';
+const HELP = 'Arrow keys move along the edges and between the nodes. Enter selects, Shift and Enter adds, Alt and Enter walks from a node, Delete lets go.';
 const NO_AREA: readonly Point[] = [];
 const EVERYWHERE = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };
+const adds = ({ shiftKey, ctrlKey, metaKey }: MouseEvent | KeyboardEvent) => ((shiftKey || ctrlKey || metaKey) && { add: true as const });
 const reachOf = ({ pointerType }: PointerEvent): number => (pointerType === 'touch' ? 14 : 6);
 
 const sameKey = (a: unknown, b: unknown): boolean => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
 const sameMark = (a: NetworkMark | undefined, b: NetworkMark | undefined): boolean => a === b
-  || (!!a && !!b && ('node' in a ? 'node' in b && a.node === b.node : 'edge' in b && a.edge === b.edge && a.from === b.from));
+  || (!!a && !!b && ('node' in a ? 'node' in b && a.node === b.node : 'edge' in b && a.edge === b.edge));
 
 /** The same node or edge in another picture: by its key, and an edge with none by its ends and its turn among those. */
 function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture): NetworkMark | undefined {
@@ -83,7 +92,7 @@ function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture): 
  * Experimental. Put it once over the element that holds the drawing: an SVG, a canvas or a box around either.
  *
  * ```ts
- * const surface = networkSurface(svg, { label: 'Recipe', act: (gesture) => act(gesture, cause), say, sink, onState });
+ * const surface = networkSurface(svg, { label: 'Recipe', act: (gesture, picture) => act(gesture, picture, cause), say, sink, onState });
  * draw(picture);
  * surface.show({ network, picture, columns });
  * ```
@@ -97,6 +106,8 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   let area = NO_AREA;
   let byKeys = false;
   let introduced = false;
+  let why = 'Nothing is drawn yet.';
+  const stop = new AbortController();
 
   let told: NetworkSurfaceState = { pointed: undefined, focused: undefined, area };
   function tell() {
@@ -108,11 +119,19 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   const wordsOf = (at: NetworkMark) => markWords(frame!, at, frame!.nameOf ?? plainName);
 
   async function send(gesture: NetworkGesture) {
-    const answer = await act(gesture);
-    if (!answer) return;
-    if (answer.kind === 'dispatched') { if (!answer.result.ok) say(answer.result.rejection.detail); }
-    else if (answer.kind === 'unavailable') say('This drawing has no edge layer to select in.');
-    else if (gesture.kind === 'area') say('No node is inside that area.');
+    const { picture, nameOf = plainName } = frame!;
+    // a walk is said by the name its node has now
+    const node = gesture.kind === 'walk' && 'node' in gesture.mark ? gesture.mark.node : undefined;
+    const from = picture.nodes.filter((n) => n.node === node).map(({ key }) => nameOf(key))[0];
+    let words: string | undefined;
+    try {
+      const answer = await act(gesture, picture);
+      words = answer ? answerWords(gesture, answer, from) : undefined;
+    } catch (error) {
+      toHost(error);
+      words = 'Something went wrong. The step was not recorded.';
+    }
+    if (words && !stop.signal.aborted) say(words);
   }
 
   /** A new tracker for a new picture: a press on the old one is over. */
@@ -138,8 +157,8 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     byKeys = false;
     // a second finger makes it a pinch, which belongs to the page. The tracker looks for one only while it draws areas
     if (e.pointerType === 'touch' && !e.isPrimary) giveUp();
-    else if (press.down(e.pointerId, toPicture(element, e), {
-      held: heldByAnother(element, press.pointerId, e), touch: e.pointerType === 'touch', primary: e.isPrimary, button: e.button, draws: startsDrag(e) && !e.shiftKey,
+    else if (!onControl(element, e) && press.down(e.pointerId, toPicture(element, e), {
+      held: heldByAnother(element, press.pointerId, e), touch: e.pointerType === 'touch', primary: e.isPrimary, button: e.button, draws: startsDrag(e) && !adds(e),
     }) === 'draw') {
       takeDrag({ pointerId: e.pointerId, currentTarget: element });
       element.setPointerCapture?.(e.pointerId);
@@ -166,7 +185,7 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     if (typeof at !== 'object') return;
     const hit = frame.picture.markAt(at, reachOf(e));
     mark = hit ?? mark;
-    void send(hit && e.altKey ? { kind: 'walk', mark: hit } : { kind: 'press', mark: hit });
+    void send(hit && e.altKey ? { kind: 'walk', mark: hit } : { kind: 'press', mark: hit, ...adds(e) });
   }
   function leave(e: PointerEvent) {
     // a press let go outside is never heard of, so it ends here. An area is captured, and goes on
@@ -183,39 +202,39 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   // ── the keyboard ─────────────────────────────────────────────────────────
   function key(e: KeyboardEvent) {
     if (!frame || e.target !== element || e.ctrlKey || e.metaKey || (e.altKey && e.key !== 'Enter')) return;
+    const step = frame.picture.next(mark, e.key);
+    const enters = e.key === 'Enter' || e.key === ' ', clears = e.key === 'Delete' || e.key === 'Backspace';
+    const givesUp = e.key === 'Escape' && area !== NO_AREA;
+    // the arrows, Home and End are this drawing's, also where they lead nowhere. Any other key is the page's
+    if (!step && !enters && !clears && !givesUp && !/^(Arrow|Home$|End$)/.test(e.key)) return;
+    e.preventDefault();
     byKeys = true;
-    if (e.key === 'Escape' && area !== NO_AREA) {
-      e.preventDefault();
+    if (givesUp) {
       giveUp();
       say('Area given up. No change.');
-      return;
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (mark && !e.repeat) void send({ kind: e.altKey ? 'walk' : 'press', mark });
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
+    } else if (enters) {
+      if (mark && !e.repeat) void send(e.altKey ? { kind: 'walk', mark } : { kind: 'press', mark, ...adds(e) });
+    } else if (clears) {
       if (!e.repeat) void send({ kind: 'clear' });
-    } else {
-      const next = frame.picture.next(mark, e.key);
-      if (next || /^(Arrow|Home$|End$)/.test(e.key)) e.preventDefault(); // these keys are this drawing's, also where they lead nowhere
-      if (next) {
-        mark = next;
-        say(wordsOf(next));
-      }
+    } else if (step) {
+      mark = step;
+      say(wordsOf(step));
     }
     tell();
   }
+  /** Say where the keyboard is, and the first time what is drawn and which keys there are. */
+  function introduce() {
+    mark ??= frame!.picture.next(undefined, 'Home');
+    if (!mark) return say(networkNotes(frame!).join(' '));
+    say([...(introduced ? [] : [...networkNotes(frame!), HELP]), wordsOf(mark)].join(' '));
+    introduced = true;
+  }
   function focus() {
     // a press brings the focus too, and is not a key
-    if (!frame || press.pointerId !== undefined || !element.matches(':focus-visible')) return;
+    if (press.pointerId !== undefined || !element.matches(':focus-visible')) return;
     byKeys = true;
-    mark ??= frame.picture.next(undefined, 'Home');
-    if (!mark) say(networkNotes(frame).join(' '));
-    else {
-      say([...(introduced ? [] : [...networkNotes(frame), HELP]), wordsOf(mark)].join(' '));
-      introduced = true;
-    }
+    if (frame) introduce();
+    else say(why);
     tell();
   }
   function blur() {
@@ -223,7 +242,6 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     tell();
   }
 
-  const stop = new AbortController();
   const on = <K extends keyof HTMLElementEventMap>(types: readonly K[], listen: (e: HTMLElementEventMap[K]) => void) => {
     for (const type of types) (element as HTMLElement).addEventListener(type, listen, { signal: stop.signal });
   };
@@ -243,14 +261,16 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
 
   return {
     show(next) {
+      if (stop.signal.aborted) return;
       const before = frame;
       const words = byKeys && before && mark && wordsOf(mark);
       if ('unavailable' in next) {
         frame = undefined;
+        why = next.unavailable;
         track('nearest');
         element.style.touchAction = ownTouch;
         sink?.commit({ kind: 'network', channels: {}, unavailable: next.unavailable });
-        if (byKeys) say(next.unavailable);
+        if (byKeys) say(why);
         tell();
         return;
       }
@@ -263,8 +283,10 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       if (last && mark && picture !== last.picture) mark = followed(mark, last.picture, picture);
       last = next;
       sink?.commit(networkDescription(next));
+      // the focus was here before there was anything to be on
+      if (byKeys && (!before || (!before.picture.nodes.length && picture.nodes.length))) introduce();
       // what the keyboard is on may have been selected, renamed or taken away
-      if (words) {
+      else if (words) {
         const now = mark ? wordsOf(mark) : 'It is no longer drawn.';
         if (now !== words) say(now);
       }
@@ -276,7 +298,10 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       for (const [name, value] of Object.entries(own)) if (value === null) element.removeAttribute(name); else element.setAttribute(name, value);
       element.style.touchAction = ownTouch;
       for (const end of detach) end?.();
-      sink?.invalidate();
+      track('nearest'); // an area being drawn is over
+      byKeys = false;
+      tell();
+      sink?.dispose();
     },
   };
 }

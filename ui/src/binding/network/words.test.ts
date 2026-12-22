@@ -37,6 +37,11 @@ describe('the words for a person', () => {
     expect([at('not checked'), at(0), at(1), at(2)]).toEqual([[], [], ['1 edge runs behind a node.'], ['2 edges run behind a node.']]);
   });
 
+  it('says which selected edges left the table, beside the nodes', () => {
+    const gone = recipe({ selected: [point('items', 'item', 'yeast'), point('steps', 'step', 's9')] });
+    expect(networkNotes(gone).at(-1)).toBe('Selected, but not in the table now: 1 node, 1 edge.');
+  });
+
   it('leaves out the same rows as the description does', () => {
     const frame = recipe({ keyOf: (i) => (i === 3 ? null : NAMES[i]), more: [{ uses: 'flour' }, {}] });
     const spoken = networkNotes(frame).find((note) => note.startsWith('Not drawn'))!.match(/\d+/g)!.map(Number);

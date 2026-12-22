@@ -63,3 +63,12 @@ export function locateRow(element: SurfaceElement, frame: NetworkFrame | undefin
   const [width, height] = 'r' in node ? [node.r * 2, node.r * 2] : [node.width, node.height];
   return { found: true, kind: 'box', box: screenBoxOf(map, { left: node.x - width / 2, top: node.y - height / 2, right: node.x + width / 2, bottom: node.y + height / 2 }) };
 }
+
+/** What answers a press itself. `use` and `image` of an SVG name an `href` too, so only a link counts by it. */
+const CONTROLS = 'button, a[href], input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])';
+
+/** Did this press land on a control inside the element? Then it is the control's, and not the drawing's. */
+export function onControl(element: SurfaceElement, { target }: Event): boolean {
+  const control = (target as Element).closest(CONTROLS);
+  return control !== null && control !== element && element.contains(control);
+}

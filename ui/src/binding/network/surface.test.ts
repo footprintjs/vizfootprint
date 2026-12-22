@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkMark } from 'vizfootprint/interaction';
+import type { NetworkMark, NetworkPicture } from 'vizfootprint/interaction';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { locatePort } from '../../contract/locate.js';
 import type { ContextSink } from '../types.js';
@@ -13,12 +13,12 @@ const FLOUR = [50, 50] as const, DOUGH = [150, 150] as const, EMPTY = [20, 280] 
 const middle = (frame: NetworkSurfaceFrame, edge: number) => { const { x, y } = frame.picture.edges[edge]!.middle; return [x, y] as const; };
 type At = readonly [number, number];
 
-function host({ element = document.createElement('div') as HTMLElement | SVGSVGElement, frame = recipe() as NetworkSurfaceFrame, blank = false, act = (): Promise<NetworkAnswer> | void => undefined, ...more }: Partial<Pick<NetworkSurfaceOptions, 'act' | 'locate'>> & { element?: HTMLElement | SVGSVGElement; frame?: NetworkSurfaceFrame; blank?: boolean } = {}) {
+function host({ element = document.createElement('div') as HTMLElement | SVGSVGElement, frame = recipe() as NetworkSurfaceFrame, blank = false, act = (() => undefined) as NetworkSurfaceOptions['act'], ...more }: Partial<Pick<NetworkSurfaceOptions, 'act' | 'locate'>> & { element?: HTMLElement | SVGSVGElement; frame?: NetworkSurfaceFrame; blank?: boolean } = {}) {
   document.body.append(element);
   element.style.touchAction ??= ''; // jsdom does not know it
-  const acts: NetworkGesture[] = [], said: string[] = [], states: NetworkSurfaceState[] = [];
+  const acts: NetworkGesture[] = [], pictures: NetworkPicture[] = [], said: string[] = [], states: NetworkSurfaceState[] = [];
   const sink = { commit: vi.fn<ContextSink['commit']>(), invalidate: vi.fn(), dispose: vi.fn() };
-  const surface = networkSurface(element, { label: 'Recipe', say: (words) => said.push(words), sink, onState: (state) => states.push(state), ...more, act: (gesture) => { acts.push(gesture); return act(gesture); } });
+  const surface = networkSurface(element, { label: 'Recipe', say: (words) => said.push(words), sink, onState: (state) => states.push(state), ...more, act: (gesture, picture) => { acts.push(gesture); pictures.push(picture); return act(gesture, picture); } });
   if (!blank) surface.show(frame);
   const pointer = (type: string, [x, y]: At, init: PointerEventInit = {}) => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, ...init });
@@ -30,9 +30,11 @@ function host({ element = document.createElement('div') as HTMLElement | SVGSVGE
   const drag = (path: readonly At[]) => { pointer('pointerdown', path[0]!); for (const at of path.slice(1)) pointer('pointermove', at); pointer('pointerup', path.at(-1)!); };
   const key = (name: string, init: KeyboardEventInit = {}) => { const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }); element.dispatchEvent(event); return event; };
   const last = () => states.at(-1);
-  return { element, surface, acts, said, states, sink, pointer, press, drag, key, last };
+  return { element, surface, acts, pictures, said, states, sink, pointer, press, drag, key, last };
 }
-afterEach(() => document.body.replaceChildren());
+afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
+/** Every promise that is settled already has been heard. */
+const settled = () => new Promise((resolve) => { setTimeout(resolve); });
 
 describe('networkSurface: the pointer', () => {
   it('hands over the mark under a press, and empty space', () => {
@@ -44,6 +46,54 @@ describe('networkSurface: the pointer', () => {
     press(DOUGH, { altKey: true });
     press(EMPTY, { altKey: true });
     expect(acts).toEqual([{ kind: 'press', mark: { node: 0 } }, { kind: 'press', mark: { edge: 2 } }, { kind: 'press', mark: undefined }, { kind: 'walk', mark: { node: 2 } }, { kind: 'press', mark: undefined }]);
+  });
+
+  it('hands over the picture that was pressed, and says when a press adds', () => {
+    const [frame, next] = [recipe(), recipe()];
+    const { surface, press, key, acts, pictures } = host({ frame });
+    for (const held of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) press(FLOUR, held);
+    surface.show(next);
+    press(EMPTY, { shiftKey: true });
+    press(FLOUR, { shiftKey: true, altKey: true }); // Alt asks for a walk, whatever else is held
+    key('Enter', { shiftKey: true });
+    const add = { kind: 'press', mark: { node: 0 }, add: true };
+    expect(acts).toEqual([add, add, add, { kind: 'press', mark: undefined, add: true }, { kind: 'walk', mark: { node: 0 } }, add]);
+    expect(pictures.map((picture) => [frame, next].findIndex((each) => each.picture === picture))).toEqual([0, 0, 0, 1, 1, 1]);
+  });
+
+  it('leaves Ctrl and a press to the menu it opens on a Mac: it selects nothing and lets nothing go', () => {
+    for (const mode of ['nearest', 'box'] as const) {
+      const { surface, pointer, acts, last } = host();
+      surface.show({ ...recipe(), mode });
+      for (const at of [FLOUR, EMPTY]) { pointer('pointerdown', at, { ctrlKey: true }); pointer('contextmenu', at, { ctrlKey: true }); pointer('pointerup', at, { ctrlKey: true }); }
+      expect([mode, acts, last()?.area ?? []]).toEqual([mode, [], []]);
+    }
+  });
+
+  it('leaves a press on a control inside the element to that control', () => {
+    const element = document.createElement('div');
+    element.innerHTML = `<button><b>B</b></button><a href="#">A</a><input><select></select><textarea></textarea><details><summary>S</summary></details><p contenteditable="true"><i>P</i></p>
+      <svg><use href="#flour"/></svg><a>no link</a><p contenteditable="false">Q</p>`;
+    const { surface, acts, last } = host({ element });
+    const pressOn = (target: Element) => { for (const type of ['pointerdown', 'pointerup']) target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 50 }), { pointerId: 1, pointerType: 'mouse', isPrimary: true })); };
+    for (const mode of ['nearest', 'lasso'] as const) {
+      surface.show({ ...recipe(), mode });
+      for (const control of element.querySelectorAll('b, a[href], input, select, textarea, summary, i')) pressOn(control);
+      expect([mode, acts, last()?.area ?? []]).toEqual([mode, [], []]);
+    }
+    surface.show(recipe());
+    for (const drawn of element.querySelectorAll('use, a:not([href]), [contenteditable=false]')) pressOn(drawn);
+    expect(acts).toHaveLength(3);
+    // a control the drawing itself lies in takes nothing from it
+    const button = document.createElement('button');
+    const inside = host({ element: document.createElement('div') });
+    document.body.append(button);
+    button.append(inside.element);
+    inside.press(FLOUR);
+    expect(inside.acts).toHaveLength(1);
+    const itself = host({ element: document.createElement('button') });
+    itself.press(FLOUR);
+    expect(itself.acts).toHaveLength(1);
   });
 
   it('gives a finger more reach than a mouse', () => {
@@ -109,14 +159,17 @@ describe('networkSurface: the pointer', () => {
     expect(acts).toEqual([{ kind: 'area', region: { mode: 'lasso', vertices: path.map(([x, y]) => ({ x, y })) } }]);
     expect(states.map(({ area }) => area.length)).toEqual([1, 2, 3, 4, 0]);
     expect(last()).toEqual({ pointed: undefined, focused: undefined, area: [] });
-    // over a node, an area is an area. Shift leaves the press an ordinary one
+    // over a node, an area is an area. With Shift, Ctrl or ⌘ the press is an ordinary one, which adds
     pointer('pointerdown', DOUGH);
     expect(last()!.pointed).toBeUndefined();
     pointer('pointermove', FLOUR);
     expect(last()!.pointed).toBeUndefined();
     pointer('pointercancel', FLOUR);
-    press(DOUGH, { shiftKey: true });
-    expect(acts.at(-1)).toEqual({ kind: 'press', mark: { node: 2 } });
+    for (const held of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      press(DOUGH, held);
+      expect(acts.at(-1)).toEqual({ kind: 'press', mark: { node: 2 }, add: true });
+      expect(last()!.area).toEqual([]);
+    }
     surface.show({ ...recipe(), mode: 'box' });
     drag([[0, 0], [100, 100]]);
     expect(acts.at(-1)).toEqual({ kind: 'area', region: { mode: 'box', box: { left: 0, top: 0, right: 100, bottom: 100 } } });
@@ -159,6 +212,18 @@ describe('networkSurface: the pointer', () => {
     expect(acts).toHaveLength(1);
   });
 
+  it('goes on with an area while a second mouse or pen is pressed', () => {
+    const { surface, element, pointer, acts, last } = host();
+    Object.assign(element, { hasPointerCapture: (id: number) => id === 1 });
+    surface.show({ ...recipe(), mode: 'box' });
+    pointer('pointerdown', [0, 0]); pointer('pointermove', [300, 100]);
+    const pen = { pointerId: 2, pointerType: 'pen' };
+    pointer('pointerdown', EMPTY, pen);
+    expect(last()!.area).toHaveLength(4);
+    pointer('pointerup', EMPTY, pen); pointer('pointerup', [300, 200]);
+    expect(acts).toEqual([{ kind: 'area', region: { mode: 'box', box: { left: 0, top: 0, right: 300, bottom: 200 } } }]);
+  });
+
   it('gives an area up with Escape, also when the pointer is lifted after it', () => {
     const { surface, pointer, key, acts, said, last } = host();
     surface.show({ ...recipe(), mode: 'box' });
@@ -189,6 +254,23 @@ describe('networkSurface: the pointer', () => {
     pointer('pointerdown', FLOUR); surface.show(recipe()); pointer('pointerup', FLOUR);
     expect(acts).toHaveLength(1);
   });
+
+  it('follows what a drag does over the same picture, and ends the area that was begun before', () => {
+    const frame = recipe();
+    const { surface, element, pointer, drag, acts, last } = host({ frame });
+    surface.show({ ...frame, mode: 'box' });
+    expect(element.style.touchAction).toBe('none');
+    pointer('pointerdown', [0, 0]); pointer('pointermove', [90, 90]);
+    surface.show({ ...frame, mode: 'lasso' });
+    expect(last()!.area).toEqual([]);
+    pointer('pointerup', [90, 90]);
+    drag([[0, 0], [300, 0], [300, 200]]);
+    expect(acts).toMatchObject([{ kind: 'area', region: { mode: 'lasso' } }]);
+    surface.show(frame);
+    expect(element.style.touchAction).toBe('');
+    drag([[0, 0], [300, 200]]);
+    expect(acts).toHaveLength(1);
+  });
 });
 
 describe('networkSurface: the keyboard', () => {
@@ -196,7 +278,7 @@ describe('networkSurface: the keyboard', () => {
     const { element, key, acts, said, last } = host();
     expect([element.tabIndex, element.getAttribute('role'), element.getAttribute('aria-label')]).toEqual([0, 'application', 'Recipe']);
     element.focus();
-    expect(said).toEqual(['4 nodes and 4 edges. Each edge points from uses to makes. Arrow keys move along the edges and between the nodes. Enter selects, Alt and Enter walks from a node, Delete lets go. flour. 0 edges in, 1 out.']);
+    expect(said).toEqual(['4 nodes and 4 edges. Each edge points from uses to makes. Arrow keys move along the edges and between the nodes. Enter selects, Shift and Enter adds, Alt and Enter walks from a node, Delete lets go. flour. 0 edges in, 1 out.']);
     expect(last()).toMatchObject({ focused: { node: 0 } });
     key('ArrowRight');
     expect(last()).toMatchObject({ focused: { edge: 0, from: 'source' } });
@@ -238,6 +320,21 @@ describe('networkSurface: the keyboard', () => {
     expect(said).toHaveLength(heard);
     for (const [name, init] of [['Tab', {}], ['a', {}], ['Escape', {}], ['ArrowRight', { ctrlKey: true }], ['ArrowLeft', { altKey: true }], ['Enter', { metaKey: true }]] as const) expect([name, key(name, init).defaultPrevented]).toEqual([name, false]);
     expect(acts).toEqual([]);
+  });
+
+  it('shows where the keyboard is only once a key of the drawing is used', () => {
+    const { key, press, states, last } = host();
+    press(DOUGH);
+    for (const name of ['Shift', 'Control', 'a', 'Tab', 'Escape', 'F5']) key(name);
+    expect(states).toEqual([]);
+    key('Enter');
+    expect(last()).toMatchObject({ focused: { node: 2 } });
+    press(DOUGH);
+    expect(last()).toMatchObject({ focused: undefined });
+    key('Shift');
+    expect(last()).toMatchObject({ focused: undefined });
+    key('End');
+    expect(last()!.focused).toBeDefined();
   });
 
   it('hears only the keys pressed on itself', () => {
@@ -357,19 +454,88 @@ describe('networkSurface: the words', () => {
     expect(said).toHaveLength(heard);
   });
 
+  it('answers a focus that comes while there is no picture, and introduces the drawing once when it is there', () => {
+    const { element, surface, key, said, last } = host({ blank: true });
+    element.focus();
+    expect(said).toEqual(['Nothing is drawn yet.']);
+    surface.show({ unavailable: 'The network is loading.' });
+    element.blur(); element.focus();
+    expect(said.slice(1)).toEqual(['The network is loading.', 'The network is loading.']);
+    const heard = said.length;
+    surface.show(recipe());
+    expect(said.slice(heard)).toEqual([expect.stringMatching(/^4 nodes and 4 edges\..* Arrow keys move .* flour\. 0 edges in, 1 out\.$/)]);
+    expect(last()).toMatchObject({ focused: { node: 0 } });
+    key('ArrowRight');
+    surface.show({ unavailable: 'The network is loading.' });
+    surface.show(recipe());
+    expect(said.at(-1)).toBe('Edge from flour to dough.'); // the way in is said once
+    const after = said.length;
+    surface.show(recipe());
+    expect(said).toHaveLength(after);
+  });
+
+  it('introduces nothing where the focus has gone, and the first nodes where there were none', () => {
+    const gone = host({ blank: true });
+    gone.element.focus(); gone.element.blur();
+    const heard = gone.said.length;
+    gone.surface.show(recipe());
+    expect(gone.said).toHaveLength(heard);
+    const empty = host({ frame: recipe({ places: [], ends: [] }) });
+    empty.element.focus();
+    empty.surface.show(recipe({ places: [], ends: [] }));
+    expect(empty.said).toEqual(['There are no nodes to draw.']);
+    empty.surface.show(recipe());
+    expect(empty.said.at(-1)).toContain('Arrow keys move');
+  });
+
+  const dispatched = (value: unknown): NetworkAnswer => ({ kind: 'dispatched', result: { ok: true, commit: { value } } as never });
+
   it('says a refusal in the words of the session, and what found nothing', async () => {
     const answers: NetworkAnswer[] = [
       { kind: 'dispatched', result: { ok: false, rejection: { detail: 'the position moved' } } as never },
-      { kind: 'dispatched', result: { ok: true } as never }, { kind: 'miss' }, { kind: 'unavailable' },
+      dispatched('flour'), { kind: 'miss' }, { kind: 'unavailable' },
     ];
     const { surface, press, drag, said } = host({ act: () => Promise.resolve(answers.shift() ?? { kind: 'miss' }) });
     for (let i = 0; i < 4; i += 1) press(FLOUR);
-    await Promise.resolve(); await Promise.resolve();
+    await settled();
     expect(said).toEqual(['the position moved', 'This drawing has no edge layer to select in.']);
     surface.show({ ...recipe(), mode: 'box' });
     drag([[0, 0], [9, 9]]);
-    await Promise.resolve(); await Promise.resolve();
+    await settled();
     expect(said.at(-1)).toBe('No node is inside that area.');
+  });
+
+  it('says a walk and a clear, which change no words of the mark the keyboard is on', async () => {
+    const answers = [dispatched({ ids: [] }), dispatched({ ids: [] }), dispatched(null), dispatched(null), dispatched(null), { kind: 'miss' }, { kind: 'miss' }, { kind: 'miss' }] as NetworkAnswer[];
+    const { surface, press, key, said } = host({ act: () => Promise.resolve(answers.shift()!) });
+    press(DOUGH, { altKey: true });
+    await settled();
+    surface.show({ ...recipe(), nameOf: (name) => `the ${String(name)}` });
+    press(DOUGH, { altKey: true });
+    await settled();
+    key('Enter', { altKey: true });
+    await settled();
+    expect(said).toEqual(['The walk from dough is selected.', 'The walk from the dough is selected.', 'The walk from the dough is let go.']);
+    said.length = 0;
+    key('Delete'); press(EMPTY);
+    await settled();
+    key('Delete'); press(EMPTY);
+    await settled();
+    expect(said).toEqual(['Everything selected here is let go.', 'Everything selected here is let go.', 'Nothing is selected here.', 'Nothing is selected here.']);
+    press(EMPTY, { shiftKey: true }); // keeps what is selected, and nothing happened
+    await settled();
+    expect(said).toHaveLength(4);
+  });
+
+  it('says that a failed step was not recorded, and hands the error to the host', async () => {
+    const reported = vi.fn(), lost = new Error('offline');
+    vi.stubGlobal('reportError', reported);
+    const ways = [() => Promise.reject(lost), () => { throw lost; }];
+    const { press, said } = host({ act: () => ways.shift()!() });
+    press(FLOUR); press(FLOUR);
+    await settled();
+    expect(said).toEqual(['Something went wrong. The step was not recorded.', 'Something went wrong. The step was not recorded.']);
+    expect(reported.mock.calls).toEqual([[lost], [lost]]);
   });
 
   it('works for a drawing that no assistant reads and that shows nothing of its state', () => {
@@ -450,6 +616,32 @@ describe('networkSurface: its place on the page', () => {
     surface.dispose();
     expect([element.getAttribute('role'), element.hasAttribute('tabindex'), element.hasAttribute('aria-label'), element.style.touchAction]).toEqual(['img', false, false, 'pan-y']);
     press(FLOUR); key('Delete');
-    expect([acts, sink.invalidate.mock.calls.length]).toEqual([[], 1]);
+    const committed = sink.commit.mock.calls.length;
+    surface.show(recipe());
+    surface.show({ unavailable: 'loading' });
+    expect([acts, sink.dispose.mock.calls.length, sink.invalidate.mock.calls.length, sink.commit.mock.calls.length, element.style.touchAction]).toEqual([[], 1, 0, committed, 'pan-y']);
+  });
+
+  it('takes back what it showed when it goes, and says nothing about an act that is answered later', async () => {
+    let answer!: (value: NetworkAnswer) => void;
+    const { element, surface, pointer, key, said, last } = host({ act: () => new Promise((resolve) => { answer = resolve; }) });
+    element.focus();
+    key('Delete');
+    surface.show({ ...recipe(), mode: 'box' });
+    pointer('pointermove', FLOUR);
+    pointer('pointerdown', [0, 0]); pointer('pointermove', [90, 90]);
+    expect(last()!.area).toHaveLength(4);
+    const heard = said.length;
+    surface.dispose();
+    expect(last()).toEqual({ pointed: undefined, focused: undefined, area: [] });
+    answer({ kind: 'miss' });
+    await settled();
+    expect(said).toHaveLength(heard);
+    const other = host();
+    other.element.focus();
+    other.key('Home');
+    expect(other.last()!.focused).toEqual({ node: 0 });
+    other.surface.dispose();
+    expect(other.last()!.focused).toBeUndefined();
   });
 });

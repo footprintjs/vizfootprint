@@ -1,6 +1,7 @@
 /** WHAT A PERSON HEARS OR READS. The same picture and the same counts as the assistant's, with the names it does not get. */
 import type { NetworkMark, PictureEdge } from 'vizfootprint/interaction';
-import { chosenIn, goneFrom } from './chosen.js';
+import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
+import { chosenIn, notInTable } from './chosen.js';
 import { labelsOf, type NetworkFrame } from './frame.js';
 
 /** A key as text: a date by its ISO day or moment, anything else as it is. */
@@ -22,6 +23,7 @@ export function networkNotes(frame: NetworkFrame): string[] {
   const { counts, nodes, edges } = picture;
   const { source, target } = labelsOf(frame);
   const behind = counts.edgesBehindNodes;
+  const gone = notInTable(frame);
   return [
     nodes.length ? `${count(nodes.length, 'node')} and ${count(edges.length, 'edge')}.` : 'There are no nodes to draw.',
     ...(network.directed && edges.length ? [`Each edge points from ${source} to ${target}.`] : []),
@@ -38,7 +40,7 @@ export function networkNotes(frame: NetworkFrame): string[] {
     ...(counts.nodesWithoutPlace ? ['Run the layout again to give every node a place.'] : []),
     ...list('', some(counts.nodesOverlapping, 'node lies over or under another', 'nodes lie over or under another')),
     ...list('', behind === 'not checked' ? [] : some(behind, 'edge runs behind a node', 'edges run behind a node')),
-    ...list('Selected, but not in the table now: ', some(goneFrom(frame), 'node', 'nodes')),
+    ...list('Selected, but not in the table now: ', [...some(gone.nodes, 'node', 'nodes'), ...some(gone.edges, 'edge', 'edges')]),
   ];
 }
 
@@ -66,4 +68,18 @@ export function markWords(frame: NetworkFrame, mark: NetworkMark, nameOf: NameOf
     ...(alike.length > 1 ? [`${alike.indexOf(edge) + 1} of ${alike.length} with these ends`] : []),
     ...(together > 1 ? [`${together} are selected together`] : []),
   ], chosen.edge?.(edge));
+}
+
+/** What became of a gesture, where the words of the mark do not say it. `from` is the name of the node a walk began at. */
+export function answerWords(gesture: NetworkGesture, answer: NetworkAnswer, from: string | undefined): string | undefined {
+  const clears = gesture.kind === 'clear' || (gesture.kind === 'press' && !gesture.mark && !gesture.add);
+  if (answer.kind === 'dispatched') {
+    const { result } = answer;
+    if (!result.ok) return result.rejection.detail;
+    if (clears) return 'Everything selected here is let go.';
+    return from && `The walk from ${from} is ${result.commit?.value === null ? 'let go' : 'selected'}.`;
+  }
+  if (answer.kind === 'unavailable') return 'This drawing has no edge layer to select in.';
+  if (clears) return 'Nothing is selected here.';
+  return gesture.kind === 'area' ? 'No node is inside that area.' : undefined;
 }

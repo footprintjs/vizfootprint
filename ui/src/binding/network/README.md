@@ -51,14 +51,29 @@ const picture = networkPicture(network, places.map(place => place && { ...place,
 
 `layered` reads from top to bottom and `grid` in rows and columns. Any other places will do, one for each entry of `network.nodes`. That list can be shorter than your table, because a row with no key is left out. A node with no place is `null` or `undefined`. It is not drawn, and it is counted. Pass `{ around: true }` as a third argument to lead lines around the nodes in their way.
 
+The direction is said twice: by `end` on the relations, for the walks, and by `directed` here, for the arrows and the words. Nothing compares the two, so change them together.
+
 ## 3. Your drawing
 
-The only part that knows your tool. Draw the edges, then the nodes over them.
+The only part that knows your tool. The page has two elements: the drawing, and the line a screen reader reads out.
+
+```html
+<svg style="width: 100%; max-height: 80vh"></svg>
+<p role="status"></p>
+```
+
+Draw the edges, then the nodes over them. The `viewBox` holds every node, with a margin for the lines beside them.
 
 ```js
 import { networkSelected } from 'vizfootprint/ui/binding';
 
 const svg = document.querySelector('svg');
+const margin = 24;
+const xs = picture.nodes.flatMap(({ x, width }) => [x - width / 2, x + width / 2]);
+const ys = picture.nodes.flatMap(({ y, height }) => [y - height / 2, y + height / 2]);
+const [left, top] = [Math.min(...xs) - margin, Math.min(...ys) - margin];
+svg.setAttribute('viewBox', [left, top, Math.max(...xs) + margin - left, Math.max(...ys) + margin - top].join(' '));
+
 const show = { frame: undefined, state: { area: [] } };
 
 function draw() {
@@ -90,13 +105,13 @@ import { bindChartContext, createDashboardContext, networkSurface, selectionForV
 import { createSessionView, sessionSource } from 'vizfootprint/ui/session';
 
 const views = { nodes: 'recipe~items', edges: 'recipe~steps' };
-const act = bindNetwork(session, { views, columns, picture: () => picture });
+const act = bindNetwork(session, { views, columns });
 const context = createDashboardContext(); // what the assistant reads
 const status = document.querySelector('[role=status]'); // what a screen reader says
 
 const surface = networkSurface(svg, {
   label: 'Recipe',
-  act: gesture => act(gesture, { requestedBy: 'user', computedBy: 'user' }),
+  act: (gesture, picture) => act(gesture, picture, { requestedBy: 'user', computedBy: 'user' }),
   say: words => { status.textContent = words; },
   sink: bindChartContext(context, { viewId: 'recipe' }),
   onState: state => { show.state = state; draw(); },
@@ -111,32 +126,43 @@ function update() {
   draw();
   surface.show(show.frame);
 }
-view.subscribe(update);
+const stop = view.subscribe(update);
 await view.refresh();
+
+function remove() { // when the drawing goes away
+  stop();
+  surface.dispose();
+}
 ```
 
-Call `surface.show` after every completed draw, and `surface.show({ unavailable: 'loading' })` while there is nothing to draw. It passes the same reason on to the person and to the assistant. Call `surface.dispose()` when the drawing goes away.
+Call `surface.show` after every completed draw, and `surface.show({ unavailable: 'loading' })` while there is nothing to draw. It passes the same reason on to the person and to the assistant. `surface.dispose()` ends the sink too, so a drawing that comes back needs a new surface and a new `bindChartContext`.
 
-The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element.
+The surface hands `act` the picture the gesture was made on, so the step names the node that was pressed, also when another picture has been drawn since. For a "clear" button of your own, call `act({ kind: 'clear' }, undefined, cause)`. Return what `act` answers, and a refusal is said. When it fails, the person hears that the step was not recorded, and the error goes on to `reportError`.
+
+The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element. A press on a button, a link, a field or editable text inside the element is left to it.
 
 ## What a person can do
 
 | Pointer | Keys | What is recorded |
 |---|---|---|
 | press a node or an edge | Enter or Space | it is selected. Again lets it go |
+| Shift, Ctrl or ⌘ and press a node or an edge | Shift and Enter | it joins what is selected, or leaves it |
 | Alt and press a node | Alt and Enter | the walk around that node, one step |
+| Alt and press an edge | Alt and Enter | it is selected, as without Alt |
 | draw an area, with `mode: 'lasso'`, `'box'` or `'radius'` in the frame | none | the nodes in it |
 | press empty space | Delete or Backspace | everything selected here is let go |
 | move over a mark | the arrow keys, Home, End | nothing |
 
 1. **The drawing is one tab stop.** Right follows an edge and then lands on its target. Left goes back. Up and Down go to the mark beside it. Escape steps back from an edge, and gives up an area that is being drawn. [Where each key goes](../../../../src/network/picture/README.md#where-a-key-goes).
-2. **The words say where the keyboard is.** The first time they also say what is drawn and what is not. Pass `nameOf` in the frame when the key is not the name a person knows.
-3. **Some gestures record nothing:** a press that moves or that began elsewhere, a pinch, an area given up, and a press on empty space with nothing selected. In an area mode, Shift and a press select the one mark under it.
+2. **The words say where the keyboard is.** The first time they also say what is drawn and what is not. When the focus comes before the network does, they say why, and introduce the drawing once it is there. A walk and a clear are said too. Pass `nameOf` in the frame when the key is not the name a person knows.
+3. **Some gestures record nothing:** a press that moves or that began elsewhere, a pinch, an area given up, a press on empty space with nothing selected, and one with Shift, Ctrl or ⌘. In an area mode, a press with one of these keys takes the one mark under it. On a Mac, Ctrl and a press opens the menu.
 4. **`onState` tells you what to show:** the mark under the pointer, the mark the keyboard is on, and the corners of the area so far. None of it is recorded, and the assistant never reads it.
+5. **Another walk is one line in `act`.** For all that is made from a node: `act: (gesture, picture) => act(gesture.kind === 'walk' ? { ...gesture, walk: { derivation: 'downstream' } } : gesture, picture, cause)`.
+6. **An edge with no key of its own is selected by its two ends, one pair at a time.** Every edge that names the same two ends in the same order comes with it, and Shift, Ctrl or ⌘ adds nothing there.
 
 ## What the assistant reads
 
-`networkDescription` puts a frame into words for the [dashboard context](../../chartContext/README.md), and the surface commits it for you. It names the three columns, says what is selected, and counts what is drawn and what is not. Each reason is counted on its own, for example `nodesWithoutKey`, `edgesWithoutNode` or `nodesOverlapping`. `edgesBehindNodes` is there only when you asked for lines to go around.
+`networkDescription` puts a frame into words for the [dashboard context](../../chartContext/README.md), and the surface commits it for you. It names the three columns, says what is selected, and counts what is drawn and what is not. Each reason is counted on its own, for example `nodesWithoutKey`, `edgesWithoutNode` or `nodesOverlapping`, and one that is not there counts 0. `edgesBehindNodes` is there whenever you asked for lines to go around, also when it is 0. `selectedNodesNotInTable` and `selectedEdgesNotInTable` count what is selected and no longer in the table. The second is left out while an edge row is not drawn because an end is missing, since that row may be the selected one.
 
 No count carries a name. The names in a selection are values, so `createDashboardContext({ includeValues: false })` keeps them out. It keeps the counts out too, all but how many marks were drawn and left out.
 

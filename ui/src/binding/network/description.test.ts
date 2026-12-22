@@ -8,7 +8,6 @@ import { networkDescription } from './description.js';
 import type { NetworkFrame } from './frame.js';
 import { COLUMNS, NAMES, PLACES, point, recipe, UNKEYED } from './recipe.fixture.js';
 
-const ALL_READ = { nodesWithoutKey: 0, nodesWithoutPlace: 0, nodesOverlapping: 0, nodesWithoutEdges: 0, edgesWithoutEnd: 0, edgesWithoutNode: 0, edgesWithoutPlace: 0, edgesWithoutRoom: 0 };
 const select = (viewId: string, more: object) => ({ viewId, ...more }) as SelectionView;
 
 describe('networkDescription', () => {
@@ -17,7 +16,7 @@ describe('networkDescription', () => {
     expect(networkDescription({ ...frame, title: 'Recipe', labels: { source: 'needs', target: 'gives' } })).toEqual({
       kind: 'network', title: 'Recipe', marks: 8, omitted: 0, selection: frame.selection,
       channels: { node: { field: 'item', label: 'item' }, source: { field: 'uses', label: 'needs' }, target: { field: 'makes', label: 'gives' } },
-      details: { nodes: 4, edges: 4, directed: true, ...ALL_READ },
+      details: { nodes: 4, edges: 4, directed: true },
     });
     expect(networkDescription(recipe({ directed: false })).details).toMatchObject({ directed: false });
   });
@@ -30,7 +29,7 @@ describe('networkDescription', () => {
       more: [{ uses: 'flour' }, { uses: 'flour', makes: 'gone' }, { uses: '1', makes: 'dough' }],
     });
     const { marks, omitted, details } = networkDescription(frame);
-    expect(details).toEqual({ ...ALL_READ, nodes: 4, edges: 2, directed: true, nodesWithoutKey: 1, nodesWithoutPlace: 1, nodesOverlapping: 2, nodesWithoutEdges: 2, edgesWithoutEnd: 1, edgesWithoutNode: 2, edgesWithoutPlace: 1, keyTypesDiffer: true });
+    expect(details).toEqual({ nodes: 4, edges: 2, directed: true, nodesWithoutKey: 1, nodesWithoutPlace: 1, nodesOverlapping: 2, nodesWithoutEdges: 2, edgesWithoutEnd: 1, edgesWithoutNode: 2, edgesWithoutPlace: 1, keyTypesDiffer: true });
     expect(marks! + omitted!).toBe(6 + 6);
     const close = networkDescription(recipe({ places: [{ x: 0, y: 0, r: 50 }, { x: 5, y: 0, r: 50 }, { x: 10, y: 0, r: 50 }, { x: 500, y: 0, r: 5 }] }));
     expect([close.omitted, close.details!['edgesWithoutRoom']]).toEqual([2, 2]);
@@ -45,21 +44,27 @@ describe('networkDescription', () => {
     const details = (columns: typeof COLUMNS, ...selected: SelectionView[]) => networkDescription(recipe({ columns, selected })).details;
     expect(details(COLUMNS)).not.toHaveProperty('nodesSelected');
     expect(details(COLUMNS, point('items', 'item', 'dough'), point('steps', 'step', 's1'))).toMatchObject({ nodesSelected: 1, edgesSelected: 1 });
-    expect(details(COLUMNS, select('items', { kind: 'match', field: 'item', value: { values: ['dough', 'yeast', 'salt'] } }))).toMatchObject({ nodesSelected: 1, selectedButNotInTable: 2 });
-    expect(details(COLUMNS, point('items', 'item', 'yeast'))).toMatchObject({ nodesSelected: 0, selectedButNotInTable: 1 });
+    expect(details(COLUMNS, select('items', { kind: 'match', field: 'item', value: { values: ['dough', 'yeast', 'salt'] } }))).toMatchObject({ nodesSelected: 1, selectedNodesNotInTable: 2 });
+    expect(details(COLUMNS, point('items', 'item', 'yeast'))).toMatchObject({ nodesSelected: 0, selectedNodesNotInTable: 1 });
     expect(details(COLUMNS, select('items', { kind: 'match', field: 'item', value: { values: ['yeast'], exclude: true } }))).toMatchObject({ nodesSelected: 4 });
-    expect(details(COLUMNS, select('items', { kind: 'match', field: 'item', value: { values: ['yeast'], exclude: true } }))).not.toHaveProperty('selectedButNotInTable');
-    expect(details(COLUMNS, select('items', { kind: 'interval', field: 'item', value: null }))).not.toHaveProperty('selectedButNotInTable');
-    expect(details(COLUMNS, select('items', { kind: 'interval', field: 'item', value: [1, 2] }))).not.toHaveProperty('selectedButNotInTable');
+    expect(details(COLUMNS, select('items', { kind: 'match', field: 'item', value: { values: ['yeast'], exclude: true } }))).not.toHaveProperty('selectedNodesNotInTable');
+    expect(details(COLUMNS, select('items', { kind: 'interval', field: 'item', value: null }))).not.toHaveProperty('selectedNodesNotInTable');
+    expect(details(COLUMNS, select('items', { kind: 'interval', field: 'item', value: [1, 2] }))).not.toHaveProperty('selectedNodesNotInTable');
     expect(details(UNKEYED, select('steps', { kind: 'cell', field: 'uses x makes', fields: ['uses', 'makes'], value: ['dough', 'bread'] }))).toMatchObject({ edgesSelected: 2 });
     expect(details(COLUMNS, select('steps', { kind: 'neighbourhood', field: 'uses - makes', fields: ['uses', 'makes'], value: { seed: 'flour', derivation: 'ego', hops: 1, ids: ['flour', 'dough'] } }))).toMatchObject({ edgesSelected: 1 });
     // a clause on a column the drawing never read cannot be counted, so nothing is said
     expect(details(COLUMNS, point('items', 'shelf', 2), point('steps', 'grams', 5))).not.toHaveProperty('nodesSelected');
     expect(details(COLUMNS, point('items', 'shelf', 2), point('steps', 'grams', 5))).not.toHaveProperty('edgesSelected');
+    expect(details(COLUMNS, select('items', { kind: 'match', field: 'shelf', value: { values: [1, 2, 3, 4, 5, 6] } }))).toEqual({ nodes: 4, edges: 4, directed: true });
+    const mixed = networkDescription(recipe({ selected: [select('steps', { kind: 'cell', field: 'uses x grams', fields: ['uses', 'grams'], value: ['dough', 5] })] }));
+    expect(mixed.details).not.toHaveProperty('edgesSelected'); // it knows one of the two columns, which is not enough to tell
     // an edge with an empty key cell is not the one that is selected
     expect(networkDescription(recipe({ stepOf: (i) => (i ? `s${i}` : null), selected: [point('steps', 'step', 's1')] })).details).toMatchObject({ edgesSelected: 1 });
     const dates = recipe({ keyOf: (i) => new Date(Date.UTC(2026, 0, i + 1)), selected: [select('items', { kind: 'match', field: 'item', value: { values: [new Date(Date.UTC(2026, 0, 1)), new Date(Date.UTC(2026, 5, 1))] } })] });
-    expect(networkDescription(dates).details).toMatchObject({ nodesSelected: 1, selectedButNotInTable: 1 });
+    expect(networkDescription(dates).details).toMatchObject({ nodesSelected: 1, selectedNodesNotInTable: 1 });
+    // one gone date held twice is one that is gone
+    const twice = select('items', { kind: 'match', field: 'item', value: { values: [new Date(0), new Date(0), new Date(1)] } });
+    expect(networkDescription(recipe({ keyOf: (i) => new Date(Date.UTC(2026, 0, i + 1)), selected: [twice] })).details).toMatchObject({ nodesSelected: 0, selectedNodesNotInTable: 2 });
   });
 
   it('carries the selections of both layers, and only a link makes an edge a filter of the nodes', () => {
@@ -81,11 +86,28 @@ describe('networkDescription', () => {
     expect(networkDescription({ ...frame, selection: undefined, edgeSelection: undefined })).toMatchObject({ selection: undefined, marks: 8 });
   });
 
+  it('counts the selected edges that left the table, and says nothing where a row left out may hold one', () => {
+    const chosen = select('steps', { kind: 'match', field: 'step', value: { values: ['s1', 's8', 's9'] } });
+    const details = (more: Parameters<typeof recipe>[0]) => networkDescription(recipe({ selected: [chosen], ...more })).details;
+    expect(details({})).toMatchObject({ edgesSelected: 1, selectedEdgesNotInTable: 2 });
+    expect(details({ more: [{ uses: 'flour', step: 's8' }] })).not.toHaveProperty('selectedEdgesNotInTable'); // s8 is in the table, and is not drawn
+    expect(details({ more: [{ uses: 'flour', makes: 'gone', step: 's8' }] })).not.toHaveProperty('selectedEdgesNotInTable');
+    expect(details({ columns: UNKEYED })).not.toHaveProperty('selectedEdgesNotInTable');
+    expect(details({ selected: [point('steps', 'step', 's1')] })).not.toHaveProperty('selectedEdgesNotInTable');
+    // a node with no place takes its edge out of the drawing, and not out of the table
+    expect(details({ places: [PLACES[0], undefined, PLACES[2], PLACES[3]] })).toMatchObject({ edgesSelected: 0, selectedEdgesNotInTable: 2 });
+  });
+
   it('never needs more than the sixteen details the context keeps', () => {
-    const frame = recipe({ around: true, more: [{ uses: 'flour', makes: 'gone' }], selected: [point('items', 'item', 'yeast'), point('steps', 'step', 's1')] });
-    const details = networkDescription({ ...frame, network: { ...frame.network, typesDiffer: 'yes' } }).details!;
-    expect(Object.keys(details)).toHaveLength(16);
-    for (const value of Object.values(details)) expect(['number', 'boolean']).toContain(typeof value);
+    const frame = recipe({ around: true, selected: [point('items', 'item', 'yeast'), point('steps', 'step', 's9')] });
+    const omittedAll = { nodesWithoutKey: 1, edgesWithoutEnd: 1, edgesWithoutNode: 1 }, omittedNone = { nodesWithoutKey: 1, edgesWithoutEnd: 0, edgesWithoutNode: 0 };
+    const counts = { nodesWithoutPlace: 1, nodesOverlapping: 1, edgesWithoutPlace: 1, edgesWithoutRoom: 1, edgesBehindNodes: 0 };
+    const sizes = [omittedAll, omittedNone].map((omitted) => {
+      const details = networkDescription({ ...frame, network: { ...frame.network, omitted, typesDiffer: 'yes' }, picture: { ...frame.picture, counts, nodes: [...frame.picture.nodes, { ...frame.picture.nodes[0]!, edgeCount: 0 }] } }).details!;
+      for (const value of Object.values(details)) expect(['number', 'boolean']).toContain(typeof value);
+      return Object.keys(details).length;
+    });
+    expect(sizes).toEqual([16, 15]);
   });
 
   it('hides every key and name from the committed context when values are withheld, and shows none in the details otherwise', () => {
@@ -106,7 +128,7 @@ describe('networkDescription', () => {
     expect(open).not.toHaveProperty('partial');
     expect(JSON.stringify(open.details)).not.toMatch(/Zq-/i);
     expect(JSON.stringify(open.selections)).toMatch(/Zq-flour/);
-    expect(open.details).toMatchObject({ edgesWithoutNode: 1, selectedButNotInTable: 1 });
+    expect(open.details).toMatchObject({ edgesWithoutNode: 1, selectedNodesNotInTable: 1 });
   });
 
   it('names what is selected for the drawing as the counts do', () => {
@@ -117,6 +139,6 @@ describe('networkDescription', () => {
     const rest = recipe({ selected: [select('items', { kind: 'match', field: 'item', value: { values: ['flour', 'yeast'], exclude: true } })] });
     expect(selectedIn(rest)).toEqual({ nodes: [1, 2, 3], edges: [] });
     const none = recipe({ selected: [select('items', { kind: 'match', field: 'item', value: { values: NAMES, exclude: true } })] });
-    for (const frame of [rest, none]) expect(networkDescription(frame).details).not.toHaveProperty('selectedButNotInTable');
+    for (const frame of [rest, none]) expect(networkDescription(frame).details).not.toHaveProperty('selectedNodesNotInTable');
   });
 });

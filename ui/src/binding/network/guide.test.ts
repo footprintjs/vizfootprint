@@ -23,14 +23,20 @@ it('draws, selects, speaks and describes, as the guide says', async () => {
   expect(blocks).toHaveLength(4);
   const program = blocks.join('\n').replace(/^import (\{[^}]+\}) from '([^']+)';$/gm, "const $1 = doors['$2'];");
   expect(program).not.toMatch(/^import /m);
-  document.body.innerHTML = '<svg></svg><p role="status"></p>';
-  const run = new Function('doors', `return (async () => { ${program}\nreturn { session, context }; })();`) as (from: typeof doors) => Promise<{ session: InteractionSession; context: DashboardContext }>;
-  const { session: recorded, context } = await run(doors);
+  document.body.innerHTML = /^```html\n([\s\S]*?)^```/m.exec(guide)![1]!;
+  const run = new Function('doors', `return (async () => { ${program}\nreturn { session, context, remove }; })();`) as (from: typeof doors) => Promise<{ session: InteractionSession; context: DashboardContext; remove: () => void }>;
+  const { session: recorded, context, remove } = await run(doors);
 
   const svg = document.querySelector('svg')!;
   const count = (selector: string) => svg.querySelectorAll(selector).length;
   const key = (name: string) => { svg.dispatchEvent(new KeyboardEvent('keydown', { key: name })); };
   expect([count('rect'), count('path[fill=none]'), count('rect[fill=gold]')]).toEqual([4, 3, 0]);
+  // every box is inside the part of the picture the page shows, its border too
+  const [left, top, width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+  for (const node of svg.querySelectorAll('g[transform]')) {
+    const [x, y] = node.getAttribute('transform')!.match(/-?[\d.]+/g)!.map(Number) as [number, number];
+    expect([x > left, y > top, x + 90 < left + width, y + 34 < top + height]).toEqual([true, true, true, true]);
+  }
   svg.focus();
   key('ArrowRight');
   expect(document.querySelector('[role=status]')!.textContent).toBe('Edge from flour to dough.');
@@ -41,4 +47,10 @@ it('draws, selects, speaks and describes, as the guide says', async () => {
   expect(recorded.log.records.map(({ viewId, value }) => [viewId, value])).toEqual([['recipe~items', 'dough']]);
   await expect.poll(() => context.read().charts[0]!.details).toMatchObject({ nodes: 4, edges: 3, nodesSelected: 1 });
   expect(document.querySelector('[role=status]')!.textContent).toBe('dough. 2 edges in, 1 out. Selected.');
+
+  remove();
+  await recorded.dispatch({ verb: 'select', viewId: 'recipe~items', field: 'item', value: 'bread', cause: { requestedBy: 'user', computedBy: 'user', intent: 'from elsewhere' } });
+  await new Promise((resolve) => { setTimeout(resolve); });
+  expect(context.read()).toMatchObject({ charts: [], omittedCharts: 0 });
+  expect(count('rect[fill=gold]')).toBe(1); // nothing is drawn after it
 });

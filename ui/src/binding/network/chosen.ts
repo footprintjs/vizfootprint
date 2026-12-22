@@ -32,12 +32,21 @@ export function networkSelected(frame: NetworkFrame): (mark: PictureNode | Pictu
   return (mark) => ('edge' in mark ? edge?.(mark) : node?.(mark)) ?? false;
 }
 
-/** How many of the selected keys no node of the table holds. */
-export function goneFrom({ network, columns, selection }: NetworkFrame): number {
+/** How many of the keys selected on a column no row holds, given the keys that rows do hold. */
+function goneFrom(selection: RenderSelection | undefined, field: string, keys: readonly unknown[]): number {
   const clause = ownClause(selection);
-  if (!clause || clause.field !== columns.key || clause.value === null) return 0;
+  if (!clause || clause.field !== field || clause.value === null) return 0;
   const { values, exclude } = clause.kind === 'match' ? clause.value as { values: readonly unknown[]; exclude?: boolean } : { values: clause.kind === 'point' ? [clause.value] : [], exclude: false };
   if (exclude) return 0;
   const asked = new Set(values.map((value) => (value instanceof Date ? value.getTime() : value))).size;
-  return Math.max(0, asked - network.nodes.filter((n) => clause.predicate({ [columns.key]: n.key })).length);
+  return Math.max(0, asked - keys.filter((key) => clause.predicate({ [field]: key })).length);
+}
+
+/** What is selected and in no row. An edge row that was left out may hold a selected key, so then nothing is said of edges. */
+export function notInTable({ network: { nodes, edges, omitted }, columns, selection, edgeSelection }: NetworkFrame): { readonly nodes: number; readonly edges: number } {
+  const known = columns.edgeKey !== undefined && !omitted.edgesWithoutEnd && !omitted.edgesWithoutNode;
+  return {
+    nodes: goneFrom(selection, columns.key, nodes.map(({ key }) => key)),
+    edges: known ? goneFrom(edgeSelection, columns.edgeKey, edges.map(({ key }) => key)) : 0,
+  };
 }

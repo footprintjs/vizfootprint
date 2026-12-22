@@ -44,7 +44,7 @@ export function createHost({ numbers = false, includeValues = true } = {}) {
   const size = { width: edgeOf('x'), height: edgeOf('y') };
   const names = new Map(tables.items.map(({ item, name }) => [item, name]));
 
-  const act = bindNetwork(session, { views, columns, picture: () => picture });
+  const act = bindNetwork(session, { views, columns });
   const context = createDashboardContext({ includeValues });
   const view = createSessionView(sessionSource(session), { as: 'user' });
   const listeners = new Set();
@@ -71,7 +71,7 @@ export function createHost({ numbers = false, includeValues = true } = {}) {
     setMode(next) { mode = next; read(); },
     /** The pointer, the keys and the words over one element. */
     surface: (element, options) => networkSurface(element, {
-      ...options, act: gesture => act(gesture, cause), sink: bindChartContext(context, { viewId: 'recipe' }),
+      ...options, act: (gesture, drawn) => act(gesture, drawn, cause), sink: bindChartContext(context, { viewId: 'recipe' }),
     }),
     /** For a tool that paints when it is told to: `draw(frame, state)` runs whenever the drawing has to change. */
     paint(element, options, draw) {

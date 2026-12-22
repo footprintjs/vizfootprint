@@ -8,8 +8,9 @@
 - Draw your own network, with SVG, D3, React or a canvas. **Experimental.** You write one function that paints. [One short program](ui/src/binding/network/README.md) · [The same network in three tools](demo/network/README.md)
   - `networkOf` and `networkPicture` (`vizfootprint/interaction`) read two tables as a network and answer its lines, its arrowheads, what is under a point and where a key goes. Rows that cannot be drawn are counted by reason.
   - `layered`, `grid` and the types of a layout (`vizfootprint/analysis`) give each node a place.
-  - `bindNetwork` (`vizfootprint/session`) turns a press, a walk, an area and a clear into ordinary recorded steps, on keys of any type.
+  - `bindNetwork` (`vizfootprint/session`) turns a press, a walk, an area and a clear into ordinary recorded steps, on keys of any type. With Shift, Ctrl or ⌘ a press adds to what is selected or takes out of it, as in the charts.
   - `networkSurface` (`vizfootprint/ui/binding`) listens to the pointer and the keyboard, says where the keyboard is, and gives the assistant a description after every draw. `networkDescription`, `networkNotes` and `networkSelected` give the words for the assistant, the words for a person, and which marks are selected. `selectionForView` is now at this entry too.
+- For a drawing of your own, `clickEmission` and `toggleInSetEmission` (`vizfootprint/selection`) answer a press and a Shift press on one value as the charts do. `pointEmission` and `sameValue` are there too. What the charts record is unchanged.
 
 ## 11.2.0 — 2026-12-22
 
