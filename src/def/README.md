@@ -544,7 +544,7 @@ The shape sentences, for completeness: `relations, if present, must be an array 
 
 ## Levels: what a row is inside of
 
-**Experimental.** A table with a `key` may say which columns tell what a row is inside of, outermost first. An assistant reads it in `whats_here.tables`, beside the key, and opens a box with an ordinary select. No chart draws the boxes yet.
+**Experimental.** A table with a `key` may say which columns tell what a row is inside of, outermost first. An assistant reads it in `whats_here.tables`, beside the key, and opens a box with an ordinary select. The network chart draws the boxes and opens them with a press (`../../ui/src/charts/VizNetwork/README.md`, "Going inside a box").
 
 ```ts
 data: { places: { rows: PLACES, key: 'place', levels: ['area', 'dept'], boxRows: true } }
@@ -1183,4 +1183,4 @@ The def's maps keyed by column names are read by the reading law (a name `Object
 
 ## Faceted point views
 
-An encoding surface can declare `facet: { field, columns?, scales? }` to seed the current facet binding. Each axis in `scales` can be shared (the default) or independent. The stock point grid uses one selection origin for the view. [Grid mounting, group reads and limits](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/ui/src/facets/README.md)
+An encoding surface can declare `facet: { field, columns?, scales? }` to seed the current facet binding. Each axis in `scales` can be shared (the default) or independent. The stock point grid uses one selection origin for the view. [Grid mounting, group reads and limits](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/ui/src/facets/README.md)

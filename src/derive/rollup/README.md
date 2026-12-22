@@ -26,4 +26,4 @@ Everything else is borrowed, so it cannot drift:
 7. **Filter first.** `where` decides which rows count, and the counters are over those.
 8. **What needs no row is judged without one.** A table without rows may show no columns. The ops, their arguments and the reducers are judged all the same, and a column name wherever the definition declares it ([validation](../validation/README.md#a-table-without-rows)).
 
-The absence law of the table read is kept as an aggregate keeps it: a row the table does not vouch for is in no group. The cost is one look-up per row over there, never the two tables multiplied ([bench/rollup](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/rollup/README.md)).
+The absence law of the table read is kept as an aggregate keeps it: a row the table does not vouch for is in no group. The cost is one look-up per row over there, never the two tables multiplied ([bench/rollup](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/bench/rollup/README.md)).

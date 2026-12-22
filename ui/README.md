@@ -3,7 +3,7 @@
 Draw interactive charts in a React 18 or 19 app. Import the stylesheet once and render `<FirstChart />`.
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.3.0/vizfootprint-11.3.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.4.0/vizfootprint-11.4.0.tgz
 ```
 
 ```tsx
@@ -20,7 +20,7 @@ export function FirstChart() {
 }
 ```
 
-[Connect a session](#quick-start) · [Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/README.md#install-from-github)
+[Connect a session](#quick-start) · [Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/README.md#install-from-github)
 
 ### Plot source rows
 
@@ -100,7 +100,7 @@ ever scrolls. Three bands:
   (`CommitLog`, `BranchMap`, `FdrLedger`, `ReadinessPanel`, `GapsPanel` —
   unchanged). Chips are just data: add your own (e.g. a 🐛 Debug panel).
 
-![the cockpit](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-dashboard.png)
+![the cockpit](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-dashboard.png)
 
 On narrow screens (≤700px) the charts become horizontally swipeable pages
 (CSS scroll-snap with dot indicators); the time strip stays pinned top, the
@@ -206,7 +206,7 @@ Animations API): chart internals re-render exactly once per morph — the single
 `ChartFrame` remeasure — never per frame. `prefers-reduced-motion` (and any
 engine without WAAPI) skips the animation and just lands the new layout.
 
-![the focus preset](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-layout-focus.png)
+![the focus preset](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-layout-focus.png)
 
 ## One modal system — VizModal
 
@@ -221,7 +221,7 @@ opener. Two sizes: `'large'` (a report surface, ~min(92vw, 1100px) × 82vh) and
 `'small'` (a prompt). Any overflow scrolls INSIDE `.vzf-modal-body` — never
 the page.
 
-![a report modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-report-modal.png)
+![a report modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-report-modal.png)
 
 Clicking ⚑ opens the bookmark namer (`<BookmarkModal>`): one autofocused
 field, Enter/Save commits through the adapter's `bookmark` action, and the
@@ -256,9 +256,9 @@ plain words). The `branches/` component family makes that loop visible:
   Compare with current*. Actions that cannot apply are disabled **with the
   reason** (an analysis can't be un-run — the FDR ledger never refunds alpha).
 
-![the paths modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-paths-modal.png)
+![the paths modal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-paths-modal.png)
 
-![compare two positions](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-compare-modal.png)
+![compare two positions](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-compare-modal.png)
 
 The adapter carries it all: `state.paths` (the list, the current path or the
 detached position, and the journal the toast watches) plus the actions
@@ -301,9 +301,9 @@ refunds the alpha a test already spent.
   you ask for them — but their steps are drawn either way, because nothing was
   erased.
 
-![archived paths behind the reveal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-archived-paths.png)
+![archived paths behind the reveal](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-archived-paths.png)
 
-![the discard confirm](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-discard-confirm.png)
+![the discard confirm](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-discard-confirm.png)
 
 The adapter carries the four actions (`archivePath` / `restorePath` /
 `discardFromHere` / `adoptPath`) plus `state.paths.archivedList` — the hidden
@@ -565,7 +565,7 @@ warnings and its accessible name: `1 value is not drawn: it cannot be placed
 as a date (an ISO 8601 date such as 2020-01-05)`. The frame's merged time axis still spells the default,
 so a host's format does not yet reach a layered line.
 
-![the time series](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-line.png)
+![the time series](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-line.png)
 
 ## An axis a chart sizes itself
 
@@ -787,7 +787,7 @@ its own dark-theme steps (on dark, MORE rows = brighter). The legend shows the
 a dashed edge and a "no rows under the current selection" note — absence is
 never dressed up as "low".
 
-![the region map](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-map.png)
+![the region map](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-map.png)
 
 ## VizTable — sort, click a row to select
 
@@ -1324,7 +1324,7 @@ with zero histogram-specific plumbing — and it passes the same
 claim: **the sixth chart cost an afternoon because the contract ships inside
 the pieces.**
 
-![the histogram cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-histogram.png)
+![the histogram cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-histogram.png)
 
 ### The compound cell — `VizHeatmap` (one gesture, two fields, ONE commit)
 
@@ -1375,7 +1375,7 @@ do NOT declare it, and the conformance kit's new **cell arm** drives a real
 cell gesture on any renderer that does (protocol 1.1 — a minor bump: the
 kind and the arm are additions).
 
-![the heatmap cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-heatmap.png)
+![the heatmap cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-heatmap.png)
 
 ### Statistics as render data — `VizBoxPlot`
 
@@ -1412,7 +1412,7 @@ Wired into the gallery as the ninth cell — one HOST-summarized box per
 category, crossfiltering both directions with zero box-plot-specific
 plumbing beyond the primitives tier.
 
-![the box plot cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.3.0/ui/gallery/screenshots/gallery-boxplot.png)
+![the box plot cell](https://raw.githubusercontent.com/footprintjs/vizfootprint/v11.4.0/ui/gallery/screenshots/gallery-boxplot.png)
 
 ### Two tables on one frame — `VizNetwork` (the first layered chart)
 

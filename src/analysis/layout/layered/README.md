@@ -26,4 +26,4 @@ An edge that was turned around is drawn upward, between the nodes it joins. The 
 
 ## The ceiling
 
-A step is one node, or one layer an edge goes down. Above `LAYERED_STEP_CAP` the layout refuses before it starts. The number comes from [`bench/layout/layered-table.md`](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/layout/layered-table.md).
+A step is one node, or one layer an edge goes down. Above `LAYERED_STEP_CAP` the layout refuses before it starts. The number comes from [`bench/layout/layered-table.md`](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/bench/layout/layered-table.md).
