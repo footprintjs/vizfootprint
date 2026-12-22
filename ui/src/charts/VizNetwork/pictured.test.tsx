@@ -389,6 +389,16 @@ describe('a gesture on an edge', () => {
     expect(sent).toEqual([{ rawValue: { values: ['mix', 'bake'], exclude: true }, encoding: { kind: 'match', field: 'step' } }]);
   });
 
+  it('draws no edge as selected for a list that is left out by an end: nobody picked all the others', () => {
+    const { container, rerender } = render(chart({}));
+    const marked = (value: object) => {
+      rerender(chart({ edgeSelection: selectionForView([{ viewId: 'v', field: 'source', kind: 'match', value }] as unknown as SelectionView[], 'v') }));
+      return [...svgOf(container).querySelectorAll('.vzf-net-edge')].map((line) => line.classList.contains('vzf-selected'));
+    };
+    expect(marked({ values: ['flour'] })).toEqual([true, true, false]);
+    expect(marked({ values: ['flour'], exclude: true })).toEqual([false, false, false]);
+  });
+
   it('sends nothing for a node when the chart has no voice', () => {
     const { container } = render(chart({}));
     const svg = svgOf(container);

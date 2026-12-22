@@ -152,6 +152,12 @@ describe('a kind that is selected', () => {
     expect([shop.steps(), selectedLines(shop)]).toEqual([steps, [true, false]]);
     await shop.settle(() => fireEvent.click(entry(shop, 'By van')));
     expect(selectedLines(shop)).toEqual([false, false]);
+    // and "all but the bike" picks no line either
+    await shop.settle(async () => {
+      expect(await shop.session.dispatch({ verb: 'select', viewId: 'map~asks', field: 'how', values: ['bike'], exclude: true, cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'test' } })).toMatchObject({ ok: true });
+      await shop.view.refresh();
+    });
+    expect([selectedLines(shop), words(shop)[0]]).toEqual([[false, false], 'front to back, stands for 3 lines. Several kinds: 1 By van, 2 By bike. 1 of them selected.']);
   });
 
   it.each([['is there', 'none', true], ['was left out by the host, because nobody knows its kind then', 'ask3', false]])('chooses a line or not: its row %s', async (_, left, chosen) => {
