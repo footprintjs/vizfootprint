@@ -12,7 +12,7 @@ import type { Row } from '../data/types.js';
 import { absentColumn, isNoKey, refuseObject, type Network } from './network.js';
 import { oneNodePerDate, sameKey } from './ties.js';
 
-/** One box: everything whose level values start with `path`. */
+/** Experimental. One box: everything whose level values start with `path`. */
 export interface Box {
   /** The level values on the way in, outermost first. The last one is the box's own. */
   readonly path: readonly unknown[];
@@ -42,7 +42,7 @@ export interface TreeColumns {
   readonly boxRows?: boolean;
 }
 
-/** A network and where each of its nodes stands. */
+/** Experimental. A network and where each of its nodes stands. */
 export interface NodeTree extends TreeColumns {
   readonly network: Network;
   /** The rows of the node table, as they were handed in. */
@@ -95,7 +95,7 @@ function judgeOpens(boxes: readonly GrowingBox[], levels: readonly string[]): vo
 }
 
 /**
- * Read where each node of `network` stands, or say why not. `nodeRows` are the
+ * Experimental. Read where each node of `network` stands, or say why not. `nodeRows` are the
  * rows the network was read from, with the level columns in them.
  *
  * ```ts

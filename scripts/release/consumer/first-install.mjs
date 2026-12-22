@@ -36,8 +36,8 @@ async function chartImports() {
     ['vizfootprint/ui/session', 'createSessionView'],
     // 26000 up to 11.1.0. Knowing a date in a selection added about 950, and 650 of it is the shared ISO date reader.
     ['vizfootprint/ui/bar', 'VizBar', 27500],
-    // Both drawings of the network, the classic one and the one with arrows, edges to press and a host's own marks. It was 10267 in 11.2.0, with the classic one alone.
-    ['vizfootprint/ui/network', 'VizNetwork', 31500],
+    // Both drawings of the network, the classic one and the one with arrows, edges to press and a host's own marks. It was 10267 in 11.2.0, with the classic one alone. 31500 in 11.3.0. Boxes, a map the chart lays out, going inside a box and the kinds of edges came with 11.4.0, and what only they need comes in with the option.
+    ['vizfootprint/ui/network', 'VizNetwork', 32500],
     ['vizfootprint/ui/binding', 'createDashboardContext, bindChartContext', 5000],
     ['vizfootprint/ui/binding', 'networkSurface, networkSelected, networkNotes, selectionForView', 11500],
     ['vizfootprint/ui', 'VizBar', 32000],

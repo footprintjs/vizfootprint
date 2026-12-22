@@ -62,6 +62,10 @@ export interface TableView {
   readonly source: { readonly format: string; readonly via: string; readonly at?: string } | { readonly inline: 'rows' | 'csv'; readonly rows?: number } | { readonly computed: 'aggregate' } | { readonly unstated: true };
   readonly engine: string;
   readonly key?: string;
+  /** The columns that say what a row is inside of, outermost first, when the table declares them. */
+  readonly levels?: readonly string[];
+  /** A row whose key is its last level value describes that box. */
+  readonly boxRows?: true;
   readonly grain?: { readonly bucket?: string; readonly reducer?: string; readonly collapsedFrom?: number; readonly note?: string };
   /**
    * The state columns and the vocabulary each speaks — a LIST, because silence

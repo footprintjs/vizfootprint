@@ -3,11 +3,11 @@
  * pixels from the top left corner inside its border, however far it is scrolled or scaled.
  */
 import { rowIdText } from 'vizfootprint/data';
-import type { NetworkMark, NetworkPicture, Point } from 'vizfootprint/interaction';
+import type { PictureEdge, PictureNode, Point } from 'vizfootprint/interaction';
 import { screenBoxOf, screenMapOf, type ScreenMap } from '../../charts/locate/viewport.js';
 import { noPlace, type LocateQuestion, type Place } from '../../contract/locate.js';
 import { svgPoint } from '../../primitives/svgPoint.js';
-import type { NetworkFrame } from './frame.js';
+import { sameMark, wholeOf, type NetworkFrame } from './frame.js';
 
 export type SurfaceElement = HTMLElement | SVGSVGElement;
 const isSvg = (element: SurfaceElement): element is SVGSVGElement => 'viewBox' in element;
@@ -37,31 +37,23 @@ function toPage(element: SurfaceElement): ScreenMap | undefined {
   });
 }
 
-/** Does a press at this point land on that mark? One another mark covers there is not a place to press it. */
-function onTop(picture: NetworkPicture, at: Point, mark: NetworkMark): boolean {
-  const found = picture.markAt(at, 1);
-  return found !== undefined && ('node' in mark ? 'node' in found && found.node === mark.node : 'edge' in found && found.edge === mark.edge);
-}
-
 /** Where a row of one layer is drawn: a node by its box, an edge by its middle. The row is named by its key. */
 export function locateRow(element: SurfaceElement, frame: NetworkFrame | undefined, layer: 'nodes' | 'edges', question: LocateQuestion): Place {
   if (question.kind !== 'mark' || question.mark.by !== 'row') return noPlace(question, 'not-answered');
   if (!frame) return noPlace(question, 'no-plot');
   const map = toPage(element);
   if (!map) return noPlace(question, 'not-laid-out');
-  const { id } = question.mark, { network, picture } = frame;
-  const named = ({ key }: { readonly key?: unknown }) => rowIdText(key) === id;
-  const missing = () => noPlace(question, network[layer].some(named) ? 'not-drawn' : 'no-mark');
-  if (layer === 'edges') {
-    const edge = picture.edges.find(named);
-    if (!edge) return missing();
-    return onTop(picture, edge.middle, edge) ? { found: true, kind: 'position', point: map(edge.middle.x, edge.middle.y) } : noPlace(question, 'not-answered');
-  }
-  const node = picture.nodes.find(named);
-  if (!node) return missing();
-  if (!onTop(picture, node, node)) return noPlace(question, 'not-answered');
-  const [width, height] = 'r' in node ? [node.r * 2, node.r * 2] : [node.width, node.height];
-  return { found: true, kind: 'box', box: screenBoxOf(map, { left: node.x - width / 2, top: node.y - height / 2, right: node.x + width / 2, bottom: node.y + height / 2 }) };
+  const { id } = question.mark, { picture } = frame;
+  const named = ({ key, row }: { readonly key?: unknown; readonly row: number }) => row >= 0 && rowIdText(key) === id;
+  const mark = (picture[layer] as readonly (PictureNode | PictureEdge)[]).find(named);
+  // a row inside a closed box is not drawn, and it is there
+  if (!mark) return noPlace(question, wholeOf(frame)[layer].some(named) ? 'not-drawn' : 'no-mark');
+  const point = 'edge' in mark ? mark.middle : mark;
+  // where another mark covers this one is not a place to press it
+  if (!sameMark(picture.markAt(point, 1), mark)) return noPlace(question, 'not-answered');
+  if ('edge' in mark) return { found: true, kind: 'position', point: map(point.x, point.y) };
+  const [width, height] = 'r' in mark ? [mark.r * 2, mark.r * 2] : [mark.width, mark.height];
+  return { found: true, kind: 'box', box: screenBoxOf(map, { left: point.x - width / 2, top: point.y - height / 2, right: point.x + width / 2, bottom: point.y + height / 2 }) };
 }
 
 /**

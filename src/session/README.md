@@ -1538,6 +1538,22 @@ Not in this version: a directed walk with a distance or a far end, hops past two
 3. **Nothing to do is nothing recorded.** A mark that is not drawn, an area with no node in it and a clear with nothing selected answer `miss` and never reach the session. A refusal by the session comes back in its own words, as `result`.
 4. **A host that has only `dispatch`** passes `selections`, the overview's `activeSelections`. They must hold a step by the time its `dispatch` resolves. Where they follow later, a quick second press starts from the set before the first. Without them a second press selects again, and a press with `add` selects one.
 
+**On a map of a network with boxes** ([one map at a time](../network/README.md#boxes-inside-boxes-one-map-at-a-time)) the picture carries its map, and the same binding follows this table. Going inside is an ordinary point select on the node layer. There is no act of its own for it.
+
+| Gesture | Act |
+|---|---|
+| press a box, here or beside, also with `add` | a point on its level column, so its map opens |
+| press a node, or a box with nothing inside | a point on its key. Beside, its own map opens with it chosen |
+| press the chosen node again | the pick of this map: the node is let go and the map stays. On the first map, a clear |
+| press empty space, or clear with the picture | a chosen line is let go first. Then as the row above |
+| `{ kind: 'open', path }`: a step of the path, or one map up | the pick of that map. `[]` clears the node layer. A chosen line stays |
+| press a line of one row | as without boxes, in the edge layer. The map stays |
+| a walk, an area, a press on a line that stands for others, on a box no pick can open, or on a key read as empty | none. The answer is `refused` with a `sentence` |
+
+5. **What is so already is not recorded.** The same box or the same step pressed twice is one act and one `miss`.
+6. **A press is judged against the map it was made on**, because the picture is handed over with it. So it never means a box of a map that opened since.
+7. **A box that no pick can open gives way.** A step of the path to such a box opens the nearest one around it that opens.
+
 ## Saved selections are saved logic (`saved`, `saveSelection`, `renameSaved`, `forgetSaved`, `applySaved`)
 
 A saved selection is the whole picture a person had filtered to, written as data: one condition per view — which chart, which field, which test on the value — plus who saved it, when, and the data version it was made on. It lives BESIDE the log (the dashboard's store, shared by every session), never in it: saving lands nothing on the rail. `saveSelection(name, { live: 'all' } | { viewId } | { conditions })` names it; `applySaved(name, cause, { mode })` is the act — one ordinary select or filter commit per condition, all under one cause ("applied saved selection <name>") and one correlation id; `replace` (the default) clears the other live filters first so the picture comes back, `layer` adds to what is selected. The answer is honest per condition: what landed, what was cleared, and every condition that could not land with its sentence (a view no longer on the dashboard, a field the table lacks). Every picture carries its own short id (`p1`, `p2`, …), minted by the store, which NEVER MINTS A NUMBER TWICE (forgetting frees the name, not the number: words written at another moment in the history link that id, and the forget guard only sees the words on screen at the cursor); `by`/`at` are the CREATION stamp and never move, and a rename records `editedBy`/`editedAt` beside them — which is why the list, ordered by `at`, never reorders under a rename. A note's `@[name]` ref carries that ID (its `label` keeps the words the writer typed); a click applies it, never seeks.

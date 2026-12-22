@@ -25,3 +25,6 @@ export { usePointedRef } from './pointedRef.js';
 export type { PointingHandlers } from './pointedRef.js';
 export { SavedSelections } from './SavedSelections.js';
 export type { SavedSelectionsProps } from './SavedSelections.js';
+// where a person is in a network with boxes, over any drawing
+export { NetworkPath } from './NetworkPath.js';
+export type { NetworkPathProps } from './NetworkPath.js';

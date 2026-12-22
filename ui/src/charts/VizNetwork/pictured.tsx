@@ -9,6 +9,7 @@ import type { NetworkMark } from 'vizfootprint/interaction';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { ownClause, networkSelected } from '../../binding/network/chosen.js';
 import { networkDescription } from '../../binding/network/description.js';
+import { sameMark } from '../../binding/network/frame.js';
 import { networkSurface, type NetworkSurface, type NetworkSurfaceFrame, type NetworkSurfaceState } from '../../binding/network/surface.js';
 import { blank, markWords, networkNotes } from '../../binding/network/words.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
@@ -96,7 +97,7 @@ function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps):
   const [told, setTold] = useState(NOBODY);
   // the surface follows a mark into a new picture once it is shown; until then a mark that is gone is nowhere
   const stands = (mark: NetworkMark | undefined): NetworkMark | undefined =>
-    (mark && ('node' in mark ? picture.nodes.some(({ node }) => node === mark.node) : picture.edges.some(({ edge }) => edge === mark.edge)) ? mark : undefined);
+    ([...picture.nodes, ...picture.edges].some((drawn) => sameMark(drawn, mark)) ? mark : undefined);
   const [pointed, focused] = [stands(told.pointed), stands(told.focused)];
   const title = props.ariaLabel ?? `node-link of ${numberText(picture.nodes.length)} ${keyField} nodes and ${numberText(picture.edges.length)} links`;
   const asks = walk && walkGesture(walk, reading.walked, reading.seed, (id) => keyText(props.nodes.find((node) => node.id === id) ?? { id }));

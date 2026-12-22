@@ -3733,6 +3733,56 @@
   border-inline-start: 3px solid currentColor;
 }
 
+/* ── THE PATH INTO A NETWORK WITH BOXES (NetworkPath) ── */
+:where(.vzf).vzf-path {
+  font-size: calc(13px * var(--vzf-text-scale, 1));
+  color: var(--vzf-ink-soft);
+  padding: var(--vzf-space-1); /* room for the focus ring */
+  overflow-wrap: anywhere;
+}
+:where(.vzf).vzf-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.vzf).vzf-path li { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+/* a drawn chevron, since text here would be read out */
+:where(.vzf).vzf-path li + li::before {
+  content: "";
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  margin-inline: 0.15em 0.35em;
+  border: solid var(--vzf-ink-soft);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
+:where(.vzf).vzf-path li:dir(rtl)::before { rotate: -135deg; }
+:where(.vzf).vzf-path button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: var(--vzf-space-1) var(--vzf-space-2);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--vzf-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--vzf-r-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+:where(.vzf).vzf-path button:hover { background: var(--vzf-surface-2); }
+/* no heavier than the ring of the system's own palette, at the end of this file */
+:where(.vzf.vzf-path) button:focus-visible { outline: none; box-shadow: var(--vzf-focus); }
+:where(.vzf).vzf-path button[aria-current] { font-weight: 600; text-decoration: none; }
+:where(.vzf).vzf-path p { margin: var(--vzf-space-1) var(--vzf-space-2) 0; }
+:where(.vzf).vzf-path p:empty { margin: 0; }
+
 /* A shadow-only focus ring disappears when the system supplies the palette. */
 @media (forced-colors: active) {
   :where(.vzf) :is(button, select, input, a, [tabindex]):focus-visible {

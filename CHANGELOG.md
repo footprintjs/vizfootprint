@@ -12,6 +12,10 @@
 - Fixed: the note that says what a grouped chart leaves out had no style. It was large, and black on a dark theme. It now looks like every other note.
 - Fixed: the sentences a chart writes in its margin keep to the text colour of the system where it forces its colours. They were pale on a white page under a dark theme.
 - Fixed: a place in a table was measured wrong in a part of the page drawn smaller or larger, with `transform: scale` or `zoom`. `locate` and `reveal` now find the row there too.
+- Go inside a box in a network you draw yourself. **Experimental.** A press on a box opens it, a press on empty space lets go of what is selected, and Alt and Up goes back up. Each step is one ordinary select, so undo, a step in time and the other charts follow. The library's own network chart does not do this yet. [A whole page to copy](ui/src/binding/network/README.md#going-inside-a-box)
+  - `networkInside` (`vizfootprint/ui/binding`) reads a table with `levels` and answers the map the pick opens, or why there is none. `placesOnMap` (`vizfootprint/analysis`) gives its boxes a place, with the neighbours along the edge.
+  - `bindNetwork` and `networkSurface` take such a map as they take a network. The frame brings `boxes: networkBoxes` along, so a page without boxes does not load it. Without a map they record and say what they did.
+  - `<NetworkPath>` (`vizfootprint/ui`) shows the way in as a breadcrumb. `networkSteps` gives the same steps as plain data.
 
 ## 11.3.0 — 2026-12-22
 

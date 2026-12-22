@@ -17,6 +17,7 @@ it('keeps own printable facts, omits optional fields and withholds a sort notice
   expect(result.details).toStrictEqual({ sortNotice: 'by price', folded: false, count: 0 });
   expect(result.partial).toBeUndefined();
   expect(read(details, false).details?.sortNotice).toBe('unavailable');
+  expect(read({ openMap: 'back / bakery', boxes: 2 }, false).details).toStrictEqual({ openMap: 'unavailable', boxes: 2 });
   details.count++;
   expect(result.details?.count).toBe(0);
 });

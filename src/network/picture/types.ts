@@ -59,6 +59,8 @@ export interface PictureCounts {
 
 /** Experimental. A network with its places, ready to draw, to press and to step through. */
 export interface NetworkPicture {
+  /** The network it was made of, as it was handed over. A picture made by hand may go without. */
+  readonly network?: NetworkShape;
   /** The nodes that have a place, in the network's order. Draw them in this order, over the edges. */
   readonly nodes: readonly PictureNode[];
   /** The edges that can be seen, in the network's order. Draw them in this order. */

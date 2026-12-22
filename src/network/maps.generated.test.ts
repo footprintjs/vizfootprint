@@ -63,6 +63,7 @@ describe('boxes on random tables', () => {
 
   it('shows the map of every pick', () => {
     const met = { gone: 0, 'no-place': 0, first: 0, deeper: 0 };
+    let gone = 0;
     for (const { world, rng } of worlds(7)) {
       const tree = treeFrom(world);
       const slow = slowly(world);
@@ -86,9 +87,26 @@ describe('boxes on random tables', () => {
         const { path, ...rest } = mapOfPick(tree, clause);
         expect({ path: JSON.parse(namesOf(path)) as unknown, ...rest, clause }).toEqual({ ...slow.mapOfPick(clause), clause });
         met[rest.reason ?? (path.length === 0 ? 'first' : 'deeper')] += 1;
+        // what each mark of that map has to do with the pick, counted from the kept rows one by one
+        const map = real(mapAt(tree, path));
+        const keeps = clauseMatcher(clause), byLevel = 'field' in clause && !(clause.kind === 'match' && clause.exclude === true) ? levels.indexOf(clause.field) : -1;
+        const named = new Set(tree.places.flatMap((place, node) => (place !== undefined && rest.reason === undefined && keeps(rows[tree.network.nodes[node]!.row]!) ? [place.chain[byLevel] ?? place] : [])));
+        const { nodes: marks, boxesGone, ...why } = map.chosen(clause);
+        expect(why).toEqual(rest);
+        // each value of a list on a level column, asked of every row by itself
+        const missing = clause.kind === 'match' && byLevel >= 0 && rest.reason === undefined ? clause.values.filter((value) => !rows.some(clauseMatcher({ kind: 'point', field: clause.field, value }))) : [];
+        const different = new Set(missing.map((value) => (value instanceof Date ? value.toISOString() : value))).size;
+        expect(boxesGone).toBe(different || undefined);
+        gone += different;
+        map.nodes.forEach((node, at) => {
+          const here = [...named].filter(({ chain }) => chain.some((on) => (node.box ? on.box === node.box : on.node !== undefined && on.box === undefined && tree.network.nodes[on.node]!.row === node.row)));
+          const itself = here.some((place) => (node.box ? place.box === node.box : place.box === undefined));
+          expect(marks[at]).toEqual({ itself, inside: here.length - Number(itself) });
+        });
       }
     }
     expect(Object.values(met).every((n) => n > 100)).toBe(true);
+    expect(gone).toBeGreaterThan(50);
   });
 
   it('gives each gesture one pick, and the pick shows the map the gesture leads to', () => {
