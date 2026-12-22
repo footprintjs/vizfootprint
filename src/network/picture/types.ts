@@ -1,7 +1,7 @@
 import type { Point } from '../../interaction/search/bounds.js';
 import type { EdgeEntry, Network, NodeEntry } from '../network.js';
 
-export type { EdgeEntry, NodeEntry, Point };
+export type { Point };
 
 /** What a picture needs of a network. */
 export type NetworkShape = Pick<Network, 'directed' | 'nodes' | 'edges'>;

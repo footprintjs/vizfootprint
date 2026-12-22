@@ -1,5 +1,6 @@
 /** HOW EDGES BETWEEN THE SAME TWO NODES PART. A slot is a side step of the bundle: 0 is straight, 1 is one step to the right. */
-import type { EdgeEntry, NetworkShape } from './types.js';
+import type { EdgeEntry } from '../network.js';
+import type { NetworkShape } from './types.js';
 
 /** The edges between one pair of nodes, `a` the one that comes first in `nodes`. For an edge to itself they are the same. */
 export interface Bundle {
