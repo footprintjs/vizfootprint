@@ -50,17 +50,18 @@ export function nodesInTheWay(nodes: readonly PlacedNode[]): Look {
 }
 
 /**
- * One way for each slot asked for. A slot that is clear is kept. The others move to the nearest clear ones,
- * and when there are too few, to those that run behind the fewest nodes. Answers fewer when no more can be seen.
+ * The way of each slot asked for. A slot that is clear is kept, whatever happens to the others. A blocked one gives way to
+ * the nearest clear slot on the open sides, 1 for right and -1 for left. When there is none it takes the way behind the
+ * fewest nodes. Undefined when no more can be seen.
  */
-export function clearWays(slots: readonly number[], step: number, attempt: (slot: number, most: number) => Try | undefined): Try[] {
-  const ways = slots.map((slot) => attempt(slot, 0)).filter((way) => way?.crowded === 0) as Try[];
-  const kept = new Set(ways.map((way) => way.slot));
-  const missing = slots.length - ways.length;
+export function clearWays(slots: readonly number[], step: number, sides: readonly number[], attempt: (slot: number, most: number) => Try | undefined): (Try | undefined)[] {
+  const homes = slots.map((slot) => attempt(slot, 0));
+  const kept = new Set(homes.map((way) => (way?.crowded === 0 ? way.slot : undefined)));
+  const missing = homes.filter((way) => way?.crowded !== 0).length;
   const others: Try[] = []; // the best so far, at most as many as are missing
   const worst = () => others[missing - 1];
   for (let out = Math.abs(slots[0]!) % 1; missing > 0 && worst()?.crowded !== 0 && out * step <= FARTHEST; out++) {
-    for (const slot of out ? [out, -out] : [0]) {
+    for (const slot of new Set(sides.map((side) => side * out))) {
       const way = kept.has(slot) ? undefined : attempt(slot, worst()?.behind ?? Infinity);
       if (!way) continue;
       others.push(way);
@@ -68,5 +69,5 @@ export function clearWays(slots: readonly number[], step: number, attempt: (slot
       others.splice(missing);
     }
   }
-  return [...ways, ...others];
+  return homes.map((way) => (way?.crowded === 0 ? way : others.shift()));
 }

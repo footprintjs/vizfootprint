@@ -104,6 +104,21 @@ describe('going around', () => {
     }
   });
 
+  it('leaves the clear line of a two-way pair where it was, and leads the other on its own side', () => {
+    const network = networkOfPairs(3, [[0, 1], [1, 0]]), places = [circle(0, 0), circle(400, 0), box(200, -20, 60, 30)];
+    const straight = networkPicture(network, places).edges, led = networkPicture(network, places, { around: true });
+    expect(led.edges[0]).toEqual(straight[0]);
+    expect(led.edges[1]!.middle.y).toBeLessThan(-39);
+    expect(led.counts.edgesBehindNodes).toBe(0);
+  });
+
+  it('keeps to its own side even when only the other side is clear, and counts the line', () => {
+    const network = networkOfPairs(3, [[0, 1], [1, 0]]), places = [circle(0, 0), circle(400, 0), box(200, -300, 60, 602)];
+    const { edges, counts } = networkPicture(network, places, { around: true });
+    expect(edges.map(({ middle }) => Math.sign(middle.y))).toEqual([1, -1]);
+    expect(counts.edgesBehindNodes).toBe(1);
+  });
+
   it('takes the way behind the fewest nodes when nothing clears, and counts it', () => {
     const wall = [circle(0, 0), circle(400, 0), box(200, 0, 40, 900), box(260, 0, 20, 60)];
     const { edges, counts } = networkPicture(networkOfPairs(4, [[0, 1]]), wall, { around: true });

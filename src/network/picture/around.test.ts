@@ -49,14 +49,14 @@ describe('nodesInTheWay', () => {
 
 describe('clearWays', () => {
   /** Ways that meet what `met` says at each slot: how many behind, how many crowded. No entry: clear. `null`: no room. */
-  const ways = (slots: number[], met: Record<number, [number, number] | null>, step = 22) => {
+  const ways = (slots: number[], met: Record<number, [number, number] | null>, sides = [1, -1], step = 22) => {
     const tried: number[] = [];
-    const found = clearWays(slots, step, (slot) => {
+    const found = clearWays(slots, step, sides, (slot) => {
       tried.push(slot);
       const [behind, crowded] = met[slot] === undefined ? [0, 0] : met[slot] ?? [-1, -1];
       return behind < 0 ? undefined : { slot, behind, crowded, route: [], points: [] } satisfies Try;
     });
-    return { found: found.map(({ slot }) => slot), tried };
+    return { found: found.map((way) => way?.slot), tried };
   };
 
   it('keeps the slots that are clear, and asks for no other', () => {
@@ -70,8 +70,19 @@ describe('clearWays', () => {
   });
 
   it('gives no two lines one slot', () => {
-    expect(ways([-1, 0, 1], { 0: [1, 1] }).found).toEqual([-1, 1, 2]);
+    expect(ways([-1, 0, 1], { 0: [1, 1] }).found).toEqual([-1, 2, 1]);
     expect(ways([-0.5, 0.5], { [-0.5]: [1, 1], 0.5: [1, 1] }).found).toEqual([1.5, -1.5]);
+  });
+
+  it('looks on the open sides only, also when nothing there is clear', () => {
+    expect(ways([0.5, 1.5], { 0.5: [1, 1] }, [1])).toEqual({ found: [2.5, 1.5], tried: [0.5, 1.5, 0.5, 2.5] });
+    expect(ways([-0.5], { [-0.5]: [1, 1], [-1.5]: [0, 1] }, [-1]).found).toEqual([-2.5]);
+    const right = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 0.5, [2, 2] as [number, number]]));
+    expect(ways([0.5], { ...right, 3.5: [1, 2] }, [1]).found).toEqual([3.5]);
+  });
+
+  it('asks for no way beyond the first clear one', () => {
+    expect(ways([0], { 0: [1, 1], 1: [1, 1], [-1]: [1, 1], 2: [1, 1] }).tried).toEqual([0, 0, 1, -1, 2, -2]);
   });
 
   it('takes the way behind the fewest nodes when none is clear, then the least crowded, then the nearest', () => {
@@ -84,7 +95,7 @@ describe('clearWays', () => {
 
   it('answers fewer when no more can be seen', () => {
     const none = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i - 10, null]));
-    expect(ways([0], none).found).toEqual([]);
-    expect(ways([-1, 0, 1], { ...none, 0: [1, 1], 5: [0, 0] }).found).toEqual([5, 0]);
+    expect(ways([0], none).found).toEqual([undefined]);
+    expect(ways([-1, 0, 1], { ...none, 0: [1, 1], 5: [0, 0] }).found).toEqual([5, 0, undefined]);
   });
 });

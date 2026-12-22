@@ -168,8 +168,8 @@ describe('every picture', () => {
 
   it('keeps every edge of a pair that points both ways to its own right-hand side', () => {
     let pairs = 0;
-    for (const { name, network, places, around, picture } of pictures) {
-      if (!network.directed || around) continue;
+    for (const { name, network, places, picture } of pictures) {
+      if (!network.directed) continue;
       const ends = new Set(network.edges.map(({ source, target }) => `${source} ${target}`));
       for (const { source, target, middle, points } of picture.edges) {
         if (source === target || !ends.has(`${target} ${source}`)) continue;
@@ -204,6 +204,24 @@ describe('every picture', () => {
     }
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(200);
   });
+
+  it('moves no line that is clear when lines go around', () => {
+    let kept = 0, moved = 0;
+    for (const { name, network, places } of SAMPLES) {
+      const led = new Map(networkPicture(network, places, { around: true }).edges.map(({ edge, path }) => [edge, path]));
+      for (const { edge, path, points, source, target } of networkPicture(network, places).edges) {
+        // 4 px is the room a line keeps. Here a line counts as clear only when a slow look finds a little more.
+        const clear = places.every((place, node) => !place || node === source || node === target || points.slice(1).every((to, i) =>
+          Array.from({ length: 51 }, (_, k) => k / 50).every((t) => {
+            const at = { x: points[i]!.x * (1 - t) + to.x * t, y: points[i]!.y * (1 - t) + to.y * t };
+            return !within(place, at) && fromBorder(place, at) > 6;
+          })));
+        if (clear) { expect(led.get(edge), `${name}, edge ${edge}`).toBe(path); kept++; }
+        else if (led.get(edge) !== path) moved++;
+      }
+    }
+    expect(Math.min(kept, moved)).toBeGreaterThan(200);
+  }, 60_000);
 
   it('is the same picture for the same input', () => {
     for (const { network, places, around, picture } of pictures.slice(0, 80)) {

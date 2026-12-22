@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bundlesOf, slotsOf, stepOf } from './bundle.js';
+import { bundlesOf, lanesOf, startOf, stepOf } from './bundle.js';
 import { networkOfPairs } from './network.fixture.js';
 
-const slots = (pairs: readonly (readonly [number, number])[], directed = true) => {
+const lanes = (pairs: readonly (readonly [number, number])[], directed = true) => {
   const network = networkOfPairs(2, pairs, directed);
-  return slotsOf(bundlesOf(network, () => true)[0]!, network);
+  return lanesOf(bundlesOf(network, () => true)[0]!, network);
 };
 const [there, back] = [[0, 1], [1, 0]] as const;
 
@@ -17,21 +17,29 @@ describe('bundlesOf', () => {
   });
 });
 
-describe('slotsOf', () => {
-  it('parts edges of one direction evenly to both sides', () => {
-    expect(slots([there])).toEqual([0]);
-    expect(slots([there, there])).toEqual([-0.5, 0.5]);
-    expect(slots([back, back, back])).toEqual([-1, 0, 1]);
+describe('lanesOf', () => {
+  it('parts edges of one direction evenly, with both sides open', () => {
+    expect(lanes([there])).toEqual([{ edges: [0], slots: [0], sides: [1, -1] }]);
+    expect(lanes([there, there])).toEqual([{ edges: [0, 1], slots: [-0.5, 0.5], sides: [1, -1] }]);
+    expect(lanes([back, back, back])).toEqual([{ edges: [0, 1, 2], slots: [-1, 0, 1], sides: [1, -1] }]);
   });
 
-  it('keeps each edge of a two-way bundle to its own right-hand side', () => {
-    expect(slots([there, back])).toEqual([0.5, -0.5]);
-    expect(slots([back, there, there, back, there])).toEqual([-0.5, 0.5, 1.5, -1.5, 2.5]);
+  it('gives each way of a two-way bundle its own right-hand side and no other', () => {
+    expect(lanes([back, there, there, back, there])).toEqual([
+      { edges: [1, 2, 4], slots: [0.5, 1.5, 2.5], sides: [1] }, { edges: [0, 3], slots: [-0.5, -1.5], sides: [-1] },
+    ]);
   });
 
   it('does not ask which end a row names first when there is no direction', () => {
-    expect(slots([there, back, there], false)).toEqual([-1, 0, 1]);
-    expect(slots([back, there, there], false)).toEqual([-1, 0, 1]);
+    for (const pairs of [[there, back, there], [back, there, there]]) expect(lanes(pairs, false)).toEqual(lanes([there, there, there], false));
+  });
+});
+
+describe('startOf', () => {
+  it('is the source, or without a direction the node that comes first', () => {
+    const [forward, turned, self] = [{ row: 0, source: 1, target: 4 }, { row: 0, source: 4, target: 1 }, { row: 0, source: 2, target: 2 }];
+    expect([forward, turned, self].map((edge) => startOf(true, edge))).toEqual(['source', 'source', 'source']);
+    expect([forward, turned, self].map((edge) => startOf(false, edge))).toEqual(['source', 'target', 'source']);
   });
 });
 

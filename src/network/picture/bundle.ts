@@ -1,5 +1,5 @@
 /** HOW EDGES BETWEEN THE SAME TWO NODES PART. A slot is a side step of the bundle: 0 is straight, 1 is one step to the right. */
-import type { NetworkShape } from './types.js';
+import type { EdgeEntry, NetworkShape } from './types.js';
 
 /** The edges between one pair of nodes, `a` the one that comes first in `nodes`. For an edge to itself they are the same. */
 export interface Bundle {
@@ -10,6 +10,9 @@ export interface Bundle {
 }
 
 const SPREAD = 132; // px between the bows of the outermost lines of a bundle, at most
+
+/** The end a line runs from. Without a direction it is the node that comes first in `nodes`, whichever end the row names first. */
+export const startOf = (directed: boolean, { source, target }: EdgeEntry): 'source' | 'target' => (directed || source <= target ? 'source' : 'target');
 
 /** Every bundle whose two nodes are drawn, in the order of its first edge. */
 export function bundlesOf({ nodes, edges }: NetworkShape, isPlaced: (node: number) => boolean): Bundle[] {
@@ -27,13 +30,23 @@ export function bundlesOf({ nodes, edges }: NetworkShape, isPlaced: (node: numbe
 /** Px from one bow of a bundle to the next: `usual`, or less when that would pass the spread. */
 export const stepOf = (count: number, usual: number): number => Math.min(usual, SPREAD / count);
 
+/** Edges of a bundle that run the same way or share its sides: where each one belongs, and the sides open to it, 1 for right. */
+export interface Lane {
+  readonly edges: readonly number[];
+  readonly slots: readonly number[];
+  readonly sides: readonly (1 | -1)[];
+}
+
 /**
- * The slot of each edge, seen from `a` to `b`. When the edges point both ways, each keeps to its own right-hand side.
- * When they all point one way, or the network has no direction, they part evenly to both sides.
+ * The lanes of a bundle, seen from `a` to `b`. When the edges run both ways, each way has the side on its own right hand
+ * and no other. When they all run one way they part evenly, and both sides are open.
  */
-export function slotsOf({ a, edges }: Bundle, network: NetworkShape): number[] {
-  const leaves = edges.map((i) => !network.directed || network.edges[i]!.source === a);
-  if (leaves.every((l) => l === leaves[0])) return edges.map((_, i) => i - (edges.length - 1) / 2);
-  let right = 0.5, left = -0.5;
-  return leaves.map((l) => (l ? right++ : left--));
+export function lanesOf({ a, edges }: Bundle, { directed, edges: all }: NetworkShape): Lane[] {
+  const leaves = (i: number) => all[i]![startOf(directed, all[i]!)] === a;
+  const [there, back] = [edges.filter(leaves), edges.filter((i) => !leaves(i))];
+  if (!there.length || !back.length) return [{ edges, slots: edges.map((_, i) => i - (edges.length - 1) / 2), sides: [1, -1] }];
+  return [
+    { edges: there, slots: there.map((_, i) => i + 0.5), sides: [1] },
+    { edges: back, slots: back.map((_, i) => -i - 0.5), sides: [-1] },
+  ];
 }
