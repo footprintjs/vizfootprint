@@ -21,11 +21,13 @@ interface SlotProps<Mark> {
   readonly reportThrown: ReportThrown;
 }
 
-function Plainly({ what, error, plain, reportThrown }: { readonly what: 'node' | 'edge'; readonly error: unknown; readonly plain: ReactNode; readonly reportThrown: ReportThrown }): ReactNode {
+type PlainlyProps = Pick<SlotProps<never>, 'what' | 'given' | 'plain' | 'reportThrown'> & { readonly draw: unknown; readonly error: unknown };
+function Plainly({ what, error, draw, given, plain, reportThrown }: PlainlyProps): ReactNode {
+  // a hover asks the same drawing for the same mark again: whatever it throws then, it is the trouble already told
   useEffect(() => {
     reportThrown(what, error, 1);
     return () => reportThrown(what, error, -1);
-  }, [what, error, reportThrown]);
+  }, [what, draw, given, reportThrown]);
   return plain;
 }
 
@@ -44,7 +46,7 @@ class Slot<Mark> extends Component<SlotProps<Mark>, { readonly thrown?: { readon
   override render(): ReactNode {
     const { what, draw, mark, given, plain, reportThrown } = this.props;
     const { thrown } = this.state;
-    const plainly = (error: unknown) => <Plainly what={what} error={error} plain={plain} reportThrown={reportThrown} />;
+    const plainly = (error: unknown) => <Plainly what={what} error={error} draw={draw} given={given} plain={plain} reportThrown={reportThrown} />;
     if (draw === undefined) return plain;
     if (thrown?.draw === draw && thrown.given === given) return plainly(thrown.error);
     try {
@@ -84,21 +86,25 @@ export const NodeMark = memo(function NodeMark({ draw, words, paint, reportThrow
   );
 });
 
-/** What paints a line of this kind, in the drawing and in the legend alike. The dash is not in it. */
-export const kindClass = (kind: NetworkEdgeKind | undefined): string => (kind ? ` vzf-net-kind${kind.light ? ' vzf-net-light' : ''}` : '');
+/** What paints a line of this kind, in the drawing and in the legend alike. The dash is not in it, and neither is the gap of a double line. */
+export const kindClass = (kind: NetworkEdgeKind | undefined): string => (kind ? ` vzf-net-kind${kind.light ? ' vzf-net-light' : ''}${kind.line === 'double' ? ' vzf-net-double' : ''}` : '');
 
 const corners = (points: NonNullable<NetworkEdgeMark['arrow']>): string => points.map(({ x, y }) => `${x},${y}`).join(' ');
+/** The same line up to the foot of its arrowhead: two thin lines beside the tip would hide which way it points. A path ends with its last point. */
+const toFoot = (path: string, [, a, b]: NonNullable<NetworkEdgeMark['arrow']>): string => path.replace(/[^ L]+$/, `${(a!.x + b!.x) / 2},${(a!.y + b!.y) / 2}`);
 
 export const EdgeMark = memo(function EdgeMark({ draw, words, paint, dash, reportThrown, edge, path, points, middle, arrow, kind, ...flags }: Flat<NetworkEdgeMark> & Drawing<NetworkEdgeMark> & { readonly dash: string | undefined }): JSX.Element {
   const state = stateOf(flags);
   const mark: NetworkEdgeMark = { edge, path, points, middle, ...(arrow && { arrow }), ...(kind && { kind }), state };
+  const double = kind?.line === 'double', line = double && arrow ? toFoot(path, arrow) : path;
   return (
     <g data-edge="">
       {state.focused && <path className="vzf-net-ring" d={path} />}
       <g className={`vzf-net-body${dimClass(!state.dimmed)}`}>
         <Slot what="edge" draw={draw} mark={mark} given={edge} reportThrown={reportThrown} plain={(
           <g className={`vzf-net-edge${kindClass(kind)}${stateClass(state)}${state.pointed ? ' vzf-net-pointed' : ''}`} style={paint === undefined ? undefined : { color: paint }}>
-            <path d={path} style={dash === undefined ? undefined : { strokeDasharray: dash }} />
+            <path d={line} style={dash === undefined ? undefined : { strokeDasharray: dash }} />
+            {double && <path className="vzf-net-gap" d={line} />}
             {arrow && <polygon points={corners(arrow)} />}
           </g>
         )} />

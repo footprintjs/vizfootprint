@@ -42,6 +42,8 @@ const edges = { ...layer, ...(ends && { ends }) };
 
 **`ends`** (experimental) names the two columns a dashboard's relations declare as the source and the target of an edge. `networkRenderer` draws arrows from it. A host that does not pass it on gets the network without a direction, and a renderer that does not read it is not changed.
 
+**`maps`** (experimental) is the state of `networkMaps(session, view, { views })`, whole, also while it loads. `networkRenderer({ layout })` then draws the map inside the box that is open, and the other renderers do not read it. Push a state again each time `networkMaps` calls its subscribers. [A whole page](../charts/VizNetwork/README.md#going-inside-a-box).
+
 **`fieldLabels` (protocol 2.3)** is what a person declared for the fields the
 view draws: one `{ field, label?, unit? }` entry for each field its encodings
 name that has a declared label or unit, each key only when declared. Nothing
@@ -380,6 +382,8 @@ speak it yet; the network's own hover brightens a node's neighbourhood and stays
 inside the chart.
 
 ## Law 3 — a visible act either reaches the record, or claims nothing
+
+**What `emit` returns is heard, when there is something to hear.** Its type is `void`, and a host may hand back what `view.emit(address, e)` answers: `{ ok: true }`, or `{ ok: false, sentence }`. The map of a network with boxes (`maps`) waits for that, and says a refusal. No other first-party renderer reads it. A host that returns nothing is a correct host. Its step is sent, and nothing is claimed about it.
 
 Protocol 2.0 adds `onArrange({ property, value })`. A table declares
 `canArrange: true`. A header sends `sort` with the serialized field and

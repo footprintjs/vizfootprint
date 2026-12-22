@@ -174,7 +174,7 @@ The element can be an SVG, a canvas or a box around either. An SVG is read in it
 
 A walk, an area and a press on a line that stands for others record nothing, and say so.
 
-1. **The keyboard goes along with the person's own step, and with nobody else's.** It goes to the first mark inside, to the box they came from, or to the node beside that they pressed. When the map changes for another reason (an undo, a step in time, the assistant, a press on the path), it stays on its mark while that is drawn. A step that failed is over at once, and one that `act` answers nothing for is over with the next draw. The surface never takes the page's focus.
+1. **The keyboard goes along with the person's own step, and with nobody else's.** It goes only to the map that step asked for. It goes to the first mark inside, to the box they came from, or to the node beside that they pressed. When the map changes for another reason (an undo, a step in time, the assistant, a press on the path), it stays on its mark while that is drawn. A step that failed is over at once, and one that `act` answers nothing for is over with the next draw. The surface never takes the page's focus.
 2. **When the map changes, the words say where the person is** and how much is here: "Back of house. 2 boxes here, 2 beside, 3 lines."
 3. **A box says what a press does:** "Bakery, 2 inside, press to open". One that cannot open says why, and the way out.
 4. **A line that stands for others says how many,** and how many of them are selected. `networkSelectedInside(frame)(mark)` answers that number, for a line and for a box.
@@ -265,7 +265,7 @@ function draw() {
 }
 
 const view = createSessionView(sessionSource(session), { as: 'user' });
-const inside = networkInside(session, view, { views, columns, directed: true });
+const inside = networkInside(session, view, { views }); // the relations say which way an edge points
 const bound = bindNetwork(session, { views, columns });
 const act = (gesture, picture) => bound(gesture, picture, cause);
 const surface = networkSurface(svg, {

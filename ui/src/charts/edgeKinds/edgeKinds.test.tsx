@@ -32,7 +32,7 @@ import { columnsOf } from '../../primitives/scales.js';
 import { TextScale } from '../../theme/TextScale.js';
 import { LEGEND_CHAR } from '../legend/layout.js';
 import { edgeKinds } from './edgeKinds.js';
-import { kindName } from './kinds.js';
+import { kindName, SEVERAL_KINDS } from './kinds.js';
 import type { EdgeKindLook, EdgeKindsOptions } from './types.js';
 
 polyfillPointerEvent();
@@ -99,7 +99,51 @@ it('answers for a line that stands for several rows, by their places in the list
   const edges = ['hand', 'oven', 'hand', null].map(edgeOf);
   const read = edgeKinds({ field: 'how', looks: { hand: { label: 'By hand', light: true } } }).read(edges, 1);
   expect(read.under([0, 2])).toEqual({ kind: read.kindOf(0), words: read.wordsOf(0) });
-  expect(read.under([2, 1, 3, 0])).toEqual({ words: '2 kinds: 2 By hand, 1 oven, 1 with no kind' });
+  expect(read.under([2, 1, 3, 0])).toEqual({ kind: SEVERAL_KINDS, words: 'Several kinds: 2 By hand, 1 oven, 1 with no kind' });
+});
+
+describe('the legend where a line may stand for several edges', () => {
+  const under = (cells: readonly unknown[], several: boolean, options: Partial<EdgeKindsOptions> = {}) => {
+    const read = edgeKinds({ field: 'how', emit: () => {}, ...options }).read(cells.map(edgeOf), 1, several);
+    const page = read.withLegend(null, { viewBox: '0 0 420 100', width: 420, selection: undefined, apart: true });
+    const { container } = render(<>{page.under}</>);
+    return { container, read, last: entries(container).at(-1)! };
+  };
+
+  it('ends with the line for several kinds, which is two lines and takes no press', () => {
+    const { container, last } = under(['hand', 'oven', null], true);
+    expect([...legend(container).keys()]).toEqual(['hand', 'oven', 'no kind given', 'several kinds']);
+    expect([last.getAttribute('role'), last.getAttribute('aria-label'), last.hasAttribute('tabindex')]).toEqual(['img', 'several kinds', false]);
+    const [wide, gap] = [...last.querySelectorAll('line')] as unknown as [Element, Element];
+    expect([wide.getAttribute('class'), gap.getAttribute('class')]).toEqual(['vzf-net-edge vzf-net-kind vzf-net-double', 'vzf-net-gap']);
+    expect(['x1', 'y1', 'x2', 'y2'].map((at) => gap.getAttribute(at))).toEqual(['x1', 'y1', 'x2', 'y2'].map((at) => wide.getAttribute(at)));
+    expect(container.querySelectorAll('.vzf-net-gap')).toHaveLength(1);
+  });
+
+  it.each([
+    ['every line stands for one edge', ['hand', 'oven'], false, ['hand', 'oven']],
+    ['there is one kind', ['hand', 'hand'], true, ['hand']],
+    ['every edge has no kind', [null, ''], true, ['no kind given']],
+  ])('does not show it when %s', (_, cells, several, names) => {
+    expect([...legend(under(cells, several).container).keys()]).toEqual(names);
+  });
+
+  it('is thirty entries at most, that line among them', () => {
+    const { container } = under([], true, { names: Array.from({ length: 41 }, (_, i) => `step ${i}`) });
+    const names = entries(container).map((each) => each.querySelector('text')!.textContent);
+    expect([names.length, ...names.slice(-3)]).toEqual([30, 'step 27', 'and 13 more', 'several kinds']);
+    expect(entries(container).slice(-2).map((each) => each.getAttribute('aria-label'))).toEqual(['and 13 more kinds', 'several kinds']);
+  });
+
+  it('leaves room above a pressed entry when it stands apart, and the drawing gives it up', () => {
+    const { container, read, last } = under(['hand', 'oven'], true);
+    const top = (each: Element) => Number(/, (.*)\)/.exec(each.getAttribute('transform')!)![1]) + Number(each.querySelector('.vzf-key-hit')?.getAttribute('y') ?? 0);
+    expect(top(entries(container)[0]!)).toBe(6);
+    const height = Number(container.querySelector('svg')!.getAttribute('height'));
+    expect([read.roomIn(420, 300, true), read.roomIn(420, 300, false)]).toEqual([300 - height, 300 - height + 6]);
+    expect(top(last)).toBeLessThan(height);
+    expect(edgeKinds({ field: 'how' }).read([], 1, true).roomIn(420, 300, true)).toBe(300); // no legend, no room
+  });
 });
 
 describe('an entry of the legend', () => {

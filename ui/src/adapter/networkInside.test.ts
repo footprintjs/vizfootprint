@@ -158,6 +158,25 @@ describe('when nobody can say', () => {
     expect(inside.getState()).toEqual({ status: 'refused', rejected: 'table "asks" is not here at this step' });
   });
 
+  it('takes the ends and the direction the relations declare, and what a host gives before them', async () => {
+    const made = async (request: Partial<NetworkInsideRequest>, def = shopDef()) => {
+      const { session, view } = openShop(def);
+      await view.refresh();
+      const now = await settled(networkInside(session, view, { views: VIEWS, ...request }));
+      return now.status === 'ready' ? [now.columns.source, now.columns.target, now.map.directed] : now.rejected;
+    };
+    const silent = { ...shopDef(), relations: shopDef().relations!.map(({ end: _, ...relation }) => relation) } as ReturnType<typeof shopDef>;
+    expect(await made({})).toEqual(['from', 'to', true]);
+    expect(await made({ directed: false })).toEqual(['from', 'to', false]);
+    expect(await made({ columns: { source: 'from', target: 'to' } })).toEqual(['from', 'to', true]);
+    // the other way round nothing declares these two, so no direction is guessed
+    expect(await made({ columns: { source: 'to', target: 'from' } })).toEqual(['to', 'from', false]);
+    expect(await made({ columns: { source: 'from', target: 'from' } })).toEqual(['from', 'from', false]);
+    expect(await made({ columns: { source: 'to', target: 'from' }, directed: true })).toEqual(['to', 'from', true]);
+    expect(await made({ columns: { source: 'from', target: 'to' } }, silent)).toEqual(['from', 'to', false]);
+    expect(await made({}, silent)).toBe('nothing says which two columns of "asks" name the ends of an edge; declare `end: \'source\'` and `end: \'target\'` on its relations to "places", or pass `columns`');
+  });
+
   it('hands on what the session refuses, keeps saying it, and asks again at the next change', async () => {
     const shop = watched();
     shop.answerBy(async ({ table }, read) => (table === 'asks' ? { ok: false, reason: 'engine', rejected: 'the engine is busy' } as ViewQueryResult : read()));

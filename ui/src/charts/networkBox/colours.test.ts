@@ -47,6 +47,7 @@ describe('the colours of a box', () => {
     expect(painted).toEqual([
       ['.vzf-net-box :is(text, .vzf-net-box-name)', 'fill: CanvasText;'],
       ['.vzf-net-box-ground', 'fill: Canvas; stroke: CanvasText;'],
+      ['.vzf-net-box-sides', 'stroke: CanvasText;'],
       ['.vzf-net-box-pill', 'fill: Canvas; stroke: CanvasText;'],
       ['.vzf-net-box .vzf-net-box-sign', 'fill: CanvasText;'],
       ['.vzf-net-box-sign-mark', 'stroke: Canvas;'],

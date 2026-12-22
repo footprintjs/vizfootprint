@@ -16,7 +16,7 @@ export interface NetworkPathProps {
   /** The frame the surface was shown last. */
   readonly frame: NetworkFrame;
   /** Takes each press, as the surface's `act` does. Return what became of it, and a refusal is shown. */
-  readonly act: (gesture: NetworkGesture, picture: NetworkPicture) => Promise<NetworkAnswer> | void;
+  readonly act: (gesture: NetworkGesture, picture: NetworkPicture) => Promise<NetworkAnswer | undefined> | void;
   /** What the first map is called. Default "All". */
   readonly first?: string;
   readonly className?: string;

@@ -5,6 +5,7 @@ import type { RenderRow, RenderSelection } from '../../contract/types.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ChartDomain } from '../../primitives/scales.js';
 import type { NetworkAutoLayout } from './autoLayout.js';
+import type { NetworkMapsState } from './networkMaps.js';
 import type { LocatePort, MarkScreen } from '../../contract/locate.js';
 import type { NetworkEdgeKind, NetworkEdgeKinds } from '../edgeKinds/types.js';
 
@@ -30,6 +31,8 @@ export interface NetworkNode {
    * (honest: no evidence, no dimming) — the `<VizScatter>` rule.
    */
   readonly row?: RenderRow;
+  /** Experimental. On a map of boxes the chart sets it: this is a box, with so many nodes and boxes directly in it. `row` is there when a row describes the box. */
+  readonly box?: { readonly inside: number };
 }
 
 /**
@@ -231,7 +234,7 @@ export interface VizNetworkProps {
    * Experimental. The edges point from `source` to `target`, so they get arrows. A host without a session says it here.
    *
    * THIS PROP AND THE SIX BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge`,
-   * `edgeKinds`, `edgeLabelsOnFocus` and `layout`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
+   * `edgeKinds`, `edgeLabelsOnFocus`, `layout` and `maps`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
    * stop with the arrow keys inside. Without any of them it is the classic drawing, byte for byte as in 11.2.0.
    */
   readonly directed?: boolean;
@@ -251,6 +254,12 @@ export interface VizNetworkProps {
    * layout runs again when a node, a size or an edge changes, or the layout itself: make your own once, outside a render.
    */
   readonly layout?: NetworkAutoLayout;
+  /**
+   * Experimental. GO INSIDE A BOX: the state of `networkMaps`, whole, also while it loads. The chart then draws the map
+   * that is open, with the path on top, and `nodes` and `edges` say what stands on it. It needs a `layout`. A walk and
+   * `domain` are not read. Let `onEmit` and `edgePress.emit` return what the host answers, and a refusal is said.
+   */
+  readonly maps?: NetworkMapsState;
   /** Experimental. The columns a node says more with. The assistant reads their names and labels, and never a cell. It does not choose a drawing. */
   readonly nodeChannels?: NetworkNodeChannels;
   /**

@@ -4,8 +4,9 @@
  * a hover or the focus never makes the picture again: it is kept until something it is made of changes. That holds for
  * the places a layout finds too, so a layout runs once for one network.
  */
-import { useRef } from 'react';
-import { networkOf, networkPicture, type Network, type NetworkColumns, type NetworkPicture } from 'vizfootprint/interaction';
+import { useRef, type JSX, type ReactNode } from 'react';
+import { networkOf, networkPicture, type Network, type NetworkMark, type NetworkColumns, type NetworkPicture } from 'vizfootprint/interaction';
+import type { NetworkSurfaceFrame, NetworkSurfaceOptions } from '../../binding/network/surface.js';
 import { cellOf } from '../../contract/rowValues.js';
 import { slotValue } from '../../primitives/slotValues.js';
 import { placedNode } from '../positions/network.js';
@@ -24,6 +25,20 @@ export interface DrawnNetwork {
   readonly map?: MapBox;
 }
 
+/** What the drawing of a map of boxes adds to the drawing of a network (`./MapNetwork.tsx`). There the host's lists follow the marks, one for one. */
+export interface MapParts {
+  readonly title: string;
+  readonly desc: string;
+  /** Why nothing is drawn now. The element stays, and with it the focus. */
+  readonly unavailable: string | undefined;
+  readonly frame: Pick<NetworkSurfaceFrame, 'boxes' | 'nameOf' | 'wordsOf' | 'silent'>;
+  readonly act: NetworkSurfaceOptions['act'];
+  /** What a press on this mark does, when its words do not say it. */
+  readonly hint: (mark: NetworkMark) => string | false;
+  /** The drawing with the path on top. */
+  readonly around: (drawing: ReactNode, frame: NetworkSurfaceFrame) => JSX.Element;
+}
+
 /** The outline of each node, and what was thrown where a slot had none to give. */
 export interface NodeShapes {
   readonly shapes: readonly NetworkNodeShape[];
@@ -34,6 +49,9 @@ export interface NodeShapes {
 export const NO_CHANNELS: NetworkNodeChannels = {};
 
 const PRESS = 12;
+/** A line is pressed from 12 px on either side, 24 px in all (WCAG 2.2, target size). The nearest line still wins. */
+export const pressable = (made: NetworkPicture): NetworkPicture => ({ ...made, markAt: (at, reach) => made.markAt(at, Math.max(reach, PRESS)) });
+
 const LARGEST = 10_000; // px: far past any chart, and far inside the limit of a picture
 
 /**
@@ -146,8 +164,7 @@ function draw({ columns, nodes, edges, places, width, height, directed, layout }
   } catch (error) {
     return { rejected: (error as Error).message }; // a node far outside the window `domain` names
   }
-  // a line is pressed from 12 px on either side, 24 px in all (WCAG 2.2, target size). The nearest line still wins
-  const picture: NetworkPicture = { ...made, markAt: (at, reach) => made.markAt(at, Math.max(reach, PRESS)) };
+  const picture = pressable(made);
   return { network: typed, picture, columns, viewBox: viewBoxOf(picture, width, height), ...layout?.boxOf(picture) };
 }
 

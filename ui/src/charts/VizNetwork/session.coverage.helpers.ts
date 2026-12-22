@@ -44,7 +44,7 @@ export interface BakeryOptions {
   readonly caption?: string;
   /** Every read of a table takes this many milliseconds. */
   readonly slow?: number;
-  /** The host does not hand back what became of an emission, as the guide's own does. */
+  /** The host hands nothing back from `emit`. By default it hands back the promise of the act. The chart sends the same steps to both. */
   readonly silent?: boolean;
   readonly renderer?: NetworkRendererOptions;
   readonly theme?: ThemeVars;
@@ -131,7 +131,7 @@ export async function openBakery(el: HTMLElement, { numbers = false, tree, ends 
     /** Do it, wait until what it sent has landed, and draw what the session then says. */
     const settle = async (gesture: () => unknown = () => undefined) => {
       await within(async () => { await gesture(); });
-      // what is shown may make the chart send once more
+      // a gesture may send several steps, and each of them lands and is drawn on its own. Go on until none was sent since
       for (let seen: unknown; seen !== landed;) {
         seen = landed;
         await within(async () => { await seen; await show(); });

@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupList } from 'vizfootprint/def';
 import { GROUP_DASHES } from '../groups/groups.js';
-import { heldCells, kindName, kindsTogether, kindWords, NO_KIND, readKinds, sharedLines } from './kinds.js';
+import { heldCells, kindName, kindsTogether, kindWords, NO_KIND, readKinds, SEVERAL_KINDS, sharedLines } from './kinds.js';
 import type { EdgeKindLook, EdgeLine, NetworkEdgeKind } from './types.js';
 
 function chance(seed: number) {
@@ -67,7 +67,7 @@ describe('the look of a kind, over 2,000 tables', () => {
       }
       const given = free.map(({ line }) => line).filter((line) => line !== 'solid');
       expect(new Set(given).size, why).toBe(given.length);
-      for (const kind of whole.kinds) expect(kind.dash, why).toBe(GROUP_DASHES[LINES.indexOf(kind.line)]);
+      for (const kind of whole.kinds) expect(kind.dash, why).toBe(GROUP_DASHES[LINES.indexOf(kind.line as EdgeLine)]);
     }
   });
 });
@@ -125,13 +125,19 @@ describe('one line for several rows', () => {
   const { of } = readKinds({ call: { label: 'Measured', line: 'dotted' }, config: { label: 'In settings only', line: 'dashed', light: true } }, [], []);
 
   it.each([
-    [['call', 'call', 'call'], 'call', 'Kind: Measured'],
-    [['config'], 'config', 'Kind: In settings only'],
-    [[null, ''], undefined, 'No kind given'],
-    [['call', 'config', 'call', 'call'], 'none', '2 kinds: 3 Measured, 1 In settings only'],
-    [['config', null, ''], 'none', '1 kind: 1 In settings only, 2 with no kind'],
-    [[...Array.from({ length: 1200 }, () => 'call'), 'config'], 'none', '2 kinds: 1,200 Measured, 1 In settings only'],
-  ])('%j', (cells, look, words) => { expect(kindsTogether(cells.map(of))).toEqual({ words, ...(look !== 'none' && { kind: of(look) }) }); });
+    [['call', 'call', 'call'], of('call'), 'Kind: Measured'],
+    [['config'], of('config'), 'Kind: In settings only'],
+    [[null, ''], NO_KIND, 'No kind given'],
+    [['call', 'config', 'call', 'call'], SEVERAL_KINDS, 'Several kinds: 3 Measured, 1 In settings only'],
+    [['config', null, ''], SEVERAL_KINDS, 'Several kinds: 1 In settings only, 2 with no kind'],
+    [[...Array.from({ length: 1200 }, () => 'call'), 'config'], SEVERAL_KINDS, 'Several kinds: 1,200 Measured, 1 In settings only'],
+  ])('%j', (cells, kind, words) => { expect(kindsTogether(cells.map(of))).toEqual({ kind, words }); });
+
+  it('of several kinds has a line that no kind can have, whatever a host asks for', () => {
+    const { kinds } = readKinds({ call: { line: 'double' as never } }, ['a', 'b', 'c', 'd', 'e', 'f'], ['call', null, Number.NaN]);
+    expect(kinds.map(({ line }) => line)).not.toContain(SEVERAL_KINDS.line);
+    expect(kinds).toHaveLength(9);
+  });
 
   it('says nothing where no row is under the line', () => {
     expect(kindsTogether([])).toEqual({ words: '' });
@@ -139,7 +145,7 @@ describe('one line for several rows', () => {
 
   it('tells two kinds apart that a host calls the same', () => {
     const same = readKinds({ a: { label: 'Call', line: 'dashed' }, b: { label: 'Call', line: 'dashed' } }, [], []);
-    expect(kindsTogether(['a', 'b'].map(same.of))).toEqual({ words: '2 kinds: 1 Call, 1 Call' });
+    expect(kindsTogether(['a', 'b'].map(same.of))).toEqual({ kind: SEVERAL_KINDS, words: 'Several kinds: 1 Call, 1 Call' });
   });
 });
 

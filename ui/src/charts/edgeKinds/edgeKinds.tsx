@@ -18,7 +18,7 @@ import { LEGEND_CHAR, LEGEND_ROW, layoutLegend, LINE_SWATCH } from '../legend/la
 import { PAD } from '../VizNetwork/layout.js';
 import { kindClass } from '../VizNetwork/marks.js';
 import type { NetworkEdge } from '../VizNetwork/types.js';
-import { heldCells, kindName, kindsTogether, kindWords, readKinds, sharedLines } from './kinds.js';
+import { heldCells, kindName, kindsTogether, kindWords, readKinds, SEVERAL_KINDS, sharedLines } from './kinds.js';
 import type { EdgeKindsOptions, NetworkEdgeKind, NetworkEdgeKinds } from './types.js';
 
 /**
@@ -34,16 +34,23 @@ export function edgeKinds({ field, label = field, looks = {}, names = [], emit }
   const cellIn = ({ row }: NetworkEdge): unknown => (row === undefined ? undefined : cellOf(row, field));
   return {
     field, ...(emit && { emit }),
-    read(edges, textScale) {
+    read(edges, textScale, several = false) {
       const cells = edges.map(cellIn);
       const { kinds, of } = readKinds(looks, names, cells);
       const kindOf = (row: number) => of(cells[row]);
-      const shown = kinds.length > LEGEND_LIMIT ? kinds.slice(0, LEGEND_LIMIT - 1) : kinds;
+      const mixed = several && kinds.length > 1, most = LEGEND_LIMIT - Number(mixed);
+      const shown = kinds.length > most ? kinds.slice(0, most - 1) : kinds;
       const more = kinds.length - shown.length;
+      /** The entries after the kinds. Neither is a kind, so neither takes a press. */
+      const rest: readonly LegendItem[] = [
+        ...(more ? [{ key: 'more', text: `and ${more} more`, name: `and ${more} more kinds` }] : []),
+        ...(mixed ? [{ key: 'several', text: SEVERAL_KINDS.label, name: SEVERAL_KINDS.label, line: strokeOf(SEVERAL_KINDS) }] : []),
+      ];
+      const spaceAbove = (apart: boolean) => (apart && kinds.length ? ABOVE : 0);
       const shared = sharedLines(kinds), letter = LEGEND_CHAR * textScale;
       const layout = (width: number) => {
         // a name is cut to its room, and whole in the accessible name of its entry and of each edge
-        const texts = [...shown.map((kind) => kind.label), ...(more ? [`and ${more} more`] : [])].map((text) => clipToWidth(text, width - LINE_SWATCH, letter, columnsOfCharacter).text);
+        const texts = [...shown.map((kind) => kind.label), ...rest.map(({ text }) => text)].map((text) => clipToWidth(text, width - LINE_SWATCH, letter, columnsOfCharacter).text);
         const { items, height } = layoutLegend(texts, width, LINE_SWATCH, (text) => columnsOf(text) * textScale);
         // a sentence is never cut: it takes the rows it needs
         const notes = shared.map((sentence) => {
@@ -55,16 +62,16 @@ export function edgeKinds({ field, label = field, looks = {}, names = [], emit }
         });
         return { texts, items, notes, under: height * textScale, height: (height + notes.flat().length * LEGEND_ROW) * textScale };
       };
-      const legend = (width: number, selection: RenderSelection | undefined) => {
-        const { texts, items, notes, under, height } = layout(width - PAD.l - PAD.r);
+      const legend = (width: number, selection: RenderSelection | undefined, above: number) => {
+        const { texts, items, notes, under, height } = layout(width - PAD.l - PAD.r), top = above + TOP;
         const entries = legendEntries({ field, kinds: shown, cells, emit, selection });
-        return { height, drawn: (
+        return { height: above + height, drawn: (
           <>
             <LegendBand
-              className="vzf-net-kinds" label={`kinds of edges by ${label}`} field={field} left={PAD.l} top={TOP} layout={items} scale={textScale}
-              items={texts.map((text, i) => ({ text, ...entries[i] ?? { key: 'more', name: `${text} kinds` } }))}
+              className="vzf-net-kinds" label={`kinds of edges by ${label}`} field={field} left={PAD.l} top={top} layout={items} scale={textScale}
+              items={texts.map((text, i) => ({ ...entries[i] ?? rest[i - entries.length]!, text }))}
             />
-            <SharedLines notes={notes} first={TOP + under + BASELINE * textScale} row={LEGEND_ROW * textScale} />
+            <SharedLines notes={notes} first={top + under + BASELINE * textScale} row={LEGEND_ROW * textScale} />
           </>
         ) };
       };
@@ -84,10 +91,10 @@ export function edgeKinds({ field, label = field, looks = {}, names = [], emit }
           };
         },
         // a legend never takes more than half: a chart that is too small for both grows
-        roomIn: (width, height) => Math.max(height - layout(width - PAD.l - PAD.r).height, height / 2),
+        roomIn: (width, height, apart) => Math.max(height - spaceAbove(apart) - layout(width - PAD.l - PAD.r).height, height / 2),
         withLegend(drawing, { viewBox, width, selection, apart }) {
           if (kinds.length === 0) return { viewBox, drawn: drawing, under: null };
-          const { height, drawn } = legend(width, selection);
+          const { height, drawn } = legend(width, selection, spaceAbove(apart));
           if (apart) {
             const under = <svg className="vzf-net-below" data-vzf-part="under" viewBox={`0 0 ${width} ${height}`} width={width} height={height}>{drawn}</svg>;
             return { viewBox, drawn: drawing, under };
@@ -113,6 +120,12 @@ export function edgeKinds({ field, label = field, looks = {}, names = [], emit }
 
 /** The space above the legend, and from the top of a row to the foot of its letters, as the legend sets its own. */
 const TOP = 2, BASELINE = 7.5;
+/** More space above a legend that stands apart: between the edge of the map and the ring of a pressed entry. */
+const ABOVE = 6;
+
+/** The line of a kind in the legend, as {@link EdgeMark} draws it. */
+const strokeOf = (kind: NetworkEdgeKind): NonNullable<LegendItem['line']> =>
+  ({ className: `vzf-net-edge${kindClass(kind)}`, dash: kind.dash, ...(kind.line === 'double' && { gap: 'vzf-net-gap' }) });
 
 /** The sentences under the entries. One text for each, whatever its rows, so an exported picture and a screen reader get the whole sentence. */
 function SharedLines({ notes, first, row }: { readonly notes: readonly (readonly string[])[]; readonly first: number; readonly row: number }): JSX.Element[] {
@@ -154,8 +167,8 @@ function legendEntries({ field, kinds, cells, emit, selection }: Entries): Omit<
   const odd = new Set(cells.map(kindName).filter((name) => name !== undefined && !held.has(name)));
   const set = selectedSet(undefined, ownClause(selection)?.field === field ? selection : undefined);
   return kinds.map((kind) => {
-    const { name, label, dash } = kind;
-    const entry = { key: name === undefined ? 'none' : `kind ${name}`, line: { className: `vzf-net-edge${kindClass(kind)}`, dash } };
+    const { name, label } = kind;
+    const entry = { key: name === undefined ? 'none' : `kind ${name}`, line: strokeOf(kind) };
     if (!emit || name === undefined || odd.has(name)) return { ...entry, name: label };
     const here = values.filter((value) => value.name === name).map(({ cell }) => cell);
     const chosen = set.values.find((value) => (here.length ? here.some((cell) => sameValue(value, cell)) : kindName(value) === name));

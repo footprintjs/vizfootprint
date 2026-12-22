@@ -202,6 +202,23 @@ describe('the frame of the map', () => {
     expect(style()).toContain('height: 0px');
   });
 
+  it('sets the notes as far apart as their letters are large, and gives them the room', () => {
+    const lost = [...edges, edge('flour', 'jam')], gone = autoLayout({ name: 'short', place: (input) => layered.place(input).map((place, i) => (i === 3 ? null : place)) });
+    const at = (textScale: number) => {
+      const { container } = render(<TextScale.Provider value={textScale}>{chart({ height: 300, edges: lost, layout: gone })}</TextScale.Provider>);
+      const notes = container.querySelector('.vzf-net-notes')!;
+      const answer = { texts: [...notes.querySelectorAll('text')].map((note) => note.textContent), ys: [...notes.querySelectorAll('text')].map((note) => Number(note.getAttribute('y'))), room: Number(notes.getAttribute('height')), frame: parseFloat((frameOf(container) as HTMLElement).style.height) };
+      cleanup();
+      return answer;
+    };
+    const [one, two] = [at(1), at(2)];
+    expect(one.ys.length).toBeGreaterThan(1);
+    expect(one.ys).toEqual(one.ys.map((_, i) => 16 + 11 * i));
+    expect(two.texts).toEqual(one.texts);
+    expect(two.ys).toEqual(one.ys.map((y) => 2 * y));
+    expect([one.room + one.frame, two.room]).toEqual([300, 2 * one.room]);
+  });
+
   it('holds the whole map also in a chart far smaller than it, where a drawing with places of the host would be cut', () => {
     const { container } = render(chart({ width: 60, height: 40, node: boxNode() }));
     const [x, y, w, h] = boxOf(container);
@@ -282,6 +299,23 @@ describe('the frame of the map', () => {
     expect([ringed(), frame.scrollLeft]).toEqual([undefined, 123]);
   });
 
+  it('follows the mark of the keyboard also when only the corner of the map moves', () => {
+    page();
+    const show = (lines: readonly NetworkEdge[]) => chart({ node: boxNode(), layout: row, edges: lines });
+    const { container, rerender } = render(show([]));
+    const svg = svgOf(container), frame = frameOf(container);
+    act(() => svg.focus());
+    fireEvent.keyDown(svg, { key: 'End' });
+    const id = container.querySelector('.vzf-net-ring')!.closest('[data-node]')!.getAttribute('data-node')!;
+    const [place, corner] = [placeOf(container, id), boxOf(container).slice(0, 2)];
+    frame.scrollLeft = 400;
+    // a line from a node to itself reaches past the edge, so the map begins further out and every mark moves on the page
+    rerender(show([edge('flour', 'flour')]));
+    expect(placeOf(container, id)).toEqual(place);
+    expect(boxOf(container).slice(0, 2)).not.toEqual(corner);
+    expect(Math.min(onPage(container, id).clientX - 84, 200 - onPage(container, id).clientX - 84)).toBeCloseTo(13, 5);
+  });
+
   describe('when the page changes its size', () => {
     let changed: () => void = () => undefined;
     // the first stands at the top, far to the right
@@ -306,6 +340,14 @@ describe('the frame of the map', () => {
       expect(frame.scrollLeft).toBe(40);
       unmount();
       expect(ended).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens on the left side of a box that is wider than the tab', () => {
+      watched();
+      page(0, 0);
+      const { container } = render(chart({ node: boxNode(), layout: far, edges: [] }));
+      resize(120, 150);
+      expect(onPage(container, 'flour').clientX - 84).toBeCloseTo(13, 5);
     });
 
     it('keeps the mark of the keyboard in view by the least move, unless a person scrolled away from it', () => {

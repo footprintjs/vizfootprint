@@ -7,6 +7,8 @@ import type { BoxTexts, Tone } from './texts.js';
 export interface NetworkBoxProps {
   readonly texts: BoxTexts;
   readonly size: BoxSize;
+  /** Something is inside: a line down each side, as a flowchart marks a step that holds others. */
+  readonly holds?: boolean | undefined;
   /** In the chart's own selection, or left out by it. The chart draws the focus and the fade around any node. */
   readonly chosen?: 'selected' | 'excluded' | undefined;
 }
@@ -18,7 +20,7 @@ const SIGNS: Readonly<Record<Tone, { readonly outline: string; readonly mark: st
   bad: { outline: 'M-5,-5H5V5H-5Z', mark: 'M-2.2,-2.2L2.2,2.2M2.2,-2.2L-2.2,2.2' },
 };
 
-export function NetworkBox({ texts, size, chosen }: NetworkBoxProps): JSX.Element {
+export function NetworkBox({ texts, size, chosen, holds }: NetworkBoxProps): JSX.Element {
   const { width, height, textScale } = size;
   const { name, subtitle, status, sign, badge } = boxDrawing(texts, size);
   const small = BOX.small.font * textScale;
@@ -34,6 +36,7 @@ export function NetworkBox({ texts, size, chosen }: NetworkBoxProps): JSX.Elemen
       direction="ltr"
     >
       <rect className="vzf-net-box-ground" x={border / 2} y={border / 2} width={width - border} height={height - border} rx={4} strokeWidth={border} />
+      {holds && <path className="vzf-net-box-sides" d={`M${5 * textScale},0V${height}M${width - 5 * textScale},0V${height}`} />}
       {write(name, 'name', BOX.name.font * textScale)}
       {subtitle.map((line, i) => write(line, 'subtitle', small, i))}
       {sign && (

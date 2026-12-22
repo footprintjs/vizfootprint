@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { ClassicNetwork } from './classic.js';
-import { PicturedNetwork } from './pictured.js';
+import { PicturedNetwork, Refused } from './pictured.js';
 import type { VizNetworkProps } from './types.js';
 
 /**
@@ -9,6 +9,8 @@ import type { VizNetworkProps } from './types.js';
  * Every other one is the classic chart.
  */
 export function VizNetwork(props: VizNetworkProps): JSX.Element {
-  const { directed, edgePress, node, edge, edgeKinds, edgeLabelsOnFocus, layout } = props;
+  const { directed, edgePress, node, edge, edgeKinds, edgeLabelsOnFocus, layout, maps } = props;
+  // JavaScript may hand in the state of `networkInside`, which draws nothing
+  if (maps) return maps.drawing ? <maps.drawing.Chart {...props} maps={maps} /> : <Refused viewId={props.viewId} why="its maps are the state of networkMaps(session, view, { views })" />;
   return directed || edgePress || node || edge || edgeKinds || edgeLabelsOnFocus || layout ? <PicturedNetwork {...props} /> : <ClassicNetwork {...props} />;
 }

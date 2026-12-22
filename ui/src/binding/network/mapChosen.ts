@@ -21,14 +21,14 @@ const answers = new WeakMap<NetworkFrame, OnMap>();
 export function chosenOnMap(frame: NetworkFrame, map: NetworkMap): OnMap {
   const known = answers.get(frame);
   if (known) return known;
-  const { selection, edgeSelection, columns: { source, target, edgeKey } } = frame;
+  const { selection, edgeSelection, edgeFacts, columns: { source, target, edgeKey } } = frame;
   const { whole: { nodes, edges } } = map;
   const own = ownClause(selection);
   const pick = own ? clauseFromWire(own.kind, own.field, own.value, own.fields) : null;
-  const ofEdge = judge(edgeSelection, [source, target, edgeKey]);
+  const ofEdge = judge(edgeSelection, [source, target, edgeKey, edgeFacts?.field]);
   const answer: OnMap = {
     ...(pick && map.chosen(pick)),
-    rows: ofEdge && new Set(edges.filter((e) => ofEdge({ ...(edgeKey !== undefined && { [edgeKey]: e.key }), [source]: nodes[e.source]!.key, [target]: nodes[e.target]!.key })).map(({ row }) => row)),
+    rows: ofEdge && new Set(edges.filter((e) => ofEdge({ ...(edgeFacts?.field !== undefined && { [edgeFacts.field]: edgeFacts.cellOf?.(e) }), ...(edgeKey !== undefined && { [edgeKey]: e.key }), [source]: nodes[e.source]!.key, [target]: nodes[e.target]!.key })).map(({ row }) => row)),
   };
   answers.set(frame, answer);
   return answer;

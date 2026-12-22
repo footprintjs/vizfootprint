@@ -25,7 +25,7 @@ export { VizFrame, FRAME_PADS, CAPTION_ROOM, isFrameChartKind, framePad, framePl
 export type { VizFrameProps, VizFrameLayer, FrameChartKind, FrameAxis, FrameLayerDraw, FramePad, FramePlotBox } from './VizFrame.js';
 // where a chart shows its one warning collection: a list above the plot, or a badge overlaid in its corner
 export type { WarningPlacement } from './frameWarnings/WarningNotes.js';
-export { VizNetwork, autoLayout, type NetworkAutoLayout } from './VizNetwork.js';
+export { VizNetwork, autoLayout, type NetworkAutoLayout, networkMaps, type NetworkMaps, type NetworkMapsState, type NetworkMapDrawing } from './VizNetwork.js';
 export { boxNode, type BoxNodeOptions } from './networkBox/boxNode.js';
 export type { VizNetworkProps, NetworkNode, NetworkEdge, NetworkWalk, NetworkEdgePress, NetworkNodeSlot, NetworkNodeShape, NetworkNodeMark, NetworkNodeSetting, NetworkNodeChannels, NetworkNodeColumn, NetworkEdgeMark, NetworkMarkState } from './VizNetwork.js';
 // a network's edges by kind, as a part the chart is handed

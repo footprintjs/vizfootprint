@@ -25,6 +25,7 @@ boxName(texts); // 'Oven · stone · stopped (bad) · 0'
 4. **A cell that is missing or blank says nothing, and so does one of invisible characters. A 0 is a value.** The chart says the name ([nodeName](../VizNetwork/nodeName.ts)): the label, or the key without one. A number there names something, so it keeps its digits as a category on an axis does. Any other number is an amount: `1,234`.
 5. **`tone` is one of `good`, `warning` and `bad`, spelled like that.** Anything else is neutral and has no sign. The three signs differ in outline and in the mark inside, so colour is never the only difference. A tone with no status beside it says its own word.
 6. **A selection is worn on the border**, as on a circle: 2 px in the ink when selected, dashed when left out. The border is drawn inside the box, so a line that ends at the box ends at its border. The chart fades a box, and draws the ring of the keyboard 3 px outside it. A box can be selected and wear the ring, and the two stay apart.
+7. **A box that holds others has a line down each side**, as a flowchart marks a step that has steps of its own. Only [a map of boxes](../VizNetwork/README.md#going-inside-a-box) draws one. Its badge says how much is directly in it. A box with a row of its own shows the bound `badge` column instead. A box with nothing inside has no such lines.
 
 ## Where the look comes from
 
