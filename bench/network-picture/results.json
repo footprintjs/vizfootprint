@@ -1,0 +1,106 @@
+{
+ "head": "02589345",
+ "ranAt": "2026-12-22T03:37:05.348Z",
+ "node": "v24.21.0",
+ "measures": [
+  {
+   "size": "control",
+   "arm": "a block of 40 ms",
+   "median": 40.00704100000007,
+   "p95": 40.012625000000014,
+   "n": 25
+  },
+  {
+   "size": "300 nodes, 450 edges",
+   "arm": "the picture, lines straight",
+   "median": 0.8249590000000353,
+   "p95": 1.0721659999999247,
+   "n": 25
+  },
+  {
+   "size": "300 nodes, 450 edges",
+   "arm": "the picture, lines going around",
+   "median": 63.84195799999998,
+   "p95": 90.14195800000016,
+   "n": 25
+  },
+  {
+   "size": "300 nodes, 450 edges",
+   "arm": "the first question at a point",
+   "median": 0.7404999999998836,
+   "p95": 1.1280829999996058,
+   "n": 25
+  },
+  {
+   "size": "300 nodes, 450 edges",
+   "arm": "a later question at a point",
+   "median": 0.014932168000000275,
+   "p95": 0.024689000000000304,
+   "n": 25
+  },
+  {
+   "size": "300 nodes, 450 edges",
+   "arm": "a key",
+   "median": 0.005038249999999607,
+   "p95": 0.007281084000000192,
+   "n": 25
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "arm": "the picture, lines straight",
+   "median": 8.768167000000176,
+   "p95": 10.64758299999994,
+   "n": 25
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "arm": "the picture, lines going around",
+   "median": 832.4748340000006,
+   "p95": 924.8045420000017,
+   "n": 25
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "arm": "the first question at a point",
+   "median": 5.183207999998558,
+   "p95": 6.386332999998558,
+   "n": 25
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "arm": "a later question at a point",
+   "median": 0.04479091800000606,
+   "p95": 0.05976166599999851,
+   "n": 25
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "arm": "a key",
+   "median": 0.02438100000000122,
+   "p95": 0.026020415999999387,
+   "n": 25
+  }
+ ],
+ "counts": [
+  {
+   "size": "300 nodes, 450 edges",
+   "nodesWithoutPlace": 0,
+   "nodesOverlapping": 120,
+   "edgesWithoutPlace": 0,
+   "edgesWithoutRoom": 0,
+   "edgesBehindNodes": 329,
+   "edges": 450,
+   "drawn": 450
+  },
+  {
+   "size": "1000 nodes, 4000 edges",
+   "nodesWithoutPlace": 0,
+   "nodesOverlapping": 408,
+   "edgesWithoutPlace": 0,
+   "edgesWithoutRoom": 0,
+   "edgesBehindNodes": 3546,
+   "edges": 4000,
+   "drawn": 4000
+  }
+ ]
+}
