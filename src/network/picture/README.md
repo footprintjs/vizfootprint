@@ -1,9 +1,9 @@
 # The picture of a network
 
-[`networkPicture`](picture.ts) takes a network and a place and a shape for each node. It answers everything a drawing, a pointer and a key press need, as plain data. It knows no renderer, no color and no session, so any drawing can use it. No public entry exports it yet.
+[`networkPicture`](picture.ts) takes a network and a place and a shape for each node. It answers everything a drawing, a pointer and a key press need, as plain data. It knows no renderer, no color and no session, so any drawing can use it. `vizfootprint/interaction` exports it, and it is **Experimental**.
 
 ```ts
-import { networkPicture } from './picture.js';
+import { networkPicture } from 'vizfootprint/interaction';
 
 const network = {
   directed: true,
@@ -17,7 +17,7 @@ picture.next({ node: 0 }, 'ArrowRight'); // { edge: 0, from: 'source' }
 picture.counts.edgesBehindNodes;         // 'not checked'
 ```
 
-Places are in pixels and y grows downward. A place is the middle of a circle (`r`) or of a box (`width`, `height`), and each node may have its own. A node with no place is `undefined` in the list, or has a coordinate that is not a finite number. A size below 0, and a node that ends less than 500 px inside the limit of a plot (1 billion px from 0), are refused with the node's number. Every place that is accepted can be drawn and pressed. Keep the answer until places, sizes or edges change. The same input gives the same picture, and hover and selection are not part of it.
+Places are in pixels and y grows downward. A place is the middle of a circle (`r`) or of a box (`width`, `height`), and each node may have its own. A node with no place is `null` or `undefined` in the list, or has a coordinate that is not a finite number. A size below 0, and a node that ends less than 500 px inside the limit of a plot (1 billion px from 0), are refused with the node's number. Every place that is accepted can be drawn and pressed. Keep the answer until places, sizes or edges change. The same input gives the same picture, and hover and selection are not part of it.
 
 | Module | Its one job |
 | --- | --- |

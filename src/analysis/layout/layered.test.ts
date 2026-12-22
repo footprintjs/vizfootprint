@@ -14,8 +14,9 @@ import { placesOf, type LayoutInput } from './slot.js';
 type Edge = readonly [number, number];
 const NETWORKS = randomNetworks(400);
 const boxes = (n: number) => Array.from({ length: n }, () => ({ width: 100, height: 40 }));
-const input = (n: number, edges: readonly Edge[]): LayoutInput => ({ nodes: boxes(n), edges, directed: true, options: {} });
-const place = (network: LayoutInput) => placesOf(layered, network) as (readonly [number, number])[];
+const input = (n: number, edges: readonly Edge[]): LayoutInput => ({ nodes: boxes(n), edges: edges.map(([source, target]) => ({ source, target })), directed: true });
+const pairsOf = ({ edges }: LayoutInput): Edge[] => edges.map(({ source, target }) => [source, target]);
+const place = (network: LayoutInput) => placesOf(layered, network).map((at) => [at!.x, at!.y] as const);
 
 /** Every node one can come to from `start`, following the edges. */
 function reached(start: number, edges: readonly Edge[]): ReadonlySet<number> {
@@ -36,7 +37,7 @@ const apart = (a: Sides, b: Sides) => a.right <= b.left || b.right <= a.left || 
 
 /** What makes a map legal, whatever the order of its edge rows. */
 function expectLegal(network: LayoutInput, places: readonly (readonly [number, number])[]): void {
-  const { nodes, edges } = network;
+  const { nodes } = network, edges = pairsOf(network);
   const each = nodes.map((_, v) => sidesOf(network, places, [v]));
   each.forEach((a, i) => each.slice(0, i).forEach((b) => expect(apart(a, b), 'two nodes overlap').toBe(true)));
   const pieces = piecesOf(downwardOf(nodes.length, edges)).map((piece) => sidesOf(network, places, piece));
@@ -66,7 +67,7 @@ describe('layered', () => {
   it('keeps every number it has recorded, since a replay lays the network out again', () => {
     for (const { edges, places } of RECORDED_MAPS) {
       const nodes = places.map(() => ({ width: 128, height: 48 }));
-      expect(place({ nodes, edges, directed: true, options: {} })).toEqual(places);
+      expect(place({ ...input(places.length, edges), nodes })).toEqual(places);
     }
   });
 
@@ -108,8 +109,8 @@ describe('layered', () => {
   });
 
   it('leaves no layer empty', () => {
-    for (const { nodes, edges } of NETWORKS) {
-      const below = downwardOf(nodes.length, edges);
+    for (const network of NETWORKS) {
+      const below = downwardOf(network.nodes.length, pairsOf(network));
       const rank = ranksOf(below);
       for (const piece of piecesOf(below)) {
         const used = new Set(piece.map((v) => rank[v]!));
@@ -120,9 +121,9 @@ describe('layered', () => {
 
   it('counts crossings as every pair of ties does, and never keeps an order with more of them than it began with', () => {
     let fewer = 0;
-    for (const { nodes, edges } of NETWORKS) {
-      const below = downwardOf(nodes.length, edges);
-      const lanes = lanesOf(nodes, below, ranksOf(below));
+    for (const network of NETWORKS) {
+      const below = downwardOf(network.nodes.length, pairsOf(network));
+      const lanes = lanesOf(network.nodes, below, ranksOf(below));
       const count = (layers: readonly (readonly number[])[]) => {
         const at: number[] = [];
         layers.forEach((layer) => layer.forEach((spot, i) => void (at[spot] = i)));

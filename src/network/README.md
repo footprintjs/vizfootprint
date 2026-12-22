@@ -1,6 +1,6 @@
 # Network
 
-[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers and nothing else. [picture/](picture/README.md) imports the types of `network.ts`, the hit tests of `../interaction` and nothing else. No public entry exports this folder yet.
+[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers file by file and nothing else, and [picture/](picture/README.md) imports the types of `network.ts` and the hit tests of `../interaction`. So opening `vizfootprint/interaction` loads no data engine. `vizfootprint/interaction` exports `networkOf` and `networkPicture` with their types. They are **Experimental**.
 
 ```ts
 import { oneNodePerDate, sameKey, tiesOf } from './ties.js';
@@ -36,7 +36,7 @@ import { networkOf } from './network.js';
 
 const items = [{ id: 'flour' }, { id: 'bread' }];
 const steps = [{ from: 'flour', to: 'bread' }, { from: 'salt', to: 'bread' }];
-networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, true);
+networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, { directed: true });
 // { directed: true,
 //   nodes: [{ key: 'flour', row: 0 }, { key: 'bread', row: 1 }],
 //   edges: [{ row: 0, source: 0, target: 1 }],
@@ -51,6 +51,8 @@ networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, true);
 | a key column with both `1` and `"1"`, or a date and a text of the same moment | refused: two spellings of one key |
 | a key that is an object and not a plain `Date` | refused, in the node table and at an end |
 | a column that no row has | refused, with the columns there are |
+
+Name the edge table's own key as `edgeKey` when it has one, and each edge carries its cell as `key`. The key rules above hold for that column too. An edge with an empty key cell stays, without `key`.
 
 `row` is the row's place in the table that was handed in, counted from 0. The edge from a node to itself is an edge, and so is one that is there twice.
 

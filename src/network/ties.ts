@@ -4,7 +4,10 @@
  * that walks a network agrees on what an edge is and on when two keys are the
  * same node. The three rules, with an example each, are in `./README.md`.
  */
-import { cellOf, dateTimeOf, isPlainDate, type Row } from '../data/index.js';
+import { isPlainDate } from '../data/plainValue.js';
+import { dateTimeOf } from '../data/rangeEnd.js';
+import { cellOf } from '../data/rowRecord.js';
+import type { Row } from '../data/types.js';
 
 /** One edge: the two node keys it joins, in the order its columns were named. */
 export type Tie = readonly [unknown, unknown];

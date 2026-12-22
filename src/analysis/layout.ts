@@ -17,5 +17,8 @@ export type {
 } from './layout/contract.js';
 export { adjacencyOf, distancesOf } from './layout/graph.js';
 export { place } from './layout/place.js';
+export { layered } from './layout/layered.js';
+export { grid } from './layout/grid.js';
+export type { LayoutInput, NetworkLayout, NodePlace, NodeSize } from './layout/slot.js';
 export { layoutAnalysis } from './layout/analysis.js';
 export type { LayoutOptions } from './layout/analysis.js';

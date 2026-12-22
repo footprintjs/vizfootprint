@@ -38,6 +38,12 @@ export {
 } from './builtins.js';
 export {
   layoutAnalysis,
+  layered,
+  grid,
+  type LayoutInput,
+  type NetworkLayout,
+  type NodePlace,
+  type NodeSize,
   adjacencyOf,
   distancesOf,
   place,

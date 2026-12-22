@@ -37,6 +37,7 @@ async function chartImports() {
     // 26000 up to 11.1.0. Knowing a date in a selection added about 950, and 650 of it is the shared ISO date reader.
     ['vizfootprint/ui/bar', 'VizBar', 27500],
     ['vizfootprint/ui/binding', 'createDashboardContext, bindChartContext', 5000],
+    ['vizfootprint/ui/binding', 'networkSurface, networkSelected, networkNotes, selectionForView', 11500],
     ['vizfootprint/ui', 'VizBar', 32000],
     ['vizfootprint/ui', 'ChartFrame, Axis, linearScale', 8000],
     ['vizfootprint/ui/context', 'createDashboardContext', 1500],
@@ -62,7 +63,8 @@ async function chartImports() {
       assert(!Object.keys(metafile.inputs).some(file => /node_modules\/react(-dom)?\//.test(file)), path);
     }
     if (path === 'vizfootprint/ui/binding') {
-      const emitted = Object.values(metafile.outputs).flatMap(output => Object.keys(output.inputs));
+      // a file that is listed with 0 bytes gave nothing to the bundle: an entry that was only read for one helper
+      const emitted = Object.values(metafile.outputs).flatMap(output => Object.keys(output.inputs).filter(file => output.inputs[file].bytesInOutput > 0));
       assert(!emitted.some(file => /\b(?:def|session|studio)\//.test(file)), path);
       assert(Object.values(metafile.outputs).every(file => !file.imports.length), 'Binding must load without peers');
     }

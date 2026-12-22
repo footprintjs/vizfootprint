@@ -5,7 +5,7 @@ import { sameKey } from './ties.js';
 
 const COLUMNS = { key: 'id', source: 'from', target: 'to' };
 const read = (keys: readonly unknown[], ends: readonly (readonly [unknown, unknown])[], directed = true) =>
-  networkOf(keys.map((id) => ({ id })), ends.map(([from, to]) => ({ from, to })), COLUMNS, directed);
+  networkOf(keys.map((id) => ({ id })), ends.map(([from, to]) => ({ from, to })), COLUMNS, { directed });
 const network = (...args: Parameters<typeof read>): Network => {
   const found = read(...args);
   if ('rejected' in found) throw new Error(found.rejected);
@@ -116,9 +116,25 @@ describe('networkOf', () => {
     expect(network(['2026-03-01'], [['2026-03-01T00:00:00.000Z', day(1)]]).typesDiffer).toContain('an edge holds the date');
   });
 
+  it('reads the key of an edge where the table has one', () => {
+    const items = [{ id: 'a' }, { id: 'b' }];
+    const at = (keys: readonly unknown[]) => networkOf(items, keys.map((step) => ({ from: 'a', to: 'b', step })), { ...COLUMNS, edgeKey: 'step' }, { directed: true });
+    expect(at([7, null, 0])).toMatchObject({ edges: [{ row: 0, source: 0, target: 1, key: 7 }, { row: 1, source: 0, target: 1 }, { row: 2, key: 0 }] });
+    expect((at([7, null]) as Network).edges[1]).not.toHaveProperty('key');
+    expect((at([day(1), day(2)]) as Network).edges.map(({ key }) => key)).toEqual([day(1), day(2)]);
+    expect(at([7, 8, 7])).toEqual({ rejected: 'two edge rows hold the number 7 in column "step", and a key names one edge; keep one row for each key' });
+    expect(at([day(1), day(1)])).toEqual({ rejected: expect.stringContaining('two edge rows hold the date') });
+    expect(at([1, '1'])).toEqual({ rejected: 'column "step" holds both the number 1 and the text "1", two spellings of one key; make every cell of the column one type' });
+    expect(at([{}])).toEqual({ rejected: expect.stringContaining('column "step" holds a record') });
+    expect(at([new (class ZonedDate extends Date {})(day(1))])).toEqual({ rejected: expect.stringContaining('column "step" holds a date that is not a plain Date') });
+    expect(networkOf(items, [{ from: 'a', to: 'b' }], { ...COLUMNS, edgeKey: 'step' }, { directed: true })).toEqual({ rejected: 'no edge row has a column "step"; the first row has from, to' });
+    // a repeated key is refused on an edge that is left out too: a selection on it would find both rows
+    expect(networkOf(items, [{ from: 'a', to: 'b', step: 1 }, { from: 'a', to: 'gone', step: 1 }], { ...COLUMNS, edgeKey: 'step' }, { directed: true })).toHaveProperty('rejected');
+  });
+
   it('refuses a column that no row has, and leaves an empty table alone', () => {
     const items = [{ id: 'a' }];
-    const at = (columns: Partial<typeof COLUMNS>, edges: readonly object[] = [{ from: 'a', to: 'a' }]) => networkOf(items, edges as never, { ...COLUMNS, ...columns }, true);
+    const at = (columns: Partial<typeof COLUMNS>, edges: readonly object[] = [{ from: 'a', to: 'a' }]) => networkOf(items, edges as never, { ...COLUMNS, ...columns });
     expect(at({ key: 'name' })).toEqual({ rejected: 'no node row has a column "name"; the first row has id' });
     expect(at({ source: 'source' })).toEqual({ rejected: 'no edge row has a column "source"; the first row has from, to' });
     expect(at({ target: 'constructor' })).toEqual({ rejected: 'no edge row has a column "constructor"; the first row has from, to' });

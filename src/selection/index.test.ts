@@ -26,7 +26,7 @@ describe('vizfootprint/selection barrel', () => {
         'bindRowKey', 'pickField', 'emitPick', 'outlineIds', 'pickOrigin', 'pickQuantity',
         'picker', 'pickInside', 'pickMethod', 'validateNearby',
         'createPickPreview', 'pickKeys', 'pickRegion', 'pressTracker', 'tracePick',
-        'matchEmission',
+        'clickEmission', 'matchEmission', 'pointEmission', 'sameValue', 'toggleInSetEmission',
         'reject',
         'withinTap',
       ].sort(),

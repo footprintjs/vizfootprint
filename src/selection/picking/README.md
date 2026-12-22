@@ -65,6 +65,18 @@ including all ties. The actor remains responsible for the cause on each call.
   The [benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/bench/interaction/README.md)
   measures the first, second and later queries separately.
 
+## One press on one value
+
+[pressed.ts](pressed.ts) says what a press asks for, given the values in force on its field. The charts and
+[`bindNetwork`](../../session/bindNetwork.ts) both ask it, so a rule about a press is written there and nowhere else.
+
+```js
+const { clickEmission, toggleInSetEmission } = await import('vizfootprint/selection')
+clickEmission('item', 'rye', { values: [], exclude: false }).rawValue // 'rye'
+clickEmission('item', 'rye', { values: ['rye'], exclude: false }).rawValue // null: it is let go
+toggleInSetEmission('item', 'oat', { values: ['rye'], exclude: false }).rawValue // { values: ['rye', 'oat'] }
+```
+
 ## Pointer and keyboard input
 
 Create a [press tracker](press.ts) for each new picture. Supply the same

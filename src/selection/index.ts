@@ -49,4 +49,5 @@ export { pickKeys, type PickKey, type PickKeyState, type PickKeyAction } from '.
 export { pickRegion, tracePick } from './picking/region.js';
 export { createPickPreview } from './picking/preview.js';
 export { matchEmission, type PickTarget } from './picking/emission.js';
+export { clickEmission, pointEmission, sameValue, toggleInSetEmission } from './picking/pressed.js';
 export type { MarkPickerOptions, NearbyMark, NearbyPick, PickMode, PickRegion } from './picking/types.js';

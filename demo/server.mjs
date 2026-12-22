@@ -1,5 +1,5 @@
 /**
- * The vizfootprint demo server — dependency-free Node http, serving three pages
+ * The vizfootprint demo server — dependency-free Node http, serving four pages
  * over the landed layers (the dress-shop demo pattern: one process, inline HTML,
  * a handful of GET routes). The browser bundles are built ONCE at boot with the
  * bench's esbuild + DuckDB-stub trick (see build.mjs).
@@ -7,6 +7,7 @@
  *   GET /                    → landing (links to the demos)
  *   GET /dashboard           → URL 1 (coordination + provenance)
  *   GET /education           → UAE education explorer
+ *   GET /network             → one network drawn with React, D3 and a canvas
  *   GET /analyst             → URL 2 (declared analyses + FDR)
  *   GET /bundle/dashboard.js → the dashboard IIFE bundle
  *   GET /bundle/analyst.js   → the analyst IIFE bundle
@@ -20,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { educationPage } from './education/build.mjs';
+import { networkPage } from './network/build.mjs';
 import { buildAllBundles } from './build.mjs';
 import { listen } from './listen.mjs';
 import { PAGE_DASHBOARD, PAGE_ANALYST, PAGE_INDEX } from './pages.mjs';
@@ -35,7 +37,7 @@ export const DEFAULT_PORT = 5180;
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, close: () => Promise<void> }>}
  */
 export async function startServer({ port = DEFAULT_PORT, host } = {}) {
-  const [bundles, education] = await Promise.all([buildAllBundles(), educationPage()]);
+  const [bundles, education, network] = await Promise.all([buildAllBundles(), educationPage(), networkPage()]);
 
   const send = (res, status, body, type) => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
@@ -50,6 +52,8 @@ export async function startServer({ port = DEFAULT_PORT, host } = {}) {
         return send(res, 200, PAGE_INDEX, 'text/html; charset=utf-8');
       case '/education':
         return send(res, 200, education, 'text/html; charset=utf-8');
+      case '/network':
+        return send(res, 200, network, 'text/html; charset=utf-8');
       case '/dashboard':
         return send(res, 200, PAGE_DASHBOARD, 'text/html; charset=utf-8');
       case '/analyst':

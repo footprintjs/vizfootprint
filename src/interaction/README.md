@@ -35,6 +35,10 @@ index.lasso(marks); // [0, 1, 2] all three lie on the edge
   construction. For expensive builds, [prepare the index](../execution/points/README.md)
   with an executor.
 
+## A network as data
+
+**Experimental.** `networkOf` reads a node table and an edge table as one [network](../network/README.md). `networkPicture` makes the [lines, the hit test and the key steps](../network/picture/README.md) for it. [Draw your own network](../../ui/src/binding/network/README.md) puts them to use.
+
 ## Use the same gestures with another index
 
 [Bind a chart to a session](../../ui/src/charts/nearby/README.md) for keyboard,

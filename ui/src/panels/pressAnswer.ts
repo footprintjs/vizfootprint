@@ -18,6 +18,7 @@
  * replaces what the latest one said.
  */
 import { useRef, useState } from 'react';
+import { toHost } from '../primitives/hostError.js';
 
 /** The sentence a door's answer refuses with, or `undefined` when it moved (or said nothing). */
 export function refusalOf(answer: unknown): string | undefined {
@@ -28,13 +29,6 @@ export function refusalOf(answer: unknown): string | undefined {
 
 /** What a press whose door threw, or rejected, says — no more than is known. */
 export const PRESS_FAILED = 'the press failed';
-
-/** Hand a door's error to the host the platform's way: `reportError` (as an uncaught error would be), else `console.error`. */
-function report(error: unknown): void {
-  const host = (globalThis as { reportError?: unknown }).reportError;
-  if (typeof host === 'function') (host as (e: unknown) => void)(error);
-  else console.error(error);
-}
 
 const isThenable = (v: unknown): v is PromiseLike<unknown> => typeof (v as { then?: unknown } | null)?.then === 'function';
 
@@ -63,7 +57,7 @@ export function usePressAnswer(): PressAnswer {
           try {
             answer = door(id);
           } catch (error) {
-            report(error);
+            toHost(error);
             tell(PRESS_FAILED);
             return undefined;
           }
@@ -72,7 +66,7 @@ export function usePressAnswer(): PressAnswer {
             answer.then(
               (a) => tell(refusalOf(a)),
               (error: unknown) => {
-                report(error);
+                toHost(error);
                 tell(PRESS_FAILED);
               },
             );

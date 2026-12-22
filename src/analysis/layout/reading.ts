@@ -64,12 +64,12 @@ export function stressReading(cols: GraphColumns, at: { readonly x: string; read
     placing: (held) => ({
       input: {
         nodes: held.nodes.map(() => ({ width: 0, height: 0 })),
-        edges: tiesByText(held.nodes, held.edges, HELD_COLUMNS).ties,
+        edges: tiesByText(held.nodes, held.edges, HELD_COLUMNS).ties.map(edgeOf),
         directed: false,
         options: {
           seed: held.seed,
           iterations: held.iterations,
-          start: held.nodes.map(({ x, y }) => (x === null || y === null ? null : [x, turnOver(y)])),
+          start: held.nodes.map(({ x, y }) => (x === null || y === null ? null : { x, y: turnOver(y) })),
         },
       },
       rows: held.nodes.length,
@@ -77,6 +77,9 @@ export function stressReading(cols: GraphColumns, at: { readonly x: string; read
     }),
   };
 }
+
+/** What a run holds of an edge is short, and a layout is handed its ends by name. */
+const edgeOf = ([source, target]: readonly [number, number]): LayoutInput['edges'][number] => ({ source, target });
 
 interface NetworkHeld {
   readonly rows: number;
@@ -103,7 +106,7 @@ export interface NetworkReadingOptions {
 export function networkReading({ name, columns, directed, size, options, cells }: NetworkReadingOptions): Reading<NetworkHeld> {
   return {
     hold: (nodeRows, edgeRows) => {
-      const network = networkOf(nodeRows, edgeRows, { key: columns.key, source: columns.from, target: columns.to }, directed);
+      const network = networkOf(nodeRows, edgeRows, { key: columns.key, source: columns.from, target: columns.to }, { directed });
       const rejected = 'rejected' in network ? network.rejected : network.typesDiffer;
       // edges that name their nodes in another type are in the data and would be missing on the map, so it is not drawn without them
       if (rejected !== undefined) throw new LayoutError(`the layout "${name}" cannot read this network: ${rejected}`);
@@ -118,7 +121,7 @@ export function networkReading({ name, columns, directed, size, options, cells }
     },
     placing: ({ rows, rowOf, edges, omitted, cells: held }) => ({
       // copies: what the run committed is frozen, and a host's layout may sort what it is handed
-      input: { nodes: rowOf.map(() => ({ ...size })), edges: edges.map(([from, to]) => [from, to]), directed, options: held === undefined ? structuredClone(options) : { cells: held } },
+      input: { nodes: rowOf.map(() => ({ ...size })), edges: edges.map(edgeOf), directed, options: held === undefined ? structuredClone(options) : { cells: held } },
       rows,
       rowOf,
       omitted,

@@ -22,15 +22,15 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/dashboard-charts` | Propose adding or removing a chart, then recheck the revision before applying a decision. Includes a dedicated CommonJS require target. |
 | `vizfootprint/agent` | L5 — `buildDashboard` → `createSession` → `vizAsTools` |
 | `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), the builtin-analysis record that lets a def be JSON, and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
-| `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds |
-| `vizfootprint/analysis` | the declared analyses |
+| `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds. `bindNetwork` turns a gesture on a drawn network into one act |
+| `vizfootprint/analysis` | the declared analyses, and the layouts `layered` and `grid` with the types a layout of your own fills in |
 | `vizfootprint/source` | the data-source layer: formats, vias, the adapter port, and the inline and http carriers |
 | `vizfootprint/source/file` | **the one non-barrel door** — see Law 3 |
 | `vizfootprint/live` | Apply bounded keyed updates and validate selections against the committed version. No chart or session dependencies. |
 | `vizfootprint/data` | the query port, the clause predicate, the one-pass recorders, CSV, and `describeTable` (what is in a table, before there is a dashboard) |
 | `vizfootprint/cause` | `Cause`, `Actor`, and the cause gate |
 | `vizfootprint/meaning` | the meaning table: what each kind of act on each view means for the data, in the app's words — `readMeanings`, `meaningWords` and the bounds; free of the session (it takes `ViewActs`, which `ViewInfo` satisfies) |
-| `vizfootprint/interaction` | Query visible marks by proximity or region, with no rendering dependencies. |
+| `vizfootprint/interaction` | Query visible marks by proximity or region, and read two tables as a network ready to draw (`networkOf`, `networkPicture`), with no rendering dependencies. |
 | `vizfootprint/theme` | Read palettes, derive accent colors and create CSS variables for plain JavaScript or D3 without React. |
 | `vizfootprint/selection` | the selection PORT, dependency-free: `SelectionPort`, `CauseClause`, `RegisteredSource` + the source registry, `builtinSelection()`, and the chart emission contract (`ChartEmission`, `ActorMeta`) |
 | `vizfootprint/mosaic` | the Mosaic ADAPTER: `mosaicSelection()` answers the selection port with a live Mosaic `Selection` — the ONLY importer of the optional `@uwdata/mosaic-core` / `@uwdata/mosaic-sql` peers. The adapter alone; the port's own names come from `/selection` |

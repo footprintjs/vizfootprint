@@ -13,6 +13,7 @@ export const browserSuites = [
   'demo/education/geo/selection.browser.test.mjs',
   'demo/education/story/comparison.browser.test.mjs',
   'demo/education/story/reading.browser.test.mjs',
+  'demo/network/network.browser.test.mjs',
   'demo/smoke.test.ts',
   'examples/story/story.smoke.test.ts',
   'src/data/profile/browser.test.ts',

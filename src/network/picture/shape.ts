@@ -18,7 +18,7 @@ const LINE_ROOM = 500; // px a line may run outside the nodes it joins: more tha
  * Undefined when the node has no place to stand on. A size that is no size, or a node too far out for a line around it
  * to be pressed, is the caller's mistake, so it is refused.
  */
-export function placedNode(place: PlacedShape | undefined, node: number): PlacedNode | undefined {
+export function placedNode(place: PlacedShape | null | undefined, node: number): PlacedNode | undefined {
   if (!place || !Number.isFinite(place.x) || !Number.isFinite(place.y)) return undefined;
   const round = 'r' in place;
   const halfWidth = round ? place.r : place.width / 2;

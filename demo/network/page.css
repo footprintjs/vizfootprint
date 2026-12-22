@@ -1,0 +1,25 @@
+:root { color-scheme: light dark; --page: #f7f8fa; --node: #fff; --ink: #1a1d24; --quiet: #5b6472; --edge: #7b8494; --chosen: #1f6feb; --on-chosen: #fff; }
+@media (prefers-color-scheme: dark) { :root { --page: #0e1116; --node: #1b222c; --ink: #e6e9ef; --quiet: #a3adbb; --edge: #8b95a5; --chosen: #6ea8ff; --on-chosen: #0e1116; } }
+body { margin: 0; padding: 24px; background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 0 0 8px; font-size: 15px; }
+main { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 16px; }
+section { max-width: 100%; }
+.drawing { overflow: auto; border: 1px solid var(--edge); border-radius: 8px; }
+svg, canvas { display: block; font: 13px system-ui, sans-serif; user-select: none; }
+svg:focus-visible, canvas:focus-visible { outline: 2px solid var(--chosen); outline-offset: -2px; }
+.edge path { fill: none; stroke: var(--edge); stroke-width: 1.25; }
+.edge polygon { fill: var(--edge); }
+.edge.selected path { stroke: var(--chosen); }
+.edge.selected polygon { fill: var(--chosen); }
+.node rect { fill: var(--node); stroke: var(--edge); stroke-width: 1.25; }
+.node text { fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.node.selected rect { fill: var(--chosen); }
+.node.selected text { fill: var(--on-chosen); }
+.selected path, .selected rect, .pointed path, .pointed rect { stroke-width: 2.5; }
+.edge.focused path, .node.focused rect { stroke-width: 4; }
+.node.focused rect { stroke: var(--ink); }
+.area { fill: none; stroke: var(--ink); }
+[role=status] { min-height: 3em; margin: 8px 0; }
+.notes, ol { color: var(--quiet); }
+[role=status], .notes, ol { max-width: 420px; }

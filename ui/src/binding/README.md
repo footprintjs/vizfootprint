@@ -37,6 +37,10 @@ An unchanged redraw preserves the description revision. A different count, filte
 
 Keep a single position owner. In React, pass the same context to `DashboardContextProvider` and let the provider set the position. Elsewhere, replace the position with `setDashboardPosition` after a confirmed action. Invalidate old charts before loading another dataset. Change the dataset version when replacing it, and keep that version stable through ordinary filtering. Redrawing a chart does not write a history step.
 
+## Draw a network
+
+A network needs more than a description: a press on a line, a walk along the edges, a word for each mark. [Draw your own network](network/README.md) connects all of it to your own nodes and lines. **Experimental.**
+
 ## Pick one adapter
 
 Use one of these in place of the manual binding above. Load the adapter at the same time as its renderer. The examples use `description`, `context` and an optional `marks` function from the next section. Omit `marks` for descriptions alone.

@@ -13,13 +13,13 @@ export interface GridOptions {
   readonly cells?: readonly GridCell[];
 }
 
-/** Rows and columns. Row 0 is the top one, column 0 the left one, and a number nobody uses leaves a gap. */
+/** Experimental. Rows and columns. Row 0 is the top one, column 0 the left one, and a number nobody uses leaves a gap. */
 export const grid: NetworkLayout<GridOptions> = {
   name: 'grid',
-  place({ nodes, options: { cells = blockOf(nodes.length) } }) {
+  place({ nodes, options: { cells = blockOf(nodes.length) } = {} }) {
     const step = nodes.reduce<NodeSize>((most, node) => ({ width: Math.max(most.width, node.width), height: Math.max(most.height, node.height) }), { width: 0, height: 0 });
     const middle = (index: number, side: number): number => index * (side + NODE_GAP) + side / 2;
-    return cells.map((cell) => (cell === null ? null : [middle(cell[1], step.width), middle(cell[0], step.height)]));
+    return cells.map((cell) => (cell === null ? null : { x: middle(cell[1], step.width), y: middle(cell[0], step.height) }));
   },
 };
 

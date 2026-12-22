@@ -11,8 +11,9 @@ import { countOverlapping, placedNode } from './shape.js';
 import type { NetworkShape, NetworkPicture, PlacedShape, PictureEdge, PictureNode } from './types.js';
 
 /**
- * Draws up a network. `places` holds one entry per node, undefined for a node with no place. Keep the answer until
- * the places, the sizes or the edges change. `around` leads lines around nodes in their way, and counts those that stay behind one.
+ * Experimental. Draws up a network. `places` holds one entry per node, null or undefined for a node with no place. Keep the
+ * answer until the places, the sizes or the edges change. `around` leads lines around nodes in their way, and counts those that
+ * stay behind one.
  *
  * ```ts
  * const network = { directed: true, nodes: [{ key: 'flour', row: 0 }, { key: 'bread', row: 1 }], edges: [{ row: 0, source: 0, target: 1 }] };
@@ -22,10 +23,10 @@ import type { NetworkShape, NetworkPicture, PlacedShape, PictureEdge, PictureNod
  * picture.next({ node: 0 }, 'ArrowRight'); // → { edge: 0, from: 'source' }
  * ```
  */
-export function networkPicture(network: NetworkShape, places: readonly (PlacedShape | undefined)[], { around = false }: { readonly around?: boolean } = {}): NetworkPicture {
+export function networkPicture(network: NetworkShape, places: readonly (PlacedShape | null | undefined)[], { around = false }: { readonly around?: boolean } = {}): NetworkPicture {
   const { directed } = network;
   if (places.length !== network.nodes.length) {
-    throw new RangeError(`Expected one place per node, undefined for a node with none: ${network.nodes.length} nodes and ${places.length} places`);
+    throw new RangeError(`Expected one place per node, null or undefined for a node with none: ${network.nodes.length} nodes and ${places.length} places`);
   }
   const placed = places.map(placedNode);
   const standing = placed.filter((n) => n !== undefined);
@@ -49,8 +50,7 @@ export function networkPicture(network: NetworkShape, places: readonly (PlacedSh
   let behind = 0;
   routesOf(network, placed, around).forEach((way, edge) => {
     if (!way) return;
-    const { row, source, target } = network.edges[edge]!;
-    edges.push({ edge, row, source, target, ...drawnLine(way, directed) });
+    edges.push({ ...network.edges[edge]!, edge, ...drawnLine(way, directed) });
     if (way.behind) behind++;
   });
 

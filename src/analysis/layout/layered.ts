@@ -7,7 +7,7 @@ import { piecesOf } from './layered/pieces.js';
 import { ranksOf } from './layered/ranks.js';
 import { rowsOf } from './layered/rows.js';
 import { spreadOf } from './layered/spread.js';
-import type { NetworkLayout, NodeSize } from './slot.js';
+import type { NetworkLayout, NodePlace, NodeSize } from './slot.js';
 
 /**
  * How many steps `layered` takes at most: one for each node, and one for each
@@ -29,7 +29,7 @@ export function stepsOf({ below, rank }: Layering): number {
 }
 
 /** Place the layers: each piece by itself, then the pieces in rows. */
-export function placeLayers(nodes: readonly NodeSize[], { below, rank }: Layering): readonly (readonly [number, number])[] {
+export function placeLayers(nodes: readonly NodeSize[], { below, rank }: Layering): readonly NodePlace[] {
   const pieces = piecesOf(below);
   const inPiece = nodes.map(() => 0);
   const blocks = pieces.map((piece) => {
@@ -39,21 +39,21 @@ export function placeLayers(nodes: readonly NodeSize[], { below, rank }: Layerin
     const lanes = lanesOf(sizes, piece.map((v) => below[v]!.map((w) => inPiece[w]!)), ranks);
     return blockOf(sizes, ranks, spreadOf(lanes, orderOf(lanes)));
   });
-  const places = nodes.map((): readonly [number, number] => [0, 0]);
+  const places: NodePlace[] = nodes.map(() => null);
   rowsOf(blocks).forEach(([left, top], i) => {
     pieces[i]!.forEach((v, j) => {
       const [x, y] = blocks[i]!.places[j]!;
-      places[v] = [left + x, top + y];
+      places[v] = { x: left + x, y: top + y };
     });
   });
   return places;
 }
 
-/** A map read from top to bottom. Every edge goes down, except one that closes a circle. The steps are one module each, in `./layered/README.md`. */
+/** Experimental. A map read from top to bottom. Every edge goes down, except one that closes a circle. The steps are one module each, in `./layered/README.md`. */
 export const layered: NetworkLayout = {
   name: 'layered',
   place({ nodes, edges }) {
-    const below = downwardOf(nodes.length, edges);
+    const below = downwardOf(nodes.length, edges.map(({ source, target }) => [source, target]));
     const layering = { below, rank: ranksOf(below) };
     const steps = stepsOf(layering);
     if (steps > LAYERED_STEP_CAP) {
