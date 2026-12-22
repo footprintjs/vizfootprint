@@ -817,7 +817,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 114 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 114 released · 1 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -991,6 +991,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Released | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. 11.0.0. |
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
+| F108 | Testing | Layouts by name | `layered` reads from top to bottom, `grid` in rows and columns, `stress` by distance. [One example of each](examples/network-layouts.mjs). Generated networks check that no two nodes overlap and that only an edge of a circle points up. The positions of `stress` keep the bytes of 11.1.0. A layout of your own has no public type yet. |
 | F107 | Released | Direction of an edge | Relations declare which end is the source. [Two walks](src/session/README.md#upstream-and-downstream) follow the edges upstream and downstream. Generated maps check that the rows kept are the edges walked. The three earlier walks keep the bytes of 11.1.0. 11.2.0. |
 | F106 | Released | First use and installation | Installed examples passed on Node 22 and 24. Review added checks for prepared bars, gaps, units and session replay. See the [starter imports](#choose-a-starting-point). 11.1.0. |
 | F101 | Released | Conversation dashboard | [State and replay](src/conversation/README.md) · [Studio grid](studio/src/conversation/README.md). 11.0.0. |

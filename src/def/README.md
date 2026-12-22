@@ -40,7 +40,7 @@ The record's keys **are** the factory's own options, so there is one vocabulary 
 | `regression` | an OLS line as a geometry layer | `x`, `y` |
 | `clustering` | quantile bins as a new int column | `column`, `k` |
 | `formula` | **an arithmetic expression over this table's number columns, as a new column** | `expression`, `name` |
-| `layout` | **a seeded stress layout, as `x` and `y` columns on the nodes table** | `algo` |
+| `layout` | **a network laid out as `x` and `y` columns on the nodes table: `stress` by distance, `layered` from top to bottom, `grid` in rows and columns** | `algo` |
 | `bringOver` | **a related table's columns, fetched across the declared relations** | `table`, `from`, `columns` |
 | `derive` | **a declared column: the closed op grammar, as a new column** | `name`, `column` |
 | `rank` | a bounded ranking receipt over existing numeric observations | `schema`, `plan`, `operationId`, `resultRef` |
@@ -215,13 +215,14 @@ analyses["bins"].k must be a whole number of at least 1 (the "clustering" analys
 analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, id, branchId
 analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn
 analyses["rate"].expression is not a formula: the formula has no rule for "%" at position 7
-analyses["map"].algo must name a layout algorithm — "stress" (the "layout" analysis needs it)
+analyses["map"].algo must name a layout algorithm — "stress" | "layered" | "grid" (the "layout" analysis needs it)
+analyses["map"].seed is an option of the layout "stress", and the layout "layered" takes width, height
 analyses["ends"].columns must be a non-empty array of distinct, non-empty column names (the "bringOver" analysis needs it)
 ```
 
 `k: 0` is the one worth pointing at: `quantileBins` throws on it. Refusing it at declaration is the difference between a sentence and a stack trace.
 
-`layout` and `bringOver` are the two that read a SECOND table. `layout` is `algo` and nothing else that it must be given — the table names, the key and endpoint columns, the seed, the passes and the two columns written all have defaults (`nodes` / `edges`, `id` / `source` / `target`, seed 1, 30 passes, `x` / `y`). `algo` is required although there is one algorithm today, because the act has to say what it did rather than leave a reader to infer it from whichever version of the library happened to run. The permission to read the edges is law 6 below: a declared relation between the two tables, or the act does not happen. What the layout computes, and why a position is data at all, is in [`../analysis/README.md`](../analysis/README.md).
+`layout` and `bringOver` are the two that read a SECOND table. `layout` is `algo` and nothing else that it must be given — the table names, the key and endpoint columns, the two columns written and the options of each layout all have defaults (`nodes` / `edges`, `id` / `source` / `target`, `x` / `y`; for `stress` seed 1 and 30 passes; for `layered` and `grid` a box of 128 by 48). When the relations declare which end is the source (law 8), they supply `from` and `to`. `algo` is required, because the act has to say what it did rather than leave a reader to infer it from whichever version of the library happened to run. The permission to read the edges is law 6 below: a declared relation between the two tables, or the act does not happen. What each layout computes, with an example of each, and why a position is data at all, is in [`../analysis/README.md`](../analysis/README.md).
 
 `bringOver` is the one whose OUTPUT the relations decide. The record names the two tables and WHAT to fetch; which columns it produces is read off the declared relations pointing from `table` at `from` — `edges.source → nodes.id` and `edges.target → nodes.id` give `source_x`, `source_y`, `target_x`, `target_y`. There is deliberately no `joins` option: a record that could name its own join could name one nobody declared, and the relation would stop being the permission. Declare none and the act does not happen (`analysis "ends" brings x, y over from "nodes", but no declared relation points from "edges" at "nodes" — declare the relation first`). It is a general door, not a network feature: a sales table brings its customer's `region` over the same way. The counters it keeps, and the rest of its refusals, are in [`../analysis/README.md`](../analysis/README.md).
 
@@ -533,7 +534,7 @@ Eight laws. The door does not judge them in this order: per end it first asks th
    relations[2] declares end "source", and relations[1] declares end "target" for the same column "steps.makes"; the same two columns point one way at every table they name, so swap the ends of relations[2] and relations[3]
    relations[2] declares no end, and relations[1] declares end "target" for the same column "steps.makes"; the same two columns point one way at every table they name, so declare end: "target" on relations[2] and end: "source" on relations[3], or remove the ends on relations[0], relations[1]
    ```
-   One column at both ends is one relation declared twice, which law 3 refuses. What reads the direction is the two directed walks (`../session/README.md`, "Upstream and downstream"). Reading across a relation (law 6) and a clause that travels one still run both ways. A version before this one refuses the key `end` by name.
+   One column at both ends is one relation declared twice, which law 3 refuses. What reads the direction is the two directed walks (`../session/README.md`, "Upstream and downstream") and a layout, which takes its `from` and `to` from the two ends and refuses an analysis that names them the other way round (`../analysis/README.md`, "The layout"). Reading across a relation (law 6) and a clause that travels one still run both ways. A version before this one refuses the key `end` by name.
 
 The shape sentences, for completeness: `relations, if present, must be an array of { from, to }` · `relations[i] must be an object { from, to, kind?, label? }` · `relations[i]: unknown key "x"` · `relations[i].from must be { table, column } with non-empty strings` · `relations[i].from: unknown key "x"` (an end is exactly those two keys, and an extra one is named, the way a relation's is). A table refused on its own line (`data["bad"] must be an object …`) is not refused again through a relation at either end; the empty table map is refused on its own line and no relation is judged against it.
 

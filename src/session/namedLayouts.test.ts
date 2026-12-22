@@ -3,7 +3,8 @@
  * columns, rebuilt from the log. `./layoutAct.test.ts` holds the act itself;
  * this holds what is new once there is more than one layout.
  */
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
 
 /** A bakery: what goes into what. `crumbs` stands alone. */
@@ -118,4 +119,14 @@ describe('what a declaration is refused for, before anything lands', () => {
     const s = sessionOn(bakery({ map: { ...LAYOUT, algo: 'layered' } }, [{ id: 1 }, { id: 2 }], [{ part: '1', whole: '2' }]));
     await expect(s.declareAnalysis('map')).rejects.toThrow('the layout "layered" cannot read this network: 1 edge names a node by a key of another type');
   });
+});
+
+it('the runnable example in the guide draws what the guide says', async () => {
+  const said = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await import(/* @vite-ignore */ fileURLToPath(new URL('../../examples/network-layouts.mjs', import.meta.url))); // it checks its own answers
+    expect(JSON.parse(String(said.mock.calls.at(-1)?.[0])).pantry.toast).toBeNull();
+  } finally {
+    said.mockRestore();
+  }
 });

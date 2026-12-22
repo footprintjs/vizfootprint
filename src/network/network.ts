@@ -107,7 +107,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
     if (at.has(key)) return { rejected: `two node rows hold ${said(key)} in column "${columns.key}", and a key names one node; keep one row for each key` };
     const other = lookalike(key);
     if (other !== undefined) return { rejected: `column "${columns.key}" holds both ${said(other)} and ${said(key)}, two spellings of one key; make every cell of the column one type` };
-    if (!spelt.has(spelling(key))) spelt.set(spelling(key), key);
+    spelt.set(spelling(key), key);
     at.set(key, nodes.length);
     nodes.push({ key, row });
   }

@@ -165,7 +165,7 @@ describe('a layout of the host’s own', () => {
       place: (input) => {
         seen.push(structuredClone(input) as LayoutInput);
         (input.edges as [number, number][]).sort((a, b) => a[0] - b[0]).forEach((edge) => edge.reverse());
-        (input.nodes as { width: number }[])[0]!.width = 5;
+        Object.assign(input.nodes[0]!, { width: 5 });
         return input.nodes.map(() => null);
       },
     };
