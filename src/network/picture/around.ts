@@ -1,7 +1,6 @@
 /** GOING AROUND: which nodes a line meets, and the slots of a bundle that meet none. */
 import { createPointIndex } from '../../interaction/pointIndex.js';
-import { extent } from '../../interaction/search/bounds.js';
-import type { Route } from './line.js';
+import { pointsAlong, type Route } from './line.js';
 import { enters, type PlacedNode } from './shape.js';
 import type { Point } from './types.js';
 
@@ -20,32 +19,29 @@ export interface Try {
 /** Counts the nodes a line meets, apart from the two it joins `a` and `b`. Stops once it is behind more than `most`. */
 export type Look = (line: readonly Point[], a: number, b: number, most: number) => Pick<Try, 'behind' | 'crowded'>;
 
-/** Looks only at nodes close to the line. */
+/** Searches along the line, piece by piece, so it reads only the nodes close to one of its pieces. */
 export function nodesInTheWay(nodes: readonly PlacedNode[]): Look {
   const index = createPointIndex(nodes, { strategy: 'kd-tree' });
   // The index holds the nodes' middles, so a search reaches out by the largest half node.
   const wide = ROOM + nodes.reduce((most, n) => Math.max(most, n.halfWidth), 0);
   const high = ROOM + nodes.reduce((most, n) => Math.max(most, n.halfHeight), 0);
   return (line, a, b, most) => {
-    const { x0, y0, x1, y1 } = extent(line);
-    // A slanting line fills little of its box. It lies in a strip along the way from its first point to its last.
-    const from = line[0]!, u = line.at(-1)!.x - from.x, v = line.at(-1)!.y - from.y;
-    const across = (at: Point) => u * (at.y - from.y) - v * (at.x - from.x);
-    let left = 0, right = 0;
-    for (const at of line) { left = Math.min(left, across(at)); right = Math.max(right, across(at)); }
-    const inStrip = (n: PlacedNode) => {
-      const middle = across(n), half = Math.abs(u) * (n.halfHeight + ROOM) + Math.abs(v) * (n.halfWidth + ROOM);
-      return middle - half < right && middle + half > left;
-    };
-    const meets = (n: PlacedNode, room: number) => line.some((to, i) => i > 0 && enters(line[i - 1]!, to, n, room));
-    let behind = 0, crowded = 0;
-    for (const i of index.box({ left: x0 - wide, right: x1 + wide, top: y0 - high, bottom: y1 + high })) {
-      const n = nodes[i]!;
-      if (n.node === a || n.node === b || !inStrip(n) || !meets(n, ROOM)) continue;
-      crowded++;
-      if (meets(n, 0) && ++behind > most) break;
+    const behind = new Set<number>(), crowded = new Set<number>();
+    // A straight line is one long piece, and the box around one that slants is wide: cut it like a curve.
+    const pieces = line.length === 2 ? pointsAlong(line) : line;
+    for (let i = 1; i < pieces.length && behind.size <= most; i++) {
+      const p = pieces[i - 1]!, q = pieces[i]!;
+      const near = index.box({
+        left: Math.min(p.x, q.x) - wide, right: Math.max(p.x, q.x) + wide, top: Math.min(p.y, q.y) - high, bottom: Math.max(p.y, q.y) + high,
+      });
+      for (const k of near) {
+        const n = nodes[k]!;
+        if (n.node === a || n.node === b || behind.has(k) || !enters(p, q, n, ROOM)) continue;
+        crowded.add(k);
+        if (enters(p, q, n, 0)) behind.add(k);
+      }
     }
-    return { behind, crowded };
+    return { behind: behind.size, crowded: crowded.size };
   };
 }
 

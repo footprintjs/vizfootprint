@@ -29,15 +29,22 @@ describe('nodesInTheWay', () => {
     expect(look(LINE, 0, 1, 3).behind).toBe(4);
   });
 
-  it('does not look at nodes far away from the line, however many there are', () => {
+  it.each([
+    ['level', LINE, (i: number) => ({ x: 1000 + (i % 40) * 50, y: 600 + Math.floor(i / 40) * 50 })],
+    // In the far corner of the box the line slants through.
+    ['slanting', [{ x: 0, y: 0 }, { x: 3000, y: 3000 }], (i: number) => ({ x: 2000 + (i % 40) * 25, y: Math.floor(i / 40) * 25 })],
+    ['bowed', Array.from({ length: 13 }, (_, i) => ({ x: i * 250, y: i * 250 + 40 * Math.sin(i * Math.PI / 12) })), (i: number) => ({ x: (i % 40) * 25, y: 2000 + Math.floor(i / 40) * 25 })],
+  ])('does not look at nodes far away from a %s line, however many there are', (_, line, place) => {
     const looksAt = (far: number) => {
       let looks = 0;
       const counted = (node: PlacedNode): PlacedNode => Object.defineProperties({ ...node }, Object.fromEntries((['x', 'y', 'halfWidth', 'halfHeight'] as const)
         .map((name) => [name, { get: () => { looks++; return node[name]; } }])));
-      const nodes = [circle(2, 100, 0), circle(3, 200, 8), ...Array.from({ length: far }, (_, i) => counted(circle(i + 4, 1000 + (i % 40) * 50, 600 + Math.floor(i / 40) * 50)))];
+      const onLine = (t: number) => ({ x: line[0]!.x + (line.at(-1)!.x - line[0]!.x) * t, y: line[0]!.y + (line.at(-1)!.y - line[0]!.y) * t });
+      const near = [onLine(0.001), onLine(0.999)].map(({ x, y }, i) => circle(i + 2, x, y));
+      const nodes = [...near, ...Array.from({ length: far }, (_, i) => counted(circle(i + 4, place(i).x, place(i).y, 5)))];
       const look = nodesInTheWay(nodes);
       const building = looks;
-      expect(look(LINE, 0, 1, Infinity)).toEqual({ behind: 2, crowded: 2 });
+      expect(look(line, 0, 1, Infinity)).toEqual({ behind: 2, crowded: 2 });
       return { building, looking: looks - building };
     };
     for (const far of [10, 100, 1000]) {

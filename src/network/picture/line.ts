@@ -43,10 +43,11 @@ function pointOn(route: Route, t: number): Point {
   return stops[0]!;
 }
 
+/** Points at even shares of the way along, both ends included. */
+export const pointsAlong = (route: Route): readonly Point[] => Array.from({ length: PIECES + 1 }, (_, i) => pointOn(route, i / PIECES));
+
 /** The line as straight pieces, both ends included. */
-export function pointsOf(route: Route): readonly Point[] {
-  return route.length === 2 ? route : Array.from({ length: PIECES + 1 }, (_, i) => pointOn(route, i / PIECES));
-}
+export const pointsOf = (route: Route): readonly Point[] => (route.length === 2 ? route : pointsAlong(route));
 
 function arrowOf(route: Route, points: readonly Point[]): readonly Point[] {
   const tip = route.at(-1)!, before = route.at(-2)!;

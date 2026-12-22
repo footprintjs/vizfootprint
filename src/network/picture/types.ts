@@ -48,7 +48,7 @@ export type PictureNode = PlacedShape & NodeEntry & {
 export interface PictureEdge extends EdgeEntry {
   /** Its position in the network's `edges`. */
   readonly edge: number;
-  /** The line as straight pieces, from the source's border to the target's. */
+  /** The line as straight pieces, from the source's border to the target's. Without a direction it runs from the node that comes first in `nodes`, whichever end is the `source`. */
   readonly points: readonly Point[];
   /** The same line as SVG path data. */
   readonly path: string;
