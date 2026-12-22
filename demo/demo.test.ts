@@ -39,10 +39,15 @@ const rows = parseCSVTyped(readFileSync(path.join(__dirname, 'data', 'dresses.cs
 describe('demo server + bundles', () => {
   let handle: Awaited<ReturnType<typeof startServer>>;
   beforeAll(async () => {
-    handle = await startServer({ port: 0 });
+    handle = await startServer({ port: 0, host: '127.0.0.1' });
   }, 60_000);
   afterAll(async () => {
     await handle.close();
+  });
+
+  it('listens only where the test looks, so no other program can answer in its place', () => {
+    expect(handle.server.address()).toMatchObject({ address: '127.0.0.1', port: handle.port });
+    expect(handle.url).toBe(`http://127.0.0.1:${handle.port}`);
   });
 
   it('serves all three pages, both bundles, and the CSV with 200', async () => {

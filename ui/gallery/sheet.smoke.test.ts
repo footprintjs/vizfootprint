@@ -40,7 +40,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the Sheet over 90,
   const pageErrors: string[] = [];
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1180, height: 640 } });
     page.on('console', (m) => {
@@ -151,7 +151,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the Sheet above th
   const problems: string[] = [];
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1180, height: 640 } });
     page.on('console', (m) => {

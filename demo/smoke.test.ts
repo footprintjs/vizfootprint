@@ -41,7 +41,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('demo smoke (real h
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0 });
+    handle = await startServer({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1240, height: 940 } });
     page.on('console', (m) => {

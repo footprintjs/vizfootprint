@@ -68,7 +68,8 @@ const duckdbFiles = (() => {
   return files;
 })();
 
-export async function startGallery({ port = 5177 } = {}) {
+// A test names `host: '127.0.0.1'`: on every address (the default) another program may already answer on that port there.
+export async function startGallery({ port = 5177, host } = {}) {
   const out = await buildGallery();
   const bundle = readFileSync(path.join(out, 'gallery.js'));
   const sheetBundle = readFileSync(path.join(out, 'sheet.js'));
@@ -121,10 +122,10 @@ export async function startGallery({ port = 5177 } = {}) {
       res.end('not found');
     }
   });
-  await new Promise((resolve) => server.listen(port, resolve));
+  await new Promise((resolve) => server.listen(port, host, resolve));
   const actual = server.address().port;
   return {
-    url: `http://localhost:${actual}`,
+    url: `http://${host ?? 'localhost'}:${actual}`,
     port: actual,
     close: () => new Promise((resolve) => server.close(resolve)),
   };

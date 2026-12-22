@@ -74,11 +74,12 @@ function send(res, status, body, type = 'application/json') {
 }
 
 /**
- * Build the bundles, wire the analyst, and start the server.
- * @param {{ port?: number, mock?: boolean, provider?: unknown }} [opts]
+ * Build the bundles, wire the analyst, and start the server. A test names `host: '127.0.0.1'`: on every address
+ * (the default) another program may already answer on the same port there.
+ * @param {{ port?: number, host?: string, mock?: boolean, provider?: unknown }} [opts]
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, mock: boolean, close: () => Promise<void> }>}
  */
-export async function startServer({ port = DEFAULT_PORT, mock, provider } = {}) {
+export async function startServer({ port = DEFAULT_PORT, host, mock, provider } = {}) {
   const useMock = mock ?? process.env['VIZ_AGENT_MOCK'] === '1';
   if (!useMock) loadDotEnv(); // real mode reads the key into process.env (never logged)
 
@@ -185,9 +186,9 @@ export async function startServer({ port = DEFAULT_PORT, mock, provider } = {}) 
     })();
   });
 
-  await new Promise((resolve) => server.listen(port, resolve));
+  await new Promise((resolve) => server.listen(port, host, resolve));
   const actualPort = server.address().port;
-  const url = `http://localhost:${actualPort}`;
+  const url = `http://${host ?? 'localhost'}:${actualPort}`;
   return { server, url, port: actualPort, mock: useMock, close: () => new Promise((resolve) => server.close(() => resolve())) };
 }
 

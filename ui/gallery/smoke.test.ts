@@ -186,7 +186,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     // a CONSTRAINED desktop viewport on purpose — the no-scroll assertions depend on it
     page = await browser.newPage({ viewport: { width: 1180, height: 640 } });

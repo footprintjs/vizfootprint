@@ -45,7 +45,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the hatch of a par
   let browser: Browser;
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true, args: GPU_RASTER });
   }, 180_000);
 

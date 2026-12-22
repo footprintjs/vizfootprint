@@ -29,7 +29,8 @@ const CSV = readFileSync(path.join(__dirname, 'data', 'dresses.csv'), 'utf8');
 export const DEFAULT_PORT = 5180;
 
 /**
- * Build the bundles and start the demo server.
+ * Build the bundles and start the demo server. Without `host` it listens on every address, and another program may
+ * already answer on the same port at 127.0.0.1. A test therefore names `127.0.0.1`, and `url` then names it too.
  * @param {{ port?: number, host?: string }} [opts]
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, close: () => Promise<void> }>}
  */
@@ -66,7 +67,7 @@ export async function startServer({ port = DEFAULT_PORT, host } = {}) {
 
   await new Promise((resolve) => server.listen(port, host, resolve));
   const actualPort = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
-  const url = `http://localhost:${actualPort}`;
+  const url = `http://${host ?? 'localhost'}:${actualPort}`;
   return {
     server,
     url,
@@ -78,7 +79,8 @@ export async function startServer({ port = DEFAULT_PORT, host } = {}) {
 // CLI entry: `node demo/server.mjs`.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? DEFAULT_PORT);
-  startServer({ port, host: process.env.VIZ_DEMO_HOST }).then(({ url }) => {
+  startServer({ port, host: process.env.VIZ_DEMO_HOST }).then(({ port: actualPort }) => {
+    const url = `http://localhost:${actualPort}`;
     // eslint-disable-next-line no-console
     console.log(`\n  vizfootprint demo → ${url}/dashboard   and   ${url}/analyst   and   ${url}/education\n`);
   });

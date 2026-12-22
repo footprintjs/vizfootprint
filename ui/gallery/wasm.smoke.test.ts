@@ -84,7 +84,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the browser opens 
   let wallMs = 0;
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1000, height: 720 } });
     page.on('console', (m) => {
@@ -243,7 +243,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('a wrong bundle pat
   let page: Page;
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0 });
+    handle = await startGallery({ port: 0, host: '127.0.0.1' });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1000, height: 720 } });
     // every `.wasm` module this origin serves under /duckdb/*, 404'd — whichever flavour `selectBundle` picks meets it

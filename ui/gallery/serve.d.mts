@@ -4,4 +4,4 @@ export interface GalleryHandle {
   readonly port: number;
   close(): Promise<void>;
 }
-export function startGallery(opts?: { port?: number }): Promise<GalleryHandle>;
+export function startGallery(opts?: { port?: number; host?: string }): Promise<GalleryHandle>;
