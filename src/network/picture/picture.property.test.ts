@@ -223,6 +223,21 @@ describe('every picture', () => {
     expect(Math.min(kept, moved)).toBeGreaterThan(200);
   }, 60_000);
 
+  it('counts the nodes that lie over another as a slow look at every pair does', () => {
+    let some = 0;
+    for (const { name, places, picture } of pictures) {
+      const over = (a: PlacedShape, b: PlacedShape): boolean => {
+        if (!('r' in a) && !('r' in b)) return Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2;
+        const [round, other] = 'r' in a ? [a, b] : [b as PlacedShape & { r: number }, a];
+        return within(other, round) || fromBorder(other, round) < round.r;
+      };
+      const slow = places.filter((a, i) => a && places.some((b, j) => b && i !== j && over(a, b))).length;
+      expect(picture.counts.nodesOverlapping, name).toBe(slow);
+      some += slow;
+    }
+    expect(some).toBeGreaterThan(200);
+  });
+
   it('is the same picture for the same input', () => {
     for (const { network, places, around, picture } of pictures.slice(0, 80)) {
       const again = networkPicture(structuredClone(network), structuredClone(places), { around });
