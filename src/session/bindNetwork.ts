@@ -41,6 +41,7 @@ export interface NetworkBinding {
   readonly columns: NetworkColumns;
   /**
    * What is selected now, for a host that has only `dispatch`: the overview's `activeSelections`.
+   * It must hold a step by the time that step's `dispatch` resolves, or a quick second press starts from the set before it.
    * A session answers for itself. With neither, a second press selects again, and a press that adds selects one.
    */
   readonly selections?: () => readonly SelectionInfo[];

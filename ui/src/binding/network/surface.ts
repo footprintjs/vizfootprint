@@ -14,7 +14,7 @@ import { networkDescription } from './description.js';
 import type { NetworkFrame } from './frame.js';
 import { outlineOf } from './outline.js';
 import { locateRow, onControl, toPicture, type SurfaceElement } from './place.js';
-import { answerWords, markWords, networkNotes, plainName, type NameOf } from './words.js';
+import { answerWords, markWords, networkNotes, saidName, type NameOf } from './words.js';
 
 /** Experimental. A draw, and how a person works on it. */
 export interface NetworkSurfaceFrame extends NetworkFrame {
@@ -116,13 +116,13 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     told = { pointed, focused, area };
     onState?.(told);
   }
-  const wordsOf = (at: NetworkMark) => markWords(frame!, at, frame!.nameOf ?? plainName);
+  const wordsOf = (at: NetworkMark) => markWords(frame!, at, saidName(frame!.nameOf));
 
   async function send(gesture: NetworkGesture) {
-    const { picture, nameOf = plainName } = frame!;
+    const { picture, nameOf } = frame!;
     // a walk is said by the name its node has now
     const node = gesture.kind === 'walk' && 'node' in gesture.mark ? gesture.mark.node : undefined;
-    const from = picture.nodes.filter((n) => n.node === node).map(({ key }) => nameOf(key))[0];
+    const from = picture.nodes.filter((n) => n.node === node).map(({ key }) => saidName(nameOf)(key))[0];
     let words: string | undefined;
     try {
       const answer = await act(gesture, picture);
@@ -295,13 +295,13 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     dispose() {
       if (stop.signal.aborted) return;
       stop.abort();
+      sink?.dispose(); // first, so a host that fails below leaves no second claim on this drawing
       for (const [name, value] of Object.entries(own)) if (value === null) element.removeAttribute(name); else element.setAttribute(name, value);
       element.style.touchAction = ownTouch;
       for (const end of detach) end?.();
       track('nearest'); // an area being drawn is over
       byKeys = false;
       tell();
-      sink?.dispose();
     },
   };
 }

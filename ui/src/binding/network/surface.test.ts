@@ -13,7 +13,7 @@ const FLOUR = [50, 50] as const, DOUGH = [150, 150] as const, EMPTY = [20, 280] 
 const middle = (frame: NetworkSurfaceFrame, edge: number) => { const { x, y } = frame.picture.edges[edge]!.middle; return [x, y] as const; };
 type At = readonly [number, number];
 
-function host({ element = document.createElement('div') as HTMLElement | SVGSVGElement, frame = recipe() as NetworkSurfaceFrame, blank = false, act = (() => undefined) as NetworkSurfaceOptions['act'], ...more }: Partial<Pick<NetworkSurfaceOptions, 'act' | 'locate'>> & { element?: HTMLElement | SVGSVGElement; frame?: NetworkSurfaceFrame; blank?: boolean } = {}) {
+function host({ element = document.createElement('div') as HTMLElement | SVGSVGElement, frame = recipe() as NetworkSurfaceFrame, blank = false, act = (() => undefined) as NetworkSurfaceOptions['act'], ...more }: Partial<Pick<NetworkSurfaceOptions, 'act' | 'locate' | 'onState'>> & { element?: HTMLElement | SVGSVGElement; frame?: NetworkSurfaceFrame; blank?: boolean } = {}) {
   document.body.append(element);
   element.style.touchAction ??= ''; // jsdom does not know it
   const acts: NetworkGesture[] = [], pictures: NetworkPicture[] = [], said: string[] = [], states: NetworkSurfaceState[] = [];
@@ -73,12 +73,13 @@ describe('networkSurface: the pointer', () => {
   it('leaves a press on a control inside the element to that control', () => {
     const element = document.createElement('div');
     element.innerHTML = `<button><b>B</b></button><a href="#">A</a><input><select></select><textarea></textarea><details><summary>S</summary></details><p contenteditable="true"><i>P</i></p>
+      <label>L</label><div role="button" tabindex="0"><em>D</em></div>
       <svg><use href="#flour"/></svg><a>no link</a><p contenteditable="false">Q</p>`;
     const { surface, acts, last } = host({ element });
     const pressOn = (target: Element) => { for (const type of ['pointerdown', 'pointerup']) target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 50 }), { pointerId: 1, pointerType: 'mouse', isPrimary: true })); };
     for (const mode of ['nearest', 'lasso'] as const) {
       surface.show({ ...recipe(), mode });
-      for (const control of element.querySelectorAll('b, a[href], input, select, textarea, summary, i')) pressOn(control);
+      for (const control of element.querySelectorAll('b, a[href], input, select, textarea, summary, i, label, em')) pressOn(control);
       expect([mode, acts, last()?.area ?? []]).toEqual([mode, [], []]);
     }
     surface.show(recipe());
@@ -176,6 +177,10 @@ describe('networkSurface: the pointer', () => {
     surface.show({ ...recipe(), mode: 'radius' });
     press(DOUGH);
     expect(acts.at(-1)).toEqual({ kind: 'area', region: { mode: 'radius', center: { x: 150, y: 150 }, radius: 12 } });
+    for (const held of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      press(FLOUR, held); // a circle needs no drag, so here only the key tells the two apart
+      expect(acts.at(-1)).toEqual({ kind: 'press', mark: { node: 0 }, add: true });
+    }
     surface.show(recipe());
     expect(element.style.touchAction).toBe('');
   });
@@ -490,6 +495,15 @@ describe('networkSurface: the words', () => {
 
   const dispatched = (value: unknown): NetworkAnswer => ({ kind: 'dispatched', result: { ok: true, commit: { value } } as never });
 
+  it('says so where a name is empty, or the sentence would name nothing', async () => {
+    const { element, press, key, said } = host({ frame: { ...recipe(), nameOf: () => '' }, act: () => Promise.resolve(dispatched({ ids: [] })) });
+    press(DOUGH, { altKey: true });
+    await settled();
+    element.focus();
+    key('Home');
+    expect([said[0], said.at(-1)]).toEqual(['The walk from a node with an empty name is selected.', 'a node with an empty name. 0 edges in, 1 out.']);
+  });
+
   it('says a refusal in the words of the session, and what found nothing', async () => {
     const answers: NetworkAnswer[] = [
       { kind: 'dispatched', result: { ok: false, rejection: { detail: 'the position moved' } } as never },
@@ -621,6 +635,16 @@ describe('networkSurface: its place on the page', () => {
     surface.show(recipe());
     surface.show({ unavailable: 'loading' });
     expect([acts, sink.dispose.mock.calls.length, sink.invalidate.mock.calls.length, sink.commit.mock.calls.length, element.style.touchAction]).toEqual([[], 1, 0, committed, 'pan-y']);
+  });
+
+  it('ends the sink also when the host fails while it takes back what it showed', () => {
+    let going = false;
+    const { element, surface, key, sink } = host({ onState: () => { if (going) throw new Error('the host'); } });
+    element.focus();
+    key('Home');
+    going = true;
+    expect(() => surface.dispose()).toThrow('the host');
+    expect(sink.dispose).toHaveBeenCalledTimes(1);
   });
 
   it('takes back what it showed when it goes, and says nothing about an act that is answered later', async () => {

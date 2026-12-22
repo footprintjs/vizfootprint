@@ -7,6 +7,8 @@ import { labelsOf, type NetworkFrame } from './frame.js';
 /** A key as text: a date by its ISO day or moment, anything else as it is. */
 export type NameOf = (key: unknown) => string;
 export const plainName: NameOf = (key) => (key instanceof Date ? key.toISOString().replace('T00:00:00.000Z', '') : String(key));
+/** The name as it is said. A sentence around an empty one would name nothing. */
+export const saidName = (nameOf: NameOf = plainName): NameOf => (key) => nameOf(key) || 'a node with an empty name';
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const some = (n: number, one: string, many: string): string[] => (n > 0 ? [count(n, one, many)] : []);

@@ -139,7 +139,7 @@ Call `surface.show` after every completed draw, and `surface.show({ unavailable:
 
 The surface hands `act` the picture the gesture was made on, so the step names the node that was pressed, also when another picture has been drawn since. For a "clear" button of your own, call `act({ kind: 'clear' }, undefined, cause)`. Return what `act` answers, and a refusal is said. When it fails, the person hears that it is not known whether the step was recorded, because the answer may be lost and the step not. The error goes on to `reportError`.
 
-The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element. A press on a button, a link, a field or editable text inside the element is left to it.
+The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element. A press on a button (a `<button>` or `role="button"`), a link, a label, a field or editable text inside the element is left to it.
 
 ## What a person can do
 
@@ -162,7 +162,7 @@ The element can be an SVG, a canvas or a box around either. An SVG is read in it
 
 ## What the assistant reads
 
-`networkDescription` puts a frame into words for the [dashboard context](../../chartContext/README.md), and the surface commits it for you. It names the three columns, says what is selected, and counts what is drawn and what is not. Each reason is counted on its own, for example `nodesWithoutKey`, `edgesWithoutNode` or `nodesOverlapping`, and one that is not there counts 0. `edgesBehindNodes` is there whenever you asked for lines to go around, also when it is 0. `selectedNodesNotInTable` and `selectedEdgesNotInTable` count what is selected and no longer in the table. The second is left out while an edge row is not drawn because an end is missing, since that row may be the selected one.
+`networkDescription` puts a frame into words for the [dashboard context](../../chartContext/README.md), and the surface commits it for you. It names the three columns, says what is selected, and counts what is drawn and what is not. Each reason is counted on its own, for example `nodesWithoutKey`, `edgesWithoutNode` or `nodesOverlapping`, and one that is not there counts 0. `edgesBehindNodes` is there whenever you asked for lines to go around, also when it is 0. `nodesSelected` and `edgesSelected` count what is selected among the marks that are drawn. `selectedNodesNotInTable` and `selectedEdgesNotInTable` count what is selected and no longer in the table. The second is left out while an edge row is not drawn because an end is missing, since that row may be the selected one.
 
 No count carries a name. The names in a selection are values, so `createDashboardContext({ includeValues: false })` keeps them out. It keeps the counts out too, all but how many marks were drawn and left out.
 
