@@ -38,9 +38,14 @@ it('offers maps only when the host registers the matched geometry key', () => {
   const geometry = { field: 'region', values: ['North'], featureKeys: ['North', 'East'] };
   expect(proposeCharts({ columns, kinds, geometry }).proposals[0]!.channels).toEqual({ region: 'region' });
   for (const bad of [{ values: [] }, { featureKeys: ['North', 'North'] }, { values: ['North', 'North'] },
-    { values: ['unknown'] }, { values: [' '] }, { field: 'missing' }]) {
+    { values: ['unknown'] }, { values: [' '] }, { field: 'missing' },
+    // A blank or numeric key stays out even when the geometry lists the same one.
+    { values: [' '], featureKeys: [' '] }, { values: [7], featureKeys: [7] } as never]) {
     expect(proposeCharts({ columns, kinds, geometry: { ...geometry, ...bad } }).proposals).toEqual([]);
   }
+  const counted = (cardinality: number) => proposeCharts({ columns: [{ ...region, cardinality }], kinds, geometry });
+  expect(counted(1).proposals).toHaveLength(1);
+  expect(counted(2)).toMatchObject({ proposals: [], notEnumerated: ['Match every distinct region value to one unique geometry key.'] });
   expect(proposeCharts({ columns, kinds: [{ chartKind: 'map', channels: ['x'] }], geometry }).proposals).toEqual([]);
 });
 

@@ -45,8 +45,9 @@ function Panel({ state, refresh, resolve, panel, index, onSelect, selectionFor, 
   const view = 'view' in read ? read.view : undefined;
   const historical = read.status === 'historical';
   function act(callback: (fresh: ConversationView) => void) {
+    // Only a live chart has these actions, so a readable view here is the current one.
     const fresh = current();
-    if (fresh.status === 'current') callback(fresh.view);
+    if ('view' in fresh) callback(fresh.view);
     else retire(refresh);
   }
   const select = onSelect && ((emission: ChartEmission) => act(fresh => onSelect(fresh, emission)));

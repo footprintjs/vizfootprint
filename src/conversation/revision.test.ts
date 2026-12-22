@@ -49,6 +49,11 @@ describe('Completed deliveries and saved findings', () => {
       { ...latest, panels: [{ ...pin, revision: 3, id: fake.id }] },
       { ...latest, latest: [...latest.latest, { ...latest.latest[0], resultId: 'other' }] },
     ]) expect(restoreConversationDashboard('desk', bad)).toBeUndefined();
+    // The newest delivery had no chart, so no name can expose a panel from a revision nobody delivered.
+    const failed = addResult(first, { ...result, revision: 3, rows: [] });
+    const claims = (revision: number) => copy({ ...failed, panels: [{ ...pin, revision }] });
+    expect(claims(2).panels[0]!.revision).toBe(2);
+    expect(claims(4)).toBeUndefined();
     const resolve = vi.fn(() => result);
     for (const s of [null as never, empty, createConversationDashboard('other')]) {
       expect(inspectPanel(s, pin, resolve).status).toBe('invalid');
