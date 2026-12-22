@@ -1,83 +1,83 @@
 {
- "head": "5772a70b",
- "ranAt": "2026-12-22T04:46:55.232Z",
+ "head": "e6b7143e",
+ "ranAt": "2026-12-22T05:51:47.592Z",
  "node": "v24.21.0",
  "measures": [
   {
    "size": "control",
    "arm": "a block of 40 ms",
-   "median": 40.00562500000001,
-   "p95": 40.00941700000001,
+   "median": 40.00570899999997,
+   "p95": 40.01249999999999,
    "n": 25
   },
   {
    "size": "300 nodes, 450 edges",
    "arm": "the picture, lines straight",
-   "median": 0.8760830000001079,
-   "p95": 1.100500000000011,
+   "median": 0.8765840000000935,
+   "p95": 0.9733750000000327,
    "n": 25
   },
   {
    "size": "300 nodes, 450 edges",
    "arm": "the picture, lines going around",
-   "median": 40.553707999999915,
-   "p95": 43.40987499999983,
+   "median": 38.587916999999834,
+   "p95": 39.190042000000176,
    "n": 25
   },
   {
    "size": "300 nodes, 450 edges",
    "arm": "the first question at a point",
-   "median": 0.537499999999909,
-   "p95": 0.7283339999999043,
+   "median": 0.46966699999984485,
+   "p95": 0.5835830000000897,
    "n": 25
   },
   {
    "size": "300 nodes, 450 edges",
    "arm": "a later question at a point",
-   "median": 0.004740749999999934,
-   "p95": 0.005393665999999939,
+   "median": 0.0046029180000005,
+   "p95": 0.004913249999999607,
    "n": 25
   },
   {
    "size": "300 nodes, 450 edges",
    "arm": "a key",
-   "median": 0.004046250000000327,
-   "p95": 0.00495116599999983,
+   "median": 0.0038477499999999055,
+   "p95": 0.003953249999999571,
    "n": 25
   },
   {
    "size": "1000 nodes, 4000 edges",
    "arm": "the picture, lines straight",
-   "median": 5.616665999999896,
-   "p95": 6.220624999999927,
+   "median": 5.90133300000025,
+   "p95": 6.66537500000004,
    "n": 25
   },
   {
    "size": "1000 nodes, 4000 edges",
    "arm": "the picture, lines going around",
-   "median": 447.6108750000003,
-   "p95": 476.12824999999793,
+   "median": 431.92525000000023,
+   "p95": 451.8439159999998,
    "n": 25
   },
   {
    "size": "1000 nodes, 4000 edges",
    "arm": "the first question at a point",
-   "median": 4.3272500000020955,
-   "p95": 5.898750000000291,
+   "median": 4.413000000000466,
+   "p95": 5.883249999998952,
    "n": 25
   },
   {
    "size": "1000 nodes, 4000 edges",
    "arm": "a later question at a point",
-   "median": 0.03848458400000527,
-   "p95": 0.04931650000000082,
+   "median": 0.05395724999999948,
+   "p95": 0.06299408199999744,
    "n": 25
   },
   {
    "size": "1000 nodes, 4000 edges",
    "arm": "a key",
-   "median": 0.03008458399999654,
-   "p95": 0.033389165999993566,
+   "median": 0.0282754999999961,
+   "p95": 0.0311192499999961,
    "n": 25
   }
  ],
@@ -97,10 +97,10 @@
    "nodesWithoutPlace": 0,
    "nodesOverlapping": 408,
    "edgesWithoutPlace": 0,
-   "edgesWithoutRoom": 0,
+   "edgesWithoutRoom": 1,
    "edgesBehindNodes": 3543,
    "edges": 4000,
-   "drawn": 4000
+   "drawn": 3999
   }
  ]
 }
