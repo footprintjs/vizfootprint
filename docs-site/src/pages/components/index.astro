@@ -6,13 +6,14 @@ import Footer from '../../home/Footer.astro';
 import Exhibit from '../../gallery/Exhibit.tsx';
 import { GROUPS, MORE, SHAPES } from '../../gallery/list.ts';
 /** The colour each group's room is painted in. */
-const ROOMS: Record<string, string> = { blocks: 'sun', controls: 'paper', charts: 'night', custom: 'peach', maps: 'violet', dashboards: 'black', stories: 'sun' };
+const ROOMS: Record<string, string> = { blocks: 'sun', controls: 'paper', charts: 'night', custom: 'peach', networks: 'mint', maps: 'violet', dashboards: 'black', stories: 'sun' };
 /** A small drawing for each door. Pictures only: the words are beside them. */
 const DOORS: Record<string, string> = {
   blocks: '<path d="M22 8v58h82"/><circle cx="42" cy="46" r="5"/><circle cx="62" cy="30" r="5"/><circle cx="84" cy="20" r="5"/>',
   controls: '<path d="M14 26h92M14 54h92"/><circle cx="78" cy="26" r="9"/><circle cx="40" cy="54" r="9"/>',
   charts: '<rect x="20" y="40" width="16" height="28" rx="3"/><rect x="42" y="14" width="16" height="54" rx="3"/><rect x="64" y="30" width="16" height="38" rx="3"/><rect x="86" y="48" width="16" height="20" rx="3"/>',
   custom: '<circle cx="60" cy="40" r="26" class="line" pathLength="100" stroke-dasharray="64 36"/><circle cx="60" cy="40" r="7"/>',
+  networks: '<path d="M34 24L84 16M34 24l30 32M84 16L64 56"/><circle cx="30" cy="24" r="10"/><circle cx="88" cy="16" r="10"/><circle cx="64" cy="60" r="10"/>',
   maps: '<path d="M14 22l28-10 34 10 30-10v46l-30 10-34-10-28 10zM42 12v46M76 22v46"/>',
   dashboards: '<rect x="14" y="10" width="54" height="60" rx="6"/><rect x="76" y="10" width="30" height="26" rx="6"/><rect x="76" y="44" width="30" height="26" rx="6"/>',
   stories: '<rect x="20" y="8" width="80" height="34" rx="6"/><path d="M20 54h80M20 68h52"/>',
@@ -58,7 +59,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <p class="band-lede">{says}</p>
       <p class="gallery-jump">{pieces.map(({ id, name }) => <a href={`#${id}`}>{name}</a>)}</p>
       <div class="gallery-grid">
-        {pieces.map(({ id, name, says, watch, agent, wide }) => (
+        {pieces.map(({ id, name, says, watch, agent, wide, world }) => (
           <article class:list={['piece', { wide }]} id={id}>
             <div class="piece-words">
               <h3><a href={`${base}/components/${id}/`}>{name}</a></h3>
@@ -66,7 +67,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
               <p class="piece-watch"><b>Watch:</b> {watch}</p>
             </div>
             <div class="piece-live">
-              <Exhibit id={id} agent={agent} client:visible={{ rootMargin: '300px' }} />
+              <Exhibit id={id} world={world} agent={agent} client:visible={{ rootMargin: '300px' }} />
             </div>
             <a class="piece-code" href={`${base}/components/${id}/`} aria-label={`Code for ${name}`}>See the code</a>
           </article>

@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { preview } from 'astro';
 import { chromium } from 'playwright-core';
 import { neighbors } from './neighbors.browser.mjs';
+import { follow } from './support/kitchen.mjs';
+import { asksOf } from '../src/gallery/asks.ts';
+import { orders } from '../src/gallery/cafe.ts';
+import { careBy, ordersWith, steps, things } from '../src/gallery/kitchen.ts';
 import { PIECES } from '../src/gallery/list.ts';
 import { BEATS, SAYS, T } from '../src/home/journey/script.ts';
 import { BEATS as FLOOR_BEATS } from '../src/home/floor/script.ts';
@@ -302,13 +306,128 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
     if (!agent) continue;
     const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
     const before = await tall();
-    await page.getByRole('button', { name: 'Let an agent pick Mocha' }).click();
+    const [{ name, reads, intent }] = asksOf(id);
+    await page.getByRole('button', { name: `Let an agent ${name}` }).click();
     const strip = page.getByRole('region', { name: 'What the agent reads' });
     await strip.getByText(/^s\d+, by the agent$/).first().waitFor();
-    await strip.getByText('drink = Mocha').first().waitFor();
-    await strip.getByText('look at Mocha alone').waitFor();
+    await strip.getByText(reads, { exact: true }).first().waitFor();
+    await strip.getByText(intent, { exact: true }).waitFor();
     assert.equal(await tall(), before, `${id} moves the page when it is used`);
   }
+});
+
+/** One of the networks on its own page, once it is drawn. */
+async function network(t, id) {
+  const { page } = await open(t);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/${id}/`);
+  const boxes = page.locator('.vzf-net-nodes');
+  await boxes.waitFor();
+  const strip = page.getByRole('region', { name: 'What the agent reads' });
+  return {
+    page,
+    boxes,
+    press: (name) => boxes.getByText(name, { exact: true }).click(),
+    /** Waits until the strip says this on the line of this name. */
+    says: (line, words) => strip.locator('dl > div').filter({ has: page.locator('dt').getByText(line, { exact: true }) }).locator('dd > span').getByText(words, { exact: true }).first().waitFor(),
+  };
+}
+
+test('an arrow says how much goes along it and can be picked, and the legend picks a kind', async (t) => {
+  const { page, says } = await network(t, 'arrows');
+  const [step] = steps;
+  const arrow = page.locator('.vzf-net-edge path').first();
+  await arrow.scrollIntoViewIfNeeded();
+  const middle = await arrow.evaluate((path) => {
+    const { x, y } = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM());
+    return [x, y];
+  });
+  const amount = page.locator('.vzf-network').getByText(step.amount, { exact: true });
+  assert.equal(await amount.count(), 0);
+  await page.mouse.move(...middle);
+  await amount.waitFor();
+  await page.mouse.click(...middle);
+  await says('filters', `step = ${step.step}`);
+  await says('picked', '1 edge');
+
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/kinds/`);
+  await page.getByRole('button', { name: 'select Cold' }).click();
+  await says('filters', 'how = cold');
+  await says('picked', `${steps.filter(({ how }) => how === 'cold').length} edges`);
+});
+
+test('another layout moves the boxes, keeps the pick and adds no step', async (t) => {
+  const { page, boxes, press, says } = await network(t, 'layouts');
+  await press('Steamer');
+  await says('step', 's1, by a person');
+  const place = async () => JSON.stringify(await boxes.getByText('Steamer', { exact: true }).boundingBox());
+  const seen = new Set([await place()]);
+  for (const name of ['In rows', 'In a ring']) {
+    await page.getByLabel(name).check();
+    await boxes.waitFor();
+    seen.add(await place());
+    await says('filters', 'thing = Steamer');
+    await says('picked', '1 node');
+    await says('step', 's1, by a person');
+  }
+  assert.equal(seen.size, 3);
+});
+
+test('what a thing reaches, and what leads to it, is what the steps say, whoever asks', async (t) => {
+  const { page, press, says } = await network(t, 'reach');
+  const answer = page.locator('.exhibit-stage .example-note');
+  const told = async () => {
+    const [seed, names, need] = (await answer.innerText()).split(/[:.] ?/);
+    return [seed, names.split(', ').sort(), need];
+  };
+  const on = follow('Milk'), back = follow('Mocha', 'back');
+  const need = (...names) => `${ordersWith(names)} of the ${orders.length} orders need it`;
+  await page.getByRole('button', { name: 'What does Milk reach?' }).click();
+  await says('filters', `what Milk reaches: ${on.length} things`);
+  assert.deepEqual(await told(), ['Milk', on, need('Milk', ...on)]);
+  // a drink reaches nothing more, and its own orders still need it
+  await press('Tea');
+  await page.getByRole('button', { name: 'What does Tea reach?' }).click();
+  await says('filters', 'what Tea reaches: 0 things, thing = Tea');
+  assert.deepEqual(await told(), ['Tea', ['nothing'], need('Tea')]);
+  await press('Mocha');
+  await page.getByRole('button', { name: 'What leads to Mocha?' }).click();
+  await says('filters', `what leads to Mocha: ${back.length} things, thing = Mocha`);
+  assert.deepEqual(await told(), ['Mocha', back, '']);
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Let an agent ask what Milk reaches' }).click();
+  await says('step', 's7, by the agent');
+  assert.deepEqual(await told(), ['Milk', on, need('Milk', ...on)]);
+});
+
+test('a box opens, and the box inside it. The other chart follows, and the path leads back', async (t) => {
+  const { page, press, says } = await network(t, 'inside');
+  /** The bars show the care of these things alone. */
+  const care = async (field, value) => {
+    const inside = things.filter((one) => !field || one[field] === value).map(({ thing }) => thing);
+    for (const { category, count } of careBy(({ thing }) => inside.includes(thing))) await page.getByRole('button', { name: `select ${category} (${count})`, exact: true }).waitFor();
+  };
+  await care();
+  await press('Bar');
+  await says('open', 'Bar');
+  await says('filters', 'area = Bar');
+  await care('area', 'Bar');
+  await press('Machines');
+  await says('open', 'Bar / Machines');
+  await says('filters', 'corner = Machines');
+  await care('corner', 'Machines');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'All' }).click();
+  await says('filters', 'none');
+  await care();
+});
+
+test('pictures of your own answer the keys as boxes do', async (t) => {
+  const { page, says } = await network(t, 'drawn');
+  await page.getByRole('application').focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await says('filters', `thing = ${things[0].thing}`);
+  await page.keyboard.press('Delete');
+  await says('filters', 'none');
 });
 
 for (const [name, look] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {

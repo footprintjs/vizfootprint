@@ -14,7 +14,7 @@
 }
 .gallery-doors {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 1.2vw, 16px);
   margin: clamp(36px, 6vh, 64px) 0 0;
   padding: 0;
@@ -22,6 +22,7 @@
 }
 .gallery-doors a {
   display: grid;
+  align-content: start;
   height: 100%;
   padding: 20px 22px 22px;
   border-radius: 24px;
@@ -44,6 +45,10 @@
 }
 .gallery-doors .peach a {
   background: #ffd9c2;
+  color: #18181b;
+}
+.gallery-doors .mint a {
+  background: #bdebd6;
   color: #18181b;
 }
 .gallery-doors .violet a {
@@ -102,6 +107,15 @@
   --wide: 1360px;
   scroll-margin-top: calc(var(--head) + 54px);
 }
+.room.mint {
+  --bg: #bdebd6;
+  --fg: #18181b;
+  --fg-muted: #2b4a3f;
+  --border: #93cfb4;
+  --border-strong: #5f9f84;
+  --agent: #4b2fa3;
+  color-scheme: light;
+}
 .room.peach {
   --bg: #ffd9c2;
   --fg: #18181b;
@@ -127,6 +141,9 @@
 .gallery-jump a:hover {
   background: var(--fg);
   color: var(--bg);
+}
+.one-piece.wide {
+  max-width: 1280px;
 }
 .one-piece .band-lede {
   margin: 16px 0 0;
@@ -180,6 +197,7 @@
   color: var(--agent);
 }
 .piece-live {
+  min-width: 0;
   margin-top: 20px;
 }
 .piece-code {
@@ -449,6 +467,9 @@
   .gallery-doors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .gallery-doors li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .gallery-doors svg {
     width: 64px;
     margin-bottom: 18px;
@@ -479,6 +500,11 @@
   margin: 10px 0 0;
   font-size: 14px;
 }
+/* An answer has room for two lines, so it does not move the page when it comes. */
+.example-note[role='status'] {
+  min-height: 3em;
+  align-content: start;
+}
 .example-control label {
   display: inline-flex;
   align-items: center;
@@ -487,4 +513,20 @@
 }
 .example-control input[type='range'] {
   width: 130px;
+}
+/* A map that finds its own places scrolls in a frame. It may use the stage's margin before it does. */
+.exhibit-stage .vzf-net-scroll {
+  margin-inline: -14px;
+}
+/* A map and the chart that follows it: the map needs the room. */
+.map-and-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .map-and-chart {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -3,14 +3,17 @@ import { Component, useEffect, useState, useSyncExternalStore, type ComponentTyp
 import { vizAsTools } from 'vizfootprint';
 import { DashboardContextProvider, createDashboardContext, useSessionView } from 'vizfootprint/ui';
 import 'vizfootprint/ui/styles.css';
-import { openCafe, type ExampleProps } from './cafe.ts';
+import { asksOf } from './asks.ts';
+import { openCafe } from './cafe.ts';
 import { ContextOf } from './contextOf.ts';
+import { openKitchen } from './kitchen.ts';
+import type { World } from './list.ts';
 import { Reads } from './Reads.tsx';
 import { told } from './reads.ts';
 
-const files = import.meta.glob<{ default: ComponentType<ExampleProps> }>('./examples/*.tsx');
-
-const PICKS = ['Mocha', 'Tea', 'Cocoa'];
+const WORLDS = { cafe: openCafe, kitchen: openKitchen } as const satisfies Record<World, unknown>;
+type Opened = ReturnType<(typeof WORLDS)[World]>;
+const files = import.meta.glob<{ default: ComponentType<Opened> }>('./examples/*.tsx');
 
 class Caught extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -21,19 +24,20 @@ class Caught extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /** `reads`: the strip of what the agent reads. Off where the part itself is the point. */
-export default function Exhibit({ id, agent = false, reads = true }: { id: string; agent?: boolean; reads?: boolean }) {
-  const [{ session, view }] = useState(openCafe);
+export default function Exhibit({ id, world = 'cafe', agent = false, reads = true }: { id: string; world?: World | undefined; agent?: boolean | undefined; reads?: boolean }) {
+  const [{ session, view }] = useState<Opened>(WORLDS[world]);
   const [context] = useState(createDashboardContext);
-  const [pick, next] = useState(0);
+  const [turn, next] = useState(0);
   const state = useSessionView(view);
   useSyncExternalStore(context.subscribe, context.read, context.read);
-  const [Example, draw] = useState<ComponentType<ExampleProps> | null>(null);
+  const [Example, draw] = useState<ComponentType<Opened> | null>(null);
   useEffect(() => void files[`./examples/${id}.tsx`]!().then((file) => draw(() => file.default)), [id]);
-  const drink = PICKS[pick % PICKS.length]!;
+  const asks = asksOf(id);
+  const { name, act, intent } = asks[turn % asks.length]!;
 
   const letAgent = async () => {
-    next(pick + 1);
-    await vizAsTools(session, { as: 'agent' }).call('viz.dispatch', { verb: 'select', viewId: 'drinks', field: 'drink', value: drink, intent: `look at ${drink} alone` });
+    next(turn + 1);
+    await vizAsTools(session, { as: 'agent' }).call('viz.dispatch', { verb: 'select', ...act, intent });
     await view.refresh();
   };
 
@@ -50,7 +54,7 @@ export default function Exhibit({ id, agent = false, reads = true }: { id: strin
       </div>
       {agent && (
         <p className="exhibit-agent">
-          <button type="button" onClick={() => void letAgent()}>Let an agent pick {drink}</button>
+          <button type="button" onClick={() => void letAgent()}>Let an agent {name}</button>
           {state.commits.length > 0 && <button type="button" className="quiet" onClick={() => void view.clearAll()}>Clear</button>}
         </p>
       )}
