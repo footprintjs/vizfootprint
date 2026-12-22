@@ -104,6 +104,18 @@ describe('a pressed date finds the rows behind its bar', () => {
     expect(session.log.records).toHaveLength(0);
   });
 
+  it('outlines the bar of a range written in another spelling, and a press on it clears', () => {
+    const sent: unknown[] = [];
+    for (const value of [['1970-01-02', '1970-01-02'], ['1970-01-02T00:00Z', day(1)]]) {
+      render(<VizBar viewId="bar" data={ROWS} x="day" y="sold" onEmit={e => sent.push(e.rawValue)}
+        selection={selectionForView([{ viewId: 'bar', field: 'day', kind: 'interval', value }], 'bar')} />);
+      expect(drawn().map(bar => bar.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+      fireEvent.click(drawn()[1]!);
+      cleanup();
+    }
+    expect(sent).toEqual([null, null]);
+  });
+
   it('leaves a range on another field, or over several moments, without an outline', () => {
     const at = day(0).toISOString();
     for (const [field, value] of [['closed', [at, at]], ['day', [at, day(1).toISOString()]]] as const) {

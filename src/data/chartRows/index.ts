@@ -3,7 +3,6 @@ import { cellString } from '../cellText.js';
 import { holdsValue } from '../describeTable.js';
 import { cellReader } from '../rowRecord.js';
 import { rowIdText } from '../rowId.js';
-import { cellKey } from '../tableNotes/column.js';
 
 /** A blank cell or an invalid date has no position. Zero, false and the literal category "null" are values. */
 export function missingPosition(value: unknown): boolean {
@@ -54,7 +53,7 @@ function categoryLabels(cells: readonly unknown[]): string[] {
  */
 export function aggregateChartRows(rows: readonly object[], fields: ObservationFields) {
   const { read, aggregate } = observationReader(fields);
-  const groups = new Map<string, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
+  const groups = new Map<string | number, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
   let omitted = 0;
   for (const row of rows) {
     const { cell, value, id } = read(row);
@@ -63,7 +62,7 @@ export function aggregateChartRows(rows: readonly object[], fields: ObservationF
       continue;
     }
     const isDate = cell instanceof Date;
-    const key = isDate ? cellKey(cell) : ':' + String(cell);
+    const key = isDate ? cell.getTime() : String(cell);
     let group = groups.get(key);
     if (!group) {
       group = { cell, ids: [], sum: new RunningSum() };

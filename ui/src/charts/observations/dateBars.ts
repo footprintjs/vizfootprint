@@ -4,7 +4,7 @@
  * date is therefore recorded as the range that starts and ends at its moment, and
  * a selection can hold one date at a time.
  */
-import { momentOf, sameRange } from 'vizfootprint/data';
+import { momentOf } from 'vizfootprint/data';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../../contract/types.js';
 import { selfSelectedRange } from '../../contract/selection.js';
@@ -17,11 +17,11 @@ function rangeOf(date: Date): readonly [string, string] | undefined {
   return [at, at];
 }
 
-/** The label of the date bar the view's own selection holds. */
+/** The label of the date bar the view's own selection holds: both ends of its range stand at that moment, however they are written. */
 export function selectedDateBar(selection: RenderSelection | undefined, field: string, bars: readonly BarDatum[]): string | undefined {
   const own = selection && selfSelectedRange(selection);
   if (!own || own.field !== field) return undefined;
-  return bars.find(({ cell }) => cell instanceof Date && sameRange(own.bounds, rangeOf(cell)))?.category;
+  return bars.find(({ cell }) => cell instanceof Date && own.bounds.every((end) => momentOf(end) === cell.getTime()))?.category;
 }
 
 export const SEVERAL_DATES = 'a selection holds one date at a time, so nothing was selected; press one bar without a modifier key to select its date';

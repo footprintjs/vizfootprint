@@ -50,7 +50,7 @@ describe('date categories', () => {
 
   it('still rejects a date beside text or numbers that print alike', () => {
     expect(() => count([new Date(0), String(new Date(0)), new Date(0).toISOString()])).toThrow(/Ambiguous/);
-    expect(count([new Date(0), 'd0']).data).toHaveLength(2);
+    expect(count([new Date(0), '0']).data).toHaveLength(2);
   });
 });
 
