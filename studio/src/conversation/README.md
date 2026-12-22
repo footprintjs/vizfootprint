@@ -68,6 +68,6 @@ Use a temporary typed selection for the cited mark. This component registers
 no live dashboard context or gesture handlers. Clear saved text and invalidate
 the host's figure on withdrawal. Default pin tokens last one runtime. After a page
 reload the grid shows **Result unavailable** for each saved panel. Deliver
-the results again with `addResult`, or give a durable identity. See
+the results again with `addResult`, the saved revision first and then any newer one, or give a durable identity. See
 [durable identities](../../../src/conversation/README.md#preparing-and-reopening-evidence)
 when the page and server must exchange references.

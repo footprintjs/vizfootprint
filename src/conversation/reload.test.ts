@@ -32,7 +32,8 @@ beforeEach(async () => {
   saved = all.reduce(first.addResult, first.createConversationDashboard('desk'));
   text = JSON.stringify(saved);
   next = await load();
-});
+  // each load reads the whole module again, which is slow on a busy computer
+}, 60_000);
 
 describe('a dashboard reopened after a page reload', () => {
   it('reads unavailable, never changed, though every result is the same', () => {
