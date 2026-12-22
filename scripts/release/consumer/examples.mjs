@@ -5,7 +5,6 @@ import { checkSkill } from './skill.mjs';
 
 const read = path => readFileSync(path, 'utf8');
 export const fixture = name => read(new URL('./' + name, import.meta.url));
-const names = ['conversation', 'dense', 'execution', 'field-namespace', 'group-profile-data', 'measure-data', 'nearby', 'profile-assertion', 'profile-data', 'profile-semantics', 'selection-history'];
 
 export function namedImports(scratch) {
   const named = [];
@@ -44,6 +43,9 @@ export function examples(context) {
   }
   execute('readme-25', readme(read(join(core, 'README.md'))));
   const folder = join(core, 'examples');
+  // package.json decides which examples ship, so the installed folder holds exactly those
+  const names = JSON.parse(read(join(root, 'package.json'))).files.flatMap(path => /^examples\/([\w-]+)\.mjs$/.exec(path)?.[1] ?? []).sort();
+  assert(names.length, 'package.json ships no example');
   test('packaged-example-inventory', () => {
     const files = ['README.md', ...names.map(n => n + '.mjs')];
     assert.deepEqual(readdirSync(folder).sort(), files);
