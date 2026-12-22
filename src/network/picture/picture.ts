@@ -50,7 +50,7 @@ export function networkPicture(network: NetworkShape, places: readonly (PlacedSh
   routesOf(network, placed, around).forEach((way, edge) => {
     if (!way) return;
     const { row, source, target } = network.edges[edge]!;
-    edges.push({ edge, row, source, target, ...drawnLine(way.route, way.points, directed) });
+    edges.push({ edge, row, source, target, ...drawnLine(way, directed) });
     if (way.behind) behind++;
   });
 

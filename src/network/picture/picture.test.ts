@@ -144,6 +144,13 @@ describe('going around', () => {
     expect(counts.edgesBehindNodes).toBe(1);
   });
 
+  it('leads a bundle that stands closer as far out as any other', () => {
+    // The two boxes are so near that the pair stands at a quarter of its usual bow. The circles leave no way before a bow of 99 px.
+    const places = [box(0, 0), box(40, 50), circle(40, 40, 20), circle(-80, 30, 30), circle(0, 0, 30)];
+    const network = networkOfPairs(5, [[0, 1], [1, 0]]);
+    expect(networkPicture(network, places, { around: true }).counts.edgesBehindNodes).toBe(0);
+  });
+
   it('leaves out the edges it finds no room for', () => {
     const { edges, counts } = networkPicture(networkOfPairs(2, [[0, 1], [0, 1]]), [circle(0, 0, 900), circle(0, 5, 900)], { around: true });
     expect([edges.length, counts.edgesWithoutRoom, counts.edgesBehindNodes]).toEqual([0, 2, 0]);

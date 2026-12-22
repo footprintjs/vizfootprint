@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearWays, nodesInTheWay, waysAround, type Try } from './around.js';
+import { clearWays, nodesInTheWay, placesOut, waysAround, type Way } from './around.js';
 import { placedNode, type PlacedNode } from './shape.js';
 
 const circle = (node: number, x: number, y: number, r = 10): PlacedNode => placedNode({ x, y, r }, node)!;
@@ -35,13 +35,15 @@ describe('nodesInTheWay', () => {
     ['slanting', [{ x: 0, y: 0 }, { x: 3000, y: 3000 }], (i: number) => ({ x: 2000 + (i % 40) * 25, y: Math.floor(i / 40) * 25 })],
     ['bowed', Array.from({ length: 13 }, (_, i) => ({ x: i * 250, y: i * 250 + 40 * Math.sin(i * Math.PI / 12) })), (i: number) => ({ x: (i % 40) * 25, y: 2000 + Math.floor(i / 40) * 25 })],
   ])('does not look at nodes far away from a %s line, however many there are', (_, line, place) => {
-    const looksAt = (far: number) => {
+    const looksAt = (far: number, large = false) => {
       let looks = 0;
       const counted = (node: PlacedNode): PlacedNode => Object.defineProperties({ ...node }, Object.fromEntries((['x', 'y', 'halfWidth', 'halfHeight'] as const)
         .map((name) => [name, { get: () => { looks++; return node[name]; } }])));
       const onLine = (t: number) => ({ x: line[0]!.x + (line.at(-1)!.x - line[0]!.x) * t, y: line[0]!.y + (line.at(-1)!.y - line[0]!.y) * t });
       const near = [onLine(0.001), onLine(0.999)].map(({ x, y }, i) => circle(i + 2, x, y));
       const nodes = [...near, ...Array.from({ length: far }, (_, i) => counted(circle(i + 4, place(i).x, place(i).y, 5)))];
+      // It reaches over the whole map, but stands clear of the line.
+      if (large) nodes.push(placedNode({ x: -4000, y: -4000, width: 7000, height: 7000 }, 2000)!);
       const look = nodesInTheWay(nodes);
       const building = looks;
       expect(look(line, 0, 1, Infinity)).toEqual({ behind: 2, crowded: 2 });
@@ -50,23 +52,38 @@ describe('nodesInTheWay', () => {
     for (const far of [10, 100, 1000]) {
       expect(looksAt(far).building).toBeGreaterThan(far); // the counter does count
       expect(looksAt(far).looking).toBe(0);
+      expect(looksAt(far, true).looking).toBe(0); // one large node widens no search but its own
     }
   });
 });
 
-/** What the way at a slot meets: how many nodes it is behind, how many it crowds. No entry: clear. `null`: no room. */
+/** What the way at a slot meets: how many nodes it is behind, how many it crowds. No entry: clear. `null`: it would run into its own two nodes. */
 type Met = Record<number, readonly [number, number] | null>;
-const attemptOf = (met: Met, tried: number[] = [], limits: number[] = []) => (slot: number, most: number): Try | undefined => {
+const wayIn = (met: Met, tried: number[] = [], limits: number[] = []) => (slot: number, most: number): Way | undefined => {
   tried.push(slot);
   limits.push(most);
   const way = met[slot] === undefined ? [0, 0] as const : met[slot];
   return way ? { slot, behind: way[0], crowded: way[1], route: [], points: [] } : undefined;
 };
 
+describe('placesOut', () => {
+  it('goes from the middle outward, slot by slot, to 220 px', () => {
+    expect(placesOut(0, 22, 1)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(placesOut(1.5, 22, 1)).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5]);
+    expect(placesOut(2, 50, 1)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('looks beyond its own places as far apart as a bundle that does not stand closer', () => {
+    expect(placesOut(1, 22 / 4, 4)).toEqual([0, 1, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40]);
+    expect(placesOut(2.5, 22 / 4, 4)).toEqual([0.5, 1.5, 2.5, 6, 10, 14, 18, 22, 26, 30, 34, 38]);
+    expect(placesOut(0.5, 22 / 2 ** 30, 2 ** 30)).toEqual([0.5, ...Array.from({ length: 10 }, (_, i) => (i + 0.5) * 2 ** 30)]);
+  });
+});
+
 describe('clearWays', () => {
-  const ways = (slots: number[], met: Met, sides = [1, -1], step = 22) => {
+  const ways = (slots: number[], met: Met, sides = [1, -1]) => {
     const tried: number[] = [];
-    return { found: clearWays(slots, step, sides, attemptOf(met, tried)).map((way) => way?.slot), tried };
+    return { found: clearWays(slots, placesOut(Math.abs(slots.at(-1)!), 22, 1), sides, wayIn(met, tried)).map((way) => way?.slot), tried };
   };
 
   it('keeps the slots that are clear, and asks for no other', () => {
@@ -98,7 +115,7 @@ describe('clearWays', () => {
 
   it('counts no further than the best way so far', () => {
     const limits: number[] = [];
-    clearWays([0], 22, [1, -1], attemptOf({ 0: [5, 5], 1: [3, 3], [-1]: [4, 4], 2: [2, 2], [-2]: [2, 2] }, [], limits));
+    clearWays([0], placesOut(0, 22, 1), [1, -1], wayIn({ 0: [5, 5], 1: [3, 3], [-1]: [4, 4], 2: [2, 2], [-2]: [2, 2] }, [], limits));
     expect(limits).toEqual([0, Infinity, 5, 3, 3, 2, 2]);
   });
 
@@ -110,10 +127,10 @@ describe('clearWays', () => {
     expect(Math.max(...ways([0], all).tried)).toBe(10); // 220 px out and no farther
   });
 
-  it('answers fewer when no more can be seen', () => {
+  it('passes over a slot whose line would run into its own two nodes', () => {
     const none = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i - 10, null]));
-    expect(ways([0], none).found).toEqual([undefined]);
-    expect(ways([-1, 0, 1], { ...none, 0: [1, 1], 5: [0, 0] }).found).toEqual([5, 0, undefined]);
+    expect(ways([0], { ...none, 0: [1, 1] }).found).toEqual([0]);
+    expect(ways([0], { ...none, 0: [1, 1], 5: [0, 0] }).found).toEqual([5]);
   });
 });
 
@@ -121,7 +138,7 @@ describe('waysAround', () => {
   const there = { edges: [0, 1], slots: [0.5, 1.5], sides: [1] } as const, back = { edges: [2], slots: [-0.5], sides: [-1] } as const;
   /** Every slot on one side of the bundle, met by the same. */
   const side = (sign: 1 | -1, way: readonly [number, number] | null): Met => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [sign * (i + 0.5), way]));
-  const ways = (met: Met, tried: number[] = []) => waysAround([there, back], 22, attemptOf(met, tried)).map((lane) => lane.map((way) => way?.slot));
+  const ways = (met: Met, tried: number[] = []) => waysAround([there, back], placesOut(1.5, 22, 1), wayIn(met, tried)).map((lane) => lane.map((way) => way?.slot));
 
   it('keeps each line on its own side while a way there is behind no node', () => {
     expect(ways({})).toEqual([[0.5, 1.5], [-0.5]]);
@@ -133,7 +150,7 @@ describe('waysAround', () => {
     expect(ways(side(-1, [1, 1]))).toEqual([[0.5, 1.5], [2.5]]);
     expect(ways(side(1, [1, 1]))).toEqual([[-1.5, -2.5], [-0.5]]);
     expect(ways({ ...side(1, [1, 1]), [-0.5]: [1, 1], [-2.5]: [0, 1] })).toEqual([[-3.5, -4.5], [-1.5]]);
-    expect(ways({ ...side(1, null), [-1.5]: null })).toEqual([[-2.5, -3.5], [-0.5]]); // no room on its own side at all
+    expect(ways({ ...side(1, [1, 1]), [-1.5]: null })).toEqual([[-2.5, -3.5], [-0.5]]);
   });
 
   it('looks across only for the lines that are behind a node, and no farther than the first clear way for each', () => {
@@ -144,7 +161,13 @@ describe('waysAround', () => {
 
   it('takes a clear way on the other side before a nearer tight one, and a tight one before staying behind a node', () => {
     expect(ways({ ...side(1, [1, 1]), [-1.5]: [0, 1] })).toEqual([[-2.5, -3.5], [-0.5]]);
-    expect(ways({ ...side(1, [1, 1]), ...side(-1, [1, 1]), [-0.5]: [0, 0], [-4.5]: [0, 1] })).toEqual([[-4.5, 1.5], [-0.5]]);
+    expect(ways({ ...side(1, [1, 1]), ...side(-1, [1, 1]), [-0.5]: [0, 0], [-4.5]: [0, 1] })).toEqual([[0.5, -4.5], [-0.5]]);
+  });
+
+  it('lets the line behind the most nodes cross first, so the others keep the best ways of their own side', () => {
+    const met = { ...side(1, [3, 3]), 0.5: [2, 2] as const, 1.5: [1, 1] as const, ...side(-1, [1, 1]), [-0.5]: [0, 0] as const, [-2.5]: [0, 0] as const };
+    expect(ways(met)).toEqual([[1.5, -2.5], [-0.5]]);
+    expect(ways({ ...met, [-3.5]: [0, 0] })).toEqual([[-2.5, -3.5], [-0.5]]);
   });
 
   it('stays behind the fewest nodes on its own side when the other has no clear way left', () => {
@@ -152,13 +175,13 @@ describe('waysAround', () => {
     expect(ways(none)).toEqual([[3.5, 0.5], [-0.5]]);
     expect(ways({ ...none, [-9.5]: [0, 0] })).toEqual([[3.5, 0.5], [-9.5]]); // 209 px out
     expect(ways({ ...none, [-10.5]: [0, 0] })).toEqual([[3.5, 0.5], [-0.5]]); // 231 px out is too far
-    expect(ways({ ...none, [-4.5]: [0, 0], [-0.5]: [0, 0] })).toEqual([[-4.5, 0.5], [-0.5]]);
+    expect(ways({ ...none, [-4.5]: [0, 0], [-0.5]: [0, 0] })).toEqual([[3.5, -4.5], [-0.5]]);
   });
 
   it('leaves a bundle with both sides open as it is', () => {
     const lane = { edges: [0], slots: [0], sides: [1, -1] } as const, tried: number[] = [];
     const met = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i - 10, [1, 1] as const]));
-    expect(waysAround([lane], 22, attemptOf(met, tried))[0]![0]!.slot).toBe(0);
+    expect(waysAround([lane], placesOut(0, 22, 1), wayIn(met, tried))[0]![0]!.slot).toBe(0);
     expect(tried).toEqual(clearWaysTried(met));
   });
 });
@@ -166,6 +189,6 @@ describe('waysAround', () => {
 /** Every slot a single line asks for on its own. */
 const clearWaysTried = (met: Met): number[] => {
   const tried: number[] = [];
-  clearWays([0], 22, [1, -1], attemptOf(met, tried));
+  clearWays([0], placesOut(0, 22, 1), [1, -1], wayIn(met, tried));
   return tried;
 };

@@ -1,17 +1,15 @@
 /** ONE ROUTE PER EDGE: bundles parted, and led around other nodes when asked. */
-import { nodesInTheWay, waysAround, type Look, type Try } from './around.js';
+import { nodesInTheWay, placesOut, waysAround, type Look, type Way } from './around.js';
 import { bundlesOf, lanesOf, startOf, stepOf } from './bundle.js';
-import { lineBetween, loopAt, pointsOf, type Route } from './line.js';
+import { lineBetween, loopAt, type Line } from './line.js';
 import type { PlacedNode } from './shape.js';
-import type { NetworkShape, Point } from './types.js';
+import type { NetworkShape } from './types.js';
 
 const STEP = 22; // px between two lines of a bundle
 const LOOP = 34, LOOP_STEP = 18; // the `size` of a loop, and how much larger the next one is
 
-/** A route from the end the edge runs from to the other (`startOf`). `behind` counts the nodes it runs behind, 0 when nobody looked. */
-export interface EdgeRoute {
-  readonly route: Route;
-  readonly points: readonly Point[];
+/** A line from the end the edge runs from to the other (`startOf`). `behind` counts the nodes it runs behind, 0 when nobody looked. */
+export interface EdgeRoute extends Line {
   readonly behind: number;
 }
 
@@ -22,19 +20,27 @@ export function routesOf(network: NetworkShape, placed: readonly (PlacedNode | u
 
   for (const bundle of bundlesOf(network, (node) => placed[node] !== undefined)) {
     const { a, b, edges } = bundle, from = placed[a]!, to = placed[b]!;
-    const attempt = (slot: number, route: Route | undefined, most = Infinity): Try | undefined => {
-      const points = route && pointsOf(route);
-      return points && { slot, route, points, ...look(points, a, b, most) };
-    };
+    const met = (line: Line, most = Infinity) => look(line.points, a, b, most);
     if (a === b) {
       const step = stepOf(edges.length, LOOP_STEP);
-      edges.forEach((edge, slot) => { routes[edge] = attempt(slot, loopAt(from, LOOP + slot * step)); });
+      edges.forEach((edge, i) => {
+        const loop = loopAt(from, LOOP + i * step);
+        routes[edge] = { ...loop, ...met(loop) };
+      });
       continue;
     }
-    const step = stepOf(edges.length, STEP);
-    const lineAt = (slot: number, most?: number) => attempt(slot, lineBetween(from, to, slot * step), most);
-    const lanes = lanesOf(bundle, network);
-    const ways = around ? waysAround(lanes, step, lineAt) : lanes.map(({ slots }) => slots.map((slot) => lineAt(slot)));
+    if (!lineBetween(from, to, 0)) continue;
+    const lanes = lanesOf(bundle, network), usual = stepOf(edges.length, STEP);
+    // A bow may run into its own two nodes when they are large or near. Then the whole bundle stands closer, so all of it is drawn.
+    let closer = 1;
+    const lineAt = (slot: number) => lineBetween(from, to, (slot * usual) / closer);
+    while (lanes.some(({ slots }) => slots.some((slot) => !lineAt(slot)))) closer *= 2;
+    const wayAt = (slot: number, most?: number): Way | undefined => {
+      const line = lineAt(slot);
+      return line && { slot, ...line, ...met(line, most) };
+    };
+    const last = Math.max(...lanes.map(({ slots }) => Math.abs(slots.at(-1)!)));
+    const ways = around ? waysAround(lanes, placesOut(last, usual / closer, closer), wayAt) : lanes.map(({ slots }) => slots.map((slot) => wayAt(slot)!));
     lanes.forEach((lane, l) => lane.edges.forEach((edge, i) => {
       const way = ways[l]![i], ends = network.edges[edge]!;
       const back = ends[startOf(network.directed, ends)] === b;

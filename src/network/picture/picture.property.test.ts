@@ -76,6 +76,32 @@ describe('every picture', () => {
     expect(bowed).toBeGreaterThan(5000);
   }, 60_000);
 
+  it('draws all edges of a bundle wherever a single edge between the two nodes is drawn, and none elsewhere', () => {
+    // Unequal nodes and near ones: a bow has little to go by there.
+    const shapes: [PlacedShape, PlacedShape][] = [
+      [{ x: 0, y: 0, width: 120, height: 40 }, { x: 0, y: 0, width: 120, height: 40 }], [{ x: 0, y: 0, r: 8 }, { x: 0, y: 0, width: 300, height: 200 }],
+      [{ x: 0, y: 0, r: 10 }, { x: 0, y: 0, r: 60 }], [{ x: 0, y: 0, width: 400, height: 12 }, { x: 0, y: 0, width: 12, height: 300 }], [{ x: 0, y: 0, r: 3 }, { x: 0, y: 0, r: 3 }],
+    ];
+    const seen = { drawn: 0, noRoom: 0 }, random = mulberry32(11);
+    for (const [s, shape] of shapes) for (let tries = 0; tries < 400; tries++) {
+      const far = random() * 420, turn = random() * 2 * Math.PI;
+      const places = [s, { ...shape, x: far * Math.cos(turn), y: far * Math.sin(turn) }];
+      const count = 1 + Math.floor(random() * 9), both = random() < 0.7;
+      const drawn = (pairs: [number, number][], around = false) => networkPicture(networkOfPairs(2, pairs), places, { around }).edges;
+      const pairs = Array.from({ length: count }, (_, i): [number, number] => (both && i % 2 ? [1, 0] : [0, 1]));
+      const name = `${count} edges, ${both ? 'both ways' : 'one way'}, ${JSON.stringify(places)}`, room = drawn([[0, 1]]).length;
+      for (const around of [false, true]) {
+        const edges = drawn(pairs, around);
+        expect(edges.length, `${name}, around ${around}`).toBe(room * count);
+        expect(new Set(edges.map(({ path }) => path)).size, name).toBe(edges.length);
+        // Each line leaves its two nodes at once and never comes back into one.
+        for (const { points } of edges) for (const at of points) expect(places.some((place) => within(place!, at, 1e-6)), name).toBe(false);
+      }
+      seen[room ? 'drawn' : 'noRoom']++;
+    }
+    expect(Math.min(...Object.values(seen))).toBeGreaterThan(100);
+  });
+
   it('gives no two edges of one bundle the same path', () => {
     for (const { name, picture } of pictures) {
       // Both ways of reading a line count as one path.

@@ -1,6 +1,6 @@
 # Network
 
-[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). Both import the data readers and nothing else. [picture/](picture/README.md) imports the types of `network.ts`, the hit tests of `../interaction` and nothing else. No public entry exports this folder yet.
+[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers and nothing else. [picture/](picture/README.md) imports the types of `network.ts`, the hit tests of `../interaction` and nothing else. No public entry exports this folder yet.
 
 ```ts
 import { oneNodePerDate, sameKey, tiesOf } from './ties.js';
