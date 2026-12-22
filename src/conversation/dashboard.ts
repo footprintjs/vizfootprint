@@ -1,5 +1,5 @@
 import { fromAnotherLoad } from './identity.js';
-import { address, ResultIssue, text } from './input.js';
+import { address, check, ResultIssue, text } from './input.js';
 import { prepare } from './result.js';
 import { current, seal } from './storage.js';
 import type {
@@ -35,7 +35,9 @@ export function addResult(state: ConversationState, result: ConversationResult):
   if (head && head.revision >= ref.revision && !again) return state;
   let panel: ConversationPanel | undefined;
   try {
-    panel = prepare(result, ref).panel;
+    const { panel: named } = prepare(result, ref);
+    check(!belongsToAnother(base, named), 'This panel name already belongs to another result.');
+    panel = named;
   } catch (error) {
     if (!(error instanceof ResultIssue)) throw error;
   }
@@ -50,6 +52,11 @@ export function addResult(state: ConversationState, result: ConversationResult):
     panels[at < 0 ? panels.length : at] = panel;
   }
   return seal({ ...base, latest, panels });
+}
+
+/** One name, one result stream. A host that repeats a name must not take the place of another result. */
+function belongsToAnother({ latest, panels }: ConversationState, { id, resultId }: ConversationPanel) {
+  return [...latest, ...panels].some(item => item.id === id && item.resultId !== resultId);
 }
 
 /** Put one panel under the name this page load gives it. Keep its position and its dismissal. */
