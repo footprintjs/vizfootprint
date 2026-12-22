@@ -1136,7 +1136,7 @@ beside the answer (the materialized `ids`).
 
 **WHICH walk is the renderer's to ask and the host's to run (protocol 1.4).**
 `encoding.walk` says which: `{ derivation: 'ego', hops: 2 }` for two hops out,
-`{ derivation: 'component' }` for everything the seed reaches,
+`{ derivation: 'component' }` for everything joined to the seed,
 `{ derivation: 'upstream' }` or `{ derivation: 'downstream' }` for everything
 that leads to it or that it leads to, or
 `{ derivation: 'path', to: <node> }` for the nodes in order between two of them.

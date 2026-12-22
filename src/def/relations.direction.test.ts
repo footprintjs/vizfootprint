@@ -15,13 +15,14 @@ const bakery = (relations: readonly RelationDecl[]): DashboardDef => ({
     items: { rows: [{ item: 'flour' }, { item: 'dough' }, { item: 'bread' }], key: 'item' },
     ovens: { rows: [{ oven: 'stone' }], key: 'oven' },
     steps: { rows: [{ uses: 'flour', makes: 'dough', also: null, from_oven: 'stone', to_oven: 'stone' }] },
+    swaps: { rows: [{ uses: 'flour', makes: 'bread' }] },
   },
   actors: { v: { actor: 'user' } },
   defaultTable: 'items',
   relations,
 });
-const rel = (column: string, end?: EdgeEnd, table = 'items'): RelationDecl =>
-  ({ from: { table: 'steps', column }, to: { table, column: table === 'items' ? 'item' : 'oven' }, ...(end !== undefined && { end }) });
+const rel = (column: string, end?: EdgeEnd, table = 'items', edges = 'steps'): RelationDecl =>
+  ({ from: { table: edges, column }, to: { table, column: table === 'items' ? 'item' : 'oven' }, ...(end !== undefined && { end }) });
 const problemsOf = (...relations: RelationDecl[]): readonly string[] => validateDashboardDef(bakery(relations));
 
 describe('law 8: an edge declares both of its ends or neither', () => {
@@ -103,15 +104,29 @@ describe('law 8: an edge declares both of its ends or neither', () => {
     expect(problemsOf(...items, rel('makes', 'target', 'ovens'), rel('uses', 'source', 'ovens'))).toEqual([]);
   });
 
-  it('refuses two columns with ends at one table and none at another; declaring them there, or removing every end, is accepted', () => {
-    const said = (i: number, j: number, twin: number, end: EdgeEnd, other: EdgeEnd, column: string) =>
-      `relations[${i}] declares no end, and relations[${twin}] declares end "${end}" for the same column "steps.${column}"; the same two columns point one way at every table they name, so declare end: "${end}" on relations[${i}] and end: "${other}" on relations[${j}], or remove every end on these two columns`;
+  it('refuses two columns with ends at one table and none at another; declaring them there, or removing the ends it names, is accepted', () => {
+    const said = (i: number, j: number, twin: number, end: EdgeEnd, other: EdgeEnd, column: string, ended: string) =>
+      `relations[${i}] declares no end, and relations[${twin}] declares end "${end}" for the same column "steps.${column}"; the same two columns point one way at every table they name, so declare end: "${end}" on relations[${i}] and end: "${other}" on relations[${j}], or remove the ends on ${ended}`;
     const items = [rel('uses', 'source'), rel('makes', 'target')];
     const plain = [rel('makes', undefined, 'ovens'), rel('uses', undefined, 'ovens')];
-    expect(problemsOf(...items, ...plain)).toEqual([said(2, 3, 1, 'target', 'source', 'makes')]);
-    expect(problemsOf(...plain, ...items)).toEqual([said(0, 1, 3, 'target', 'source', 'makes')]);
+    expect(problemsOf(...items, ...plain)).toEqual([said(2, 3, 1, 'target', 'source', 'makes', 'relations[0], relations[1]')]);
+    expect(problemsOf(...plain, ...items)).toEqual([said(0, 1, 3, 'target', 'source', 'makes', 'relations[2], relations[3]')]);
     expect(problemsOf(...items, rel('makes', 'target', 'ovens'), rel('uses', 'source', 'ovens'))).toEqual([]);
     expect(problemsOf(rel('uses'), rel('makes'), ...plain)).toEqual([]);
+  });
+
+  it('two edge tables may use the same column names and point as they like, and one that says nothing hides no other', () => {
+    const swaps = (uses?: EdgeEnd, makes?: EdgeEnd) => [rel('uses', uses, 'items', 'swaps'), rel('makes', makes, 'items', 'swaps')];
+    const steps = [rel('uses', 'source'), rel('makes', 'target')];
+    expect(problemsOf(...steps, ...swaps())).toEqual([]);
+    expect(problemsOf(...steps, ...swaps('target', 'source'))).toEqual([]);
+    // the first two columns judged declare nothing; the ones after them still disagree
+    expect(problemsOf(...swaps(), ...steps, rel('uses', 'target', 'ovens'), rel('makes', 'source', 'ovens'))).toEqual([expect.stringContaining('swap the ends of relations[4] and relations[5]')]);
+  });
+
+  it('compares two edges only when each one stands on its own', () => {
+    const half = [rel('uses', 'source'), rel('makes')];
+    expect(problemsOf(...half, rel('uses', 'target', 'ovens'), rel('makes', 'source', 'ovens'))).toEqual([expect.stringContaining('relations[1] declares no end, and relations[0] declares end "source" for the same edge')]);
   });
 
   it('the same two columns walk one way in every order of declaration, and other columns may point as they like', () => {

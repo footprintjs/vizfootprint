@@ -110,7 +110,7 @@ export function walkRefusal(question: WalkQuestion, directed = false): string | 
       // a POLICY, and named as one: past two hops an ego set is most of any real graph, so the
       // gesture stops being about a node — the walk itself would run just as happily at six
       const further = directed
-        ? 'ask for "downstream" (everything the seed leads to), "upstream" (everything that leads to it) or "component" (everything joined to it, either way) instead'
+        ? 'ask for "component" (everything joined to the seed, either way) instead, or, where the edge declares a direction, for "downstream" (everything the seed leads to) or "upstream" (everything that leads to it)'
         : 'for everything the seed can reach, ask for the "component"';
       return `select.walk.hops must be 1 or ${MAX_EGO_HOPS} — past two hops an ego set is most of any real graph (a policy of this build, not a limit of the walk); ${further}`;
     }

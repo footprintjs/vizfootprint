@@ -52,7 +52,7 @@ describe('the directed walks on a small bakery', () => {
     const policy = 'select.walk.hops must be 1 or 2 — past two hops an ego set is most of any real graph (a policy of this build, not a limit of the walk); ';
     expect(walkNeighbourhood(STEPS, ENDS, far, ENDS)).toEqual({
       ok: false,
-      rejected: `${policy}ask for "downstream" (everything the seed leads to), "upstream" (everything that leads to it) or "component" (everything joined to it, either way) instead`,
+      rejected: `${policy}ask for "component" (everything joined to the seed, either way) instead, or, where the edge declares a direction, for "downstream" (everything the seed leads to) or "upstream" (everything that leads to it)`,
     });
     expect(walkNeighbourhood(STEPS, ENDS, far)).toEqual({ ok: false, rejected: `${policy}for everything the seed can reach, ask for the "component"` });
   });

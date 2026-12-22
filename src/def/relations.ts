@@ -178,8 +178,9 @@ function judgeDirection(relations: readonly RelationDecl[], problems: string[]):
 /**
  * Law 8, between edges: the same two columns may be the ends of an edge at more
  * than one node table, and they then declare the same ends at each, or none.
- * WHY: a gesture names a column and never a node table, so two answers would
- * leave the walk to whichever relation was declared first.
+ * WHY: a gesture names a column and never a node table. Edges that share ONE
+ * column are told apart by their other one; these share both, so no gesture
+ * could say which of two directions it means.
  */
 function judgeSharedColumns(relations: readonly RelationDecl[], edges: readonly (readonly number[])[], problems: string[]): void {
   const sharing = new Map<string, (readonly number[])[]>();
@@ -191,6 +192,7 @@ function judgeSharedColumns(relations: readonly RelationDecl[], edges: readonly 
   for (const group of sharing.values()) {
     const directed = group.find((members) => relations[members[0]!]!.end !== undefined);
     if (directed === undefined) continue; // none of them says which way: nothing to judge
+    const ended = group.flat().filter((at) => relations[at]!.end !== undefined).map((at) => `relations[${at}]`).join(', ');
     // each edge alone was judged above, so a directed one is a source and a target, and the others hold the same two columns
     for (const members of group) {
       const [i, j] = [members[0]!, members[1]!];
@@ -200,7 +202,7 @@ function judgeSharedColumns(relations: readonly RelationDecl[], edges: readonly 
       if (end === said) continue;
       const fix =
         end === undefined
-          ? `declare end: "${said}" on relations[${i}] and end: "${oppositeOf(said)}" on relations[${j}], or remove every end on these two columns`
+          ? `declare end: "${said}" on relations[${i}] and end: "${oppositeOf(said)}" on relations[${j}], or remove the ends on ${ended}`
           : `swap the ends of relations[${i}] and relations[${j}]`;
       problems.push(`relations[${i}] declares ${end === undefined ? 'no end' : `end "${end}"`}, and relations[${twin}] declares end "${said}" for the same column "${from.table}.${from.column}"; the same two columns point one way at every table they name, so ${fix}`);
     }
