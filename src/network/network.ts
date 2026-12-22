@@ -9,13 +9,13 @@ import { cellOf, dateTimeOf, hasCell, type Row } from '../data/index.js';
 import { oneNodePerDate, tiesOf } from './ties.js';
 
 /** One node: its own key cell, and which row of the node table it is (counted from 0). */
-export interface NetworkNode {
+export interface NodeEntry {
   readonly key: unknown;
   readonly row: number;
 }
 
 /** One edge: which row of the edge table it is, and its two ends as positions in `nodes`. */
-export interface NetworkEdge {
+export interface EdgeEntry {
   readonly row: number;
   readonly source: number;
   readonly target: number;
@@ -24,8 +24,8 @@ export interface NetworkEdge {
 /** A network as plain data. `source` and `target` point a way only when `directed` is true. */
 export interface Network {
   readonly directed: boolean;
-  readonly nodes: readonly NetworkNode[];
-  readonly edges: readonly NetworkEdge[];
+  readonly nodes: readonly NodeEntry[];
+  readonly edges: readonly EdgeEntry[];
   /** The rows left out, counted by reason. */
   readonly omitted: {
     readonly nodesWithoutKey: number;
@@ -95,7 +95,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
     return other !== undefined && typeof other !== typeof key ? other : undefined;
   };
 
-  const nodes: NetworkNode[] = [];
+  const nodes: NodeEntry[] = [];
   const at = new Map<unknown, number>();
   for (let row = 0; row < nodeRows.length; row += 1) {
     const tie = read(row);
@@ -110,7 +110,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
     nodes.push({ key, row });
   }
 
-  const edges: NetworkEdge[] = [];
+  const edges: EdgeEntry[] = [];
   let [edgesWithoutEnd, edgesWithoutNode, mistaken] = [0, 0, 0];
   let example = '';
   for (let row = 0; row < edgeRows.length; row += 1) {
