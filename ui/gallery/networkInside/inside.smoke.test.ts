@@ -165,10 +165,24 @@ describe.skipIf(chrome !== undefined && !existsSync(chrome))('going inside a box
         flat.remove();
         return both;
       })).toEqual(['none', 'auto']);
+      // a kind picked in the legend marks the line that stands for one of its edges: heavier, in another ink, and still seen as two
+      const lines = () => page.evaluate(() => ['.vzf-net-double', '.vzf-net-kind:not(.vzf-net-double)'].map((which) => {
+        const line = document.querySelector(`.vzf-net-links ${which}`)!, { color, strokeWidth } = getComputedStyle(line);
+        return { selected: line.classList.contains('vzf-selected'), color, wide: parseFloat(strokeWidth) };
+      }));
+      const phone = page.locator('.vzf-net-kinds [role="button"]', { hasText: 'By phone' }), [before] = await lines();
+      await phone.click();
+      await until(async () => (await lines()).map(({ selected }) => selected)).toEqual([true, false]);
+      const [marked, other] = await lines();
+      expect([marked!.wide > before!.wide, marked!.color !== other!.color, before!.color === other!.color]).toEqual([true, true, true]);
+      expect(await page.evaluate(faults)).toEqual([]);
+      if (pictures) await page.screenshot({ path: `${pictures}/${look}-${size.width}-x${text}-kind.png` });
+      await phone.click();
+      await until(async () => (await lines())[0]).toEqual(before);
       // one act of the record for each step, by the pointer and by keys
       expect(await page.evaluate(() => (window as unknown as Opened).opened.acts())).toEqual([
         ['area', 'back'], ['dept', 'bakery'], ['dept', null], ['area', 'back'], ['dept', 'bakery'], ['place', 'oven'], ['area', 'back'], ['area', null],
-        ...(text === 1 ? [['area', 'back'], ['area', null]] : []),
+        ...(text === 1 ? [['area', 'back'], ['area', null]] : []), ['how', 'phone'], ['how', null],
       ]);
       expect(said).toEqual([]);
     } finally { await page.close(); }

@@ -132,18 +132,26 @@ describe('a line that stands for others', () => {
 });
 
 describe('a kind that is selected', () => {
-  it('from the legend, on any map: the lines of it are chosen, a line that stands for some says how many, and the map stays', async () => {
+  it('from the legend, on any map: its lines are marked, and so is one that stands for some of them and says how many, and the map stays', async () => {
     const shop = await drawn();
     await shop.press('back');
     const map = shop.map().path;
     await shop.settle(() => fireEvent.click(entry(shop, 'By van')));
     expect(shop.sent.at(-1)).toEqual({ address: 'map~asks', emission: { rawValue: 'van', encoding: { kind: 'point', field: 'how' } } });
     expect(shop.map().path).toEqual(map);
-    shop.map().edges.forEach(({ row, rows }, at) => expect(selectedLines(shop)[at]).toBe(!rows && HOW[row] === 'van'));
+    const holdsVan = () => shop.map().edges.map(({ row, rows = [row] }) => rows.some((of) => HOW[of] === 'van'));
+    expect(selectedLines(shop)).toEqual(holdsVan());
     const some = shop.map().edges.findIndex(({ rows }) => rows?.some((row) => HOW[row] === 'van'));
     expect(words(shop)[some]).toMatch(/of them selected\.$/);
     await shop.pressStep('All');
+    expect([selectedLines(shop), holdsVan()]).toEqual([[true, false], [true, false]]);
     expect(words(shop)[0]).toBe('front to back, stands for 3 lines. Several kinds: 1 By van, 2 By bike. 1 of them selected.');
+    // no press selects that line, and none lets it go: the kind is let go of where it was picked
+    const steps = shop.steps();
+    await shop.pressLine(0);
+    expect([shop.steps(), selectedLines(shop)]).toEqual([steps, [true, false]]);
+    await shop.settle(() => fireEvent.click(entry(shop, 'By van')));
+    expect(selectedLines(shop)).toEqual([false, false]);
   });
 
   it.each([['is there', 'none', true], ['was left out by the host, because nobody knows its kind then', 'ask3', false]])('chooses a line or not: its row %s', async (_, left, chosen) => {
@@ -206,4 +214,18 @@ it('the exported picture has the map with the legend under it, and the path stay
   expect([...drawing.querySelectorAll('.vzf-net-box-name, text')].map((text) => text.textContent)).toEqual(expect.arrayContaining(['bakery', 'store', 'front', 'By van', 'By bike']));
   expect(drawing.querySelectorAll('path').length).toBeGreaterThanOrEqual(shop.lines());
   expect(shop.path()).toEqual(['All', 'back']);
+});
+
+it('what the path says of a selection that is not on the map is said once on the page, and stands under an exported picture', async () => {
+  const shop = await drawn();
+  await shop.settle(async () => {
+    for (const [viewId, field, value] of [['map~asks', 'ask', 'ask3'], ['map~places', 'dept', 'cellar']] as const) {
+      expect(await shop.session.dispatch({ verb: 'select', viewId, field, value, cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'test' } })).toMatchObject({ ok: true });
+    }
+    await shop.view.refresh();
+  });
+  const [gone, still, omitted] = ['cellar is not in the table now.', 'The edge from mixer to oven is still selected.', 'Not on this map: 2 edges inside a box here.'];
+  for (const sentence of [gone, still, omitted]) expect(shop.el.textContent!.split(sentence), sentence).toHaveLength(2);
+  expect(chartWarnings(shop.el).words).toEqual(expect.arrayContaining([gone, still, omitted]));
+  expect(new Set(chartWarnings(shop.el).words).size).toBe(chartWarnings(shop.el).words.length);
 });

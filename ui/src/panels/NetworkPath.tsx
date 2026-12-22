@@ -79,7 +79,7 @@ export function NetworkPath({ frame, act, first, className }: NetworkPathProps):
         })}
       </ol>
       {notices.map(({ words, gesture }) => (
-        <p key={gesture.kind}>{words} <button type="button" onClick={() => void press(gesture)}>Let go</button></p>
+        <p key={gesture.kind}><span className="vzf-path-notice">{words}</span> <button type="button" onClick={() => void press(gesture)}>Let go</button></p>
       ))}
       <p role="status">{said?.words}</p>
     </nav>

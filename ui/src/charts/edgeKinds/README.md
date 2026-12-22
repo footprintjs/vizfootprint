@@ -57,7 +57,7 @@ The kind is said with the edge: `Edge from flour to dough. Kind: By hand.` The a
 
 A drawing may put several rows on one line. `under(rows)`, on what `read` answers, takes the places of those rows in the list of edges. When every row has the same kind, it answers that `kind`, and the line has its look. When they are of several, it answers a look of its own, `several kinds`: two thin lines side by side, which CSS calls `double`. No kind of yours can have that line. The `words` then count each kind: `Several kinds: 3 By van, 1 By bike`. Edges with no kind count as one of them here. For no rows there is no kind, and the words are empty. The rule is `kindsTogether` in [kinds](kinds.ts).
 
-[A map of boxes](../VizNetwork/README.md#going-inside-a-box) draws such lines. Its legend is the same on every map: the kinds of all edges, and then `several kinds` when there is more than one kind. That entry names no kind, so it cannot be pressed. `edgesPerKind` counts every row the lines of the open map stand for. A line with a row your page did not pass on is plain and says nothing of kinds.
+[A map of boxes](../VizNetwork/README.md#going-inside-a-box) draws such lines. Its legend is the same on every map: the kinds of all edges, and then `several kinds` when there is more than one kind. That entry names no kind, so it cannot be pressed. When a kind is selected, every line that stands for an edge of it is drawn as selected, and its words say how many of them are. `edgesPerKind` counts every row the lines of the open map stand for. A line with a row your page did not pass on is plain and says nothing of kinds.
 
 ## Checks
 

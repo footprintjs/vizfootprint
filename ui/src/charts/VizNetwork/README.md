@@ -237,10 +237,10 @@ What a person can do on a map, with the pointer and with the keys, is [one table
 2. **The answer comes late, and a person may be elsewhere by then.** A key or a press waits for the answer of the one before it. Then it is recorded only when the map stands as that step left it. A step in another chart, as a pick in a list, does not matter. After a step back in time, somebody else's step on this map, or another change of the dashboard it is not recorded, and the words say so. The keyboard goes along to the map that a step asked for, and to no other. Without an answer each key is sent at once.
 3. **`maps` needs `layout`.** Without one the chart says so and draws nothing. The limits of 1,000 nodes and 4,000 lines count the open map, and a table may be larger.
 4. **A line that stands for others** says how many: "stands for 3 lines". With kinds it has the look of a kind only when all of them have that kind. For edges of several kinds it is two thin lines side by side, the legend shows that line as `several kinds`, and its words count each kind.
-5. **A box or a line fades only when nothing it stands for is left** by the other charts.
+5. **A box or a line fades only when nothing it stands for is left** by the other charts. **It is drawn as selected as soon as one thing it stands for is selected,** and its words say how many: "1 selected inside", "2 of them selected".
 6. **What a map cannot show is said:** an edge that is selected and not on it, a box that is gone, edges inside one box.
 7. **While rows load the drawing stays its size, empty,** and the keyboard keeps its place. A read the session refused is said in the session's words, and no flat network is drawn in its place.
-8. **A walk is not offered on a map.** An exported picture holds the open map and the legend, and not the path.
+8. **A walk is not offered on a map.** An exported picture holds the open map and the legend, and not the path. What the path says of a selection that is not on this map stands under the picture.
 9. **Nothing opens without a voice for the nodes layer,** and then no word promises it.
 
 ## Checks

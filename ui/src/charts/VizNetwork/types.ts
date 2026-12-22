@@ -117,7 +117,7 @@ export interface NetworkEdgePress {
 
 /** Experimental. How a mark stands now. All of it is drawn by the chart itself unless a slot draws the mark. */
 export interface NetworkMarkState {
-  /** It is selected. For an edge also: the walk in force took it. */
+  /** It is selected. For an edge also: the walk in force took it. For a closed box: something in it is selected. */
   readonly selected: boolean;
   /** It is one of those a selection leaves out. */
   readonly excluded: boolean;

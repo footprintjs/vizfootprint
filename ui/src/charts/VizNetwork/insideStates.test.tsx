@@ -68,6 +68,48 @@ describe('what other charts filter out', () => {
   });
 });
 
+describe('what is selected and is inside a closed box, or under a line', () => {
+  const cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'test' } as const;
+  type Shop = Awaited<ReturnType<typeof drawShop>>;
+  const select = (shop: Shop, act: object) => shop.settle(async () => {
+    expect(await shop.session.dispatch({ verb: 'select', cause, ...act } as never)).toMatchObject({ ok: true });
+    await shop.view.refresh();
+  });
+  /** The open map, its marks and its lines that are drawn as selected, and those drawn as left out. */
+  const marked = (shop: Shop) => [shop.el.querySelector('nav [aria-current]')!.textContent, shop.chosen(), [...shop.el.querySelectorAll('[data-edge]')].flatMap((line, at) => (line.querySelector('.vzf-selected') ? [at] : [])), shop.el.querySelectorAll('.vzf-excluded').length];
+
+  it('marks that box and that line, as their words say, and no press lets it go there', async () => {
+    const shop = await drawShop();
+    await shop.pick('place', ['till', 'oven']);
+    expect(marked(shop)).toEqual(['All', ['front', 'back'], [], 0]);
+    expect(shop.over(shop.placeOf('back'))).toBe('back, 2 inside, press to open. 2 lines in, 0 out. 1 selected inside.');
+    await shop.pick('place', ['oven', 'van']);
+    expect(marked(shop)).toEqual(['All', ['back', 'van'], [], 0]);
+    await select(shop, { viewId: 'map~asks', field: 'ask', value: 'ask1' });
+    expect(marked(shop)).toEqual(['All', ['back', 'van'], [0], 0]);
+    expect(shop.over(shop.middleOf(0))).toBe('front to back, stands for 2 lines. 1 of them selected.');
+    await select(shop, { viewId: 'map~asks', field: 'ask', value: 'ask4' });
+    expect(marked(shop)).toEqual(['All', ['back', 'van'], [1], 0]);
+    // an edge between two things of one box is under no line, and the path names it
+    await select(shop, { viewId: 'map~asks', field: 'ask', value: 'ask3' });
+    expect([marked(shop), shop.el.querySelector('nav p')!.textContent]).toEqual([['All', ['back', 'van'], [], 0], 'The edge from mixer to oven is still selected. Let go']);
+    // one map in the box is marked again, and in the bakery the two and the edge between them are marks of their own
+    await shop.pick('place', ['oven', 'shelf']);
+    expect(marked(shop)).toEqual(['back', ['bakery', 'store'], [], 0]);
+    await shop.pick('place', ['oven', 'mixer']);
+    const own = shop.map().edges.findIndex(({ row, rows }) => !rows && row === 3);
+    expect(marked(shop)).toEqual(['bakery', ['oven', 'mixer'], [own], 0]);
+  });
+
+  it('marks nothing for a list that is left out: all the others are not a selection a person made', async () => {
+    const shop = await drawShop();
+    await select(shop, { viewId: 'map~places', field: 'place', values: ['till'], exclude: true });
+    expect(marked(shop)).toEqual(['All', [], [], 0]);
+    await select(shop, { viewId: 'map~asks', field: 'ask', values: ['ask0'], exclude: true });
+    expect(marked(shop)).toEqual(['All', [], [], 0]);
+  });
+});
+
 const boxed = { places: { rows: [...PLACES, { place: 'bakery', area: 'back', dept: 'bakery', size: 9, name: 'The bakery', state: 'open' }].map((row) => ({ name: null, state: null, ...row })), key: 'place', levels: ['area', 'dept'], boxRows: true } };
 
 describe('what a box says', () => {

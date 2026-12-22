@@ -7,6 +7,8 @@ import { useMemo, useRef, type CSSProperties, type JSX } from 'react';
 import type { NetworkColumns } from 'vizfootprint/interaction';
 import { networkBoxes } from '../../binding/network/boxes.js';
 import { linesUnder, type NameOf } from '../../binding/network/frame.js';
+import { networkSelectedInside } from '../../binding/network/mapChosen.js';
+import { networkSteps } from '../../binding/network/steps.js';
 import type { NetworkSurfaceFrame } from '../../binding/network/surface.js';
 import { plainName } from '../../binding/network/words.js';
 import { NetworkPath } from '../../panels/NetworkPath.js';
@@ -115,6 +117,8 @@ function OpenMap({ props, layout }: { readonly props: Props; readonly layout: Ne
     desc: `view ${viewId}: ${onEmit ? 'press a box to open it, or a node to select it' : 'a map of boxes'}`,
     unavailable, frame, act,
     hint: (mark) => ('node' in mark ? onEmit && !map!.nodes[mark.node]!.box?.inside : edgePress && !map!.edges[mark.edge]!.rows) ? 'click to select or let go' : false,
+    selectedIn: networkSelectedInside,
+    saidAbove: (now) => networkSteps(now).notices.map(({ words }) => words),
     around(picture, now) {
       if (maps.status !== 'loading') path.current = now;
       return (
