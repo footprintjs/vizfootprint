@@ -10,6 +10,10 @@ npm test -- test/agent-routing
 npm run demo:agent
 ```
 
+The server listens on this computer only. To let others on your network open it,
+start it with `VIZ_DEMO_HOST=0.0.0.0 npm run demo:agent`. There is no login, so
+anyone who can reach that address can then use your Claude key.
+
 The second install uses the lock in this folder. AgentFootprint and the debugger
 live here. Local links reuse the root engine, Foottrace, context and React packages.
 Reinstall this demo after changing the root graph. To regenerate the demo lock

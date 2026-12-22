@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { startServer } from './server.mjs';
 import { checkSelectionState } from './selectionState.cases.js';
 import { buildAppBundle, readUiStylesheet } from './build.mjs';
@@ -40,10 +41,35 @@ async function postJSON(url: string, body: unknown): Promise<Record<string, unkn
 describe('demo-agent server + bundle', () => {
   let handle: Awaited<ReturnType<typeof startServer>>;
   beforeAll(async () => {
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
   }, 60_000);
   afterAll(async () => {
     await handle.close();
+  });
+
+  it('listens on this computer only when no host is given', () => {
+    expect(handle.server.address()).toMatchObject({ address: '127.0.0.1', port: handle.port });
+    expect(handle.url).toBe(`http://127.0.0.1:${handle.port}`);
+  });
+
+  // Mock mode with an invented key: nothing is read from .env and nothing calls out.
+  it.each([
+    ['0.0.0.0', 'invented', true], ['0.0.0.0', '', false], ['', 'invented', false],
+  ])('started by hand on %j with key %j: warns about the key: %s', { timeout: 60_000 }, async (host, key, warns) => {
+    const child = spawn(process.execPath, [path.join(__dirname, 'server.mjs')], {
+      env: { ...process.env, PORT: '0', VIZ_AGENT_MOCK: '1', VIZ_DEMO_HOST: host, ANTHROPIC_API_KEY: key },
+    });
+    try {
+      let said = '';
+      await new Promise<void>((resolve, reject) => {
+        child.stdout.on('data', chunk => { said += chunk; if (said.includes('Brush the scatter')) resolve(); });
+        child.once('exit', code => reject(new Error(`the server stopped: ${code}`)));
+      });
+      expect(said).toContain(`→ http://${host || '127.0.0.1'}:`);
+      expect(said.includes('anyone who can reach this address can use your Claude key')).toBe(warns);
+    } finally {
+      child.kill();
+    }
   });
 
   it('serves the page, the app bundle, the CSV, and /api/state with 200', async () => {
@@ -107,7 +133,7 @@ describe('demo-agent server + bundle', () => {
 
 describe('UI-2: reencode — the human dashboard path (axis click -> POST /api/dispatch) and the agent path (chat tool call)', () => {
   it('a human reencode dispatch lands a user-badged commit under viewId "encoding:<viewId>" and updates the fold', async () => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    const handle = await startServer({ port: 0, mock: true });
     try {
       const res = await postJSON(handle.url + '/api/dispatch', {
         verb: 'reencode',
@@ -131,7 +157,7 @@ describe('UI-2: reencode — the human dashboard path (axis click -> POST /api/d
   }, 30_000);
 
   it('an invalid reencode verb payload is rejected with a clear error, not a silent no-op', async () => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    const handle = await startServer({ port: 0, mock: true });
     try {
       const res = await postJSON(handle.url + '/api/dispatch', { verb: 'reencode', viewId: 'scatter' }); // missing channel/field
       expect(res['ok']).toBe(false);
@@ -230,7 +256,7 @@ describe('UI-2: reencode — the human dashboard path (axis click -> POST /api/d
   }, 30_000);
 
   it('POST /api/chat with a custom provider drives the same reencode through the live server + /api/state', async () => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedReencodeMock() });
+    const handle = await startServer({ port: 0, mock: true, provider: scriptedReencodeMock() });
     try {
       const reply = await postJSON(handle.url + '/api/chat', { message: 'change the x axis of the scatter to rating' });
       expect(String(reply['text']).length).toBeGreaterThan(0);
@@ -294,7 +320,7 @@ describe('time-travel: seek + branch-on-act + two-truths (Phase B wiring)', () =
   }, 30_000);
 
   it('POST /api/seek and /api/bookmark drive the shared session', async () => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    const handle = await startServer({ port: 0, mock: true });
     try {
       const c1 = await postJSON(handle.url + '/api/dispatch', { verb: 'select', viewId: 'bar', field: 'category', value: 'Work', intent: 'pick Work' });
       const id = (c1['commit'] as { id: string }).id;
@@ -407,7 +433,7 @@ describe('mock chat turn drives the real tool surface', () => {
 describe('agent debugger surface (atui, served local)', () => {
   let handle: Awaited<ReturnType<typeof startServer>>;
   beforeAll(async () => {
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
   }, 60_000);
   afterAll(async () => {
     await handle.close();

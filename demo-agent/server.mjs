@@ -32,6 +32,7 @@ import path from 'node:path';
 import { loadDotEnv } from './env.mjs';
 import { buildCoreModule, buildAppBundle, vendorDebuggerAssets, readUiStylesheet } from './build.mjs';
 import { DEBUG_PAGE } from './debug-page.mjs';
+import { listen, onlyThisComputer } from '../demo/listen.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // demo-agent owns its own seeded copy of the dataset (id/category/price/rating
@@ -74,8 +75,8 @@ function send(res, status, body, type = 'application/json') {
 }
 
 /**
- * Build the bundles, wire the analyst, and start the server. A test names `host: '127.0.0.1'`: on every address
- * (the default) another program may already answer on the same port there.
+ * Build the bundles, wire the analyst, and start the server. Without `host` only this computer can reach it
+ * (demo/listen.mjs).
  * @param {{ port?: number, host?: string, mock?: boolean, provider?: unknown }} [opts]
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, mock: boolean, close: () => Promise<void> }>}
  */
@@ -186,21 +187,27 @@ export async function startServer({ port = DEFAULT_PORT, host, mock, provider } 
     })();
   });
 
-  await new Promise((resolve) => server.listen(port, host, resolve));
-  const actualPort = server.address().port;
-  const url = `http://${host ?? 'localhost'}:${actualPort}`;
+  const { port: actualPort, url } = await listen(server, port, host);
   return { server, url, port: actualPort, mock: useMock, close: () => new Promise((resolve) => server.close(() => resolve())) };
+}
+
+/** The line to print when others can spend the key. Mock mode counts too: `/api/explain` uses any key it finds. */
+export function keyWarning(server) {
+  if (!process.env['ANTHROPIC_API_KEY'] || onlyThisComputer(server)) return undefined;
+  return '  WARNING: anyone who can reach this address can use your Claude key. There is no login.';
 }
 
 // CLI entry: `node demo-agent/server.mjs`.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env['PORT'] ?? DEFAULT_PORT);
   const mock = process.env['VIZ_AGENT_MOCK'] === '1';
-  startServer({ port, mock }).then(({ url, mock: m }) => {
+  startServer({ port, host: process.env['VIZ_DEMO_HOST'], mock }).then(({ server, url, mock: m }) => {
     const hasKey = !!process.env['ANTHROPIC_API_KEY'];
     // eslint-disable-next-line no-console
     console.log(`\n  vizfootprint mixed-principal analyst → ${url}`);
     console.log(`  provider: ${m ? 'scripted MOCK (no API calls)' : `Anthropic (${process.env['ANTHROPIC_MODEL'] ?? 'claude-opus-4-8'}) — key ${hasKey ? 'loaded' : 'MISSING'}`}`);
+    const warning = keyWarning(server);
+    if (warning) console.log(warning);
     console.log(`  debugger: ${url}/debug  ·  atui served LOCAL from /vendor (not a CDN)`);
     console.log('  Brush the scatter / click a bar (you). Ask the analyst (bottom-right popup). 🐛 replays its thinking.\n');
   });

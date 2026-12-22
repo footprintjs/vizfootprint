@@ -117,7 +117,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('demo-agent smoke (
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -250,7 +250,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('UX-2: axis click -
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1150 } });
     page.on('console', (m) => {
@@ -352,7 +352,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('UX-2: agent-driven
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedReencodeMock() });
+    handle = await startServer({ port: 0, mock: true, provider: scriptedReencodeMock() });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -432,7 +432,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('RP-3: agent PROPOS
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedProposeChartMock() });
+    handle = await startServer({ port: 0, mock: true, provider: scriptedProposeChartMock() });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -489,7 +489,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('RP-3: agent PROPOS
 
 describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('chat completion respects newer keyboard focus', () => {
   it.each(['Enter', 'Send', 'Suggestion'])('returns focus to the composer after an ordinary %s submission', async (action) => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    const handle = await startServer({ port: 0, mock: true });
     const browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
@@ -511,7 +511,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('chat completion re
   }, 45_000);
 
   it('keeps focus in a ledger opened while the agent reply is pending, so Escape closes it', async () => {
-    const handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedProposeChartMock() });
+    const handle = await startServer({ port: 0, mock: true, provider: scriptedProposeChartMock() });
     const browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     let releaseReply!: () => void;
     const replyGate = new Promise<void>((resolve) => { releaseReply = resolve; });
@@ -560,7 +560,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('RP-3: a REJECTED p
   let page: Page;
 
   beforeAll(async () => {
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedRejectedChartMock() });
+    handle = await startServer({ port: 0, mock: true, provider: scriptedRejectedChartMock() });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     await page.goto(handle.url);
@@ -611,7 +611,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('LY-2: cockpit layo
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -754,7 +754,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('LY-2: agent-driven
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedLayoutFocusMock() });
+    handle = await startServer({ port: 0, mock: true, provider: scriptedLayoutFocusMock() });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -866,7 +866,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('FIX-POPUP: long tr
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {
@@ -953,7 +953,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('time-travel bar (r
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1150 } });
     page.on('console', (m) => {
@@ -1078,7 +1078,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('step navigation â€
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1150 } });
     page.on('console', (m) => {
@@ -1183,7 +1183,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('mobile viewport â€
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 390, height: 740 } });
     page.on('console', (m) => {
@@ -1352,7 +1352,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('the new charts â€”
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1400, height: 1150 } });
     page.on('console', (m) => {
@@ -1462,7 +1462,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('BR-3: named branch
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true });
+    handle = await startServer({ port: 0, mock: true });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1150 } });
     page.on('console', (m) => {
@@ -1599,7 +1599,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('TL-1: the trail li
 
   beforeAll(async () => {
     mkdirSync(SHOTS, { recursive: true });
-    handle = await startServer({ port: 0, host: '127.0.0.1', mock: true, provider: scriptedCleanupMock() });
+    handle = await startServer({ port: 0, mock: true, provider: scriptedCleanupMock() });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
     page.on('console', (m) => {

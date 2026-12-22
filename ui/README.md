@@ -74,8 +74,10 @@ For contributors, run these commands in the `ui` workspace of the repository.
 ```sh
 npm run build      # dist/ including shared chart-*.js files, styles, UMD and types/
 npm test           # vitest (jsdom units + a Playwright gallery smoke)
-npm run gallery    # http://localhost:5177 — the cockpit on a scripted real session
+npm run gallery    # http://127.0.0.1:5177 — the cockpit on a scripted real session
 ```
+
+The gallery listens on this computer only, unless you name another address in `VIZ_DEMO_HOST`.
 
 ## The cockpit — the flagship layout
 

@@ -65,7 +65,7 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('three layers on on
   const pageErrors: string[] = [];
 
   beforeAll(async () => {
-    handle = await startGallery({ port: 0, host: '127.0.0.1' });
+    handle = await startGallery({ port: 0 });
     browser = await chromium.launch({ ...(CHROME !== undefined ? { executablePath: CHROME } : {}), headless: true });
     page = await browser.newPage({ viewport: { width: 1000, height: 720 } });
     page.on('console', (m) => {
