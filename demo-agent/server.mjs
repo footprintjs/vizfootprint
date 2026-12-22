@@ -32,7 +32,7 @@ import path from 'node:path';
 import { loadDotEnv } from './env.mjs';
 import { buildCoreModule, buildAppBundle, vendorDebuggerAssets, readUiStylesheet } from './build.mjs';
 import { DEBUG_PAGE } from './debug-page.mjs';
-import { listen, onlyThisComputer } from '../demo/listen.mjs';
+import { askedByOwnPage, listen, onlyThisComputer } from '../demo/listen.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // demo-agent owns its own seeded copy of the dataset (id/category/price/rating
@@ -106,6 +106,8 @@ export async function startServer({ port = DEFAULT_PORT, host, mock, provider } 
     void (async () => {
       try {
         const url = (req.url ?? '/').split('?')[0];
+        // before anything runs: a chat spends the person's key
+        if (!askedByOwnPage(req, host)) return send(res, 403, { error: 'This demo answers only its own page. Open it at its address, or start it with VIZ_DEMO_HOST set to the name you use.' });
         if (req.method === 'GET' && url === '/') return send(res, 200, PAGE, 'text/html; charset=utf-8');
         if (req.method === 'GET' && url === '/debug') {
           // The agent debugger — atui renders the live reasoning trace. `?embed=1`

@@ -72,6 +72,19 @@ describe('demo-agent server + bundle', () => {
     }
   });
 
+  it('refuses what another web page sends from the person\'s browser, before anything runs', async () => {
+    const send = (path: string, origin: string) =>
+      fetch(handle.url + path, { method: 'POST', headers: { 'content-type': 'text/plain', origin }, body: JSON.stringify({ prompt: 'hello', message: 'hello' }) });
+    const before = await (await fetch(handle.url + '/api/state')).json();
+    for (const path of ['/api/chat', '/api/explain', '/api/dispatch', '/api/reset']) {
+      const res = await send(path, 'https://elsewhere.example');
+      expect(res.status, path).toBe(403);
+      expect(await res.json(), path).toEqual({ error: expect.stringContaining('answers only its own page') });
+    }
+    expect(await (await fetch(handle.url + '/api/state')).json()).toEqual(before);
+    expect((await send('/api/reset', handle.url)).status).toBe(200); // its own page
+  });
+
   it('serves the page, the app bundle, the CSV, and /api/state with 200', async () => {
     for (const p of ['/', '/bundle/app.js', '/data/dresses.csv', '/api/state']) {
       const res = await fetch(handle.url + p);

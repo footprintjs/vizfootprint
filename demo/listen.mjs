@@ -24,3 +24,20 @@ export function onlyThisComputer(server) {
   const { address } = server.address();
   return address === '::1' || address.startsWith('127.');
 }
+
+/** `localhost` or an address. Another site can point a name of its own at this computer, but neither of these. */
+const FIXED = /^(localhost|[\d.]+|\[[\da-f:.]+\])(:\d+)?$/i;
+
+/**
+ * Did this server's own page ask, or a program outside a browser? Any web page a person has open can send a post to
+ * 127.0.0.1, and the browser then names that page in `Origin`. So an origin must be the address the request was sent to,
+ * and that address must be a fixed one or the name the server was started on. A program outside a browser names no origin.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {string} [startedOn] the host given to {@link listen}
+ */
+export function askedByOwnPage(req, startedOn) {
+  const { host = '', origin } = req.headers;
+  const name = host.replace(/:\d+$/, '');
+  if (!FIXED.test(host) && (name === '' || name !== startedOn?.toLowerCase())) return false;
+  return origin === undefined || origin === `http://${host}`;
+}

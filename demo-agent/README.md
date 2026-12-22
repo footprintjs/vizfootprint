@@ -12,7 +12,10 @@ npm run demo:agent
 
 The server listens on this computer only. To let others on your network open it,
 start it with `VIZ_DEMO_HOST=0.0.0.0 npm run demo:agent`. There is no login, so
-anyone who can reach that address can then use your Claude key.
+anyone who can reach that address can then use your Claude key. Others open it at
+your computer's address. To let them use a name, put that name in `VIZ_DEMO_HOST`.
+The server answers only its own page, so another website open in your browser
+cannot use the key.
 
 The second install uses the lock in this folder. AgentFootprint and the debugger
 live here. Local links reuse the root engine, Foottrace, context and React packages.
