@@ -815,7 +815,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 112 released · 1 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 112 released · 2 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -989,6 +989,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Released | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. 11.0.0. |
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
+| F107 | Testing | Direction of an edge | Relations declare which end is the source. [Two walks](src/session/README.md#upstream-and-downstream) follow the edges upstream and downstream. Generated maps check that the rows kept are the edges walked. The three earlier walks keep the bytes of 11.1.0. A demo page remains. |
 | F106 | Testing | First use and installation | Installed examples passed on Node 22 and 24. Review added checks for prepared bars, gaps, units and session replay. Recheck the [starter imports](#choose-a-starting-point) before release. |
 | F101 | Released | Conversation dashboard | [State and replay](src/conversation/README.md) · [Studio grid](studio/src/conversation/README.md). 11.0.0. |
 | F103 | Released | Conversation evidence and chart intent | Active chat, failed refresh, supplied statistics and withdrawal have focused regressions. [Grid and Story](studio/src/conversation/README.md) · [Chart recommendations](src/dashboardCharts/intent/README.md). Tested on Node 22 and 24. 11.0.0. |

@@ -12,7 +12,7 @@ Use `selection` for nodes and `edgeSelection` for edges. When a host omits the e
 
 ## Walks and hover
 
-Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component or a path. A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.
+Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component, a path, or everything `upstream` or `downstream` of the node. The last two need a dashboard whose relations declare a direction ([law 8](../../../../src/def/README.md#relations--the-edges-between-tables)). The chart draws no arrowheads. A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.
 
 Hover highlights the node, its incident edges and the opposite endpoints without recording an action. Maintain independent pointer and focus targets so moving the mouse away cannot clear an active keyboard highlight.
 

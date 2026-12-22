@@ -24,6 +24,8 @@ Passing `gestures` (a list of names) adds those [gesture tools](../gestures/READ
 
 Passing `meanings: true` appends one sentence to the `whats_here` and `dispatch` descriptions, the menu a port given `meanings` serves. The sentences live in [declaredActs](../declaredActs/README.md); every other descriptor keeps its bytes, the gesture tools' included: they come after, untouched.
 
+Passing `directedWalks: true` puts the walks `upstream` and `downstream` in the `dispatch` descriptor, with which way each goes and what it needs. `vizAsTools` passes it when the dashboard's relations declare which end of an edge is the source ([law 8](../../def/README.md#relations--the-edges-between-tables)). Without it the menu keeps its bytes.
+
 Passing `attention: true` appends one group of sentences to the `whats_here` description, after the meanings' sentence when both are asked for: the menu a port given an `attention` reader serves. The sentences live in [attention](../attention/README.md); every other descriptor keeps its bytes.
 
 Passing `notes: true` adds the `note` tool after the chart catalog and before the gesture tools. Its descriptor lives in [note](../note/README.md). Without it the menu keeps its bytes.

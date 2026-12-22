@@ -1,6 +1,7 @@
 import type { Cause } from '../../../cause/index.js';
 import type { CommitRecord } from '../../../log/index.js';
-import { walkRefusal } from '../../neighbourhood.js';
+import { directionRefusal, walkRefusal } from '../../neighbourhood.js';
+import { declaresDirection, neighbourhoodEndpoints } from '../../../def/relations.js';
 import type { NeighbourhoodValueBody } from '../../../data/index.js';
 import type { SavedClause } from '../../../def/types.js';
 import { clearAction, selectionAction, walkAsked } from '../../wire.js';
@@ -8,10 +9,25 @@ import type { ApplySavedOptions, ApplySavedResult } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { offerStamp, movedFrom } from '../changes/guards.js';
 import { effectiveColumnsOf } from '../read/columns.js';
+import { relationsAt } from '../read/providers.js';
 import { holdsView, tableFor } from '../read/views.js';
 import { savedNames } from './references.js';
 import { probeGuard } from '../actions/capabilities.js';
 import { tableNotHere } from '../actions/tables.js';
+
+/**
+ * Why the walk a condition recorded cannot be asked HERE, or `null`: a walk this build cannot run, or one that
+ * follows a direction this dashboard's edges do not declare. An edge that cannot be resolved at all is the act
+ * door's own refusal, as it is for every walk.
+ */
+function walkIssue(session: LiveSession, table: string, c: SavedClause): string | null {
+  const relations = relationsAt(session);
+  const question = { ...walkAsked(c.value as NeighbourhoodValueBody).walk, seed: null };
+  const unaskable = walkRefusal(question, declaresDirection(relations));
+  if (unaskable !== null) return unaskable;
+  const ends = neighbourhoodEndpoints(relations, table, c.fields![0]);
+  return 'rejected' in ends ? null : directionRefusal(question.derivation, ends.fields, ends.directed);
+}
 
 export async function applySaved(session: LiveSession, name: string, cause: Cause, opts: ApplySavedOptions = {}): Promise<ApplySavedResult> {
   const saved = session.saved().find((c) => c.name === name);
@@ -62,7 +78,7 @@ export async function applySaved(session: LiveSession, name: string, cause: Caus
     // a WALK is re-ASKED, so the question it recorded is judged here too (R5) — for the
     // reason a missing column is: a picture whose walk this build cannot run must be
     // refused BEFORE anything lands, or the reader gets half a picture and no sentence.
-    const unaskable = c.kind === 'neighbourhood' ? walkRefusal({ ...walkAsked(c.value as NeighbourhoodValueBody).walk, seed: null }) : null;
+    const unaskable = c.kind === 'neighbourhood' ? walkIssue(session, table, c) : null;
     if (unaskable !== null) {
       refused.push({ viewId: c.viewId, rejected: unaskable });
       continue;

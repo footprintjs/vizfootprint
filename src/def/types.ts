@@ -14,8 +14,8 @@ export type { ViewEncodingDecl, LayerDecl } from './declarations/encoding.js';
 export type { ChannelResolution } from './declarations/axis.js';
 export type { CapabilityDecl, FdrDecl, AgentDecl } from './declarations/capability.js';
 export type { AnalysisSlot, DashboardDef, RegisteredAnalysis } from './declarations/dashboard.js';
-export { RELATION_KINDS } from './declarations/relations.js';
-export type { GrainDecl, RelationKind, RelationEnd, RelationDecl, RelationEdge } from './declarations/relations.js';
+export { EDGE_ENDS, RELATION_KINDS } from './declarations/relations.js';
+export type { GrainDecl, EdgeEnd, RelationKind, RelationEnd, RelationDecl, RelationEdge } from './declarations/relations.js';
 export type { ViewDecl, FdrStepper, DashboardRuntime, EncodingRuntime } from './declarations/runtime.js';
 export type {
   SavedClause,

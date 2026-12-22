@@ -18,7 +18,7 @@ export interface SelfSelectedNeighbourhood {
   readonly derivation: NeighbourhoodValueBody['derivation'];
   /**
    * HOW FAR the walk went, as the commit recorded it — the hops an `'ego'`
-   * walk ASKED for, a `'path'`'s length in edges, a `'component'`'s farthest
+   * walk ASKED for, a `'path'`'s length in edges, any other walk's farthest
    * distance ({@link NeighbourhoodValueBody.hops}).
    *
    * `null` is an ANSWER and not an absence: a path that found no path between

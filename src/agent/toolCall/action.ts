@@ -27,7 +27,7 @@ export function statedIntent(args: Record<string, unknown>): string | undefined 
   return typeof args['intent'] === 'string' ? args['intent'] : undefined;
 }
 
-export function actionBuilder(source: Actor) {
+export function actionBuilder(source: Actor, directedWalks = false) {
   /** Build the two-slot cause from the port's principal + an inert intent (Q8: intent is data). */
   function causeFor(args: Record<string, unknown>): Cause {
     const intent = statedIntent(args);
@@ -71,10 +71,10 @@ export function actionBuilder(source: Actor) {
             return { error: 'a neighbourhood select requires seed: one plain value naming the node to walk from (a string, number or boolean) — or seed: null to clear it' };
           }
           // R6: the WALK rides beside the seed, in the session's own words. SHAPE is judged here
-          // (a payload that is not a walk question never reaches the session); the three LEGALITY
+          // (a payload that is not a walk question never reaches the session); the LEGALITY
           // laws — hops is ego-only, 1 or 2; `to` belongs to a path and only to a path — belong to
           // the session's one owner of them (`walkRefusal`), which a saved picture's re-ask meets too.
-          const walkShape = walkPayloadError(args['walk']);
+          const walkShape = walkPayloadError(args['walk'], directedWalks);
           if (walkShape !== null) return { error: walkShape };
           const walk = args['walk'] as WalkAsk | undefined;
           return { verb: 'select', viewId: args['viewId'], field: args['field'], seed, ...(walk === undefined ? {} : { walk }), cause };

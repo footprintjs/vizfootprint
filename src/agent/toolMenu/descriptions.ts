@@ -26,7 +26,8 @@ export const WHATS_HERE_DESCRIPTION =
   'the definition\'s revision, each source\'s data version, the session) and `parts` says which parts you may ' +
   'keep and for how long. With no arguments the answer is the whole thing, exactly as before.';
 
-export const DISPATCH_DESCRIPTION =
+/** What `dispatch` does. `directedWalks` names the two walks that follow the edges, for a dashboard that declares their direction. */
+export const dispatchDescription = (directedWalks: boolean): string =>
   'Perform ONE semantic interaction. verb is one of: select (a point value on a field, or value: null to ' +
   'clear that view\'s selection — OR MANY values: pass ' +
   'field + values (an array) to keep exactly those, add exclude: true to keep everything BUT them; ' +
@@ -38,7 +39,7 @@ export const DISPATCH_DESCRIPTION =
   'view keeps every edge BETWEEN that disease and its neighbours (the ties inside the walked set; a ' +
   'neighbour\'s tie to a node outside it is one hop further out); the ' +
   'walk runs once, over the rows as they are now, and the commit records the ids it found; ' +
-  'add walk to say WHICH walk — two hops, a path to another node, a whole component; ' +
+  `add walk to say WHICH walk — two hops, a path to another node, a whole component${directedWalks ? ', everything upstream or everything downstream' : ''}; ` +
   'seed: null clears), filter (an ' +
   'interval [lo, hi] on a field, or null to clear — see the range parameter for the full shape, ' +
   'including open-ended, left-out ("more than 150") and date ranges), annotate (an inert note), navigate (move view state — a ' +

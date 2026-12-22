@@ -1,8 +1,8 @@
 import type { Actor, Cause } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
-import { neighbourhoodEndpoints } from '../../../def/relations.js';
-import { walkNeighbourhood, walkRefusal } from '../../neighbourhood.js';
+import { declaresDirection, neighbourhoodEndpoints } from '../../../def/relations.js';
+import { directionRefusal, walkNeighbourhood, walkRefusal } from '../../neighbourhood.js';
 import { notOnePlainValue, neighbourhoodFieldLabel, type NeighbourhoodValue } from '../../../data/index.js';
 import type { DispatchVerb } from '../../../def/types.js';
 import { settleWalk } from '../../walkSelection/source.js';
@@ -83,18 +83,25 @@ export async function doNeighbourhoodProbe(session: LiveSession,
     //     and a clear that carried an illegal one still asked something impossible.
     //     The SEED goes last: a `walk` is a payload, and a payload naming its own `seed` may not
     //     quietly move the act — the node the act named is the node that is walked from and recorded.
-    const unaskable = walkRefusal({ ...walk, seed });
+    const relations = relationsAt(session);
+    const question = { ...walk, seed }; // read once: the question judged is the question walked
+    const unaskable = walkRefusal(question, declaresDirection(relations));
     if (unaskable !== null) {
       return reject(session, verb, intent, session.gapLedger.file('guard-failed', verb, unaskable, field), as);
     }
     // 3. the EDGE: two declared relations at one identity (law 7). Read off the
     //    MAP, in declaration order, so either end names the same walk.
     const table = tableFor(session, viewId); // a layer's own table; the default for a view
-    const ends = neighbourhoodEndpoints(relationsAt(session), table, field);
+    const ends = neighbourhoodEndpoints(relations, table, field);
     if ('rejected' in ends) {
       return reject(session, verb, intent, session.gapLedger.file('guard-failed', verb, ends.rejected, field), as);
     }
-    const fields = ends.fields;
+    const { fields, directed } = ends;
+    // 3b. a walk that follows a direction needs an edge that declares one (law 8)
+    const undirected = directionRefusal(question.derivation, fields, directed);
+    if (undirected !== null) {
+      return reject(session, verb, intent, session.gapLedger.file('guard-failed', verb, undirected, field), as);
+    }
     // 4. BOTH endpoint columns must be VISIBLE on this branch (R14: needs-column
     //    / needs-backend-data) — the doProbe guard, applied to the pair the map named.
     const cols = await effectiveColumnsOf(session, table);
@@ -130,9 +137,9 @@ export async function doNeighbourhoodProbe(session: LiveSession,
       }
       // ONE door for the live act and a saved picture's re-ask alike — so the CEILING
       // (`NEIGHBOURHOOD_ID_CEILING`) refuses the same walk in both. The question was
-      // already judged askable at step 2c, so the only refusal left here is that ceiling:
+      // already judged askable at steps 2c and 3b, so the only refusal left here is that ceiling:
       // an answer too big to record, which nothing about the declaration can repair.
-      const walked = walkNeighbourhood(rows, fields, { ...walk, seed }); // the ACT's seed wins over any the payload carries (step 2c)
+      const walked = walkNeighbourhood(rows, fields, question, directed);
       if (!walked.ok) {
         return reject(session, verb, intent, session.gapLedger.file('result-too-large', verb, walked.rejected, field), as);
       }

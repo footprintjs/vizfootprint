@@ -139,19 +139,36 @@ export interface CellClause {
 }
 
 /**
- * How a neighbourhood's id set was WALKED. THREE derivations, all UNDIRECTED
- * (either end joins — R1, `../session/neighbourhood.ts`):
+ * How a neighbourhood's id set was WALKED, on any network. THREE derivations,
+ * all UNDIRECTED (either end joins — R1, `../session/neighbourhood.ts`). A
+ * network that declares its direction answers two more, {@link DirectedDerivation}:
  *
  * - `'ego'` — the seed plus every node within the hops it asked for (1 or 2).
  * - `'path'` — the nodes IN ORDER from the seed to one other node (`to`), a
  *   shortest path, ties broken by row order.
- * - `'component'` — everything the seed can reach, however far.
+ * - `'component'` — everything joined to the seed, however far.
  *
  * It is named (and recorded) rather than assumed because the set alone cannot
  * say which walk produced it, and a set nobody can re-walk is a number without
- * a question. A DIRECTED walk is a later dial and is deliberately not offered.
+ * a question.
  */
 export type NeighbourhoodDerivation = 'ego' | 'path' | 'component';
+
+/**
+ * The two walks that follow the direction of the edges. They run only where the
+ * dashboard declares it (`end` on the two relations, `src/def/README.md`, law 8)
+ * and are refused everywhere else, so neither name is ever recorded by a
+ * dashboard that declares no `end`:
+ *
+ * - `'upstream'` — everything that leads to the seed.
+ * - `'downstream'` — everything the seed reaches.
+ *
+ * WHY a type beside {@link NeighbourhoodDerivation} and not two more members of
+ * it: a host that lists every member of that one keeps compiling, and keeps
+ * being right about every dashboard it already has. {@link WalkAsk} accepts
+ * both, so a switch over every name an ask may carry has two more cases.
+ */
+export type DirectedDerivation = 'upstream' | 'downstream';
 
 /**
  * WHICH WALK a neighbourhood `select` asks for (R3) — absent on the act means
@@ -160,11 +177,13 @@ export type NeighbourhoodDerivation = 'ego' | 'path' | 'component';
  *
  * - `derivation` — `'ego'` (the seed and everything within `hops` of it),
  *   `'path'` (the nodes IN ORDER from the seed to `to`) or `'component'`
- *   (everything the seed can reach, however far).
+ *   (everything joined to the seed, however far). Where the edges declare a
+ *   direction, also `'upstream'` (everything that leads to the seed) and
+ *   `'downstream'` (everything the seed reaches along it).
  * - `hops` — legal ONLY with `'ego'`, and 1 or 2: past two hops an ego set is
  *   most of any real graph (a POLICY of this build, not a limit of the walk).
- *   For "everything reachable", ask for the component instead. A path and a
- *   component ANSWER their own distance, so neither can be told one.
+ *   For everything joined to the seed, ask for the component instead. Every other
+ *   walk ANSWERS its own distance, so none of them can be told one.
  * - `to` — REQUIRED with `'path'` and refused elsewhere. `to` equal to the
  *   seed is the trivial path (`hops: 0`, `ids: [seed]`); a `to` nothing joins
  *   to the seed is the honest "no path" (`hops: null`, `ids: [seed, to]`).
@@ -180,7 +199,7 @@ export type NeighbourhoodDerivation = 'ego' | 'path' | 'component';
  * ```
  */
 export interface WalkAsk {
-  readonly derivation?: NeighbourhoodDerivation;
+  readonly derivation?: NeighbourhoodDerivation | DirectedDerivation;
   readonly hops?: 1 | 2;
   readonly to?: unknown;
 }
@@ -208,13 +227,13 @@ export interface NeighbourhoodValueBody {
    */
   readonly seed: unknown;
   /**
-   * The walk this body records. {@link NeighbourhoodDerivation} is what THIS
-   * version MINTS; the slot is typed open because a body read back from a log or
+   * The walk this body records. {@link NeighbourhoodDerivation} and
+   * {@link DirectedDerivation} are what THIS version MINTS; the slot is typed open because a body read back from a log or
    * a saved picture written by another build may name a derivation this one does
    * not — it still selects by its recorded `ids`. A consumer that branches on a
    * derivation it knows must keep an honest else.
    */
-  readonly derivation: NeighbourhoodDerivation | (string & {});
+  readonly derivation: NeighbourhoodDerivation | DirectedDerivation | (string & {});
   /**
    * HOW FAR THE WALK WENT — one number per derivation, and each of them is
    * about a different thing:
@@ -223,8 +242,8 @@ export interface NeighbourhoodValueBody {
    *   hops wide still asked one hop.
    * - `'path'`: the path's LENGTH in edges — `0` for the trivial path (`to` is
    *   the seed), and `null` when NO PATH exists.
-   * - `'component'`: the FARTHEST node's distance from the seed (`0` for a
-   *   node no edge names).
+   * - `'component'`, `'upstream'`, `'downstream'`: the FARTHEST node's
+   *   distance from the seed (`0` when the walk found only the seed).
    *
    * WHY `null` is a value and not an absence: "these two nodes, and nothing
    * joining them" is an ANSWER, and a reader renders what arrived rather than
@@ -244,7 +263,7 @@ export interface NeighbourhoodValueBody {
   readonly to?: unknown;
   /**
    * The materialized set, the seed included — the answer, recorded with its
-   * question. The ORDER is the walk's own: `'ego'` and `'component'` put the
+   * question. The ORDER is the walk's own: every walk but `'path'` puts the
    * seed first, then by distance, then row order; `'path'` puts the nodes in
    * order from the seed to `to` (or, with no path, just those two).
    */

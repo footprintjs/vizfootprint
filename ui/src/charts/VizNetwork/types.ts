@@ -76,7 +76,8 @@ export interface NetworkWalk {
 
 /** The walk a frame asks for — the session's own vocabulary, narrowed to what a chart can ask before a click happens (a path's far end IS the click). */
 export interface NetworkWalkQuestion {
-  readonly derivation: 'ego' | 'path' | 'component';
+  /** `'upstream'` and `'downstream'` follow the direction the dashboard's relations declare with `end`. Where they declare none the session refuses the walk and says what to declare. */
+  readonly derivation: 'ego' | 'path' | 'component' | 'upstream' | 'downstream';
   /** `'ego'` only, 1 or 2 — the session refuses it anywhere else, and refuses more than two. */
   readonly hops?: 1 | 2;
 }

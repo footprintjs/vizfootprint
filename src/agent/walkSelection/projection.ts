@@ -1,4 +1,5 @@
 import type { SettledWalk, WalkAddress } from '../../session/walkSelection/source.js';
+import { isKnownWalk } from '../../session/walkNames.js';
 import { fitReply, utf8, type Reply } from '../overviewBudget/wire.js';
 
 export const walkWireLimit = 8_192;
@@ -19,7 +20,7 @@ function question(walk: SettledWalk): Reply | undefined {
   const native = walk.question;
   const seed = id(native.seed);
   const { derivation, hops } = native;
-  if (seed === undefined || (derivation !== 'ego' && derivation !== 'component' && derivation !== 'path') ||
+  if (seed === undefined || !isKnownWalk(derivation) ||
       (hops !== null && (typeof hops !== 'number' || !Number.isInteger(hops) || hops < 0 || Object.is(hops, -0)))) return;
   const base = { seed, derivation, hops };
   if (derivation === 'path') {

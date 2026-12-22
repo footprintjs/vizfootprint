@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Declare which way an edge points. Put `end: 'source'` on one of its two relations and `end: 'target'` on the other. The overview shows it beside the label. Without it nothing changes.
+- Walk everything that leads to a node with `walk: { derivation: 'upstream' }` and everything it leads to with `'downstream'`. Both need a declared direction and are refused with what to declare where there is none. An assistant is offered them only where a direction is declared. A host that builds its own menu asks for them with `vizToolDescriptors({ directedWalks: true })`. [See both on a small bakery](src/session/README.md#upstream-and-downstream).
+- `<VizNetwork>` accepts both walks in `walk.question` and names them in its own words. It draws no arrowheads.
+- If your TypeScript code switches over every name in `WalkAsk` or in the chart's `walk.question`, the compiler asks for the two new cases. At run time the names appear only where a dashboard declares `end`.
 
 ## 11.1.0 — 2026-12-21
 

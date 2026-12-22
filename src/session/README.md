@@ -35,7 +35,9 @@ lists the helpers that each operation reuses.
 | `effectiveEncodings.ts` | what a view SHOWS once the encoding edges are read through, and the ONE-HOP law that keeps two views pointing at each other from becoming a solver |
 | `offers.ts` | the offers list and the position stamp — and the line between them, which is why `offers` stopped churning on every act; and the words of an act the history moved under while it ran (`movedWhileRunning`) |
 | `layers.ts` | a layer address (`viewId~layerId`) resolved against the map — which view, which layer, which TABLE an act is gated on, whose meta it lands with. Every guard that read `this.defaultTable` reads `tableFor(address)`; every reader of a view's SURFACE reads `surfaceOf(place)` (the prose plane's construction line and staleness); a plain viewId resolves to what it always did ([`../def/README.md`](../def/README.md), "Layers") |
-| `neighbourhood.ts` | the three walks — one adjacency map, `egoIds` / `pathIds` / `componentIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question |
+| `neighbourhood.ts` | the five walks — one adjacency map, `egoIds` / `pathIds` / `componentIds` / `directedIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question. It reads an edge row with [`../network/`](../network/README.md) |
+| `walkNames.ts` | the names of the walks this build knows, and which of them a dashboard can offer |
+| `declaredDirection.ts` | whether the dashboard declares a direction, read synchronously by the agent port when it writes its menu |
 | `namespaces.ts` | the names a session-authored commit lands under: the reserved fields and the synthetic `encoding:` / `link:` / `chart:` / `layout:` identities |
 | `stampCause.ts` | the cause a commit carries, validated and R1-forced rather than believed |
 | `rowPlacement.ts` | where a columns act's per-row values land when it ran over ANOTHER table: joined by both tables' keys, read the way a row id is spelled (`rowIdentity.ts`), with the counts (`RowPlacement`), or the sentence it is refused in — never by position ("A column computed over one table lands on another only by row key", below) |
@@ -1450,9 +1452,9 @@ Five laws.
 5. **Everything else is the vocabulary it already had.** It rides the `select` verb (the vocabulary stays at 8 verbs), the same fold key (`selection:${viewId}`, last-wins per view), the same clearing rule (`seed: null`, the one spelling of cleared) and the same branch-on-act parent, so branching, `compare`, `seek` and replay are untouched by construction. A saved picture carries the whole question and RE-ASKS the walk over today's rows when it is applied (saved logic, not a saved answer — which is why `clauseOfLive` is handed the landed commit's value: the clause alone cannot say what it walked from); a `bringOver` or `undo` of one re-asks it the same way, and a clear of one is kind-faithful — a cleared neighbourhood, pair and all.
 
 
-### Which walk — three derivations, one value shape
+### Which walk — one value shape
 
-`walk` on the act says WHICH walk to run from the seed. Absent means one hop of `'ego'`, so every caller written before the other two existed lands the same bytes and the same record. Every derivation is **UNDIRECTED**: either end joins, because the mark has no arrowhead and the layout read an undirected graph. A DIRECTED walk (follow `source → target` only) is a later dial and is deliberately **not offered** — it would answer a different question under the same recorded name.
+`walk` on the act says WHICH walk to run from the seed. Absent means one hop of `'ego'`, so every caller written before the other two existed lands the same bytes and the same record. The three below are **UNDIRECTED**: either end joins, whether or not the dashboard declares a direction. The two that follow one have names of their own ("Upstream and downstream", below), because a walk that went one way under the name `component` would answer a different question under the same recorded name.
 
 ```ts
 // EGO — the seed and everything within `hops` of it. `hops` is the distance ASKED (1 or 2).
@@ -1465,12 +1467,12 @@ await session.dispatch({ verb: 'select', viewId: 'net~edges', field: 'source', s
 // no path at this cursor?  { …, hops: null, to: 'measles', ids: ['flu', 'measles'] }  ← the two nodes, and no tie: the honest picture of "nothing joins them"
 // `to` equal to the seed?  { …, hops: 0, to: 'flu', ids: ['flu'] }                    ← the trivial path
 
-// COMPONENT — everything the seed can reach, however far.
+// COMPONENT — everything joined to the seed, however far.
 await session.dispatch({ verb: 'select', viewId: 'net~edges', field: 'source', seed: 'strep', walk: { derivation: 'component' }, cause });
 // value { seed: 'strep', derivation: 'component', hops: 2, ids: ['strep', 'cold', 'flu'] }   ← `hops` is the FARTHEST node's distance
 ```
 
-**The picture is the same predicate for all three: BOTH ends inside the recorded ids** — the induced subgraph over the set that was walked. For an ego set or a component that keeps the CHORDS: a tie between two of the seed's neighbours has both ends in the set, so it is in the picture (which is what a reader sees brightened). A path has none to keep — an edge between two non-adjacent nodes of a *shortest* path would BE a shorter path — so a path's picture is the path's own ties, and a `hops: null` path keeps no edge at all. A self-loop on a node of the set is a tie inside the set like any other.
+**The picture is the same predicate for every walk: BOTH ends inside the recorded ids** — the induced subgraph over the set that was walked. For an ego set or a component that keeps the CHORDS: a tie between two of the seed's neighbours has both ends in the set, so it is in the picture (which is what a reader sees brightened). A path has none to keep — an edge between two non-adjacent nodes of a *shortest* path would BE a shorter path — so a path's picture is the path's own ties, and a `hops: null` path keeps no edge at all. A self-loop on a node of the set is a tie inside the set like any other.
 
 ```ts
 // edges a—b, b—c, a—c (the chord), c—d
@@ -1478,13 +1480,42 @@ await session.dispatch({ verb: 'select', viewId: 'net~edges', field: 'source', s
 { seed: 'a', derivation: 'path', hops: 2, to: 'd', ids: ['a', 'c', 'd'] }  // keeps a—c and c—d: exactly its own ties
 ```
 
-`hops` MEANS a different thing per derivation, and that is the point: for an ego walk it is the question, for the other two it is part of the answer (which is why neither of them may be TOLD one — `select.walk.hops is only asked of an "ego" walk …`). `to` belongs to a path and to nothing else, and it is REQUIRED there: a value that names no node (`null`, `undefined`) is missing, not a node. Every OTHER value is a node, including the falsy ones — `0`, `''` and `false` are ids a key column really holds — and a node id is compared, never coerced: the number `1` and the string `"1"` are two nodes here and stay two in the ids the commit records (`neighbourhood.ts`, `sameNode`: the adjacency map's own SameValueZero law, `NaN` included). Two hops is the most an ego walk is offered — a POLICY of this build, said as one in its own refusal, because past two hops an ego set is most of any real graph; for everything reachable, ask for the component.
+`hops` MEANS a different thing per derivation, and that is the point: for an ego walk it is the question, for every other walk it is part of the answer (which is why none of them may be TOLD one — `select.walk.hops is only asked of an "ego" walk …`). `to` belongs to a path and to nothing else, and it is REQUIRED there: a value that names no node (`null`, `undefined`) is missing, not a node. Every OTHER value is a node, including the falsy ones — `0`, `''` and `false` are ids a key column really holds — and a node id is compared, never coerced: the number `1` and the string `"1"` are two nodes here and stay two in the ids the commit records (`../network/ties.ts`, `sameKey`: the adjacency map's own SameValueZero law, `NaN` included). Two hops is the most an ego walk is offered — a POLICY of this build, said as one in its own refusal, because past two hops an ego set is most of any real graph; for everything reachable, ask for the component.
+
+#### Upstream and downstream
+
+Two walks follow the edges, on a dashboard whose relations declare which end is the source ([`../def/README.md`](../def/README.md#relations--the-edges-between-tables), law 8). They are the directed twins of the component: they go all the way, take no `hops` and no `to`, and record the farthest distance they reached.
+
+- **`'upstream'`** is everything that leads to the seed.
+- **`'downstream'`** is everything the seed leads to.
+
+A small bakery, where each row of `steps` turns one item into another. `uses` is the source column, `makes` the target column:
+
+```ts
+// wheat > flour,  flour > dough,  water > dough,  dough > bread,  dough > pizza,  bread > toast
+const ask = { verb: 'select', viewId: 'recipe', cause } as const;
+
+await session.dispatch({ ...ask, field: 'uses', seed: 'dough', walk: { derivation: 'upstream' } });
+// value { seed: 'dough', derivation: 'upstream', hops: 2, ids: ['dough', 'flour', 'water', 'wheat'] }
+await session.dispatch({ ...ask, field: 'uses', seed: 'dough', walk: { derivation: 'downstream' } });
+// value { seed: 'dough', derivation: 'downstream', hops: 2, ids: ['dough', 'bread', 'pizza', 'toast'] }
+
+// ONE step needs no walk: a point on the column at that end.
+await session.dispatch({ ...ask, field: 'makes', value: 'dough' });   // what leads straight to it: flour > dough, water > dough
+await session.dispatch({ ...ask, field: 'uses', value: 'dough' });    // what it leads straight to: dough > bread, dough > pizza
+```
+
+[Run this example](../../examples/directed-network.mjs).
+
+The rows a directed walk keeps are exactly the edges it walked: an edge out of a node reached downstream always leads to another node reached, and upstream is the mirror. The act names either endpoint column and lands the same bytes. A column that belongs to two edges names the one declared first, so name the column that only the wanted edge has.
+
+On an edge that declares no direction the walk is refused with what to declare, as a `guard-failed` gap, and nothing lands. A saved selection that holds one is judged the same way before anything is cleared. The agent menu names the two walks only on a dashboard that declares a direction. A record that holds one still replays anywhere, because the recorded `ids` are the predicate. If the definition later swaps its two ends, the record keeps its old rows, while a saved selection and an undo walk again and follow the new ends. Versions 11.0.0 and 11.1.0 replay and name it too, over a definition without `end` (they refuse that key), and refuse by name to run it again.
 
 **A ceiling on what a commit records.** The ids land IN the commit value and ride every replay, wire projection and saved picture, so a walk that would record more than `NEIGHBOURHOOD_ID_CEILING` (10,000 — a policy, not a measurement) is REFUSED with the count and a remedy, and nothing lands: `result-too-large: the component of "n0" holds 24,113 nodes, past the 10,000 one commit records — filter the edges first, or select by a column instead`. It is its own gap code because no re-reading of the declaration repairs it — the repair is smaller data or a smaller question. The ceiling lives at the walk's own door (`neighbourhood.ts`, `walkNeighbourhood`), so a saved picture's re-ask meets the same refusal the first ask did.
 
-**The wire re-asks the same question.** A saved picture, a `bringOver` and an `undo` re-ask the walk they RECORDED — a picture saved with a path re-walks a path (`wire.ts`, `walkAsked`: for an ego body `hops` is the question and is asked back; for a path and a component the recorded `hops` is the answer and never is). A body naming a derivation this build does not mint is re-asked VERBATIM, so `applySaved` refuses it by name before anything lands — quietly running a different walk under the recorded name would be worse than the refusal. Read as a CLAUSE that same body still selects by its recorded `ids`; that law belongs to `../data/clauseFromWire.ts` and is untouched.
+**The wire re-asks the same question.** A saved picture, a `bringOver` and an `undo` re-ask the walk they RECORDED — a picture saved with a path re-walks a path (`wire.ts`, `walkAsked`: for an ego body `hops` is the question and is asked back; for every other walk the recorded `hops` is the answer and never is). A body naming a derivation this build does not mint is re-asked VERBATIM, so `applySaved` refuses it by name before anything lands — quietly running a different walk under the recorded name would be worse than the refusal. Read as a CLAUSE that same body still selects by its recorded `ids`; that law belongs to `../data/clauseFromWire.ts` and is untouched.
 
-Not in this version: a DIRECTED walk, hops past two, weighted or shortest-by-cost paths, all shortest paths (one is answered, deterministically), community detection, a walk over a self-join (the relation door still refuses one), and a walk from a view whose own table is the NODE table (its clause would name columns the table does not have).
+Not in this version: a directed walk with a distance or a far end, hops past two, weighted or shortest-by-cost paths, all shortest paths (one is answered, deterministically), community detection, a walk over a self-join (the relation door still refuses one), and a walk from a view whose own table is the NODE table (its clause would name columns the table does not have).
 
 ## Saved selections are saved logic (`saved`, `saveSelection`, `renameSaved`, `forgetSaved`, `applySaved`)
 
