@@ -8,18 +8,19 @@ import { clauseFromWire, matchesClause, neighbourhoodValueFromWire, type Predica
 import { createPointIndex } from '../interaction/pointIndex.js';
 import type { NetworkColumns } from '../network/network.js';
 import type { NetworkMark, NetworkPicture, PictureEdge } from '../network/picture/types.js';
+import { clickEmission, sameValue, toggleInSetEmission, type PressedSet } from '../selection/picking/pressed.js';
 import type { PickRegion } from '../selection/picking/types.js';
 import { bindMarkPicker } from './bindMarkPicker.js';
 import { clearAllAction } from './clearAll.js';
 import { selectionsOf, type DispatchPort } from './markKey.js';
 import type { DispatchAction, DispatchResult, SelectionInfo, WalkAsk } from './types.js';
 import type { DispatchOptions } from './types/dispatch.js';
-import { clearAction } from './wire.js';
+import { clearAction, selectionAction } from './wire.js';
 
 /** Experimental. What a person did on the drawing. New kinds may join this list. */
 export type NetworkGesture =
-  /** A press. Without a mark it was on empty space. */
-  | { readonly kind: 'press'; readonly mark?: NetworkMark | undefined }
+  /** A press. Without a mark it was on empty space. `add`: with Shift, Ctrl or ⌘, so the mark joins what is selected or leaves it. */
+  | { readonly kind: 'press'; readonly mark?: NetworkMark | undefined; readonly add?: true }
   /** Ask for the edges around a node. `walk` names which walk, as `select` takes it: one step around when absent. */
   | { readonly kind: 'walk'; readonly mark: NetworkMark; readonly walk?: WalkAsk }
   /** Draw around nodes, in the picture's own pixels. */
@@ -38,34 +39,59 @@ export interface NetworkBinding {
   readonly views: { readonly nodes: string; readonly edges?: string };
   /** The columns `networkOf` read. */
   readonly columns: NetworkColumns;
-  /** The picture that is drawn now. */
-  readonly picture: () => NetworkPicture | undefined;
   /**
    * What is selected now, for a host that has only `dispatch`: the overview's `activeSelections`.
-   * A session answers for itself. With neither, a second press selects again.
+   * A session answers for itself. With neither, a second press selects again, and a press that adds selects one.
    */
   readonly selections?: () => readonly SelectionInfo[];
 }
 
 type Select = Extract<DispatchAction, { verb: 'select' }>;
 type Match = Extract<Select, { exclude?: boolean }>;
-/** An act before it has its cause, and how to tell that what it asks for is chosen already. */
-interface Ask {
-  readonly act: (cause: Cause) => Exclude<Select, { clear: unknown }>;
+/** The selection in force on one layer. */
+interface Held {
+  readonly info: SelectionInfo;
+  readonly clause: PredicateClause;
+}
+/** One act and why. Without `act`, it lets go of what is held. */
+interface Step {
   readonly intent: string;
-  readonly release: string;
-  readonly chosen: (clause: PredicateClause, selection: SelectionInfo) => boolean;
+  readonly act?: (cause: Cause) => DispatchAction;
+}
+/** What a gesture asks of one layer, answered when its turn comes. */
+interface Ask {
+  readonly viewId: string;
+  readonly step: (held: Held | undefined) => Step;
 }
 
 const same = (a: unknown, b: unknown): boolean => matchesClause({ key: a }, { kind: 'point', field: 'key', value: b });
 
-/** One row by its key. It is chosen when it is the ONE value selected: one of several is narrowed to, as the charts do. */
-const askOne = (viewId: string, field: string, value: unknown, what: 'node' | 'edge'): Ask => ({
-  act: (cause) => ({ verb: 'select', viewId, field, value, cause }),
-  intent: `Select ${what === 'node' ? 'a node' : 'an edge'}`,
-  release: `Let go of the selected ${what}`,
-  chosen: (clause) => (clause.kind === 'point' || (clause.kind === 'match' && clause.values.length === 1 && !clause.exclude))
-    && clause.field === field && matchesClause({ [field]: value }, clause),
+/** The values selected on this column. A selection of another kind, or on another column, holds none of them. */
+function valuesOf(clause: PredicateClause | undefined, field: string): PressedSet {
+  if (clause?.kind === 'point' && clause.field === field) return { values: [clause.value], exclude: false };
+  if (clause?.kind === 'match' && clause.field === field) return { values: clause.values, exclude: clause.exclude === true };
+  return { values: [], exclude: false };
+}
+
+/** One row by its key, answered by the rule the charts answer a press by. */
+const askOne = (viewId: string, field: string, value: unknown, what: 'node' | 'edge', add: boolean): Ask => ({
+  viewId,
+  step(held) {
+    const set = valuesOf(held?.clause, field);
+    const { rawValue, encoding: { kind } } = (add ? toggleInSetEmission : clickEmission)(field, value, set);
+    const one = what === 'node' ? 'a node' : 'an edge';
+    const member = set.values.some((each) => sameValue(each, value));
+    if (rawValue === null) return { intent: set.exclude ? `Take back ${one}` : `Let go of the selected ${what}` };
+    const intent = kind === 'point' || !set.values.length ? `Select ${one}`
+      : set.exclude ? `${member ? 'Take back' : 'Leave out'} ${one}`
+        : member ? `Take ${one} out of the selection` : `Add ${one} to the selection`;
+    return { intent, act: (cause) => selectionAction({ viewId, kind, field, value: rawValue }, cause) };
+  },
+});
+
+/** An ask that lets go when what it asks for is chosen already. */
+const askOrRelease = (viewId: string, intent: string, release: string, act: (cause: Cause) => Select, chosen: (held: Held) => boolean): Ask => ({
+  viewId, step: (held) => (held && chosen(held) ? { intent: release } : { intent, act }),
 });
 
 /** Every row that names two ends, for an edge with no key of its own. The intent says how many lines that is. */
@@ -75,65 +101,67 @@ function askEnds(viewId: string, { source, target }: NetworkColumns, drawn: Netw
   const ends = [key(edge.source), key(edge.target)] as [string, string]; // a side may hold any plain key; the act's type names the common one
   // with a direction the other way round is another tie, and an edge to itself has no other way round
   const reversed = edge.arrow || edge.source === edge.target ? 0 : between(edge.target, edge.source);
-  return {
-    act: (cause) => ({ verb: 'select', viewId, fields: [source, target], values: ends, cause }),
-    intent: `Select every edge from one node to another · ${between(edge.source, edge.target)} drawn${reversed ? ` · not the ${reversed} whose rows name them the other way round` : ''}`,
-    release: 'Let go of the selected edges',
-    chosen: (clause) => clause.kind === 'cell' && clause.fields.includes(source) && clause.fields.includes(target)
+  return askOrRelease(
+    viewId,
+    `Select every edge from one node to another · ${between(edge.source, edge.target)} drawn${reversed ? ` · not the ${reversed} whose rows name them the other way round` : ''}`,
+    'Let go of the selected edges',
+    (cause) => ({ verb: 'select', viewId, fields: [source, target], values: ends, cause }),
+    ({ clause }) => clause.kind === 'cell' && clause.fields.includes(source) && clause.fields.includes(target)
       && clause.value?.some(Array.isArray) === false && matchesClause({ [source]: ends[0], [target]: ends[1] }, clause),
-  };
+  );
 }
 
 function askWalk(viewId: string, field: string, seed: unknown, walk: WalkAsk | undefined): Ask {
   const { derivation = 'ego', hops = 1, to }: { derivation?: string; hops?: number; to?: unknown } = walk ?? {};
-  return {
-    act: (cause) => ({ verb: 'select', viewId, field, seed, ...(walk && { walk }), cause }),
-    intent: `Walk from a node · ${derivation}`,
-    release: 'Let go of the walk',
-    chosen: (_, { value }) => {
-      const asked = neighbourhoodValueFromWire(value);
+  return askOrRelease(
+    viewId, `Walk from a node · ${derivation}`, 'Let go of the walk',
+    (cause) => ({ verb: 'select', viewId, field, seed, ...(walk && { walk }), cause }),
+    ({ info }) => {
+      const asked = neighbourhoodValueFromWire(info.value);
       // the hops of the other walks are an answer, not part of the question
       return asked !== null && asked.derivation === derivation && same(seed, asked.seed)
         && (derivation !== 'ego' || asked.hops === hops) && (derivation !== 'path' || same(to, asked.to));
     },
-  };
+  );
 }
 
 /**
- * Experimental. One binding for the life of a drawing: it reads the picture at each gesture. Gestures land one after
- * the other, so a double press selects and lets go, whatever the first one waits for.
+ * Experimental. One binding for the life of a drawing. Hand each gesture over with the picture it was made on, or
+ * `undefined` for a `clear` from a button of your own. Gestures land one after the other, so a double press selects
+ * and lets go, whatever the first one waits for.
  *
  * ```ts
- * const act = bindNetwork(session, { views: { nodes: 'items', edges: 'steps' }, columns, picture: () => picture });
- * await act({ kind: 'press', mark: picture.markAt({ x: 40, y: 12 }, 6) }, { requestedBy: 'user', computedBy: 'user' });
+ * const act = bindNetwork(session, { views: { nodes: 'items', edges: 'steps' }, columns });
+ * await act({ kind: 'press', mark: picture.markAt({ x: 40, y: 12 }, 6) }, picture, { requestedBy: 'user', computedBy: 'user' });
  * // → { kind: 'dispatched', result: { ok: true, … } }, or { kind: 'miss' }
  * ```
  */
-export function bindNetwork(session: DispatchPort, { views, columns, picture, selections }: NetworkBinding) {
+export function bindNetwork(session: DispatchPort, { views, columns, selections }: NetworkBinding) {
   const layers = [views.nodes, ...(views.edges === undefined ? [] : [views.edges])];
   let last: Promise<unknown> = Promise.resolve();
   const inForce = () => (selectionsOf(session) ?? selections?.())?.filter(({ viewId }) => layers.includes(viewId));
 
-  function askFor(drawn: NetworkPicture, mark: NetworkMark, walk: false | { readonly walk?: WalkAsk }): Ask | 'miss' | 'unavailable' {
+  function askFor(drawn: NetworkPicture, gesture: Extract<NetworkGesture, { mark?: unknown }>, mark: NetworkMark): Ask | 'miss' | 'unavailable' {
     const { edges } = views;
+    const add = gesture.kind === 'press' && gesture.add === true;
     if ('node' in mark) {
       const node = drawn.nodes.find((n) => n.node === mark.node);
       if (!node) return 'miss';
-      if (!walk) return askOne(views.nodes, columns.key, node.key, 'node');
-      return edges === undefined ? 'unavailable' : askWalk(edges, columns.source, node.key, walk.walk);
+      if (gesture.kind === 'press') return askOne(views.nodes, columns.key, node.key, 'node', add);
+      return edges === undefined ? 'unavailable' : askWalk(edges, columns.source, node.key, gesture.walk);
     }
     const edge = drawn.edges.find((e) => e.edge === mark.edge);
     if (!edge) return 'miss';
     if (edges === undefined) return 'unavailable';
-    return columns.edgeKey !== undefined && edge.key != null ? askOne(edges, columns.edgeKey, edge.key, 'edge') : askEnds(edges, columns, drawn, edge);
+    return columns.edgeKey !== undefined && edge.key != null ? askOne(edges, columns.edgeKey, edge.key, 'edge', add) : askEnds(edges, columns, drawn, edge);
   }
 
-  async function send(ask: Ask, cause: Omit<Cause, 'intent'>, options?: DispatchOptions): Promise<NetworkAnswer> {
-    const act = ask.act({ ...cause, intent: ask.intent });
-    const held = inForce()?.find(({ viewId }) => viewId === act.viewId);
-    const clause = held && clauseFromWire(held.kind, held.field, held.value, held.fields);
-    const release = held && clause && ask.chosen(clause, held);
-    return { kind: 'dispatched', result: await session.dispatch(release ? clearAction(held.viewId, clause, { ...cause, intent: ask.release }) : act, options) };
+  async function send({ viewId, step }: Ask, cause: Omit<Cause, 'intent'>, options?: DispatchOptions): Promise<NetworkAnswer> {
+    const info = inForce()?.find((selection) => selection.viewId === viewId);
+    const clause = info && clauseFromWire(info.kind, info.field, info.value, info.fields);
+    const { intent, act } = step(clause ? { info, clause } : undefined);
+    const why = { ...cause, intent };
+    return { kind: 'dispatched', result: await session.dispatch(act ? act(why) : clearAction(viewId, clause!, why), options) };
   }
 
   /** Nothing selected is nothing to do: the session is not asked to refuse it. */
@@ -153,15 +181,14 @@ export function bindNetwork(session: DispatchPort, { views, columns, picture, se
     });
   }
 
-  return async (gesture: NetworkGesture, cause: Omit<Cause, 'intent'>, options?: DispatchOptions): Promise<NetworkAnswer> => {
-    // what was under the finger is read now; what is selected is read when this gesture's turn comes
-    const drawn = picture();
+  return async (gesture: NetworkGesture, picture: NetworkPicture | undefined, cause: Omit<Cause, 'intent'>, options?: DispatchOptions): Promise<NetworkAnswer> => {
+    // what was pressed is read now; what is selected is read when this gesture's turn comes
     let run: () => Promise<NetworkAnswer>;
-    if (gesture.kind === 'clear' || (gesture.kind === 'press' && !gesture.mark)) run = () => clear(cause, options);
-    else if (!drawn) return { kind: 'miss' };
-    else if (gesture.kind === 'area') run = () => pickArea(drawn)(gesture.region, cause, options);
+    if (gesture.kind === 'clear' || (gesture.kind === 'press' && !gesture.mark && !gesture.add)) run = () => clear(cause, options);
+    else if (!picture) return { kind: 'miss' };
+    else if (gesture.kind === 'area') run = () => pickArea(picture)(gesture.region, cause, options);
     else {
-      const ask = askFor(drawn, gesture.mark!, gesture.kind === 'walk' && gesture);
+      const ask = gesture.mark ? askFor(picture, gesture, gesture.mark) : 'miss';
       if (typeof ask === 'string') return { kind: ask };
       run = () => send(ask, cause, options);
     }

@@ -4,14 +4,11 @@
  * by its moment, the rule the library finds its rows by (`vizfootprint/data` · `dateTimeOf`).
  */
 import { dateTimeOf } from 'vizfootprint/data';
+import { sameValue } from 'vizfootprint/selection';
 import type { SelfSelectedSet } from '../contract/selection.js';
 import type { SlotRow } from './slotValues.js';
 
-/** Is the held value the one a mark stands for? By text, and a `Date` by its moment, however the held one is written. */
-export function sameValue(held: unknown, value: unknown): boolean {
-  if (value instanceof Date && held instanceof Date) return Object.is(held.getTime(), value.getTime());
-  return String(held) === String(value) || (value instanceof Date && dateTimeOf(held) === value.getTime());
-}
+export { sameValue };
 
 /**
  * The set by the names the marks are drawn under, for outlines and pressed state: a held value that names a drawn

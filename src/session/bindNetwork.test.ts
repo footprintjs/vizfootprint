@@ -4,7 +4,7 @@ import { makeRng } from '../fdr/rng.js';
 import { networkOf, type Network } from '../network/network.js';
 import { networkPicture } from '../network/picture/picture.js';
 import type { NetworkPicture } from '../network/picture/types.js';
-import { bindNetwork, type NetworkAnswer, type NetworkBinding } from './bindNetwork.js';
+import { bindNetwork, type NetworkAnswer, type NetworkBinding, type NetworkGesture } from './bindNetwork.js';
 import type { SelectionInfo } from './types.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
@@ -35,11 +35,11 @@ function bakery(keyOf: (i: number) => unknown, { ends = ENDS, count = 3, directe
       { from: { table: 'steps', column: 'makes' }, to: { table: 'items', column: 'item' }, ...(directed && { end: 'target' as const }) },
     ],
   }).createSession();
-  const act = bindNetwork(session, { views, columns: named, picture: () => picture, ...more });
+  const act = bindNetwork(session, { views, columns: named, ...more });
   const rowsOf = async (table: string) => (await session.selectedRows(table)).map((row) => row.at);
   const live = async () => (await session.overview()).activeSelections.map(({ viewId, kind, value }) => ({ viewId, kind, value }));
   const last = () => session.log.records.at(-1)!;
-  return { picture, session, act: (gesture: Parameters<typeof act>[0]) => act(gesture, cause), rowsOf, live, last };
+  return { picture, session, act: (gesture: NetworkGesture, drawn: NetworkPicture | undefined = picture) => act(gesture, drawn, cause), rowsOf, live, last };
 }
 const landed = (answer: NetworkAnswer) => { expect(answer).toMatchObject({ kind: 'dispatched', result: { ok: true } }); };
 
@@ -92,12 +92,79 @@ describe('bindNetwork', () => {
     expect(last()).toMatchObject({ kind: 'match', value: null, cause: { intent: 'Let go of the selected node' } });
   });
 
-  it('selects a node where all but one are selected', async () => {
-    const { act, session, rowsOf } = bakery(KEYS.text!);
-    await session.dispatch({ verb: 'select', viewId: 'recipe~items', field: 'item', values: ['item 0'], exclude: true, cause });
-    expect(await rowsOf('items')).toEqual([1, 2]);
+  for (const [kind, keyOf] of Object.entries(KEYS)) {
+    it(`adds to what is selected and takes out of it, one mark at a time, on ${kind} keys`, async () => {
+      const { act, rowsOf, live, last, session } = bakery(keyOf);
+      const add = (mark: { node: number } | { edge: number }) => act({ kind: 'press', mark, add: true });
+      const step = () => [last().kind, last().value, last().cause.intent];
+      landed(await act({ kind: 'press', mark: { node: 0 } }));
+      landed(await add({ node: 2 }));
+      expect(step()).toEqual(['match', { values: [keyOf(0), keyOf(2)] }, 'Add a node to the selection']);
+      expect(await rowsOf('items')).toEqual([0, 2]);
+      landed(await add({ node: 0 }));
+      expect(step()).toEqual(['match', { values: [keyOf(2)] }, 'Take a node out of the selection']);
+      expect(await rowsOf('items')).toEqual([2]);
+      landed(await add({ node: 2 })); // the last one leaving is the ordinary clear
+      expect(step()).toEqual(['match', null, 'Let go of the selected node']);
+      expect(await live()).toEqual([]);
+
+      landed(await add({ edge: 1 }));
+      expect(step()).toEqual(['match', { values: [keyOf(1)] }, 'Select an edge']);
+      landed(await add({ edge: 3 }));
+      expect(await rowsOf('steps')).toEqual([1, 3]);
+      expect(session.gaps()).toEqual([]);
+    });
+  }
+
+  it('lets a pressed point go when it is pressed again to add', async () => {
+    const { act, live, last } = bakery(KEYS.text!);
+    landed(await act({ kind: 'press', mark: { node: 0 } }));
+    landed(await act({ kind: 'press', mark: { node: 0 }, add: true }));
+    expect(last()).toMatchObject({ kind: 'point', value: null });
+    expect(await live()).toEqual([]);
+  });
+
+  it('keeps a set that leaves nodes out a set that leaves nodes out, as the charts do', async () => {
+    const { act, session, rowsOf, last, live } = bakery(KEYS.text!);
+    const leaveOut = (...values: readonly string[]) => session.dispatch({ verb: 'select', viewId: 'recipe~items', field: 'item', values, exclude: true, cause: { ...cause, intent: 'from elsewhere' } });
+    await leaveOut('item 0');
+    landed(await act({ kind: 'press', mark: { node: 2 }, add: true }));
+    expect([last().value, last().cause.intent]).toEqual([{ values: ['item 0', 'item 2'], exclude: true }, 'Leave out a node']);
+    expect(await rowsOf('items')).toEqual([1]);
+    landed(await act({ kind: 'press', mark: { node: 0 }, add: true }));
+    expect([last().value, last().cause.intent]).toEqual([{ values: ['item 2'], exclude: true }, 'Take back a node']);
+    landed(await act({ kind: 'press', mark: { node: 2 } })); // a plain press on a node left out takes it back too
+    expect([last().value, last().cause.intent]).toEqual([null, 'Take back a node']);
+    expect(await live()).toEqual([]);
+    await leaveOut('item 0');
     landed(await act({ kind: 'press', mark: { node: 1 } }));
     expect(await rowsOf('items')).toEqual([1]);
+  });
+
+  it('keeps what is selected when a press that adds finds nothing', async () => {
+    const { act, live } = bakery(KEYS.text!);
+    landed(await act({ kind: 'press', mark: { node: 0 } }));
+    expect(await act({ kind: 'press', add: true })).toEqual({ kind: 'miss' });
+    expect(await live()).toHaveLength(1);
+  });
+
+  it('takes an edge without a key alone, also when the press adds', async () => {
+    const { act, live } = bakery(KEYS.numbers!, { keyed: false });
+    landed(await act({ kind: 'press', mark: { edge: 0 } }));
+    landed(await act({ kind: 'press', mark: { edge: 2 }, add: true }));
+    expect(await live()).toMatchObject([{ kind: 'cell', value: [1, 2] }]);
+    landed(await act({ kind: 'press', mark: { edge: 2 }, add: true }));
+    expect(await live()).toEqual([]);
+  });
+
+  it('starts a new set over a selection in another column, and tells a host with no selections of one value', async () => {
+    const { act, session, picture, last } = bakery(KEYS.numbers!);
+    await session.dispatch({ verb: 'select', viewId: views.nodes, field: 'at', values: [0, 1], cause: { ...cause, intent: 'from elsewhere' } });
+    landed(await act({ kind: 'press', mark: { node: 2 }, add: true }));
+    expect(last()).toMatchObject({ field: 'item', value: { values: [2] } });
+    const blind = bindNetwork({ dispatch: session.dispatch.bind(session) }, { views, columns });
+    landed(await blind({ kind: 'press', mark: { node: 1 }, add: true }, picture, cause));
+    expect(last().value).toEqual({ values: [1] });
   });
 
   it('takes every edge between two ends when the table has no key, and says so', async () => {
@@ -183,14 +250,14 @@ describe('bindNetwork', () => {
     expect(await act({ kind: 'press', mark: { edge: 9 } })).toEqual({ kind: 'miss' });
     expect(await act({ kind: 'area', region: { mode: 'box', box: { left: 20, top: 0, right: 30, bottom: 9 } } })).toEqual({ kind: 'miss' });
     expect(await act({ kind: 'area', region: { mode: 'box', box: { left: NaN, top: 0, right: 30, bottom: 9 } } })).toEqual({ kind: 'invalid' });
-    const none = bakery(KEYS.text!, { more: { picture: () => undefined } });
-    for (const gesture of [{ kind: 'press', mark: { node: 0 } }, { kind: 'area', region: { mode: 'radius', center: { x: 0, y: 0 }, radius: 9 } }] as const) expect(await none.act(gesture)).toEqual({ kind: 'miss' });
+    const withoutPicture = bindNetwork(session, { views, columns });
+    for (const gesture of [{ kind: 'press', mark: { node: 0 } }, { kind: 'walk', mark: { node: 0 } }, { kind: 'area', region: { mode: 'radius', center: { x: 0, y: 0 }, radius: 9 } }, { kind: 'clear' }] as const) expect(await withoutPicture(gesture, undefined, cause)).toEqual({ kind: 'miss' });
     const nodesOnly = bakery(KEYS.text!, { more: { views: { nodes: views.nodes } } });
     expect(await nodesOnly.act({ kind: 'press', mark: { edge: 0 } })).toEqual({ kind: 'unavailable' });
     expect(await nodesOnly.act({ kind: 'walk', mark: { node: 0 } })).toEqual({ kind: 'unavailable' });
     landed(await nodesOnly.act({ kind: 'press', mark: { node: 0 } }));
     landed(await nodesOnly.act({ kind: 'clear' }));
-    expect([session.log.records, none.session.log.records]).toEqual([[], []]);
+    expect(session.log.records).toEqual([]);
     expect(session.gaps()).toEqual([]);
   });
 
@@ -211,47 +278,48 @@ describe('bindNetwork', () => {
     let fail = true;
     const port = { dispatch: (...args: Parameters<typeof session.dispatch>) => (fail ? Promise.reject(new Error('offline')) : session.dispatch(...args)) };
     const { picture } = bakery(KEYS.numbers!);
-    const through = bindNetwork(port, { views, columns, picture: () => picture });
-    await expect(through({ kind: 'press', mark: { node: 0 } }, cause)).rejects.toThrow('offline');
+    const through = bindNetwork(port, { views, columns });
+    await expect(through({ kind: 'press', mark: { node: 0 } }, picture, cause)).rejects.toThrow('offline');
     fail = false;
-    landed(await through({ kind: 'press', mark: { node: 0 } }, cause));
+    landed(await through({ kind: 'press', mark: { node: 0 } }, picture, cause));
   });
 
-  it('acts on the picture of the moment, also when an earlier act is still running', async () => {
-    const { session, picture, act: ignored } = bakery(KEYS.text!);
-    void ignored;
-    let now: NetworkPicture = picture;
-    const act = bindNetwork(session, { views, columns, picture: () => now });
-    const first = act({ kind: 'press', mark: { node: 0 } }, cause);
-    const second = act({ kind: 'press', mark: { node: 2 } }, cause);
-    now = networkPicture({ directed: true, nodes: [], edges: [] }, []);
-    landed(await first);
-    landed(await second);
-    expect(session.log.records.map(({ value }) => value)).toEqual(['item 0', 'item 2']);
+  it('records the node that was pressed, whatever is drawn when its turn comes', async () => {
+    const { act, session, picture, live } = bakery(KEYS.text!);
+    const first = act({ kind: 'press', mark: { node: 0 } });
+    const pressed = act({ kind: 'press', mark: { node: 2 } });
+    // the same nodes in another order: position 2 holds another key there
+    const next: NetworkPicture = { ...picture, nodes: picture.nodes.map((n) => ({ ...n, key: `item ${2 - n.node}` })) };
+    const after = act({ kind: 'press', mark: { node: 2 } }, next);
+    for (const answer of [first, pressed, after]) landed(await answer);
+    expect(session.log.records.map(({ value }) => value)).toEqual(['item 0', 'item 2', 'item 0']);
+    // a button of the host lets go without a picture
+    landed(await bindNetwork(session, { views, columns })({ kind: 'clear' }, undefined, cause));
+    expect(await live()).toEqual([]);
   });
 
   it('asks a host that has only dispatch what is selected', async () => {
     const { session, picture } = bakery(KEYS.dates!);
     const port = { dispatch: session.dispatch.bind(session) };
-    const blind = bindNetwork(port, { views, columns, picture: () => picture });
-    landed(await blind({ kind: 'press', mark: { node: 0 } }, cause));
-    landed(await blind({ kind: 'press', mark: { node: 0 } }, cause));
+    const blind = bindNetwork(port, { views, columns });
+    landed(await blind({ kind: 'press', mark: { node: 0 } }, picture, cause));
+    landed(await blind({ kind: 'press', mark: { node: 0 } }, picture, cause));
     expect((await session.overview()).activeSelections).toHaveLength(1); // it cannot know, so it selects again
     let known: readonly SelectionInfo[] = (await session.overview()).activeSelections;
-    const told = bindNetwork(port, { views, columns, picture: () => picture, selections: () => known });
-    landed(await told({ kind: 'press', mark: { node: 0 } }, cause));
+    const told = bindNetwork(port, { views, columns, selections: () => known });
+    landed(await told({ kind: 'press', mark: { node: 0 } }, picture, cause));
     known = (await session.overview()).activeSelections;
     expect(known).toEqual([]);
-    expect(await told({ kind: 'clear' }, cause)).toEqual({ kind: 'miss' });
-    expect(await blind({ kind: 'clear' }, cause)).toMatchObject({ kind: 'dispatched', result: { ok: false } }); // the session says there is nothing
+    expect(await told({ kind: 'clear' }, undefined, cause)).toEqual({ kind: 'miss' });
+    expect(await blind({ kind: 'clear' }, undefined, cause)).toMatchObject({ kind: 'dispatched', result: { ok: false } }); // the session says there is nothing
   });
 
   it('lets go only of the same question', async () => {
     const { session, act, live } = bakery(KEYS.numbers!, { keyed: false });
     const say = { ...cause, intent: 'from elsewhere' };
     const select = async (more: object) => expect(await session.dispatch({ verb: 'select', cause: say, ...more } as Parameters<typeof session.dispatch>[0])).toMatchObject({ ok: true });
-    // everything but this node, this node in another column, and a range of ends are not a press on it
-    for (const other of [{ field: 'item', values: [0], exclude: true }, { field: 'at', value: 0 }, { field: 'item', values: [0, 1] }]) {
+    // this node in another column, and this node among others, are not a press on it
+    for (const other of [{ field: 'at', value: 0 }, { field: 'item', values: [0, 1] }]) {
       await select({ viewId: views.nodes, ...other });
       landed(await act({ kind: 'press', mark: { node: 0 } }));
       expect(await live()).toEqual([{ viewId: views.nodes, kind: 'point', value: 0 }]);

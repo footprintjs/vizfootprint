@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as owner from 'vizfootprint/selection';
 import { typedBarSet } from '../charts/barSelection.js';
 import { sameValue, setAsDrawn } from './heldValues.js';
 import { clickEmission, toggleInSetEmission, togglePointEmission } from './pointSelect.js';
@@ -19,6 +20,10 @@ describe('a held value and the value a mark stands for', () => {
     ['words for an invalid date', 'soon', new Date(NaN), false],
     ['a date for ISO text: a text cell is text', noon, iso, false],
   ])('%s', (_name, held, value, same) => expect(sameValue(held, value)).toBe(same));
+});
+
+it('asks the one owner of the rule, which a drawing with no chart asks too', () => {
+  expect([sameValue, clickEmission, toggleInSetEmission]).toEqual([owner.sameValue, owner.clickEmission, owner.toggleInSetEmission]);
 });
 
 it('presses and Shift presses tell two dates of one second apart', () => {

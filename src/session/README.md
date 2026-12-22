@@ -1521,20 +1521,21 @@ Not in this version: a directed walk with a distance or a far end, hops past two
 
 ## Gestures on a drawn network (`bindNetwork`)
 
-**Experimental.** [bindNetwork.ts](bindNetwork.ts) turns a gesture on a drawing of a network into one ordinary act. A gesture names a mark by its position in the [picture](../network/picture/README.md). The act carries the key cell the row holds: a number, a text, `true` or a `Date`, never text made from it.
+**Experimental.** [bindNetwork.ts](bindNetwork.ts) turns a gesture on a drawing of a network into one ordinary act. A gesture names a mark by its position in the [picture](../network/picture/README.md) it was made on, and is handed over with that picture. The act carries the key cell the row holds: a number, a text, `true` or a `Date`, never text made from it.
 
 | Gesture | Act |
 |---|---|
 | press a node | a point on the node table's key |
 | press an edge | a point on the edge table's key (`columns.edgeKey`). Without a key, a cell on its two ends, which takes every row that names those ends in that order. The intent says how many lines that is |
+| press with `add` | the mark joins the values selected on that key, or leaves them. An edge without a key is pressed as without `add`, and empty space keeps what is selected |
 | walk from a node | a `neighbourhood` select with the `walk` of the gesture |
 | draw around nodes | a match on their keys, through `bindMarkPicker` |
 | press empty space, or clear | one clear of the two layers |
 
-1. **A press on what is chosen lets it go.** A mark is chosen when it is the one thing its layer selects. A press on one of several nodes narrows to that node, as in the charts. A walk is let go by the same walk from the same node. Another walk from there is a new question.
-2. **What was pressed is read at the press, and what is selected when its turn comes.** Gestures land one after the other, so a quick second press lets go.
+1. **A press on what is chosen lets it go.** Nodes and edges with a key are answered by the one rule the charts use ([pressed.ts](../selection/picking/pressed.ts)): a press on one of several narrows to it, a press on a node that is left out takes it back, and with `add` a set keeps its polarity until its last value goes, which is the ordinary clear. A walk is let go by the same walk from the same node. Another walk from there is a new question.
+2. **What was pressed is read at the press, and what is selected when its turn comes.** Gestures land one after the other, so a quick second press lets go. A `clear` needs no picture: hand over `undefined`. Any other gesture without one answers `miss`.
 3. **Nothing to do is nothing recorded.** A mark that is not drawn, an area with no node in it and a clear with nothing selected answer `miss` and never reach the session. A refusal by the session comes back in its own words, as `result`.
-4. **A host that has only `dispatch`** passes `selections`, the overview's `activeSelections`. Without them a second press selects again.
+4. **A host that has only `dispatch`** passes `selections`, the overview's `activeSelections`. Without them a second press selects again, and a press with `add` selects one.
 
 ## Saved selections are saved logic (`saved`, `saveSelection`, `renameSaved`, `forgetSaved`, `applySaved`)
 
