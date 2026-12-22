@@ -11,6 +11,7 @@ Three layouts, one act. [analysis.ts](analysis.ts) reads the two tables, runs on
 | [stress.ts](stress.ts), [graph.ts](graph.ts), [place.ts](place.ts) | `stress`: the ties, the hop distances, the placement |
 | [layered.ts](layered.ts), [layered/](layered/README.md) | `layered`: its ceiling, and its steps |
 | [grid.ts](grid.ts) | `grid`: cells from two columns, or a block |
+| [drawn/](drawn/README.md) | a layout for a drawing: places in pixels, or a refusal in words |
 
 ## The slot
 

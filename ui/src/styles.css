@@ -1196,6 +1196,35 @@
 :where(.vzf) .vzf-net-edge-label.vzf-dim {
   opacity: 0.12;
 }
+/* A node drawn as a box (charts/networkBox). The sizes are attributes, because one function says them for the layout
+   and the drawing alike. A chosen, focused or dimmed box wears on its border what a circle wears on its own. */
+:where(.vzf) .vzf-net-box text {
+  fill: var(--vzf-ink-soft);
+  font-family: var(--vzf-font-mono);
+  font-weight: 400;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+:where(.vzf) .vzf-net-box .vzf-net-box-name { fill: var(--vzf-ink); font-weight: 600; }
+:where(.vzf) .vzf-net-box-ground { fill: var(--vzf-surface); stroke: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-net-box-pill { fill: var(--vzf-surface-2); }
+:where(.vzf) .vzf-net-box-sign.vzf-tone-good { fill: var(--vzf-ok); }
+:where(.vzf) .vzf-net-box-sign.vzf-tone-warning { fill: var(--vzf-clay); }
+:where(.vzf) .vzf-net-box-sign.vzf-tone-bad { fill: var(--vzf-danger); }
+:where(.vzf) .vzf-net-box-sign-mark { fill: none; stroke: var(--vzf-surface); stroke-width: 1.5; stroke-linecap: round; }
+:where(.vzf) .vzf-net-box.vzf-excluded .vzf-net-box-ground { stroke: var(--vzf-clay); stroke-dasharray: 2 2; }
+:where(.vzf) .vzf-net-box.vzf-selected .vzf-net-box-ground,
+:where(.vzf) .vzf-net-box.vzf-focused .vzf-net-box-ground { stroke: var(--vzf-ink); }
+:where(.vzf) .vzf-net-box.vzf-dim { opacity: 0.16; }
+/* The system replaces the colour of text and leaves the shapes alone, so the shapes ask for its colours too. */
+@media (forced-colors: active) {
+  :where(.vzf) .vzf-net-box :is(text, .vzf-net-box-name) { fill: CanvasText; }
+  :where(.vzf) .vzf-net-box-ground { fill: Canvas; stroke: CanvasText; }
+  :where(.vzf) .vzf-net-box-pill { fill: Canvas; stroke: CanvasText; }
+  :where(.vzf) .vzf-net-box .vzf-net-box-sign { fill: CanvasText; }
+  :where(.vzf) .vzf-net-box-sign-mark { stroke: Canvas; }
+  :where(.vzf) .vzf-net-box:is(.vzf-selected, .vzf-excluded, .vzf-focused) .vzf-net-box-ground { stroke: Highlight; }
+}
 :where(.vzf) .vzf-net-walk {
   display: flex;
   gap: var(--vzf-space-2);
