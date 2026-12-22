@@ -95,6 +95,11 @@ The preview covers locations only. Use the map renderer's `valueField` and
 3. Use the returned `channels`, `reason`, per-channel `reasons`, `source` and
    `alternatives` to explain the preview. Check `unused` for every extra
    field and the reason it was omitted. If `ok` is false, show the reason.
+   `unchecked` lists what the supplied counts could not settle: a limit nobody
+   counted for, such as 24 categories, or bars left out because nobody counted
+   the groups. Each sentence names the count to supply. The list is absent when
+   no missing count could refuse the chart or bring in another one. What you
+   declare yourself is taken as given: a `grain`, and the `values` of a geometry.
    For a permanent panel, follow the [viewer approval flow](../README.md).
 
 ## Optional model handoff

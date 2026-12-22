@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startServer } from './server.mjs';
 import { buildBundle } from './build.mjs';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -43,6 +44,25 @@ describe('demo server + bundles', () => {
   }, 60_000);
   afterAll(async () => {
     await handle.close();
+  });
+
+  it('listens on this computer only when no host is given', () => {
+    expect(handle.server.address()).toMatchObject({ address: '127.0.0.1', port: handle.port });
+    expect(handle.url).toBe(`http://127.0.0.1:${handle.port}`);
+  });
+
+  it('started by hand, listens where VIZ_DEMO_HOST says', { timeout: 60_000 }, async () => {
+    const child = spawn(process.execPath, [path.join(__dirname, 'server.mjs')], { env: { ...process.env, PORT: '0', VIZ_DEMO_HOST: '0.0.0.0' } });
+    try {
+      let said = '';
+      await new Promise<void>((resolve, reject) => {
+        child.stdout.on('data', chunk => { said += chunk; if (said.includes('/education')) resolve(); });
+        child.once('exit', code => reject(new Error(`the server stopped: ${code}`)));
+      });
+      expect(said).toContain('→ http://0.0.0.0:');
+    } finally {
+      child.kill();
+    }
   });
 
   it('serves all three pages, both bundles, and the CSV with 200', async () => {

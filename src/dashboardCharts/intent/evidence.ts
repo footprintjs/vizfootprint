@@ -1,6 +1,9 @@
 import type { FitColumn } from '../../encoding/whatFits.js';
 import type { ChartSubject, Plan } from './plans.js';
 
+const CATEGORY_LIMIT = 24;
+const names = (columns: readonly FitColumn[]) => columns.map(c => `"${c.name}"`).join(', ');
+
 /** Counts can disprove a claimed grain. Two marginal counts cannot establish pair uniqueness. */
 export function evidenceIssue({ intent, grain }: ChartSubject, plan: Plan, bound: readonly FitColumn[]): string | undefined {
   const rows = bound.find(c => c.rows !== undefined)?.rows;
@@ -33,8 +36,8 @@ export function evidenceIssue({ intent, grain }: ChartSubject, plan: Plan, bound
   const fields = keys.map(key => bound.find(c => c.name === key)!);
   const key = fields[0]!;
   // With one result per key declared, each complete row needs its own category.
-  if (intent === 'compare' && (key.cardinality ?? (grain ? minimumRows : 0)) > 24) {
-    return `Choose at most 24 categories for "${key.name}". Apply any ranking or cut before requesting the chart.`;
+  if (intent === 'compare' && (key.cardinality ?? (grain ? minimumRows : 0)) > CATEGORY_LIMIT) {
+    return `Choose at most ${CATEGORY_LIMIT} categories for "${key.name}". Apply any ranking or cut before requesting the chart.`;
   }
   const label = keys.join(' and ');
   const need = `For ${label}, supply one measurement per ${pair ? 'pair' : 'key'}. Verify the grain and unit after any upstream aggregation.`;
@@ -48,4 +51,26 @@ export function evidenceIssue({ intent, grain }: ChartSubject, plan: Plan, bound
     return;
   }
   if (pair || key.cardinality === undefined || key.cardinality !== (key.nonMissing ?? rows)) return need;
+}
+
+/**
+ * What the counts leave open once `evidenceIssue` finds nothing against the chart: a missing count that could refuse
+ * it. What the host declares is its own check and is taken as given: a grain is one measurement per key, and a
+ * geometry's `values` are all the values its field holds.
+ */
+export function openQuestions({ intent }: ChartSubject, plan: Plan, bound: readonly FitColumn[]): string[] {
+  const rows = bound.find(c => c.rows !== undefined)?.rows;
+  const open: string[] = [];
+  const x = bound.find(c => c.name === plan.channels.x);
+  if (x && (x.cardinality ?? x.nonMissing ?? rows) === undefined) {
+    if (intent === 'compare') open.push(`Could not check that "${x.name}" has at most ${CATEGORY_LIMIT} categories. Supply its distinct count.`);
+    if (intent === 'trend') open.push(`Could not check that "${x.name}" has at least two dates. Supply its distinct count.`);
+  }
+  const uncounted = bound.filter(c => c.cardinality === undefined);
+  if ((intent === 'relationship' || intent === 'distribution') && uncounted.length && !bound.some(c => c.cardinality! > 1)) {
+    open.push(`Could not check for at least two different values. Supply the distinct count for ${names(uncounted)}.`);
+  }
+  const gaps = bound.filter(c => rows === undefined || (c.nonMissing ?? c.cardinality) !== rows);
+  if (gaps.length) open.push(`Could not check for missing values. Supply the row and non-missing counts for ${names(gaps)}.`);
+  return open;
 }

@@ -4,7 +4,7 @@ Explore school totals, national graduate counts and the Ministry’s institution
 
 ## Start a local dashboard
 
-Use Node 22.16 or 24 and a built checkout with the repository dependencies installed. For the offline version, run `npm run demo` and open [Education](http://localhost:5180/education). To share a self-contained file, run `node demo/education/build.mjs education.html`. Its small local guide uses fixed rules and sends nothing to a model.
+Use Node 22.16 or 24 and a built checkout with the repository dependencies installed. For the offline version, run `npm run demo` and open [Education](http://127.0.0.1:5180/education). Only this computer can open it, unless you name another address in `VIZ_DEMO_HOST`. To share a self-contained file, run `node demo/education/build.mjs education.html`. Its small local guide uses fixed rules and sends nothing to a model.
 
 For live chat, install the separate locked provider dependencies. Set `EDUCATION_ENV_FILE` to an absolute path outside the checkout containing the server’s `ANTHROPIC_API_KEY`. An existing server environment variable also works. The server expects direct Claude Haiku 4.5 and binds only to loopback.
 

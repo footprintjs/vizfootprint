@@ -1,6 +1,6 @@
 /**
  * The gallery server: builds once at boot, serves the static page + bundle.
- * `npm run gallery` (in ui/) → http://localhost:5177 — the visual acceptance
+ * `npm run gallery` (in ui/) → http://127.0.0.1:5177 — the visual acceptance
  * surface and future consumer documentation. Exported `startGallery` is what
  * the Playwright smoke drives (port 0 = ephemeral).
  */
@@ -10,6 +10,7 @@ import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { buildGallery } from './build.mjs';
+import { listen } from '../../demo/listen.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -68,7 +69,8 @@ const duckdbFiles = (() => {
   return files;
 })();
 
-export async function startGallery({ port = 5177 } = {}) {
+// Without `host` only this computer can reach it (demo/listen.mjs).
+export async function startGallery({ port = 5177, host } = {}) {
   const out = await buildGallery();
   const bundle = readFileSync(path.join(out, 'gallery.js'));
   const sheetBundle = readFileSync(path.join(out, 'sheet.js'));
@@ -121,10 +123,10 @@ export async function startGallery({ port = 5177 } = {}) {
       res.end('not found');
     }
   });
-  await new Promise((resolve) => server.listen(port, resolve));
-  const actual = server.address().port;
+  const { port: actual, url } = await listen(server, port, host);
   return {
-    url: `http://localhost:${actual}`,
+    server,
+    url,
     port: actual,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
@@ -132,6 +134,6 @@ export async function startGallery({ port = 5177 } = {}) {
 
 // CLI: node gallery/serve.mjs
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const handle = await startGallery({});
+  const handle = await startGallery({ host: process.env.VIZ_DEMO_HOST });
   console.log(`vizfootprint-ui gallery → ${handle.url}`);
 }

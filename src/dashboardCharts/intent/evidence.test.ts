@@ -36,6 +36,8 @@ describe('Scope, grain and chart evidence', () => {
     const geometry = { field: 'region', values, featureKeys: values };
     const registered = { ...geography, geometry };
     refuses({ ...registered, geometry: { ...geometry, featureKeys: ['North'] } }, /geometry/);
+    refuses({ ...registered, geometry: { ...geometry, field: 'shop' } }, /Choose a region field matched/);
+    refuses({ ...registered, columns: [{ ...region, type: 'number', role: 'dimension' }] }, /Register the region field/);
     expect(recommendChart(registered)).toMatchObject({ ok: true, channels: { region: 'region' } });
     refuses({ ...registered, columns: [region, sales] }, /sales.*map/i);
   });

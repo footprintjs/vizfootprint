@@ -11,10 +11,13 @@
  * (3)/(4) run the REAL landed layers (session + tool port + agentfootprint Agent
  * over the mock) — the same modules the server ships.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import dns from 'node:dns';
+import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { startServer } from './server.mjs';
 import { checkSelectionState } from './selectionState.cases.js';
 import { buildAppBundle, readUiStylesheet } from './build.mjs';
@@ -44,6 +47,69 @@ describe('demo-agent server + bundle', () => {
   }, 60_000);
   afterAll(async () => {
     await handle.close();
+  });
+
+  it('listens on this computer only when no host is given', () => {
+    expect(handle.server.address()).toMatchObject({ address: '127.0.0.1', port: handle.port });
+    expect(handle.url).toBe(`http://127.0.0.1:${handle.port}`);
+  });
+
+  // Mock mode with an invented key: nothing is read from .env and nothing calls out.
+  it.each([
+    ['0.0.0.0', 'invented', true], ['0.0.0.0', '', false], ['', 'invented', false],
+  ])('started by hand on %j with key %j: warns about the key: %s', { timeout: 60_000 }, async (host, key, warns) => {
+    const child = spawn(process.execPath, [path.join(__dirname, 'server.mjs')], {
+      env: { ...process.env, PORT: '0', VIZ_AGENT_MOCK: '1', VIZ_DEMO_HOST: host, ANTHROPIC_API_KEY: key },
+    });
+    try {
+      let said = '';
+      await new Promise<void>((resolve, reject) => {
+        child.stdout.on('data', chunk => { said += chunk; if (said.includes('Brush the scatter')) resolve(); });
+        child.once('exit', code => reject(new Error(`the server stopped: ${code}`)));
+      });
+      expect(said).toContain(`→ http://${host || '127.0.0.1'}:`);
+      expect(said.includes('anyone who can reach this address can use your Claude key')).toBe(warns);
+    } finally {
+      child.kill();
+    }
+  });
+
+  it('refuses what another web page sends from the person\'s browser, before anything runs', async () => {
+    const send = (path: string, origin: string) =>
+      fetch(handle.url + path, { method: 'POST', headers: { 'content-type': 'text/plain', origin }, body: JSON.stringify({ prompt: 'hello', message: 'hello' }) });
+    const before = await (await fetch(handle.url + '/api/state')).json();
+    for (const path of ['/api/chat', '/api/explain', '/api/dispatch', '/api/reset']) {
+      const res = await send(path, 'https://elsewhere.example');
+      expect(res.status, path).toBe(403);
+      expect(await res.json(), path).toEqual({ error: expect.stringContaining('answers only its own page') });
+    }
+    expect(await (await fetch(handle.url + '/api/state')).json()).toEqual(before);
+    expect((await send('/api/reset', handle.url)).status).toBe(200); // its own page
+  });
+
+  it('lets no other site show its pages in a frame, where a click meant for that site would ask here', async () => {
+    for (const page of ['/', '/debug', '/debug?embed=1', '/nope']) {
+      const { headers } = await fetch(handle.url + page);
+      expect(headers.get('content-security-policy'), page).toBe("frame-ancestors 'self'");
+      expect(headers.get('x-frame-options'), page).toBe('SAMEORIGIN');
+    }
+  });
+
+  it('answers at the name it was started on, and never at another name pointed here', { timeout: 60_000 }, async () => {
+    const lookup = vi.spyOn(dns, 'lookup').mockImplementation(((_name: string, _options: unknown, done: (error: null, address: string, family: number) => void) => done(null, '127.0.0.1', 4)) as typeof dns.lookup);
+    const named = await startServer({ port: 0, mock: true, host: 'my-computer.example' });
+    lookup.mockRestore();
+    const status = (host: string, path: string) => new Promise<number>((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: named.port, path, headers: { host: `${host}:${named.port}` } }, res => { res.resume(); resolve(res.statusCode!); }).once('error', reject);
+    });
+    try {
+      for (const path of ['/', '/api/state', '/api/trace']) {
+        expect(await status('my-computer.example', path), path).toBe(200);
+        expect(await status('elsewhere.example', path), path).toBe(403);
+      }
+    } finally {
+      await named.close();
+    }
   });
 
   it('serves the page, the app bundle, the CSV, and /api/state with 200', async () => {

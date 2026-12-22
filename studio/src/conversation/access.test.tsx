@@ -38,10 +38,23 @@ it('compares the trusted chat before resolving on the server, during hydration a
   expect(container.textContent).not.toContain(a.title);
   expect(resolve).not.toHaveBeenCalled();
   act(() => root.unmount());
-  for (const absent of [null, undefined]) {
-    expect(renderToString(<ConversationDashboard conversation="B" state={absent} resolve={resolve} />))
-      .toContain('Result unavailable');
+});
+
+it('says there are no charts yet before the first dashboard, and only then', () => {
+  const read = (saved: unknown) => renderToString(<ConversationDashboard conversation="A" state={saved as typeof state} resolve={() => a} />);
+  for (const none of [null, undefined, empty]) expect(read(none)).toContain('No charts in this conversation.');
+  for (const broken of [{}, 'null', { ...state, format: 1 }]) expect(read(broken)).toContain('Result unavailable');
+});
+
+it('says once how many results have no chart', () => {
+  const lost = (resultId: string) => ({ ...a, resultId, rows: [] });
+  const ui = render(<ConversationDashboard conversation="A" state={addResult(state, lost('one'))} resolve={() => a} />);
+  expect(ui.getByRole('status').textContent).toBe('Latest result unavailable');
+  for (const names of [['one', 'two'], ['one', 'two', 'three']]) {
+    ui.rerender(<ConversationDashboard conversation="A" state={names.map(lost).reduce(addResult, state)} resolve={() => a} />);
+    expect(ui.getByRole('status').textContent).toBe(`${names.length} latest results unavailable`);
   }
+  expect(ui.getByText(a.title)).toBeTruthy();
 });
 
 it('clears the registered marks on a failed action and only rechecks on host refresh', () => {

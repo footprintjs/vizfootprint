@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
-import { isGuide, repositoryPath } from '../../guides/release-links.mjs';
+import { repositoryPath } from '../../guides/release-links.mjs';
 
 /** How a guide writes a link, each with its address first. */
 const LINKS = [
@@ -13,20 +13,21 @@ const LINKS = [
 /**
  * The links of a package's guides that lead nowhere for a person who installed it: a sibling in the checkout is
  * not necessarily in the package, and a branch moves on. A guide links to a file that is packed with it, or to
- * its address at this release. The changelog is the repository's own story and keeps the links it was written with.
+ * its address at this release. The changelog may also point at an older release, whose files may have moved since.
  */
-export function brokenLinks({ files, version, read, inRepository }) {
+export function brokenLinks({ files, version, read, inRepository, guides = files.filter(file => file.endsWith('.md')) }) {
   // the package's own folder, every packed file, and every folder that holds one
   const packed = new Set(['.', ...files.flatMap(file => file.split('/').map((_, at, parts) => parts.slice(0, at + 1).join('/')))]);
   const leadsNowhere = (file, href) => {
     const [path] = href.split(/[?#]/);
     const [, ref, source] = repositoryPath(path);
-    if (ref !== undefined) return ref !== `v${version}` || !inRepository(source);
+    if (ref !== undefined && ref !== `v${version}`) return file !== 'CHANGELOG.md' || !/^v\d/.test(ref);
+    if (ref !== undefined) return !inRepository(source);
     if (path === '' || /^[a-z]+:/i.test(path)) return false; // a heading of the guide itself, or the network's
     // a path from the root is the website's root, never the package's
     return path.startsWith('/') || !packed.has(posix.join(posix.dirname(file), path).replace(/\/$/, ''));
   };
-  return files.filter(isGuide).flatMap(file => {
+  return guides.flatMap(file => {
     // The notes guides teach [words](target) syntax inside code spans and fences, and nobody reads a comment.
     const text = read(file).replace(/^```[\s\S]*?^```.*$|`[^`\n]*`|<!--[\s\S]*?-->/gm, '');
     return LINKS.flatMap(link => [...text.matchAll(link)]).sort((a, b) => a.index - b.index)

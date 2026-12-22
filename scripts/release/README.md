@@ -29,7 +29,11 @@ removes private workspace scripts and source map references, compacts each
 core module separately, and keeps the original declaration documentation.
 It preserves the file list from npm's dry run. Users can still open selected
 guides offline. Links to other guides and implementation files open the same
-release tag, including any section or line anchors. For debugging, use the
+release tag, including any section or line anchors. The installed changelog
+keeps the unreleased notes, the current major and the two before it. Its last
+line links to the whole changelog at the release tag. A `##` heading other than
+`## Unreleased` or `## 11.1.0 — 2026-12-21` makes the packer keep the whole file.
+For debugging, use the
 [local build with maps](../../PACKAGING.md#debug-a-release).
 
 Keep runnable code in the example files. Run `npm run docs:generate` to rebuild the [index](../../examples/README.md), the [two-turn guide](../../skills/vizfootprint/README.md) and the comparison from a mounted chart click. Commit the reviewed output with the code. `npm run docs:check` recomputes it without writing, checks the links and executes the root guide.

@@ -12,6 +12,7 @@ import { ConversationPlot } from './ConversationPlot.js';
 export interface ConversationDashboardProps {
   /** Trusted active chat from the host, independent of the saved document. */
   readonly conversation: string;
+  /** Null or undefined while there is no dashboard yet. */
   readonly state: ConversationState | null | undefined;
   /** Check access and return the exact requested revision. Rerender on access changes. */
   readonly resolve: ResolveConversationResult;
@@ -44,8 +45,9 @@ function Panel({ state, refresh, resolve, panel, index, onSelect, selectionFor, 
   const view = 'view' in read ? read.view : undefined;
   const historical = read.status === 'historical';
   function act(callback: (fresh: ConversationView) => void) {
+    // Only a live chart has these actions, so a readable view here is the current one.
     const fresh = current();
-    if (fresh.status === 'current') callback(fresh.view);
+    if ('view' in fresh) callback(fresh.view);
     else retire(refresh);
   }
   const select = onSelect && ((emission: ChartEmission) => act(fresh => onSelect(fresh, emission)));
@@ -93,8 +95,12 @@ function Panel({ state, refresh, resolve, panel, index, onSelect, selectionFor, 
   );
 }
 
+const NO_CHARTS = 'No charts in this conversation.';
+
 /** Use a separate state and host session per conversation and viewer. */
 export function ConversationDashboard(props: ConversationDashboardProps) {
+  // Nothing saved yet is not a failure. A saved document that cannot be read is.
+  if (props.state == null) return <p role="status">{NO_CHARTS}</p>;
   const state = restoreConversationDashboard(props.conversation, props.state);
   if (!state) return <p role="status">Result unavailable</p>;
   const { panels } = state;
@@ -103,8 +109,10 @@ export function ConversationDashboard(props: ConversationDashboardProps) {
   return (
     <section key={props.conversation} className="vzf" aria-label="Conversation dashboard"
       style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 23rem), 1fr))' }}>
-      {missing.map(head => <p key={head.resultId} role="status">Latest result unavailable</p>)}
-      {panels.length === 0 && !missing.length && <p role="status">No charts in this conversation.</p>}
+      {missing.length > 0 && <p role="status">
+        {missing.length === 1 ? 'Latest result unavailable' : `${missing.length} latest results unavailable`}
+      </p>}
+      {panels.length === 0 && !missing.length && <p role="status">{NO_CHARTS}</p>}
       {panels.map((panel, index) => <Panel key={panel.snapshot} {...props} refresh={refresh} state={state} panel={panel} index={index} />)}
     </section>
   );

@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { educationPage } from './education/build.mjs';
 import { buildAllBundles } from './build.mjs';
+import { listen } from './listen.mjs';
 import { PAGE_DASHBOARD, PAGE_ANALYST, PAGE_INDEX } from './pages.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,7 +30,7 @@ const CSV = readFileSync(path.join(__dirname, 'data', 'dresses.csv'), 'utf8');
 export const DEFAULT_PORT = 5180;
 
 /**
- * Build the bundles and start the demo server.
+ * Build the bundles and start the demo server. Without `host` only this computer can reach it (listen.mjs).
  * @param {{ port?: number, host?: string }} [opts]
  * @returns {Promise<{ server: import('node:http').Server, url: string, port: number, close: () => Promise<void> }>}
  */
@@ -64,9 +65,7 @@ export async function startServer({ port = DEFAULT_PORT, host } = {}) {
     }
   });
 
-  await new Promise((resolve) => server.listen(port, host, resolve));
-  const actualPort = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
-  const url = `http://localhost:${actualPort}`;
+  const { port: actualPort, url } = await listen(server, port, host);
   return {
     server,
     url,

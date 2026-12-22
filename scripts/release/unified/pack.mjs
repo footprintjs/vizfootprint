@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { installCode } from './artifacts.mjs';
-import { installGuide, isGuide } from '../../guides/release-links.mjs';
+import { installGuide } from '../../guides/release-links.mjs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -23,7 +23,7 @@ export function packWorkspace(npm, root, manifest, destination) {
       const target = join(stage, path);
       mkdirSync(dirname(target), { recursive: true });
       const input = join(root, path);
-      if (isGuide(path)) {
+      if (path.endsWith('.md')) {
         writeFileSync(target, installGuide(path, readFileSync(input, 'utf8'), included, manifest.version));
       } else if (/\.(?:js|cjs|d\.ts)$/.test(path)) {
         writeFileSync(target, installCode(path, readFileSync(input, 'utf8')));

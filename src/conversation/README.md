@@ -142,8 +142,14 @@ restart or another process needs a durable host mapping. To share a pin, pass
 host's synchronous `identify(domain, digest)` must return a stable, unique,
 opaque token of 16–128 URL-safe characters per viewer, conversation, domain
 and digest. Names that start with `local-` belong to the library, so do not return one. For example, use random IDs from an authorized mapping that the
-host has preloaded. Keep digests and keys private. Never persist raw digests
-in the dashboard or treat a token as a grant. Renderer preferences are
+host has preloaded. If two results get one panel name, the first keeps its
+panel and the second is delivered as unavailable. Give the second a name of
+its own and deliver its next revision. A dismissed name stays dismissed: a result
+that moves to one later is hidden with it, because the saved format does not say
+whose name it was. Keep digests and keys private. Never persist raw digests
+in the dashboard or treat a token as a grant. The library refuses a
+token that is the plain digest. That catches a slip. It is not a privacy
+check: a digest in another form, such as a shortened one, passes. Renderer preferences are
 independent of measurement identity.
 
 Format 2 rejects older dashboard documents. Rebuild them from authorized

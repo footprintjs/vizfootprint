@@ -198,6 +198,11 @@ describe.skipIf(CHROME !== undefined && !existsSync(CHROME))('vizfootprint-ui ga
     await page.waitForSelector('svg.vzf-scatter');
   }, 120_000);
 
+  it('listens on this computer only when no host is given', () => {
+    expect(handle.server.address()).toMatchObject({ address: '127.0.0.1', port: handle.port });
+    expect(handle.url).toBe(`http://127.0.0.1:${handle.port}`);
+  });
+
   afterAll(async () => {
     await browser?.close();
     await handle?.close();

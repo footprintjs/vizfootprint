@@ -8,10 +8,13 @@ export function installCode(path, text) {
   // These comments are instructions for the host bundler. Dropping them
   // makes an unused initializer part of every chart that imports a sibling.
   if (/[#@]__(?:PURE|NO_SIDE_EFFECTS)__/.test(code)) return code;
+  // An ignore hint inside import() tells the host's bundler to leave that import
+  // alone. Compact whitespace drops it. Without it only that one comment stays.
+  const hinted = /@vite-ignore|webpackIgnore/.test(code);
   // Compact each core ESM module independently. Preserve identifiers, dynamic
   // imports, module boundaries, optional peer loading and legal notices.
   return transformSync(code, {
     sourcefile: path, target: 'esnext', charset: 'utf8', legalComments: 'inline',
-    minifyWhitespace: true, treeShaking: false,
+    minifyWhitespace: !hinted, treeShaking: false,
   }).code;
 }
