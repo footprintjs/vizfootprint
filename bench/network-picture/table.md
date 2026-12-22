@@ -1,20 +1,20 @@
-# Network picture bench: 02589345, node v24.21.0, 2026-12-22T03:37:05.348Z
+# Network picture bench: b8dfd33d, node v24.21.0, 2026-12-22T04:06:28.231Z
 
 | network | what | median ms | p95 ms | n |
 |---|---|---|---|---|
-| control | a block of 40 ms | 40.007 | 40.013 | 25 |
-| 300 nodes, 450 edges | the picture, lines straight | 0.825 | 1.072 | 25 |
-| 300 nodes, 450 edges | the picture, lines going around | 63.842 | 90.142 | 25 |
-| 300 nodes, 450 edges | the first question at a point | 0.740 | 1.128 | 25 |
-| 300 nodes, 450 edges | a later question at a point | 0.015 | 0.025 | 25 |
-| 300 nodes, 450 edges | a key | 0.005 | 0.007 | 25 |
-| 1000 nodes, 4000 edges | the picture, lines straight | 8.768 | 10.648 | 25 |
-| 1000 nodes, 4000 edges | the picture, lines going around | 832.475 | 924.805 | 25 |
-| 1000 nodes, 4000 edges | the first question at a point | 5.183 | 6.386 | 25 |
-| 1000 nodes, 4000 edges | a later question at a point | 0.045 | 0.060 | 25 |
-| 1000 nodes, 4000 edges | a key | 0.024 | 0.026 | 25 |
+| control | a block of 40 ms | 40.006 | 40.012 | 25 |
+| 300 nodes, 450 edges | the picture, lines straight | 0.966 | 1.067 | 25 |
+| 300 nodes, 450 edges | the picture, lines going around | 41.575 | 44.404 | 25 |
+| 300 nodes, 450 edges | the first question at a point | 0.550 | 0.746 | 25 |
+| 300 nodes, 450 edges | a later question at a point | 0.005 | 0.007 | 25 |
+| 300 nodes, 450 edges | a key | 0.004 | 0.006 | 25 |
+| 1000 nodes, 4000 edges | the picture, lines straight | 5.543 | 7.112 | 25 |
+| 1000 nodes, 4000 edges | the picture, lines going around | 479.062 | 567.157 | 25 |
+| 1000 nodes, 4000 edges | the first question at a point | 5.882 | 8.432 | 25 |
+| 1000 nodes, 4000 edges | a later question at a point | 0.085 | 0.109 | 25 |
+| 1000 nodes, 4000 edges | a key | 0.039 | 0.042 | 25 |
 
 | network, lines going around | edges drawn | no room | still behind a node | nodes overlapping |
 |---|---|---|---|---|
-| 300 nodes, 450 edges | 450 | 0 | 329 | 120 |
-| 1000 nodes, 4000 edges | 4000 | 0 | 3546 | 408 |
+| 300 nodes, 450 edges | 450 | 0 | 323 | 120 |
+| 1000 nodes, 4000 edges | 4000 | 0 | 3544 | 408 |
