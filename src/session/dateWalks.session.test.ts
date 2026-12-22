@@ -8,6 +8,8 @@ import type { Cause } from '../cause/index.js';
 import type { NeighbourhoodValueBody, WalkAsk } from '../data/index.js';
 import { buildDashboardAsync } from '../def/index.js';
 import type { Dashboard, DashboardDef } from '../def/index.js';
+import type { CommitRecord } from '../log/index.js';
+import { commitWords } from './orderedHistory/sentence/commitWords.js';
 
 type TableDef = DashboardDef['data'][string];
 const by: Cause = { requestedBy: 'user', computedBy: 'user' };
@@ -63,8 +65,13 @@ describe.each<[string, TableDef, 'memory' | 'wasm', (n: number) => string]>([
       const asked = walk(spell);
       const session = dashboard.createSession();
       const landed = await session.dispatch({ verb: 'select', viewId: 'chain', field: 'from', seed: spell(from), walk: asked, cause: by });
-      const value = (landed.ok ? landed.commit?.value : landed) as NeighbourhoodValueBody;
-      expect(JSON.parse(JSON.stringify({ hops: value.hops, ids: value.ids })), JSON.stringify(asked)).toEqual({ hops, ids: days.map(held) });
+      if (!landed.ok) throw new Error(JSON.stringify(landed));
+      const record = landed.commit as CommitRecord & { readonly value: NeighbourhoodValueBody };
+      // the record names each day as the edges hold it, its start included, and already in the form a save gives it
+      expect(record.value, JSON.stringify(asked)).toEqual({
+        seed: held(from), derivation: asked.derivation, hops, ids: days.map(held), ...(asked.derivation === 'path' && { to: held(days.at(-1)!) }),
+      });
+      expect(commitWords(record)).toContain(asked.derivation === 'ego' ? ' and its 2 neighbours ' : ` and ${days.length - 1} more node${days.length > 2 ? 's' : ''} `);
       expect(((await session.selectedRows('ties')) as readonly { readonly tie: unknown }[]).map((row) => Number(row.tie)), JSON.stringify(asked)).toEqual(kept);
     }
   });

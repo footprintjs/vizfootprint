@@ -287,6 +287,9 @@ async function openChain(keys: readonly Key[], endpoint = (key: Key) => key) {
   };
 }
 
+/** A key as a walk records it, live as in a saved session: a date is its ISO text. */
+const recorded = (key: Key): Key => (key instanceof Date ? key.toISOString() : key);
+
 describe('a walk on the network', () => {
   it.each(Object.keys(KINDS))('finds the ties and lights the nodes it walked: %s', async kind => {
     const keys = KINDS[kind]!(numbersFrom(SEED));
@@ -296,7 +299,7 @@ describe('a walk on the network', () => {
     const tiesKept = (act: Act) => page.ties.filter(tie => matchesClause(tie as never, clauseFromWire(act.kind, act.field, act.value, act.fields)));
 
     const near = await page.walkFrom(first);
-    expect(near.value).toMatchObject({ seed: first, ids: [first, second] });
+    expect(near.value).toMatchObject({ seed: recorded(first), ids: [first, second].map(recorded) });
     expect(tiesKept(near)).toEqual(page.ties.slice(0, 1));
     expect(page.bright()).toEqual([first, second]);
     expect((await page.walkFrom(first)).value).toBeNull();
@@ -305,7 +308,7 @@ describe('a walk on the network', () => {
     page.ask('path');
     await page.walkFrom(first);
     const path = await page.walkFrom(last);
-    expect(path.value).toMatchObject({ derivation: 'path', seed: first, to: last });
+    expect(path.value).toMatchObject({ derivation: 'path', seed: recorded(first), to: recorded(last) });
     expect(tiesKept(path)).toEqual(page.ties);
     expect(page.bright()).toEqual(keys);
   });
@@ -323,7 +326,7 @@ describe('a walk on the network', () => {
     await page.walkFrom(first);
     page.reopen();
     const path = await page.walkFrom(keys.at(-1)!);
-    expect(path.value).toMatchObject({ derivation: 'path', hops: keys.length - 1, ids: keys });
+    expect(path.value).toMatchObject({ derivation: 'path', hops: keys.length - 1, ids: keys.map(recorded) });
     page.reopen();
     expect(page.bright()).toEqual(keys);
     expect((await page.walkFrom(first)).value, 'an alt-click on its start clears the path').toBeNull();
@@ -338,8 +341,9 @@ describe('a walk on the network', () => {
     ['a day on the nodes, the full text on the edges', ['2026-03-01', '2026-03-02', '2026-03-03'], iso],
   ])('walks a date written two ways: %s', async (_name, keys, endpoint) => {
     const page = await openChain(keys, endpoint);
+    const ids = keys.map(key => recorded(endpoint(key)));
     for (const reopen of [() => {}, page.reopen]) {
-      expect((await page.walkFrom(keys[0])).value).toMatchObject({ hops: 1, ids: [endpoint(keys[0]), endpoint(keys[1])] });
+      expect((await page.walkFrom(keys[0])).value).toMatchObject({ seed: ids[0], hops: 1, ids: ids.slice(0, 2) });
       reopen();
       expect(page.bright()).toEqual(keys.slice(0, 2));
       expect((await page.walkFrom(keys[0])).value).toBeNull();
@@ -347,7 +351,7 @@ describe('a walk on the network', () => {
     page.ask('path');
     await page.walkFrom(keys[0]);
     page.reopen();
-    expect((await page.walkFrom(keys[2])).value).toMatchObject({ derivation: 'path', hops: 2, ids: keys.map(endpoint) });
+    expect((await page.walkFrom(keys[2])).value).toMatchObject({ derivation: 'path', hops: 2, to: ids[2], ids });
     expect(page.bright()).toEqual(keys);
   });
 

@@ -26,6 +26,7 @@
  * same refusal the first ask did.
  */
 import type { DirectedDerivation, NeighbourhoodValueBody, Row } from '../data/index.js';
+import { asSaved } from '../data/rangeEnd.js';
 import { oneNodePerDate, sameKey, tiesOf } from '../network/ties.js';
 import { isDirectedWalk, isKnownWalk, walksOffered } from './walkNames.js';
 import type { WalkAsk } from './types.js';
@@ -346,6 +347,10 @@ function walkPhrase(question: WalkQuestion, hops: number): string {
  * `directed` is the same two columns with the SOURCE first, present when the
  * edge declares its direction.
  *
+ * The body names every node as the EDGES hold it, the seed and `to` included,
+ * and a date as the ISO text a saved record holds. So the seed is always one of
+ * the `ids`, and a walk reads the same live and saved, on every engine.
+ *
  * ```ts
  * walkNeighbourhood(rows, ['source', 'target'], { seed: 'flu' });
  * // → { ok: true, body: { seed: 'flu', derivation: 'ego', hops: 1, ids: ['flu', 'cold'] } }
@@ -360,9 +365,10 @@ export function walkNeighbourhood(rows: readonly Row[], fields: readonly [string
   const asked = question.hops ?? 1;
   const { rows: ties, nodeOf } = oneNodePerDate(rows, fields);
   const seed = nodeOf(question.seed);
+  const to = nodeOf(question.to);
   const walked =
     derivation === 'path'
-      ? pathIds(ties, fields, seed, nodeOf(question.to))
+      ? pathIds(ties, fields, seed, to)
       : derivation === 'component'
         ? componentIds(ties, fields, seed)
         : isDirectedWalk(derivation)
@@ -382,11 +388,11 @@ export function walkNeighbourhood(rows: readonly Row[], fields: readonly [string
     ok: true,
     // the key order the ego body has always had, with `to` beside the question it belongs to
     body: {
-      seed: question.seed,
+      seed: asSaved(seed),
       derivation,
       hops: walked.hops,
-      ...(derivation === 'path' ? { to: question.to } : {}),
-      ids: walked.ids,
+      ...(derivation === 'path' ? { to: asSaved(to) } : {}),
+      ids: walked.ids.map(asSaved),
     },
   };
 }

@@ -12,7 +12,7 @@ import { setAsDrawn } from '../../primitives/heldValues.js';
 import { useMarkScreen, markOutline } from '../markScreen.js';
 import { numberText } from '../../primitives/amount.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
-import { toggleInSetEmission, clickEmission, walkEmission, toggleWalkEmission } from '../../primitives/pointSelect.js';
+import { toggleInSetEmission, clickEmission, walkEmission } from '../../primitives/pointSelect.js';
 import { usePlotLocator, type MarkAnswer, drawnBox, circleBox, topmostAt, circleHolds } from '../locate/index.js';
 import { slotValue } from '../../primitives/slotValues.js';
 import { walkedNodes } from './walkedNodes.js';
@@ -202,8 +202,10 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const act = (node: NetworkNode, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
     if (mod.altKey && walk !== undefined) {
       const key = walk.keyOf === undefined ? slotValue(node.id, node.cell) : walk.keyOf(node);
-      if (pathFrom !== null && pathFrom.label !== node.id) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: key }));
-      else walk.emit(toggleWalkEmission(walk.field, key, liveSeed, askOf(question)));
+      // the title's own test, so the click does what the title says, however `keyOf` spells the key
+      if (walkedFrom(node.id) !== null) walk.emit(walkEmission(walk.field, null));
+      else if (pathFrom !== null) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: key }));
+      else walk.emit(walkEmission(walk.field, key, askOf(question)));
     } else emit(slotValue(node.id, node.cell), mod.shiftKey || mod.metaKey || mod.ctrlKey);
   };
 

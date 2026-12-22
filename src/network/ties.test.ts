@@ -69,6 +69,17 @@ describe('oneNodePerDate', () => {
     expect(nodeOf(absent)).toBe(absent);
   });
 
+  it('finds the end with the very same text before the date of that moment, in either row order', () => {
+    for (const text of ['2026-03-01', '2026-03-01T00:00:00.000Z']) {
+      const rows = [{ from: day(1), to: 'a' }, { from: text, to: 'b' }];
+      for (const order of [rows, [...rows].reverse()]) {
+        const { nodeOf } = oneNodePerDate(order, ENDS_OF_A_TIE);
+        expect(nodeOf(text)).toBe(text);
+        for (const other of [day(1), '2026-03-01T00:00Z']) expect(nodeOf(other)).toBe(rows[0]!.from);
+      }
+    }
+  });
+
   it('hands a date that is not a plain one on as it is, for the door to refuse', () => {
     class ZonedDate extends Date {}
     const zoned = new ZonedDate(day(1));

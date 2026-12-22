@@ -67,6 +67,11 @@ export function dateTimeOf(value: unknown): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
+/** A value as a saved record holds it: a real `Date` is its ISO text, and every other value is itself. */
+export function asSaved(value: unknown): unknown {
+  return typeof value === 'object' && dateTimeOf(value) !== null ? (value as Date).toISOString() : value;
+}
+
 /**
  * THE ORDER OF TWO DATE CELLS by the rule a range compares its ends by —
  * exact, digits below a millisecond and all (`…00.0001Z` is before

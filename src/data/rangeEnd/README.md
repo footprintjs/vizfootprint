@@ -4,7 +4,7 @@ Use markers to decode open and exclusive ends, comparison for ordering and time 
 
 [comparison](comparison.ts) · [copy](copy.ts) · [markers](markers.ts) · [time](time.ts)
 
-`momentOf` reads a cell for an axis and drops digits below a millisecond. `dateTimeOf` reads a selected value for a comparison with a `Date` cell: such digits name no `Date`, and a `Date` outside the years 0001 to 9999 still names itself.
+`momentOf` reads a cell for an axis and drops digits below a millisecond. `dateTimeOf` reads a selected value for a comparison with a `Date` cell: such digits name no `Date`, and a `Date` outside the years 0001 to 9999 still names itself. `asSaved` writes a `Date` as the ISO text a saved record holds.
 
 ## New ranges and saved ranges
 

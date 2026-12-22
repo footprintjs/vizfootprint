@@ -48,9 +48,9 @@ export function sameKey(a: unknown, b: unknown): boolean {
  * door that records a walk refuses a `Date` that is not a plain one. Rows without a `Date` end are handed on as they
  * are; otherwise a row comes back with its two ends and no other column.
  *
- * `nodeOf` brings an asked key to the end that holds it. A `Date`, or ISO text, finds the `Date` end of that moment.
- * Without one it finds the end with the very same text, and then the first text end that names the moment, because
- * DuckDB hands its dates back as text. A key that no end holds stays as it was asked.
+ * `nodeOf` brings an asked key to the end that holds it: the end with the very same text, then the `Date` end of that
+ * moment, then the first text end that names the moment, because DuckDB hands its dates back as text. A key that no end
+ * holds stays as it was asked. It may read every row, so ask it for the keys of a question and not for each row.
  *
  * ```ts
  * const day = () => new Date('2026-03-01');
@@ -86,7 +86,8 @@ export function oneNodePerDate(rows: readonly Row[], fields: readonly [string, s
     nodeOf: (value) => {
       const at = dateTimeOf(value);
       if (at === null) return value;
-      return dates.get(at) ?? firstEnd((cell) => cell === value) ?? firstEnd((cell) => typeof cell === 'string' && dateTimeOf(cell) === at) ?? value;
+      const textEnd = (is: (text: string) => boolean) => firstEnd((cell) => typeof cell === 'string' && is(cell));
+      return textEnd((text) => text === value) ?? dates.get(at) ?? textEnd((text) => dateTimeOf(text) === at) ?? value;
     },
   };
 }

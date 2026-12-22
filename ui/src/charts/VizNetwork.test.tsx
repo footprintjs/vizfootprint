@@ -835,3 +835,19 @@ it('sends the key beside a node’s text for a press and for a walk, and the tex
   expect(onEmit.mock.calls.map(([act]) => act.rawValue)).toEqual([7, '8']);
   expect(emit.mock.calls.map(([act]) => act.rawValue)).toEqual([7, '8']);
 });
+
+it('clears the walk on its own node, however `keyOf` spells the key', () => {
+  const day = new Date(Date.UTC(2026, 2, 1));
+  const emit = vi.fn();
+  const full = (node: { readonly cell?: unknown }) => (node.cell as Date).toISOString();
+  for (const id of [String(day), '2026-03-01']) {
+    const landed: SelectionView[] = [{ viewId: 'net~edges', field: 'from ↔ to', kind: 'neighbourhood', fields: ['from', 'to'],
+      value: { seed: day.toISOString(), derivation: 'ego', hops: 1, ids: [day.toISOString()] } }];
+    const { container, unmount } = render(<VizNetwork keyField="day" nodes={[{ id, cell: day, x: 0, y: 0 }, { id: 'other', cell: new Date(0), x: 1, y: 1 }]} edges={[]}
+      selection={selectionForView(landed, 'net~nodes')} walk={{ field: 'from', keyOf: full, emit }} />);
+    fireEvent.click(container.querySelector(`[data-node="${id}"]`)!, { altKey: true });
+    fireEvent.click(container.querySelector('[data-node="other"]')!, { altKey: true });
+    unmount();
+  }
+  expect(emit.mock.calls.map(([act]) => act.rawValue)).toEqual([null, '1970-01-01T00:00:00.000Z', null, '1970-01-01T00:00:00.000Z']);
+});

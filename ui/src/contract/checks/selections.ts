@@ -1,4 +1,3 @@
-import { dateTimeOf } from 'vizfootprint/data';
 import { selectionForView, selfSelectedNeighbourhood } from '../selection.js';
 import { StepFailed, check, flag } from './assert.js';
 import type { Step, Run } from './run.js';
@@ -127,12 +126,10 @@ export function selectionsSteps(run: Run): Step[] {
         // same bytes that could agree with the commit while the door does not
         const walked = selfSelectedNeighbourhood(sel);
         const found = walked === null ? 0 : walked.ids.length - 1; // the recorded set includes the seed
-        const seedAt = dateTimeOf(walked?.seed);
         const descriptor = [
           flag(landed.kind === 'neighbourhood', 'walk-kind', `kind:${landed.kind}`),
           flag((landed.fields?.length ?? 0) === 2, 'both-endpoints', 'endpoints-missing'),
-          // the ids are the edges' own keys, so a date asked as a `Date` may stand there as ISO text
-          flag(walked !== null && (walked.ids.includes(walked.seed) || (seedAt !== null && walked.ids.some((id) => dateTimeOf(id) === seedAt))), 'seed-in-set', 'seed-not-in-set'),
+          flag(walked !== null && walked.ids.includes(walked.seed), 'seed-in-set', 'seed-not-in-set'),
           flag(landed.viewId === address, 'asked-address', `viewId:${landed.viewId}`),
           flag(own?.kind === 'neighbourhood', 'self-addressable', 'self-missing'),
         ].join(' · ');
