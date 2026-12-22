@@ -1,26 +1,10 @@
 import type { Point } from '../../interaction/search/bounds.js';
+import type { EdgeEntry, Network, NodeEntry } from '../network.js';
 
-export type { Point };
-
-/** One node: its key, and the row it was read from. */
-export interface NodeEntry {
-  readonly key: unknown;
-  readonly row: number;
-}
-
-/** One edge: the row it was read from, and its two ends as positions in `nodes`. */
-export interface EdgeEntry {
-  readonly row: number;
-  readonly source: number;
-  readonly target: number;
-}
+export type { EdgeEntry, NodeEntry, Point };
 
 /** What a picture needs of a network. */
-export interface NetworkShape {
-  readonly directed: boolean;
-  readonly nodes: readonly NodeEntry[];
-  readonly edges: readonly EdgeEntry[];
-}
+export type NetworkShape = Pick<Network, 'directed' | 'nodes' | 'edges'>;
 
 /** Where a node's middle is and how large it is, in pixels, with y growing downward: a circle, or a box. */
 export type PlacedShape = Point & ({ readonly r: number } | { readonly width: number; readonly height: number });
