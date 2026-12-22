@@ -49,8 +49,8 @@ export function sameKey(a: unknown, b: unknown): boolean {
  * {@link sameKey} compares objects by identity, so each date is handed on as the first object the rows hold for it. An
  * invalid `Date` is no node, as a missing end is none. Every other end is handed on as it is: text stays text, and a
  * `Date` that is not a plain one is refused in words by the door that asked: the one that records a walk, or
- * `./network.ts`. Rows without a `Date` end are handed on as they are; otherwise a row comes back with its two ends and
- * no other column.
+ * `./network.ts`. Rows without a `Date` end are handed on as they are; otherwise a row comes back with the named columns and
+ * no other. `./tree.ts` names a key and its levels, where a network names two ends.
  *
  * `nodeOf` brings an asked key to the end that holds it: the end with the very same text, then the `Date` end of that
  * moment, then the first text end that names the moment, because DuckDB hands its dates back as text. A key that no end
@@ -63,7 +63,7 @@ export function sameKey(a: unknown, b: unknown): boolean {
  * nodeOf('2026-03-01') === rows[0].from; // → true
  * ```
  */
-export function oneNodePerDate(rows: readonly Row[], fields: readonly [string, string]): { readonly rows: readonly Row[]; readonly nodeOf: (value: unknown) => unknown } {
+export function oneNodePerDate(rows: readonly Row[], fields: readonly string[]): { readonly rows: readonly Row[]; readonly nodeOf: (value: unknown) => unknown } {
   const dates = new Map<number, Date>();
   let dated = false;
   for (const row of rows) {
@@ -86,7 +86,7 @@ export function oneNodePerDate(rows: readonly Row[], fields: readonly [string, s
     return undefined;
   };
   return {
-    rows: dated ? rows.map((row) => ({ [fields[0]]: endOf(cellOf(row, fields[0])), [fields[1]]: endOf(cellOf(row, fields[1])) })) : rows,
+    rows: dated ? rows.map((row) => Object.fromEntries(fields.map((field) => [field, endOf(cellOf(row, field))]))) : rows,
     nodeOf: (value) => {
       const at = dateTimeOf(value);
       if (at === null) return value;

@@ -7,6 +7,7 @@ import { registerCitationSource } from './noteCitation/read.js';
 import { pathEventOverview } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { directionDeclared } from './declaredDirection.js';
+import { levelsDeclared } from './declaredLevels.js';
 import { declaresDirection } from '../def/relations.js';
 import { declineAct, type Approved, type DeclinedAct } from './approvedAct.js';
 import type { ResolvedColumn, DataProvider, EvaluateOptions, EvaluateResult, DataProviderRejection, PredicateClause, SortSpec } from '../data/index.js';
@@ -231,6 +232,7 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
   [pathEventOverview](actors: boolean, includePaths: boolean, authorized: () => boolean) { return handlePathEventOverview(this, actors, includePaths, authorized); }
   [viewActsNow](): readonly ViewActsNow[] { return handleViewActsNow(this); }
   [directionDeclared](): boolean { return declaresDirection(this.runtime.relations); }
+  [levelsDeclared](): boolean { return Object.values(this.runtime.def.data).some((table) => table.levels !== undefined); }
 
   // Provider, publication and projection boundaries used by the operations.
   landed(record: CommitRecord): void { return landed(this, record); }

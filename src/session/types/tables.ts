@@ -38,6 +38,10 @@ export interface TableInfo {
   readonly engine: Engine;
   /** The declared row key, when the def states one — without it a refresh replaces the table and no row is addressable. */
   readonly key?: string;
+  /** **Experimental.** The columns that say what a row is inside of, outermost first, when the def states them. */
+  readonly levels?: readonly string[];
+  /** **Experimental.** Present (true) when a row whose key is its last level value describes that box. */
+  readonly boxRows?: true;
   readonly grain?: SeriesGrain;
   /**
    * The state columns and the vocabulary each of them speaks, when the table

@@ -11,6 +11,7 @@
   - `bindNetwork` (`vizfootprint/session`) turns a press, a walk, an area and a clear into ordinary recorded steps, on keys of any type. With Shift, Ctrl or ⌘ a press adds to what is selected or takes out of it, as in the charts.
   - `networkSurface` (`vizfootprint/ui/binding`) listens to the pointer and the keyboard, says where the keyboard is, and gives the assistant a description after every draw. `networkDescription`, `networkNotes` and `networkSelected` give the words for the assistant, the words for a person, and which marks are selected. `selectionForView` is now at this entry too.
 - For a drawing of your own, `clickEmission` and `toggleInSetEmission` (`vizfootprint/selection`) answer a press and a Shift press on one value as the charts do. `pointEmission` and `sameValue` are there too. What the charts record is unchanged.
+- **Experimental.** Say what a row is inside of. Put `levels: ['area', 'dept']` beside a table's `key`, outermost column first. The overview lists the levels beside the key, and an assistant is told how to open a box and how to go up, with an ordinary select. Set `boxRows: true` if the table has a row for each box. No chart draws the boxes yet. A host that builds its own menu asks for the sentence with `vizToolDescriptors({ levels: true })`. A dashboard without `levels` keeps its bytes. Version 11.2.0 takes one with `levels` and does not read them. [Declare the levels of a table](src/def/README.md#levels-what-a-row-is-inside-of)
 
 ## 11.2.0 — 2026-12-22
 

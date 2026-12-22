@@ -133,7 +133,11 @@ export function providerChecks(runtime: DashboardRuntime, providers: ReadonlyMap
           out.push(`data["${table}"].key "${key}": the engine cannot list this table's columns — ${cols.detail ?? cols.reason}`);
           continue;
         }
-        if (!cols.some((c) => c.name === key)) out.push(`data["${table}"].key "${key}" names no column of the table — the columns are ${cols.map((c) => c.name).join(', ')}`);
+        // a level is judged where the key is: `levels` needs a `key`, so every table that declares levels is in this loop
+        const named = [['key', key], ...(def.data[table]!.levels ?? []).map((level) => ['levels', level])];
+        for (const [what, name] of named) {
+          if (!cols.some((c) => c.name === name)) out.push(`data["${table}"].${what} "${name}" names no column of the table — the columns are ${cols.map((c) => c.name).join(', ')}`);
+        }
       }
       // law 2's other half: a source column the def door could not judge (its table declares no `columns`) is judged here, against the engine — every relation, the way every key is
       for (const [i, { from }] of relations.entries()) {

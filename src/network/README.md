@@ -1,6 +1,6 @@
 # Network
 
-[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers file by file and nothing else, and [picture/](picture/README.md) imports the types of `network.ts` and the hit tests of `../interaction`. So opening `vizfootprint/interaction` loads no data engine. `vizfootprint/interaction` exports `networkOf` and `networkPicture` with their types. They are **Experimental**.
+[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers file by file and nothing else, and [picture/](picture/README.md) imports the types of `network.ts` and the hit tests of `../interaction`. So opening `vizfootprint/interaction` loads no data engine. `vizfootprint/interaction` exports `networkOf` and `networkPicture` with their types. They are **Experimental**. A table can also say what its nodes are inside of: [boxes inside boxes](#boxes-inside-boxes-one-map-at-a-time).
 
 ```ts
 import { oneNodePerDate, sameKey, tiesOf } from './ties.js';
@@ -55,5 +55,91 @@ networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, { directed:
 Name the edge table's own key as `edgeKey` when it has one, and each edge carries its cell as `key`. The key rules above hold for that column too. An edge with an empty key cell stays, without `key`.
 
 `row` is the row's place in the table that was handed in, counted from 0. The edge from a node to itself is an edge, and so is one that is there twice.
+
+## Boxes inside boxes, one map at a time
+
+A node table can declare [`levels`](../def/README.md#levels-what-a-row-is-inside-of): the columns that say what a row is inside of, outermost first. One map shows what stands directly inside one box, or on the first map.
+
+**A step inside is a pick.** To open the Bakery is to pick `dept = bakery` on the node layer. The map is read from that pick and from the rows, and is kept nowhere else. So a step in time, an undo and a replay lead to the right map with no rule of their own. Save the pick and never the path: a path that went through JSON holds a date as text.
+
+```ts
+import { mapAt } from './map.js';
+import { networkOf } from './network.js';
+import { mapOfPick } from './pick.js';
+import { treeOf } from './tree.js';
+
+const things = [{ id: 'door', area: 'front', dept: null }, { id: 'oven', area: 'back', dept: 'bakery' }, { id: 'shelf', area: 'back', dept: 'store' }];
+const asks = [{ from: 'door', to: 'oven' }, { from: 'door', to: 'shelf' }, { from: 'oven', to: 'shelf' }];
+const network = networkOf(things, asks, { key: 'id', source: 'from', target: 'to' }, { directed: true });
+const tree = treeOf(network, things, { key: 'id', levels: ['area', 'dept'] });
+const { path } = mapOfPick(tree, { kind: 'point', field: 'dept', value: 'bakery' }); // ['back', 'bakery']
+mapAt(tree, path);
+// inside: oven. Beside: front, store.
+// lines: front > oven, which stands for row 0, and oven > store, which stands for row 2
+// fates: { beside: 2, elsewhere: 1, … }
+```
+
+| file | one job |
+|---|---|
+| [tree.ts](tree.ts) | the boxes, from the level columns, and where each node stands |
+| [map.ts](map.ts) | one map as an ordinary network, with one fate for each edge row |
+| [pick.ts](pick.ts) | which map a pick shows |
+| [gestures.ts](gestures.ts) | what to pick for a press, to let go and to go up |
+
+`networkOf` and `treeOf` answer `{ rejected }` in place of a network or a tree, so look first. Read the rows with nobody's clause (`viewQuery` with `viewId: null`), or a filter in another chart changes the shape of the map.
+
+**The boxes.**
+
+1. A box is made from the values. Three rows with `area = back` make the box `back`, and no row has to describe it.
+2. With `boxRows`, a row whose own key is its last level value describes that box and is not a node beside it. It is a switch and not a guess: a thing may have the name of the box it is in.
+3. Two values are one box by the rule of a key: same type, same value, and a date by its moment. An object is refused.
+4. A level cell is blank when it is `''`, or when the library's filters read it as empty: missing, `null`, a number that is not finite, or an invalid date. Blanks at the end are fine. A blank with a value after it is a hole: nobody can say where that row is, so it is left out and counted (`nodesWithHole`). For the key itself `''` stays an ordinary key, as above.
+5. A box opens when a pick of its value reaches no other box on its level (`opens`). One value that makes two boxes on one level (`support` in two areas) opens neither. Both are drawn, and a press says what to change.
+6. A text finds a `Date` cell of the moment it names ([A `Date` cell is a moment](../data/README.md#a-date-cell-is-a-moment)). So where a level holds a `Date` and a text of its moment, the text does not open. The date still opens beside `2026-05-01`, and not beside `2026-05-01T00:00:00.000Z`, because that is how a saved pick holds the date.
+
+**A map.** Nodes come first by the order of the rows, then what stands beside, by the order of the edge rows. `row` is -1 for a box that no row describes. A box and a node, or two boxes beside, may hold one `key`, so tell them apart by their position in `nodes`. [`networkPicture`](picture/README.md) takes a map as it is. The [binding and the words](../../ui/src/binding/network/README.md) of a drawn network do not know boxes yet: a press there picks the key, which opens nothing.
+
+- A line whose two ends are both drawn is that row's own line. It keeps the edge's `key`, and a lifted line has none.
+- A line from deeper inside is lifted to the boxes that hold its ends. All lifted rows between the same two places are one line, and `rows` says which. With a direction, each way has its own. It is never merged with a row's own line. `rows` is there also when it stands for one row, and `row` is the first of them.
+- What stands beside is the first box on the way to the other end that does not hold the open one.
+
+Each edge row has exactly one fate, and the fates add up to the edge rows.
+
+| fate | meaning |
+|---|---|
+| `line` | both ends are inside this map |
+| `beside` | one end is inside, the other in a place beside |
+| `within` | both ends are inside one box of this map |
+| `own` | it is a line of the open box itself |
+| `around` | one end is inside, the other is the open box or a box around it |
+| `elsewhere` | both ends are outside |
+| `unknown` | an end is empty, names no node, or names a node with a hole |
+
+**Which map a pick shows.** What a pick keeps is asked from `clauseMatcher`, the reader every filter in memory uses. So lists, ranges, `exclude` and walks need no rule here.
+
+| the pick | the map |
+|---|---|
+| nothing, or a pick that was cleared | the first one |
+| one value of a level column | the inside of that box |
+| a list or a range on a level column | the deepest map on which those boxes stand |
+| anything else, also all but some values | the deepest map on which all the rows it keeps can be seen, themselves or inside a box |
+| it keeps no row of the table | the first one, with the reason `gone` |
+| it keeps rows, and each of them has no key or has a hole | the first one, with the reason `no-place` |
+| no row has a column that it reads | the first one, with the reason `no-place` |
+
+A pick may read a column that is no level, such as a status. Hand in the rows with that column too (`clauseFields` names it). Without it the pick has no place.
+
+**What a gesture picks.**
+
+| gesture | the pick |
+|---|---|
+| press a box, here or beside | its value on its level column |
+| press a node, or a box with nothing inside | its key. `NaN` and `Infinity` are refused, because a filter reads them as empty |
+| let go, or press a step of the path | the box of that map on its level column, or nothing on the first map |
+| go up | the same for the map around this one |
+
+A node can stand in a box that no pick opens. Then letting go leads to the nearest box around it that opens.
+
+Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/bench/boxes/README.md).
 
 Run `npx vitest run src/network`.

@@ -8,6 +8,7 @@ import { validateAbsence } from './absence.js';
 import { validateColumnDecls } from '../../encoding/index.js';
 import { absenceFieldsOf, judgeAbsenceKept, facetSourceOf } from './facets.js';
 import { validateActFilled } from '../actFilled.js';
+import { validateLevels } from './levels.js';
 
 const ENGINES = new Set(['memory', 'wasm', 'server', 'auto']);
 
@@ -82,8 +83,9 @@ export function validateData(def: Record<string, unknown>, problems: string[], a
         problems.push(`data["${table}"].layout, if present, must be "row" | "column"`);
       }
       if (src.grain !== undefined) validateGrain(src.grain, `data["${table}"].grain`, problems);
-      // The declared column names, when the table declares any — a `governs` entry may only name one of them.
+      // The declared column names, when the table declares any — a `governs` entry and a level may only name one of them.
       const declaredColumns = isObject(src.columns) ? new Set(Object.keys(src.columns)) : undefined;
+      validateLevels(table, src, declaredColumns, problems);
       if (src.absence !== undefined) validateAbsence(src.absence, `data["${table}"].absence`, problems, absenceFields, declaredColumns);
       if (src.columns !== undefined) validateColumnDecls(src.columns, `data["${table}"].columns`, problems, absenceFieldsOf(src));
       if (Array.isArray(src.rows)) judgeAbsenceKept(src.rows, facetSourceOf(src), `data["${table}"]`, problems);
