@@ -43,7 +43,8 @@ import { boundField } from '../binding.js';
 export function VizBar(props: RawBarProps): JSX.Element;
 export function VizBar(props: VizBarProps): JSX.Element;
 export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
-  const { props, aggregate, omitted = 0 } = useBarRows(inputProps);
+  const { props, raw } = useBarRows(inputProps);
+  const aggregate = raw?.aggregate;
   const { viewId = 'bar', highlight, colorOf, onEmit, onReencode, onReencodeRequest, fits } = props;
   const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
@@ -64,7 +65,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,
     uncounted, crowded, baseline, hitWidth, plot, showValues, markInk, valueText, groups, key,
     keyTop, slotChannel, title, encoding,
-  } = useBarLayout(props, textScale, omitted);
+  } = useBarLayout(props, textScale, raw?.leftOut);
   const hl = highlightedParts(
     slots === undefined
       ? bands.map((b) => b.datum && { sent: highlight?.find((h) => h.category === b.category)?.count, total: b.datum.count, slot: band })
@@ -228,7 +229,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
     // the count axis this chart draws with `axes="y"`, ticked by the same rule, on a plot that long
     ...(drawY ? { labelsFit: { height: (length: number) => { const at = barScale(span, length, 0); return labelsFit(roundTicksThatFit(min, max, COUNT_TICK_STEPS, at, 'height'), at, 'height'); } } } : {}),
   }, view);
-  const measured = measureTitle(props.measure);
+  const measured = raw?.words ?? measureTitle(props.measure);
   const name = props.ariaLabel ?? `${measured} by ${label}`;
   useChartDescription(includeValues => ({
     viewId, kind: 'bar', unitlessY: aggregate === 'count', title: name, unavailable: cramped, columns, fieldLabels: props.fieldLabels,
@@ -238,7 +239,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
         unit, scale: 'linear', domain: tickY ? span : undefined },
       group: groupRead && { field: groupRead.field, scale: 'band', domain: groupRead.names },
     },
-    marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn + omitted,
+    marks: hasOutside ? undefined : barsDrawn, omitted: input.length - barsDrawn + (raw?.omitted ?? 0),
     selection, outline: set, hover: props.hover, details: { ...(aggregate ? { aggregate } : {}), ...measurementDetails(props.measurement, includeValues), outsideAxis: hasOutside },
     actions: [
       ...(onEmit && barsDrawn ? ['select', 'brush'] : []),
@@ -317,8 +318,8 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
           // the bar's rows under the host's hover (`./hover`, the one rule): the outline, the words, and its voice
           const hovered = barHover(props.hover, d);
           const said = hoverWords(hovered);
-          // a bar that measures something says the amount in its tooltip, where a word of a unit has room; a counting bar's value stands over it
-          const amount = props.measure === undefined || d === undefined ? shareTip(share, unit) : ` · ${countWords(share, d.count, unit)}`;
+          // a bar that measures something says the amount in its tooltip, where a word of a unit has room (and what it measures, where the chart took the statistic itself); a counting bar's value stands over it
+          const amount = props.measure === undefined || d === undefined ? shareTip(share, unit) : ` · ${raw ? `${raw.words} ` : ''}${countWords(share, d.count, unit)}`;
           const tip = `click to select ${category}${amount}${said === undefined ? '' : ` · ${said}`}`;
           return (
             <g key={category} {...voice.both(hovered, category)}>

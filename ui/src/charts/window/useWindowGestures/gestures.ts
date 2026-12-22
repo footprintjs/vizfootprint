@@ -26,6 +26,8 @@ export interface GestureChannel {
   readonly recorded: Span | undefined;
   /** A time axis shows integer milliseconds and records UTC timestamps. */
   readonly instants?: boolean;
+  /** Every position is a plain date: a window starts and ends on whole days, and is recorded in plain dates. */
+  readonly days?: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ export type Point = { readonly x: number; readonly y: number };
 
 export interface Running {
   live: Spans | null;
+  /** The spans before they were rounded to days. A wheel goes on from here, or its small steps would never add up to a day. */
+  exact: Spans | null;
   /** Where the running gesture began: what it must differ from to be recorded. */
   start: Spans | null;
   /** The spans last sent to `onWindow`: the record moving to them is this chart's own act landing. */

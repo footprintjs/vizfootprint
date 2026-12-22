@@ -5,4 +5,4 @@ export { WindowClip, type WindowClipProps } from './WindowClip.js';
 export { gestureSpan, sameSpan, MIN_WINDOW_SHARE, SPAN_TOLERANCE, type Span, type SpanMove } from './gestureSpan.js';
 export { useWindowGestures, zoomable, WINDOW_SETTLE_MS, type GestureChannel, type PlotBox, type WindowChannelName, type WindowGestureOptions, type WindowGestures } from './useWindowGestures.js';
 export { WindowKeys, windowKeysHelp, type WindowKeysProps } from './WindowKeys.js';
-export { canZoomInstants, instantBounds } from './instantWindow.js';
+export { canZoomDays, canZoomInstants, instantBounds } from './instantWindow.js';

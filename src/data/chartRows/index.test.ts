@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateChartRows, observationReader } from './index.js';
+import { aggregateChartRows, cellLabels, observationReader } from './index.js';
 
 describe('raw chart rows', () => {
   const rows = Object.freeze([{ desk: 'A', ms: -5, id: 1 }, { desk: 'A', ms: 0, id: 'b' },
@@ -23,8 +23,7 @@ describe('raw chart rows', () => {
     expect(aggregateChartRows([{}], { x: 'constructor' }).data).toEqual([]);
   });
 
-  it('rejects ambiguous categories and unsupported requests at the boundary', () => {
-    expect(() => aggregateChartRows([{ a: 1 }, { a: '1' }], { x: 'a' })).toThrow(/Ambiguous/);
+  it('rejects unsupported requests at the boundary', () => {
     expect(() => observationReader({ x: '' })).toThrow();
     expect(() => observationReader({ x: 'a', aggregate: 'sum' })).toThrow();
     expect(() => observationReader({ x: 'a', y: 'b', aggregate: 'auto' as 'sum' })).toThrow();
@@ -48,17 +47,58 @@ describe('date categories', () => {
     ]);
   });
 
-  it('still rejects a date beside text or numbers that print alike', () => {
-    expect(() => count([new Date(0), String(new Date(0)), new Date(0).toISOString()])).toThrow(/Ambiguous/);
+  it('leaves out a date beside text that prints alike, and keeps the text that does not', () => {
+    expect(count([new Date(0), String(new Date(0)), new Date(0).toISOString()])).toMatchObject({
+      data: [{ category: String(new Date(0)), cell: String(new Date(0)) }], omitted: 2, leftOut: { ambiguous: 2 },
+    });
     expect(count([new Date(0), '0']).data).toHaveLength(2);
   });
 });
 
-it('rejects overflows and counts unusable positions before grouping', () => {
+it('leaves out a sum that is too large and counts unusable positions before grouping', () => {
   const data = [NaN, NaN, ' ', ' ', 0, false].map(x => ({ x }));
   expect(aggregateChartRows(data, { x: 'x' })).toMatchObject({
     omitted: 4, data: [{ cell: 0, count: 1 }, { cell: false, count: 1 }],
   });
   const high = { x: 1, y: Number.MAX_VALUE };
-  expect(() => aggregateChartRows([high, high], { x: 'x', y: 'y', aggregate: 'sum' })).toThrow(/overflow/);
+  const fits = { x: 2, y: 3 };
+  const total = (rows: readonly object[]) => aggregateChartRows(rows, { x: 'x', y: 'y', aggregate: 'sum' });
+  expect(total([high, fits, high])).toMatchObject({
+    data: [{ category: '2', count: 3 }], omitted: 2, leftOut: { noValue: 0, notANumber: 0, ambiguous: 0, overflow: 1 },
+  });
+  expect(total([high, high])).toMatchObject({ data: [], omitted: 2, leftOut: { overflow: 1 } });
+});
+
+describe('a label stands for one value', () => {
+  it('leaves out and counts the rows of 1 beside "1", and draws the rest', () => {
+    const cells = [1, 'a', '1', 1, null, true, 'true', 'a'];
+    expect(aggregateChartRows(cells.map(x => ({ x })), { x: 'x' })).toMatchObject({
+      data: [{ category: 'a', count: 2 }], omitted: 6, leftOut: { noValue: 1, notANumber: 0, ambiguous: 5, overflow: 0 },
+    });
+  });
+
+  it('reads a value that no row draws as no rival for the label', () => {
+    const rows = [{ x: 1, y: 2 }, { x: '1', y: null }, { x: '1', y: 'text' }];
+    expect(aggregateChartRows(rows, { x: 'x', y: 'y' })).toMatchObject({
+      data: [{ category: '1', cell: 1, count: 2 }], omitted: 2, leftOut: { noValue: 1, notANumber: 1, ambiguous: 0 },
+    });
+  });
+
+  it('knows a value by its type, and an object or a date by what it holds', () => {
+    const big = [10n, 11n, 10n, 10];
+    expect(aggregateChartRows(big.map(x => ({ x })), { x: 'x' })).toMatchObject({ data: [{ category: '11' }], leftOut: { ambiguous: 3 } });
+    const lists = [['a', 'b'], ['a', 'b'], ['a,b']];
+    expect(aggregateChartRows(lists.slice(0, 2).map(x => ({ x })), { x: 'x' }).data).toMatchObject([{ category: 'a,b', count: 2 }]);
+    expect(aggregateChartRows(lists.map(x => ({ x })), { x: 'x' })).toMatchObject({ data: [], leftOut: { ambiguous: 3 } });
+    // a cell no JSON writer takes is still told from one that reads differently
+    expect(aggregateChartRows([[1n], [2n]].map(x => ({ x })), { x: 'x' }).data).toHaveLength(2);
+    expect(aggregateChartRows([0, -0].map(x => ({ x })), { x: 'x' }).data).toHaveLength(1);
+  });
+
+  it('writes dates in full where cells print alike, and gives no label to a cell it was not asked about', () => {
+    const day = new Date(0);
+    const short = cellLabels([day, 1, '1']);
+    expect([day, new Date(0), 1, '1', 'a'].map(short)).toEqual(['1970-01-01T00:00:00.000Z', '1970-01-01T00:00:00.000Z', undefined, undefined, undefined]);
+    expect(cellLabels([day, String(day)])(day)).toBe('1970-01-01T00:00:00.000Z');
+  });
 });

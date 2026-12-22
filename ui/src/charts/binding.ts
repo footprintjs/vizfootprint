@@ -31,7 +31,7 @@
  */
 import type { ViewEncoding } from '../adapter/types.js';
 
-/** The field `channel` encodes: the session's binding, else the chart's own field prop. */
-export function boundField(encoding: ViewEncoding, channel: string, fallback: string): string {
+/** The field `channel` encodes: the session's binding, else the chart's own field prop (none, for a chart that counts its rows). */
+export function boundField<F extends string | undefined>(encoding: ViewEncoding, channel: string, fallback: F): string | F {
   return encoding[channel] ?? fallback;
 }

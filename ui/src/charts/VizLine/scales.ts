@@ -10,7 +10,8 @@ import { useMemo } from 'react';
 import { bandOf, xKindOf, slotRowOf, runPositionOf, runGeometry, bandGeometry, projectSeries } from '../line/geometry.js';
 import { lineXMissing } from '../positions/line.js';
 import { missingPosition } from '../positions/missing.js';
-import { undrawnWords } from '../../contract/marks/words.js';
+import { leftOutWords, NOTHING_LEFT_OUT } from '../observations/leftOut.js';
+import type { RawLine } from '../observations/line.js';
 import {
   epochOf, placeable, padOnSide, bandWidth, roomyExtent, domainOr, declaredOn,
   type OutsideAsk, dateOfEpoch, crowdedMarksNote, extentFor, scaleFor,
@@ -25,9 +26,10 @@ import { legendNames } from '../lineLegend/series.js';
 import { layoutLegend } from '../legend/index.js';
 import { MIN_PLOT, namesMargin } from '../tickFit.js';
 import { noteRoom } from '../frameWarnings/MarginNotes.js';
-import { windowSpan, zoomable, canZoomInstants, useWindowGestures } from '../window/index.js';
+import { windowSpan, zoomable, canZoomDays, canZoomInstants, useWindowGestures } from '../window/index.js';
 
-export function useLineScales(props: VizLineProps, aggregate: import('vizfootprint/data').ChartAggregate | undefined, missingSeries: number) {
+export function useLineScales(props: VizLineProps, raw?: RawLine) {
+  const aggregate = raw?.aggregate;
   const textScale = useTextScale();
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
   const view = useViewRoom();
@@ -49,10 +51,11 @@ export function useLineScales(props: VizLineProps, aggregate: import('vizfootpri
   // ONE binding per channel — the session's when it named one, this chart's own
   // field prop otherwise; label, accessible name, tooltip and emit all use these.
   const dateField = boundField(encoding, 'x', props.dateField ?? 'date');
-  const valueField = boundField(encoding, 'y', props.valueField ?? 'value');
+  // (a line that counts source rows measures no column, so it names none)
+  const valueField = boundField(encoding, 'y', raw ? props.valueField : props.valueField ?? 'value');
   // a declared label and unit title the axis ("Mass (kg)"); with none, the field as always
   const xTitle = axisTitleOf(dateField, columns, props.xLabel, props.fieldLabels);
-  const yTitle = axisTitleOf(valueField, columns, props.yLabel, props.fieldLabels, props.measurement?.unit);
+  const yTitle = axisTitleOf(valueField ?? '', columns, props.yLabel, props.fieldLabels, props.measurement?.unit);
   const xLabel = xTitle.text;
   const yLabel = yTitle.text;
   const formatDate = props.formatDate ?? instantDetail;
@@ -77,25 +80,28 @@ export function useLineScales(props: VizLineProps, aggregate: import('vizfootpri
   // off every point the chart was given, window or not, so the picture never loses one quietly. A point whose
   // x cell is MISSING (`null` / `undefined`, handed beside its text as `cell`) is not a date it cannot read: it is
   // counted apart, in the doors' words, "no value to draw".
+  // (source rows are counted as they are read: `../observations/line.ts`)
   const { undated, noValue } = useMemo(() => {
+    if (raw) return { undated: raw.undated, noValue: 0 };
     const counts = { undated: 0, noValue: 0 };
     for (const p of data) {
       if (lineXMissing(p)) counts.noValue++;
       else if (band === undefined && kind === 'dates' && runPositionOf(p) === null) counts.undated++;
     }
     return counts;
-  }, [data, band, kind]);
+  }, [data, band, kind, raw]);
   // …and a point whose x IS placed but whose VALUE is missing or not a finite number draws nothing either: counted
   // off every point given, as the x's are, and said in ONE sentence in the doors' words with one noun ("rows")
-  const missingValues = useMemo(() => {
-    const counts = { filtered: 0, noValue: 0, notANumber: 0, outside: 0 };
+  const leftOut = useMemo(() => {
+    if (raw) return raw.leftOut;
+    const counts = { ...NOTHING_LEFT_OUT, noValue: 0, notANumber: 0 };
     for (const p of data) {
       if (lineXMissing(p) || (band === undefined && kind === 'dates' && runPositionOf(p) === null)) continue;
       if (missingPosition(p.value)) counts.noValue++;
       else if (!Number.isFinite(p.value)) counts.notANumber++;
     }
-    return undrawnWords(counts, { takes: 'number' });
-  }, [data, band, kind]);
+    return counts;
+  }, [data, band, kind, raw]);
   const scoped = useMemo(() => {
     if (xDomain === undefined || band !== undefined) return data;
     // A BOUND IS READ IN THE AXIS'S OWN QUANTITY — an epoch on a run of dates, the number itself on a
@@ -142,11 +148,8 @@ export function useLineScales(props: VizLineProps, aggregate: import('vizfootpri
   const banded = band !== undefined;
   const { placed, contributors, excluded, overflow } = useMemo(
     () => projectSeries(everySeries, banded, xKind, yKind), [everySeries, banded, xKind, yKind]);
-  const valueWords = [
-    missingValues,
-    missingSeries && `${numberText(missingSeries)} ${missingSeries === 1 ? 'row has' : 'rows have'} no series`,
-    overflow && `${numberText(overflow)} ${overflow === 1 ? 'sum exceeds' : 'sums exceed'} the numeric range`,
-  ].filter(Boolean).join('. ');
+  const valueWords = leftOutWords({ ...leftOut, overflow },
+    !!raw?.noSeries && `${numberText(raw.noSeries)} ${raw.noSeries === 1 ? 'row has' : 'rows have'} no series`) ?? '';
   const allMeans = useMemo(() => placed.flatMap((s) => s.points), [placed]);
   const painted = allMeans.length;
   // the chart's own room at each end is a share of the data's span (`roomyExtent`), which a LOGARITHMIC
@@ -223,8 +226,10 @@ export function useLineScales(props: VizLineProps, aggregate: import('vizfootpri
   // Calendar dates sit at UTC midnight. A lone day has only the scale's
   // artificial padding. Preserve the existing timestamp gesture for a single instant.
   const dated = kind === 'dates' && (positions.length > 1 || positions.some(p => p.key.length > 10));
+  // (a plain date is its ten characters: every longer spelling carries a clock time)
+  const days = positions.every(p => p.key.length === 10);
   const zoomed = kind === 'numbers' ? zoomable('x', xKind, wholeX, recordedX)
-    : dated && canZoomInstants(wholeX) ? [{ channel: 'x' as const, kind: undefined, full: wholeX, recorded: recordedX, instants: true }] : [];
+    : dated && (days ? canZoomDays : canZoomInstants)(wholeX) ? [{ channel: 'x' as const, kind: undefined, full: wholeX, recorded: recordedX, instants: true, days }] : [];
   const gestures = useWindowGestures({ channels: zoomed, windowed: props.window?.x !== undefined || props.window?.y !== undefined, onWindow: props.onWindow });
   const windowX = gestures.span('x', recordedX);
   const [elo, ehi] = windowX ?? wholeX;
@@ -237,9 +242,9 @@ export function useLineScales(props: VizLineProps, aggregate: import('vizfootpri
   const bottom = height - padB;
   const y = scaleFor(yKind)(vlo, vhi, bottom, top);
   return {
-    encoding, data, aggregate, missingSeries, onEmit, names, dateField, kind, band, allMeans, x, xKind, positions, slot,
+    encoding, data, aggregate, withoutPoint: raw?.withoutPoint ?? 0, onEmit, names, dateField, kind, band, allMeans, x, xKind, positions, slot,
     slotRows, width, height, top, pad, xLabel, formatDate, columns, gestures, bottom,
-    onReencodeRequest, windowX, bandLabels, slanted, row, textScale, banded, painted, y, yKind,
+    onReencodeRequest, windowX, days, bandLabels, slanted, row, textScale, banded, painted, y, yKind,
     vlo, vhi, zeroAsk, colorOf, placed, elo, ehi, viewId, valueField, yLabel, dateLayout, sided,
     linesAt, notesAt, layoutAt, drawX, drawY, view, drawEnd, hasOutside, scoped, contributors,
     onReencode, dateWords, report, frameFormat, recordedX, unheld, missing, unplaced,

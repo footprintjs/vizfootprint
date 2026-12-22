@@ -48,7 +48,7 @@ import {
 } from './useWindowGestures/gestures.js';
 import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { sameSpan, type Span, type SpanMove, gestureSpan } from './gestureSpan.js';
-import { instantSpan, instantBounds } from './instantWindow.js';
+import { daySpan, dayStep, instantSpan, instantBounds } from './instantWindow.js';
 import type { ChartWindow } from './chartWindow.js';
 import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import type { BrushHandlers } from '../../primitives/brush.js';
@@ -62,7 +62,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const { channels, windowed, onWindow } = options;
   const on = onWindow !== undefined && channels.length > 0;
   const [, redraw] = useState(0);
-  const g = useRef<Running>({ live: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
+  const g = useRef<Running>({ live: null, exact: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
 
   const recordedSpans = (): Spans => Object.fromEntries(channels.map((c) => [c.channel, c.recorded ?? c.full]));
   /** Spans over the same channels, each the same two ends within the tolerance (`sameSpan`, the shared rule). */
@@ -72,8 +72,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const whole = (c: GestureChannel, span: Span): boolean => sameSpan(span, c.full, c.full, c.kind);
   /** Is a button or a finger down in a pan or a pinch? The gesture cannot end before it is released. */
   const held = (): boolean => g.pan !== null || g.pinch !== null;
-  const show = (next: Spans | null): void => {
+  const show = (next: Spans, exact = next): void => {
     g.live = next;
+    g.exact = exact;
     redraw((n) => n + 1);
   };
   /** Whatever ran or was held is gone, and nothing is recorded. */
@@ -116,21 +117,27 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   /** A gesture begins on the picture as it stands: the held one when an act is still unanswered, else the record. */
   const begin = (): Spans => {
     if (g.live === null) g.live = recordedSpans();
-    if (!g.running) g.start = g.live;
+    if (!g.running) {
+      g.start = g.live;
+      g.exact = g.live;
+    }
     g.running = true;
     return g.live;
   };
   const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined): void => {
+    const exact: Partial<Record<WindowChannelName, Span>> = {};
     show(Object.fromEntries(channels.map((c) => {
       const m = moveOf(c);
       const next = m === undefined ? from[c.channel]! : gestureSpan(from[c.channel]!, c.full, c.kind, m);
-      return [c.channel, c.instants ? instantSpan(next, c.full) : next];
-    })));
+      const shown = c.days ? daySpan(next, c.full) : c.instants ? instantSpan(next, c.full) : next;
+      exact[c.channel] = c.days ? next : shown;
+      return [c.channel, shown];
+    })), exact);
   };
   /** The whole window the chart should show next: a channel on its whole range is left out. */
   const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => {
     const span = spans[c.channel]!;
-    return whole(c, span) ? [] : [[c.channel, c.instants ? instantBounds(span) : span]];
+    return whole(c, span) ? [] : [[c.channel, c.instants ? instantBounds(span, c.days) : span]];
   }));
   /** The gesture ends: one act when it ended somewhere else than it began, and the record is drawn again. */
   const end = (): void => {
@@ -213,7 +220,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     const k = 2 ** Math.max(-WHEEL_STEP, Math.min(WHEEL_STEP, delta));
     const at = svgPoint({ currentTarget: g.wheelOn!, clientX: ev.clientX, clientY: ev.clientY });
     if (!validPoint(at)) return;
-    move(begin(), (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
+    begin();
+    move(g.exact!, (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
     settle();
   };
   const api = useRef({ end, wheel });
@@ -336,7 +344,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     // an arrow along a channel this chart does not zoom is not its key: the page keeps it
     if (zoom === undefined && (pan === undefined || !channels.some((c) => c.channel === pan[0]))) return;
     ev.preventDefault();
-    move(begin(), (c) => (zoom !== undefined ? { from: 0.5, to: 0.5, k: zoom } : c.channel === pan![0] ? { from: 0.5, to: 0.5 - pan![1], k: 1 } : undefined));
+    const from = begin();
+    move(from, (c) => (zoom !== undefined ? { from: 0.5, to: 0.5, k: zoom } : c.channel === pan![0] ? { from: 0.5, to: 0.5 - pan![1], k: 1 } : undefined));
+    // (only a line has days, and x is its one channel, so an arrow that reached here is x's)
+    if (pan !== undefined) show(Object.fromEntries(channels.map((c) => [c.channel, c.days ? dayStep(g.live![c.channel]!, from[c.channel]!, c.full, Math.sign(pan[1])) : g.live![c.channel]!])));
     settle();
   };
 

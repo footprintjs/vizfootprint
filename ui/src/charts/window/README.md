@@ -80,12 +80,19 @@ that the window is not recorded yet.
 ## Gestures
 
 Provide `onWindow` to zoom a `VizScatter` (x and y) or a `VizLine` over
-numbers, dates or timestamps (x). Calendar dates need two distinct days.
-The chart places each day at midnight UTC. The [instant helper](instantWindow.ts)
-records date and timestamp windows as UTC ISO strings rounded to
-milliseconds so the live window and replay agree. The full range needs
-more than one millisecond between its ends and must fit years 0001–9999.
-A gesture leaves at least one millisecond between its two bounds.
+numbers, dates or timestamps (x). [instantWindow.ts](instantWindow.ts) owns
+where a window of dates stands, so the live window, the record and the replay agree:
+
+- **Every position is a plain date** (`2024-03-09`). The chart places each day at
+  midnight UTC. A window starts and ends on whole days, is recorded as plain
+  dates, and shows both of its end days. An arrow key moves it by one day at
+  least. A wheel's small steps add up until they reach a day. The range needs
+  more than two neighbouring days, or there is no shorter window to show.
+- **Any position has a clock time.** A window is recorded as UTC ISO strings
+  rounded to milliseconds, with at least one millisecond between its bounds.
+
+The range must fit years 0001–9999. A recorded window is drawn as it was
+written, also one with clock times on a line of plain dates, until a gesture moves it.
 
 | gesture | what it does |
 |---|---|

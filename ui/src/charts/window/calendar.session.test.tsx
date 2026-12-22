@@ -64,7 +64,7 @@ it('records a calendar zoom and typed legend choices independently and replays t
     act(() => { vi.advanceTimersByTime(WINDOW_SETTLE_MS); });
     vi.useRealTimers();
     await pending;
-    const zoom = { x: ['2024-02-28T00:00:00.000Z', '2024-03-01T00:00:00.000Z'] };
+    const zoom = { x: ['2024-02-28', '2024-03-01'] };
     expect(draw()).toEqual(zoom);
     expect(positions()).toEqual(live);
     expect(chart().channels.x?.domain).toEqual(zoom.x.map(Date.parse));
