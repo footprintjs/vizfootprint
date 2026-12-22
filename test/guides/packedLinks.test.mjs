@@ -40,6 +40,11 @@ describe('a guide that ships in a package', () => {
     }
     expect(files).toContain('dist/links/route.js');
     expect(files.filter(f => /\.(?:js|cjs|d\.ts)$/.test(f) && /^\/\/# sourceMappingURL=/m.test(read(f)))).toEqual([]);
+    // A bundler's ignore hint must reach the host, or an optional import becomes a warning there.
+    const hints = text => text.match(/@vite-ignore|webpackIgnore/g)?.length ?? 0;
+    const hinted = files.filter(f => f.endsWith('.js') && hints(readFileSync(join(ROOT, f), 'utf8')) > 0);
+    expect(hinted).toContain('dist/data/duckdbConnection.js');
+    for (const file of hinted) expect(hints(read(file)), file).toBe(hints(readFileSync(join(ROOT, file), 'utf8')));
     const tag = 'v' + version;
     expect(read('src/library.md')).toContain(`${REPOSITORY}/blob/${tag}/src/agent/index.ts`);
     expect(inventory).toEqual(files.filter(isGuide).sort());

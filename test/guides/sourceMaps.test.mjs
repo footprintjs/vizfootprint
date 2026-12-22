@@ -30,6 +30,13 @@ it.each(['@__PURE__', '#__PURE__'])('preserves %s for the consumer tree shaker',
   expect(result.outputFiles[0].text).not.toContain('not drawn');
 });
 
+it.each(['@vite-ignore', 'webpackIgnore: true'])('keeps %s inside a dynamic import and drops the notes around it', hint => {
+  const source = `// Repository note\nexport const load = name => import(/* ${hint} */ name);\n`;
+  const packed = installCode('dist/data/load.js', source);
+  expect(packed.replace(/\s+/g, ' ')).toContain(`import( /* ${hint} */ name )`);
+  expect(packed).not.toContain('Repository note');
+});
+
 it('removes implementation commentary while preserving lazy module boundaries, names and legal comments', () => {
   const text = [
     '/*! License */', '// Repository note',
