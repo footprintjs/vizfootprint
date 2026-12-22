@@ -40,6 +40,8 @@ export function fromAnotherLoad({ id, snapshot }: { readonly id: string | null; 
 export function identity(domain: 'panel' | 'snapshot', value: unknown, issue: ConversationIdentity = local) {
   const digest = contentName('data', [domain, value]);
   const token = issue(domain, digest);
+  // Refusing the plain digest guards against a slip: a host that hands its input back.
+  // It is no privacy check. A token that hides the digest in another form passes.
   check(typeof token === 'string' && /^[a-zA-Z0-9_-]{16,128}$/.test(token) && token !== digest.slice(-64),
     'Supply a private opaque identity for this result.');
   return domain + ':' + token;

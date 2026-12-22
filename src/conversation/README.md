@@ -145,7 +145,9 @@ and digest. Names that start with `local-` belong to the library, so do not retu
 host has preloaded. If two results get one panel name, the first keeps its
 panel and the second is delivered as unavailable. Give the second a name of
 its own and deliver its next revision. Keep digests and keys private. Never persist raw digests
-in the dashboard or treat a token as a grant. Renderer preferences are
+in the dashboard or treat a token as a grant. The library refuses a
+token that is the plain digest. That catches a slip. It is not a privacy
+check: a digest in another form, such as a shortened one, passes. Renderer preferences are
 independent of measurement identity.
 
 Format 2 rejects older dashboard documents. Rebuild them from authorized
