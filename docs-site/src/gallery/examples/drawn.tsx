@@ -10,11 +10,11 @@ const MACHINE = 'M-18 -20h36v12h-5v19h5v8h-36v-8h20v-19h-20zM-14 -4h12v9a3 3 0 0
 const CUP = 'M-16 -14h28v18a10 10 0 0 1 -10 10h-8a10 10 0 0 1 -10 -10zM12 -8h4a6 6 0 0 1 0 12h-4';
 const SHAPES: Record<string, string> = { Stores: JAR, Bar: MACHINE, Menu: CUP };
 
-// The size first: the layout and the lines ask for it. Then the drawing, around its own middle.
+// The size first: the layout and the lines ask for it. Then the drawing, around its own middle. The chart does the fading.
 const node = {
   shape: { width: 76, height: 66 },
   draw: ({ node: { id, row }, state }: NetworkNodeMark) => (
-    <g opacity={state.dimmed ? 0.3 : 1}>
+    <g>
       <path
         transform="translate(0 -8)"
         d={SHAPES[String(row?.area)] ?? DROP}
@@ -26,8 +26,12 @@ const node = {
     </g>
   ),
 };
-const edge = ({ path, state }: NetworkEdgeMark) => (
-  <path d={path} fill="none" stroke={state.dimmed ? '#e4e2da' : '#b45f06'} strokeWidth={5} strokeLinecap="round" />
+// The way of the line comes from the chart, and three corners for its arrow.
+const edge = ({ path, arrow = [] }: NetworkEdgeMark) => (
+  <g stroke="#b45f06" strokeWidth={3} strokeLinejoin="round">
+    <path d={path} fill="none" />
+    <polygon points={arrow.map(({ x, y }) => `${x},${y}`).join(' ')} fill="#b45f06" />
+  </g>
 );
 
 export default function Example({ view }: KitchenProps) {

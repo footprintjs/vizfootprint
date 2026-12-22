@@ -1,17 +1,24 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { layered } from 'vizfootprint/analysis';
 import { VizBar, useViewInteractions } from 'vizfootprint/ui';
-import { VizNetwork, autoLayout, boxNode, networkMaps } from 'vizfootprint/ui/network';
+import { VizNetwork, autoLayout, boxNode, networkMaps, type NetworkMaps } from 'vizfootprint/ui/network';
 import { careBy, edges, nodes, type KitchenProps } from '../kitchen.ts';
 
 const box = boxNode({ width: 150 });
 
 export default function Example({ view, session }: KitchenProps) {
   // The table says what is inside what: `levels: ['area', 'corner']`. The pick says which map is open.
-  const maps = useMemo(() => networkMaps(session, view, { views: { nodes: 'kitchen~things', edges: 'kitchen~steps' } }), [session, view]);
-  useEffect(() => () => maps.dispose(), [maps]);
-  const open = useSyncExternalStore(maps.subscribe, maps.getState, maps.getState);
+  const [maps, setMaps] = useState<NetworkMaps>();
+  useEffect(() => {
+    const made = networkMaps(session, view, { views: { nodes: 'kitchen~things', edges: 'kitchen~steps' } });
+    setMaps(made);
+    return () => made.dispose();
+  }, [session, view]);
+  return maps ? <Kitchen view={view} maps={maps} /> : null;
+}
 
+function Kitchen({ view, maps }: { view: KitchenProps['view']; maps: NetworkMaps }) {
+  const open = useSyncExternalStore(maps.subscribe, maps.getState);
   const things = useViewInteractions(view, 'kitchen~things');
   const steps = useViewInteractions(view, 'kitchen~steps');
   const care = useViewInteractions(view, 'care~jobs');

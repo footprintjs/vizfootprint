@@ -1,5 +1,5 @@
 /** One example on its own session, over the context the library collects while you use it. */
-import { Component, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { vizAsTools } from 'vizfootprint';
 import { DashboardContextProvider, createDashboardContext, useSessionView } from 'vizfootprint/ui';
 import 'vizfootprint/ui/styles.css';
@@ -23,6 +23,14 @@ class Caught extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
+/** A map can be larger than its frame. What an agent picked comes into view there, and the page stays where it is. */
+function bringIntoView(stage: HTMLElement, name: unknown) {
+  const frame = stage.querySelector('.vzf-net-scroll'), mark = frame?.querySelector(`[data-node="${CSS.escape(String(name))}"]`);
+  if (!frame || !mark) return;
+  const [around, at] = [frame.getBoundingClientRect(), mark.getBoundingClientRect()];
+  if (at.left < around.left || at.right > around.right) frame.scrollLeft += (at.left + at.right - around.left - around.right) / 2;
+}
+
 /** `reads`: the strip of what the agent reads. Off where the part itself is the point. */
 export default function Exhibit({ id, world = 'cafe', agent = false, reads = true }: { id: string; world?: World | undefined; agent?: boolean | undefined; reads?: boolean }) {
   const [{ session, view }] = useState<Opened>(WORLDS[world]);
@@ -33,17 +41,19 @@ export default function Exhibit({ id, world = 'cafe', agent = false, reads = tru
   const [Example, draw] = useState<ComponentType<Opened> | null>(null);
   useEffect(() => void files[`./examples/${id}.tsx`]!().then((file) => draw(() => file.default)), [id]);
   const asks = asksOf(id);
-  const { name, act, intent } = asks[turn % asks.length]!;
+  const now = asks[turn % asks.length]!;
+  const stage = useRef<HTMLDivElement>(null);
 
   const letAgent = async () => {
     next(turn + 1);
-    await vizAsTools(session, { as: 'agent' }).call('viz.dispatch', { verb: 'select', ...act, intent });
+    await vizAsTools(session, { as: 'agent' }).call('viz.dispatch', { verb: 'select', ...now.act, intent: now.intent });
     await view.refresh();
+    bringIntoView(stage.current!, now.act.value);
   };
 
   return (
     <div className="exhibit">
-      <div className="exhibit-stage vzf" data-theme="light">
+      <div className="exhibit-stage vzf" data-theme="light" ref={stage}>
         <ContextOf.Provider value={context}>
           <DashboardContextProvider context={context}>
             <Caught>
@@ -54,8 +64,11 @@ export default function Exhibit({ id, world = 'cafe', agent = false, reads = tru
       </div>
       {agent && (
         <p className="exhibit-agent">
-          <button type="button" onClick={() => void letAgent()}>Let an agent {name}</button>
-          {state.commits.length > 0 && <button type="button" className="quiet" onClick={() => void view.clearAll()}>Clear</button>}
+          {/* both buttons have their room from the start, for the longest of the questions, so a press does not move the page */}
+          <button type="button" onClick={() => void letAgent()}>
+            Let an agent <span className="one-of">{asks.map((one) => <span key={one.name} hidden={one !== now}>{one.name}</span>)}</span>
+          </button>
+          <button type="button" className="quiet" hidden={!state.commits.length} onClick={() => void view.clearAll()}>Clear</button>
         </p>
       )}
       {reads && <Reads told={told(context, state)} data={() => ({ charts: context.read().charts, selections: state.selections })} />}

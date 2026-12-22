@@ -127,6 +127,11 @@ test('what the network examples say of the kitchen is in its rows', async () => 
   assert.deepEqual(menu, countBy('drink').map(({ category }) => category).sort(), 'it makes the drinks the café sells');
   for (const name of [...steps.flatMap(({ from, to }) => [from, to]), ...jobs.map(({ thing }) => thing)]) assert.ok(named(() => true).includes(name), name);
 
+  // a state has one sign, whatever thing it is said of
+  const signs = Object.fromEntries(things.map(({ state, health }) => [state, health]));
+  assert.deepEqual(signs, { running: 'good', 'in stock': 'good', works: 'good', 'on sale': 'good', low: 'warning', 'waits for milk': 'warning', 'none left': 'bad', stopped: 'bad' });
+  for (const { state, health } of things) assert.equal(signs[state], health);
+
   // the milk is gone, and exactly what it reaches is at a stand
   const reached = follow('Milk');
   assert.deepEqual(named(({ state }) => state === 'stopped' || state === 'waits for milk'), reached);
@@ -145,6 +150,36 @@ test('what the network examples say of the kitchen is in its rows', async () => 
   assert.deepEqual(why('inside'), ['more than half of the care goes there', 'and nearly all of that to two machines']);
   assert.ok(minutes(bar) > minutes(all) / 2 && minutes(machines) > minutes(bar) * 0.9);
   assert.equal(machines.length, 2);
+});
+
+test('the strip says what is picked as the record holds it', async () => {
+  const { told } = await import('../src/gallery/reads.ts');
+  const strip = (chart, ...selections) => Object.fromEntries(
+    told({ read: () => ({ charts: [{ viewId: 'v', kind: 'network', channels: {}, ...chart }] }) }, { selections, commits: [], cursor: null })
+      .flatMap(({ lines }) => lines.map(({ key, says }) => [key, says])),
+  );
+  // not every drawing of a network counts what is picked. Then the names are there
+  const outline = { values: ['North'] };
+  assert.equal(strip({ details: { nodes: 4, edges: 3 }, outline }).picked, 'North');
+  assert.equal(strip({ details: { nodes: 4, edges: 3 }, outline: { ...outline, exclude: true } }).picked, 'all but North');
+  assert.equal(strip({ details: { nodes: 4, edges: 3, nodesSelected: 1, edgesSelected: 2 }, outline }).picked, '1 node, 2 edges');
+  assert.equal(strip({ details: { nodes: 4, edges: 3, edgesSelected: 1 } }).picked, '1 edge');
+  assert.equal(strip({ kind: 'bar', outline }).picked, 'North');
+  // a line that was lifted to a box is an edge too, and what stands beside an open box is not in it
+  const map = { openMap: 'Bar', boxes: 1, nodes: 1, edges: 2, lines: 3, nodesSelected: 0, edgesSelected: 0 };
+  const { open, marks, beside, picked } = strip({ details: { ...map, beside: 3 } });
+  assert.deepEqual([open, marks, beside, picked], ['Bar', '1 box, 1 node, 5 edges', '3 from outside', 'none']);
+  assert.equal(strip({ details: { ...map, beside: 0 } }).beside, 'none');
+  assert.equal(strip({ details: { nodes: 11, edges: 12, edgesPerKind: 'Hot 6, Cold 3' } }).kinds, 'Hot 6, Cold 3');
+
+  const filter = (kind, value) => strip({}, { kind, field: 'step', value }).filters;
+  assert.equal(filter('point', 4), 'step = 4');
+  assert.equal(filter('interval', [2, 5]), 'step = 2 to 5');
+  assert.equal(filter('match', { values: [1, 10] }), 'step = 1 or 10');
+  assert.equal(filter('match', { values: [1, 10], exclude: true }), 'step = all but 1 and 10');
+  assert.equal(filter('match', { values: [1, 2, 3, 4, 5] }), 'step = 5 values');
+  const walk = (derivation) => filter('neighbourhood', { seed: 'Milk', derivation, ids: ['Milk', 'Steamer', 'Cocoa'] });
+  assert.deepEqual(['downstream', 'upstream', 'ego', 'path'].map(walk), ['what Milk reaches: 2 things', 'what leads to Milk: 2 things', 'around Milk: 2 things', 'path from Milk: 2 things']);
 });
 
 test('the globe knows its daylight: even at the equator, none or all of it near the poles', async () => {

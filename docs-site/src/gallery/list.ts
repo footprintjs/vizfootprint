@@ -83,8 +83,8 @@ export const GROUPS: readonly { readonly id: string; readonly title: string; rea
       { id: 'layouts', name: 'Three layouts', says: 'Two tables are enough: the chart finds the places. Pick a thing, then change the layout.', watch: 'The pick stays, and no step is added.', world: 'kitchen', agent: true },
       { id: 'boxes', name: 'Boxes', says: 'What each thing is, how it is doing, and what is left. A state has a sign and words, not only a colour.', watch: 'The agent is told which columns the boxes show.', world: 'kitchen', agent: true, wide: true },
       { id: 'reach', name: 'What it reaches', says: 'The milk is gone. What stops? Follow the arrows on, or back to where they began.', watch: 'The question is kept as one step, with everything it found.', world: 'kitchen', agent: true },
-      { id: 'drawn', name: 'Your own pictures', says: 'Say a size and draw each thing in SVG. The chart does the places, the lines, the presses and the keys.', watch: 'The agent reads the same as for plain boxes.', world: 'kitchen', agent: true },
-      { id: 'inside', name: 'Go inside a box', says: 'A box can hold things, and other boxes. Press one to open it. The other chart follows, and the path leads back.', watch: 'An open box is an ordinary pick, so a step back closes it.', world: 'kitchen', agent: true, wide: true },
+      { id: 'drawn', name: 'Your own pictures', says: 'Say a size and draw each thing in SVG. The chart finds the places and the lines, and takes the presses and keys.', watch: 'The agent reads the same as for plain boxes.', world: 'kitchen', agent: true },
+      { id: 'inside', name: 'Go inside a box', says: 'A box can hold things, and other boxes. Press one to open it. The other chart follows, and the path leads back.', watch: 'An open box is an ordinary pick, kept as a step like any other.', world: 'kitchen', agent: true, wide: true },
     ],
   },
   {
