@@ -808,3 +808,16 @@ describe('visible captions and node radius', () => {
     expect(container.querySelector('.vzf-net-node-label.vzf-dim, .vzf-net-edge-label.vzf-dim')).toBeNull();
   });
 });
+
+it('sends the key beside a node’s text for a press and for a walk, and the text where there is no key', () => {
+  const onEmit = vi.fn();
+  const emit = vi.fn();
+  const nodes = [{ id: '7', cell: 7, x: 0, y: 0 }, { id: '8', x: 1, y: 1 }];
+  const { container } = render(<VizNetwork keyField="stop" nodes={nodes} edges={[]} onEmit={onEmit} walk={{ field: 'from', emit }} />);
+  for (const id of ['7', '8']) {
+    fireEvent.click(container.querySelector(`[data-node="${id}"]`)!);
+    fireEvent.click(container.querySelector(`[data-node="${id}"]`)!, { altKey: true });
+  }
+  expect(onEmit.mock.calls.map(([act]) => act.rawValue)).toEqual([7, '8']);
+  expect(emit.mock.calls.map(([act]) => act.rawValue)).toEqual([7, '8']);
+});

@@ -80,6 +80,8 @@ describe('a dashboard reopened after a page reload', () => {
     const state = reopen(next);
     expect(next.addResult(state, { ...loans, revision: 2 })).toBe(state);
     expect(next.addResult(state, { ...loans, rows: [] })).toBe(state);
+    const plain = JSON.parse(text) as ConversationState;
+    expect(next.addResult(plain, { ...loans, rows: [] })).toBe(plain);
   });
 
   it('does not compare a pin and a dashboard from two page loads', () => {
@@ -105,6 +107,20 @@ describe('a dashboard reopened after a page reload', () => {
     expect(streams(gone)).toEqual(['wait', 'returns']);
     for (const result of [state, gone]) expect(reopen(first, JSON.stringify(result))).toEqual(result);
   });
+
+  it('keeps a panel dismissed when either page dismissed it, and once in the list when both did', () => {
+    const newest = { ...loans, revision: 4 };
+    // Page one dismisses it. Page two does not know that name and shows its own panel.
+    const hidden = first.dismissPanel(saved, saved.panels[1]!.id);
+    const shown = next.addResult(reopen(next, JSON.stringify(hidden)), newest);
+    expect(streams(shown)).toEqual(['wait', 'returns', 'loans']);
+    const both = next.dismissPanel(shown, shown.panels[2]!.id);
+    for (const document of [shown, both]) {
+      const state = first.addResult(reopen(first, JSON.stringify(document)), newest);
+      expect(streams(state)).toEqual(['wait', 'returns']);
+      expect(state.dismissed).toEqual(hidden.dismissed);
+    }
+  });
 });
 
 describe('what stays as it was', () => {
@@ -122,6 +138,14 @@ describe('what stays as it was', () => {
     const mixed = { ...state.panels[0]!, snapshot: saved.panels[0]!.snapshot };
     expect(next.readPanel(mixed, find)).toBeUndefined();
     expect(next.inspectPanel(state, mixed, find)).toEqual({ status: 'changed' });
+  });
+
+  it('does not take a pin with names from two other page loads for one of either', async () => {
+    const third = await load();
+    const state = third.addResult(reopen(third), wait);
+    const other = next.addResult(reopen(next), wait).panels[0]!;
+    const mixed = { ...saved.panels[0]!, snapshot: other.snapshot };
+    expect(third.inspectPanel(state, mixed, find)).toEqual({ status: 'invalid' });
   });
 
   it('leaves host identities alone, before and after a reload', () => {

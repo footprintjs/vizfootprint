@@ -25,5 +25,7 @@ it('reads a node key as the edges hold it, and the node’s own key where they h
   expect(endpointKeyOf(layer('7', 7), seven)).toBe(7);
   expect(endpointKeyOf(layer(8), seven)).toBe(7);
   expect(endpointKeyOf(layer(7), { id: '7', x: 0, y: 0 })).toBe(7);
+  const day = new Date(0);
+  expect(endpointKeyOf(layer(day), { id: String(day), x: 0, y: 0 })).toBe(String(day));
   expect(endpointKeyOf(layer(null), { id: 'null', x: 0, y: 0 })).toBe('null');
 });
