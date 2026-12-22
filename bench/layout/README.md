@@ -231,6 +231,17 @@ read no edges and time the layout of 1,000 unconnected nodes; a resolved call is
 not a run either, since a pre-run honesty gate resolves in about no time. It
 never reports a number it did not get.
 
+## The other layout: `layered`
+
+    npm run bench:layered           # writes layered-results.json + layered-table.md
+
+`layered` refuses above `LAYERED_STEP_CAP`, and [layered-table.md](layered-table.md) is where that number comes from. Its cost does not follow the nodes. An edge that passes a layer needs a stand-in there, so a step is one node, or one layer an edge goes down. `layered-shapes.ts` builds six shapes that cost the same number of steps, and `layered-entry.ts` times each at four sizes:
+
+- **`long edges` and `wide` hurt most**, because nearly every step is a stand-in that is sorted and pulled 24 times. `random`, with circles and several pieces, costs about the same per step.
+- `lone`, `line` and `dense` cost far less per step. They have few or no crossings to remove, or no stand-ins.
+
+At 50,000 steps the worst shapes take 0.6 to 0.8 seconds in the recorded run, which is about as long as a person should wait for one act. That is the ceiling. The page also shows the processor time, because other work on the machine disturbs the wall clock more. Two controls void the page: a clock that misreads a block of 40 ms, and a shape that does not cost more when it grows.
+
 ## Where the code lives
 
 | file | one job |
@@ -243,6 +254,9 @@ never reports a number it did not get.
 | `run.mjs` | refuse-if-not-landed, check the contract's exports, bundle, spawn, write `layout-results.json` + `layout-table.md` |
 | `table.test.ts` | the renderer's acceptance: one live results object, one full of refusals and voids |
 | `layout.test.ts` | the acceptance: part A today, part B the day the layout lands |
+| `layered.mjs`, `layered-entry.ts`, `layered-table.mjs` | the same three jobs for `layered` |
+| `layered-shapes.ts` | the six shapes, each built to a number of steps |
+| `layered.test.ts` | the shapes cost what they are asked to, and a dead control voids the page |
 
 ## Knobs
 

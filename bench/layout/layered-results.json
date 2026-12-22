@@ -1,0 +1,281 @@
+{
+ "node": "v24.21.0",
+ "platform": "darwin arm64",
+ "cpu": "Apple M5 Pro",
+ "generatedAt": "2026-12-22T03:12:57.525Z",
+ "reps": 5,
+ "cap": 50000,
+ "controls": {
+  "clockAskedMs": 40,
+  "clockReadMs": 40,
+  "clock": true,
+  "grows": true,
+  "live": true
+ },
+ "rows": [
+  {
+   "shape": "lone",
+   "nodes": 12500,
+   "edges": 0,
+   "layers": 1,
+   "steps": 12500,
+   "wallMs": 27.8,
+   "wallMinMs": 27.6,
+   "cpuMs": 44.2,
+   "usPerStep": 3.5
+  },
+  {
+   "shape": "lone",
+   "nodes": 25000,
+   "edges": 0,
+   "layers": 1,
+   "steps": 25000,
+   "wallMs": 50.9,
+   "wallMinMs": 47.9,
+   "cpuMs": 50.4,
+   "usPerStep": 2
+  },
+  {
+   "shape": "lone",
+   "nodes": 50000,
+   "edges": 0,
+   "layers": 1,
+   "steps": 50000,
+   "wallMs": 104.9,
+   "wallMinMs": 99.8,
+   "cpuMs": 107.1,
+   "usPerStep": 2.1
+  },
+  {
+   "shape": "lone",
+   "nodes": 100000,
+   "edges": 0,
+   "layers": 1,
+   "steps": 100000,
+   "wallMs": 219.3,
+   "wallMinMs": 204.6,
+   "cpuMs": 232,
+   "usPerStep": 2.3
+  },
+  {
+   "shape": "line",
+   "nodes": 6250,
+   "edges": 6249,
+   "layers": 6250,
+   "steps": 12499,
+   "wallMs": 16.4,
+   "wallMinMs": 13.8,
+   "cpuMs": 25.1,
+   "usPerStep": 2
+  },
+  {
+   "shape": "line",
+   "nodes": 12500,
+   "edges": 12499,
+   "layers": 12500,
+   "steps": 24999,
+   "wallMs": 42.3,
+   "wallMinMs": 30.2,
+   "cpuMs": 41.6,
+   "usPerStep": 1.7
+  },
+  {
+   "shape": "line",
+   "nodes": 25000,
+   "edges": 24999,
+   "layers": 25000,
+   "steps": 49999,
+   "wallMs": 81.2,
+   "wallMinMs": 59.2,
+   "cpuMs": 124.3,
+   "usPerStep": 2.5
+  },
+  {
+   "shape": "line",
+   "nodes": 50000,
+   "edges": 49999,
+   "layers": 50000,
+   "steps": 99999,
+   "wallMs": 155.4,
+   "wallMinMs": 129.4,
+   "cpuMs": 208,
+   "usPerStep": 2.1
+  },
+  {
+   "shape": "dense",
+   "nodes": 224,
+   "edges": 12544,
+   "layers": 2,
+   "steps": 12768,
+   "wallMs": 10.4,
+   "wallMinMs": 9.8,
+   "cpuMs": 13.7,
+   "usPerStep": 1.1
+  },
+  {
+   "shape": "dense",
+   "nodes": 316,
+   "edges": 24964,
+   "layers": 2,
+   "steps": 25280,
+   "wallMs": 19.4,
+   "wallMinMs": 19.2,
+   "cpuMs": 19,
+   "usPerStep": 0.8
+  },
+  {
+   "shape": "dense",
+   "nodes": 448,
+   "edges": 50176,
+   "layers": 2,
+   "steps": 50624,
+   "wallMs": 38.1,
+   "wallMinMs": 32.1,
+   "cpuMs": 37.9,
+   "usPerStep": 0.7
+  },
+  {
+   "shape": "dense",
+   "nodes": 632,
+   "edges": 99856,
+   "layers": 2,
+   "steps": 100488,
+   "wallMs": 61.8,
+   "wallMinMs": 60.4,
+   "cpuMs": 60,
+   "usPerStep": 0.6
+  },
+  {
+   "shape": "long edges",
+   "nodes": 100,
+   "edges": 238,
+   "layers": 100,
+   "steps": 12552,
+   "wallMs": 82,
+   "wallMinMs": 79.6,
+   "cpuMs": 81.9,
+   "usPerStep": 6.5
+  },
+  {
+   "shape": "long edges",
+   "nodes": 100,
+   "edges": 396,
+   "layers": 100,
+   "steps": 25071,
+   "wallMs": 232.2,
+   "wallMinMs": 228.6,
+   "cpuMs": 223.8,
+   "usPerStep": 8.9
+  },
+  {
+   "shape": "long edges",
+   "nodes": 100,
+   "edges": 756,
+   "layers": 100,
+   "steps": 50017,
+   "wallMs": 588.3,
+   "wallMinMs": 542.7,
+   "cpuMs": 588.2,
+   "usPerStep": 11.8
+  },
+  {
+   "shape": "long edges",
+   "nodes": 100,
+   "edges": 1703,
+   "layers": 100,
+   "steps": 100027,
+   "wallMs": 1837.2,
+   "wallMinMs": 1384.3,
+   "cpuMs": 1852.8,
+   "usPerStep": 18.5
+  },
+  {
+   "shape": "wide",
+   "nodes": 79,
+   "edges": 1303,
+   "layers": 11,
+   "steps": 12407,
+   "wallMs": 133.1,
+   "wallMinMs": 119.3,
+   "cpuMs": 137.2,
+   "usPerStep": 11.1
+  },
+  {
+   "shape": "wide",
+   "nodes": 109,
+   "edges": 2608,
+   "layers": 11,
+   "steps": 25217,
+   "wallMs": 292.6,
+   "wallMinMs": 268.7,
+   "cpuMs": 279.9,
+   "usPerStep": 11.1
+  },
+  {
+   "shape": "wide",
+   "nodes": 151,
+   "edges": 5191,
+   "layers": 11,
+   "steps": 50711,
+   "wallMs": 728.8,
+   "wallMinMs": 628.8,
+   "cpuMs": 691.4,
+   "usPerStep": 13.6
+  },
+  {
+   "shape": "wide",
+   "nodes": 209,
+   "edges": 10208,
+   "layers": 11,
+   "steps": 100417,
+   "wallMs": 1391.8,
+   "wallMinMs": 1261.8,
+   "cpuMs": 1371.3,
+   "usPerStep": 13.7
+  },
+  {
+   "shape": "random",
+   "nodes": 514,
+   "edges": 771,
+   "layers": 90,
+   "steps": 12228,
+   "wallMs": 131.7,
+   "wallMinMs": 126.9,
+   "cpuMs": 125.9,
+   "usPerStep": 10.3
+  },
+  {
+   "shape": "random",
+   "nodes": 727,
+   "edges": 1091,
+   "layers": 117,
+   "steps": 21752,
+   "wallMs": 254.4,
+   "wallMinMs": 244.1,
+   "cpuMs": 253.4,
+   "usPerStep": 11.6
+  },
+  {
+   "shape": "random",
+   "nodes": 1029,
+   "edges": 1544,
+   "layers": 180,
+   "steps": 48745,
+   "wallMs": 676.4,
+   "wallMinMs": 665.9,
+   "cpuMs": 673.2,
+   "usPerStep": 13.8
+  },
+  {
+   "shape": "random",
+   "nodes": 1455,
+   "edges": 2183,
+   "layers": 168,
+   "steps": 68288,
+   "wallMs": 987.2,
+   "wallMinMs": 951.1,
+   "cpuMs": 1014.7,
+   "usPerStep": 14.9
+  }
+ ]
+}
