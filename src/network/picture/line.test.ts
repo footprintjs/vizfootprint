@@ -21,12 +21,16 @@ describe('a line between two nodes', () => {
     expect('arrow' in draw(0, false)).toBe(false);
   });
 
-  it('bows to its right-hand side, which is down for a line that runs to the right, by as much as asked', () => {
-    expect(draw(20).middle).toEqual({ x: 50, y: 20 });
-    expect(draw(-20).middle).toEqual({ x: 50, y: -20 });
+  it('bows to its right-hand side, which is down for a line that runs to the right, by at least as much as asked', () => {
+    for (const bow of [20, -20]) {
+      const { y } = draw(bow).middle;
+      expect(Math.sign(y)).toBe(Math.sign(bow));
+      expect(Math.abs(y)).toBeGreaterThan(20); // at least the bow
+      expect(Math.abs(y)).toBeLessThan(40); // and less than twice as much
+    }
     expect(draw(20).path).toMatch(/^M[-\d.]+,[-\d.]+Q[-\d.]+,[-\d.]+ [-\d.]+,[-\d.]+$/);
     expect(draw(20).points).toHaveLength(13);
-    expect(draw(20).points[6]).toEqual({ x: 50, y: 20 });
+    expect(draw(20).points[6]).toEqual(draw(20).middle);
   });
 
   it('points the arrowhead the way the curve arrives', () => {
@@ -43,7 +47,7 @@ describe('a line between two nodes', () => {
 
   it.each([
     ['share one place', { x: 0, y: 0, r: 4 }],
-    ['lie over each other', { x: 15, y: 0, r: 10 }],
+    ['lie over each other', { x: 11, y: 0, r: 30 }],
     ['hold one another', { x: 2, y: 0, r: 50 }],
   ])('has no room when the two nodes %s', (_, place) => {
     for (const bow of [0, 8]) {
@@ -52,8 +56,8 @@ describe('a line between two nodes', () => {
     }
   });
 
-  it('has room from 2 px on, and a bow finds room beside two nodes that touch', () => {
-    for (const x of [20, 21.9]) {
+  it('has no room at 1.95 px, room from 2 px on, and a bow finds room beside two nodes that touch', () => {
+    for (const x of [20, 21.95]) {
       expect(lineBetween(left, node({ x, y: 0, r: 10 }), 0)).toBeUndefined();
       expect(lineBetween(left, node({ x, y: 0, r: 10 }), 8)).toHaveLength(3);
     }

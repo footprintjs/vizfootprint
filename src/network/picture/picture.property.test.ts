@@ -1,7 +1,7 @@
 /** What must hold for every network, over random ones from fixed seeds. */
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
-import { samples } from './network.fixture.js';
+import { networkOfPairs, samples } from './network.fixture.js';
 import { networkPicture } from './picture.js';
 import type { NetworkMark, PlacedShape, Point } from './types.js';
 
@@ -48,6 +48,33 @@ describe('every picture', () => {
     }
     expect(lines).toBeGreaterThan(2000);
   });
+
+  it('leaves and arrives from outside, so no arrowhead lies under the node it points at', () => {
+    // Two nodes, near and far, in every direction, with a third between them for the lines to go around.
+    let bowed = 0;
+    const shapes: [PlacedShape, PlacedShape][] = [
+      [{ x: 0, y: 0, width: 120, height: 40 }, { x: 0, y: 0, width: 120, height: 40 }], [{ x: 0, y: 0, r: 20 }, { x: 0, y: 0, r: 20 }],
+      [{ x: 0, y: 0, width: 30, height: 90 }, { x: 0, y: 0, r: 8 }], [{ x: 0, y: 0, r: 40 }, { x: 0, y: 0, width: 80, height: 24 }],
+    ];
+    for (const [s, shape] of shapes) for (const around of [false, true]) for (const count of [1, 2, 3, 4]) for (const both of [false, true]) {
+      const network = networkOfPairs(3, Array.from({ length: count }, (_, i) => (both && i % 2 ? [1, 0] : [0, 1])));
+      for (let x = -320; x <= 320; x += 40) for (const y of [-300, -88, -45, 0, 60, 120, 333]) {
+        const places = [s, { ...shape, x, y }, { x: x / 2, y: y / 2, r: 12 }];
+        for (const { edge, points, arrow, source, target } of networkPicture(network, places, { around }).edges) {
+          const name = `edge ${edge} of ${count} to ${x},${y}, ${JSON.stringify([s, shape])}, around ${around}`;
+          const [from, to] = [places[source]!, places[target]!];
+          const outside = (place: PlacedShape, a: Point, b: Point) => Array.from({ length: 21 }, (_, k) => k / 20)
+            .every((t) => !within(place, { x: a.x * (1 - t) + b.x * t, y: a.y * (1 - t) + b.y * t }, 1e-6));
+          const base = { x: (arrow![1]!.x + arrow![2]!.x) / 2, y: (arrow![1]!.y + arrow![2]!.y) / 2 };
+          expect(outside(to, points.at(-2)!, points.at(-1)!), `the last piece, ${name}`).toBe(true);
+          expect(outside(to, base, arrow![0]!), `the arrowhead, ${name}`).toBe(true);
+          expect(outside(from, points[0]!, points[1]!), `the first piece, ${name}`).toBe(true);
+          if (points.length > 2) bowed++;
+        }
+      }
+    }
+    expect(bowed).toBeGreaterThan(5000);
+  }, 60_000);
 
   it('gives no two edges of one bundle the same path', () => {
     for (const { name, picture } of pictures) {

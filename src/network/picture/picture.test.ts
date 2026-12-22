@@ -61,7 +61,8 @@ describe('edges between one pair', () => {
       for (const { edge, middle } of edges) expect(markAt(middle, 14)).toEqual({ edge });
       const [first, last] = [edges[0]!.middle, edges.at(-1)!.middle];
       const widest = Math.max(...edges.map(({ middle }) => Math.max(Math.hypot(middle.x - first.x, middle.y - first.y), Math.hypot(middle.x - last.x, middle.y - last.y))));
-      expect(widest).toBeLessThan(132);
+      expect(widest).toBeGreaterThan(Math.min(22, 132 / count) * (count - 1)); // a line passes at least its bow off
+      expect(widest).toBeLessThan(264); // and less than twice as much
     }
   });
 
@@ -89,14 +90,15 @@ describe('going around', () => {
     expect(straight.edges[0]!.path).toBe('M10,0L390,0');
     expect(straight.counts.edgesBehindNodes).toBe('not checked');
     expect(led.counts.edgesBehindNodes).toBe(0);
-    expect(led.edges[0]!.middle).toEqual({ x: 200, y: 44 }); // 20 px is the box, 22 px would be too close
+    expect(led.edges[0]!.middle.x).toBe(200);
+    expect(led.edges[0]!.middle.y).toBeCloseTo(46.01, 2); // the second step to the right: the first runs too close to the box
   });
 
   it('keeps a two-way pair on its own sides, and runs each edge from its source', () => {
     const [there, back] = [[0, 1], [1, 0]] as const;
     for (const pairs of [[there, back], [back, there]]) {
       const { edges } = networkPicture(networkOfPairs(3, pairs), inTheWay, { around: true });
-      expect(edges.map(({ middle }) => middle.y)).toEqual(pairs.map((pair) => (pair === there ? 33 : -33)));
+      expect(edges.map(({ middle }) => Math.round(middle.y))).toEqual(pairs.map((pair) => (pair === there ? 35 : -35)));
       expect(edges.map(({ points }) => points[0]!.x < 200)).toEqual(pairs.map((pair) => pair === there));
       expect(edges.map(({ arrow }) => arrow![0]!.x < 200)).toEqual(pairs.map((pair) => pair === back));
     }

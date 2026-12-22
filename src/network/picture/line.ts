@@ -10,17 +10,17 @@ const PIECES = 12; // straight pieces a curve is measured and pressed by
 const HEAD = 8; // px, tip to base
 
 /**
- * A line from `s` to `t` that passes `bow` px to the right of the point half way between them (y grows downward).
- * Undefined when the two shapes leave no room for it to be seen.
+ * A line from `s` to `t` that bows to its right (y grows downward). Its middle stop stands twice `bow` px off the
+ * straight way, and both ends aim at that stop, so the line leaves and arrives from outside. It passes at least `bow`
+ * and less than twice `bow` px off. Undefined when the two shapes leave no room for it to be seen.
  */
 export function lineBetween(s: PlacedNode, t: PlacedNode, bow: number): Route | undefined {
   const dx = t.x - s.x, dy = t.y - s.y, far = Math.hypot(dx, dy);
   if (!far) return undefined;
-  const top = { x: s.x + dx / 2 - (dy / far) * bow, y: s.y + dy / 2 + (dx / far) * bow };
-  const from = borderToward(s, top), to = borderToward(t, top);
+  const stop = { x: s.x + dx / 2 - (dy / far) * bow * 2, y: s.y + dy / 2 + (dx / far) * bow * 2 };
+  const from = borderToward(s, bow ? stop : t), to = borderToward(t, bow ? stop : s);
   if (!from || !to || holds(t, from) || holds(s, to) || Math.hypot(to.x - from.x, to.y - from.y) < SEEN) return undefined;
-  // A curve of three stops passes half way between its middle stop and the middle of its ends.
-  return bow ? [from, { x: 2 * top.x - (from.x + to.x) / 2, y: 2 * top.y - (from.y + to.y) / 2 }, to] : [from, to];
+  return bow ? [from, stop, to] : [from, to];
 }
 
 /** An edge from a node to itself: a loop at its top right corner. Its two middle stops stand `size` px out, and the curve reaches a little less than half as far. */

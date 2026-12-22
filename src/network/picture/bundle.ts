@@ -9,7 +9,7 @@ export interface Bundle {
   readonly edges: readonly number[];
 }
 
-const SPREAD = 132; // px between the outermost lines of a bundle, at most
+const SPREAD = 132; // px between the bows of the outermost lines of a bundle, at most
 
 /** Every bundle whose two nodes are drawn, in the order of its first edge. */
 export function bundlesOf({ nodes, edges }: NetworkShape, isPlaced: (node: number) => boolean): Bundle[] {
@@ -24,7 +24,7 @@ export function bundlesOf({ nodes, edges }: NetworkShape, isPlaced: (node: numbe
   return [...bundles.values()];
 }
 
-/** Px from one line of a bundle to the next: `usual`, or less when that would pass the spread. */
+/** Px from one bow of a bundle to the next: `usual`, or less when that would pass the spread. */
 export const stepOf = (count: number, usual: number): number => Math.min(usual, SPREAD / count);
 
 /**
