@@ -26,7 +26,7 @@ const line: NetworkLayout = {
 layoutAnalysis({ layout: line, options: { step: 160 }, table: 'items', key: 'item', edges: 'steps' });
 ```
 
-A definition kept as JSON can only name a built-in, so a layout of your own is passed in code. `vizfootprint/analysis` exports the slot's types (`NetworkLayout`, `LayoutInput`, `NodeSize`, `NodePlace`) with `layered` and `grid`. They are **Experimental** and may still change.
+A definition kept as JSON can only name a built-in, so a layout of your own is passed in code. `vizfootprint/analysis` exports the slot's types (`NetworkLayout`, `LayoutInput`, `NodeSize`, `NodePlace`) with `layered` and `grid`. For a chart that finds the places itself it also has [`stress`, whose steps have a length, and `networkMap`](drawn/README.md). They are **Experimental** and may still change.
 
 - **y grows downward in a layout, and upward in the columns**, because the chart draws a larger y higher up. `placesOf` hands the answer on as it is, and the act turns it over once with `turnOver`. `stress` counts y upward itself, so its adapter turns its answer over first. Twice gives the exact number back, and a zero keeps its sign, so its recorded bytes never moved.
 - **The answer is judged in one place.** One answer for each node, `x` and `y` as finite numbers or `null`, else the act is refused by the layout's name: `the layout "line" must answer one place per node; nodes: 4, places answered: 3`. A layout that throws, or answers a promise, is refused the same way.

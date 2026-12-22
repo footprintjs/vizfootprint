@@ -10,10 +10,9 @@ import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { ownClause, networkSelected } from '../../binding/network/chosen.js';
 import { networkDescription } from '../../binding/network/description.js';
 import { networkSurface, type NetworkSurface, type NetworkSurfaceFrame, type NetworkSurfaceState } from '../../binding/network/surface.js';
-import { markWords, networkNotes, plainName } from '../../binding/network/words.js';
+import { blank, markWords, networkNotes } from '../../binding/network/words.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
 import { thrownWords } from '../../contract/layers/failure.js';
-import { keyCell } from '../../contract/rowValues.js';
 import { announce } from '../../primitives/announce.js';
 import { numberText } from '../../primitives/amount.js';
 import { toHost } from '../../primitives/hostError.js';
@@ -25,9 +24,10 @@ import { useTextScale } from '../../theme/TextScale.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { useMarkWarnings } from '../frameWarnings/markWarnings.js';
 import { markOutline, useMarkScreen } from '../markScreen.js';
-import { shapesOf, useDrawnNetwork, type DrawnNetwork } from './joined.js';
+import { NO_CHANNELS, shapesOf, useDrawnNetwork, type DrawnNetwork } from './joined.js';
 import { captionAnchor, captionY, gestureDesc, nearOf, PAD } from './layout.js';
 import { EdgeMark, NodeMark, type ReportThrown } from './marks.js';
+import { keyText, nodeName } from './nodeName.js';
 import { useReading, type NetworkReading } from './reading.js';
 import type { NetworkMarkState, NetworkNode, VizNetworkProps } from './types.js';
 import { walkGesture } from './walkGesture.js';
@@ -56,24 +56,16 @@ const NO_SET = { values: [], exclude: false } as const;
 const failureNote = (what: string, { length, 0: first }: readonly unknown[]): string[] => (length === 0 ? []
   : [`${length} ${length === 1 ? `${what} has` : `${what}s have`} the plain drawing, because ${length === 1 ? 'its' : 'their'} own threw ${thrownWords(first)}.`]);
 
-/** A node's key as text: its id, and a date as the words beside the chart say it. */
-function keyText({ id, cell }: Pick<NetworkNode, 'id' | 'cell'>): string {
-  const key = keyCell(cell).cell;
-  return key instanceof Date ? plainName(key) : id;
-}
-/** What a node is called: its caption, or its key when it has none. */
-const nameFor = (node: NetworkNode): string => (node.label?.trim() ? node.label : keyText(node));
-
 const isNode = (mark: NetworkMark | undefined, node: number): boolean => mark !== undefined && 'node' in mark && mark.node === node;
 const isEdge = (mark: NetworkMark | undefined, edge: number): boolean => mark !== undefined && 'edge' in mark && mark.edge === edge;
 
 const without = (errors: readonly unknown[], gone: unknown): readonly unknown[] => { const at = errors.findIndex((error) => Object.is(error, gone)); return errors.filter((_, i) => i !== at); };
 
 /** What both slots threw, in order, for as long as the marks stand. The first is the one that is said, and handed to the host once. */
-function useFailures(misshapen: ReadonlyMap<number, unknown>) {
+function useFailures(misshapen: readonly unknown[]) {
   const [thrown, setThrown] = useState({ node: NONE, edge: NONE });
   const reportThrown = useCallback<ReportThrown>((what, error, change) => setThrown((now) => ({ ...now, [what]: change === 1 ? [...now[what], error] : without(now[what], error) })), []);
-  const node = [...misshapen.values(), ...thrown.node];
+  const node = [...misshapen, ...thrown.node];
   const { edge } = thrown;
   const [nodeNote, edgeNote] = [failureNote('node', node.slice(0, 1))[0], failureNote('edge', edge.slice(0, 1))[0]];
   const latest = useRef({ node, edge });
@@ -93,6 +85,7 @@ interface DrawingProps {
 
 function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps): JSX.Element {
   const { viewId = 'network', keyField, selection, edgeSelection, onEmit, walk, edgePress, width = 420, height = 340 } = props;
+  const { nodeChannels: channels = NO_CHANNELS, node: slot, layout } = props;
   const { network, picture, columns } = drawn;
   const { drawnSet, reached } = reading;
   // a selection on another column holds no key of a node, and below, none of an edge
@@ -110,19 +103,34 @@ function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps):
 
   // ── what is drawn, in words ────────────────────────────────────────────────
   const { source, target } = props.ends?.labels ?? {};
-  const names = useMemo(() => new Map(picture.nodes.map(({ key, row }) => [key, nameFor(props.nodes[row]!)])), [picture, props.nodes]);
-  const frame = useMemo((): NetworkSurfaceFrame => ({
+  const frame = useMemo((): NetworkSurfaceFrame => {
+    const named = new Map(picture.nodes.map(({ key, row }) => [key, props.nodes[row]!]));
+    const nameOf = (key: unknown) => nodeName(named.get(key)!);
+    return {
     network, picture, columns, title, labels: { ...(source !== undefined && { source }), ...(target !== undefined && { target }) },
-    selection, edgeSelection, nameOf: (key) => names.get(key)!,
-  }), [network, picture, columns, title, source, target, selection, edgeSelection, names]);
+    selection, edgeSelection, nameOf,
+    // all a node says by itself
+    wordsOf(key) {
+      try {
+        return slot?.words?.(named.get(key)!, { textScale, channels }) ?? nameOf(key);
+      } catch (error) {
+        toHost(error);
+        return nameOf(key);
+      }
+    },
+    };
+  }, [network, picture, columns, title, source, target, selection, edgeSelection, props.nodes, slot, channels, textScale]);
   const chosen = useMemo(() => networkSelected(frame), [frame]);
   const hovered = nodeUnder(pointed, drawn, props) ?? nodeUnder(focused, drawn, props);
+  // the columns the nodes say more with stand beside the key and the ends: a name and a label for each, never a cell.
+  // A plain circle says its name and no more
   useChartDescription(() => ({
-    ...networkDescription(frame), viewId,
+    ...networkDescription(frame, slot ? channels : channels.label && { label: channels.label }), viewId,
     hover: { hovered: hovered === undefined ? null : new Set([hovered.id]) },
     actions: picture.nodes.length ? ['hover', ...(onEmit || edgePress ? ['select'] : []), ...(walk ? ['walk'] : [])] : [],
   }));
-  const { reportThrown, notes: failed } = useFailures(misshapen);
+  // a layout may have no place for a node that was measured, and what is not drawn has no plain drawing either
+  const { reportThrown, notes: failed } = useFailures(picture.nodes.flatMap(({ row }) => (misshapen.has(row) ? [misshapen.get(row)] : [])));
   const keyless = edgePress ? picture.edges.filter(({ key }) => key == null).length : 0;
   const { groups, report } = useMarkWarnings([], { groups: [
     // the first sentence says what is drawn, and the second which way: only what is not drawn is news beside the drawing
@@ -169,15 +177,16 @@ function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps):
   useIsomorphicLayoutEffect(() => { live.current = { act, title }; });
   const [nodePort, edgePort] = [props.locate, edgePress?.locate];
   useIsomorphicLayoutEffect(() => {
+    const locate = { ...(nodePort && { nodes: nodePort }), ...(edgePort && { edges: edgePort }) };
     const mounted = networkSurface(svgRef.current!, {
       label: live.current.title, act: (gesture) => live.current.act(gesture), say: announce, onState: setTold,
       sink: undefined, // `useChartDescription` above speaks to the assistant
-      locate: { ...(nodePort && { nodes: nodePort }), ...(edgePort && { edges: edgePort }) },
+      locate: layout ? layout.ports(locate, svgRef) : locate,
     });
     surface.current = mounted;
     return () => mounted.dispose();
-  }, [nodePort, edgePort]);
-  useIsomorphicLayoutEffect(() => { surface.current!.show(frame); }, [frame, nodePort, edgePort]);
+  }, [nodePort, edgePort, layout]);
+  useIsomorphicLayoutEffect(() => { surface.current!.show(frame); }, [frame, nodePort, edgePort, layout]);
 
   // ── how each mark stands ───────────────────────────────────────────────────
   const near = nearOf(hovered?.id ?? null, reading.edges);
@@ -204,17 +213,19 @@ function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps):
   const bodies = useMemo(() => screenMark && new Map(picture.nodes.map((mark) => {
     const node = props.nodes[mark.row]!;
     const held = set.exclude ? inSet(node.id, drawnSet) : chosen(mark);
-    return [mark.node, screenMark({ address: [node.id], label: props.showNodeLabels ? nameFor(node) : keyText(node), measure: mark.edgeCount, outline: markOutline(held, set.exclude) })];
-  })), [screenMark, picture, props.nodes, props.showNodeLabels, chosen]);
+    return [mark.node, screenMark({ address: [node.id], label: props.showNodeLabels || channels.label ? nodeName(node) : keyText(node), measure: mark.edgeCount, outline: markOutline(held, set.exclude), inView: layout?.inView })];
+  })), [screenMark, picture, props.nodes, props.showNodeLabels, channels, chosen, layout]);
 
   const tooltip = pointed && [
-    markWords(frame, pointed, frame.nameOf!),
+    markWords(frame, pointed, frame.nameOf!, frame.wordsOf),
     ...('node' in pointed ? [onEmit && 'click to select or let go', asks && `alt-click ${asks.words(hovered!.id)}`] : [edgePress && 'click to select or let go']),
   ].filter(Boolean).join(' · ');
   const captioned = props.showEdgeLabels ? edges : props.edgeLabelsOnFocus ? edges.filter(({ state }) => state.pointed || state.focused || state.selected) : [];
 
-  return (
-    <><svg
+  // where a caption turns inward: the edges of the map, or of the chart
+  const { map } = drawn, [right, bottom] = map ? [map.x + map.width, map.y + map.height] : [width, height];
+  const svg = (
+    <svg
       ref={svgRef}
       className={`vzf-chart vzf-network vzf-net-picture${pointed && ('node' in pointed ? onEmit : edgePress) ? ' vzf-net-press' : ''}${props.className ? ' ' + props.className : ''}`}
       viewBox={drawn.viewBox}
@@ -235,32 +246,33 @@ function Drawing({ props, reading, drawn, textScale, misshapen }: DrawingProps):
         {nodes.map(({ mark, node, state }) => (
           <NodeMark
             key={mark.node} node={node} x={mark.x} y={mark.y} shape={mark} edgeCount={mark.edgeCount} {...(mark.edgesIn !== undefined && { edgesIn: mark.edgesIn, edgesOut: mark.edgesOut })} {...state}
-            textScale={textScale} draw={misshapen.has(mark.row) ? undefined : props.node?.draw} paint={props.colorOfNode?.(node)}
+            textScale={textScale} channels={channels} draw={misshapen.has(mark.row) ? undefined : props.node?.draw} paint={props.colorOfNode?.(node)}
             words={state.pointed ? tooltip : undefined} body={bodies?.get(mark.node)} reportThrown={reportThrown}
           />
         ))}
       </g>
       {captioned.length > 0 && (
         <g className="vzf-net-edge-labels" aria-hidden="true" pointerEvents="none">
-          {captioned.map(({ mark, edge, state }) => (edge.label?.trim() ? (
-            <text key={mark.edge} className={`vzf-net-edge-label${dimClass(!state.dimmed)}`} x={mark.middle.x} y={captionY(mark.middle.y, 6, 14, height)} textAnchor={captionAnchor(mark.middle.x, width)}>{edge.label}</text>
+          {captioned.map(({ mark, edge, state }) => (edge.label !== undefined && !blank(edge.label) ? (
+            <text key={mark.edge} className={`vzf-net-edge-label${dimClass(!state.dimmed)}`} x={mark.middle.x} y={captionY(mark.middle.y, 6, 14, bottom)} textAnchor={captionAnchor(mark.middle.x, right)}>{edge.label}</text>
           ) : null))}
         </g>
       )}
       {props.showNodeLabels && (
         <g className="vzf-net-node-labels" aria-hidden="true" pointerEvents="none">
           {nodes.map(({ mark, node, state }) => {
-            const label = node.label ?? keyText(node);
+            const label = node.label ?? keyText(node); // an empty label hides the caption (`NetworkNode.label`)
             const half = 'r' in mark ? mark.r : mark.height / 2;
-            return label.trim() ? (
-              <text key={mark.node} className={`vzf-net-node-label${dimClass(!state.dimmed)}`} x={mark.x} y={captionY(mark.y, half + 6, half + 14, height)} textAnchor={captionAnchor(mark.x, width)}>{label}</text>
+            return !blank(label) ? (
+              <text key={mark.node} className={`vzf-net-node-label${dimClass(!state.dimmed)}`} x={mark.x} y={captionY(mark.y, half + 6, half + 14, bottom)} textAnchor={captionAnchor(mark.x, right)}>{label}</text>
             ) : null;
           })}
         </g>
       )}
-      <MarginNotes groups={groups} x={PAD.l} y={PAD.t} />
-    </svg>{report}</>
+      {!layout && <MarginNotes groups={groups} x={PAD.l} y={PAD.t} />}
+    </svg>
   );
+  return <>{layout ? <layout.Frame svg={svgRef} drawn={drawn} focused={focused} height={height} groups={groups}>{svg}</layout.Frame> : svg}{report}</>;
 }
 
 /** The host's node under a mark, or nothing when the mark is an edge. */

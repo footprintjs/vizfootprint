@@ -7,12 +7,14 @@
  * | answers something React cannot draw        | draws that mark plain, says how many, tells the host the first |
  * | answers a shape with getters, or a place   | takes the sizes and nothing else                              |
  * | throws for a node that is not drawn        | was never asked                                               |
+ * | throws where a layout finds the places     | was asked for every node with a key, and says each cause once  |
  * | throws another error for each mark         | says and hands on the first of those that still stand         |
  */
 import { createElement, StrictMode, type ReactNode } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VizNetwork, type NetworkNode, type NetworkNodeMark, type VizNetworkProps } from '../VizNetwork.js';
+import { layered, type NetworkLayout } from 'vizfootprint/analysis';
+import { autoLayout, VizNetwork, type NetworkNode, type NetworkNodeMark, type VizNetworkProps } from '../VizNetwork.js';
 
 const told: unknown[] = [];
 beforeEach(() => {
@@ -71,6 +73,36 @@ describe('a shape', () => {
     expect(container.textContent).toContain('Not drawn: 1 node with no key, 1 node with no place.');
     expect(container.textContent).not.toContain('plain drawing');
     expect([[...new Set(asked)], told]).toEqual([['flour', 'dough', 'bread'], []]);
+  });
+});
+
+describe('a shape, where a layout finds the places', () => {
+  // no node has a position yet, and the last one has no key
+  const loose: NetworkNode[] = [...nodes, { id: 'null', x: 1, y: 1, row: { item: null } }].map((node) => ({ ...node, x: NaN, y: NaN }));
+  const said = (container: Element) => [...container.querySelectorAll('.vzf-net-notes text, .vzf-chart-refusal')].map(({ textContent }) => textContent).join(' ');
+  const draw = (shape: (node: NetworkNode) => { readonly r: number }, layout: NetworkLayout = layered) =>
+    render(chart({ nodes: loose, node: { shape, draw: dot }, layout: autoLayout(layout) })).container;
+
+  it('is asked for every node that has a key and for no other, and the layout gets its size', () => {
+    const asked: string[] = [], sizes: unknown[] = [];
+    const container = draw(({ id }) => { asked.push(id); return { r: 8 + asked.length }; }, { name: 'counted', place: (input) => { sizes.push(...input.nodes.map(({ width }) => width)); return layered.place(input); } });
+    expect([asked, sizes]).toEqual([['flour', 'dough', 'bread'], [18, 20, 22]]);
+    expect(container.querySelectorAll('[data-own]')).toHaveLength(3);
+    expect(said(container)).toContain('Not drawn: 1 node with no key.');
+  });
+
+  it('that throws is said once, also when the layout has no place for its node or no map at all', () => {
+    const shape = ({ id }: NetworkNode) => { if (id === 'bread') throw new Error('not measured'); return { r: 8 }; };
+    expect(said(draw(shape)).match(/not measured/g)).toHaveLength(1);
+    expect(told).toHaveLength(1);
+    cleanup();
+    const without = said(draw(shape, { name: 'short', place: (input) => layered.place(input).map((place, i) => (i === 2 ? null : place)) }));
+    expect(without).toContain('1 node with no place');
+    expect(without).not.toContain('plain drawing');
+    cleanup();
+    const none = draw(shape, { name: 'spiral', place: () => { throw new Error('too many turns'); } });
+    expect(none.textContent).toBe('this network cannot be drawn: the layout "spiral" stopped: too many turns');
+    expect(none.querySelectorAll('[role=status]')).toHaveLength(1);
   });
 });
 

@@ -12,7 +12,7 @@ import type { NetworkEdge, NetworkNode, VizNetworkProps } from './types.js';
 import { walkedNodes } from './walkedNodes.js';
 
 export interface NetworkReading {
-  /** The nodes and the edges that have a place. */
+  /** The nodes and the edges that have a place, or all of them where a layout finds the places. */
   readonly nodes: readonly NetworkNode[];
   readonly edges: readonly NetworkEdge[];
   readonly frame: Frame;
@@ -31,8 +31,9 @@ export interface NetworkReading {
 
 export function useReading(props: VizNetworkProps): NetworkReading {
   const { selection, edgeSelection, width = 420, height = 340 } = props;
-  const nodes = useMemo(() => props.nodes.filter(placedNode), [props.nodes]);
-  const edges = useMemo(() => props.edges.filter(placedEdge), [props.edges]);
+  const finds = Boolean(props.layout);
+  const nodes = useMemo(() => (finds ? props.nodes : props.nodes.filter(placedNode)), [finds, props.nodes]);
+  const edges = useMemo(() => (finds ? props.edges : props.edges.filter(placedEdge)), [finds, props.edges]);
 
   // THE WALK ALREADY LANDED reads back off the fold: its `ids` are the ANSWER a
   // gesture recorded, so the ego net on screen is the one that walk found and

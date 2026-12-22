@@ -819,7 +819,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 119 released · 0 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 119 released · 1 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -993,6 +993,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Released | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. 11.0.0. |
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
+| F113 | Testing | Boxes on a map the chart lays out | [One example to copy](ui/src/charts/VizNetwork/README.md#boxes-on-a-map-the-chart-lays-out): two plain tables, `boxNode()` and `autoLayout(layered)`. 120 random maps keep every text and every line where it belongs. A real session on text and on number keys presses, goes back in time and replays to the same map, with nothing about places in the record. One browser test looks at light, dark and forced colours. |
 | F112 | Released | Arrows and pressable edges in the ready network chart | [One guide](ui/src/charts/VizNetwork/README.md) for `VizNetwork`: a declared direction draws arrows, one prop makes edges selectable, two slots take your own SVG. Without them the chart keeps the bytes of 11.2.0, held by 480 generated cases. A real session presses, walks, goes back in time and replays to the same drawing. Released in 11.3.0. |
 | F111 | Released | Draw your own network | [One short program](ui/src/binding/network/README.md) from two tables to a drawing you can press, walk and hear. [One browser test](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/demo/network/README.md) puts React, D3 and a canvas through the same mouse, touch and keyboard gestures, on text and on number keys. The recorded steps and the words match after each one. Released in 11.3.0. |
 | F110 | Released | Roll up across a relation | `rollup` puts measures of another table's rows on each row they point at, along one declared relation. [Loans on books](examples/roll-up.mjs). Generated tables check it against a loop over every pair of rows and against `aggregate`. A key held as two types is refused. Released in 11.3.0. |

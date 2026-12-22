@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { NetworkBox, type BoxState } from './NetworkBox.js';
+import { NetworkBox, type NetworkBoxProps } from './NetworkBox.js';
 import { boxDrawing } from './drawing.js';
 import { boxSize } from './size.js';
 import { TONES, type BoxTexts } from './texts.js';
 
 const size = boxSize({ subtitle: 'what', status: 'state', tone: 'health' });
 const OVEN: BoxTexts = { name: 'Oven', subtitle: 'stone, with two doors and a clock', status: 'stopped', tone: 'bad', badge: '3' };
-function drawn(texts = OVEN, state: BoxState = {}, at = size): Element {
+function drawn(texts = OVEN, chosen?: NetworkBoxProps['chosen'], at = size): Element {
   const host = document.createElement('div');
-  host.innerHTML = `<svg>${renderToStaticMarkup(<NetworkBox texts={texts} size={at} x={200} y={100} {...state} />)}</svg>`;
+  host.innerHTML = `<svg>${renderToStaticMarkup(<NetworkBox texts={texts} size={at} chosen={chosen} />)}</svg>`;
   return host.querySelector('g')!;
 }
 const texts = (box: Element) => [...box.querySelectorAll('text')].map((t) => [t.className.baseVal, t.textContent, Number(t.getAttribute('x')), Number(t.getAttribute('y')), Number(t.getAttribute('font-size'))]);
@@ -18,7 +18,7 @@ const texts = (box: Element) => [...box.querySelectorAll('text')].map((t) => [t.
 describe('one box, drawn', () => {
   it('stands around its middle, from left to right on any page', () => {
     const box = drawn();
-    expect(box.getAttribute('transform')).toBe(`translate(${200 - size.width / 2},${100 - size.height / 2})`);
+    expect(box.getAttribute('transform')).toBe(`translate(${-size.width / 2},${-size.height / 2})`);
     expect(box.getAttribute('direction')).toBe('ltr');
   });
 
@@ -27,7 +27,7 @@ describe('one box, drawn', () => {
       const at = boxSize({ subtitle: 'what', status: 'state' }, { textScale });
       const { name, subtitle, status, badge, sign } = boxDrawing(OVEN, at);
       const small = 10 * textScale;
-      const box = drawn(OVEN, {}, at);
+      const box = drawn(OVEN, undefined, at);
       expect(texts(box)).toEqual([
         ['vzf-net-box-name', name.text, name.x, name.y, 12 * textScale],
         ...subtitle.map((line) => ['vzf-net-box-subtitle', line.text, line.x, line.y, small]),
@@ -55,20 +55,17 @@ describe('one box, drawn', () => {
     expect(new Set(shapes.flat()).size).toBe(6);
   });
 
-  it('wears its state on the border, which stays inside the box', () => {
-    const look = (state: BoxState) => {
-      const box = drawn(OVEN, state);
+  it('wears a selection on the border, which stays inside the box', () => {
+    const look = (chosen?: NetworkBoxProps['chosen']) => {
+      const box = drawn(OVEN, chosen);
       const ground = box.querySelector('.vzf-net-box-ground')!;
       const [x, width, y, height, stroke] = ['x', 'width', 'y', 'height', 'stroke-width'].map((name) => Number(ground.getAttribute(name))) as [number, number, number, number, number];
       expect([x - stroke / 2, y - stroke / 2, x + width + stroke / 2, y + height + stroke / 2]).toEqual([0, 0, size.width, size.height]);
       return [box.getAttribute('class'), stroke];
     };
-    expect(look({})).toEqual(['vzf-net-box', 1]);
-    expect(look({ chosen: 'selected' })).toEqual(['vzf-net-box vzf-selected', 2]);
-    expect(look({ chosen: 'excluded' })).toEqual(['vzf-net-box vzf-excluded', 2]);
-    expect(look({ focused: true })).toEqual(['vzf-net-box vzf-focused', 2]);
-    expect(look({ dimmed: true })).toEqual(['vzf-net-box vzf-dim', 1]);
-    expect(look({ chosen: 'selected', focused: true, dimmed: true })).toEqual(['vzf-net-box vzf-selected vzf-focused vzf-dim', 2]);
+    expect(look()).toEqual(['vzf-net-box', 1]);
+    expect(look('selected')).toEqual(['vzf-net-box vzf-selected', 2]);
+    expect(look('excluded')).toEqual(['vzf-net-box vzf-excluded', 2]);
   });
 
   it('is SVG and nothing else', () => {

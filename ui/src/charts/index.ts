@@ -25,8 +25,9 @@ export { VizFrame, FRAME_PADS, CAPTION_ROOM, isFrameChartKind, framePad, framePl
 export type { VizFrameProps, VizFrameLayer, FrameChartKind, FrameAxis, FrameLayerDraw, FramePad, FramePlotBox } from './VizFrame.js';
 // where a chart shows its one warning collection: a list above the plot, or a badge overlaid in its corner
 export type { WarningPlacement } from './frameWarnings/WarningNotes.js';
-export { VizNetwork } from './VizNetwork.js';
-export type { VizNetworkProps, NetworkNode, NetworkEdge, NetworkWalk, NetworkEdgePress, NetworkNodeSlot, NetworkNodeShape, NetworkNodeMark, NetworkEdgeMark, NetworkMarkState } from './VizNetwork.js';
+export { VizNetwork, autoLayout, type NetworkAutoLayout } from './VizNetwork.js';
+export { boxNode, type BoxNodeOptions } from './networkBox/boxNode.js';
+export type { VizNetworkProps, NetworkNode, NetworkEdge, NetworkWalk, NetworkEdgePress, NetworkNodeSlot, NetworkNodeShape, NetworkNodeMark, NetworkNodeSetting, NetworkNodeChannels, NetworkNodeColumn, NetworkEdgeMark, NetworkMarkState } from './VizNetwork.js';
 export { EncodingPicker } from './EncodingPicker.js';
 export type { EncodingPickerProps } from './EncodingPicker.js';
 // THE ONE binding law — "which field does this channel encode": the session's

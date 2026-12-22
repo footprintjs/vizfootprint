@@ -26,7 +26,7 @@ The metadata holds the dashboard revision, view ID, commit (null at the root), s
 
 Stock margin notices, date-order and legend warnings, and frame warning entries appear once beneath the plot. Mark titles, partial-hover marks and warning contributor names travel with it. Supply disclosures painted outside the mount through `provenance.warnings`. Set `caption: false` to hide the provenance line while keeping the metadata and visible warnings.
 
-This entry accepts a single mounted stock SVG plot made from static shapes, text and local definitions. It copies computed chart paint and uses the available local fonts. It refuses unsupported elements and unresolved paint references. Hosts can open and print the standalone SVG without a chart stylesheet or network request. Sheet-row CSV/TSV uses the existing `exportRows` entry.
+This entry accepts a single mounted stock SVG plot made from static shapes, text and local definitions. An SVG that holds nothing but notices, as beside a network map that scrolls, is no second plot. It copies computed chart paint and uses the available local fonts. It refuses unsupported elements and unresolved paint references. Hosts can open and print the standalone SVG without a chart stylesheet or network request. Sheet-row CSV/TSV uses the existing `exportRows` entry.
 
 Start at `index.ts` for binding and `binding.ts` for paint lifetime. `file.ts` combines the detached drawing with the record. `staticSvg.ts` and `appearance.ts` copy the plotted marks, `footer.ts` lays out the caption and warnings, and `read.ts` reads the file without mounting it.
 

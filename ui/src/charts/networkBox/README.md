@@ -1,11 +1,11 @@
 # A node drawn as a box
 
-A box shows a name, what the thing is, how it is doing and a small badge. [NetworkBox](NetworkBox.tsx) draws one from plain texts, a size and the state of its mark. It is SVG only, it measures nothing and it holds no state. No chart uses it yet.
+A box shows a name, what the thing is, how it is doing and a small badge. [boxNode](boxNode.tsx) hands it to the network chart: `networkRenderer({ node: boxNode() })`. [A whole example](../VizNetwork/README.md#boxes-on-a-map-the-chart-lays-out). [NetworkBox](NetworkBox.tsx) draws one from plain texts, a size and whether it is selected. It is SVG only, it measures nothing and it holds no state.
 
 ```tsx
 const size = boxSize({ subtitle: 'what', status: 'state', tone: 'health' }); // the columns that are bound, or nothing
-const texts = boxTexts({ key: 7, label: 'Oven', subtitle: 'stone', status: 'stopped', tone: 'bad', badge: 0 });
-<svg><NetworkBox texts={texts} size={size} x={100} y={60} chosen="selected" /></svg>
+const texts = boxTexts({ name: 'Oven', subtitle: 'stone', status: 'stopped', tone: 'bad', badge: 0 });
+<svg viewBox="-100 -60 200 120"><NetworkBox texts={texts} size={size} chosen="selected" /></svg> // around 0, 0
 boxName(texts); // 'Oven · stone · stopped (bad) · 0'
 ```
 
@@ -15,15 +15,16 @@ boxName(texts); // 'Oven · stone · stopped (bad) · 0'
 | [texts.ts](texts.ts) | from the cells of a row to texts, and to one accessible name |
 | [drawing.ts](drawing.ts) | where each text stands, cut to its room, as plain data |
 | [NetworkBox.tsx](NetworkBox.tsx) | the drawing, with the signs of the tones |
+| [boxNode.tsx](boxNode.tsx) | the node slot of the chart: from the bound columns and a row to the size, the drawing and the words |
 
 ## The rules
 
 1. **`boxSize` is the only place that says how big a box is.** The layout, the lines and the drawing ask it. It reads which channels are bound and the text scale, never the texts, so all boxes of a chart have one size. A width or a scale that is not above 0 gives the default. The badge stands beside the name and needs no row. The host may set the width. The least width is 80 px at text scale 1.
 2. **Letters are counted, not measured.** The words use the theme's fixed-width font, where a letter is 0.6 of its height, and [`linesToWidth`](../../primitives/scale/README.md) counts the columns. The sizes of the letters are attributes from `boxSize`, so the room and the letters cannot disagree. A theme that names a wider font, or a rare sign wider than two letters, can still reach past the room.
-3. **A cut shows "…", and the whole text is in `boxName`.** In small letters a number is one unbreakable word, because `1,2…` reads as a smaller one: it is drawn whole, or the text ends before it. A number is digits of any script with a sign, an exponent, direction marks, and `,` `.` `’` `'` `٬` `٫`, a no-break space, or a plain space before three digits between them. A date, a time, a range, `3/4` and `1.2×10⁵` are several numbers, and a unit or a word such as `million` is not part of one: a cut may fall between them. Direction isolates may stand around a number, not inside it.
-4. **A cell that is missing or blank says nothing, and so does one of invisible characters. A 0 is a value.** With no label the key is the name. A number in `label` or in the key names something, so it keeps its digits as a category on an axis does. Any other number is an amount: `1,234`.
+3. **A cut shows "…", and the whole text is in `boxName`.** In small letters a number is one unbreakable word, because `1,2…` reads as a smaller one: it is drawn whole, or the text ends before it. A number is digits of any script with a sign, an exponent, direction marks, and `,` `.` `，` `．` `’` `'` `٬` `٫`, a raised sign (`10⁻⁵`), a no-break space, or a plain space before three digits between them. A date, a time, a range, `3/4` and `1.2×10⁵` are several numbers. The minus in a range stays with the number before it, so no line starts with a minus that is none. A unit or a word such as `million` is not part of a number: a cut may fall between them. Direction isolates may stand around a number, not inside it.
+4. **A cell that is missing or blank says nothing, and so does one of invisible characters. A 0 is a value.** The chart says the name ([nodeName](../VizNetwork/nodeName.ts)): the label, or the key without one. A number there names something, so it keeps its digits as a category on an axis does. Any other number is an amount: `1,234`.
 5. **`tone` is one of `good`, `warning` and `bad`, spelled like that.** Anything else is neutral and has no sign. The three signs differ in outline and in the mark inside, so colour is never the only difference. A tone with no status beside it says its own word.
-6. **The state is worn on the border**, as on a circle: 2 px in the ink when selected or focused, dashed when excluded, faint when dimmed. The border is drawn inside the box, so a line that ends at the box ends at its border.
+6. **A selection is worn on the border**, as on a circle: 2 px in the ink when selected, dashed when left out. The border is drawn inside the box, so a line that ends at the box ends at its border. The chart fades a box, and draws the ring of the keyboard 3 px outside it. A box can be selected and wear the ring, and the two stay apart.
 
 ## Where the look comes from
 

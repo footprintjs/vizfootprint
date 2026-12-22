@@ -1,9 +1,11 @@
-import type { RenderEncodings, RenderLayer, RenderRow } from '../types.js';
+import type { RenderEncodings, RenderLayer, RenderRow, TitledColumn } from '../types.js';
 import { frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../../charts/binding.js';
 import { cellOf, keyCell, keyLike, num } from '../rowValues.js';
 import type { ChartDomain } from '../../primitives/scales.js';
 import type { NetworkEdge, NetworkNode, VizNetworkProps } from '../../charts/VizNetwork.js';
+import { cellName } from '../../binding/network/words.js';
+import { axisTitleOf } from '../../charts/axisTitle.js';
 import { slotValue } from '../../primitives/slotValues.js';
 
 // ── network (protocol 1.2 — the first first-party renderer that layers) ────────
@@ -38,6 +40,11 @@ export interface NetworkRendererOptions {
   readonly node?: VizNetworkProps['node'];
   /** Experimental. Draw the edges yourself (`VizNetworkProps.edge`). */
   readonly edge?: VizNetworkProps['edge'];
+  /**
+   * Experimental. Let the chart find the places: `autoLayout(layered)` (`VizNetworkProps.layout`). The layers then bind
+   * no positions, and the edges layer is the one that binds `source` or `target`.
+   */
+  readonly layout?: VizNetworkProps['layout'];
 }
 
 /** The four endpoint-position channels an EDGE layer binds — `bringOver`'s columns, named by the `network` requirement row. */
@@ -88,17 +95,40 @@ export function edgeLayerOf(layers: readonly RenderLayer[]): { readonly layer: R
   return null;
 }
 
+/** Does this layer name an end of an edge, by a key or by a position? */
+const bindsEnd = (layer: RenderLayer): boolean => bindsEndpoint(layer) || layer.encodings['source'] !== undefined || layer.encodings['target'] !== undefined;
+
+/** Which of the layers holds the nodes and which the edges, where a layout finds the places: a layer that binds neither end can still be the edges, when the relations declare its ends. */
+export function layersToPlace(layers: readonly RenderLayer[]): { readonly nodes: RenderLayer | undefined; readonly edges: RenderLayer | undefined } {
+  const edges = layers.find(bindsEnd) ?? layers.find((layer) => layer.ends !== undefined);
+  return { edges, nodes: layers.find((layer) => layer !== edges && !bindsEnd(layer)) };
+}
+
+/** What the nodes layer binds beside its key and its place. */
+const NODE_CHANNELS = ['label', 'subtitle', 'status', 'tone', 'badge'] as const;
+
+/** The columns those channels are bound to with what a person calls them, or nothing when none is bound. */
+export function nodeChannelsOf(encodings: RenderEncodings, fieldLabels: readonly TitledColumn[] | undefined): VizNetworkProps['nodeChannels'] {
+  const bound = NODE_CHANNELS.flatMap((channel) => {
+    const field = encodings[channel];
+    return field === undefined ? [] : [[channel, { field, label: axisTitleOf(field, undefined, undefined, fieldLabels).text }] as const];
+  });
+  return bound.length === 0 ? undefined : Object.fromEntries(bound);
+}
+
 /** The nodes of one layer's rows, positioned by the columns the layout act wrote. */
 export function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, keyField: string): NetworkNode[] {
   const xField = boundField(encodings, 'x', 'x');
   const yField = boundField(encodings, 'y', 'y');
   const colorField = encodings['color'];
+  const labelField = encodings['label'];
   return rows.map((row) => ({
     id: String(cellOf(row, keyField)),
     ...keyCell(cellOf(row, keyField)),
     x: num(cellOf(row, xField)),
     y: num(cellOf(row, yField)),
     ...(colorField === undefined ? {} : { category: String(cellOf(row, colorField)) }),
+    ...(labelField === undefined ? {} : { label: cellName(cellOf(row, labelField)) }),
     row,
   }));
 }
@@ -152,17 +182,16 @@ export function endpointKeyOf(layer: RenderLayer, node: NetworkNode): unknown {
  * `bringOver`, and a row missing either end is an absence rather than a link.
  * Each link keeps its SOURCE row, the way `nodesOf` keeps a node's: it is what
  * the edges layer's own fold judges (protocol 1.8, `VizNetwork.edgeSelection`).
+ * Without endpoints no position is read: a layout finds the places.
  */
-export function edgesOf(layer: RenderLayer, endpoints: EndpointFields): NetworkEdge[] {
+export function edgesOf(layer: RenderLayer, endpoints?: EndpointFields): NetworkEdge[] {
   const { ends, reversed } = endsOf(layer);
   // the four positions are bound beside the two channels, so they turn round with them
-  const at = reversed ? { sx: endpoints.tx, sy: endpoints.ty, tx: endpoints.sx, ty: endpoints.sy } : endpoints;
+  const at = reversed && endpoints ? { sx: endpoints.tx, sy: endpoints.ty, tx: endpoints.sx, ty: endpoints.sy } : endpoints;
   const edges: NetworkEdge[] = [];
   for (const row of layer.rows) {
-    const sx = num(cellOf(row, at.sx));
-    const sy = num(cellOf(row, at.sy));
-    const tx = num(cellOf(row, at.tx));
-    const ty = num(cellOf(row, at.ty));
+    const place = (field: string | undefined) => (field === undefined ? Number.NaN : num(cellOf(row, field)));
+    const [sx, sy, tx, ty] = [place(at?.sx), place(at?.sy), place(at?.tx), place(at?.ty)];
     edges.push({ source: String(cellOf(row, ends.source)), target: String(cellOf(row, ends.target)), sx, sy, tx, ty, row });
   }
   return edges;

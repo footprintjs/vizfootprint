@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../../../src/fdr/rng.js';
+import { cellName } from '../../binding/network/words.js';
 import { columnsOf } from '../../primitives/scales.js';
 import { boxDrawing, type BoxDrawing } from './drawing.js';
 import { BOX, LETTER, boxSize, type BoxSize } from './size.js';
@@ -64,7 +65,20 @@ describe('where the parts of a box stand', () => {
     expect(draw({ name: 'Oven', badge: '12' }, narrow).badge!.text).toBe('12');
     expect(draw({ name: 'Oven', status: 'about -1,234,567' }, narrow).status!.text).toBe('about …');
     expect(draw({ name: 'Oven', subtitle: 'one of about 1,234,567,890 loaves' }, narrow).subtitle.map(({ text }) => text)).toEqual(['one of', 'about …']);
+    expect(subtitle('2019 25000', least)).toEqual(['2019', '25000']); // five digits after a space are a number of their own
+    expect(draw({ name: 'Oven', badge: '１，２３４，５６７' }).badge!.text).toBe('…');
+    expect(draw({ name: 'Oven', badge: '10⁻⁵ grams' }, least).badge!.text).toBe('…');
     expect(subtitle('we baked quite a lot 12… loaves of rye and some other bread today', size)[0]).toBe('we baked quite a lot 12…'); // what the cell itself says is not a cut
+  });
+
+  it('starts no line with a minus that is none, and leaves none behind that is one', () => {
+    const lines = (text: string) => draw({ name: 'Oven', subtitle: text }, boxSize(ALL, { width: 80 })).subtitle.map((line) => line.text);
+    expect(lines('1,000-2,000 loaves')).toEqual(['1,000-', '2,000 lo…']);
+    expect(lines('1,000–2,000')).toEqual(['1,000–', '2,000']);
+    expect(lines('2026-03-01T06')).toEqual(['2026-03-', '01T06']);
+    expect(lines('ab –1,234,567')).toEqual(['ab', '…']);
+    expect(lines('loaves –1,234')).toEqual(['loaves', '–1,234']);
+    expect(lines('loaves,–1,234')).toEqual(['loaves,', '–1,234']);
   });
 
   it('keeps the direction of each line to itself, the dots of a cut included', () => {
@@ -101,7 +115,7 @@ it('for every row, mix of channels, width and text scale: all is inside the box,
     const textScale = pick([0.8, 1, 1.25, 2]);
     const at = boxSize(bound, { textScale, width: pick([undefined, 80, 100, 168, 333.3]) });
     const texts = boxTexts({
-      key: 1 + run, label: cell(), badge: cell(),
+      name: cellName(cell()), badge: cell(),
       ...(bound.subtitle && { subtitle: cell() }), ...(bound.status && { status: cell() }), ...(bound.tone && { tone: pick(['good', 'warning', 'bad', 'other', null]) }),
     });
     const drawn = draw(texts, at);
@@ -144,7 +158,7 @@ it('for every way to write a number, at every room: no line ends inside one, and
   const pick = <T,>(from: readonly T[]): T => from[whole(from.length)]!;
   const NUMBERS = [
     '7', '12', '2019', '1,234,567', '1.234.567,89', '1,234,567,890,123,456', '1.234567e25', '-1.5e-7', '+3E+25', '−42', '.5', '-.25', '1 234 567 890', '12 345 678', '1\u00A0234\u00A0567',
-    '1\u202F234\u202F567,5', '1’234’567’890', "1'234'567", '١٬٢٣٤٬٥٦٧٬٨٩٠', '١٢٫٥', '१२३४५६७', '１２３４５６', '-\u200E1,234,567', '12\u200F,345\u200E,678', '10²⁵', '1½',
+    '1\u202F234\u202F567,5', '1’234’567’890', "1'234'567", '١٬٢٣٤٬٥٦٧٬٨٩٠', '١٢٫٥', '१२३४५६७', '１２３４５６', '-\u200E1,234,567', '12\u200F,345\u200E,678', '10²⁵', '1½', '１，２３４，５６７', '１．５', '10⁻⁵', '2⁺³', '–42', '⁻⁵',
   ];
   const WORDS = ['loaves', 'of rye', 'a', 'flour-', 'about (', 'kg', '\u2068', '\u2069', '世界', 'مخبز', '…', '%', ': '];
   /** What takes ink: a break or a mark for direction does not say where a line ends. */

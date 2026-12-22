@@ -34,7 +34,6 @@ describe('the colours of a box', () => {
     ...TONES.map((tone) => [`the mark in the sign of ${tone}`, tokenOf(rule('.vzf-net-box-sign-mark')['stroke']), tokenOf(rule(`.vzf-net-box-sign.vzf-tone-${tone}`)['fill']), 3] as const),
     ['the border of a selected box', tokenOf(rule('.vzf-net-box.vzf-selected .vzf-net-box-ground')['stroke']), GROUND, 3],
     ['the border of an excluded box', tokenOf(rule('.vzf-net-box.vzf-excluded .vzf-net-box-ground')['stroke']), GROUND, 3],
-    ['the border of a focused box', tokenOf(rule('.vzf-net-box.vzf-focused .vzf-net-box-ground')['stroke']), GROUND, 3],
   ] as const;
 
   it.each(Object.entries(themePresets))('%s has contrast enough for each', (_name, { colors }) => {
@@ -51,7 +50,7 @@ describe('the colours of a box', () => {
       ['.vzf-net-box-pill', 'fill: Canvas; stroke: CanvasText;'],
       ['.vzf-net-box .vzf-net-box-sign', 'fill: CanvasText;'],
       ['.vzf-net-box-sign-mark', 'stroke: Canvas;'],
-      ['.vzf-net-box:is(.vzf-selected, .vzf-excluded, .vzf-focused) .vzf-net-box-ground', 'stroke: Highlight;'],
+      ['.vzf-net-box:is(.vzf-selected, .vzf-excluded) .vzf-net-box-ground', 'stroke: Highlight;'],
     ]);
   });
 

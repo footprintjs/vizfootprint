@@ -69,9 +69,9 @@ interface Drawing<Mark> {
   readonly reportThrown: ReportThrown;
 }
 
-export const NodeMark = memo(function NodeMark({ draw, words, paint, reportThrown, body, node, x, y, shape, edgeCount, edgesIn, edgesOut, textScale, ...flags }: Flat<NetworkNodeMark> & Drawing<NetworkNodeMark> & { readonly body: Ref<SVGGElement> | undefined }): JSX.Element {
+export const NodeMark = memo(function NodeMark({ draw, words, paint, reportThrown, body, node, x, y, shape, edgeCount, edgesIn, edgesOut, textScale, channels, ...flags }: Flat<NetworkNodeMark> & Drawing<NetworkNodeMark> & { readonly body: Ref<SVGGElement> | undefined }): JSX.Element {
   const state = stateOf(flags);
-  const mark: NetworkNodeMark = { node, x, y, shape, edgeCount, ...(edgesIn !== undefined && { edgesIn, edgesOut }), state, textScale };
+  const mark: NetworkNodeMark = { node, x, y, shape, edgeCount, ...(edgesIn !== undefined && { edgesIn, edgesOut }), state, textScale, channels };
   return (
     <g transform={`translate(${x},${y})`} data-node={node.id}>
       <g ref={body} className={`vzf-net-body${dimClass(!state.dimmed)}`}>

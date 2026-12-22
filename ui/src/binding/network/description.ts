@@ -20,8 +20,9 @@ function bothLayers({ selection, edgeSelection }: NetworkFrame): BoundDescriptio
 /**
  * Experimental. What the assistant reads about a drawn network, for a {@link ContextSink}. `networkSurface` commits it after
  * every draw. `details` holds counts and two yes-or-no facts, never a node's name. A reason that is not there counts 0.
+ * `more` are the columns a node says more with, by name and label.
  */
-export function networkDescription(frame: NetworkFrame): BoundDescription {
+export function networkDescription(frame: NetworkFrame, more?: object): BoundDescription {
   const { network, picture, columns, title } = frame;
   const { nodesWithoutKey, edgesWithoutEnd, edgesWithoutNode } = network.omitted;
   const { nodesWithoutPlace, nodesOverlapping, edgesWithoutPlace, edgesWithoutRoom, edgesBehindNodes } = picture.counts;
@@ -34,6 +35,7 @@ export function networkDescription(frame: NetworkFrame): BoundDescription {
       node: { field: columns.key, label: labels.node },
       source: { field: columns.source, label: labels.source },
       target: { field: columns.target, label: labels.target },
+      ...more,
     },
     marks: picture.nodes.length + picture.edges.length,
     omitted: nodesWithoutKey + nodesWithoutPlace + edgesWithoutEnd + edgesWithoutNode + edgesWithoutPlace + edgesWithoutRoom,

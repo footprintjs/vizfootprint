@@ -17,6 +17,14 @@ const STEPS = [
   ['dough', 'bread'], ['dough', 'croissant'], ['butter', 'croissant'], ['butter', 'croissant'], ['bread', 'toast'],
 ] as const;
 
+/** What the boxes of the bakery say: a kind, how it is doing, and how many are left. */
+const SAYS: Readonly<Record<string, object>> = {
+  flour: { what: 'rye and wheat from the mill by the river', state: 'in stock', health: 'good', left: 12 }, water: { what: 'from the tap' },
+  starter: { what: 'fed every morning', state: 'hungry', health: 'warning', left: 0 }, butter: { what: 'cold', state: 'sold out', health: 'bad', left: 0 },
+  salt: { what: 'fine' }, dough: { what: 'rests for a night', state: 'resting', left: 3 }, bread: { what: 'baked at six', state: 'on the shelf', health: 'good', left: 24 },
+  croissant: { what: 'three folds of butter', state: 'late', health: 'warning' }, toast: { state: 'on request' },
+};
+
 export interface BakeryOptions {
   /** The keys are numbers, in both tables. */
   readonly numbers?: boolean;
@@ -26,6 +34,8 @@ export interface BakeryOptions {
   readonly ends?: 'declared' | 'none';
   /** The edge layer binds its two channels the other way round, or binds neither of them. */
   readonly bound?: 'as declared' | 'reversed' | 'not at all';
+  /** Two plain tables with no position in them, and the nodes bind what a box shows. The renderer needs a `layout` then. */
+  readonly boxes?: boolean;
   readonly renderer?: NetworkRendererOptions;
   readonly theme?: ThemeVars;
   readonly size?: { readonly width: number; readonly height: number };
@@ -36,18 +46,18 @@ export interface BakeryOptions {
 /** The key of an item, as both tables hold it. */
 export const itemKey = (name: string, numbers = false): string | number => (numbers ? NAMES.indexOf(name) + 1 : name);
 
-export async function openBakery(el: HTMLElement, { numbers = false, tree, ends = 'declared', bound = 'as declared', renderer = {}, theme = {}, size = { width: 420, height: 340 }, within = (change) => change() }: BakeryOptions = {}) {
+export async function openBakery(el: HTMLElement, { numbers = false, tree, ends = 'declared', bound = 'as declared', boxes = false, renderer = {}, theme = {}, size = { width: 420, height: 340 }, within = (change) => change() }: BakeryOptions = {}) {
   const keyOf = (name: string) => (tree === 'date' ? new Date(Date.UTC(2026, 2, NAMES.indexOf(name) + 1)) : itemKey(name, numbers || tree === 'number'));
-  const items = NAMES.map((name) => ({ item: keyOf(name), name, x: PLACES[name]![0], y: PLACES[name]![1] }));
+  const items = NAMES.map((name) => ({ item: keyOf(name), name, ...(boxes ? SAYS[name] : { x: PLACES[name]![0], y: PLACES[name]![1] }) }));
   const drawn = tree === undefined ? STEPS : STEPS.filter(([, makes], i) => STEPS.findIndex(([, made]) => made === makes) === i);
   const edgeKey = tree === undefined ? 'step' : 'makes';
   const steps = drawn.map(([uses, makes], i) => ({
     step: numbers ? 100 + i : `s${i}`, uses: keyOf(uses), makes: keyOf(makes),
-    uses_x: PLACES[uses]![0], uses_y: PLACES[uses]![1], makes_x: PLACES[makes]![0], makes_y: PLACES[makes]![1],
+    ...(!boxes && { uses_x: PLACES[uses]![0], uses_y: PLACES[uses]![1], makes_x: PLACES[makes]![0], makes_y: PLACES[makes]![1] }),
   }));
-  const itemChannels = { x: 'x', y: 'y', key: 'item' };
+  const itemChannels: Record<string, string> = boxes ? { key: 'item', label: 'name', subtitle: 'what', status: 'state', tone: 'health', badge: 'left' } : { x: 'x', y: 'y', key: 'item' };
   const [from, to] = bound === 'reversed' ? ['makes', 'uses'] : ['uses', 'makes'];
-  const stepChannels = { ...(bound === 'not at all' ? {} : { source: from, target: to }), sourceX: `${from}_x`, sourceY: `${from}_y`, targetX: `${to}_x`, targetY: `${to}_y`, key: edgeKey };
+  const stepChannels = { ...(bound === 'not at all' ? {} : { source: from, target: to }), ...(!boxes && { sourceX: `${from}_x`, sourceY: `${from}_y`, targetX: `${to}_x`, targetY: `${to}_y` }), key: edgeKey };
   const relation = (column: string, end: 'source' | 'target', label: string): RelationDecl => ({ from: { table: 'steps', column }, to: { table: 'items', column: 'item' }, label, ...(ends === 'declared' && { end }) });
   const dashboard = buildDashboard({
     data: { items: { rows: items, key: 'item' }, steps: { rows: steps, key: edgeKey } },

@@ -488,7 +488,7 @@ describe('the host draws', () => {
     const marks: NetworkNodeMark[] = [], sent: ChartEmission[] = [];
     const { container } = render(<TextScale.Provider value={1.5}>{chart({ onEmit: (emission) => sent.push(emission), node: { shape: (_node, { textScale }) => ({ width: 60 * textScale, height: 20 }), draw: (mark) => { marks.push(mark); return null; } } })}</TextScale.Provider>);
     const svg = svgOf(container);
-    expect(marks[1]).toEqual({ node: nodes[1], x: expect.any(Number), y: expect.any(Number), shape: expect.objectContaining({ width: 90, height: 20 }), edgeCount: 3, edgesIn: 2, edgesOut: 1, textScale: 1.5,
+    expect(marks[1]).toEqual({ node: nodes[1], x: expect.any(Number), y: expect.any(Number), shape: expect.objectContaining({ width: 90, height: 20 }), edgeCount: 3, edgesIn: 2, edgesOut: 1, textScale: 1.5, channels: {},
       state: { selected: false, excluded: false, reached: false, pointed: false, focused: false, dimmed: false } });
     const at = placeOf(svg.querySelector('[data-node="flour"]')!);
     press(svg, { clientX: at.clientX - 40, clientY: at.clientY });

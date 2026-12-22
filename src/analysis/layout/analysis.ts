@@ -9,8 +9,8 @@ import {
   DEFAULT_GRAPH_COLUMNS,
   LAYOUT_DEFAULT_SEED,
   LAYOUT_DEFAULT_ITERATIONS,
+  LAYOUT_ALGORITHMS,
   LayoutError,
-  noLayoutNamed,
 } from './contract.js';
 import { grid } from './grid.js';
 import { layered } from './layered.js';
@@ -126,7 +126,7 @@ export interface LayoutOptions {
 function chosenLayout(opts: LayoutOptions): NetworkLayout {
   if (opts.layout !== undefined && opts.algo !== undefined) throw new LayoutError(`name "algo" or bring a "layout", not both: this names "${opts.algo}" and brings "${opts.layout.name}"`);
   const algo = opts.algo ?? 'stress';
-  if (!Object.hasOwn(BUILT_IN, algo)) throw new LayoutError(noLayoutNamed(algo));
+  if (!Object.hasOwn(BUILT_IN, algo)) throw new LayoutError(`there is no layout "${String(algo)}"; the layouts are ${LAYOUT_ALGORITHMS.join(', ')}`);
   const layout = opts.layout ?? BUILT_IN[algo];
   if (opts.layout === undefined && opts.options !== undefined) throw new LayoutError(`"options" go to a "layout" of your own, and this names "${algo}"`);
   const own = opts.layout === undefined ? LAYOUT_OWN_OPTIONS[algo] : ['width', 'height'];

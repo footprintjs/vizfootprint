@@ -1,7 +1,8 @@
 /**
  * THE NETWORK AND ITS PICTURE, from the chart's own two lists. Nodes and edges are tied by the text ids the classic
  * drawing ties them by, and each node then gets the key its row holds, which is what is sent and judged. A selection,
- * a hover or the focus never makes the picture again: it is kept until something it is made of changes.
+ * a hover or the focus never makes the picture again: it is kept until something it is made of changes. That holds for
+ * the places a layout finds too, so a layout runs once for one network.
  */
 import { useRef } from 'react';
 import { networkOf, networkPicture, type Network, type NetworkColumns, type NetworkPicture } from 'vizfootprint/interaction';
@@ -10,7 +11,8 @@ import { slotValue } from '../../primitives/slotValues.js';
 import { placedNode } from '../positions/network.js';
 import { radiusOf } from './layout.js';
 import type { NetworkReading } from './reading.js';
-import type { NetworkEdge, NetworkNode, NetworkNodeShape, VizNetworkProps } from './types.js';
+import type { MapBox } from './mapBox.js';
+import type { NetworkEdge, NetworkNode, NetworkNodeChannels, NetworkNodeShape, VizNetworkProps } from './types.js';
 
 export interface DrawnNetwork {
   readonly network: Network;
@@ -18,6 +20,8 @@ export interface DrawnNetwork {
   readonly columns: NetworkColumns;
   /** The part of the SVG that holds every mark, `x y width height`: the chart's own box, or a larger one of its proportions. */
   readonly viewBox: string;
+  /** The same in numbers, where a layout found the places: it is drawn one to one. */
+  readonly map?: MapBox;
 }
 
 /** The outline of each node, and what was thrown where a slot had none to give. */
@@ -26,17 +30,23 @@ export interface NodeShapes {
   readonly thrown: ReadonlyMap<number, unknown>;
 }
 
+/** One object, so a mark is not drawn again for it. */
+export const NO_CHANNELS: NetworkNodeChannels = {};
+
 const PRESS = 12;
 const LARGEST = 10_000; // px: far past any chart, and far inside the limit of a picture
 
-/** Asked only for the nodes that are drawn. The sizes are copied, each read once: a measured rectangle has getters, and a place of its own. */
-export function shapesOf({ nodes, node: slot, nodeRadius, keyField }: VizNetworkProps, textScale: number): NodeShapes {
+/**
+ * Asked only for the nodes that are drawn: with a layout every node that has a key is, as the layout needs the size to find the place.
+ * The sizes are copied, each read once: a measured rectangle has getters, and a place of its own.
+ */
+export function shapesOf({ nodes, node: slot, nodeRadius, keyField, nodeChannels: channels = NO_CHANNELS, layout }: VizNetworkProps, textScale: number): NodeShapes {
   const plain = { r: radiusOf(nodeRadius) };
   const thrown = new Map<number, unknown>();
   const shapes = nodes.map((node, i): NetworkNodeShape => {
-    if (slot === undefined || !placedNode(node) || named(node.id, node.row, keyField) === undefined) return plain;
+    if (slot === undefined || !(layout || placedNode(node)) || named(node.id, node.row, keyField) === undefined) return plain;
     try {
-      const given = typeof slot.shape === 'function' ? slot.shape(node, { textScale }) : slot.shape;
+      const given = typeof slot.shape === 'function' ? slot.shape(node, { textScale, channels }) : slot.shape;
       const shape = 'r' in given ? { r: given.r } : { width: given.width, height: given.height };
       const sizes = Object.values(shape);
       if (sizes.every((size) => Number.isFinite(size) && size > 0 && size <= LARGEST)) return shape;
@@ -68,12 +78,13 @@ function partsOf(props: VizNetworkProps, { frame }: NetworkReading, shapes: read
     target: named(edge.target, edge.row, columns.target),
     key: columns.edgeKey === undefined || edge.row === undefined ? undefined : cellOf(edge.row, columns.edgeKey),
   }));
-  const places = props.nodes.map((node, i) => (placedNode(node) ? { x: frame.x(node.x), y: frame.y(node.y), ...shapes[i]! } : null));
-  const { width = 420, height = 340, directed = false } = props;
+  const { width = 420, height = 340, directed = false, layout } = props;
+  // the places a layout finds are not known yet, and the size of the chart does not change them
+  const places = props.nodes.map((node, i) => (layout ? { x: 0, y: 0, ...shapes[i]! } : placedNode(node) ? { x: frame.x(node.x), y: frame.y(node.y), ...shapes[i]! } : null));
   return {
-    columns, nodes, edges, places, width, height, directed,
+    columns, nodes, edges, places, width, height, directed, layout,
     flat: [
-      width, height, directed, columns.key, columns.source, columns.target, columns.edgeKey, props.nodes.length,
+      ...(layout ? [layout, 0] : [width, height]), directed, columns.key, columns.source, columns.target, columns.edgeKey, props.nodes.length,
       ...props.nodes.flatMap((node, i) => [nodes[i], node.cell, ...sizeOf(places[i]!)]),
       ...edges.flatMap(({ source, target, key }) => [source, target, key]),
     ],
@@ -109,7 +120,7 @@ function viewBoxOf({ nodes, edges }: NetworkPicture, width: number, height: numb
   return [(left + right - w) / 2, (top + bottom - h) / 2, w, h].map((n) => Math.round(n * 100) / 100).join(' ');
 }
 
-function draw({ columns, nodes, edges, places, width, height, directed }: ReturnType<typeof partsOf>, given: readonly NetworkNode[]): DrawnNetwork | { readonly rejected: string } {
+function draw({ columns, nodes, edges, places, width, height, directed, layout }: ReturnType<typeof partsOf>, given: readonly NetworkNode[]): DrawnNetwork | { readonly rejected: string } {
   const { key, source, target, edgeKey } = columns;
   const network = networkOf(
     nodes.map((id) => ({ [key]: id })),
@@ -124,16 +135,20 @@ function draw({ columns, nodes, edges, places, width, height, directed }: Return
     nodes: network.nodes.map(({ row }) => ({ row, key: slotValue(given[row]!.id, given[row]!.cell) })),
     edges: network.edges.map((edge) => ({ ...edge, key: edges[edge.row]!.key ?? edge.key })),
   };
-  const stand = typed.nodes.map(({ row }) => places[row]);
+  const stand = typed.nodes.map(({ row }) => places[row]!);
+  // a layout by itself has a `place` too, so it is told by a part only `autoLayout` makes
+  if (layout && layout.boxOf === undefined) return { rejected: 'write its layout as autoLayout(layered)' };
+  const found = layout ? layout.place(typed, stand) : { places: stand };
+  if ('rejected' in found) return found;
   let made: NetworkPicture;
   try {
-    made = networkPicture(typed, stand, { around: stand.some((place) => place && 'width' in place) });
+    made = networkPicture(typed, found.places, { around: found.places.some((place) => place && 'width' in place) });
   } catch (error) {
     return { rejected: (error as Error).message }; // a node far outside the window `domain` names
   }
   // a line is pressed from 12 px on either side, 24 px in all (WCAG 2.2, target size). The nearest line still wins
   const picture: NetworkPicture = { ...made, markAt: (at, reach) => made.markAt(at, Math.max(reach, PRESS)) };
-  return { network: typed, picture, columns, viewBox: viewBoxOf(picture, width, height) };
+  return { network: typed, picture, columns, viewBox: viewBoxOf(picture, width, height), ...layout?.boxOf(picture) };
 }
 
 const same = (a: unknown, b: unknown): boolean => Object.is(a, b) || (a instanceof Date && b instanceof Date && a.getTime() === b.getTime());

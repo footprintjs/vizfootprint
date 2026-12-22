@@ -7,9 +7,6 @@ export const LAYOUT_ALGORITHMS = ['stress', 'layered', 'grid'] as const;
 
 export type LayoutAlgorithm = (typeof LAYOUT_ALGORITHMS)[number];
 
-/** What is said of a name that is no layout. */
-export const noLayoutNamed = (name: unknown): string => `there is no layout "${String(name)}"; the layouts are ${LAYOUT_ALGORITHMS.join(', ')}`;
-
 /**
  * The node ceiling for EXACT all-pairs distances — the number the refusal
  * quotes.

@@ -1125,11 +1125,20 @@
    stack with the chart's other notes. The same soft mono as every other note: they are words about the
    picture, not part of it. Neither takes a press, and neither moves or fades: a slice appears in place,
    so there is no motion for `prefers-reduced-motion` to remove. */
+/* `.vzf-group-note` is what a grouped chart and the network say about what is not drawn. */
+:where(.vzf) .vzf-group-note,
 :where(.vzf) .vzf-drawing-note, :where(.vzf) .vzf-draw-note {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
   font-size: calc(9px * var(--vzf-text-scale, 1));
   pointer-events: none;
+}
+/* The system does not recolour the fill of an SVG text, so the chart's own sentences ask for its ink. */
+@media (forced-colors: active) {
+  :where(.vzf) :is(
+    .vzf-date-order-notes, .vzf-zero-note, .vzf-outside-note, .vzf-excluded-note, .vzf-undated-note, .vzf-crowded-note,
+    .vzf-group-note, .vzf-drawing-note, .vzf-draw-note, .vzf-legend-note
+  ) { fill: CanvasText; }
 }
 :where(.vzf) .vzf-dot {
   transition: opacity 0.15s ease;
@@ -1231,6 +1240,29 @@
   stroke: var(--vzf-ink);
   stroke-width: 2;
 }
+/* a map drawn one to one: a small one stands in the middle, a large one scrolls. The frame wears the focus, because the
+   sides of a large map are out of sight */
+:where(.vzf) .vzf-net-notes {
+  display: block;
+}
+:where(.vzf) .vzf-net-scroll {
+  display: flex;
+  overflow: auto;
+}
+:where(.vzf) .vzf-net-scroll > .vzf-net-picture {
+  flex: none;
+  width: var(--vzf-map-width);
+  height: var(--vzf-map-height);
+  margin: auto;
+  overflow: visible;
+}
+:where(.vzf) .vzf-net-scroll > .vzf-net-picture:focus-visible {
+  outline: none;
+}
+:where(.vzf) .vzf-net-scroll:has(> .vzf-net-picture:focus-visible) {
+  outline: 2px solid var(--vzf-ink);
+  outline-offset: -2px;
+}
 /* around a line the ring is a wide band under it */
 :where(.vzf) .vzf-net-links .vzf-net-ring {
   stroke: var(--vzf-brand);
@@ -1243,7 +1275,8 @@
   }
 }
 @media (forced-colors: active) {
-  :where(.vzf) .vzf-net-picture:focus-visible {
+  :where(.vzf) .vzf-net-picture:focus-visible,
+  :where(.vzf) .vzf-net-scroll:has(> .vzf-net-picture:focus-visible) {
     outline-color: Highlight;
   }
   :where(.vzf) .vzf-net-ring,
@@ -1279,7 +1312,7 @@
   opacity: 0.12;
 }
 /* A node drawn as a box (charts/networkBox). The sizes are attributes, because one function says them for the layout
-   and the drawing alike. A chosen, focused or dimmed box wears on its border what a circle wears on its own. */
+   and the drawing alike. A chosen box wears on its border what a circle wears on its own. */
 :where(.vzf) .vzf-net-box text {
   fill: var(--vzf-ink-soft);
   font-family: var(--vzf-font-mono);
@@ -1295,9 +1328,7 @@
 :where(.vzf) .vzf-net-box-sign.vzf-tone-bad { fill: var(--vzf-danger); }
 :where(.vzf) .vzf-net-box-sign-mark { fill: none; stroke: var(--vzf-surface); stroke-width: 1.5; stroke-linecap: round; }
 :where(.vzf) .vzf-net-box.vzf-excluded .vzf-net-box-ground { stroke: var(--vzf-clay); stroke-dasharray: 2 2; }
-:where(.vzf) .vzf-net-box.vzf-selected .vzf-net-box-ground,
-:where(.vzf) .vzf-net-box.vzf-focused .vzf-net-box-ground { stroke: var(--vzf-ink); }
-:where(.vzf) .vzf-net-box.vzf-dim { opacity: 0.16; }
+:where(.vzf) .vzf-net-box.vzf-selected .vzf-net-box-ground { stroke: var(--vzf-ink); }
 /* The system replaces the colour of text and leaves the shapes alone, so the shapes ask for its colours too. */
 @media (forced-colors: active) {
   :where(.vzf) .vzf-net-box :is(text, .vzf-net-box-name) { fill: CanvasText; }
@@ -1305,7 +1336,7 @@
   :where(.vzf) .vzf-net-box-pill { fill: Canvas; stroke: CanvasText; }
   :where(.vzf) .vzf-net-box .vzf-net-box-sign { fill: CanvasText; }
   :where(.vzf) .vzf-net-box-sign-mark { stroke: Canvas; }
-  :where(.vzf) .vzf-net-box:is(.vzf-selected, .vzf-excluded, .vzf-focused) .vzf-net-box-ground { stroke: Highlight; }
+  :where(.vzf) .vzf-net-box:is(.vzf-selected, .vzf-excluded) .vzf-net-box-ground { stroke: Highlight; }
 }
 :where(.vzf) .vzf-net-walk {
   display: flex;

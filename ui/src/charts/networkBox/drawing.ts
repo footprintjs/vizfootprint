@@ -27,16 +27,18 @@ const PILL = { padX: 5, height: 14, gap: 6 };
 const MIDDLE = 0.35;
 
 /**
- * A NUMBER, as people write one in any script: a sign, digits with a separator between them, an exponent, and
- * direction marks anywhere inside. A plain space separates only before a group of three digits. The head of a number
- * reads as a smaller number, so one is drawn whole or not at all.
+ * A NUMBER, as people write one in any script: a sign, digits with a separator or a raised sign between them, an
+ * exponent, and direction marks anywhere inside. A plain space separates only before a group of three digits. The head
+ * of a number reads as a smaller number, so one is drawn whole or not at all. A minus between two digits is no sign:
+ * it stays with the number before it, so the second number of a range never starts a line as a negative one.
  */
 const MARKS = '[\\u061C\\u200E\\u200F\\u202A-\\u202E]*';
 const DIGIT = '\\p{N}\\p{M}*';
 const NUMBER = new RegExp(
-  `(?:[-+−]${MARKS})?(?:[.,٫]${MARKS})?${DIGIT}`
-  + `(?:${MARKS}(?:(?:[.,٫٬'’\\u00A0\\u202F]| (?=\\p{N}{3}(?!\\p{N})))${MARKS})?${DIGIT})*`
-  + `(?:${MARKS}[eE]${MARKS}(?:[-+−]${MARKS})?(?:${DIGIT})+)?`,
+  `(?:[-+−–⁻⁺]${MARKS})?(?:[.,٫．，]${MARKS})?${DIGIT}`
+  + `(?:${MARKS}(?:(?:[.,٫٬．，'’⁻⁺\\u00A0\\u202F]| (?=\\p{N}{3}(?!\\p{N})))${MARKS})?${DIGIT})*`
+  + `(?:${MARKS}[eE]${MARKS}(?:[-+−]${MARKS})?(?:${DIGIT})+)?`
+  + `(?:${MARKS}[-−–](?=${MARKS}\\p{N}))?`,
   'gu',
 );
 
