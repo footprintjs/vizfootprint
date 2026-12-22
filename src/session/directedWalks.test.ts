@@ -54,6 +54,12 @@ describe('the directed walks on a small bakery', () => {
     });
   });
 
+  it('the door lists the names this edge can run when it refuses one nobody knows', () => {
+    const lasso = { seed: 'dough', derivation: 'lasso' as 'ego' };
+    expect(walkNeighbourhood(STEPS, ENDS, lasso, ENDS)).toMatchObject({ ok: false, rejected: expect.stringContaining('"component", "upstream", "downstream"') });
+    expect(walkNeighbourhood(STEPS, ENDS, lasso)).toMatchObject({ ok: false, rejected: expect.not.stringContaining('upstream') });
+  });
+
   it('names the walk when its answer is more than a commit records', () => {
     const fan = Array.from({ length: 10_000 }, (_, i) => ({ uses: 'flour', makes: `loaf ${i}` }));
     expect(walkNeighbourhood(fan, ENDS, { seed: 'flour', derivation: 'downstream' }, ENDS)).toEqual({

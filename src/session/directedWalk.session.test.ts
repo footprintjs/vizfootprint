@@ -134,6 +134,15 @@ describe('the name survives every copy of the record', () => {
     expect(s.log.records).toHaveLength(1); // the selection that was live is still the only act
   });
 
+  it('a saved walk nobody knows is refused with the names this dashboard offers', async () => {
+    for (const [relations, names] of [[POINTED, '"ego", "path", "component", "upstream", "downstream" —'], [PLAIN, '"ego", "path", "component" —']] as const) {
+      const s = bakery(relations);
+      const conditions = [{ viewId: 'recipe', kind: 'neighbourhood' as const, field: 'uses ↔ makes', fields: ['uses', 'makes'] as [string, string], value: { ...DOWN, derivation: 'lasso' } }];
+      expect(s.saveSelection('odd walk', { conditions }, 'user').ok).toBe(true);
+      expect(await s.applySaved('odd walk', by)).toMatchObject({ ok: false, rejected: expect.stringContaining(names) });
+    }
+  });
+
   it('a saved walk whose columns are no edge here is refused by the act itself', async () => {
     const s = bakery(POINTED);
     const conditions = [{ viewId: 'recipe', kind: 'neighbourhood' as const, field: 'minutes ↔ makes', fields: ['minutes', 'makes'] as [string, string], value: DOWN }];
