@@ -45,6 +45,17 @@ describe('what is drawn', () => {
     }
   });
 
+  it('answers for every place it accepts, out to the limit', () => {
+    const far = 1e9 - 510;
+    const corners = [circle(-far, -far), circle(-far, -far + 60), box(far, far, 20, 20), circle(far, far - 60), { x: 0, y: 0, width: 1.9e9, height: 5 }];
+    const pairs = [...Array.from({ length: 40 }, (_, i): [number, number] => (i % 2 ? [0, 1] : [1, 0])), ...Array.from({ length: 40 }, (): [number, number] => [2, 2]), [3, 2], [0, 2], [3, 1]] as [number, number][];
+    for (const around of [false, true]) {
+      const { nodes, edges, markAt } = networkPicture(networkOfPairs(5, pairs), corners, { around });
+      for (const { x, y, node } of nodes.slice(0, 4)) expect(markAt({ x, y }, 6)).toEqual({ node });
+      for (const { middle } of edges) expect(markAt(middle, 6)).toBeDefined();
+    }
+  });
+
   it('counts nodes that touch, overlap or share one place, and lines with no room, and draws the rest', () => {
     const places = [circle(0, 0), circle(20, 0), circle(100, 0), circle(110, 0), circle(200, 0), circle(200, 0)];
     const { edges, counts } = networkPicture(networkOfPairs(6, [[0, 1], [2, 3], [4, 5], [1, 2]]), places);

@@ -17,7 +17,7 @@ picture.next({ node: 0 }, 'ArrowRight'); // { edge: 0, from: 'source' }
 picture.counts.edgesBehindNodes;         // 'not checked'
 ```
 
-Places are in pixels and y grows downward. A place is the middle of a circle (`r`) or of a box (`width`, `height`), and each node may have its own. A node with no place is `undefined` in the list. Keep the answer until places, sizes or edges change. The same input gives the same picture, and hover and selection are not part of it.
+Places are in pixels and y grows downward. A place is the middle of a circle (`r`) or of a box (`width`, `height`), and each node may have its own. A node with no place is `undefined` in the list, or has a coordinate that is not a finite number. A size below 0, and a node that ends less than 500 px inside the limit of a plot (1 billion px from 0), are refused with the node's number. Every place that is accepted can be drawn and pressed. Keep the answer until places, sizes or edges change. The same input gives the same picture, and hover and selection are not part of it.
 
 | Module | Its one job |
 | --- | --- |
@@ -45,7 +45,7 @@ An arrowhead is three points, the tip first. It is not an SVG marker, so two cha
 
 ## What is under a point
 
-`markAt(point, reach)` answers a node, an edge or nothing. A node wins over a line, and the node drawn last wins over the ones below it. A node is found by its own shape, so the corner of a circle's box is not the circle. `reach` is for lines only. The nearest line within reach wins, and a tie goes to the one drawn last. Where two lines cross at the middle of both, only the last one is found there. The search indexes are built at the first question.
+`markAt(point, reach)` answers a node, an edge or nothing. A node wins over a line, and the node drawn last wins over the ones below it. A node is found by its own shape, so the corner of a circle's box is not the circle. `reach` is for lines only. The nearest line within reach wins, and a tie goes to the one drawn last. Where two lines cross at the middle of both, only the last one is found there. A point that is not finite, or past the limit of a plot, has nothing under it, and a longer reach counts as that limit. The search indexes are built at the first question.
 
 ## Where a key goes
 
@@ -66,7 +66,7 @@ Without a direction an edge counts as going from the node that comes first in `n
 
 ## What is counted
 
-Edges drawn, `edgesWithoutPlace` and `edgesWithoutRoom` add up to the edges of the network. `nodesOverlapping` counts nodes that lie over or under another one. Nodes that only touch do not count. `edgesBehindNodes` is `'not checked'` when going around was not asked for, never 0. When it is a number, loops are counted too.
+Edges drawn, `edgesWithoutPlace` and `edgesWithoutRoom` add up to the edges of the network. `nodesOverlapping` counts nodes that lie over or under another one. Nodes that only touch do not count. `edgesBehindNodes` is `'not checked'` when going around was not asked for, never 0. When it is a number, loops are counted too. A curve is looked at as the twelve straight pieces in `points`, so a line that only grazes a node may be counted wrongly.
 
 `edgeCount`, `edgesIn` and `edgesOut` on a node count the edges of the network, drawn or not. An edge to itself is one edge, one in and one out. Without a direction there is no `edgesIn` and no `edgesOut`.
 

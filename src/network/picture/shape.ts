@@ -1,6 +1,6 @@
 /** ONE NODE'S SHAPE: what it holds, where a line meets its border, and what lies over it. */
 import { circleHolds, rectHolds } from '../../interaction/contains.js';
-import { isCoordinate } from '../../interaction/coordinates.js';
+import { PLOT_LIMIT } from '../../interaction/coordinates.js';
 import type { PlacedShape, Point } from './types.js';
 
 /** A node that has a place. A circle is as wide and as high as its radius to each side. */
@@ -12,14 +12,22 @@ export interface PlacedNode extends Point {
   readonly halfHeight: number;
 }
 
-/** Undefined when the node has no place to stand on. A size that is no size is the caller's mistake, so it is refused. */
+const LINE_ROOM = 500; // px a line may run outside the nodes it joins: more than the farthest bow and the largest loop
+
+/**
+ * Undefined when the node has no place to stand on. A size that is no size, or a node too far out for a line around it
+ * to be pressed, is the caller's mistake, so it is refused.
+ */
 export function placedNode(place: PlacedShape | undefined, node: number): PlacedNode | undefined {
-  if (!place || !isCoordinate(place.x) || !isCoordinate(place.y)) return undefined;
+  if (!place || !Number.isFinite(place.x) || !Number.isFinite(place.y)) return undefined;
   const round = 'r' in place;
   const halfWidth = round ? place.r : place.width / 2;
   const halfHeight = round ? place.r : place.height / 2;
   for (const half of [halfWidth, halfHeight]) {
-    if (!isCoordinate(half) || half < 0) throw new RangeError(`Node ${node} needs a radius, or a width and a height, of 0 or more`);
+    if (!Number.isFinite(half) || half < 0) throw new RangeError(`Node ${node} needs a radius, or a width and a height, of 0 or more`);
+  }
+  if (Math.max(Math.abs(place.x) + halfWidth, Math.abs(place.y) + halfHeight) + LINE_ROOM > PLOT_LIMIT) {
+    throw new RangeError(`Node ${node} reaches too far out: it must end ${LINE_ROOM} px or more inside ±1 billion px, to leave room for lines`);
   }
   return { node, x: place.x, y: place.y, round, halfWidth, halfHeight };
 }

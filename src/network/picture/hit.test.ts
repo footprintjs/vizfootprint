@@ -54,6 +54,14 @@ describe('what is under a point', () => {
     built.mockRestore();
   });
 
+  it('is nothing at a point that is not on any plot, and an endless reach is the farthest there is', () => {
+    const picture = networkPicture(networkOfPairs(2, [[0, 1]]), [{ x: 0, y: 0, r: 4 }, { x: 200, y: 0, r: 4 }]);
+    for (const bad of [NaN, Infinity, -Infinity, 1e9 + 1, -2e9]) for (const point of [at(bad, 0), at(0, bad)]) expect(picture.markAt(point, 6)).toBeUndefined();
+    for (const reach of [Infinity, 1e300, 1e9]) expect(picture.markAt(at(100, 5000), reach)).toEqual({ edge: 0 });
+    expect(picture.markAt(at(100, 5000), 14)).toBeUndefined();
+    expect(picture.markAt(at(1e9, 1e9), 6)).toBeUndefined();
+  });
+
   it('refuses a reach that is no distance', () => {
     for (const reach of [NaN, -1]) for (const point of [at(100, 0), at(0, 0)]) expect(() => rows.markAt(point, reach)).toThrow('The reach is a distance');
   });

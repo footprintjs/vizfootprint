@@ -1,4 +1,5 @@
 /** GOING AROUND: which nodes a line meets, and the slots of a bundle that meet none. */
+import { PLOT_LIMIT } from '../../interaction/coordinates.js';
 import { createPointIndex } from '../../interaction/pointIndex.js';
 import { pointsAlong, type Route } from './line.js';
 import { enters, type PlacedNode } from './shape.js';
@@ -19,6 +20,9 @@ export interface Try {
 /** Counts the nodes a line meets, apart from the two it joins `a` and `b`. Stops once it is behind more than `most`. */
 export type Look = (line: readonly Point[], a: number, b: number, most: number) => Pick<Try, 'behind' | 'crowded'>;
 
+/** Every node's middle is on the plot, so a search that reaches past its limit can stop there. */
+const onPlot = (at: number): number => Math.max(-PLOT_LIMIT, Math.min(PLOT_LIMIT, at));
+
 /** Searches along the line, piece by piece, so it reads only the nodes close to one of its pieces. */
 export function nodesInTheWay(nodes: readonly PlacedNode[]): Look {
   const index = createPointIndex(nodes, { strategy: 'kd-tree' });
@@ -32,7 +36,8 @@ export function nodesInTheWay(nodes: readonly PlacedNode[]): Look {
     for (let i = 1; i < pieces.length && behind.size <= most; i++) {
       const p = pieces[i - 1]!, q = pieces[i]!;
       const near = index.box({
-        left: Math.min(p.x, q.x) - wide, right: Math.max(p.x, q.x) + wide, top: Math.min(p.y, q.y) - high, bottom: Math.max(p.y, q.y) + high,
+        left: onPlot(Math.min(p.x, q.x) - wide), right: onPlot(Math.max(p.x, q.x) + wide),
+        top: onPlot(Math.min(p.y, q.y) - high), bottom: onPlot(Math.max(p.y, q.y) + high),
       });
       for (const k of near) {
         const n = nodes[k]!;

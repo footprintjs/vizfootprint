@@ -1,4 +1,5 @@
 /** WHAT IS UNDER A POINT. A node wins over a line. The nearest line wins over the rest, and a tie goes to the one drawn last. */
+import { isCoordinate, PLOT_LIMIT } from '../../interaction/coordinates.js';
 import { createGeometryIndex, type GeometryIndex } from '../../interaction/geometry/index.js';
 import { createBoundsCandidates } from '../../interaction/search/boxes.js';
 import { boundsOf, distanceToSegment, holds, type PlacedNode } from './shape.js';
@@ -35,8 +36,10 @@ export function hitTest(nodes: readonly PlacedNode[], edges: readonly PictureEdg
     return edge;
   };
 
-  return (at, reach) => {
+  return (at, asked) => {
+    const reach = Math.min(asked, PLOT_LIMIT);
     if (!(reach >= 0)) throw new RangeError('The reach is a distance in pixels, 0 or more');
+    if (!isCoordinate(at.x) || !isCoordinate(at.y)) return undefined;
     const node = nodeAt(at);
     if (node !== undefined) return { node };
     const edge = edgeAt(at, reach);

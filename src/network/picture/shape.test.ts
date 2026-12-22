@@ -16,8 +16,18 @@ describe('placedNode', () => {
     expect(placedNode({ x: 0, y: 0, r: 0 }, 3)).toMatchObject({ node: 3, halfWidth: 0 });
   });
 
+  it('refuses a node that reaches past the limit of a plot, with room for a line around it, and names it', () => {
+    const far = 1e9 - 500;
+    for (const place of [{ x: far, y: 0, r: 0 }, { x: 0, y: -far, width: 9, height: 0 }, { x: 0, y: 0, r: far }, { x: far / 2, y: 0, width: far, height: 1 }]) {
+      expect(placedNode(place, 7)).toBeDefined();
+    }
+    for (const place of [{ x: far + 1, y: 0, r: 0 }, { x: 0, y: -far, width: 0, height: 2 }, { x: 0, y: 0, r: 1e300 }, { x: far / 2, y: 0, width: far + 2, height: 1 }, { x: 1e300, y: 0, r: 1 }]) {
+      expect(() => placedNode(place, 7)).toThrow('Node 7 reaches too far out');
+    }
+  });
+
   it('refuses a size that is no size, and names the node', () => {
-    const sizes = [{ r: -1 }, { r: NaN }, { r: undefined }, { width: 10 }, { width: 10, height: -2 }, {}] as unknown as PlacedShape[];
+    const sizes = [{ r: -1 }, { r: NaN }, { r: Infinity }, { r: undefined }, { width: 10 }, { width: 10, height: -2 }, {}] as unknown as PlacedShape[];
     for (const size of sizes) expect(() => placedNode({ ...size, x: 0, y: 0 }, 7)).toThrow('Node 7 needs a radius, or a width and a height, of 0 or more');
   });
 });
