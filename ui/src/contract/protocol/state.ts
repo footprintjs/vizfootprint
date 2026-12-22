@@ -1,4 +1,4 @@
-import type { NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
+import type { DeclaredEnds, NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
 import type { ViewSort, ViewWindow } from 'vizfootprint/session';
 import type { RenderRow, RenderSelection } from './selection.js';
 
@@ -43,6 +43,13 @@ export interface RenderLayer {
    * them.
    */
   readonly fieldLabels?: readonly TitledColumn[];
+  /**
+   * Experimental. The two columns of this layer's table that the dashboard's relations declare as the source and the
+   * target of an edge, as the session view serves them (`LayerView.ends`). `networkRenderer` then draws arrows from the
+   * one to the other, whichever way round the layer binds its `source` and `target` channels. Absent, and in a renderer
+   * that does not read it, a network has no direction.
+   */
+  readonly ends?: DeclaredEnds;
 }
 
 /**

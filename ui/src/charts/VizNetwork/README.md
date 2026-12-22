@@ -1,8 +1,29 @@
 # Network charts
 
-Layout computes node positions, radii and walk descriptions. The chart publishes the projected nodes and handles keyboard and pointer input.
+One component with two drawings. [chart](chart.tsx) picks one of them.
 
-[chart](chart.tsx) · [layout](layout.tsx) · [walked nodes](walkedNodes.ts) · [types](types.ts)
+| file | its part |
+|---|---|
+| [classic](classic.tsx) | straight lines and dots, as in 11.2.0 |
+| [pictured](pictured.tsx) | the new drawing: arrows, edges to press, your own marks |
+| [joined](joined.ts) | the two lists as one picture, kept until a place, an end, a key or a size changes |
+| [marks](marks.tsx) | one node and one edge of the new drawing, and what happens when yours throws |
+| [reading](reading.ts), [layout](layout.tsx), [walk gesture](walkGesture.ts), [walked nodes](walkedNodes.ts) | what both share: places, selections, dimming, the walk |
+| [types](types.ts) | the props |
+
+## Two drawings
+
+A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge` and `edgeLabelsOnFocus`. All of them are **experimental**.
+
+| | classic | new |
+|---|---|---|
+| lines | straight, from middle to middle | end at the node, and lines between the same two nodes part |
+| tab stops | one for each node | one for the chart. The arrow keys move along the edges |
+| an edge to a node that is not on the frame | drawn to its place | not drawn, and counted in a note on the chart |
+| nodes | | in the same places |
+| a `domain` smaller than the data | cuts off what is outside it | the same |
+
+The chart holds both drawings, so a page with a network chart loads about 20 KB more, compressed, than with 11.2.0, whichever one it shows. The frame of the new drawing grows a little when a loop, a bow or a large node reaches past the chart's box.
 
 ## Two tables on one frame
 
@@ -16,8 +37,45 @@ Use `selection` for nodes and `edgeSelection` for edges. When a host omits the e
 
 ## Walks and hover
 
-Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component, a path, or everything `upstream` or `downstream` of the node. The last two need a dashboard whose relations declare a direction ([law 8](../../../../src/def/README.md#relations--the-edges-between-tables)). The chart draws no arrowheads. A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.
+Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component, a path, or everything `upstream` or `downstream` of the node. The last two need a dashboard whose relations declare a direction ([law 8](../../../../src/def/README.md#relations--the-edges-between-tables)). A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.
 
 Hover highlights the node, its incident edges and the opposite endpoints without recording an action. Maintain independent pointer and focus targets so moving the mouse away cannot clear an active keyboard highlight.
 
-Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork.test.tsx` from the repository root.
+## Arrows
+
+Declare `end` on the two relations of the edge table, and pass `ends` from the view's layer on to the renderer ([the frame](../../contract/README.md)). `networkRenderer` then draws the arrows and offers two more walks, "what leads here" and "what this reaches". The arrows follow the declared ends, also when the layer binds its `source` and `target` the other way round. A layer that binds other columns gets no arrows, because nobody declared their direction. Without a session, say it yourself:
+
+```tsx
+<VizNetwork nodes={nodes} edges={edges} keyField="item" directed
+  ends={{ source: 'uses', target: 'makes', labels: { source: 'ingredient', target: 'result' } }} />
+```
+
+`ends` names the two columns for the words. The chart then says how many edges come in and go out of a node.
+
+## Edges you can press
+
+```tsx
+<VizNetwork {...props} edgePress={{ field: 'step', emit: edgesVoice }} />
+```
+
+`field` is the key column of the edge table, read from `NetworkEdge.row`. It may be one of the two end columns, as in the table of a tree with one row for each child. `emit` is the voice of the edges layer. An edge is then pressed, reached with the keyboard and selected as a node is. The press area is 24 pixels wide where nothing is nearer. An edge with an empty key cannot be selected, and the chart says so. Two edges with one key are refused in words. With the renderer it is `networkRenderer({ edgeKeyField: 'step' })`. A layer that binds a `key` channel does not change the chart by itself.
+
+A press on empty space, and Delete, let go of what is selected here: one step for the nodes and one for the edges, when both hold something.
+
+## Your own marks
+
+```tsx
+<VizNetwork {...props}
+  node={{ shape: { width: 90, height: 34 }, draw: ({ node, state }) => <Card item={node.row} chosen={state.selected} /> }}
+  edge={({ path, state }) => <path d={path} fill="none" stroke={state.selected ? 'black' : 'gray'} />} />
+```
+
+Both functions return SVG. A node is drawn around (0, 0), an edge in the chart's pixels. `shape` may also be a function of the node and the size of the text. Lines end at the shape, and a press counts anywhere in it. A shape gives sizes and nothing else, so a measured rectangle is a shape too. When a shape is a box, lines lead around the boxes in their way. Boxes cost more to draw than circles for that reason, which is felt in a network of thousands of edges. The chart keeps the press, the focus ring, the fading and the words. A mark is drawn again only when something it is given changes, so keep the two functions outside your component or in `useCallback`. When one of them throws, or answers what React cannot draw, that mark gets the plain drawing, the chart says how many, and the first error goes to `reportError`. The next mark or another function is another try. On a server that holds for your function only: React has no boundaries there, so a component inside your drawing that throws ends the whole render.
+
+`edgeLabelsOnFocus` captions the edge that is pointed at, focused or selected. `showEdgeLabels` captions all, and wins.
+
+## Checks
+
+`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. One browser test, `ui/gallery/networkArrows`, looks at it in light, dark and forced colours.
+
+Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork ui/src/charts/VizNetwork.test.tsx` from the repository root.

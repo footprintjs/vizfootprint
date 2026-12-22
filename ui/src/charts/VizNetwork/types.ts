@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import type { Point } from 'vizfootprint/interaction';
+import type { DeclaredEnds } from 'vizfootprint/def';
 import type { RenderRow, RenderSelection } from '../../contract/types.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ChartDomain } from '../../primitives/scales.js';
@@ -93,6 +96,77 @@ export interface NetworkWalkQuestion {
   readonly hops?: 1 | 2;
 }
 
+/**
+ * Experimental. EDGES THAT CAN BE PRESSED: the column that tells one edge from another, and who speaks for the edges.
+ * An edge then takes the pointer, the keyboard and a selection as a node does. Its key is read from `NetworkEdge.row`.
+ */
+export interface NetworkEdgePress {
+  /** The EDGES table's own key column. */
+  readonly field: string;
+  /** The edges layer's own voice, as in {@link NetworkWalk}: an edge is a row of that table. */
+  readonly emit: (emission: ChartEmission) => void;
+  /** Asked where an edge is, by the text of its key, the chart answers the middle of its line. */
+  readonly locate?: LocatePort;
+}
+
+/** Experimental. How a mark stands now. All of it is drawn by the chart itself unless a slot draws the mark. */
+export interface NetworkMarkState {
+  /** It is selected. For an edge also: the walk in force took it. */
+  readonly selected: boolean;
+  /** It is one of those a selection leaves out. */
+  readonly excluded: boolean;
+  /** The walk in force reached this node. Never true for an edge. */
+  readonly reached: boolean;
+  readonly pointed: boolean;
+  /** The keyboard is on it. The chart draws the ring. */
+  readonly focused: boolean;
+  /** Another view filters it out, or the pointer is on a node it does not touch. The chart fades it. */
+  readonly dimmed: boolean;
+}
+
+/** Experimental. The outline of a node around its place, in pixels: a circle or a box. Lines stop there, and a press counts there. */
+export type NetworkNodeShape = { readonly r: number } | { readonly width: number; readonly height: number };
+
+/** Experimental. What the drawing of one node gets. */
+export interface NetworkNodeMark {
+  readonly node: NetworkNode;
+  /** Its middle in the chart. The drawing itself has (0, 0) there. */
+  readonly x: number;
+  readonly y: number;
+  readonly shape: NetworkNodeShape;
+  /** Every edge that touches it. */
+  readonly edgeCount: number;
+  /** Edges that come in and go out. Absent without a direction. */
+  readonly edgesIn?: number;
+  readonly edgesOut?: number;
+  readonly state: NetworkMarkState;
+  /** The size of the text around it, 1 when nobody changed it. */
+  readonly textScale: number;
+}
+
+/**
+ * Experimental. YOUR OWN NODE: its outline, and the SVG inside it around (0, 0). The chart keeps the press, the focus
+ * ring and the words. When either function throws, the node gets the plain drawing and the chart says so.
+ */
+export interface NetworkNodeSlot {
+  /** One shape for all, or one for each node. */
+  readonly shape: NetworkNodeShape | ((node: NetworkNode, at: { readonly textScale: number }) => NetworkNodeShape);
+  /** A plain function and no component: it may answer components of its own, and calls no hook itself. */
+  readonly draw: (mark: NetworkNodeMark) => ReactNode;
+}
+
+/** Experimental. What the drawing of one edge gets, in the chart's pixels. */
+export interface NetworkEdgeMark {
+  readonly edge: NetworkEdge;
+  /** The line as SVG path data, from border to border. */
+  readonly path: string;
+  readonly points: readonly Point[];
+  readonly middle: Point;
+  /** Three corners, the tip first. Absent without a direction. */
+  readonly arrow?: readonly Point[];
+  readonly state: NetworkMarkState;
+}
+
 export interface VizNetworkProps {
   /** The chart's accessible name — the chart text layer's `altShort` lands here; absent = the chart names itself. */
   readonly ariaLabel?: string;
@@ -121,12 +195,34 @@ export interface VizNetworkProps {
    */
   readonly edgeSelection?: RenderSelection;
   readonly onEmit?: (emission: ChartEmission) => void;
+  /**
+   * Experimental. The edges point from `source` to `target`, so they get arrows. A host without a session says it here.
+   *
+   * THIS PROP AND THE FOUR BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge` and
+   * `edgeLabelsOnFocus`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
+   * stop with the arrow keys inside. Without any of them it is the classic drawing, byte for byte as in 11.2.0.
+   */
+  readonly directed?: boolean;
+  /** Experimental. Edges can be pressed. Absent, an edge takes no press, whatever its layer binds. */
+  readonly edgePress?: NetworkEdgePress;
+  /** Experimental. Draw the nodes yourself. */
+  readonly node?: NetworkNodeSlot;
+  /** Experimental. Draw the edges yourself: SVG in the chart's pixels. A plain function, as {@link NetworkNodeSlot}'s `draw`. */
+  readonly edge?: (mark: NetworkEdgeMark) => ReactNode;
+  /** Experimental. Caption an edge only while it is pointed at, focused or selected. `showEdgeLabels` captions all, and wins. */
+  readonly edgeLabelsOnFocus?: boolean;
+  /**
+   * Experimental. The edge table's columns for the two ends, `source` and `target` when absent, and what a person calls
+   * them. Only words and the reading of a walk use it, so it does not choose a drawing.
+   */
+  readonly ends?: DeclaredEnds;
   /** Protocol 1.3: the walk door. Absent = no edges layer, so no walk to ask for. */
   readonly walk?: NetworkWalk;
   readonly width?: number;
   readonly height?: number;
   /** Visible captions are opt-in and never change selection identifiers. */
   readonly showNodeLabels?: boolean;
+  /** Caption every edge that has a label. For one at a time see `edgeLabelsOnFocus`. */
   readonly showEdgeLabels?: boolean;
   /** Optional node fill. Returning undefined preserves the theme's default. */
   readonly colorOfNode?: (node: NetworkNode) => string | undefined;

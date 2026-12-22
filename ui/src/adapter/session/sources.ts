@@ -131,6 +131,8 @@ export interface RawPollState {
   readonly filters?: unknown;
   /** Every declared table (`overview.tables`), if the wire carries them. */
   readonly tables?: unknown;
+  /** The declared relations (`overview.relations`), if the wire carries them. A layer of edges reads its direction from them. */
+  readonly relations?: unknown;
   /** The data journal (`overview.journal`), if the wire carries it. */
   readonly journal?: unknown;
   /** How many journal records exist in all (`overview.journalTotal`). */

@@ -10,7 +10,7 @@ export const rendererOptions = {
   heatmap: { x0Field: 'optional', x1Field: 'optional', yRowField: 'optional', countField: 'optional', countLabel: 'optional' },
   boxplot: { categoryField: 'optional', countLabel: 'optional', warningPlacement: 'optional' },
   map: { geo: 'required', coordinates: 'optional', recordRef: 'optional', locate: 'optional', screen: 'optional', nameProperty: 'optional', valueKind: 'optional', valueField: 'optional', valueLabel: 'optional' },
-  network: { keyField: 'optional' },
+  network: { keyField: 'optional', edgeKeyField: 'optional', node: 'optional', edge: 'optional' },
   table: { columns: 'required', idField: 'optional', labels: 'optional' },
   image: { picture: 'required', heldVersion: 'optional' },
 } as const;

@@ -1,5 +1,5 @@
 import type { Actor } from 'vizfootprint/cause';
-import { type ChannelResolution, type NoteDecl, isFacetDecl, AXIS_KEYS } from 'vizfootprint/def';
+import { type ChannelResolution, type NoteDecl, type RelationDecl, declaredEnds, isFacetDecl, AXIS_KEYS } from 'vizfootprint/def';
 import type {
   ViewView,
   ViewSilenceView,
@@ -15,7 +15,7 @@ import { mapProse, mapProposals } from './prose.js';
 
 // sub-mappers reused by BOTH sources (overview.* and /api/state carry the same
 // ViewInfo / SelectionInfo / AnalysisReadiness / FdrSummary shapes).
-export function mapViews(views: readonly unknown[] | undefined): ViewView[] {
+export function mapViews(views: readonly unknown[] | undefined, relations?: unknown): ViewView[] {
   return (views ?? []).map((v) => {
     const o = v as {
       viewId: string;
@@ -49,7 +49,7 @@ export function mapViews(views: readonly unknown[] | undefined): ViewView[] {
       viewId: o.viewId,
       actor: o.actor,
       label: o.label,
-      ...(o.layers !== undefined ? { layers: mapLayers(o.layers) } : {}),
+      ...(o.layers !== undefined ? { layers: withEnds(mapLayers(o.layers), mapRelations(relations)) } : {}),
       ...(isFacetDecl(o.facet) ? { facet: o.facet } : {}),
       ...(o.frame !== undefined ? { frame: mapFrame(o.frame) } : {}),
       // carried AS IT IS: the frame judges notes with the def door's rule and says each refusal, so dropping a
@@ -105,6 +105,21 @@ function mapLayers(raw: unknown): readonly LayerView[] {
       ...(typeof x.fits === 'object' && x.fits !== null ? { fits: mapFits(x.fits) } : {}),
       ...(typeof x.label === 'string' ? { label: x.label } : {}),
     }];
+  });
+}
+
+/** The relations as the wire serves them. One with an end missing is no relation, and is dropped. */
+function mapRelations(raw: unknown): readonly RelationDecl[] {
+  if (!Array.isArray(raw)) return [];
+  const isEnd = (end: unknown) => typeof (end as { table?: unknown } | null)?.table === 'string' && typeof (end as { column?: unknown }).column === 'string';
+  return raw.filter((r: { from?: unknown; to?: unknown } | null) => isEnd(r?.from) && isEnd(r?.to));
+}
+
+/** The declared direction of a layer's edges (law 8 of the relations), read against the other layer that draws their nodes. */
+function withEnds(layers: readonly LayerView[], relations: readonly RelationDecl[]): readonly LayerView[] {
+  return layers.map((layer) => {
+    const [ends] = layers.flatMap(({ table }) => declaredEnds(relations, layer.table, table) ?? []);
+    return ends === undefined ? layer : { ...layer, ends };
   });
 }
 

@@ -1,5 +1,5 @@
 import type { Actor } from 'vizfootprint/cause';
-import type { ChannelResolution, NoteDecl } from 'vizfootprint/def';
+import type { ChannelResolution, DeclaredEnds, NoteDecl } from 'vizfootprint/def';
 import type { ViewSort, ViewWindow } from 'vizfootprint/session';
 import type { ProseStatusView, ProposalView } from './prose.js';
 
@@ -45,6 +45,12 @@ export interface LayerView {
    */
   readonly fits?: Readonly<Record<string, readonly FitView[]>>;
   readonly label?: string;
+  /**
+   * Experimental. The two columns the relations declare as the ends of this layer's edges (`end`), when another layer of
+   * the view draws the nodes they point at. A host hands it to the renderer on `RenderLayer.ends`, and a network then has
+   * arrows. Absent when no direction is declared, and on an older wire.
+   */
+  readonly ends?: DeclaredEnds;
 }
 
 /**

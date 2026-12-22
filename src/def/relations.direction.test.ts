@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, defFeatures, validateDashboardDef } from './index.js';
 import type { DashboardDef, EdgeEnd, RelationDecl } from './index.js';
-import { declaresDirection, neighbourhoodEndpoints, relationsFrom } from './relations.js';
+import { declaredEnds, declaresDirection, neighbourhoodEndpoints, relationsFrom } from './relations.js';
 import { vizAsTools } from '../agent/index.js';
 
 /** A small bakery: each step turns one item into another, on one oven, checked by one baker. */
@@ -191,5 +191,21 @@ describe('three edges over three columns', () => {
     const first = [...edge('s', 't', 'shops'), ...edge('t', 'u', 'depots')];
     expect(named([...first, ...edge('s', 'u', 'farms')], ['s', 't', 'u'])).toEqual([['s', 't'], ['s', 't'], ['t', 'u']]);
     expect(named([...first, ...edge('s', 'own', 'farms')], ['own'])).toEqual([['s', 'own']]);
+  });
+});
+
+describe('the declared ends of an edge, for whoever names both tables', () => {
+  it('names the two columns whichever was declared first, and what the relations call them', () => {
+    const ends = [{ ...rel('makes', 'target'), label: 'result' }, { ...rel('uses', 'source'), label: '' }, rel('from_oven', 'source', 'ovens'), rel('to_oven', 'target', 'ovens')];
+    expect(declaredEnds(ends, 'steps', 'items')).toEqual({ source: 'uses', target: 'makes', labels: { target: 'result' } });
+    expect(declaredEnds([{ ...rel('uses', 'source'), label: 'ingredient' }, rel('makes', 'target')], 'steps', 'items')).toEqual({ source: 'uses', target: 'makes', labels: { source: 'ingredient' } });
+    expect(declaredEnds(ends, 'steps', 'ovens')).toEqual({ source: 'from_oven', target: 'to_oven' });
+  });
+
+  it('answers nothing where no direction is declared between these two tables', () => {
+    expect(declaredEnds([rel('uses'), rel('makes')], 'steps', 'items')).toBeUndefined();
+    expect(declaredEnds([rel('uses', 'source'), rel('makes', 'target')], 'swaps', 'items')).toBeUndefined();
+    expect(declaredEnds([rel('uses', 'source')], 'steps', 'items')).toBeUndefined(); // no definition holds one end alone, but a wire may
+    expect(declaredEnds([rel('makes', 'target')], 'steps', 'items')).toBeUndefined();
   });
 });

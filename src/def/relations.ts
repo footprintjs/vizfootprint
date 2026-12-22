@@ -244,6 +244,31 @@ export function relationsFrom(relations: readonly RelationEdge[], from: string, 
 }
 
 /**
+ * Experimental. The two columns of `edges` that law 8 names as the ends of an edge between rows of `nodes`, and what the
+ * relations call them, or undefined where they declare no direction. The one reader for whoever needs an edge's direction
+ * and names the two tables: a layout, and the layers a network is drawn from.
+ *
+ * ```ts
+ * declaredEnds(relations, 'steps', 'items'); // → { source: 'uses', target: 'makes', labels: { source: 'ingredient' } }
+ * ```
+ */
+export function declaredEnds(relations: readonly RelationDecl[], edges: string, nodes: string): DeclaredEnds | undefined {
+  const ends = relations.filter((r) => r.from.table === edges && r.to.table === nodes);
+  const source = ends.find((r) => r.end === 'source'), target = ends.find((r) => r.end === 'target');
+  if (source === undefined || target === undefined) return undefined;
+  const labels = { ...(source.label && { source: source.label }), ...(target.label && { target: target.label }) };
+  return { source: source.from.column, target: target.from.column, ...(Object.keys(labels).length > 0 && { labels }) };
+}
+
+/** Experimental. The columns of an edge table that hold an edge's two ends, and what a person calls them. */
+export interface DeclaredEnds {
+  readonly source: string;
+  readonly target: string;
+  /** For example `caller` and `called`: the `label` of each relation. */
+  readonly labels?: { readonly source?: string; readonly target?: string };
+}
+
+/**
  * LAW 7 — THE WALK'S TWO COLUMNS: a neighbourhood is walked over an EDGE, and
  * an edge is TWO relations from one table pointing at ONE identity
  * (`edges.source → nodes.disease` and `edges.target → nodes.disease` — legal,

@@ -14,7 +14,7 @@ import {
   edgeLayerOf,
   nodesOf,
   endpointKeyOf,
-  endpointKeysOf,
+  endsOf,
   edgesOf,
   substrateOf,
 } from './networkData.js';
@@ -107,6 +107,13 @@ const WALK_CHOICES: readonly { readonly label: string; readonly question: Networ
   { label: 'path', question: { derivation: 'path' } },
 ];
 
+/** Two more where the edges point a way. Without a direction the session refuses them, so they are not offered. */
+const DIRECTED_CHOICES: typeof WALK_CHOICES = [
+  ...WALK_CHOICES,
+  { label: 'what leads here', question: { derivation: 'upstream' } },
+  { label: 'what this reaches', question: { derivation: 'downstream' } },
+];
+
 /**
  * The node-link plus the ONE piece of chrome this wrapper owns: a labelled
  * select for WHICH walk an alt-click asks for (protocol 1.4).
@@ -126,7 +133,9 @@ const WALK_CHOICES: readonly { readonly label: string; readonly question: Networ
  */
 function NetworkFrame(props: VizNetworkProps): JSX.Element {
   const [pick, setPick] = useState(0);
-  const asked = WALK_CHOICES[pick]!; // the select's own option values ARE this array's indices
+  const choices = props.directed ? DIRECTED_CHOICES : WALK_CHOICES; // the select's own option values ARE this array's indices
+  const at = pick < choices.length ? pick : 0; // a pick only a direction offers goes with it
+  const asked = choices[at]!;
   return (
     <>
       {props.walk === undefined ? null : (
@@ -135,10 +144,10 @@ function NetworkFrame(props: VizNetworkProps): JSX.Element {
           <select
             className="vzf-input"
             aria-label="which walk an alt-click asks for"
-            value={pick}
+            value={at}
             onChange={(e) => setPick(Number(e.target.value))}
           >
-            {WALK_CHOICES.map((choice, i) => (
+            {choices.map((choice, i) => (
               <option key={choice.label} value={i}>
                 {choice.label}
               </option>
@@ -195,7 +204,8 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       // for it, means no walk to offer — never a walk spoken from the wrong
       // address.
       const edgeVoice = edge === null ? undefined : handshake.layers?.[edge.layer.layerId];
-      const walk: VizNetworkProps['walk'] = edge === null || edgeVoice === undefined ? undefined : { field: endpointKeysOf(edge.layer)[0], keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
+      const direction = edge === null ? undefined : endsOf(edge.layer);
+      const walk: VizNetworkProps['walk'] = edge === null || edgeVoice === undefined ? undefined : { field: direction!.ends.source, keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
       const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === null ? [] : edgesOf(edge.layer, edge.endpoints) };
       // the substrate both groups are placed by — the library's fold, or the host's when it pushed one
       const domain = substrateOf(marks.nodes.filter(placedNode), marks.edges.filter(placedEdge), layers, state.frame);
@@ -214,6 +224,12 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
           onEmit={voice.emit}
           {...(domain === undefined ? {} : { domain })}
           {...(walk === undefined ? {} : { walk })}
+          // each of these chooses the new drawing, so each is there only when it was asked for
+          {...(direction === undefined ? {} : { ends: direction.ends })}
+          {...(direction?.directed ? { directed: true } : {})}
+          {...(edgeVoice === undefined || options.edgeKeyField === undefined ? {} : { edgePress: { field: options.edgeKeyField, emit: edgeVoice.emit } })}
+          {...(options.node === undefined ? {} : { node: options.node })}
+          {...(options.edge === undefined ? {} : { edge: options.edge })}
         />
       );
     },

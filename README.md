@@ -817,7 +817,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 114 released · 4 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 114 released · 5 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -991,6 +991,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F97 | Released | Design notes and migrations | Design notes moved from 35 forwarding paths into implementation guides. Updated the Studio setup, chooser, migration notes and controls. 11.0.0. |
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
+| F112 | Testing | Arrows and pressable edges in the ready network chart | [One guide](ui/src/charts/VizNetwork/README.md) for `VizNetwork`: a declared direction draws arrows, one prop makes edges selectable, two slots take your own SVG. Without them the chart keeps the bytes of 11.2.0, held by 480 generated cases. A real session presses, walks, goes back in time and replays to the same drawing. |
 | F111 | Testing | Draw your own network | [One short program](ui/src/binding/network/README.md) from two tables to a drawing you can press, walk and hear. [One browser test](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/demo/network/README.md) puts React, D3 and a canvas through the same mouse, touch and keyboard gestures, on text and on number keys. The recorded steps and the words match after each one. |
 | F110 | Testing | Roll up across a relation | `rollup` puts measures of another table's rows on each row they point at, along one declared relation. [Loans on books](examples/roll-up.mjs). Generated tables check it against a loop over every pair of rows and against `aggregate`. A key held as two types is refused. |
 | F109 | Testing | Boxes inside boxes | A table declares [which columns say what a row is inside of](src/def/README.md#levels-what-a-row-is-inside-of), and an assistant opens a box with an ordinary select. Generated tables check every map, line and pick against a second, slower way. A definition without levels keeps the bytes of 11.2.0. No chart draws the boxes yet. |
