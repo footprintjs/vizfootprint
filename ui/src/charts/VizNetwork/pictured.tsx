@@ -101,6 +101,7 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
   // a selection on another column holds no key of a node, and below, none of an edge
   const [ownNodes, ownEdges] = [ownClause(selection), ownClause(edgeSelection)];
   const set = ownNodes?.field === keyField ? reading.set : NO_SET;
+  const heldEdges = selectedSet(undefined, edgeSelection);
   const svgRef = useRef<SVGSVGElement | null>(null);
   // where the pointer and the keyboard are: local and unrecorded, and never a reason to make the picture again
   const [told, setTold] = useState(NOBODY);
@@ -134,10 +135,11 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
     ...inside?.frame,
     };
   }, [inside?.frame, network, picture, columns, title, source, target, selection, edgeSelection, props.nodes, slot, channels, textScale, edges, edgeKinds, kinds, captions]);
-  // a mark that stands for others is drawn as selected when one of them is, and its words say how many
+  // a mark that stands for others is drawn as selected when one of them is, and its words say how many.
+  // a list that is left out draws nothing as selected, whatever column it names: nobody picked all the others
   const chosen = useMemo(() => {
     const [itself, within] = [networkSelected(frame), inside?.selectedIn(frame)];
-    return (mark: PictureNode | PictureEdge): boolean => itself(mark) || Boolean(within?.(mark));
+    return (mark: PictureNode | PictureEdge): boolean => !('edge' in mark ? heldEdges : reading.set).exclude && (itself(mark) || Boolean(within?.(mark)));
   }, [frame]);
   const hovered = nodeUnder(pointed) ?? nodeUnder(focused);
   // the columns the nodes say more with stand beside the key and the ends: a name and a label for each, never a cell.
@@ -162,9 +164,9 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
 
   // ── what a gesture sends ───────────────────────────────────────────────────
   const byKind = edgeKinds && ownEdges?.field === edgeKinds.field ? edgeKinds : undefined;
-  const edgeSet = edgePress && ownEdges?.field === edgePress.field ? selectedSet(undefined, edgeSelection) : NO_SET;
+  const edgeSet = edgePress && ownEdges?.field === edgePress.field ? heldEdges : NO_SET;
   // a press on an edge speaks of its own column only, so what is held of the kinds is for the look of the lines
-  const shownSet = byKind ? selectedSet(undefined, edgeSelection) : edgeSet;
+  const shownSet = byKind ? heldEdges : edgeSet;
 
   /** Let go of everything selected here: one emission for each layer that holds something. */
   function letGo(): Promise<NetworkAnswer> | undefined {
@@ -219,7 +221,7 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
     const node = props.nodes[at(mark)]!;
     const excluded = set.exclude && inSet(node.id, drawnSet);
     return { mark, node, state: {
-      excluded, selected: !set.exclude && chosen(mark), reached: reached?.has(node.id) ?? false,
+      excluded, selected: chosen(mark), reached: reached?.has(node.id) ?? false,
       pointed: isNode(pointed, mark.node), focused: isNode(focused, mark.node),
       dimmed: !reading.nodeSurvives(node.id) || !(near?.has(node.id) ?? true),
     } satisfies NetworkMarkState };
@@ -229,7 +231,7 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
     const edge = edges[inside ? mark.edge : mark.row]!, own = !linesUnder(mark), held = !own ? undefined : byKind ? kinds!.cellOf(mark.row) : mark.key;
     const excluded = shownSet.exclude && held != null && inSet(held, shownSet);
     return { mark, edge, own, kind: kinds?.kindOf(mark.row), state: {
-      excluded, selected: !shownSet.exclude && chosen(mark), reached: false,
+      excluded, selected: chosen(mark), reached: false,
       pointed: isEdge(pointed, mark.edge), focused: isEdge(focused, mark.edge),
       dimmed: !reading.edgeSurvives(edge) || !(hovered === undefined || edge.source === hovered.id || edge.target === hovered.id),
     } satisfies NetworkMarkState };

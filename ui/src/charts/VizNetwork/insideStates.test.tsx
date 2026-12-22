@@ -101,12 +101,22 @@ describe('what is selected and is inside a closed box, or under a line', () => {
     expect(marked(shop)).toEqual(['bakery', ['oven', 'mixer'], [own], 0]);
   });
 
-  it('marks nothing for a list that is left out: all the others are not a selection a person made', async () => {
+  it('draws nothing as selected for a list that is left out, whatever column it names: nobody picked all the others', async () => {
     const shop = await drawShop();
-    await select(shop, { viewId: 'map~places', field: 'place', values: ['till'], exclude: true });
-    expect(marked(shop)).toEqual(['All', [], [], 0]);
-    await select(shop, { viewId: 'map~asks', field: 'ask', values: ['ask0'], exclude: true });
-    expect(marked(shop)).toEqual(['All', [], [], 0]);
+    const places = [['place', 'till'], ['dept', 'bakery'], ['size', 2]], asks = [['ask', 'ask0'], ['from', 'oven'], ['to', 'oven']];
+    for (const [field, value] of places) {
+      await select(shop, { viewId: 'map~places', field, values: [value], exclude: true });
+      expect([field, ...marked(shop)]).toEqual([field, 'All', [], [], 0]);
+    }
+    for (const [field, value] of asks) {
+      await select(shop, { viewId: 'map~asks', field, values: [value], exclude: true });
+      expect([field, ...marked(shop)]).toEqual([field, 'All', [], [], 0]);
+    }
+    // and inside, a thing and a line of its own are marked no more than the box they stand in
+    await shop.press('back');
+    await shop.press('store');
+    await select(shop, { viewId: 'map~places', field: 'dept', values: ['bakery'], exclude: true });
+    expect(marked(shop).slice(1)).toEqual([[], [], 0]);
   });
 });
 
