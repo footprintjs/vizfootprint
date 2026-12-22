@@ -531,7 +531,7 @@ The website's source, `docs-site/` in the repository, has checks of its own. The
 
 **11.1.0 · Moving from 11.0** — Keep your existing imports and prepared charts. You can now pass raw observations to bars and lines, zoom date-only lines and share Foottrace 4 with a compatible engine. For the experimental offline Story export and slide fitting, keep the exact 11.1.0-beta.2 archive.
 
-**11.0.0 · Moving from 10.1** — Keep the single package. Supply a table key for session picks or `idField` for dispatch-only charts. Handle `m4-pixel` and `bucket-envelope` in exhaustive sampling switches and `backend-busy` in provider rejections. Existing `m4` keeps its budgeted behavior. See the [changelog](CHANGELOG.md) for migration details.
+**11.0.0 · Moving from 10.1** — Keep the single package. Supply a table key for session picks or `idField` for dispatch-only charts. Handle `m4-pixel` and `bucket-envelope` in exhaustive sampling switches and `backend-busy` in provider rejections. Existing `m4` keeps its budgeted behavior. See the [changelog](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/CHANGELOG.md) for migration details.
 
 For an earlier Conversation Dashboard preview, [rebuild format 2 from authorized results](src/conversation/README.md#preparing-and-reopening-evidence). Reuse the host identity mapping across processes. A missing grant or revision leaves the finding unavailable.
 
