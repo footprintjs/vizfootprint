@@ -34,7 +34,7 @@ export const orders: readonly Order[] = Array.from({ length: 144 }, (_, i) => {
   };
 });
 
-const COLOURS: Record<string, string> = { North: '#6747cb', South: '#0b8f84', East: '#d65a1f', Latte: '#b45f06', Tea: '#0b8f84', Mocha: '#6747cb', Cocoa: '#d65a1f' };
+const COLOURS: Record<string, string> = { Bakery: '#18181b', North: '#6747cb', South: '#0b8f84', East: '#d65a1f', Latte: '#b45f06', Tea: '#0b8f84', Mocha: '#6747cb', Cocoa: '#d65a1f' };
 /** A name keeps its colour in every chart. */
 export const colourOf = (name: string | undefined) => COLOURS[name ?? ''] ?? '#6747cb';
 

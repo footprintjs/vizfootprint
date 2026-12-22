@@ -20,7 +20,7 @@ const code = files[`../../gallery/examples/${piece.id}.tsx`]!.trim();
 ---
 
 <Page title={`${piece.name}: a live example`} description={describe(piece)} skip={{ to: '#main', says: 'Skip to the example' }}>
-  <article class:list={['one-piece', { wide: piece.wide }]}>
+  <article id={piece.id} class:list={['one-piece', { wide: piece.wide }]}>
     <p class="kicker"><a href={`${base}/components/#${group.id}`}>{group.title}</a></p>
     <h1>{piece.name}</h1>
     <p class="band-lede">{piece.says}</p>

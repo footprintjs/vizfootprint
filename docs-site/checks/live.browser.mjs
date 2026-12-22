@@ -300,19 +300,31 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
     await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/${id}/`);
     await page.waitForFunction(() => document.querySelector('.exhibit-stage') && !document.querySelector('.exhibit-wait'));
     assert.equal(await page.getByText('could not be drawn').count(), 0, id);
-    await page.setViewportSize(PHONE.viewport);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
-    await page.setViewportSize(DESKTOP.viewport);
-    if (!agent) continue;
-    const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
-    const before = await tall();
-    const [{ name, reads, intent }] = asksOf(id);
-    await page.getByRole('button', { name: `Let an agent ${name}` }).click();
     const strip = page.getByRole('region', { name: 'What the agent reads' });
-    await strip.getByText(/^s\d+, by the agent$/).first().waitFor();
-    await strip.getByText(reads, { exact: true }).first().waitFor();
-    await strip.getByText(intent, { exact: true }).waitFor();
-    assert.equal(await tall(), before, `${id} moves the page when it is used`);
+    // on a phone every question it has, and on a desktop the first of them once more
+    for (const [{ viewport }, asks] of [[PHONE, asksOf(id)], [DESKTOP, asksOf(id).slice(0, 1)]]) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); }));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
+      if (!agent) continue;
+      const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+      const before = await tall();
+      for (const { name, reads, intent, act } of asks) {
+        await page.getByRole('button', { name: `Let an agent ${name}` }).click();
+        await strip.getByText(/^s\d+, by the agent$/).first().waitFor();
+        await strip.getByText(reads, { exact: true }).first().waitFor();
+        await strip.getByText(intent, { exact: true }).waitFor();
+        assert.equal(await tall(), before, `${id} moves the page when an agent does “${name}” at ${viewport.width} pixels`);
+        // a map can be larger than its frame, and what the agent picked is in the frame
+        const inFrame = await page.evaluate((key) => {
+          const frame = document.querySelector('.exhibit-stage .vzf-net-scroll'), mark = frame?.querySelector(`[data-node="${key}"]`);
+          if (!mark) return true;
+          const [around, at] = [frame.getBoundingClientRect(), mark.getBoundingClientRect()];
+          return at.left >= around.left && at.right <= around.right;
+        }, act.value);
+        assert.ok(inFrame, `${id}: “${name}” can be seen at ${viewport.width} pixels`);
+      }
+    }
   }
 });
 
@@ -353,6 +365,23 @@ test('an arrow says how much goes along it and can be picked, and the legend pic
   await page.getByRole('button', { name: 'select Cold' }).click();
   await says('filters', 'how = cold');
   await says('picked', `${steps.filter(({ how }) => how === 'cold').length} edges`);
+});
+
+test('dots and lines say which dot is picked, and two of them are one or the other', async (t) => {
+  const { page, says } = await network(t, 'network');
+  const dot = (name) => page.locator(`[data-node="${name}"]`);
+  await dot('North').click();
+  await says('picked', 'North');
+  await says('filters', 'shop = North');
+  await dot('East').click({ modifiers: ['Shift'] });
+  await says('picked', 'North, East');
+  await says('filters', 'shop = North or East');
+});
+
+test('a box shows its columns and a sign for each state, and the agent is told which columns', async (t) => {
+  const { page, says } = await network(t, 'boxes');
+  for (const [line, column] of [['subtitle', 'what'], ['status', 'state'], ['tone', 'health'], ['badge', 'what is left']]) await says(line, column);
+  for (const tone of ['good', 'warning', 'bad']) assert.equal(await page.locator(`.vzf-net-box-sign.vzf-tone-${tone}`).count(), things.filter(({ health }) => health === tone).length, tone);
 });
 
 test('another layout moves the boxes, keeps the pick and adds no step', async (t) => {
@@ -424,8 +453,12 @@ test('pictures of your own answer the keys as boxes do', async (t) => {
   const { page, says } = await network(t, 'drawn');
   await page.getByRole('application').focus();
   await page.keyboard.press('Home');
+  const heavy = page.locator(`[data-node="${things[0].thing}"] text[font-weight="800"]`);
+  assert.equal(await heavy.count(), 0);
   await page.keyboard.press('Enter');
   await says('filters', `thing = ${things[0].thing}`);
+  assert.equal(await heavy.count(), 1, 'the picked one is drawn heavier');
+  assert.equal(await page.locator('.exhibit-stage polygon').count(), steps.length, 'every line has its arrow');
   await page.keyboard.press('Delete');
   await says('filters', 'none');
 });

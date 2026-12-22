@@ -318,6 +318,23 @@
   background: #292832;
   color: #fafafa;
 }
+.exhibit-agent .quiet[hidden] {
+  display: block;
+  visibility: hidden;
+}
+/* In a narrow row a longer question would add a line, so each of them has the room of the longest. */
+@media (max-width: 640px) {
+  .one-of {
+    display: inline-grid;
+  }
+  .one-of > * {
+    display: block;
+    grid-area: 1 / 1;
+  }
+  .one-of > [hidden] {
+    visibility: hidden;
+  }
+}
 
 .reads {
   padding: 17px 22px 20px;
@@ -500,10 +517,15 @@
   margin: 10px 0 0;
   font-size: 14px;
 }
-/* An answer has room for two lines, so it does not move the page when it comes. */
+/* An answer has room for two lines, so it does not move the page when it comes. On the narrowest screens it needs three. */
 .example-note[role='status'] {
   min-height: 3em;
   align-content: start;
+}
+@media (max-width: 360px) {
+  .example-note[role='status'] {
+    min-height: 4.5em;
+  }
 }
 .example-control label {
   display: inline-flex;
