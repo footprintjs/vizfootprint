@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
-- Lay a network out by name. `{ builtin: 'layout', algo: 'layered' }` draws it from top to bottom, along the direction the relations declare. `algo: 'grid'` sets it in rows and columns, from two columns you name or in row order. Both take one `width` and `height` for every node and record `x` and `y` like `stress`, whose positions keep their exact values. One case differs: a `stress` with a saved position of about 1e154 or more is refused, where it recorded `NaN` for the nodes it added. Give each layout its own two columns. [One example of each](examples/network-layouts.mjs)
+- Lay a network out by name. `{ builtin: 'layout', algo: 'layered' }` draws it from top to bottom, along the direction the relations declare. `algo: 'grid'` sets it in rows and columns, from two columns you name or in row order. Both take one `width` and `height` for every node and record `x` and `y` like `stress`, whose positions keep their exact values. One case differs: where `stress` adds nodes to a map with a saved position of about 1e154 or more, it is refused. It recorded `NaN` for the new nodes before. Give each layout its own two columns. [One example of each](examples/network-layouts.mjs)
 - `LAYOUT_ALGORITHMS`, `LayoutAlgorithm` and `LayoutDecl.algo` now hold `'layered'` and `'grid'` beside `'stress'`, so code that switches over every name gets two new cases. Version 11.1.0 refuses a dashboard or a saved session that uses a new name, in words.
 
 ## 11.2.0 — 2026-12-22

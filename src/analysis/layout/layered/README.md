@@ -20,7 +20,7 @@ A map that reads from top to bottom, in the way Sugiyama and colleagues describe
 - The same rows give the same bytes. The edge rows in another order give a legal map too, and it may be another one.
 - Only plus, minus, times, divide and `Math.sqrt` make the numbers, so every machine records the same ones.
 
-**The numbers are part of what people saved.** A replay lays the network out again, so a change of a step or of a number on this page moves every saved map. [`../recorded.fixture.ts`](../recorded.fixture.ts) holds three maps to the last digit. Give a changed rule an option or a name of its own.
+**The numbers are part of what people saved.** A replay lays the network out again, so a change of a step or of a number on this page moves every saved map. [`../recorded.fixture.ts`](../recorded.fixture.ts) holds four maps to the last digit. Give a changed rule an option or a name of its own.
 
 An edge that was turned around is drawn upward, between the nodes it joins. The columns hold positions only, so which edges were turned is not recorded.
 
