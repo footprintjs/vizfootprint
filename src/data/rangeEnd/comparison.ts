@@ -1,6 +1,6 @@
 import { type ReadEnd, endFault, readEnd } from './markers.js';
 import { type Instant, isoInstantOf, compareInstants, ISO_INSTANT_EXAMPLES } from '../../derive/dates.js';
-import { isPlainDate } from '../plainValue.js';
+import { isPlainDate, timeOf } from '../plainValue.js';
 import { quote } from '../../name/quote.js';
 
 // ── a range's two ends ──────────────────────────────────────────────────────
@@ -44,6 +44,27 @@ export function instantOfValue(value: unknown): Instant | null {
 export function momentOf(cell: unknown): number | null {
   const at = instantOfValue(cell);
   return at === null ? null : at.ms;
+}
+
+/** The spelling `Date` gives a year outside 0001 to 9999: `+012000-01-01T00:00:00.000Z`. */
+const FAR_YEAR = /^[+-]/;
+
+/**
+ * THE `Date` A VALUE NAMES, as its time, or `null` when it names none. The rule a selected value is compared with a
+ * `Date` cell by: a real `Date` names itself at any year, and ISO 8601 text names the moment it writes. Text finer
+ * than a millisecond names no `Date`, because a `Date` cannot hold it.
+ */
+export function dateTimeOf(value: unknown): number | null {
+  if (typeof value === 'string') {
+    if (FAR_YEAR.test(value)) {
+      const far = Date.parse(value);
+      return Number.isFinite(far) && new Date(far).toISOString() === value ? far : null;
+    }
+    const at = isoInstantOf(value);
+    return at !== null && at.us === 0 ? at.ms : null;
+  }
+  const time = isPlainDate(value) ? timeOf(value) : NaN;
+  return Number.isFinite(time) ? time : null;
 }
 
 /**

@@ -1,7 +1,8 @@
-import { type ComparedEnd, type StoredRange, readStoredRange, instantOfValue, textOrder } from '../rangeEnd.js';
+import { type ComparedEnd, type StoredRange, readStoredRange, instantOfValue, dateTimeOf, textOrder } from '../rangeEnd.js';
 import { isSQLNull } from './literals.js';
 import type { Row, PredicateClause } from '../types.js';
 import { cellReader } from '../rowRecord.js';
+import { isPlainDate, timeOf } from '../plainValue.js';
 import { type Instant, compareInstants } from '../../derive/dates.js';
 import { cellSideClause } from '../clauseFromWire.js';
 
@@ -65,8 +66,8 @@ export interface Membership {
  * carrying `null` would instead keep every row whose value is missing, which
  * is the very hazard `../session/neighbourhood.ts`'s walk refuses at the
  * producer; and the same is true of NaN and ±Infinity, which `literalToSQL`
- * renders as `NULL` too. EXPORTED for the ui contract tier's compiler, which
- * closes over the same set (`ui/src/contract/selection.ts`).
+ * renders as `NULL` too. A `Date` cell is a member by its moment as well, which
+ * the set alone cannot say: {@link holderOf}.
  */
 const memberships = new WeakMap<readonly unknown[], Membership>();
 
@@ -84,6 +85,26 @@ export function membershipOf(list: readonly unknown[]): Membership {
   return built;
 }
 
+/** The moments each list names, worked out once per list and only when a `Date` cell asks. */
+const momentsOfLists = new WeakMap<readonly unknown[], ReadonlySet<number>>();
+
+function momentsOf(list: readonly unknown[]): ReadonlySet<number> {
+  const known = momentsOfLists.get(list);
+  if (known !== undefined) return known;
+  const moments = new Set(list.map(dateTimeOf).filter((time): time is number => time !== null));
+  momentsOfLists.set(list, moments);
+  return moments;
+}
+
+/** A cell that is a `Date`. The type is asked first, so a column of text or numbers pays one comparison. */
+const isDateCell = (cell: unknown): cell is Date => typeof cell === 'object' && isPlainDate(cell);
+
+/** Does the list hold this cell? By value, and a `Date` cell by the moment it is. */
+function holderOf(list: readonly unknown[]): (cell: unknown) => boolean {
+  const { set } = membershipOf(list);
+  return (cell) => set.has(cell) || (isDateCell(cell) && momentsOf(list).has(timeOf(cell)));
+}
+
 /**
  * Evaluate a clause against one row IN-PROCESS (the memory engine's actual
  * filter — `resolvePredicateSQL` above is the honest SQL text, this is the
@@ -91,9 +112,16 @@ export function membershipOf(list: readonly unknown[]): Membership {
  *   - cleared (`clause === null`, or a point/interval clause whose own value
  *     clears it) matches every row;
  *   - point `IS NULL` matches `row[field] == null` (null OR undefined —
- *     SQL NULL has no undefined/missing distinction);
+ *     SQL NULL has no undefined/missing distinction) and an invalid `Date`,
+ *     which lands as NULL ({@link isSQLNull});
  *   - point `IN (v)` uses strict JS equality — documented simplification: no
  *     SQL-style implicit type coercion between e.g. `"5"` and `5`;
+ *   - A `Date` CELL IS A MOMENT, in every arm that compares one value: a point,
+ *     a list, a cell side, a walk. A value names it when it names the same
+ *     moment (`./rangeEnd.ts` · `dateTimeOf`): a `Date`, or ISO text, which is
+ *     what a saved record holds a `Date` as. A TEXT cell is compared as text,
+ *     so no `Date` names one. Measured against DuckDB, with the places the two
+ *     engines differ (engineInvariant.test.ts);
  *   - an interval's two ends are read as the record holds them (`./rangeEnd.ts`
  *     · `readStoredRange`): a NUMBER range keeps only number rows; a range of
  *     MOMENTS keeps a row whose value is a moment — a documented ISO date
@@ -145,8 +173,21 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
       const { value } = clause;
       if (value === undefined) return keepsEvery; // cleared
       const read = cellReader(clause.field);
-      if (value === null) return (row) => read(row) == null;
-      return (row) => read(row) === value;
+      if (value === null) {
+        // an object that is NULL to the engine is an invalid `Date`
+        return (row) => {
+          const v = read(row);
+          return v == null || (typeof v === 'object' && isSQLNull(v));
+        };
+      }
+      let moment: number | null | undefined; // read from the value when the first `Date` cell asks
+      return (row) => {
+        const v = read(row);
+        if (v === value) return true;
+        if (!isDateCell(v)) return false;
+        if (moment === undefined) moment = dateTimeOf(value);
+        return timeOf(v) === moment;
+      };
     }
     case 'interval': {
       const bounds = clause.value;
@@ -186,15 +227,16 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
       // an EMPTY list is the renderer's own rule (`resolveMatchSQL`): keep matches nothing
       // (real FALSE, not "cleared"), exclude excludes nothing — every row kept, NULL rows too
       if (clause.values.length === 0) return clause.exclude === true ? keepsEvery : () => false;
-      const { set, holdsNull } = membershipOf(clause.values);
+      const { holdsNull } = membershipOf(clause.values);
+      const holds = holderOf(clause.values);
       const read = cellReader(clause.field);
       // IN: the set holds no NULL entry, so a NULL row is a member of no list — `NULL IN (…)` is never TRUE
-      if (clause.exclude !== true) return (row) => set.has(read(row));
+      if (clause.exclude !== true) return (row) => holds(read(row));
       // NOT IN: three-valued — a NULL in the list or in the row makes the whole test NULL, never TRUE
       if (holdsNull) return () => false;
       return (row) => {
         const v = read(row);
-        return !isSQLNull(v) && !set.has(v);
+        return !isSQLNull(v) && !holds(v);
       };
     }
     case 'cell': {
@@ -213,10 +255,10 @@ export function clauseMatcher(clause: PredicateClause | null): (row: Row) => boo
       // BOTH endpoints in the set — the AND the SQL renders, over the prebuilt set (which
       // carries no NULL id, so a missing endpoint is kept by no walk, exactly as `IN (NULL)`
       // keeps no row). The SAME membership the match arm asks: one law for the two IN-lists.
-      const { set } = membershipOf(clause.ids);
+      const holds = holderOf(clause.ids);
       const from = cellReader(clause.fields[0]);
       const to = cellReader(clause.fields[1]);
-      return (row) => set.has(from(row)) && set.has(to(row));
+      return (row) => holds(from(row)) && holds(to(row));
     }
   }
 }

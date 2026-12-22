@@ -4,6 +4,10 @@ The descriptor preserves Mosaic’s recorded spelling. The executable module gen
 
 [descriptor](descriptor.ts) · [executable](executable.ts) · [literals](literals.ts) · [matcher](matcher.ts)
 
+## A `Date` cell is a moment
+
+The matcher compares a `Date` cell by the moment it is, in a point, a list, a cell side and a walk. The moments of a list are read once per list, when the first `Date` cell asks, so other columns pay nothing. [The rule and where DuckDB differs](../README.md#a-date-cell-is-a-moment). Tests: [dateCells.test.ts](dateCells.test.ts).
+
 ## Recorded and executable predicates
 
 Keep the roles of the SQL strings separate.
