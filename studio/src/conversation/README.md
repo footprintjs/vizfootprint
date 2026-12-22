@@ -26,6 +26,8 @@ export function Investigation({ conversation, first, next, ...ports }: Props) {
 }
 ```
 
+Pass `null` or `undefined` as `state` while nothing is saved yet. The grid then says **No charts in this conversation.** A saved state that cannot be read shows **Result unavailable**. Results that arrived without a drawable chart share one line that gives their number.
+
 Create one owner per viewer and conversation. When reopening, call `restoreConversationDashboard(activeConversation, saved)` before rendering and discard invalid state. The host supplies a synchronous `resolve(ref)` for the exact authorized result revision. For an asynchronous source, return `undefined` while checking access and rerender after the authorized result arrives. Rerender immediately on withdrawal. A missing or changed snapshot shows **Result unavailable** and unmounts its chart, accessible values, description and any mark reader. Retire the host's own retained measurements and selected values at the same time.
 
 ## Host controls
