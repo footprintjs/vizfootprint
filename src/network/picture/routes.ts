@@ -32,6 +32,7 @@ export function routesOf(network: NetworkShape, placed: readonly (PlacedNode | u
     if (!lineBetween(from, to, 0)) continue;
     const lanes = lanesOf(bundle, network), usual = stepOf(edges.length, STEP);
     // A bow may run into its own two nodes when they are large or near. Then the whole bundle stands closer, so all of it is drawn.
+    // That ends, because the straight line above was drawn, and so is any bow close enough to it.
     let closer = 1;
     const lineAt = (slot: number) => lineBetween(from, to, (slot * usual) / closer);
     while (lanes.some(({ slots }) => slots.some((slot) => !lineAt(slot)))) closer *= 2;

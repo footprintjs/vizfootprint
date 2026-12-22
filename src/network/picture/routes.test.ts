@@ -16,4 +16,11 @@ describe('routesOf', () => {
     expect(looks).toBeGreaterThan(0);
     expect(looks).toBeLessThan(5000);
   });
+
+  it('brings a bundle no closer than it has to stand', () => {
+    // 20 px between two boxes: bows 22 px apart would run into them, and half of that fits.
+    const placed = [{ x: 0, y: 0, width: 120, height: 40 }, { x: 40, y: 60, width: 120, height: 40 }].map((place, i) => placedNode(place, i)!);
+    const [one, other] = routesOf(networkOfPairs(2, [[0, 1], [1, 0]]), placed, false).map((route) => route!.points[6]!);
+    expect(Math.hypot(one!.x - other!.x, one!.y - other!.y)).toBeGreaterThan(15);
+  });
 });
