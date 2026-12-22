@@ -7,13 +7,13 @@ import { cellOf } from '../../data/rowRecord.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Build the undirected adjacency the layout walks.
- *
- * Every edge row is either USED or DROPPED and the counts come back with the
- * graph: an endpoint that names no node is a fact about the data, and a layout
- * that silently ignored it would be reporting a graph nobody has.
+ * The edge rows that join two nodes, as pairs of node positions. TWO KEYS ARE
+ * MATCHED AS TEXT here, so `1` finds `"1"`: the rule `stress` was released
+ * with, and every position it ever recorded rests on it. Every other layout
+ * reads the tables through `networkOf` (`../../network/network.ts`), where
+ * those are two keys.
  */
-export function adjacencyOf(nodes: readonly Row[], edges: readonly Row[], cols: GraphColumns): LayoutAdjacency {
+export function tiesByText(nodes: readonly Row[], edges: readonly Row[], cols: GraphColumns): { readonly keys: readonly string[]; readonly ties: readonly (readonly [number, number])[] } {
   const keys: string[] = new Array(nodes.length);
   const at = new Map<string, number>();
   let i = 0;
@@ -25,23 +25,37 @@ export function adjacencyOf(nodes: readonly Row[], edges: readonly Row[], cols: 
     if (!at.has(key)) at.set(key, i);
     i += 1;
   }
-  const neighbours: number[][] = Array.from({ length: nodes.length }, () => []);
-  let used = 0;
-  let dropped = 0;
+  const ties: (readonly [number, number])[] = [];
   for (const edge of edges) {
     const a = at.get(String(cellOf(edge, cols.from) ?? ''));
     const b = at.get(String(cellOf(edge, cols.to) ?? ''));
     // A self-loop joins nothing and an unknown endpoint joins nothing: both are
     // rows this graph could not use, and both are counted as such.
-    if (a === undefined || b === undefined || a === b) {
-      dropped += 1;
-      continue;
-    }
+    if (a !== undefined && b !== undefined && a !== b) ties.push([a, b]);
+  }
+  return { keys, ties };
+}
+
+/**
+ * Build the undirected adjacency the layout walks.
+ *
+ * Every edge row is either USED or DROPPED and the counts come back with the
+ * graph: an endpoint that names no node is a fact about the data, and a layout
+ * that silently ignored it would be reporting a graph nobody has.
+ */
+export function adjacencyOf(nodes: readonly Row[], edges: readonly Row[], cols: GraphColumns): LayoutAdjacency {
+  const { keys, ties } = tiesByText(nodes, edges, cols);
+  return { n: nodes.length, keys, neighbours: neighboursOf(nodes.length, ties), total: edges.length, used: ties.length, dropped: edges.length - ties.length };
+}
+
+/** Each node's neighbours, one entry per edge at both of its ends. */
+export function neighboursOf(n: number, edges: readonly (readonly [number, number])[]): number[][] {
+  const neighbours: number[][] = Array.from({ length: n }, () => []);
+  for (const [a, b] of edges) {
     neighbours[a]!.push(b);
     neighbours[b]!.push(a);
-    used += 1;
   }
-  return { n: nodes.length, keys, neighbours, total: edges.length, used, dropped };
+  return neighbours;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,7 +85,7 @@ function refuseOversized(n: number): LayoutError {
  * The cap is judged from `n` ALONE, before a single cell is allocated — an
  * implementation that allocated first would fall over instead of refusing.
  */
-export function distancesOf(adjacency: LayoutAdjacency): LayoutDistances {
+export function distancesOf(adjacency: Pick<LayoutAdjacency, 'n' | 'neighbours'>): LayoutDistances {
   const n = adjacency.n;
   if (n > LAYOUT_NODE_CAP) throw refuseOversized(n);
 

@@ -44,9 +44,10 @@ export function sameKey(a: unknown, b: unknown): boolean {
 /**
  * A DATE IS ONE NODE, however many `Date` objects hold it (`dateTimeOf`, the rule a selection finds its rows by).
  * {@link sameKey} compares objects by identity, so each date is handed on as the first object the rows hold for it. An
- * invalid `Date` is no node, as a missing end is none. Every other end is handed on as it is: text stays text, and the
- * door that records a walk refuses a `Date` that is not a plain one. Rows without a `Date` end are handed on as they
- * are; otherwise a row comes back with its two ends and no other column.
+ * invalid `Date` is no node, as a missing end is none. Every other end is handed on as it is: text stays text, and a
+ * `Date` that is not a plain one is refused in words by the door that asked: the one that records a walk, or
+ * `./network.ts`. Rows without a `Date` end are handed on as they are; otherwise a row comes back with its two ends and
+ * no other column.
  *
  * `nodeOf` brings an asked key to the end that holds it: the end with the very same text, then the `Date` end of that
  * moment, then the first text end that names the moment, because DuckDB hands its dates back as text. A key that no end

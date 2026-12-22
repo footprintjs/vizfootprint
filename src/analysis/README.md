@@ -283,6 +283,52 @@ await session.declareAnalysis('map');   // relations: edges.source → nodes.id,
 
 **The law: a position not on the trace is a position a replay cannot promise.** That is the whole reason the layout is an analysis instead of a step inside a renderer. A renderer that computed positions would draw a picture no log could reproduce, and every later act — a brush over a region of the picture, a second layout that starts from this one — would rest on numbers nobody wrote down.
 
+### Three layouts, one example each
+
+`algo` names the layout. The examples lay out one small bakery: flour and water make dough, dough makes bread. [Run all three](../../examples/network-layouts.mjs).
+
+**`layered` reads from top to bottom.** Every edge goes down, except one that closes a circle. An edge that passes a layer has room kept for it there, and separate pieces stand beside and under each other. Only the nodes are recorded, so a line drawn straight can still run behind a node.
+
+```ts
+{ builtin: 'layout', algo: 'layered', table: 'items', key: 'item', edges: 'steps', width: 100, height: 40 }
+// flour [50, -20]  water [198, -20]
+//        dough [124, -140]
+//        bread [124, -260]
+```
+
+**`grid` is rows and columns.** Name the column of the node table that holds each node's row number, and the one that holds its column number. They are whole numbers, row 0 is on top and gaps are kept. A node with nothing in them gets no position, and the chart says that it is not drawn. Name neither, and the nodes fill a block in row order.
+
+```ts
+{ builtin: 'layout', algo: 'grid', table: 'items', key: 'item', edges: 'steps', row: 'shelf', column: 'slot', width: 100, height: 40 }
+// flour [50, -20]  water [198, -20]      shelf 0
+// dough [50, -108]                       shelf 1
+```
+
+**`stress` places by distance.** Two nodes stand about as far apart as the number of edges between them. It knows no direction and no box, and one edge is one unit.
+
+```ts
+{ builtin: 'layout', algo: 'stress', table: 'items', key: 'item', edges: 'steps', seed: 7 }
+```
+
+**Sizes are declared, never measured.** `layered` and `grid` take one `width` and `height` for every node, 128 by 48 if you name none. A position is the middle of that box, in the same unit, so a chart that draws the boxes one to one shows no overlap. A chart that fits the map into its frame scales both. A larger `y` is drawn higher up, so the first layer and row 0 have the largest.
+
+**Edges run the way the relations declare.** With `end: 'source'` and `end: 'target'` on the two relations ([law 8](../def/README.md#relations--the-edges-between-tables)), `from` and `to` need no second mention, and naming them the other way round is refused. With no direction declared, an edge runs from the `from` column to the `to` column of its own row.
+
+**Give each layout its own two columns.** `stress` leaves a node where it already is, so a `stress` into the columns `layered` just filled moves nothing. Name a pair for each, and bind the pair you want on the view:
+
+```ts
+analyses: {
+  recipe:   { ...layout, algo: 'layered', xColumn: 'recipe_x', yColumn: 'recipe_y' },
+  nearness: { ...layout, algo: 'stress',  xColumn: 'near_x',   yColumn: 'near_y' },
+}
+```
+
+**Two readers of the edges.** `stress` matches an edge to a node by the key's text, so `1` finds `"1"`. Every position it ever recorded rests on that, so it stays. `layered` and `grid` read the tables through [`../network`](../network/README.md), where those are two keys. Edges that name a node by another type are refused with a sentence, because the map would be missing them. Dates in two engines are such a pair: DuckDB hands a date over as text, `2026-03-01` from a `DATE` column and `2026-03-01T00:00:00.000Z` from a `TIMESTAMP`. With the edges there and the nodes in memory, write the node keys as that same text. Edges to nodes that are not in the table are left out and counted on the run, under `"<x column> <y column> omitted"`.
+
+**What they refuse.** `layered` takes one step for each node and one for each layer an edge goes down, and refuses above 50,000 steps. The shapes that cost most near that limit took between 0.6 and 0.8 seconds ([the measurements](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/bench/layout/layered-table.md)). Long edges fill it, not nodes: 100 nodes can reach it, and 12,000 in a line do not. `grid` refuses two nodes in one cell. An option of another layout, such as `seed` on `layered`, is refused by name.
+
+The steps inside `layered` are in [`layout/layered/README.md`](layout/layered/README.md), and how a layout plugs in is in [`layout/README.md`](layout/README.md). The rest of this section is about `stress`.
+
 ### What it computes
 
 Seeded SGD stress majorization (Zheng, Pawar & Goodman 2019), over exact unweighted hop distances, in three phases the bench measures separately:

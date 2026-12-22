@@ -1,9 +1,10 @@
-import { type OutputChannel, parseFormula } from '../../analysis/index.js';
+import { type LayoutAlgorithm, type OutputChannel, parseFormula } from '../../analysis/index.js';
+import { LAYOUT_OWN_OPTIONS, layoutOptionProblems } from '../../analysis/layout/options.js';
 import type { BuiltinAnalysisName } from './names.js';
 import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../../analysis/rank.js';
 
-/** What an option must be. Twelve kinds is all the builtins need. */
-export type OptionType = 'string' | 'count' | 'whole' | 'columnType' | 'algorithm' | 'names' | 'tree' | 'node' | 'groupBy' | 'measures' | 'pairs' | 'receipt';
+/** What an option must be. Thirteen kinds is all the builtins need. */
+export type OptionType = 'string' | 'count' | 'whole' | 'side' | 'columnType' | 'algorithm' | 'names' | 'tree' | 'node' | 'groupBy' | 'measures' | 'pairs' | 'receipt';
 
 export interface BuiltinSpec {
   readonly required: Readonly<Record<string, OptionType>>;
@@ -70,9 +71,19 @@ export const SPECS: Readonly<Record<BuiltinAnalysisName, BuiltinSpec>> = Object.
       to: 'string',
       seed: 'count',
       iterations: 'whole',
+      width: 'side',
+      height: 'side',
+      row: 'string',
+      column: 'string',
       xColumn: 'string',
       yColumn: 'string',
       id: 'string',
+    },
+    judge: (decl, where, problems) => {
+      // Only when it IS one: any other `algo` is already a sentence from the table above.
+      const algo = decl['algo'] as LayoutAlgorithm;
+      if (!Object.hasOwn(LAYOUT_OWN_OPTIONS, algo)) return;
+      for (const [option, problem] of layoutOptionProblems(algo, LAYOUT_OWN_OPTIONS[algo], decl)) problems.push(`${where}.${option} ${problem}`);
     },
   },
   derive: {

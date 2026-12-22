@@ -21,6 +21,9 @@ export function namedImports(scratch) {
   return named;
 }
 
+/** The example files that ship, by file name in the order a folder lists them. package.json decides which ones do. */
+export const shippedExamples = files => files.flatMap(path => /^examples\/([\w-]+\.mjs)$/.exec(path)?.[1] ?? []).sort();
+
 // Run the same script as test/guides/examples.test.mjs using native imports.
 function readme(text) {
   const snippets = [...text.matchAll(/^```js\n([\s\S]*?)^```/gm)].map(m => m[1]);
@@ -43,18 +46,17 @@ export function examples(context) {
   }
   execute('readme-25', readme(read(join(core, 'README.md'))));
   const folder = join(core, 'examples');
-  // package.json decides which examples ship, so the installed folder holds exactly those
-  const names = JSON.parse(read(join(root, 'package.json'))).files.flatMap(path => /^examples\/([\w-]+)\.mjs$/.exec(path)?.[1] ?? []).sort();
-  assert(names.length, 'package.json ships no example');
+  const programs = shippedExamples(JSON.parse(read(join(root, 'package.json'))).files);
+  assert(programs.length, 'package.json ships no example');
   test('packaged-example-inventory', () => {
-    const files = ['README.md', ...names.map(n => n + '.mjs')];
+    const files = ['README.md', ...programs].sort();
     assert.deepEqual(readdirSync(folder).sort(), files);
     for (const path of files) {
       const expected = readFileSync(join(root, 'examples', path));
       assert(readFileSync(join(folder, path)).equals(expected), 'Stale example ' + path);
     }
   });
-  for (const name of names) {
+  for (const name of programs.map(file => file.slice(0, -'.mjs'.length))) {
     if (full || name !== 'profile-assertion') execute(name, read(join(folder, name + '.mjs')));
   }
   checkSkill(context, core);

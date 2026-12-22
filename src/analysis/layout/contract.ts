@@ -2,8 +2,8 @@
 // The vocabulary — data before code.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The layout algorithms a record may name. One today; the record still says which. */
-export const LAYOUT_ALGORITHMS = ['stress'] as const;
+/** The layouts a record may name: `stress` by distance, `layered` from top to bottom, `grid` in rows and columns. */
+export const LAYOUT_ALGORITHMS = ['stress', 'layered', 'grid'] as const;
 
 export type LayoutAlgorithm = (typeof LAYOUT_ALGORITHMS)[number];
 

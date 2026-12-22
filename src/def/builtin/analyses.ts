@@ -1,3 +1,5 @@
+import type { LayoutAlgorithm } from '../../analysis/index.js';
+
 /** A group-by summary as a new queryable table (`groupByAnalysis`). */
 export interface GroupByDecl {
   readonly builtin: 'groupBy';
@@ -83,32 +85,36 @@ export interface FormulaDecl {
 }
 
 /**
- * A seeded stress layout, as two derived columns on the nodes table
+ * A layout: one place per node, as two derived columns on the nodes table
  * (`layoutAnalysis`).
  *
- * The only builtin that READS A SECOND TABLE: the ties live on the edges
- * table, and a declared relation between the two is the permission to read
- * them (`../README.md`, law 6). `algo` is required although there is one
- * algorithm today — the act must say what it did, not leave a reader to infer
- * it from the version of the library that happened to run.
+ * The ties live on the edges table, and a declared relation between the two is
+ * the permission to read them (`../README.md`, law 6). `algo` is required: the
+ * act must say what it did, not leave a reader to infer it.
  */
 export interface LayoutDecl {
   readonly builtin: 'layout';
-  /** Which algorithm. `stress` — seeded SGD stress majorization. */
-  readonly algo: 'stress';
+  /** `stress`: by distance. `layered`: from top to bottom. `grid`: rows and columns. */
+  readonly algo: LayoutAlgorithm;
   /** The nodes table: read whole, and written back onto. Default `nodes`. */
   readonly table?: string;
   /** The related table holding the ties. Default `edges`. */
   readonly edges?: string;
   /** The nodes table's key column. Default `id`. */
   readonly key?: string;
-  /** The edges table's endpoint columns. Default `source` / `target`. */
+  /** The edges table's endpoint columns. Default: the ends the relations declare, else `source` / `target`. */
   readonly from?: string;
   readonly to?: string;
-  /** The seed the positions come out of. Default 1. */
+  /** `stress`. The seed the positions come out of. Default 1. */
   readonly seed?: number;
-  /** How many SGD passes. Default 30. */
+  /** `stress`. How many SGD passes. Default 30. */
   readonly iterations?: number;
+  /** `layered`, `grid`. The box of every node, in the unit of the positions. Default 128 by 48. */
+  readonly width?: number;
+  readonly height?: number;
+  /** `grid`. The nodes table's columns holding each node's row and column number. Default: row order. */
+  readonly row?: string;
+  readonly column?: string;
   /** The columns written. Default `x` / `y`. */
   readonly xColumn?: string;
   readonly yColumn?: string;

@@ -1,71 +1,63 @@
+import { type FlowChart, flowChart } from 'footprintjs';
+import type { ColumnInfo } from '../../data/types.js';
+import type { DataRow } from '../builtins.js';
+import { defineAnalysis } from '../defineAnalysis.js';
+import type { AnalysisModule, ColumnsOutput, RelatedRows } from '../types.js';
 import {
   type GraphColumns,
   type LayoutAlgorithm,
   DEFAULT_GRAPH_COLUMNS,
+  LAYOUT_ALGORITHMS,
   LAYOUT_DEFAULT_SEED,
   LAYOUT_DEFAULT_ITERATIONS,
+  LayoutError,
 } from './contract.js';
-import { type FlowChart, flowChart } from 'footprintjs';
-import { adjacencyOf, distancesOf } from './graph.js';
-import { place } from './place.js';
-import type { AnalysisModule, ColumnsOutput, RelatedRows } from '../types.js';
-import type { DataRow } from '../builtins.js';
-import { defineAnalysis } from '../defineAnalysis.js';
-import { cellOf } from '../../data/rowRecord.js';
+import { grid } from './grid.js';
+import { layered } from './layered.js';
+import { LAYOUT_OWN_OPTIONS, layoutOptionProblems } from './options.js';
+import { networkReading, stressReading, type Reading } from './reading.js';
+import { DEFAULT_NODE_SIZE, isNodeSide } from './sizes.js';
+import { placesOf, turnOver, type NetworkLayout } from './slot.js';
+import { stress } from './stress.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// The analysis — the three phases, as a flowchart that writes two columns.
+// The analysis: read the two tables, run one layout, write two columns.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The node, as the chart is handed it: a key and the position it already had. */
-type ChartNode = { key: string; x: number | null; y: number | null };
+/** The layouts a record may name. */
+const BUILT_IN: Readonly<Record<LayoutAlgorithm, NetworkLayout>> = { stress, layered, grid };
 
-/** The edge, as the chart is handed it: two node keys, normalized. */
-type ChartEdge = { from: string; to: string };
-
-/** What one run of the chart works over. Plain data — it is committed, and a commit is frozen. */
-type LayoutChartInput = {
-  nodes: ChartNode[];
-  edges: ChartEdge[];
-  seed: number;
-  iterations: number;
-};
-
-/** The chart's own column names for the normalized rows above. */
-const CHART_COLUMNS: GraphColumns = Object.freeze({ key: 'key', from: 'from', to: 'to' });
+/** The suffix on the key the counts of the rows left out are committed under. Named once: a test and a reader both look for it. */
+export const OMITTED_SUFFIX = ' omitted';
 
 /**
- * The two keys the chart uses beside the two columns it writes, DERIVED from
- * those column names so neither can collide with them.
+ * The keys the chart uses beside the two columns it writes, DERIVED from
+ * those column names so none can collide with them.
  *
  * footprintjs guards an input key as readonly and throws on a colliding write,
  * and the committed keys here have to BE the column names — that is what
- * `writeColumns` reads the values back off. Deriving both from the pair of
+ * `writeColumns` reads the values back off. Deriving them from the pair of
  * names is the same trick `formula.ts` uses, for the same reason.
  */
-function chartKeys(xColumn: string, yColumn: string): { arg: string; held: string } {
-  return { arg: `${xColumn} ${yColumn} input`, held: `${xColumn} ${yColumn} loaded` };
-}
-
-/** A cell as a coordinate: a real number, or `null` for "this node has no position yet". */
-function coordinateOf(cell: unknown): number | null {
-  return typeof cell === 'number' && Number.isFinite(cell) ? cell : null;
+function chartKeys(xColumn: string, yColumn: string): { arg: string; held: string; omitted: string } {
+  const stem = `${xColumn} ${yColumn}`;
+  return { arg: `${stem} input`, held: `${stem} loaded`, omitted: `${stem}${OMITTED_SUFFIX}` };
 }
 
 /**
  * The chart: load, then compute — the two stages every analysis here has.
  *
- * The three phases run inside the second stage because they are one
- * computation: the adjacency is the distances' input and the distances are the
- * placement's, and splitting them into stages would commit two intermediate
- * matrices to say nothing a reader wants.
+ * A layout runs whole inside the second stage: splitting its phases into
+ * stages would commit intermediate results to say nothing a reader wants.
+ * Whichever layout ran, its answer goes ONE way into the columns: judged by
+ * `placesOf`, turned over, and written on the row each node came from.
  */
-function buildLayoutChart(xColumn: string, yColumn: string): FlowChart {
-  const { arg, held } = chartKeys(xColumn, yColumn);
+function buildLayoutChart<Held>(layout: NetworkLayout, reading: Reading<Held>, xColumn: string, yColumn: string): FlowChart {
+  const { arg, held, omitted } = chartKeys(xColumn, yColumn);
   return flowChart<Record<string, unknown>>(
     'load the nodes and the ties between them',
     (scope) => {
-      const args = scope.$getArgs<Record<string, LayoutChartInput>>();
+      const args = scope.$getArgs<Record<string, Held>>();
       scope.$setValue(held, args[arg]!);
     },
     'load',
@@ -73,50 +65,56 @@ function buildLayoutChart(xColumn: string, yColumn: string): FlowChart {
     .addFunction(
       'lay the graph out',
       (scope) => {
-        const input = scope.$getValue(held) as LayoutChartInput;
-        const adjacency = adjacencyOf(input.nodes, input.edges, CHART_COLUMNS);
-        const distances = distancesOf(adjacency);
-        const n = distances.n;
-        const x0 = new Float64Array(n).fill(Number.NaN);
-        const y0 = new Float64Array(n).fill(Number.NaN);
-        const anchored = new Float64Array(n);
-        for (let i = 0; i < n; i += 1) {
-          const node = input.nodes[i]!;
-          if (node.x === null || node.y === null) continue;
-          // THE MENTAL MAP: a node that already has a position keeps it, and is
-          // therefore both the warm start AND a pin.
-          x0[i] = node.x;
-          y0[i] = node.y;
-          anchored[i] = 1;
-        }
-        const placed = place({ distances, seed: input.seed, iterations: input.iterations, x0, y0, anchored });
-        // Plain arrays: `writeColumns` lands what `Array.isArray` accepts, and
-        // a typed array is not that.
-        scope.$setValue(xColumn, Array.from(placed.x));
-        scope.$setValue(yColumn, Array.from(placed.y));
+        const placing = reading.placing(scope.$getValue(held) as Held);
+        const x = new Array<number | null>(placing.rows).fill(null);
+        const y = new Array<number | null>(placing.rows).fill(null);
+        placesOf(layout, placing.input).forEach((place, i) => {
+          if (place === null) return;
+          const row = placing.rowOf[i]!;
+          x[row] = place[0];
+          y[row] = turnOver(place[1]);
+        });
+        scope.$setValue(xColumn, x);
+        scope.$setValue(yColumn, y);
+        // THE COUNTS RIDE THE TRACE, as `bringOver`'s do: how many rows the map covers is part of the answer.
+        if (placing.omitted !== undefined) scope.$setValue(omitted, placing.omitted);
       },
       'layout',
     )
     .build();
 }
 
-/** Everything a declared layout may say. The record's fields, plus the three column names. */
+/** Everything a declared layout may say, and what only code can: a layout of your own. */
 export interface LayoutOptions {
-  /** Which algorithm. One today — the record still names it, so the act says what it did. */
+  /** Which built-in layout. Default `stress`. */
   readonly algo?: LayoutAlgorithm;
+  /** Experimental. A layout of your own, in place of `algo`. */
+  readonly layout?: NetworkLayout;
+  /** Experimental. Plain data for `layout`, which gets a copy of it for each run. */
+  readonly options?: Readonly<Record<string, unknown>>;
+  /** Experimental. Do the edges point from `from` to `to`? Handed to `layout`. Default `false`. */
+  readonly directed?: boolean;
   /** The nodes table: the one read whole, and the one the columns are written onto. Default `nodes`. */
   readonly table?: string;
   /** The related table holding the ties. Default `edges`. */
   readonly edges?: string;
   /** The nodes table's key column. Default `id`. */
   readonly key?: string;
-  /** The edges table's two endpoint columns. Default `source` / `target`. */
+  /** The edges table's two endpoint columns. Default: `ends`, else `source` / `target`. */
   readonly from?: string;
   readonly to?: string;
-  /** The seed. Data, like everything else here. Default {@link LAYOUT_DEFAULT_SEED}. */
+  /** The ends the relations declare. NOT part of the record: the def layer reads them off the relations. */
+  readonly ends?: { readonly source: string; readonly target: string };
+  /** `stress` only. The seed. Data, like everything else here. Default {@link LAYOUT_DEFAULT_SEED}. */
   readonly seed?: number;
-  /** How many SGD passes. Default {@link LAYOUT_DEFAULT_ITERATIONS}. */
+  /** `stress` only. How many SGD passes. Default {@link LAYOUT_DEFAULT_ITERATIONS}. */
   readonly iterations?: number;
+  /** Not `stress`. The box of every node, in the unit of the positions. Default 128 by 48. */
+  readonly width?: number;
+  readonly height?: number;
+  /** `grid` only. The nodes table's columns holding each node's row and column number. Default: row order. */
+  readonly row?: string;
+  readonly column?: string;
   /** The columns written. Default `x` / `y`. */
   readonly xColumn?: string;
   readonly yColumn?: string;
@@ -124,12 +122,40 @@ export interface LayoutOptions {
   readonly id?: string;
 }
 
+/** The layout the options name and the options of its own it takes, or a refusal when the two do not fit. */
+function chosenLayout(opts: LayoutOptions): NetworkLayout {
+  if (opts.layout !== undefined && opts.algo !== undefined) throw new LayoutError(`name "algo" or bring a "layout", not both: this names "${opts.algo}" and brings "${opts.layout.name}"`);
+  const algo = opts.algo ?? 'stress';
+  if (!Object.hasOwn(BUILT_IN, algo)) throw new LayoutError(`there is no layout "${String(algo)}"; the layouts are ${LAYOUT_ALGORITHMS.join(', ')}`);
+  const layout = opts.layout ?? BUILT_IN[algo];
+  if (opts.layout === undefined && opts.options !== undefined) throw new LayoutError(`"options" go to a "layout" of your own, and this names "${algo}"`);
+  const own = opts.layout === undefined ? LAYOUT_OWN_OPTIONS[algo] : ['width', 'height'];
+  const problems = layoutOptionProblems(layout.name, own, opts as Readonly<Record<string, unknown>>).map(([option, problem]) => `"${option}" ${problem}`);
+  for (const side of ['width', 'height'] as const) {
+    if (opts[side] !== undefined && !isNodeSide(opts[side])) problems.push(`"${side}" must be a number above 0, and it is ${String(opts[side])}`);
+  }
+  if (problems.length > 0) throw new LayoutError(problems.join('; '));
+  return layout;
+}
+
 /**
- * A stress layout as a declared analysis: `produces: 'columns'`, `reads` the
- * edges table, and lands `x` and `y` at the act's own slot.
+ * The options of a host's own layout, copied when they are declared: a replay
+ * runs the same module, so it must lay out by the options the act had.
+ */
+function plainOptions(name: string, options: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {
+  try {
+    return structuredClone(options);
+  } catch (error) {
+    throw new LayoutError(`the "options" of the layout "${name}" must be plain data, and these cannot be copied (${(error as Error).message}); keep a function in the layout itself`);
+  }
+}
+
+/**
+ * A layout as a declared analysis: `produces: 'columns'`, `reads` the edges
+ * table, and lands `x` and `y` at the act's own slot.
  *
  * ```ts
- * analyses: { map: { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges' } }
+ * analyses: { map: { builtin: 'layout', algo: 'layered', table: 'nodes', edges: 'edges' } }
  * ```
  *
  * The edges arrive because a DECLARED RELATION joins the two tables — the
@@ -137,55 +163,80 @@ export interface LayoutOptions {
  * the act does not happen and the session says which relation to declare.
  */
 export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonly DataRow[], ColumnsOutput> {
-  const algo = opts.algo ?? 'stress';
+  const layout = chosenLayout(opts);
   const table = opts.table ?? 'nodes';
   const edgeTable = opts.edges ?? 'edges';
+  const id = opts.id ?? `layout:${layout.name}:${table}`;
   const cols: GraphColumns = {
     key: opts.key ?? DEFAULT_GRAPH_COLUMNS.key,
-    from: opts.from ?? DEFAULT_GRAPH_COLUMNS.from,
-    to: opts.to ?? DEFAULT_GRAPH_COLUMNS.to,
+    from: opts.from ?? opts.ends?.source ?? DEFAULT_GRAPH_COLUMNS.from,
+    to: opts.to ?? opts.ends?.target ?? DEFAULT_GRAPH_COLUMNS.to,
   };
-  const seed = opts.seed ?? LAYOUT_DEFAULT_SEED;
-  const iterations = opts.iterations ?? LAYOUT_DEFAULT_ITERATIONS;
   const xColumn = opts.xColumn ?? 'x';
   const yColumn = opts.yColumn ?? 'y';
+  const byDistance = layout === stress;
+  const cells = opts.row === undefined || opts.column === undefined ? undefined : { row: opts.row, column: opts.column };
+  const options = plainOptions(layout.name, opts.options);
+
+  const run = <Held>(reading: Reading<Held>) => ({
+    build: () => buildLayoutChart(layout, reading, xColumn, yColumn),
+    // WHY `?? []`: the key is here — `run` refuses an invocation that brought
+    // no rows for a table this def declared (that is what `reads` is), and an
+    // edges table read as empty arrives as an empty array anyway — so an
+    // edgeless graph is one case, not two, and the counters are where it shows.
+    toRunInput: (rows: readonly DataRow[], related: RelatedRows) => ({ [chartKeys(xColumn, yColumn).arg]: reading.hold(rows, related[edgeTable] ?? []) }),
+  });
+
+  /** What the options say against the relations and against the table, before anything moves. */
+  const judge = (readTable: string, columns: readonly ColumnInfo[]): string[] => {
+    const problems: string[] = [];
+    if (opts.ends !== undefined && (cols.from !== opts.ends.source || cols.to !== opts.ends.target)) {
+      problems.push(
+        `analysis "${id}" runs its edges from "${cols.from}" to "${cols.to}", and the relations of "${edgeTable}" declare "${opts.ends.source}" the source and "${opts.ends.target}" the target; ` +
+          `remove "from" and "to" from the analysis, or change the ends on the relations`,
+      );
+    }
+    for (const [option, name] of Object.entries(cells ?? {})) {
+      if (!columns.some((column) => column.name === name)) {
+        problems.push(`analysis "${id}" reads its ${option} numbers from column "${name}", which table "${readTable}" does not have; the columns are ${columns.map((column) => column.name).join(', ')}`);
+      }
+    }
+    return problems;
+  };
 
   return defineAnalysis<readonly DataRow[], ColumnsOutput>({
-    id: opts.id ?? `layout:${algo}:${table}`,
+    id,
     kind: 'transform',
     produces: 'columns',
     inputs: [
       // `identifier`, not `group`: this column is the node's IDENTITY — what the
       // edges join on — and a graph reader reads "group" as a clustered layout.
       { column: cols.key, role: 'identifier' },
-      // The warm start reads its OWN previous output. Present only once an
-      // earlier act has landed it, which is exactly when it is read.
-      { column: xColumn, role: 'x' },
-      { column: yColumn, role: 'y' },
+      // The warm start of `stress` reads its OWN previous output. Present only
+      // once an earlier act has landed it, which is exactly when it is read.
+      ...(byDistance ? ([{ column: xColumn, role: 'x' }, { column: yColumn, role: 'y' }] as const) : []),
+      ...(cells ? ([{ column: cells.row, role: 'y' }, { column: cells.column, role: 'x' }] as const) : []),
     ],
     reads: [edgeTable],
-    honesty: { minPoints: 2, notes: 'a graph of fewer than two nodes has no distances to fit' },
-    // R14 pre-run gate: one node has nothing to be laid out against.
-    precheck: (rows) =>
-      rows.length < 2 ? { ok: false, reason: 'degenerate-fit', n: rows.length, fitDegenerate: true } : undefined,
-    build: () => buildLayoutChart(xColumn, yColumn),
-    toRunInput: (rows, related: RelatedRows) => {
-      const nodes: ChartNode[] = rows.map((row) => ({
-        key: String(cellOf(row, cols.key) ?? ''),
-        x: coordinateOf(cellOf(row, xColumn)),
-        y: coordinateOf(cellOf(row, yColumn)),
-      }));
-      // WHY `?? []`: the key is here — `run` refuses an invocation that brought
-      // no rows for a table this def declared (that is what `reads` is), and an
-      // edges table read as empty arrives as an empty array anyway — so an
-      // edgeless graph is one case, not two, and the counters are where it shows.
-      const ties = related[edgeTable] ?? [];
-      const edges: ChartEdge[] = ties.map((tie) => ({
-        from: String(cellOf(tie, cols.from) ?? ''),
-        to: String(cellOf(tie, cols.to) ?? ''),
-      }));
-      return { [chartKeys(xColumn, yColumn).arg]: { nodes, edges, seed, iterations } satisfies LayoutChartInput };
-    },
+    ...(byDistance && {
+      honesty: { minPoints: 2, notes: 'a graph of fewer than two nodes has no distances to fit' },
+      // R14 pre-run gate: one node has nothing to be laid out against.
+      precheck: (rows: readonly DataRow[]) => (rows.length < 2 ? ({ ok: false, reason: 'degenerate-fit', n: rows.length, fitDegenerate: true } as const) : undefined),
+    }),
+    // Only when there is something to judge: asking reads the table's columns, and a plain `stress` never did.
+    ...((opts.ends !== undefined || cells !== undefined) && { judgeTable: judge }),
+    ...(byDistance
+      ? run(stressReading(cols, { x: xColumn, y: yColumn }, opts.seed ?? LAYOUT_DEFAULT_SEED, opts.iterations ?? LAYOUT_DEFAULT_ITERATIONS))
+      : run(
+          networkReading({
+            name: layout.name,
+            columns: cols,
+            directed: opts.ends !== undefined || opts.directed === true,
+            size: { width: opts.width ?? DEFAULT_NODE_SIZE.width, height: opts.height ?? DEFAULT_NODE_SIZE.height },
+            options,
+            ...(cells && { cells }),
+          }),
+        )),
     readOutput: () => ({
       ok: true,
       output: { as: 'columns', table, columns: { [xColumn]: { type: 'float' }, [yColumn]: { type: 'float' } } },

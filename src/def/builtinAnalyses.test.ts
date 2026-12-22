@@ -113,13 +113,13 @@ describe('the builtin analysis record — what it refuses', () => {
     ]);
   });
 
-  it('refuses an algorithm the layout does not have, and names the one it does', () => {
+  it('refuses a layout there is none of, and names the ones there are', () => {
     expect(problemsOf({ builtin: 'layout', algo: 'spring' })).toEqual([
-      'analyses["a"].algo must name a layout algorithm — "stress" (the "layout" analysis needs it)',
+      'analyses["a"].algo must name a layout algorithm — "stress" | "layered" | "grid" (the "layout" analysis needs it)',
     ]);
     // the algorithm is REQUIRED: an act must say what it did
     expect(problemsOf({ builtin: 'layout' })).toEqual([
-      'analyses["a"].algo must name a layout algorithm — "stress" (the "layout" analysis needs it)',
+      'analyses["a"].algo must name a layout algorithm — "stress" | "layered" | "grid" (the "layout" analysis needs it)',
     ]);
     // every other option is optional, and each is judged by its own kind
     expect(problemsOf({ builtin: 'layout', algo: 'stress', iterations: 2.5 })).toEqual([
@@ -129,11 +129,24 @@ describe('the builtin analysis record — what it refuses', () => {
       'analyses["a"].seed, if present, must be a non-negative finite number',
     ]);
     expect(problemsOf({ builtin: 'layout', algo: 'stress', nodes: 'net' })).toEqual([
-      'analyses["a"].nodes is not an option of the "layout" analysis — it takes algo, table, edges, key, from, to, seed, iterations, xColumn, yColumn, id',
+      'analyses["a"].nodes is not an option of the "layout" analysis — it takes algo, table, edges, key, from, to, seed, iterations, width, height, row, column, xColumn, yColumn, id',
     ]);
     expect(
       problemsOf({ builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges', key: 'id', from: 'source', to: 'target', seed: 7, iterations: 4, xColumn: 'px', yColumn: 'py', id: 'map' }),
     ).toEqual([]);
+  });
+
+  it('takes the options of each layout, and refuses one that belongs to another', () => {
+    expect(problemsOf({ builtin: 'layout', algo: 'layered', width: 120, height: 40.5 })).toEqual([]);
+    expect(problemsOf({ builtin: 'layout', algo: 'grid', width: 120, height: 40, row: 'shelf', column: 'place' })).toEqual([]);
+    expect(problemsOf({ builtin: 'layout', algo: 'layered', width: 0 })).toEqual(['analyses["a"].width, if present, must be a number above 0']);
+    expect(problemsOf({ builtin: 'layout', algo: 'layered', seed: 3 })).toEqual([
+      'analyses["a"].seed is an option of the layout "stress", and the layout "layered" takes width, height',
+    ]);
+    expect(problemsOf({ builtin: 'layout', algo: 'stress', width: 3 })).toEqual([
+      'analyses["a"].width is an option of the layout "layered" and "grid", and the layout "stress" takes seed, iterations',
+    ]);
+    expect(problemsOf({ builtin: 'layout', algo: 'grid', row: 'shelf' })).toHaveLength(1);
   });
 
   it('refuses a formula the grammar has no rule for, in the grammar\'s own sentence', () => {

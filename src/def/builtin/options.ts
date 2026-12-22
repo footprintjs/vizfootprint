@@ -1,4 +1,5 @@
 import { LAYOUT_ALGORITHMS } from '../../analysis/index.js';
+import { isNodeSide } from '../../analysis/layout/sizes.js';
 import type { OptionType, BuiltinSpec } from './spec.js';
 import { isObject } from '../record.js';
 import { type Measure, judgeKeyedValues } from '../../derive/index.js';
@@ -18,6 +19,8 @@ export function holds(value: unknown, type: OptionType): boolean {
       return typeof value === 'number' && Number.isFinite(value) && value >= 0;
     case 'whole':
       return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+    case 'side':
+      return isNodeSide(value);
     case 'columnType':
       return typeof value === 'string' && COLUMN_TYPES.has(value);
     case 'algorithm':
@@ -87,6 +90,8 @@ export function mustBe(type: OptionType): string {
       return 'must be a non-negative finite number';
     case 'whole':
       return 'must be a whole number of at least 1';
+    case 'side':
+      return 'must be a number above 0';
     case 'columnType':
       return 'must be "int" or "float"';
     case 'algorithm':
