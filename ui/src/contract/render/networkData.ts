@@ -1,9 +1,10 @@
 import type { RenderEncodings, RenderLayer, RenderRow } from '../types.js';
 import { frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../../charts/binding.js';
-import { cellOf, num } from '../rowValues.js';
+import { cellOf, keyCell, num } from '../rowValues.js';
 import type { ChartDomain } from '../../primitives/scales.js';
 import type { NetworkEdge, NetworkNode } from '../../charts/VizNetwork.js';
+import { slotValue } from '../../primitives/slotValues.js';
 
 // ── network (protocol 1.2 — the first first-party renderer that layers) ────────
 
@@ -85,6 +86,7 @@ export function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, 
   const colorField = encodings['color'];
   return rows.map((row) => ({
     id: String(cellOf(row, keyField)),
+    ...keyCell(cellOf(row, keyField)),
     x: num(cellOf(row, xField)),
     y: num(cellOf(row, yField)),
     ...(colorField === undefined ? {} : { category: String(cellOf(row, colorField)) }),
@@ -100,6 +102,18 @@ export function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, 
  */
 export function endpointKeysOf(layer: RenderLayer): readonly [string, string] {
   return [boundField(layer.encodings, 'source', 'source'), boundField(layer.encodings, 'target', 'target')];
+}
+
+/**
+ * A node's key as the edges hold it. A walk is judged on the endpoint columns, so where the two tables spell one
+ * key differently (`7` and `"7"`) the edges' spelling is the one that finds its ties. A node no edge names keeps
+ * its own key.
+ */
+export function endpointKeyOf(layer: RenderLayer, node: NetworkNode): unknown {
+  const own = slotValue(node.id, node.cell);
+  const fields = endpointKeysOf(layer);
+  const named = layer.rows.flatMap((row) => fields.map((field) => cellOf(row, field))).filter((cell) => String(cell) === node.id);
+  return named.includes(own) ? own : (named.find((cell) => typeof cell === 'string' || keyCell(cell).cell !== undefined) ?? own);
 }
 
 /**

@@ -10,6 +10,10 @@ Compute one pair of linear scales over both node positions and edge endpoints. T
 
 Use `selection` for nodes and `edgeSelection` for edges. When a host omits the edge selection, use the endpoint rule. Dim rows excluded by other views while keeping the marks available.
 
+## Keys that are not text
+
+`NetworkNode.id` is the text a node is drawn and tied by. When the key in the data is a number or `true`/`false`, give it as `cell` beside the id: `{ id: '7', cell: 7, x, y }`. A press and a walk send `cell`, so the recorded act finds the node's rows. Without `cell` they send `id`. `networkRenderer` fills it in from the rows. If the edges table spells the same key another way (`"7"` there, `7` on the nodes), the renderer asks the walk in the edges' spelling (`NetworkWalk.keyOf`).
+
 ## Walks and hover
 
 Alt or Option on a node asks the session for a walk on the edge layer. The host chooses a one-hop or two-hop neighbourhood, a component or a path. A path takes two gestures. The first records the seed neighbourhood. The second reads that seed from the live selection and asks for the path. Looking up the seed again after a seek keeps playback consistent.

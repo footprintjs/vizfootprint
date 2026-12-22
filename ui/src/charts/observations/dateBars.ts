@@ -33,5 +33,5 @@ export function dateBarPress(field: string, date: Date, held: { readonly this: b
   const range = rangeOf(date);
   if (range === undefined) return { note: DATE_OUT_OF_RANGE };
   if (additive && held.other) return { note: SEVERAL_DATES };
-  return { emission: { rawValue: held.this ? null : range, encoding: { kind: 'interval', field } } };
+  return { emission: { rawValue: held.this ? null : (range as unknown as [number, number]), encoding: { kind: 'interval', field } } };
 }

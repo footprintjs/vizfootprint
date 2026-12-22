@@ -101,13 +101,14 @@ export function walkEmission(field: string, seed: unknown, walk?: WalkAsk): Char
 /**
  * Walk-again-clears: asking for the neighbourhood already in force emits the
  * CLEARED walk (`rawValue: null`), releasing it — the point's own rule, read
- * against the live SEED rather than a selected value.
+ * against the live SEED rather than a selected value. The seed is sent as given and
+ * compared by its text, as {@link togglePointEmission} compares a value.
  *
  * A cleared walk asks NO walk: `null` names no seed, so there is nothing to
  * run from and the `walk` is dropped rather than carried along for nothing.
  */
-export function toggleWalkEmission(field: string, seed: string, current: unknown, walk?: WalkAsk): ChartEmission {
-  return current != null && String(current) === seed ? walkEmission(field, null) : walkEmission(field, seed, walk);
+export function toggleWalkEmission(field: string, seed: unknown, current: unknown, walk?: WalkAsk): ChartEmission {
+  return current != null && String(current) === String(seed) ? walkEmission(field, null) : walkEmission(field, seed, walk);
 }
 
 /** Enter/Space activates — the shared keyboard handler for clickable marks. */

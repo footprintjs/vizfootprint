@@ -22,7 +22,7 @@
  * (`--vzf-map-empty` + dashed outline) plus a tooltip note — never step 1 of
  * the ramp, which means "low", not "none".
  *
- * GESTURE: click a region → the R3 point emission `{ rawValue: regionName,
+ * GESTURE: click a region → the R3 point emission `{ rawValue: the region's key,
  * encoding: { kind: 'point', field: regionField } }` (the emission contract
  * carries kind+field only — a chart never builds clauses). The selected
  * region wears the selection stroke; clicking it AGAIN emits the CLEARED
@@ -32,6 +32,8 @@
  */
 import { joinRegions } from './regions/join.js';
 import { regionAppearance } from './regions/appearance.js';
+import { regionPress } from './regions/press.js';
+import { announce } from '../primitives/announce.js';
 import { amountText } from '../primitives/amount.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
@@ -74,6 +76,8 @@ export interface GeoFeatureCollection {
 /** One region's value under the current crossfilter (row count in the canonical wiring). */
 export interface RegionDatum {
   readonly region: string;
+  /** The region's key as the data holds it, when that is not text: `7`, where `region` is `"7"`. A press sends it. Absent, a press sends `region`. */
+  readonly cell?: unknown;
   readonly value: number;
 }
 
@@ -191,7 +195,12 @@ export function VizMap(props: VizMapProps): JSX.Element {
     // plain click: the selected region again CLEARS the point (rawValue undefined —
     // src/data's three-way split; null would mean "match SQL NULL"), another
     // region selects it; shift/⌘/ctrl-click toggles it in the view's own SET (SET-1)
-    const emission: ChartEmission = additive ? toggleInSetEmission(regionField, region, set) : clickEmission(regionField, region, set);
+    const pressed = regionPress(region, data, set.values);
+    if ('note' in pressed) {
+      announce(pressed.note);
+      return;
+    }
+    const emission: ChartEmission = additive ? toggleInSetEmission(regionField, pressed.value, set) : clickEmission(regionField, pressed.value, set);
     onEmit?.(emission);
   };
 

@@ -13,6 +13,7 @@ import { numberText } from '../../primitives/amount.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
 import { toggleInSetEmission, clickEmission, walkEmission, toggleWalkEmission } from '../../primitives/pointSelect.js';
 import { usePlotLocator, type MarkAnswer, drawnBox, circleBox, topmostAt, circleHolds } from '../locate/index.js';
+import { slotValue } from '../../primitives/slotValues.js';
 import { noValueNote } from '../../primitives/scales.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 
@@ -132,10 +133,10 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const edgeIsBright = (edge: NetworkEdge): boolean =>
     survivesById(edge.source) && survivesById(edge.target) && survivesOwnFold(edge) && (hovered === null || edge.source === hovered || edge.target === hovered);
 
-  const emit = (id: string, additive: boolean): void => {
+  const emit = (key: unknown, additive: boolean): void => {
     // the VizMap rule: a plain click selects (and clears on the selected one),
     // shift/⌘/ctrl toggles the node in this view's own SET (SET-1)
-    onEmit?.(additive ? toggleInSetEmission(keyField, id, set) : clickEmission(keyField, id, set));
+    onEmit?.(additive ? toggleInSetEmission(keyField, key, set) : clickEmission(keyField, key, set));
   };
 
   /**
@@ -197,11 +198,14 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
     onTop: (name, at) => nodes[topmostAt(nodes, at, (n, p) => circleHolds(frame.x(n.x), frame.y(n.y), radius, p))]?.id === (name as { readonly id: string }).id,
   }));
 
-  const act = (id: string, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
+  // WHAT IS SENT is a key and never its text: the node's own (`slotValue`, the one owner) for a press, and the
+  // same key as the edges hold it for a walk. The text id only names the node on this frame.
+  const act = (node: NetworkNode, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
     if (mod.altKey && walk !== undefined) {
-      if (pathFrom !== null && pathFrom.label !== id) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: id }));
-      else walk.emit(toggleWalkEmission(walk.field, id, liveSeed, askOf(question)));
-    } else emit(id, mod.shiftKey || mod.metaKey || mod.ctrlKey);
+      const key = walk.keyOf === undefined ? slotValue(node.id, node.cell) : walk.keyOf(node);
+      if (pathFrom !== null && pathFrom.label !== node.id) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: key }));
+      else walk.emit(toggleWalkEmission(walk.field, key, liveSeed, askOf(question)));
+    } else emit(slotValue(node.id, node.cell), mod.shiftKey || mod.metaKey || mod.ctrlKey);
   };
 
   return (
@@ -278,11 +282,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
               onMouseLeave={() => setPointed(null)}
               onFocus={() => setFocused(n.id)}
               onBlur={() => setFocused(null)}
-              onClick={(e) => act(n.id, e)}
+              onClick={(e) => act(n, e)}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                act(n.id, e);
+                act(n, e);
               }}
             >
               <title>{`${label} · click to ${isSel ? 'clear' : 'select'}${walkTitle(n.id)}`}</title>

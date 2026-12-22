@@ -7,6 +7,15 @@
  */
 export { cellOf } from 'vizfootprint/data';
 
+/**
+ * THE KEY BESIDE ITS TEXT, for a mark named by text (a node, a region): a number or `true`/`false` rides as
+ * `cell`, so a press sends the key and not its spelling. Text needs none, it is its own name. Any other cell has
+ * no plain value a point can hold, so the mark keeps its text alone.
+ */
+export function keyCell(v: unknown): { readonly cell?: number | boolean } {
+  return typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? { cell: v } : {};
+}
+
 /** A numeric coordinate as supplied. NaN has no drawable position. */
 export function num(v: unknown): number {
   return typeof v === 'number' ? v : Number.NaN;
