@@ -253,7 +253,7 @@ Before this the memory engine answered `===` over the raw list, row by row: `[nu
 
 ## A `Date` cell is a moment
 
-A `Date` cell is matched by any value that names the same moment: another `Date`, or ISO 8601 text, which is what a saved record holds a `Date` as. This holds for a point, a list, a side of a cell and a walk. A range has always worked this way. `dateTimeOf` in [rangeEnd/comparison.ts](rangeEnd/comparison.ts) is the one reader.
+A `Date` cell is matched by any value that names the same moment: another `Date`, or ISO 8601 text, which is what a saved record holds a `Date` as. This holds for a point, a list, a side of a cell and the ids of a walk. A range has always worked this way. `dateTimeOf` in [rangeEnd/comparison.ts](rangeEnd/comparison.ts) is the one reader.
 
 ```ts
 import { matchesClause } from 'vizfootprint/data';
@@ -268,6 +268,8 @@ matchesClause({ day: '2026-03-01' }, { kind: 'point', field: 'day', value: new D
 - A column that holds both `Date` cells and ISO text has two kinds of value. A press on a date selects the `Date` cells. A saved record writes that date as ISO text, so read back it also names a text cell with exactly those characters.
 
 DuckDB holds a `Date` as a TIMESTAMP and answers the same, measured in `engineInvariant.test.ts`. Three kinds of value differ there, because DuckDB casts the text itself: it ignores a time zone other than UTC in a point or a list (a range reads it), it refuses text that is no date where memory finds no row, and it reads some spellings that are not ISO, such as `2026/03/01`.
+
+DuckDB hands a date column back as ISO text. So a walk that is asked for a date also looks among the text ends for the first one that names that moment ([Network, rule 3](../network/README.md)).
 
 ## One gesture on a node: the `neighbourhood` clause
 

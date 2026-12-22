@@ -15,6 +15,7 @@ import { useChartDescription } from '../../chartContext/useChartDescription.js';
 import { toggleInSetEmission, clickEmission, walkEmission, toggleWalkEmission } from '../../primitives/pointSelect.js';
 import { usePlotLocator, type MarkAnswer, drawnBox, circleBox, topmostAt, circleHolds } from '../locate/index.js';
 import { slotValue } from '../../primitives/slotValues.js';
+import { walkedNodes } from './walkedNodes.js';
 import { noValueNote } from '../../primitives/scales.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 
@@ -40,8 +41,9 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // gesture recorded, so the ego net on screen is the one that walk found and
   // not the one today's rows would give (contract/selection.ts,
   // `selfSelectedNeighbourhood`).
-  const walked = selection === undefined ? null : selfSelectedNeighbourhood(selection);
-  const ego = useMemo(() => (walked === null ? null : new Set(walked.ids.map(String))), [walked]);
+  const walked = useMemo(() => (selection === undefined ? null : selfSelectedNeighbourhood(selection)), [selection]);
+  const walkedHere = useMemo(() => (walked === null ? null : walkedNodes(walked, props.nodes)), [walked, props.nodes]);
+  const ego = walkedHere?.reached ?? null;
 
   // WHY the walk is taken OUT of the row predicate: it is a clause over the
   // EDGES table — "both endpoints in the set" — and a node row carries no
@@ -108,16 +110,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const nodeIsBright = (node: NetworkNode): boolean => survivesById(node.id) && (near === null || near.has(node.id));
 
   /**
-   * The live walk's seed as the frame spells node ids, or `null` when no walk
-   * is in force — ONE owner of that reading, read by the focus below and by
-   * both alt-click gestures.
-   *
-   * WHY the null guard: `null` is the recorded sentinel for a walk whose seed
-   * is UNNAMED (a clause with no commit behind it — `vizfootprint/data`'s
-   * `NeighbourhoodValueBody.seed`), and without it a node whose key is the
-   * STRING "null" would wear that walk's focus.
+   * The live walk's seed as the frame spells node ids (`./walkedNodes`), or
+   * `null` when no walk is in force or its record names no seed. Read by the
+   * focus below and by both alt-click gestures.
    */
-  const liveSeed: string | null = walked === null || walked.seed === null ? null : String(walked.seed);
+  const liveSeed: string | null = walkedHere?.seed ?? null;
 
   /**
    * The live walk, when THIS node is the one it started from — `null` for every

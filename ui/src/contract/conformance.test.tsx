@@ -65,7 +65,7 @@ import {
 } from './types.js';
 import type { GeoFeatureCollection } from '../charts/VizMap.js';
 import type { ResolvedChannel } from 'vizfootprint/def';
-import { buildNetworkFixture, EDGES, WALKABLE, edgesLayer, nodesLayer } from '../adapter/network.fixture.js';
+import { buildNetworkFixture, EDGES, NODES, WALKABLE, edgesLayer, nodesLayer } from '../adapter/network.fixture.js';
 import { layeredRenderer, networkState, networkLayers, clickMark, clickWalk, type LayeredRendererOptions } from './layered.fixture.js';
 
 // ── the scripted fixture ────────────────────────────────────────────────────────
@@ -1711,6 +1711,19 @@ describe('conformance — the walk arm (one gesture on a node, one commit, the i
     expect(selfSelectedNeighbourhood(selectionForView(view.getState().selections, 'net~edges'))).toMatchObject({ derivation: 'path', hops: 2, to: 'strep' });
     // the 1.3 shape — no `walk` key — is the emission every other test in this block drives, and it
     // lands the one-hop ego walk unchanged (see 'the landed commit carries the answer BESIDE the question')
+  });
+
+  it.each<[string, (day: Date) => unknown, (day: Date) => unknown]>([
+    ['a `Date` asked over ISO text ends', day => day, day => day.toISOString()],
+    ['ISO text asked over `Date` ends', day => day.toISOString(), day => day],
+    ['a plain day asked over the full text', day => day.toISOString().slice(0, 10), day => day.toISOString()],
+  ])('a date is one seed in any spelling: %s', async (_name, asked, held) => {
+    const [first, second] = [new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 2, 2))];
+    const { view } = await buildNetworkFixture({ ...WALKABLE, ...ownBinding('size'), data: {
+      nodes: { rows: NODES, key: 'id' }, edges: { rows: [{ source: held(first), target: held(second), weight: 5 }] },
+    } });
+    const report = await runWalk({ walk: { field: 'source', seed: asked(first) } }, { view });
+    expect(report.steps.find((s) => s.step === 'neighbourhood')!.detail, explain(report)).toContain('the seed and the 1 node(s) it touches');
   });
 
   it('a renderer DECLARING the walk but given no neighbourhoodGesture fails the arm honestly', async () => {

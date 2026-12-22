@@ -44,7 +44,7 @@ export function pointEmission(field: string, value: unknown): ChartEmission {
  * a set an agent landed keeps its own types. So the emitted value stays typed
  * and the click-again test reads the name — byte-identical for every string
  * value, which is every caller this function had before. A `Date` is compared
- * by its moment (`./heldValues.ts` · `sameValue`, which all three emissions ask).
+ * by its moment (`./heldValues.ts` · `sameValue`, which every emission here asks).
  */
 export function togglePointEmission(field: string, value: unknown, selected: string | null): ChartEmission {
   return selected !== null && sameValue(selected, value)
@@ -101,13 +101,13 @@ export function walkEmission(field: string, seed: unknown, walk?: WalkAsk): Char
  * Walk-again-clears: asking for the neighbourhood already in force emits the
  * CLEARED walk (`rawValue: null`), releasing it — the point's own rule, read
  * against the live SEED rather than a selected value. The seed is sent as given and
- * compared by its text, as {@link togglePointEmission} compares a value.
+ * compared as {@link togglePointEmission} compares a value: by its text, a `Date` by its moment.
  *
  * A cleared walk asks NO walk: `null` names no seed, so there is nothing to
  * run from and the `walk` is dropped rather than carried along for nothing.
  */
 export function toggleWalkEmission(field: string, seed: unknown, current: unknown, walk?: WalkAsk): ChartEmission {
-  return current != null && String(current) === String(seed) ? walkEmission(field, null) : walkEmission(field, seed, walk);
+  return current != null && sameValue(current, seed) ? walkEmission(field, null) : walkEmission(field, seed, walk);
 }
 
 /** Enter/Space activates — the shared keyboard handler for clickable marks. */

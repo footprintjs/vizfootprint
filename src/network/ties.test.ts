@@ -59,4 +59,20 @@ describe('oneNodePerDate', () => {
     expect(out.rows).toBe(rows);
     expect(out.nodeOf('2026-03-01')).toBe('2026-03-01');
   });
+
+  it('finds a text end by the moment it names, as DuckDB hands its dates back, and the same text before any other', () => {
+    const [short, full] = ['2026-03-01', '2026-03-01T00:00:00.000Z'];
+    const { nodeOf } = oneNodePerDate([{ from: 'a', to: short }, { from: full, to: '2026-03-02T00:00:00.000Z' }], ENDS_OF_A_TIE);
+    expect([nodeOf(day(1)), nodeOf(short), nodeOf(full), nodeOf('2026-03-01T00:00Z')]).toEqual([short, short, full, short]);
+    expect([nodeOf(day(2)), nodeOf('2026-03-02')]).toEqual(Array(2).fill('2026-03-02T00:00:00.000Z'));
+    const absent = day(3);
+    expect(nodeOf(absent)).toBe(absent);
+  });
+
+  it('hands a date that is not a plain one on as it is, for the door to refuse', () => {
+    class ZonedDate extends Date {}
+    const zoned = new ZonedDate(day(1));
+    const { rows } = oneNodePerDate([{ from: zoned, to: 'a' }], ENDS_OF_A_TIE);
+    expect(tiesOf(rows, ENDS_OF_A_TIE)[0]![0]).toBe(zoned);
+  });
 });

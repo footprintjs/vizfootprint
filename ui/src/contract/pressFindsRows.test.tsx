@@ -259,8 +259,7 @@ async function openChain(keys: readonly Key[], endpoint = (key: Key) => key) {
     protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'net', callbacks: voice('net'), layers: { nodes: voice(layerAddress('net', 'nodes')), edges: voice(layerAddress('net', 'edges')) },
   })));
   mounts.push(mounted);
-  const paint = () => {
-    const { selections } = view.getState();
+  const paint = (selections = view.getState().selections) => {
     act(() => mounted.update({
       rows: nodes, encodings: {}, selection: selectionForView(selections, 'net'), hover: null, theme: {}, size: SIZE,
       layers: layers.map(layer => ({ ...layer, selection: selectionForView(selections, layerAddress('net', layer.layerId)) })),
@@ -278,6 +277,8 @@ async function openChain(keys: readonly Key[], endpoint = (key: Key) => key) {
       paint();
       return session.log.records.at(-1)!;
     },
+    /** Draw the walk as a saved record gives it back: a date is ISO text there. */
+    reopen: () => paint(JSON.parse(JSON.stringify(view.getState().selections)) as ReturnType<typeof view.getState>['selections']),
     ask: (walk: string) => {
       const picker = el.querySelector('select')!;
       act(() => void fireEvent.change(picker, { target: { value: [...picker.options].find(option => option.text === walk)!.value } }));
@@ -306,6 +307,47 @@ describe('a walk on the network', () => {
     const path = await page.walkFrom(last);
     expect(path.value).toMatchObject({ derivation: 'path', seed: first, to: last });
     expect(tiesKept(path)).toEqual(page.ties);
+    expect(page.bright()).toEqual(keys);
+  });
+
+  it.each(Object.keys(KINDS))('knows the walk again when it is read back from a saved record: %s', async kind => {
+    const keys = KINDS[kind]!(numbersFrom(SEED));
+    const page = await openChain(keys);
+    const [first, second] = keys as [Key, Key];
+    await page.walkFrom(first);
+    page.reopen();
+    expect(page.bright()).toEqual([first, second]);
+    expect((await page.walkFrom(first)).value, 'the second alt-click clears').toBeNull();
+
+    page.ask('path');
+    await page.walkFrom(first);
+    page.reopen();
+    const path = await page.walkFrom(keys.at(-1)!);
+    expect(path.value).toMatchObject({ derivation: 'path', hops: keys.length - 1, ids: keys });
+    page.reopen();
+    expect(page.bright()).toEqual(keys);
+    expect((await page.walkFrom(first)).value, 'an alt-click on its start clears the path').toBeNull();
+  });
+
+  // A date is one key in any spelling: a table read by DuckDB holds ISO text where another holds `Date` objects.
+  const days = [1, 2, 3].map(n => new Date(Date.UTC(2026, 2, n))) as [Date, Date, Date];
+  const iso = (key: Key) => new Date(key as string).toISOString();
+  it.each<[string, readonly [Key, Key, Key], (key: Key) => Key]>([
+    ['dates on the nodes, ISO text on the edges', days, iso],
+    ['ISO text on the nodes, dates on the edges', days.map(iso) as [string, string, string], key => new Date(key as string)],
+    ['a day on the nodes, the full text on the edges', ['2026-03-01', '2026-03-02', '2026-03-03'], iso],
+  ])('walks a date written two ways: %s', async (_name, keys, endpoint) => {
+    const page = await openChain(keys, endpoint);
+    for (const reopen of [() => {}, page.reopen]) {
+      expect((await page.walkFrom(keys[0])).value).toMatchObject({ hops: 1, ids: [endpoint(keys[0]), endpoint(keys[1])] });
+      reopen();
+      expect(page.bright()).toEqual(keys.slice(0, 2));
+      expect((await page.walkFrom(keys[0])).value).toBeNull();
+    }
+    page.ask('path');
+    await page.walkFrom(keys[0]);
+    page.reopen();
+    expect((await page.walkFrom(keys[2])).value).toMatchObject({ derivation: 'path', hops: 2, ids: keys.map(endpoint) });
     expect(page.bright()).toEqual(keys);
   });
 
