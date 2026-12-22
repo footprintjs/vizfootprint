@@ -72,7 +72,9 @@ jobs:
             agent: 20
     continue-on-error: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # It takes 16 to 30 minutes by the machine it gets, and a slow package
+    # mirror once added four.
+    timeout-minutes: 45
     env:
       npm_config_fetch_retries: 0
       SOURCE_HEAD: ${{ github.event.pull_request.head.sha }}
