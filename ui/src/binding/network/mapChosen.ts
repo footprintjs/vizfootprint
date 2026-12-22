@@ -34,7 +34,7 @@ export function chosenOnMap(frame: NetworkFrame, map: NetworkMap): OnMap {
   return answer;
 }
 
-// On a map a line that stands for others is no edge, so it is never selected.
+// On a map a line that stands for others is no edge, so it is never selected itself. `networkSelectedInside` counts what is under it.
 export function chosenHere(frame: NetworkFrame): Chosen {
   const { nodes, reason, rows } = chosenOnMap(frame, mapIn(frame)!);
   return { node: nodes && !reason ? ({ node }) => nodes[node]!.itself : undefined, edge: rows && ((e) => !linesUnder(e) && rows.has(e.row)) };

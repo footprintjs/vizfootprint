@@ -120,7 +120,7 @@ describe('a step goes through the emit of its layer', () => {
       await shop.session.dispatch({ verb: 'filter', viewId: 'map~places', field: 'size', range: [2, 3], cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'test' } });
       await shop.view.refresh();
     });
-    expect(shop.chosen()).toEqual([]);
+    expect(shop.chosen()).toEqual(['front', 'back']); // the till is in one, and the oven and the shelf in the other
     await shop.pressStep('All');
     expect(shop.sent.at(-1)).toEqual({ address: 'map~places', emission: { rawValue: null, encoding: { kind: 'interval', field: 'size' } } });
     expect(shop.path()).toEqual(['All']);

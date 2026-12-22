@@ -5,7 +5,7 @@
  * the places a layout finds too, so a layout runs once for one network.
  */
 import { useRef, type JSX, type ReactNode } from 'react';
-import { networkOf, networkPicture, type Network, type NetworkMark, type NetworkColumns, type NetworkPicture } from 'vizfootprint/interaction';
+import { networkOf, networkPicture, type Network, type NetworkMark, type NetworkColumns, type NetworkPicture, type PictureEdge, type PictureNode } from 'vizfootprint/interaction';
 import type { NetworkSurfaceFrame, NetworkSurfaceOptions } from '../../binding/network/surface.js';
 import { cellOf } from '../../contract/rowValues.js';
 import { slotValue } from '../../primitives/slotValues.js';
@@ -35,6 +35,10 @@ export interface MapParts {
   readonly act: NetworkSurfaceOptions['act'];
   /** What a press on this mark does, when its words do not say it. */
   readonly hint: (mark: NetworkMark) => string | false;
+  /** How many of the selected nodes stand in this closed box, or of the selected edges under this line. 0 for any other mark. */
+  readonly selectedIn: (frame: NetworkSurfaceFrame) => (mark: PictureNode | PictureEdge) => number;
+  /** What the path on top says, so that no note says it again. */
+  readonly saidAbove: (frame: NetworkSurfaceFrame) => readonly string[];
   /** The drawing with the path on top. */
   readonly around: (drawing: ReactNode, frame: NetworkSurfaceFrame) => JSX.Element;
 }

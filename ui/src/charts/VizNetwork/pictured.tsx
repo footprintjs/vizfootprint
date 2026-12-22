@@ -5,7 +5,7 @@
  * paints, and turns a gesture into the emission the classic drawing sends for it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import type { NetworkMark, NetworkPicture } from 'vizfootprint/interaction';
+import type { NetworkMark, NetworkPicture, PictureEdge, PictureNode } from 'vizfootprint/interaction';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { ownClause, networkSelected } from '../../binding/network/chosen.js';
 import { networkDescription } from '../../binding/network/description.js';
@@ -134,7 +134,11 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
     ...inside?.frame,
     };
   }, [inside?.frame, network, picture, columns, title, source, target, selection, edgeSelection, props.nodes, slot, channels, textScale, edges, edgeKinds, kinds, captions]);
-  const chosen = useMemo(() => networkSelected(frame), [frame]);
+  // a mark that stands for others is drawn as selected when one of them is, and its words say how many
+  const chosen = useMemo(() => {
+    const [itself, within] = [networkSelected(frame), inside?.selectedIn(frame)];
+    return (mark: PictureNode | PictureEdge): boolean => itself(mark) || Boolean(within?.(mark));
+  }, [frame]);
   const hovered = nodeUnder(pointed) ?? nodeUnder(focused);
   // the columns the nodes say more with stand beside the key and the ends: a name and a label for each, never a cell.
   // A plain circle says its name and no more
@@ -148,9 +152,10 @@ export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, in
   const { reportThrown, notes: failed } = useFailures(picture.nodes.flatMap((mark) => (misshapen.has(at(mark)) ? [misshapen.get(at(mark))] : [])));
   // on a map the words of a line say what a press on it does
   const keyless = edgePress && !inside ? picture.edges.filter(({ key }) => key == null).length : 0;
+  const above = inside?.saidAbove(frame);
   const { groups, report } = useMarkWarnings([], { groups: unavailable ? [] : [
     // the first sentence says what is drawn, and the second which way: only what is not drawn is news beside the drawing
-    ...networkNotes(frame).slice(network.directed && picture.edges.length ? 2 : 1),
+    ...networkNotes(frame).slice(network.directed && picture.edges.length ? 2 : 1).filter((note) => !above?.includes(note)),
     ...(edgePress && keyless ? [`${keyless} ${keyless === 1 ? 'edge has' : 'edges have'} no ${edgePress.field}, so ${keyless === 1 ? 'it' : 'they'} cannot be selected.`] : []),
     ...failed,
   ] });

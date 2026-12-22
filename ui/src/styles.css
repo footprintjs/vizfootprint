@@ -1251,11 +1251,11 @@
   stroke-width: 2.75;
 }
 /* One line for edges of several kinds is two thin ones: a wide line, and the ground drawn along its middle. It stands
-   for others, so it is never selected or left out itself and has two widths. */
+   for others, so it is never left out itself. It is selected when one of them is. */
 :where(.vzf) .vzf-net-edge.vzf-net-double {
   stroke-width: 4;
 }
-:where(.vzf) .vzf-net-edge.vzf-net-double.vzf-net-pointed {
+:where(.vzf) .vzf-net-edge.vzf-net-double:is(.vzf-net-pointed, .vzf-selected) {
   stroke-width: 5.5;
 }
 :where(.vzf) .vzf-net-gap {
