@@ -4,7 +4,7 @@
  * the definition is accepted. A definition with no `end` says nothing new.
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, validateDashboardDef } from './index.js';
+import { buildDashboard, defFeatures, validateDashboardDef } from './index.js';
 import type { DashboardDef, EdgeEnd, RelationDecl } from './index.js';
 import { declaresDirection, neighbourhoodEndpoints, relationsFrom } from './relations.js';
 import { vizAsTools } from '../agent/index.js';
@@ -107,6 +107,12 @@ describe('a declared direction, read back', () => {
     ];
     expect((await session.overview()).relations).toEqual(served);
     expect(await vizAsTools(session, { as: 'agent' }).call('viz.whats_here', { of: ['relations'] })).toMatchObject({ relations: served });
+  });
+
+  it('is on the card that says what a dashboard can do, and absent there when undeclared', () => {
+    const ends = (...relations: RelationDecl[]) => defFeatures(buildDashboard(bakery(relations))).relations;
+    expect(ends(...directed).map((r) => r.end)).toEqual(['target', 'source']);
+    for (const relation of ends(rel('uses'), rel('makes'))) expect(relation).not.toHaveProperty('end');
   });
 
   it('is part of the definition: declaring it moves the revision', () => {
