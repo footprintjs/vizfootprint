@@ -138,7 +138,7 @@ A pure function. It does not read a session.
 ## Move a report without inventing a new basis
 
 When possible present the existing session with
-[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/studio/src/report/README.md#build-from-an-existing-session).
+[`reportFromNotes`](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/studio/src/report/README.md#build-from-an-existing-session).
 To reopen elsewhere, restore the authenticated ordered history on the same
 definition and data revision. Preserve every original `author`, `basis`,
 `text` and reference. A basis is what the author was looking at, including
@@ -162,5 +162,5 @@ its original bookmark or commit ID and span. Values and display names can
 repeat across charts.
 
 To present a paragraph with just the figures it cites, see
-[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/studio/src/report/README.md).
+[linked reports in Studio](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/studio/src/report/README.md).
 This display is optional. Reading or focusing a saved phrase never dispatches a selection.
