@@ -56,22 +56,25 @@ export interface NetworkColumns {
 const ENDS: readonly [string, string] = ['a', 'b'];
 
 /** An object that is not a plain date: two equal ones are still two values, so no edge could ever reach it. */
-const isNoKey = (key: unknown): boolean => typeof key === 'object' && !isPlainDate(key);
+export const isNoKey = (key: unknown): boolean => typeof key === 'object' && !isPlainDate(key);
 
-/** A key as a sentence names it, with its type: `the text "1"`, `the number 1`. */
-function said(key: unknown): string {
+/** A key as a sentence names it, with its type: `the text "1"`, `the number 1`. What is no key has words too. */
+export function said(key: unknown): string {
   if (typeof key === 'string') return `the text ${JSON.stringify(key)}`;
-  return key instanceof Date ? `the date ${key.toISOString()}` : `the ${typeof key} ${String(key)}`;
+  if (key === null || key === undefined) return 'an empty value';
+  if (typeof key !== 'object') return `the ${typeof key} ${String(key)}`;
+  if (!isPlainDate(key)) return gotWhat(key);
+  return dateTimeOf(key) === null ? 'an invalid date' : `the date ${key.toISOString()}`;
 }
 
 /** What two keys share when only their type tells them apart: `1` and `"1"`, or a date and the text that names its moment. */
 const spelling = (key: unknown): unknown => dateTimeOf(key) ?? String(key);
 
-const refuseObject = (column: string, key: unknown): string =>
-  `column "${column}" holds ${gotWhat(key)}, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
+export const refuseObject = (column: string, key: unknown, what = 'key'): string =>
+  `column "${column}" holds ${gotWhat(key)}, and a ${what} is a text, a number, true or false, or a date; name a column that holds one of those`;
 
 /** The sentence for a column no row has, or nothing. A table with no rows has nothing to say. */
-function absentColumn(rows: readonly Row[], what: string, column: string): string | undefined {
+export function absentColumn(rows: readonly Row[], what: string, column: string): string | undefined {
   if (rows.length === 0 || rows.some((row) => hasCell(row, column))) return undefined;
   return `no ${what} row has a column "${column}"; the first row has ${Object.keys(rows[0]!).join(', ')}`;
 }

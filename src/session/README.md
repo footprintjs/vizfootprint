@@ -38,6 +38,7 @@ lists the helpers that each operation reuses.
 | `neighbourhood.ts` | the five walks — one adjacency map, `egoIds` / `pathIds` / `componentIds` / `directedIds`, and the `walkNeighbourhood` door (with the id ceiling) a `neighbourhood` select records with its question. It reads an edge row with [`../network/`](../network/README.md) |
 | `walkNames.ts` | the names of the walks this build knows, and which of them a dashboard can offer |
 | `declaredDirection.ts` | whether the dashboard declares a direction, read synchronously by the agent port when it writes its menu |
+| `declaredLevels.ts` | whether a table declares `levels`, read the same way for the same menu |
 | `namespaces.ts` | the names a session-authored commit lands under: the reserved fields and the synthetic `encoding:` / `link:` / `chart:` / `layout:` identities |
 | `stampCause.ts` | the cause a commit carries, validated and R1-forced rather than believed |
 | `rowPlacement.ts` | where a columns act's per-row values land when it ran over ANOTHER table: joined by both tables' keys, read the way a row id is spelled (`rowIdentity.ts`), with the counts (`RowPlacement`), or the sentence it is refused in — never by position ("A column computed over one table lands on another only by row key", below) |

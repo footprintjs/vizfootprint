@@ -538,6 +538,40 @@ Eight laws. The door does not judge them in this order: per end it first asks th
 
 The shape sentences, for completeness: `relations, if present, must be an array of { from, to }` · `relations[i] must be an object { from, to, kind?, label? }` · `relations[i]: unknown key "x"` · `relations[i].from must be { table, column } with non-empty strings` · `relations[i].from: unknown key "x"` (an end is exactly those two keys, and an extra one is named, the way a relation's is). A table refused on its own line (`data["bad"] must be an object …`) is not refused again through a relation at either end; the empty table map is refused on its own line and no relation is judged against it.
 
+## Levels: what a row is inside of
+
+**Experimental.** A table with a `key` may say which columns tell what a row is inside of, outermost first. An assistant reads it in `whats_here.tables`, beside the key, and opens a box with an ordinary select. No chart draws the boxes yet.
+
+```ts
+data: { places: { rows: PLACES, key: 'place', levels: ['area', 'dept'], boxRows: true } }
+```
+
+| place | area | dept | with `boxRows: true` |
+|---|---|---|---|
+| back | back | | the box `back` |
+| bakery | back | bakery | the box `bakery`, inside `back` |
+| oven | back | bakery | a row inside the box `bakery` |
+
+- **A box is made from the values.** No row has to stand for it. `boxRows: true` is for a table that does have a row for each box: a row whose key is its last level value describes that box. The other charts over the table count those rows too.
+- **Blanks at the end are fine**, so boxes may be nested unevenly. A row with a blank before a value has no place, and is left out of every map and counted.
+- **Give each box its own value.** One value in two places on one level makes two boxes with one name, and one pick can open neither. A text that names a date, such as `2026-05-01`, does not open either when its level also holds that date as a `Date`.
+- **To go inside is to select.** `dept = bakery` opens the Bakery, and linked charts narrow to it as for any selection. Nothing else is recorded. How the map is read from it: [`../network/README.md`](../network/README.md#boxes-inside-boxes-one-map-at-a-time).
+
+Judged when the dashboard is built, beside the key:
+
+```
+data["places"].levels must be a list of at least one column name, outermost first, such as ["area", "dept"]; without levels, leave it out
+data["places"].levels needs data["places"].key: levels say what each row is inside of, so name the column that identifies a row
+data["places"].levels names "area" more than once; name each column once, outermost first
+data["places"].levels names the key "place", and a row is not inside itself; take it out of levels, and set boxRows to true if the table has a row for each box
+data["places"].levels names only the key "place", and a row is not inside itself; name the columns that say what a row is inside of, or leave out both levels and boxRows
+data["places"].levels "team" is not a declared column; declare it under columns, or take it out of levels
+data["places"].boxRows must be true or false
+data["places"].boxRows needs data["places"].levels: a row can only stand for a box when the columns that make the boxes are named; name them, or leave boxRows out
+```
+
+A table that declares no `columns` is judged by `dashboard.lintData()`, as its key is. A definition without `levels` keeps its revision and its records. Version 11.2.0 takes a definition with `levels`, does not read them, and selects the same rows.
+
 ## A table filled by an act — two doors for a computed table
 
 A `data` entry with no `rows`, no `csv` and no `source` used to be refused — right for a table that will never have rows, wrong for a table whose rows come from a computation. `filledBy` is the fourth way rows arrive, and the only one with no carrier:

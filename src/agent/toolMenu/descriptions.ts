@@ -65,6 +65,12 @@ export const dispatchDescription = (directedWalks: boolean): string =>
   'whats_here.links first). This is the ONLY way to change state — there is no raw-event path. ' +
   'A refusal for a view or a column that does not exist lists the closest real names on `gap.nearest` (at most 5, closest first).';
 
+/** Appended to `dispatch` where a table declares `levels`: how to open a box, and how to go up. */
+export const DISPATCH_LEVELS_SENTENCE =
+  ' A table that lists `levels` in whats_here.tables holds boxes inside boxes, outermost column first: to open a box, select its ' +
+  'value on its level column in the view or layer that reads the table; to go up, select the value of the box around it on the ' +
+  'column before, or value: null to come out of the outermost box.';
+
 export const DECLARE_ANALYSIS_DESCRIPTION =
   'Run a DECLARED analysis by id over the current selection (a columns analysis runs over the full ' +
   'table so its output can materialize). A kind:test analysis lands one row in the online-FDR ledger; ' +

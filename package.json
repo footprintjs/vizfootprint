@@ -491,6 +491,7 @@
     "bench:surface": "node bench/surface/run.mjs",
     "bench:layout": "node bench/layout/run.mjs",
     "bench:layered": "node bench/layout/layered.mjs",
+    "bench:boxes": "node bench/boxes/run.mjs",
     "bench:via": "node bench/via/run.mjs",
     "bench:network-picture": "node bench/network-picture/run.mjs",
     "bench:row-count": "node bench/row-count/run.mjs",

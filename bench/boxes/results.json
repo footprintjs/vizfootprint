@@ -1,0 +1,108 @@
+{
+ "node": "v24.21.0",
+ "platform": "darwin arm64",
+ "cpu": "Apple M5 Pro",
+ "generatedAt": "2026-12-22T05:19:38.376Z",
+ "reps": 9,
+ "controls": {
+  "clockAskedMs": 40,
+  "clockReadMs": 40.04,
+  "clock": true,
+  "grows": true,
+  "live": true
+ },
+ "sizes": [
+  {
+   "nodes": 5000,
+   "boxes": 400,
+   "edges": 10000,
+   "madeBoxes": 400,
+   "first": {
+    "nodes": 20,
+    "edges": 378
+   },
+   "inside": {
+    "nodes": 36,
+    "edges": 196
+   },
+   "phases": [
+    {
+     "phase": "read the two tables",
+     "ms": 3.87,
+     "p95Ms": 7.43
+    },
+    {
+     "phase": "find the boxes",
+     "ms": 1.73,
+     "p95Ms": 3.09
+    },
+    {
+     "phase": "draw up the first map",
+     "ms": 2.42,
+     "p95Ms": 3.23
+    },
+    {
+     "phase": "draw up the map inside one box",
+     "ms": 0.48,
+     "p95Ms": 1.28
+    },
+    {
+     "phase": "read the map from a pick",
+     "ms": 0.21,
+     "p95Ms": 0.42
+    },
+    {
+     "phase": "all of it, from the rows to the map inside one box",
+     "ms": 7.4,
+     "p95Ms": 10.16
+    }
+   ]
+  },
+  {
+   "nodes": 20000,
+   "boxes": 1600,
+   "edges": 40000,
+   "madeBoxes": 1600,
+   "first": {
+    "nodes": 80,
+    "edges": 5888
+   },
+   "inside": {
+    "nodes": 95,
+    "edges": 535
+   },
+   "phases": [
+    {
+     "phase": "read the two tables",
+     "ms": 14.11,
+     "p95Ms": 21.92
+    },
+    {
+     "phase": "find the boxes",
+     "ms": 5.52,
+     "p95Ms": 6.84
+    },
+    {
+     "phase": "draw up the first map",
+     "ms": 11.75,
+     "p95Ms": 13.29
+    },
+    {
+     "phase": "draw up the map inside one box",
+     "ms": 3.71,
+     "p95Ms": 4.75
+    },
+    {
+     "phase": "read the map from a pick",
+     "ms": 0.32,
+     "p95Ms": 0.37
+    },
+    {
+     "phase": "all of it, from the rows to the map inside one box",
+     "ms": 26.81,
+     "p95Ms": 29.78
+    }
+   ]
+  }
+ ]
+}

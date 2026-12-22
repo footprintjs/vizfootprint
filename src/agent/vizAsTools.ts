@@ -36,6 +36,7 @@ export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal,
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
 import { directionDeclared, type DirectionOwner } from '../session/declaredDirection.js';
+import { levelsDeclared, type LevelsOwner } from '../session/declaredLevels.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
 import { pathEventDescriptor } from './pathEventPaging/request.js';
 import { callPaths } from './pathActions.js';
@@ -91,11 +92,13 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
 
   // the walks that follow the edges are offered only where the edges say which way they point
   const directedWalks = directionDeclared in session && (session as InteractionSession & DirectionOwner)[directionDeclared]();
+  // how to open a box is said only where a table has boxes
+  const levels = levelsDeclared in session && (session as InteractionSession & LevelsOwner)[levelsDeclared]();
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
-    attention: opts?.attention !== undefined, notes: notes !== undefined, directedWalks,
+    attention: opts?.attention !== undefined, notes: notes !== undefined, directedWalks, levels,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;

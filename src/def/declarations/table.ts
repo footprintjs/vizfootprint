@@ -81,6 +81,13 @@ export interface DataSourceDef {
    */
   readonly key?: string;
   /**
+   * **Experimental.** The columns that say what a row is inside of, outermost
+   * first, such as `['area', 'dept']`. Needs a `key` (`../README.md`, "Levels").
+   */
+  readonly levels?: readonly string[];
+  /** **Experimental.** True when the table has a row for each box: a row whose key is its last level value describes that box. Needs `levels`. */
+  readonly boxRows?: boolean;
+  /**
    * THE ACT THAT FILLS THIS TABLE — the fourth way rows arrive, and the only
    * one with no carrier. Mutually exclusive with `rows`, `csv` and `source`:
    * a table's rows come from one place (`../README.md`, "A table filled by an
