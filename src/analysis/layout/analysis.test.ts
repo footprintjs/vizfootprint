@@ -132,6 +132,8 @@ describe('what the options say against each other, the relations and the table',
         'analysis "map" runs its edges from "target" to "source", and the relations of "edges" declare "source" the source and "target" the target; remove "from" and "to" from the analysis, or change the ends on the relations',
       ]);
     }
+    expect(problemsOf({ algo: 'layered', ends, to: 'whole' })).toHaveLength(1);
+    expect(problemsOf({ algo: 'layered', ends, from: 'part' })).toHaveLength(1);
     // a plain stress never asked for the table's columns, and still does not
     expect(problemsOf({ algo: 'stress' })).toBeUndefined();
   });
@@ -166,10 +168,17 @@ describe('a layout of the host’s own', () => {
         seen.push(structuredClone(input) as LayoutInput);
         (input.edges as [number, number][]).sort((a, b) => a[0] - b[0]).forEach((edge) => edge.reverse());
         Object.assign(input.nodes[0]!, { width: 5 });
+        expect(input.nodes.slice(1).every((node) => node.width !== 5)).toBe(true);
         return input.nodes.map(() => null);
       },
     };
-    await columnsOf({ layout: nosy, width: 30, height: 20, options: { step: 2 } });
+    const act = layoutAnalysis({ layout: nosy, width: 30, height: 20, options: { step: 2 } });
+    const run = await act.run(NODES, { related: { edges: EDGES } });
+    expect(run.result.ok).toBe(true);
+    // what the run committed is not what the layout changed
+    expect(run.snapshot!.sharedState['x y loaded']).toMatchObject({ edges: [[2, 1], [3, 1], [1, 0]] });
+    await act.run(NODES, { related: { edges: EDGES } });
+    expect(seen.pop()).toEqual(seen[0]);
     await columnsOf({ layout: nosy, directed: true });
     await columnsOf({ layout: nosy, ends: { source: 'source', target: 'target' } });
     expect(seen.map((input) => input.directed)).toEqual([false, true, true]);

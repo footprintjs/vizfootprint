@@ -130,6 +130,40 @@ describe('layered', () => {
     expect(fewer).toBeGreaterThan(50);
   });
 
+  it('keeps the best order it saw and not the last one', () => {
+    // the last sweep over this one crosses two ties where the first order crossed one
+    const below = downwardOf(5, [[0, 3], [1, 2], [2, 4], [0, 2], [1, 4], [1, 3]]);
+    const lanes = lanesOf(boxes(5), below, ranksOf(below));
+    const order = orderOf(lanes);
+    const at: number[] = [];
+    order.forEach((layer) => layer.forEach((spot, i) => void (at[spot] = i)));
+    expect(crossingsOf(order, lanes.down, at)).toBeLessThanOrEqual(1);
+  });
+
+  it('begins at a node nothing points at, wherever its row is', () => {
+    // 2 > 1 > 0 > 1: the way in decides which edge of the circle is turned
+    const [bread, dough, flour] = place(input(3, [[2, 1], [1, 0], [0, 1]])).map(([, y]) => y);
+    expect([flour, dough, bread]).toEqual([20, 140, 260]);
+  });
+
+  it('stands a node near the ones it is tied to', () => {
+    const places = place(input(5, [[0, 1], [0, 2], [0, 3], [3, 4]]));
+    const from = (v: number) => Math.abs(places[4]![0] - places[v]![0]);
+    expect(from(3)).toBeLessThan(from(2));
+    expect(from(3)).toBeLessThan(100);
+  });
+
+  it('gives a layer the height of its tallest node, and stands every other node in its middle', () => {
+    const nodes = [{ width: 100, height: 300 }, { width: 100, height: 40 }, { width: 100, height: 40 }];
+    expect(place({ ...input(3, [[0, 2], [1, 2]]), nodes }).map(([, y]) => y)).toEqual([150, 150, 400]);
+  });
+
+  it('sets the biggest piece first', () => {
+    const [alone, first] = place(input(3, [[1, 2]]));
+    expect(first).toEqual([50, 20]);
+    expect(alone).toEqual([198, 20]);
+  });
+
   it('refuses above its ceiling with the numbers and a way out that works', () => {
     // a line of 400 nodes, and from each node an edge to every node far below it
     const n = 400;
