@@ -29,9 +29,9 @@ it('keeps the statistic and precision of line readings when the aggregation chan
   expect(marks().marks[0]).not.toHaveProperty('mean', true);
   page.rerender(frame(<VizLine data={data} x="x" y="y" yLabel="Time" aggregate="sum" screen={screen} />));
   expect(title()).toBe('1 · sum Time 3.125 (2 rows)');
-  expect(chart().title).toBe('Time over x');
+  expect(chart().title).toBe('sum Time over x');
   page.rerender(frame(<VizLine data={data} x="x" screen={screen} />));
-  expect(title()).toBe('1 · Count 2 (2 rows)');
+  expect(title()).toBe('1 · count 2 (2 rows)');
   expect(marks().marks[0]).not.toHaveProperty('mean', true);
   page.rerender(frame(<VizLine data={[...data, { x: 1, y: null }]} x="x" y="y" aggregate="count" />));
   expect(title()).toBe('1 · count y 2 (2 rows)');

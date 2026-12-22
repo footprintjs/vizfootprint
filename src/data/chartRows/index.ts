@@ -1,8 +1,10 @@
 import { RunningSum } from '../compensatedSum.js';
-import { cellString } from '../cellText.js';
 import { holdsValue } from '../describeTable.js';
 import { cellReader } from '../rowRecord.js';
 import { rowIdText } from '../rowId.js';
+import { cellLabels, oneObjectPerDate } from './labels.js';
+
+export { cellLabels } from './labels.js';
 
 /** A blank cell or an invalid date has no position. Zero, false and the literal category "null" are values. */
 export function missingPosition(value: unknown): boolean {
@@ -22,7 +24,19 @@ export interface ObservationFields {
   readonly idField?: string;
 }
 
-/** Read a row without coercing missing measurements into zero. */
+/** What a chart of source rows leaves out, by reason. Each row is counted under one reason. */
+export interface LeftOutRows {
+  /** Rows whose position or measurement is missing. */
+  readonly noValue: number;
+  /** Rows whose measurement is there but is not a finite number, such as text. */
+  readonly notANumber: number;
+  /** Rows under a label that stands for more than one value, such as 1 beside "1", or two lists that print alike. */
+  readonly ambiguous: number;
+  /** SUMS, not rows: how many are too large for a number. */
+  readonly overflow: number;
+}
+
+/** Read a row without coercing missing measurements into zero. `leftOut` says why a row draws nothing. */
 export function observationReader({ x, y, idField = 'id', aggregate = y === undefined ? 'count' : 'mean' }: ObservationFields) {
   if (!x || (aggregate !== 'count' && (!y || (aggregate !== 'sum' && aggregate !== 'mean')))) {
     throw new TypeError('Expected x and numeric y for sum or mean.');
@@ -32,52 +46,50 @@ export function observationReader({ x, y, idField = 'id', aggregate = y === unde
   const id = cellReader(idField);
   function read(record: object) {
     const row = record as Readonly<Record<string, unknown>>;
-    const value = measure ? measure(row) : 1;
-    return { cell: position(row), id: rowIdText(id(row)), value: typeof value === 'number' ? value : NaN };
+    const cell = position(row);
+    const reading = measure ? measure(row) : 1;
+    const value = typeof reading === 'number' ? reading : NaN;
+    const leftOut = missingPosition(cell) || missingPosition(reading) ? 'noValue' as const
+      : Number.isFinite(value) ? undefined : 'notANumber' as const;
+    return { cell, id: rowIdText(id(row)), value, leftOut };
   }
   return { read, aggregate };
 }
 
-/** Each category's label. String(date) stops at the second, so dates that would share it are written in full. */
-function categoryLabels(cells: readonly unknown[]): string[] {
-  const labels = cells.map(String);
-  if (new Set(labels).size === cells.length) return labels;
-  const full = cells.map((cell, i) => cell instanceof Date ? cellString(cell) : labels[i]!);
-  if (new Set(full).size !== cells.length) throw new TypeError('Ambiguous category');
-  return full;
-}
-
 /**
  * Bars group by category in input order. A display label must identify one typed value.
- * Dates are one category when they name one moment, whichever objects hold them.
+ * Dates are one category when they name one moment, whichever objects hold them. Any other object is its own.
+ * `omitted` counts every row behind no bar. `leftOut` says why.
  */
 export function aggregateChartRows(rows: readonly object[], fields: ObservationFields) {
   const { read, aggregate } = observationReader(fields);
-  const groups = new Map<string | number, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
-  let omitted = 0;
+  const valueOf = oneObjectPerDate();
+  const groups = new Map<unknown, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
+  const counts = { noValue: 0, notANumber: 0, ambiguous: 0, overflow: 0 };
   for (const row of rows) {
-    const { cell, value, id } = read(row);
-    if (missingPosition(cell) || !Number.isFinite(value)) {
-      omitted++;
+    const { cell, value, id, leftOut } = read(row);
+    if (leftOut) {
+      counts[leftOut]++;
       continue;
     }
-    const isDate = cell instanceof Date;
-    const key = isDate ? cell.getTime() : String(cell);
+    const key = valueOf(cell);
     let group = groups.get(key);
-    if (!group) {
-      group = { cell, ids: [], sum: new RunningSum() };
-      groups.set(key, group);
-    } else if (!isDate && group.cell !== cell) {
-      throw new TypeError('Ambiguous category');
-    }
+    if (!group) groups.set(key, group = { cell, ids: [], sum: new RunningSum() });
     group.ids.push(id);
     group.sum.add(value);
   }
-  const labels = categoryLabels(Array.from(groups.values(), group => group.cell));
-  const data = Array.from(groups.values(), ({ cell, ids, sum }, i) => {
+  const labelOf = cellLabels(Array.from(groups.values(), group => group.cell));
+  const data = [];
+  let omitted = rows.length;
+  for (const { cell, ids, sum } of groups.values()) {
+    const category = labelOf(cell);
     const count = aggregate === 'count' ? ids.length : aggregate === 'sum' ? sum.total() : sum.mean(ids.length);
-    if (!Number.isFinite(count)) throw new RangeError('Chart aggregate overflow');
-    return { category: labels[i]!, cell, rowIds: ids, rowCount: ids.length, count };
-  });
-  return { data, aggregate, omitted };
+    if (category === undefined) counts.ambiguous += ids.length;
+    else if (!Number.isFinite(count)) counts.overflow++;
+    else {
+      omitted -= ids.length;
+      data.push({ category, cell, rowIds: ids, rowCount: ids.length, count });
+    }
+  }
+  return { data, aggregate, omitted, leftOut: counts as LeftOutRows };
 }

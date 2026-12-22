@@ -1148,7 +1148,7 @@ describe('the line', () => {
       clientX: Number(box.getAttribute('x')) + share * Number(box.getAttribute('width')),
       clientY: Number(box.getAttribute('y')) + 10,
     });
-    const zoom = { x: ['2026-03-08T00:00:00.000Z', '2026-03-10T00:00:00.000Z'] } as const;
+    const zoom = { x: ['2026-03-08', '2026-03-10'] } as const;
     expect(wheel(svg, { deltaY: -100, ...atShare(0.5) })).toBe(false);
     for (let i = 0; i < 2; i++) expect(wheel(svg, { ...spin, ...atShare(0.5) })).toBe(true);
     expect(words(container)).toContain(zoom.x.join(' – '));
@@ -1160,7 +1160,7 @@ describe('the line', () => {
     fireEvent.pointerMove(svg, { pointerId: 1, ...atShare(0) });
     fireEvent.pointerUp(svg, { pointerId: 1, ...atShare(0) });
     expect(onWindow).toHaveBeenCalledTimes(2);
-    expect(onWindow).toHaveBeenLastCalledWith({ x: ['2026-03-09T00:00:00.000Z', '2026-03-11T00:00:00.000Z'] });
+    expect(onWindow).toHaveBeenLastCalledWith({ x: ['2026-03-09', '2026-03-11'] });
     expect(onEmit).not.toHaveBeenCalled();
 
     // The host kept the previous window. An ordinary drag still snaps to the original day strings.
@@ -1179,7 +1179,7 @@ describe('the line', () => {
     const { container } = render(<VizLine data={dated} window={{ x: ['2026-04-05', '2026-04-15'] }} onWindow={onWindow} />);
     expect(words(container)).toBe('showing x 2026-04-05 – 2026-04-15; nothing is filtered');
     expect(key(container, '+')).toBe(true);
-    const bounds = ['2026-04-07T12:00:00.000Z', '2026-04-12T12:00:00.000Z'];
+    const bounds = ['2026-04-08', '2026-04-13'];
     expect(words(container)).toContain(bounds.join(' – '));
     expect(onWindow).not.toHaveBeenCalled();
     settle();

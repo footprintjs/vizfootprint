@@ -82,7 +82,7 @@ it('keeps the active measure separate from a previous encoding and removes sourc
   expect(axis().unit).toBeUndefined();
   page.rerender(frame(<VizBar {...common} aggregate="count" measure={measure}/>));
   expect(axis().unit).toBeUndefined();
-  expect(axis().label).toBe('count');
+  expect(axis().label).toBe('count ms');
   page.rerender(frame(<VizLine {...common} aggregate="count" />));
   expect(axis().unit).toBeUndefined();
 });

@@ -31,6 +31,15 @@
  * `engineInvariant.test.ts` and named in src/data/README.md beside this one.
  */
 
+/** `String(value)`, or the name of a plain object where JavaScript has no text for one, as for an object without a prototype. */
+export function printed(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
+
 /**
  * One cell as text. Never locale-formatted, and it throws for nothing: every
  * value shape a row can hold names itself, so no single cell can abort an
@@ -56,6 +65,6 @@ export function cellString(value: unknown): string {
   try {
     return JSON.stringify(value, (_key, held: unknown) => (typeof held === 'bigint' ? String(held) : held)) ?? String(value);
   } catch {
-    return String(value);
+    return printed(value);
   }
 }

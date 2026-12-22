@@ -90,6 +90,8 @@ describe('cellString — one cell as text, never locale-formatted', () => {
     const circular: Record<string, unknown> = { a: 1 };
     circular.self = circular;
     expect(cellString(circular)).toBe('[object Object]');
+    // the same without a prototype, where JavaScript has no text for it either
+    expect(cellString(Object.setPrototypeOf(circular, null))).toBe('[object Object]');
     // nested arrays and a nested date ride through the same JSON
     expect(cellString([[1, 2], [3]])).toBe('[[1,2],[3]]');
     expect(cellString({ at: new Date('2020-01-02T03:04:05.000Z') })).toBe('{"at":"2020-01-02T03:04:05.000Z"}');

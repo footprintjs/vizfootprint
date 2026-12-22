@@ -43,10 +43,11 @@ export function WindowNote(props: WindowNoteProps): JSX.Element | null {
   const onReset = props.shown.length > 0 ? props.onReset : undefined;
   const resetWidth = 44;
   const textRight = onReset === undefined ? right - 4 : right - resetWidth - 8;
-  // A pair of complete ISO instants can exceed the chart width. Wrap at
-  // spaces and fit an individual timestamp even when the reset takes room.
+  // The words of a date window can exceed a narrow chart, whichever way its days
+  // are written. Wrap at spaces and fit an individual timestamp even when the
+  // reset takes room.
   const room = textRight - 6;
-  const lines = props.shown.some(s => typeof s.lo === 'string' && s.lo.length > 10)
+  const lines = props.shown.some(s => typeof s.lo === 'string')
     ? wrapWords(words, room) : [words];
   return (
     <g className="vzf-window-note" data-window-note="">

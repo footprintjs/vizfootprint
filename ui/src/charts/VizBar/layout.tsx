@@ -6,7 +6,7 @@ import { barSlotChannel } from '../../contract/barSlot.js';
 import { boundField } from '../binding.js';
 import { axisTitleOf } from '../axisTitle.js';
 import { groupedBars } from '../groups/plan.js';
-import { undrawnWords } from '../../contract/marks/words.js';
+import { leftOutWords, NOTHING_LEFT_OUT } from '../observations/leftOut.js';
 import { typedBarSet } from '../barSelection.js';
 import { forField } from '../lineSelection/selection.js';
 import { selectedSet } from '../../primitives/useSelection.js';
@@ -39,7 +39,7 @@ function drawsCount(count: unknown): boolean {
 /** A bar's slots take any column, whichever channel they are bound on: an `x` here is a category, never a magnitude. */
 export const slotCompat = (_channel: string, column: ColumnView): Compatibility => defaultCompat('category', column);
 
-export function useBarLayout(props: VizBarProps, textScale: number, omitted: number) {
+export function useBarLayout(props: VizBarProps, textScale: number, leftOut = NOTHING_LEFT_OUT) {
   const {
     data: input,
     columns = [],
@@ -59,7 +59,6 @@ export function useBarLayout(props: VizBarProps, textScale: number, omitted: num
   // drawn — one per category and group, each naming a group — with the rest said (`./groups/plan.ts`, the
   // one owner the adapter's words read too). Ungrouped, `data` is what was given, untouched.
   const given = input.filter((d) => !missingSlot(d.category, d));
-  const absentSlot = input.length - given.length + omitted;
   const grouping = props.groupField === undefined ? undefined : groupedBars(props.groupField, given, props.domain?.groups);
   const groupRead = grouping?.read;
   const data = grouping === undefined ? given : grouping.marks;
@@ -70,8 +69,8 @@ export function useBarLayout(props: VizBarProps, textScale: number, omitted: num
   const finite = data.filter((d) => drawsCount(d.count));
   const counted = isMeasure ? finite : finite.filter(d => d.count >= 0);
   const rejected = finite.length - counted.length;
-  const noCount = given.reduce((n, d) => n + (missingPosition(d.count) ? 1 : 0), 0);
-  const missing = undrawnWords({ filtered: 0, noValue: noCount + absentSlot, notANumber: data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length, outside: 0 }, { takes: 'number' });
+  const noCount = given.filter((d) => missingPosition(d.count)).length;
+  const missing = leftOutWords({ ...leftOut, noValue: leftOut.noValue + input.length - given.length + noCount, notANumber: leftOut.notANumber + data.filter(d => !drawsCount(d.count) && !missingPosition(d.count)).length });
   const uncounted = rejected === 0 ? missing : [missing, `${rejected} negative row ${rejected === 1 ? 'count omitted' : 'counts omitted'}`].filter(Boolean).join('. ');
   const values = counted.map(d => Number(d.count));
   const span = barDomain(values, props.domain, isMeasure);

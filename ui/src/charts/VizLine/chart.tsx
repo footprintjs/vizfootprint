@@ -28,12 +28,12 @@ import { boundField } from '../binding.js';
 export function VizLine(props: RawLineProps): JSX.Element;
 export function VizLine(props: VizLineProps): JSX.Element;
 export function VizLine(inputProps: VizLineProps | RawLineProps): JSX.Element {
-  const { props, aggregate, readingLabel, missingSeries } = useLineRows(inputProps);
-  const layout = useLineScales(props, aggregate, missingSeries);
-  const marks = useLineMarks(props, layout, readingLabel);
+  const { props, raw } = useLineRows(inputProps);
+  const layout = useLineScales(props, raw);
+  const marks = useLineMarks(props, layout);
   const {
-    top, bottom, band, dateField, painted, windowX, xKind, kind, x, y, yKind, valueField, placed,
-    data, yLabel, xLabel, viewId, columns, banded, hasOutside, scoped, contributors, onEmit,
+    top, bottom, band, dateField, painted, windowX, days, xKind, kind, x, y, yKind, valueField, placed,
+    data, aggregate, withoutPoint, yLabel, xLabel, viewId, columns, banded, hasOutside, scoped, contributors, onEmit,
     gestures, drawY, onReencode, onReencodeRequest, dateWords, report, pad, width, frameFormat,
     recordedX, unheld, missing, unplaced, valuesUndrawn, height, zero, outside, stopped, crowded,
     dateLayout, margin, drawX, yAxisX, encoding, legend, names, xTitle, yTitle, groups, sided,
@@ -91,7 +91,7 @@ export function VizLine(inputProps: VizLineProps | RawLineProps): JSX.Element {
     ...describeLineMarks({
       nearby, measurement: props.measurement, includeValues, aggregate,
       painted, draw: draw.status, zoomed: !!windowX, hasOutside, dots,
-      series: placed.length, data: inputProps.data.length, scoped: scoped.length + missingSeries, contributors, filtered: props.undrawn?.filtered,
+      series: placed.length, data: inputProps.data.length, scoped: scoped.length + withoutPoint, contributors, filtered: props.undrawn?.filtered,
       canEmit: !!onEmit, canZoom: gestures.on, canReencode: !!(drawY && !props.measurement && (onReencode || onReencodeRequest)),
       canSelect: !!(banded || keyActions?.size || seriesGroups.some(group => 'data-vzf-series' in group)),
       canHover: !!(voiced && painted && layer.some(run => run.visible)),
@@ -106,7 +106,7 @@ export function VizLine(inputProps: VizLineProps | RawLineProps): JSX.Element {
   // span), so one recorded on y is said, never hidden — whether any point falls inside, and the view's note
   // Preserve the exact recorded spelling until a new gesture moves it.
   const shownX = windowX && kind === 'dates'
-    ? windowX === recordedX ? props.window!.x! : instantBounds(windowX)
+    ? windowX === recordedX ? props.window!.x! : instantBounds(windowX, days)
     : windowX;
   const windowAt: WindowShown = {
     shown: shownX === undefined ? [] : [{ channel: 'x', lo: shownX[0], hi: shownX[1] }],
