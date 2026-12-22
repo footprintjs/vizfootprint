@@ -5,7 +5,7 @@
  * file only asks it. What is left out is counted, and what cannot be read
  * honestly is refused in a sentence. The rules are in `./README.md`.
  */
-import { cellOf, hasCell, type Row } from '../data/index.js';
+import { cellOf, dateTimeOf, hasCell, type Row } from '../data/index.js';
 import { oneNodePerDate, tiesOf } from './ties.js';
 
 /** One node: its own key cell, and which row of the node table it is (counted from 0). */
@@ -57,6 +57,9 @@ function said(key: unknown): string {
   return key instanceof Date ? `the date ${key.toISOString()}` : `the ${typeof key} ${String(key)}`;
 }
 
+/** What two keys share when only their type tells them apart: `1` and `"1"`, or a date and the text that names its moment. */
+const spelling = (key: unknown): unknown => dateTimeOf(key) ?? String(key);
+
 const refuseObject = (column: string): string =>
   `column "${column}" holds an object, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
 
@@ -82,14 +85,9 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
   // a node row is read as an edge from its key to itself, so the reader of an end reads every key, and a date is one object in both tables
   const keyOf = (row: Row) => ({ a: cellOf(row, columns.key), b: cellOf(row, columns.key) });
   const endsOf = (row: Row) => ({ a: cellOf(row, columns.source), b: cellOf(row, columns.target) });
-  const { rows, nodeOf } = oneNodePerDate([...nodeRows.map(keyOf), ...edgeRows.map(endsOf)], ENDS);
+  const { rows } = oneNodePerDate([...nodeRows.map(keyOf), ...edgeRows.map(endsOf)], ENDS);
   const read = (at: number) => tiesOf([rows[at]!], ENDS)[0];
 
-  /** The spelling two keys share when only their type tells them apart: `1` and `"1"`, or a date and the text that names its moment. */
-  const spelling = (key: unknown): unknown => {
-    const node = nodeOf(key);
-    return node instanceof Date ? node : String(key);
-  };
   const spelt = new Map<unknown, unknown>();
   /** The node key `key` is mistaken for: one spelling, another type. */
   const lookalike = (key: unknown): unknown => {

@@ -65,6 +65,24 @@ describe('networkOf', () => {
     expect(network(['2026-03-01', '2026-03-01T00:00:00.000Z'], [[day(2), day(2)]]).nodes).toHaveLength(2);
   });
 
+  it('finds the text that names a date behind another text of that moment, in every row order', () => {
+    const [short, long, date] = ['2026-03-01', '2026-03-01T00:00:00.000Z', day(1)];
+    for (const keys of [[short, long, date], [short, date, long], [date, short, long], [long, date, short], [date, long, short], [long, short, date]]) {
+      expect(refusal(keys, [])).toContain('the date 2026-03-01T00:00:00.000Z');
+      expect(refusal(keys, [])).toContain('two spellings of one key');
+    }
+  });
+
+  it('reads thousands of keys that are ISO text in one pass over them', () => {
+    // each key looked up among all the others would be 400 million looks, which takes far longer than this
+    const n = 20_000;
+    const keys = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString());
+    const started = performance.now();
+    const found = network(keys, keys.map((key, i) => [key, keys[(i + 1) % n]] as const));
+    expect(performance.now() - started).toBeLessThan(4_000);
+    expect([found.nodes.length, found.edges.length]).toEqual([n, n]);
+  });
+
   it('refuses an object that is not a date, in any of the three columns', () => {
     const sentence = (column: string) => `column "${column}" holds an object, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
     expect(refusal(['a', { b: 1 }], [])).toBe(sentence('id'));
