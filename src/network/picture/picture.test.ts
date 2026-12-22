@@ -34,9 +34,9 @@ describe('what is drawn', () => {
   });
 
   it('leaves out a node with no place, and its edges, and counts both', () => {
-    const { nodes, edges, counts } = networkPicture(networkOfPairs(3, [[0, 1], [1, 2], [2, 2], [0, 2]]), [circle(0, 0), circle(100, 0), undefined]);
+    const { nodes, edges, counts } = networkPicture(networkOfPairs(4, [[0, 1], [1, 2], [2, 2], [0, 2]]), [circle(0, 0), circle(100, 0), undefined, null]);
     expect([nodes.length, edges.map(({ edge }) => edge)]).toEqual([2, [0]]);
-    expect(counts).toEqual({ ...NOTHING, nodesWithoutPlace: 1, edgesWithoutPlace: 3 });
+    expect(counts).toEqual({ ...NOTHING, nodesWithoutPlace: 2, edgesWithoutPlace: 3 });
     expect(nodes[1]).toMatchObject({ edgesIn: 1, edgesOut: 1 }); // the network's edges, drawn or not
   });
 

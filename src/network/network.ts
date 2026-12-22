@@ -102,11 +102,11 @@ function keyColumn(column: string, what: 'node' | 'edge') {
  *
  * ```ts
  * const items = [{ id: 'flour' }, { id: 'bread' }];
- * networkOf(items, [{ from: 'flour', to: 'bread' }], { key: 'id', source: 'from', target: 'to' }, true);
+ * networkOf(items, [{ from: 'flour', to: 'bread' }], { key: 'id', source: 'from', target: 'to' }, { directed: true });
  * // → { directed: true, nodes: [{ key: 'flour', row: 0 }, { key: 'bread', row: 1 }], edges: [{ row: 0, source: 0, target: 1 }], omitted: { … } }
  * ```
  */
-export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], columns: NetworkColumns, directed: boolean): Network | { readonly rejected: string } {
+export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], columns: NetworkColumns, { directed = false }: { readonly directed?: boolean } = {}): Network | { readonly rejected: string } {
   const absent = absentColumn(nodeRows, 'node', columns.key) ?? absentColumn(edgeRows, 'edge', columns.source) ?? absentColumn(edgeRows, 'edge', columns.target)
     ?? (columns.edgeKey === undefined ? undefined : absentColumn(edgeRows, 'edge', columns.edgeKey));
   if (absent !== undefined) return { rejected: absent };

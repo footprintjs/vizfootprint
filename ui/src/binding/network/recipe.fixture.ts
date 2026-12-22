@@ -12,7 +12,7 @@ export const own = (viewId: string, selections: readonly SelectionView[]) => sel
 
 /** flour and water make dough, dough makes bread twice. */
 export function recipe({ keyOf = (i: number): unknown => NAMES[i], directed = true, columns = COLUMNS, places = PLACES as readonly (PlacedShape | undefined)[], ends = [[0, 2], [1, 2], [2, 3], [2, 3]], stepOf = (i: number): unknown => `s${i}`, more = [] as readonly Record<string, unknown>[], selected = [] as readonly SelectionView[], around = false } = {}): NetworkFrame {
-  const network = networkOf(places.map((_, i) => ({ item: keyOf(i) })), [...ends.map(([a, b], i) => ({ uses: keyOf(a!), makes: keyOf(b!), step: stepOf(i) })), ...more], columns, directed) as Network;
+  const network = networkOf(places.map((_, i) => ({ item: keyOf(i) })), [...ends.map(([a, b], i) => ({ uses: keyOf(a!), makes: keyOf(b!), step: stepOf(i) })), ...more], columns, { directed }) as Network;
   return {
     network, columns, picture: networkPicture(network, network.nodes.map(({ row }) => places[row]), { around }),
     selection: own('items', selected), edgeSelection: own('steps', selected),

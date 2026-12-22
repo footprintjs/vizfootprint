@@ -35,11 +35,11 @@ function sessionOver({ items, steps }) {
 export function createHost({ numbers = false, includeValues = true } = {}) {
   const tables = bakery(numbers);
   const session = sessionOver(tables);
-  const network = networkOf(tables.items, tables.steps, columns, true);
+  const network = networkOf(tables.items, tables.steps, columns, { directed: true });
   if ('rejected' in network) throw new Error(network.rejected);
 
-  const places = layered.place({ nodes: network.nodes.map(() => SIZE), edges: network.edges.map(e => [e.source, e.target]), directed: true, options: {} });
-  const picture = networkPicture(network, places.map(([x, y]) => ({ x: x + MARGIN, y: y + MARGIN, ...SIZE })), { around: true });
+  const places = layered.place({ nodes: network.nodes.map(() => SIZE), edges: network.edges, directed: true });
+  const picture = networkPicture(network, places.map(({ x, y }) => ({ x: x + MARGIN, y: y + MARGIN, ...SIZE })), { around: true });
   const edgeOf = side => Math.max(...picture.nodes.map(n => n[side] + SIZE[side === 'x' ? 'width' : 'height'] / 2)) + MARGIN;
   const size = { width: edgeOf('x'), height: edgeOf('y') };
   const names = new Map(tables.items.map(({ item, name }) => [item, name]));

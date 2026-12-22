@@ -21,11 +21,11 @@ createElement(ReportTemplatePicker, { value: 'bogus', onChange() {} });
 // a network drawn by the app: the four doors have to fit together, for a function that never runs
 export function ownNetwork(host: Awaited<typeof session>, element: SVGSVGElement, layout: NetworkLayout = layered) {
   const columns: NetworkColumns = { key: 'item', source: 'uses', target: 'makes', edgeKey: 'step' };
-  const network = networkOf([{ item: 1 }], [{ step: 1, uses: 1, makes: 1 }], columns, true);
+  const network = networkOf([{ item: 1 }], [{ step: 1, uses: 1, makes: 1 }], columns, { directed: true });
   if ('rejected' in network) return network.rejected;
   const size = { width: 80, height: 30 };
-  const places = layout.place({ nodes: network.nodes.map(() => size), edges: network.edges.map(e => [e.source, e.target] as const), directed: true, options: {} });
-  const picture = networkPicture(network, places.map((place): PlacedShape | undefined => place ? { x: place[0], y: place[1], ...size } : undefined));
+  const places = layout.place({ nodes: network.nodes.map(() => size), edges: network.edges, directed: true });
+  const picture = networkPicture(network, places.map((place): PlacedShape | null => place && { ...place, ...size }));
   const act = bindNetwork(host, { views: { nodes: 'recipe~items' }, columns, picture: () => picture });
   const surface = networkSurface(element, {
     label: 'Recipe', say: (words: string) => words, sink: undefined,

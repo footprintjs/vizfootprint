@@ -71,8 +71,8 @@ function buildLayoutChart<Held>(layout: NetworkLayout, reading: Reading<Held>, x
         placesOf(layout, placing.input).forEach((place, i) => {
           if (place === null) return;
           const row = placing.rowOf[i]!;
-          x[row] = place[0];
-          y[row] = turnOver(place[1]);
+          x[row] = place.x;
+          y[row] = turnOver(place.y);
         });
         scope.$setValue(xColumn, x);
         scope.$setValue(yColumn, y);

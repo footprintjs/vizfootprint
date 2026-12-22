@@ -36,7 +36,7 @@ import { networkOf } from './network.js';
 
 const items = [{ id: 'flour' }, { id: 'bread' }];
 const steps = [{ from: 'flour', to: 'bread' }, { from: 'salt', to: 'bread' }];
-networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, true);
+networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, { directed: true });
 // { directed: true,
 //   nodes: [{ key: 'flour', row: 0 }, { key: 'bread', row: 1 }],
 //   edges: [{ row: 0, source: 0, target: 1 }],

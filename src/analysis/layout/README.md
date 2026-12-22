@@ -14,13 +14,13 @@ Three layouts, one act. [analysis.ts](analysis.ts) reads the two tables, runs on
 
 ## The slot
 
-A layout is a name and one function. It is handed plain data and answers the middle of every node, or `null` for a node it has no place for. An edge is two positions in `nodes`.
+A layout is a name and one function. It is handed plain data and answers the middle of every node as `{ x, y }`, or `null` for a node it has no place for. An edge names its two ends as positions in `nodes`: `{ source: 0, target: 2 }`. These are the shapes of [`networkOf`](../../network/README.md) and [`networkPicture`](../../network/picture/README.md), so a network goes in and its picture comes out without a translation.
 
 ```ts
 /** Every node on one line, from left to right. */
 const line: NetworkLayout = {
   name: 'line',
-  place: ({ nodes, options }) => nodes.map((_, i) => [i * Number(options['step'] ?? 100), 0]),
+  place: ({ nodes, options }) => nodes.map((_, i) => ({ x: i * Number(options?.['step'] ?? 100), y: 0 })),
 };
 layoutAnalysis({ layout: line, options: { step: 160 }, table: 'items', key: 'item', edges: 'steps' });
 ```
@@ -28,7 +28,7 @@ layoutAnalysis({ layout: line, options: { step: 160 }, table: 'items', key: 'ite
 A definition kept as JSON can only name a built-in, so a layout of your own is passed in code. `vizfootprint/analysis` exports the slot's types (`NetworkLayout`, `LayoutInput`, `NodeSize`, `NodePlace`) with `layered` and `grid`. They are **Experimental** and may still change.
 
 - **y grows downward in a layout, and upward in the columns**, because the chart draws a larger y higher up. `placesOf` hands the answer on as it is, and the act turns it over once with `turnOver`. `stress` counts y upward itself, so its adapter turns its answer over first. Twice gives the exact number back, and a zero keeps its sign, so its recorded bytes never moved.
-- **The answer is judged in one place.** One answer for each node, two finite numbers or `null`, else the act is refused by the layout's name: `the layout "line" must answer one place per node; nodes: 4, places answered: 3`. A layout that throws, or answers a promise, is refused the same way.
+- **The answer is judged in one place.** One answer for each node, `x` and `y` as finite numbers or `null`, else the act is refused by the layout's name: `the layout "line" must answer one place per node; nodes: 4, places answered: 3`. A layout that throws, or answers a promise, is refused the same way.
 - **What a layout is handed is its own.** It may sort or change it. The rows it came from do not move. Its `options` are plain data. They are copied when you declare them and again for each run, so a replay lays out by the options the act had. An option that cannot be copied, such as a function, is refused. An object of a class arrives without its methods.
 - **Two readers.** `stress` matches keys as text (`tiesByText` in `graph.ts`). Every other layout reads through `networkOf` ([`../../network`](../../network/README.md)).
 

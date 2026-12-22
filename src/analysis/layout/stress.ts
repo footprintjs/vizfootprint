@@ -17,15 +17,15 @@ export interface StressOptions {
  */
 export const stress: NetworkLayout<StressOptions> = {
   name: 'stress',
-  place({ nodes, edges, options: { seed = LAYOUT_DEFAULT_SEED, iterations = LAYOUT_DEFAULT_ITERATIONS, start = [] } }) {
+  place({ nodes, edges, options: { seed = LAYOUT_DEFAULT_SEED, iterations = LAYOUT_DEFAULT_ITERATIONS, start = [] } = {} }) {
     const placed = place({
-      distances: distancesOf({ n: nodes.length, neighbours: neighboursOf(nodes.length, edges) }),
+      distances: distancesOf({ n: nodes.length, neighbours: neighboursOf(nodes.length, edges.map(({ source, target }) => [source, target])) }),
       seed,
       iterations,
-      x0: nodes.map((_, i) => start[i]?.[0] ?? Number.NaN),
-      y0: nodes.map((_, i) => turnOver(start[i]?.[1] ?? Number.NaN)),
+      x0: nodes.map((_, i) => start[i]?.x ?? Number.NaN),
+      y0: nodes.map((_, i) => turnOver(start[i]?.y ?? Number.NaN)),
       anchored: nodes.map((_, i) => (start[i] ? 1 : 0)),
     });
-    return nodes.map((_, i) => [placed.x[i]!, turnOver(placed.y[i]!)]);
+    return nodes.map((_, i) => ({ x: placed.x[i]!, y: turnOver(placed.y[i]!) }));
   },
 };

@@ -150,7 +150,7 @@ describe('a layout of the host’s own', () => {
   const line: NetworkLayout = {
     name: 'line',
     place: ({ nodes, edges, options }) =>
-      nodes.map((_, v) => (edges.some((edge) => edge.includes(v)) ? [Number(options['step'] ?? 1) * edges.filter(([, to]) => to === v).length, v] : null)),
+      nodes.map((_, v) => (edges.some(({ source, target }) => source === v || target === v) ? { x: Number(options?.['step'] ?? 1) * edges.filter(({ target }) => target === v).length, y: v } : null)),
   };
 
   it('runs in place of a built-in: its places land turned over, and null lands as an empty cell', async () => {
@@ -166,7 +166,7 @@ describe('a layout of the host’s own', () => {
       name: 'nosy',
       place: (input) => {
         seen.push(structuredClone(input) as LayoutInput);
-        (input.edges as [number, number][]).sort((a, b) => a[0] - b[0]).forEach((edge) => edge.reverse());
+        (input.edges as LayoutInput['edges'][number][]).sort((a, b) => a.source - b.source).forEach((edge) => Object.assign(edge, { source: edge.target }));
         Object.assign(input.nodes[0]!, { width: 5 });
         expect(input.nodes.slice(1).every((node) => node.width !== 5)).toBe(true);
         return input.nodes.map(() => null);
@@ -182,14 +182,14 @@ describe('a layout of the host’s own', () => {
     await columnsOf({ layout: nosy, directed: true });
     await columnsOf({ layout: nosy, ends: { source: 'source', target: 'target' } });
     expect(seen.map((input) => input.directed)).toEqual([false, true, true]);
-    expect(seen[0]).toEqual({ nodes: NODES.map(() => ({ width: 30, height: 20 })), edges: [[2, 1], [3, 1], [1, 0]], directed: false, options: { step: 2 } });
+    expect(seen[0]).toEqual({ nodes: NODES.map(() => ({ width: 30, height: 20 })), edges: [{ source: 2, target: 1 }, { source: 3, target: 1 }, { source: 1, target: 0 }], directed: false, options: { step: 2 } });
     expect(seen[1]!.options).toEqual({});
   });
 
   it('gets its options as a copy for each run, so what it or the host does to them later moves nothing', async () => {
     const greedy: NetworkLayout = {
       name: 'greedy',
-      place: ({ nodes, options }) => nodes.map(() => [(options['order'] as number[]).pop()!, 0]),
+      place: ({ nodes, options }) => nodes.map(() => ({ x: (options!['order'] as number[]).pop()!, y: 0 })),
     };
     const options = { order: [4, 3, 2, 1] };
     const act = layoutAnalysis({ layout: greedy, options });
@@ -210,9 +210,9 @@ describe('a layout of the host’s own', () => {
   it('is refused by its name when it answers wrong, and may not stand beside a built-in', async () => {
     const answering = (answer: unknown): LayoutOptions => ({ layout: { name: 'shelf', place: () => answer as never } });
     for (const [answer, said] of [
-      [[[1, 2]], 'nodes: 4, places answered: 1'],
-      [Array(5).fill([1, 2]), 'nodes: 4, places answered: 5'],
-      [Array(4).fill([1, NaN]), 'it answered [1, NaN] for node 0'],
+      [[{ x: 1, y: 2 }], 'nodes: 4, places answered: 1'],
+      [Array(5).fill({ x: 1, y: 2 }), 'nodes: 4, places answered: 5'],
+      [Array(4).fill({ x: 1, y: NaN }), 'it answered { x: 1, y: NaN } for node 0'],
       [Array(4).fill('top'), 'it answered the text "top" for node 0'],
     ] as const) {
       const failed = columnsOf(answering(answer));

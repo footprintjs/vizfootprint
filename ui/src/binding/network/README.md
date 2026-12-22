@@ -41,15 +41,12 @@ import { layered } from 'vizfootprint/analysis';
 import { networkOf, networkPicture } from 'vizfootprint/interaction';
 
 const columns = { key: 'item', source: 'uses', target: 'makes', edgeKey: 'step' };
-const network = networkOf(items, steps, columns, true); // true: an edge points from `source` to `target`
+const network = networkOf(items, steps, columns, { directed: true }); // an edge points from `source` to `target`
 if ('rejected' in network) throw new Error(network.rejected);
 
 const size = { width: 90, height: 34 };
-const places = layered.place({
-  nodes: network.nodes.map(() => size), directed: true, options: {},
-  edges: network.edges.map(edge => [edge.source, edge.target]),
-});
-const picture = networkPicture(network, places.map(place => place && { x: place[0], y: place[1], ...size }));
+const places = layered.place({ nodes: network.nodes.map(() => size), edges: network.edges, directed: true });
+const picture = networkPicture(network, places.map(place => place && { ...place, ...size }));
 ```
 
 `layered` reads from top to bottom and `grid` in rows and columns. Any other places will do, one for each entry of `network.nodes`. That list can be shorter than your table, because a row with no key is left out. A node with no place is `null` or `undefined`. It is not drawn, and it is counted. Pass `{ around: true }` as a third argument to lead lines around the nodes in their way.

@@ -19,7 +19,7 @@ function bakery(keyOf: (i: number) => unknown, { ends = ENDS, count = 3, directe
   const items = Array.from({ length: count }, (_, i) => ({ item: keyOf(i), at: i }));
   const steps = ends.map(([from, to], i) => ({ uses: keyOf(from), makes: keyOf(to), at: i, ...(keyed && { step: stepOf(i) }) }));
   const named = keyed ? columns : { key: 'item', source: 'uses', target: 'makes' };
-  const network = networkOf(items, steps, named, directed) as Network;
+  const network = networkOf(items, steps, named, { directed }) as Network;
   const picture = networkPicture(network, items.map((_, i) => ({ x: i * 100, y: 0, r: 10 })));
   const session = buildDashboard({
     data: { items: { rows: items, key: 'item' }, steps: { rows: steps } },
