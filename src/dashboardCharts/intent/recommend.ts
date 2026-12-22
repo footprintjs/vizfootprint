@@ -2,7 +2,7 @@ import { channelsOf } from '../../encoding/requirements.js';
 import { whatFits } from '../../encoding/whatFits.js';
 import { proposeCharts, PROPOSAL_BINDINGS, type ProposeChartsInput } from '../../encoding/propose.js';
 import { plansFor, type ChartSubject, type IntentChartKind, type Plan } from './plans.js';
-import { evidenceIssue } from './evidence.js';
+import { evidenceIssue, openQuestions } from './evidence.js';
 import { chartRules } from './rules.js';
 
 export interface ChartRequest extends ChartSubject, Pick<ProposeChartsInput, 'rules'> {
@@ -21,6 +21,8 @@ export type ChartRecommendation = { readonly ok: false; readonly reason: string 
   readonly source: 'auto' | 'consumer';
   readonly alternatives: readonly IntentChartKind[];
   readonly unused: readonly { readonly field: string; readonly reason: string }[];
+  /** What the supplied counts could not settle, as sentences. Absent when nothing was left open. */
+  readonly unchecked?: readonly string[];
 };
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
@@ -50,7 +52,8 @@ function checkPlan(input: ChartRequest, plan: Plan) {
   }
   const issue = evidenceIssue(input, plan, columns);
   if (issue) return issue;
-  return { ...plan, channels: match.channels, reasons: match.reasons };
+  const unchecked = openQuestions(input, plan, columns);
+  return { ...plan, channels: match.channels, reasons: match.reasons, ...(unchecked.length > 0 && { unchecked }) };
 }
 
 /** Pure preview. No reads, calculation, rendering, approval or session writes. */
