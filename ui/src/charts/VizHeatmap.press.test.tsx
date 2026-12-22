@@ -118,3 +118,18 @@ describe('a press through a real session', () => {
     expect(ROWS.filter(keepPredicate(selectionForView(view.getState().selections, 'other'))).map((r) => r.id)).toEqual(['b', 'd']);
   });
 });
+
+it('knows a row held as a plain day, and a second press releases it', () => {
+  const sent: unknown[] = [];
+  const cells = [0, 1].map((n) => ({ x0: 0, x1: 10, y: `day ${String(n)}`, yCell: new Date(n * 86_400_000), count: 1 }));
+  const draw = (value: unknown) => <VizHeatmap viewId="heat" xField="x" yField="day" data={cells} onEmit={(e) => sent.push(e.rawValue)}
+    selection={selectionForView([{ viewId: 'heat', field: 'x', fields: ['x', 'day'], kind: 'cell', value } as never], 'heat')} />;
+  const { rerender } = render(draw(null));
+  const pressed = () => [...document.querySelectorAll('[data-cell]')].map((cell) => cell.getAttribute('aria-pressed'));
+  fireEvent.click(document.querySelector('[data-cell="0|day 1"]')!);
+  const [across] = sent[0] as [unknown, unknown];
+  rerender(draw([across, '1970-01-02']));
+  expect(pressed()).toEqual(['false', 'true']);
+  fireEvent.click(document.querySelector('[data-cell="0|day 1"]')!);
+  expect(sent[1]).toBeNull();
+});

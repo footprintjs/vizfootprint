@@ -184,8 +184,14 @@ async function open(chart: Chart, rows: readonly Row[], keys: readonly Key[]) {
     },
     /** Draw the selection as a saved record gives it back: a date is ISO text there. */
     reopen: () => paint(JSON.parse(JSON.stringify(view.getState().selections)) as ReturnType<typeof view.getState>['selections']),
-    /** The keys whose marks look selected. */
-    lit: () => keys.filter(key => chart.ringed ? el.querySelector(`circle[r="6"][cx="${mark(key).getAttribute('cx')}"]:not([class])`) !== null : mark(key).getAttribute('aria-pressed') === 'true' || /vzf-selected/.test(mark(key).getAttribute('class') ?? '')),
+    /** The keys whose marks look selected. A chart that holds a set says it in the outline and to a screen reader, and the two agree. */
+    lit: () => {
+      if (chart.ringed) return keys.filter(key => el.querySelector(`circle[r="6"][cx="${mark(key).getAttribute('cx')}"]:not([class])`) !== null);
+      const spoken = keys.filter(key => (mark(key).getAttribute('aria-pressed') ?? mark(key).getAttribute('aria-selected')) === 'true');
+      const outlined = keys.filter(key => /vzf-selected/.test(mark(key).getAttribute('class') ?? ''));
+      if (chart.sets) expect(outlined, 'the outline says what is spoken').toEqual(spoken);
+      return keys.filter(key => spoken.includes(key) || outlined.includes(key));
+    },
   };
 }
 

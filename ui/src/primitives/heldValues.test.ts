@@ -24,6 +24,7 @@ describe('a held value and the value a mark stands for', () => {
 it('presses and Shift presses tell two dates of one second apart', () => {
   expect(clickEmission('at', noon, keep(near)).rawValue).toBe(noon);
   expect(clickEmission('at', noon, keep(iso)).rawValue).toBeNull();
+  expect(clickEmission('at', noon, keep(iso, near)).rawValue, 'one of several is kept alone').toBe(noon);
   expect(toggleInSetEmission('at', noon, keep(near)).rawValue).toEqual({ values: [near, noon] });
   expect(toggleInSetEmission('at', noon, keep(near, iso)).rawValue).toEqual({ values: [near] });
   expect(togglePointEmission('at', noon, iso).rawValue).toBeNull();

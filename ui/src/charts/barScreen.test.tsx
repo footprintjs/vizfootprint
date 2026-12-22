@@ -56,6 +56,14 @@ describe('a bar chart sharing its rendered marks', () => {
     expect(frame.locate(question)).toEqual(locate.locate(question));
   });
 
+  it('answers a held date with the outline that is drawn, however the date is written', () => {
+    const { screen, read } = receiver();
+    const day = new Date('2026-03-01T12:00:00.250Z');
+    render(<VizBar viewId="days" field="day" screen={screen} data={[{ category: 'noon', cell: day, count: 3 }, { category: 'later', cell: new Date(0), count: 1 }]}
+      selection={selectionForView([{ viewId: 'days', field: 'day', kind: 'point', value: day.toISOString() }], 'days')} />);
+    expect(read()!.bars).toEqual([{ label: 'noon', measure: 3, outline: 'selected' }, { label: 'later', measure: 1, outline: 'none' }]);
+  });
+
   it('updates on the same mount, distinguishing excluded, explicitly selected, zero, missing and numeric text', () => {
     const { screen, read } = receiver();
     const selection = selectionForView([{ viewId: 'bar', kind: 'match', field: 'category', value: { values: ['North'], exclude: true } }], 'bar');
