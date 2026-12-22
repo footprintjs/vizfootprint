@@ -1,6 +1,6 @@
 # Network
 
-[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). This folder imports the data readers and nothing else, and no public entry exports it yet.
+[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers and nothing else. [picture/](picture/README.md) imports the types of `network.ts`, the hit tests of `../interaction` and nothing else. No public entry exports this folder yet.
 
 ```ts
 import { oneNodePerDate, sameKey, tiesOf } from './ties.js';
@@ -13,6 +13,8 @@ const { rows, nodeOf } = oneNodePerDate([{ from: day(), to: 'a' }, { from: day()
 rows[0].from === rows[1].from;                                             // true
 nodeOf('2026-03-01') === rows[0].from;                                     // true
 ```
+
+[picture/](picture/README.md) draws up a network, with a place for each node, as plain data: lines, arrowheads, what is under a point and where a key goes.
 
 Three rules.
 
