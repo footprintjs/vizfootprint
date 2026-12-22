@@ -100,9 +100,9 @@ describe('mapAt', () => {
 
   it('is the network itself on a table where nobody is inside anything', () => {
     const tree = treeOfShop([{ id: 1, area: null, dept: null }, { id: 2 }], [[1, 2], [2, '1']]);
-    const { path, fates, omitted, whole, pickOf, pickOfMap, chosen, ...map } = mapOf(tree);
+    const { path, fates, omitted, whole, pickOf, pickOfMap, chosen, within, boxRow, ...map } = mapOf(tree);
     expect(whole).toBe(tree.network);
-    expect([pickOf, pickOfMap, chosen].map((ask) => typeof ask)).toEqual(['function', 'function', 'function']);
+    expect([pickOf, pickOfMap, chosen, within, boxRow].every((ask) => typeof ask === 'function')).toBe(true);
     const { omitted: left, ...network } = tree.network;
     expect(map).toEqual(network);
     expect(map.typesDiffer).toContain('1 edge names a node by a key of another type');
@@ -132,6 +132,24 @@ describe('what a map answers about picks', () => {
     expect(chosenOn(dept('bakery', 'store'), 'back')).toEqual({ bakery: 'itself', store: 'itself' });
     expect(chosenOn(dept('bakery'), 'back', 'bakery')).toEqual({});
     expect(chosenOn(dept('bakery'))).toEqual({ back: 1 });
+  });
+
+  it('says which nodes a mark stands for, a box with the row that describes it, and none for a mark of another map', () => {
+    const map = mapOf(tree, 'back');
+    const names = (node: NetworkMap['nodes'][number]) => map.within(node).map((at) => map.whole.nodes[at]!.key);
+    expect(Object.fromEntries(map.nodes.map((node) => [String(node.key), names(node)]))).toEqual({ bakery: ['oven', 'mixer', 'bakery'], store: ['shelf'], office: ['office'], front: ['door', 'till', 'front'] });
+    expect(map.within(mapOf(tree, 'back', 'bakery').nodes[0]!)).toEqual([]);
+  });
+
+  it('says which row describes any box, and that none does', () => {
+    const map = mapOf(tree, 'back', 'bakery');
+    const rowOf = (...path: string[]) => WITH_BOXES[map.boxRow(path)]?.['id'];
+    expect([rowOf('back'), rowOf('back', 'bakery'), rowOf('back', 'office'), rowOf('front')]).toEqual(['back', 'bakery', 'office', 'front']);
+    // by its place in the table, where a row without a key comes first
+    const more = [{ area: 'front' }, ...WITH_BOXES];
+    expect(more[mapOf(treeOfShop(more, [], { boxRows: true })).boxRow(['back'])]).toMatchObject({ id: 'back' });
+    // a box from values, a box that is not there, and the first map, which is none
+    expect([map.boxRow(['back', 'store']), map.boxRow(['garden']), map.boxRow([])]).toEqual([-1, -1, -1]);
   });
 
   it('counts the picked boxes that are not in the table now, each once', () => {

@@ -189,5 +189,9 @@ export function slowly({ rows, edges, levels, boxRows, directed }: World) {
     return { path: named === 1 && loose.length === 0 && boxes.length === 1 ? boxes[0]! : deepest([...boxes, ...loose]) };
   };
 
-  return { paths, holes, placed, mapAt, mapOfPick };
+  /** The rows a mark stands for, by the name `mapAt` gives it, in the order of the table. */
+  const within = (name: string): number[] =>
+    placed.filter((it) => (name.startsWith('box ') ? startsWith(it.path, JSON.parse(name.slice(4)) as string[]) : name === `row ${it.key}`)).map(({ row }) => row).sort((a, b) => a - b);
+
+  return { paths, holes, placed, mapAt, mapOfPick, within };
 }

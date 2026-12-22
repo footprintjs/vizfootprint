@@ -5,11 +5,11 @@
  * paints, and turns a gesture into the emission the classic drawing sends for it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import type { NetworkMark } from 'vizfootprint/interaction';
+import type { NetworkMark, NetworkPicture } from 'vizfootprint/interaction';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { ownClause, networkSelected } from '../../binding/network/chosen.js';
 import { networkDescription } from '../../binding/network/description.js';
-import { sameMark } from '../../binding/network/frame.js';
+import { linesUnder, sameMark } from '../../binding/network/frame.js';
 import { networkSurface, type NetworkSurface, type NetworkSurfaceFrame, type NetworkSurfaceState } from '../../binding/network/surface.js';
 import { blank, markWords, networkNotes } from '../../binding/network/words.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
@@ -25,11 +25,11 @@ import { useTextScale } from '../../theme/TextScale.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 import { useMarkWarnings } from '../frameWarnings/markWarnings.js';
 import { markOutline, useMarkScreen } from '../markScreen.js';
-import { NO_CHANNELS, shapesOf, useDrawnNetwork, type DrawnNetwork } from './joined.js';
+import { NO_CHANNELS, shapesOf, useDrawnNetwork, type DrawnNetwork, type MapParts } from './joined.js';
 import type { EdgeKindsRead } from '../edgeKinds/types.js';
 import { captionAnchor, captionY, gestureDesc, nearOf, PAD } from './layout.js';
 import { EdgeMark, NodeMark, type ReportThrown } from './marks.js';
-import { keyText, nodeName } from './nodeName.js';
+import { keyText, nodeName, nodeWords } from './nodeName.js';
 import { useReading, type NetworkReading } from './reading.js';
 import type { NetworkMarkState, NetworkNode, VizNetworkProps } from './types.js';
 import { walkGesture } from './walkGesture.js';
@@ -38,7 +38,7 @@ export function PicturedNetwork(given: VizNetworkProps): JSX.Element {
   const { edges, edgeKinds, width = 420, height = 340 } = given;
   const textScale = useTextScale();
   const kinds = useMemo(() => edgeKinds?.read(edges, textScale), [edgeKinds, edges, textScale]);
-  const props = kinds ? { ...given, height: kinds.roomIn(width, height) } : given; // the legend takes the rest
+  const props = kinds ? { ...given, height: kinds.roomIn(width, height, Boolean(given.layout)) } : given; // the legend takes the rest
   const reading = useReading(props);
   const { shapes, thrown } = shapesOf(props, textScale);
   const drawn = useDrawnNetwork(props, reading, shapes);
@@ -47,7 +47,7 @@ export function PicturedNetwork(given: VizNetworkProps): JSX.Element {
     : <Drawing props={props} reading={reading} drawn={drawn} kinds={kinds} textScale={textScale} misshapen={thrown} />;
 }
 
-function Refused({ why, viewId = 'network' }: { readonly why: string; readonly viewId: string | undefined }): JSX.Element {
+export function Refused({ why, viewId = 'network' }: { readonly why: string; readonly viewId: string | undefined }): JSX.Element {
   const words = `this network cannot be drawn: ${why}`;
   useChartDescription(() => ({ viewId, kind: 'network', channels: {}, unavailable: words }));
   return <p className="vzf-chart-refusal" role="status">{words}</p>;
@@ -80,20 +80,24 @@ function useFailures(misshapen: readonly unknown[]) {
   return { reportThrown, notes: [...failureNote('node', node), ...failureNote('edge', edge)] };
 }
 
-interface DrawingProps {
+export interface DrawingProps {
   readonly props: VizNetworkProps;
   readonly reading: NetworkReading;
   readonly drawn: DrawnNetwork;
   readonly kinds: EdgeKindsRead | undefined;
   readonly textScale: number;
   readonly misshapen: ReadonlyMap<number, unknown>;
+  readonly inside?: MapParts;
 }
 
-function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: DrawingProps): JSX.Element {
+export function Drawing({ props, reading, drawn, kinds, textScale, misshapen, inside }: DrawingProps): JSX.Element {
   const { viewId = 'network', keyField, selection, edgeSelection, onEmit, walk, edgePress, edgeKinds, width = 420, height = 340 } = props;
   const { nodeChannels: channels = NO_CHANNELS, node: slot, layout, edges, showEdgeLabels, edgeLabelsOnFocus } = props;
-  const { network, picture, columns } = drawn;
+  const { network, picture, columns } = drawn, unavailable = inside?.unavailable;
   const { drawnSet, reached } = reading;
+  /** Where the host's node of a mark stands in its list. */
+  const at = ({ node }: { readonly node: number }): number => (inside ? node : network.nodes[node]!.row);
+  const nodeUnder = (mark: NetworkMark | undefined): NetworkNode | undefined => (mark && 'node' in mark ? props.nodes[at(mark)] : undefined);
   // a selection on another column holds no key of a node, and below, none of an edge
   const [ownNodes, ownEdges] = [ownClause(selection), ownClause(edgeSelection)];
   const set = ownNodes?.field === keyField ? reading.set : NO_SET;
@@ -104,7 +108,7 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
   const stands = (mark: NetworkMark | undefined): NetworkMark | undefined =>
     ([...picture.nodes, ...picture.edges].some((drawn) => sameMark(drawn, mark)) ? mark : undefined);
   const [pointed, focused] = [stands(told.pointed), stands(told.focused)];
-  const title = props.ariaLabel ?? `node-link of ${numberText(picture.nodes.length)} ${keyField} nodes and ${numberText(picture.edges.length)} links`;
+  const title = props.ariaLabel ?? inside?.title ?? `node-link of ${numberText(picture.nodes.length)} ${keyField} nodes and ${numberText(picture.edges.length)} links`;
   const asks = walk && walkGesture(walk, reading.walked, reading.seed, (id) => keyText(props.nodes.find((node) => node.id === id) ?? { id }));
 
   // ── what is drawn, in words ────────────────────────────────────────────────
@@ -118,36 +122,33 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
     selection, edgeSelection, nameOf,
     // all a node says by itself
     wordsOf(key) {
-      try {
-        return slot?.words?.(named.get(key)!, { textScale, channels }) ?? nameOf(key);
-      } catch (error) {
-        toHost(error);
-        return nameOf(key);
-      }
+      return nodeWords(slot, named.get(key)!, { textScale, channels });
     },
     edgeFacts: {
       field: edgeKinds?.field, cellOf: ({ row }) => kinds!.cellOf(row),
-      wordsOf({ row }) {
-        const { label = '' } = edges[row]!;
-        return [...(captions && !blank(label) ? [`Caption: ${label}`] : []), ...(kinds ? [kinds.wordsOf(row)] : [])];
+      wordsOf({ row, edge }) {
+        const { label = '' } = edges[inside ? edge : row]!, kind = kinds?.wordsOf(row);
+        return [...(captions && !blank(label) ? [`Caption: ${label}`] : []), ...(kind ? [kind] : [])];
       },
     },
+    ...inside?.frame,
     };
-  }, [network, picture, columns, title, source, target, selection, edgeSelection, props.nodes, slot, channels, textScale, edges, edgeKinds, kinds, captions]);
+  }, [inside?.frame, network, picture, columns, title, source, target, selection, edgeSelection, props.nodes, slot, channels, textScale, edges, edgeKinds, kinds, captions]);
   const chosen = useMemo(() => networkSelected(frame), [frame]);
-  const hovered = nodeUnder(pointed, drawn, props) ?? nodeUnder(focused, drawn, props);
+  const hovered = nodeUnder(pointed) ?? nodeUnder(focused);
   // the columns the nodes say more with stand beside the key and the ends: a name and a label for each, never a cell.
   // A plain circle says its name and no more
   const described = networkDescription(frame, slot ? channels : channels.label && { label: channels.label });
-  useChartDescription(() => ({
+  useChartDescription(() => (unavailable ? { viewId, kind: 'network', channels: {}, unavailable } : {
     ...(kinds?.describe(described, picture.edges) ?? described), viewId,
-    hover: { hovered: hovered === undefined ? null : new Set([hovered.id]) },
+    hover: { hovered: hovered === undefined || (hovered.box && !hovered.row) ? null : new Set([hovered.id]) },
     actions: picture.nodes.length ? ['hover', ...(onEmit || edgePress || edgeKinds?.emit ? ['select'] : []), ...(walk ? ['walk'] : [])] : [],
   }));
   // a layout may have no place for a node that was measured, and what is not drawn has no plain drawing either
-  const { reportThrown, notes: failed } = useFailures(picture.nodes.flatMap(({ row }) => (misshapen.has(row) ? [misshapen.get(row)] : [])));
-  const keyless = edgePress ? picture.edges.filter(({ key }) => key == null).length : 0;
-  const { groups, report } = useMarkWarnings([], { groups: [
+  const { reportThrown, notes: failed } = useFailures(picture.nodes.flatMap((mark) => (misshapen.has(at(mark)) ? [misshapen.get(at(mark))] : [])));
+  // on a map the words of a line say what a press on it does
+  const keyless = edgePress && !inside ? picture.edges.filter(({ key }) => key == null).length : 0;
+  const { groups, report } = useMarkWarnings([], { groups: unavailable ? [] : [
     // the first sentence says what is drawn, and the second which way: only what is not drawn is news beside the drawing
     ...networkNotes(frame).slice(network.directed && picture.edges.length ? 2 : 1),
     ...(edgePress && keyless ? [`${keyless} ${keyless === 1 ? 'edge has' : 'edges have'} no ${edgePress.field}, so ${keyless === 1 ? 'it' : 'they'} cannot be selected.`] : []),
@@ -172,12 +173,13 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
     pressed?.emit!(pointEmission(pressed.field, null));
     return nodes || walked || pressed ? undefined : Promise.resolve({ kind: 'miss' });
   }
-  function act(gesture: NetworkGesture): Promise<NetworkAnswer> | undefined {
+  function act(gesture: NetworkGesture, on: NetworkPicture): Promise<NetworkAnswer | undefined> | void {
+    if (inside) return inside.act(gesture, on);
     const mark = 'mark' in gesture ? gesture.mark : undefined;
     const emission = gesture.kind === 'press' && gesture.add ? toggleInSetEmission : clickEmission;
     if (mark === undefined) return gesture.kind === 'press' && gesture.add ? undefined : letGo();
     if ('node' in mark) {
-      const node = props.nodes[network.nodes[mark.node]!.row]!;
+      const node = nodeUnder(mark)!;
       if (gesture.kind === 'walk' && asks) asks.send(node);
       else onEmit?.(emission(keyField, slotValue(node.id, node.cell), set));
       return undefined;
@@ -197,19 +199,19 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
   useIsomorphicLayoutEffect(() => {
     const locate = { ...(nodePort && { nodes: nodePort }), ...(edgePort && { edges: edgePort }) };
     const mounted = networkSurface(svgRef.current!, {
-      label: live.current.title, act: (gesture) => live.current.act(gesture), say: announce, onState: setTold,
+      label: live.current.title, act: (gesture, on) => live.current.act(gesture, on), say: announce, onState: setTold,
       sink: undefined, // `useChartDescription` above speaks to the assistant
       locate: layout ? layout.ports(locate, svgRef) : locate,
     });
     surface.current = mounted;
     return () => mounted.dispose();
   }, [nodePort, edgePort, layout]);
-  useIsomorphicLayoutEffect(() => { surface.current!.show(frame); }, [frame, nodePort, edgePort, layout]);
+  useIsomorphicLayoutEffect(() => { surface.current!.show(unavailable ? { unavailable } : frame); }, [frame, unavailable, nodePort, edgePort, layout]);
 
   // ── how each mark stands ───────────────────────────────────────────────────
   const near = nearOf(hovered?.id ?? null, reading.edges);
   const nodes = picture.nodes.map((mark) => {
-    const node = props.nodes[mark.row]!;
+    const node = props.nodes[at(mark)]!;
     const excluded = set.exclude && inSet(node.id, drawnSet);
     return { mark, node, state: {
       excluded, selected: !set.exclude && chosen(mark), reached: reached?.has(node.id) ?? false,
@@ -218,9 +220,10 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
     } satisfies NetworkMarkState };
   });
   const lines = picture.edges.map((mark) => {
-    const edge = edges[mark.row]!, held = byKind ? kinds!.cellOf(mark.row) : mark.key;
+    // a line that stands for others is no row of the host's, so none of the host's own looks is asked for it
+    const edge = edges[inside ? mark.edge : mark.row]!, own = !linesUnder(mark), held = !own ? undefined : byKind ? kinds!.cellOf(mark.row) : mark.key;
     const excluded = shownSet.exclude && held != null && inSet(held, shownSet);
-    return { mark, edge, kind: kinds?.kindOf(mark.row), state: {
+    return { mark, edge, own, kind: kinds?.kindOf(mark.row), state: {
       excluded, selected: !shownSet.exclude && chosen(mark), reached: false,
       pointed: isEdge(pointed, mark.edge), focused: isEdge(focused, mark.edge),
       dimmed: !reading.edgeSurvives(edge) || !(hovered === undefined || edge.source === hovered.id || edge.target === hovered.id),
@@ -229,14 +232,14 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
 
   const screenMark = useMarkScreen(props.screen, svgRef, ['network', viewId, keyField], props.nodes.length);
   const bodies = useMemo(() => screenMark && new Map(picture.nodes.map((mark) => {
-    const node = props.nodes[mark.row]!;
+    const node = props.nodes[at(mark)]!;
     const held = set.exclude ? inSet(node.id, drawnSet) : chosen(mark);
     return [mark.node, screenMark({ address: [node.id], label: props.showNodeLabels || channels.label ? nodeName(node) : keyText(node), measure: mark.edgeCount, outline: markOutline(held, set.exclude), inView: layout?.inView })];
   })), [screenMark, picture, props.nodes, props.showNodeLabels, channels, chosen, layout]);
 
   const tooltip = pointed && [
     markWords(frame, pointed, frame.nameOf!, frame.wordsOf),
-    ...('node' in pointed ? [onEmit && 'click to select or let go', asks && `alt-click ${asks.words(hovered!.id)}`] : [edgePress && 'click to select or let go']),
+    ...(inside ? [inside.hint(pointed)] : 'node' in pointed ? [onEmit && 'click to select or let go', asks && `alt-click ${asks.words(hovered!.id)}`] : [edgePress && 'click to select or let go']),
   ].filter(Boolean).join(' · ');
   const captioned = showEdgeLabels ? lines : edgeLabelsOnFocus ? lines.filter(({ state }) => state.pointed || state.focused || state.selected) : [];
 
@@ -245,10 +248,10 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
   const drawing = (
     <>
       <g className="vzf-net-links">
-        {lines.map(({ mark, edge, kind, state }) => (
+        {lines.map(({ mark, edge, own, kind, state }) => (
           <EdgeMark
             key={mark.edge} edge={edge} path={mark.path} points={mark.points} middle={mark.middle} {...(mark.arrow && { arrow: mark.arrow })} kind={kind} {...state}
-            draw={props.edge} paint={props.colorOfEdge?.(edge)} dash={props.edgeDashOf?.(edge) ?? (kind && (kind.dash || 'none'))} words={state.pointed ? tooltip : undefined} reportThrown={reportThrown}
+            draw={own ? props.edge : undefined} paint={own ? props.colorOfEdge?.(edge) : undefined} dash={(own ? props.edgeDashOf?.(edge) : undefined) ?? (kind && (kind.dash || 'none'))} words={state.pointed ? tooltip : undefined} reportThrown={reportThrown}
           />
         ))}
       </g>
@@ -256,7 +259,7 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
         {nodes.map(({ mark, node, state }) => (
           <NodeMark
             key={mark.node} node={node} x={mark.x} y={mark.y} shape={mark} edgeCount={mark.edgeCount} {...(mark.edgesIn !== undefined && { edgesIn: mark.edgesIn, edgesOut: mark.edgesOut })} {...state}
-            textScale={textScale} channels={channels} draw={misshapen.has(mark.row) ? undefined : props.node?.draw} paint={props.colorOfNode?.(node)}
+            textScale={textScale} channels={channels} draw={misshapen.has(at(mark)) ? undefined : props.node?.draw} paint={props.colorOfNode?.(node)}
             words={state.pointed ? tooltip : undefined} body={bodies?.get(mark.node)} reportThrown={reportThrown}
           />
         ))}
@@ -294,13 +297,10 @@ function Drawing({ props, reading, drawn, kinds, textScale, misshapen }: Drawing
       tabIndex={0}
       aria-label={title}
     >
-      <desc>{gestureDesc(viewId, keyField, walk)}{edgePress ? `; click an edge to filter ${edgePress.field}` : ''}</desc>
+      <desc>{inside?.desc ?? gestureDesc(viewId, keyField, walk) + (edgePress ? `; click an edge to filter ${edgePress.field}` : '')}</desc>
       {page.drawn}
     </svg>
   );
-  return <>{layout ? <layout.Frame svg={svgRef} drawn={drawn} focused={focused} height={height} groups={groups}>{svg}</layout.Frame> : svg}{page.under}{report}</>;
+  const chart = <>{layout ? <layout.Frame svg={svgRef} drawn={drawn} focused={focused} height={height} groups={groups} boxes={frame.boxes}>{svg}</layout.Frame> : svg}{page.under}{report}</>;
+  return inside ? inside.around(chart, frame) : chart;
 }
-
-/** The host's node under a mark, or nothing when the mark is an edge. */
-const nodeUnder = (mark: NetworkMark | undefined, { network }: DrawnNetwork, { nodes }: VizNetworkProps): NetworkNode | undefined =>
-  (mark && 'node' in mark ? nodes[network.nodes[mark.node]!.row] : undefined);

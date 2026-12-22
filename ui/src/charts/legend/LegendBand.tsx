@@ -35,8 +35,8 @@ export interface LegendItem {
   readonly text: string;
   /** The swatch's fill; absent = no swatch (the last entry that stands for the groups past the bound). */
   readonly ink?: string;
-  /** A short stroke in place of the square, for groups told apart by their line: its class, which gives its colour and width, and its dash. Lay such entries out with {@link LINE_SWATCH}. */
-  readonly line?: { readonly className: string; readonly dash: string };
+  /** A short stroke in place of the square, for groups told apart by their line: its class, which gives its colour and width, and its dash. `gap` is the class of a thinner stroke drawn over it, which leaves two lines. Lay such entries out with {@link LINE_SWATCH}. */
+  readonly line?: { readonly className: string; readonly dash: string; readonly gap?: string };
   /** The accessible name of an entry with no action (a list item, or a named image inside a toolbar); absent = the entry says nothing beyond its words. */
   readonly name?: string;
   readonly action?: LegendAction;
@@ -90,6 +90,7 @@ export function LegendBand({ items, layout, left, top, className, label, notes =
             {pick && <rect className="vzf-key-hit" x={-2} y={-2} width={hit.right - hit.left} height={(hit.bottom - hit.top) * scale} rx={2} fill="transparent" />}
             {item.ink !== undefined && <rect width={8} height={8} rx={2} fill={item.ink} />}
             {item.line && <line className={item.line.className} x1={0} y1={middle} x2={LINE_SWATCH - 6} y2={middle} style={{ strokeDasharray: item.line.dash || 'none' }} />}
+            {item.line?.gap && <line className={item.line.gap} x1={0} y1={middle} x2={LINE_SWATCH - 6} y2={middle} />}
             <text className="vzf-tick" x={item.line ? LINE_SWATCH : 12} y={7.5 * scale}>{item.text}</text>
           </g>
         );

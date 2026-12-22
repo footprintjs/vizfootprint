@@ -58,14 +58,14 @@ export function stillSelected(frame: NetworkFrame, map: NetworkMap, nameOf: Name
 }
 
 // What a node or a box is, before its edges are counted.
-function nodeWords(map: NetworkMap, node: MapNode, nameOf: NameOf, wordsOf: NameOf): string {
+function nodeWords(frame: NetworkFrame, node: MapNode, nameOf: NameOf, wordsOf: NameOf): string {
   const { key, box, beside, row } = node;
   // a box made from values has no row that could say more
   const name = `${(row < 0 ? nameOf : wordsOf)(key, box?.path)}${beside ? ', beside this map' : ''}`;
   if (box === undefined) return name;
   if (box.inside === 0) return `${name}, nothing inside`;
-  const pick = map.pickOf(node);
-  return `${name}, ${box.inside} inside, ${'refused' in pick ? `and it cannot open: ${pick.refused}` : 'press to open'}`;
+  const pick = mapIn(frame)!.pickOf(node);
+  return `${name}, ${box.inside} inside${'refused' in pick ? `, and it cannot open: ${pick.refused}` : frame.silent ? '' : ', press to open'}`;
 }
 
 // A line that stands for others, which no press selects.
@@ -73,6 +73,7 @@ function liftedWords(frame: NetworkFrame, edge: PictureEdge, [first, second]: re
   const chosen = networkSelectedInside(frame)(edge);
   return [
     `${first} ${frame.network.directed ? 'to' : 'and'} ${second}, stands for ${count(linesUnder(edge)!.length, 'line')}`,
+    ...(frame.edgeFacts?.wordsOf(edge) ?? []),
     ...(chosen ? [`${chosen} of them selected`] : []),
   ];
 }
@@ -106,7 +107,7 @@ export function mapMark(frame: NetworkFrame, mark: NetworkMark, nameOf: NameOf, 
     const { edgeCount, edgesIn, edgesOut } = node;
     const inside = networkSelectedInside(frame)(node);
     return sentences([
-      nodeWords(mapIn(frame)!, node, nameOf, wordsOf),
+      nodeWords(frame, node, nameOf, wordsOf),
       directed ? `${count(edgesIn!, 'line')} in, ${edgesOut!} out` : count(edgeCount, 'line'),
       ...(inside ? [`${inside} selected inside`] : []),
     ], chosenHere(frame).node?.(node));

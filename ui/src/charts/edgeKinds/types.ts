@@ -22,9 +22,10 @@ export interface NetworkEdgeKind {
   /** The value as text. Absent for edges whose cell is blank. */
   readonly name?: string;
   readonly label: string;
-  readonly line: EdgeLine;
+  /** `double`, two thin lines side by side, is no kind of the table's: it is for one line that stands for edges of several kinds. */
+  readonly line: EdgeLine | 'double';
   readonly light: boolean;
-  /** `line` as an SVG `stroke-dasharray`, empty for a solid one. */
+  /** `line` as an SVG `stroke-dasharray`, empty for one without a dash. */
   readonly dash: string;
 }
 
@@ -44,14 +45,15 @@ export interface EdgeKindsOptions {
 
 /** Experimental. The kinds of edges of one network, made by {@link edgeKinds}. The chart asks it, and does not load the kinds or the legend otherwise. */
 export interface NetworkEdgeKinds extends Pick<EdgeKindsOptions, 'field' | 'emit'> {
-  readonly read: (edges: readonly NetworkEdge[], textScale: number) => EdgeKindsRead;
+  /** Say `several` when one line may stand for several edges, so the legend shows the line for several kinds too. */
+  readonly read: (edges: readonly NetworkEdge[], textScale: number, several?: boolean) => EdgeKindsRead;
 }
 
 /** Experimental. The kinds of the rows that one line stands for. */
 export interface KindsUnderLine {
-  /** The kind of every row under it. Absent when they are of several: then the line is the plain one. */
+  /** The kind of every row under it, or the one whose `line` is `double` when they are of several. Absent when no row is under it. */
   readonly kind?: NetworkEdgeKind;
-  /** The part of its name that says the kind, or how many kinds it stands for. Empty when no row is under it. */
+  /** The part of its name that says the kind, or how many rows of each kind it stands for. Empty when no row is under it. */
   readonly words: string;
 }
 
@@ -66,8 +68,8 @@ export interface EdgeKindsRead {
   readonly under: (rows: readonly number[]) => KindsUnderLine;
   /** Adds to the assistant's description the kinds, and how many of the drawn edges each has, in the same order. */
   readonly describe: (network: BoundDescription, drawn: readonly { readonly row: number }[]) => BoundDescription;
-  /** How much of `height` is left for the drawing. The legend takes the rest. */
-  readonly roomIn: (width: number, height: number) => number;
+  /** How much of `height` is left for the drawing. The legend takes the rest. `apart` as in `withLegend`. */
+  readonly roomIn: (width: number, height: number, apart: boolean) => number;
   /** The drawing with the legend under it. When the drawing scrolls they stay `apart`: the legend is `under` it, in an SVG of its own. */
   readonly withLegend: (drawing: ReactNode, at: { readonly viewBox: string; readonly width: number; readonly selection: RenderSelection | undefined; readonly apart: boolean }) => {
     readonly viewBox: string; readonly drawn: ReactNode; readonly under: ReactNode;

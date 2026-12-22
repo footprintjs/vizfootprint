@@ -115,6 +115,8 @@ Each edge row has exactly one fate, and the fates add up to the edge rows.
 | `elsewhere` | both ends are outside |
 | `unknown` | an end is empty, names no node, or names a node with a hole |
 
+`map.within(node)` says which nodes a mark stands for, as positions in `whole.nodes`: itself, or for a box its own row and everything inside it, at any depth. So a drawing can dim a box when nothing in it is left. `map.boxRow(path)` is the row that describes the box at `path`, or -1, so a drawing can name any box on the way in by its own row.
+
 **Which map a pick shows.** What a pick keeps is asked from `clauseMatcher`, the reader every filter in memory uses. So lists, ranges, `exclude` and walks need no rule here.
 
 | the pick | the map |

@@ -9,9 +9,10 @@
  * | throws for a node that is not drawn        | was never asked                                               |
  * | throws where a layout finds the places     | was asked for every node with a key, and says each cause once  |
  * | throws another error for each mark         | says and hands on the first of those that still stand         |
+ * | throws a new error each time it is asked   | keeps the first one it threw, and hands that on once          |
  */
 import { createElement, StrictMode, type ReactNode } from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { layered, type NetworkLayout } from 'vizfootprint/analysis';
 import { autoLayout, VizNetwork, type NetworkNode, type NetworkNodeMark, type VizNetworkProps } from '../VizNetwork.js';
@@ -117,6 +118,29 @@ describe('when each mark throws an error of its own', () => {
     expect(told.map((error) => (error as Error).message)).toEqual(['bad flour', 'no line from flour']);
     rerender(chart({ node: fails('flour', 'dough', 'bread'), edge, width: 300 }));
     expect(told).toHaveLength(2);
+  });
+
+  it('a hover, which asks a drawing again, changes nothing: not which one is first, and not how often the host is told', () => {
+    let asked = 0;
+    const draw = ({ node }: NetworkNodeMark) => { asked += 1; throw new Error(`bad ${node.id}, try ${asked}`); };
+    const { container } = render(chart({ node: { shape: { r: 8 }, draw } }));
+    const svg = container.querySelector('svg')!;
+    for (const key of ['End', 'Home', 'End', 'Home']) fireEvent.keyDown(svg, { key });
+    expect(asked).toBeGreaterThan(nodes.length);
+    expect(container.textContent).toContain('bad flour, try 1');
+    expect(told.map((error) => (error as Error).message)).toEqual(['bad flour, try 1']);
+  });
+
+  it('a mark that draws again takes out its own error and no other one', () => {
+    const draw = ({ node }: NetworkNodeMark) => { if (!node.category) throw new Error(`bad ${node.id}`); return dot(); };
+    const node = { shape: { r: 8 }, draw };
+    const mended = (...ids: readonly string[]) => chart({ node, nodes: nodes.map((each) => (ids.includes(each.id) ? { ...each, category: 'raw' } : each)) });
+    const { container, rerender } = render(mended());
+    rerender(mended('bread'));
+    expect(container.textContent).toMatch(/2 nodes have the plain drawing, because their own threw "?bad flour/);
+    rerender(mended('bread', 'flour'));
+    expect(container.textContent).toMatch(/1 node has the plain drawing, because its own threw "?bad dough/);
+    expect(told.map((error) => (error as Error).message)).toEqual(['bad flour', 'bad dough']);
   });
 
   it('a mark that draws again takes its error with it, also an error that equals nothing', () => {

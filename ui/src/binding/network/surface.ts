@@ -41,9 +41,9 @@ export interface NetworkSurfaceOptions {
   readonly label: string;
   /**
    * Takes each gesture and the picture it was made on, usually to `bindNetwork`. Return its answer, and what became of
-   * it is said: a refusal in the session's words. An error is said too, and handed on as an uncaught one is.
+   * it is said: a refusal in the session's words. `undefined` says that nobody knows, and then nothing is said. An error is said too, and handed on as an uncaught one is.
    */
-  readonly act: (gesture: NetworkGesture, picture: NetworkPicture) => Promise<NetworkAnswer> | void;
+  readonly act: (gesture: NetworkGesture, picture: NetworkPicture) => Promise<NetworkAnswer | undefined> | void;
   /** Takes the words for a live region (`role="status"`). */
   readonly say: (words: string) => void;
   /**

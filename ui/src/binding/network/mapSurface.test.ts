@@ -91,10 +91,58 @@ describe('a person goes through the maps', () => {
     const { key, go, on } = host(['back', 'bakery']);
     key('Home');
     key('ArrowUp', { altKey: true });
-    go(['front'], { lines: [] }); // somebody was faster, and another map opened
-    expect(on()).toBe('door');
+    go(['back'], { rows: THINGS.filter(({ dept }) => dept !== 'bakery'), lines: [] }); // the bakery is empty by then
+    expect(on()).toBe('store');
     key('ArrowUp', { altKey: true });
     go([], { rows: [], lines: [] });
+    expect(on()).toBeUndefined();
+  });
+
+  it('goes to no map that the step did not ask for, also when its answer came and nothing was drawn since', async () => {
+    // they stepped back in time before the page drew their step, and then somebody else opened the front
+    const steps: readonly (readonly [from: readonly string[], on: string, key: string, init: KeyboardEventInit])[] = [
+      [['back'], 'Bakery,', 'Enter', {}], [['back', 'bakery'], 'mixer', 'ArrowUp', { altKey: true }], [['back', 'bakery'], 'mixer', 'Enter', {}],
+    ];
+    for (const [from, name, pressed, init] of steps) {
+      for (const early of [true, false]) {
+        const { key, reach, go, on, settle } = host(from);
+        reach(name);
+        key(pressed, init);
+        if (!early) await settle();
+        go(['front'], { lines: [] });
+        expect([name, pressed, early, on()]).toEqual([name, pressed, early, undefined]);
+      }
+    }
+  });
+
+  it('is not called back to a node that was pressed when somebody else opens a map where it is only drawn beside', () => {
+    const { key, reach, go, on, frame } = host();
+    reach('van');
+    key('Enter');
+    reach('Front of house'); // they went on
+    go(['back', 'bakery']);
+    expect(nodeAt(frame(), 'van').node).toBeGreaterThan(-1);
+    expect(on()).toBe('front');
+  });
+
+  it('goes along with the step that was answered, before a later one that was not', async () => {
+    const { reach, key, answerWith, go, on, settle } = host(['back']);
+    reach('van');
+    key('Enter'); // it stands on the first map
+    answerWith(() => new Promise(() => {}));
+    key('ArrowUp', { altKey: true }); // and that leads to the first map too
+    await settle();
+    go([]);
+    expect(on()).toBe('van');
+  });
+
+  it('goes to no box that was asked for once its map was drawn again without that step', async () => {
+    const { key, reach, go, on, settle } = host();
+    reach('Back of house');
+    key('Enter');
+    go([]); // the step landed, and they stepped back before anything was drawn
+    await settle();
+    go(['back']); // somebody else
     expect(on()).toBeUndefined();
   });
 
@@ -147,6 +195,38 @@ describe('a person goes through the maps', () => {
         go([]); // the map the step opened
         expect(on()).toBe('back');
       }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('goes along with the step that landed, also when a later one led nowhere before the next draw', async () => {
+    const landed: NetworkAnswer = { kind: 'dispatched', result: { ok: true } as never };
+    const nowhere: (() => Promise<NetworkAnswer>)[] = [() => Promise.resolve({ kind: 'miss' }), () => Promise.resolve({ kind: 'dispatched', result: { ok: false, rejection: { detail: 'no' } } as never }), () => Promise.reject(new Error('no line'))];
+    vi.stubGlobal('reportError', vi.fn());
+    try {
+      for (const second of nowhere) {
+        for (const order of [[() => Promise.resolve(landed), second], [second, () => Promise.resolve(landed)]]) {
+          const { key, reach, go, on, settle, answerWith } = host();
+          reach('Back');
+          answerWith(order[0]!);
+          key('Enter');
+          answerWith(order[1]!);
+          key('Enter');
+          await settle();
+          go(['back']);
+          expect(on()).toBe('bakery');
+        }
+      }
+      // of two that landed the last one opened the map
+      const { key, reach, go, on, settle, answerWith } = host(['back']);
+      answerWith(() => Promise.resolve(landed));
+      reach('Bakery');
+      key('Enter');
+      key('ArrowUp', { altKey: true });
+      await settle();
+      go([]);
+      expect(on()).toBe('back');
     } finally {
       vi.unstubAllGlobals();
     }

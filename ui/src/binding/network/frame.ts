@@ -17,6 +17,8 @@ export interface NetworkFrame {
   readonly title?: string | undefined;
   /** The name a person knows a node or a box by. It is spoken and shown, and never reaches the assistant. */
   readonly nameOf?: NameOf | undefined;
+  /** Nobody takes a step from this drawing, so no words promise that a box opens. */
+  readonly silent?: boolean | undefined;
   /** What a person calls the three columns, for example `caller` and `called`. The column names, when absent. */
   readonly labels?: { readonly node?: string; readonly source?: string; readonly target?: string } | undefined;
   /** What is selected as it reaches the nodes: `selectionForView(selections, 'recipe~items')`. */
@@ -27,7 +29,8 @@ export interface NetworkFrame {
   readonly edgeFacts?: {
     readonly wordsOf: (edge: PictureEdge) => readonly string[];
     readonly field?: string | undefined;
-    readonly cellOf?: (edge: PictureEdge) => unknown;
+    /** Asked by the row of an edge, also for one that a map does not draw. */
+    readonly cellOf?: (edge: Pick<PictureEdge, 'row'>) => unknown;
   } | undefined;
 }
 

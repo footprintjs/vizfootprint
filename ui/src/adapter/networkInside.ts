@@ -3,6 +3,7 @@
 // only place that says where: this door keeps the rows of one moment, and never the path. The rules are in
 // `./README.md`, "Inside a network".
 import { clauseFields, clauseFromWire, type PredicateClause, type Row } from 'vizfootprint/data';
+import { splitLayerAddress } from 'vizfootprint/def';
 import { mapAt, mapOfPick, networkOf, treeOf, type NetworkColumns, type NetworkMap, type NodeTree, type PickedMap } from 'vizfootprint/interaction';
 import type { ViewQueryResult } from 'vizfootprint/session';
 import { viewTableOf } from '../linkedPhrases/viewTable.js';
@@ -22,9 +23,9 @@ export interface NetworkInsideSessionLike extends LayerRowsSessionLike {
 export interface NetworkInsideRequest {
   /** The two layers, as the dashboard addresses them: `map~places` and `map~asks`. */
   readonly views: { readonly nodes: string; readonly edges: string };
-  /** The two columns of the edge table that name a node. */
-  readonly columns: { readonly source: string; readonly target: string };
-  /** An edge points from `source` to `target`. */
+  /** The two columns of the edge table that name a node. Absent, the two that the relations declare with `end`. */
+  readonly columns?: { readonly source: string; readonly target: string };
+  /** An edge points from `source` to `target`. Absent, it does when the relations declare these two columns so. */
   readonly directed?: boolean;
   /** How many rows one read asks for. A table with more is refused, never drawn in part. Default 100,000. */
   readonly limit?: number;
@@ -58,6 +59,8 @@ interface Question {
   readonly moment: string;
   readonly nodes: TableView & Required<Pick<TableView, 'key' | 'levels'>>;
   readonly edges: TableView;
+  readonly ends: { readonly source: string; readonly target: string };
+  readonly directed: boolean;
 }
 // The rows of one moment, and what was made of them.
 interface Answer extends Pick<Question, 'moment'> {
@@ -77,7 +80,7 @@ const refused = (rejected: string): NetworkInsideState => ({ status: 'refused', 
  * drawing, beside the view. The guide has a whole page (`ui/src/binding/network/README.md`).
  */
 export function networkInside(session: NetworkInsideSessionLike, view: Pick<SessionView, 'getState' | 'subscribe'>, request: NetworkInsideRequest): NetworkInside {
-  const { views, columns: { source, target }, directed = false, limit = FRAME_ROW_LIMIT } = request;
+  const { views, limit = FRAME_ROW_LIMIT } = request;
   const listeners = new Set<() => void>();
   let answer: Answer | undefined;
   let asking: { readonly moment: string; readonly columns: ReadonlySet<string> } | undefined;
@@ -88,11 +91,11 @@ export function networkInside(session: NetworkInsideSessionLike, view: Pick<Sess
    * version and length of each source, the analyses that landed on the way (they add columns, and cut tables), and at
    * an earlier step how far a growing source had come. A pick is none of these.
    */
-  function momentOf(state: SessionViewState, cursor: string | null, tables: readonly TableView[]): string {
+  function momentOf(state: SessionViewState, cursor: string | null, tables: readonly TableView[], ends: unknown): string {
     const landed = pathToRoot(state.commits, cursor).flatMap(({ id, family }) => (family === 'analysis' ? [id] : []));
     // the last step shows the rows of now, so what its own commit wrote down would only ask for them again
     const extents = cursor === state.head ? undefined : session.commits?.('anywhere').find(({ id }) => id === cursor)?.extents;
-    return JSON.stringify([tables, tables.map(({ name }) => [state.sources?.[name], extents?.[name]]), landed]);
+    return JSON.stringify([tables, ends, tables.map(({ name }) => [state.sources?.[name], extents?.[name]]), landed]);
   }
 
   function questionOf(state: SessionViewState, cursor = state.cursor): Question | NetworkInsideState {
@@ -109,7 +112,14 @@ export function networkInside(session: NetworkInsideSessionLike, view: Pick<Sess
     if (nodes.key === undefined || nodes.levels === undefined) {
       return refused(`table "${nodes.name}" declares no ${nodes.key === undefined ? 'key' : 'levels'}, so nothing says which box a row is in; add ${nodes.key === undefined ? 'a key' : 'levels'} to the table, or draw it with networkOf`);
     }
-    return { moment: momentOf(state, cursor, [nodes, edges]), nodes: nodes as Question['nodes'], edges };
+    const { viewId, layerId } = splitLayerAddress(views.edges);
+    const declared = state.views.find((each) => each.viewId === viewId)?.layers?.find((layer) => layer.layerId === layerId)?.ends;
+    const { source, target } = request.columns ?? declared ?? {};
+    if (source === undefined || target === undefined) {
+      return refused(`nothing says which two columns of "${edges.name}" name the ends of an edge; declare \`end: 'source'\` and \`end: 'target'\` on its relations to "${nodes.name}", or pass \`columns\``);
+    }
+    const directed = request.directed ?? (declared?.source === source && declared.target === target);
+    return { moment: momentOf(state, cursor, [nodes, edges], [source, target, directed]), nodes: nodes as Question['nodes'], edges, ends: { source, target }, directed };
   }
 
   function pickOf(state: SessionViewState): PredicateClause | null {
@@ -124,7 +134,7 @@ export function networkInside(session: NetworkInsideSessionLike, view: Pick<Sess
     return pick === null ? [] : clauseFields(pick).filter((field) => has.has(field));
   }
 
-  function made(nodeRows: readonly Row[], edgeRows: readonly Row[], { nodes }: Question, network: NetworkColumns): Answer['tree'] {
+  function made(nodeRows: readonly Row[], edgeRows: readonly Row[], { nodes, directed }: Question, network: NetworkColumns): Answer['tree'] {
     const whole = networkOf(nodeRows, edgeRows, network, { directed });
     return 'rejected' in whole ? whole : treeOf(whole, nodeRows, { key: nodes.key, levels: nodes.levels, boxRows: nodes.boxRows === true });
   }
@@ -139,7 +149,7 @@ export function networkInside(session: NetworkInsideSessionLike, view: Pick<Sess
   }
 
   async function read(question: Question, state: SessionViewState, columns: ReadonlySet<string>): Promise<void> {
-    const { moment, nodes, edges } = question;
+    const { moment, nodes, edges, ends: { source, target } } = question;
     const mine = asking = { moment, columns };
     const network: NetworkColumns = { key: nodes.key, source, target, ...(edges.key !== undefined && { edgeKey: edges.key }) };
     const refuse = (rejected: string, again?: true) => ({ moment, columns, network, maps: new Map(), tree: { rejected }, ...(again && { refusedAt: state }) });

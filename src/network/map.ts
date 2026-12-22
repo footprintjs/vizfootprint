@@ -62,11 +62,18 @@ export interface NetworkMap extends Network {
   readonly pickOf: (node: Pick<MapNode, 'key' | 'box'>) => MapPick | { readonly refused: string };
   /** The pick that shows the map at `path` with nothing chosen on it. */
   readonly pickOfMap: (path: readonly unknown[]) => MapPick;
+  /** The row that describes the box at `path`, wherever that box stands. -1 when none does, or no box is there. */
+  readonly boxRow: (path: readonly unknown[]) => number;
   /**
    * What a pick of the node layer names on this map: one answer for each of `nodes`, and why there is none. `boxesGone`:
    * so many of the boxes it names are not in the table now, while others are.
    */
   readonly chosen: (clause: PredicateClause | null) => { readonly nodes: readonly ChosenMark[]; readonly reason?: PickedMap['reason']; readonly boxesGone?: number };
+  /**
+   * What a node or a box of this map stands for, as positions in `whole.nodes`: a node for itself, and a box for the row
+   * that describes it, when one does, and for every node inside it, at any depth.
+   */
+  readonly within: (node: Pick<MapNode, 'row' | 'box'>) => readonly number[];
 }
 
 /** Where an edge's end stands, seen from one map, and what is drawn for it when it is inside or beside. */
@@ -144,6 +151,10 @@ export function mapAt(tree: NodeTree, path: readonly unknown[] = []): NetworkMap
     }
   }
 
+  // no two places of one map hold each other, so at most one is on the way to this one
+  const drawnFor = ({ chain }: Place): Place | undefined => chain.find((on) => at.has(on));
+  let held: Map<Box | number, number[]> | undefined; // worked out when it is first asked for
+
   return {
     ...network,
     path: box?.box?.path ?? [],
@@ -154,12 +165,12 @@ export function mapAt(tree: NodeTree, path: readonly unknown[] = []): NetworkMap
     whole: network,
     pickOf: (node) => pickOfMark(tree, node),
     pickOfMap: (to) => pickOfMap(tree, to),
+    boxRow: (to) => network.nodes[tree.boxAt(to)?.node ?? -1]?.row ?? -1,
     chosen: (clause) => {
       const { named, reason } = placesOfPick(tree, clause);
       const marks = nodes.map(() => ({ itself: false, inside: 0 }));
       for (const place of named) {
-        // no two places of one map hold each other, so at most one is on the way to this one
-        const drawn = place.chain.find((on) => at.has(on));
+        const drawn = drawnFor(place);
         if (drawn === undefined) continue;
         const mark = marks[at.get(drawn)!]!;
         if (drawn === place) mark.itself = true;
@@ -167,6 +178,16 @@ export function mapAt(tree: NodeTree, path: readonly unknown[] = []): NetworkMap
       }
       const gone = reason === undefined && boxesGone(tree, clause);
       return { nodes: marks, ...(reason && { reason }), ...(gone && { boxesGone: gone }) };
+    },
+    within: ({ row, box }) => {
+      if (held === undefined) {
+        held = new Map(nodes.map((node) => [node.box ?? node.row, []]));
+        places.forEach((place, node) => {
+          const drawn = place && drawnFor(place);
+          if (drawn !== undefined) held!.get(drawn.box ?? network.nodes[drawn.node!]!.row)!.push(node);
+        });
+      }
+      return held.get(box ?? row) ?? [];
     },
   };
 }

@@ -55,6 +55,7 @@ describe('boxes on random tables', () => {
           if (row >= 0) expect(nameOf(world.rows[row]!['key'])).toBe(nameOf(key));
           else expect(nameOf(at!.path.at(-1))).toBe(nameOf(key));
         }
+        for (const [at, node] of map.nodes.entries()) expect(map.within(node).map((held) => map.whole.nodes[held]!.row)).toEqual(slow.within(names[at]!));
         for (const [fate, n] of Object.entries(map.fates)) met[fate] = (met[fate] ?? 0) + n;
       }
     }

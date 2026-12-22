@@ -15,6 +15,8 @@ type Ports = { readonly nodes?: LocatePort; readonly edges?: LocatePort };
 
 /** Experimental. A layout for `VizNetworkProps.layout`, made by {@link autoLayout}. The chart asks its parts, and they may change. */
 export interface NetworkAutoLayout {
+  /** The one it was made from. A map of boxes places what stands inside with it. */
+  readonly layout: NetworkLayout;
   /** The shape of each node of the network at the place the layout finds for it, or why there is no map. */
   readonly place: (network: Network, shapes: readonly PlacedShape[]) => { readonly places: readonly (PlacedShape | null)[] } | { readonly rejected: string };
   /** The part of the plane to show: all of the map. */
@@ -43,6 +45,7 @@ export function autoLayout(layout: NetworkLayout): NetworkAutoLayout {
   const before = made.get(layout);
   if (before) return before;
   const answer: NetworkAutoLayout = {
+    layout,
     place({ edges, directed }, shapes) {
       const map = networkMap(layout, { nodes: shapes.map(halfOf).map(([x, y]) => ({ width: 2 * x, height: 2 * y })), edges, directed });
       return 'rejected' in map ? map : { places: map.places.map((place, i) => place && { ...shapes[i]!, ...place }) };

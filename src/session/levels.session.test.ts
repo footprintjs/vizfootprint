@@ -184,11 +184,13 @@ describe('the record and the definition', () => {
     const s = open();
     for (const key of ['back', 'bakery', 'oven', 'front']) await press(s, key);
     const copy = open(JSON.parse(JSON.stringify(shop())) as DashboardDef);
+    /** What the map holds now, without the questions it answers: each map has functions of its own for those. */
+    const held = async (of: typeof s) => Object.fromEntries(Object.entries((await mapNow(of)).map).filter(([, part]) => typeof part !== 'function'));
     expect((await copy.replay(JSON.parse(JSON.stringify(s.log.records)) as typeof s.log.records)).ok).toBe(true);
     for (const [at, record] of s.log.records.entries()) {
       s.seek(record.id);
       copy.seek(copy.log.records[at]!.id);
-      expect((await mapNow(copy)).map).toEqual({ ...(await mapNow(s)).map, pickOf: expect.any(Function), pickOfMap: expect.any(Function), chosen: expect.any(Function) });
+      expect(await held(copy)).toEqual(await held(s));
       expect(await faultsOf(copy)).toEqual(await faultsOf(s));
     }
   });

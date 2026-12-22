@@ -51,6 +51,14 @@ describe('the band', () => {
     expect([container.querySelector('.vzf-key-hit')!.getAttribute('height'), container.querySelector('line')!.getAttribute('y1')]).toEqual(['24', '8.5']);
   });
 
+  it('draws a double line as a wide stroke with a thinner one over it, and any other line as one', () => {
+    const { g } = band([{ key: 'a', text: 'a', line: { className: 'one', dash: '4 3' } }, { key: 'b', text: 'b', line: { className: 'wide', dash: '', gap: 'thin' } }]);
+    const strokes = [...g.children].map((entry) => [...entry.querySelectorAll('line')]);
+    expect(strokes.map((each) => each.map((line) => line.getAttribute('class')))).toEqual([['one'], ['wide', 'thin']]);
+    const [wide, thin] = strokes[1]!.map((line) => ['x1', 'y1', 'x2', 'y2'].map((at) => line.getAttribute(at)));
+    expect(thin).toEqual(wide);
+  });
+
   it('two sentences that read alike are two rows, each with a key of its own', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { g } = band([{ key: 'a', text: 'a', ink: 'red', name: 'a' }], ['same', 'same']);

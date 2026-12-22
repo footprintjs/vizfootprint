@@ -21,6 +21,7 @@ import {
   substrateOf,
 } from './networkData.js';
 import { edgeLayerProps } from './networkKinds.js';
+import type { NetworkMapsState } from '../../charts/VizNetwork/networkMaps.js';
 
 /** The refusal a frame past a ceiling gets — the count, the ceiling, and the reading that survives at this size. */
 function ceilingRefusal(count: number, marks: string, ceiling: number): JSX.Element {
@@ -200,8 +201,10 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       const nodeLayer = toPlace ? toPlace.nodes : layers.find((layer) => !bindsEndpoint(layer));
       const rows = nodeLayer === undefined ? state.rows : nodeLayer.rows;
       const encodings = nodeLayer === undefined ? state.encodings : nodeLayer.encodings;
-      if (rows.length > NETWORK_NODE_CEILING) return ceilingRefusal(rows.length, 'nodes', NETWORK_NODE_CEILING);
-      if (edge !== undefined && edge.layer.rows.length > NETWORK_EDGE_CEILING) return ceilingRefusal(edge.layer.rows.length, 'links', NETWORK_EDGE_CEILING);
+      // of a network with boxes the chart draws one map, and counts what is on that
+      const maps = state.maps as NetworkMapsState | undefined; // `networkMaps` is the only one who makes the drawing in it
+      if (!maps && rows.length > NETWORK_NODE_CEILING) return ceilingRefusal(rows.length, 'nodes', NETWORK_NODE_CEILING);
+      if (!maps && edge !== undefined && edge.layer.rows.length > NETWORK_EDGE_CEILING) return ceilingRefusal(edge.layer.rows.length, 'links', NETWORK_EDGE_CEILING);
       const keyField = boundField(encodings, 'key', options.keyField ?? 'id');
       const first = rows[0];
       // a node id is the value a click emits AND the key the edges point at, so
@@ -221,7 +224,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       // address.
       const edgeVoice = edge === undefined ? undefined : handshake.layers?.[edge.layer.layerId];
       const direction = edge === undefined ? undefined : endsOf(edge.layer);
-      const walk: VizNetworkProps['walk'] = edge === undefined || edgeVoice === undefined ? undefined : { field: direction!.ends.source, keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
+      const walk: VizNetworkProps['walk'] = maps || edge === undefined || edgeVoice === undefined ? undefined : { field: direction!.ends.source, keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
       const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === undefined ? [] : edgesOf(edge.layer, edge.endpoints) };
       const nodeChannels = nodeChannelsOf(encodings, (nodeLayer ?? state).fieldLabels);
       // the substrate both groups are placed by — the library's fold, or the host's when it pushed one
@@ -249,6 +252,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
           {...(options.node === undefined ? {} : { node: options.node })}
           {...(options.edge === undefined ? {} : { edge: options.edge })}
           {...(layout ? { layout } : {})}
+          {...(maps ? { maps } : {})}
           {...(nodeChannels === undefined ? {} : { nodeChannels })}
         />
       );

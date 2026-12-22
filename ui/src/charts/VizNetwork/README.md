@@ -10,13 +10,16 @@ One component with two drawings. [chart](chart.tsx) picks one of them.
 | [marks](marks.tsx) | one node and one edge of the new drawing, and what happens when yours throws |
 | [auto layout](autoLayout.ts) | the chart finds the places itself. All of it comes in with `autoLayout`, so a page without it does not load it |
 | [map frame](MapFrame.tsx), [map box](mapBox.ts) | the frame a map scrolls in, and how large the map is |
+| [network maps](networkMaps.ts), [map network](MapNetwork.tsx), [on map](onMap.ts) | going inside a box: what `maps` holds, the chart of one map, and what a line or a box stands for. All of it comes in with `networkMaps` |
+| [emitted](emitted.ts) | one recorded step as the emission the chart sends, and the answer to it |
+| [ceilings](ceilings.ts) | how many nodes and lines one drawing shows |
 | [node name](nodeName.ts) | what a node is called, in its box and in every sentence |
 | [reading](reading.ts), [layout](layout.tsx), [walk gesture](walkGesture.ts), [walked nodes](walkedNodes.ts) | what both share: places, selections, dimming, the walk |
 | [types](types.ts) | the props |
 
 ## Two drawings
 
-A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge`, `edgeKinds`, `edgeLabelsOnFocus` and `layout`. All of them are **experimental**.
+A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge`, `edgeKinds`, `edgeLabelsOnFocus`, `layout` and `maps`. All of them are **experimental**.
 
 | | classic | new |
 |---|---|---|
@@ -143,7 +146,7 @@ analyses: { health: { builtin: 'derive', table: 'items', name: 'health', column:
 - It runs once for one network, and again when a node, a size, an edge or the layout changes. A hover, the focus, a selection and the size of the chart do not run it.
 - Nothing about it is recorded. The same rows give the same map, so a step back or a replay draws it again.
 - `x` and `y` are not read. The edges layer is the one that binds `source` or `target`, or whose relations declare its ends.
-- The map is drawn one to one. A small one stands in the middle. A large one scrolls, opens where the keyboard begins, and follows the keyboard. In a closed tab it opens when the tab does. A person who scrolled away stays there when new rows come.
+- The map is drawn one to one. A small one stands in the middle. A large one scrolls, opens where the keyboard begins, and follows the keyboard. Of a box that is wider than the frame it shows the left side. In a closed tab it opens when the tab does. A person who scrolled away stays there when new rows come, unless these move the mark the keyboard is on: then the map goes to that mark.
 - When nothing names the edges layer, the chart says so and draws neither table.
 - When a layout gives no map, the chart says which one and why. One node alone is always drawn.
 - `layered` reads from top to bottom. `grid` fills rows and columns in row order. `stress` puts near what is linked. Where hundreds of nodes hang on one, take `grid`, or `layered` for one long row: with `stress` their boxes can lie over each other, and the chart then says how many do.
@@ -152,8 +155,96 @@ analyses: { health: { builtin: 'derive', table: 'items', name: 'health', column:
 
 Without the renderer it is `<VizNetwork node={boxNode()} layout={autoLayout(layered)} nodeChannels={{ subtitle: { field: 'what' } }} … />`. The name comes from `NetworkNode.label`, and the other columns are read from `NetworkNode.row`.
 
+## Going inside a box
+
+Things are inside departments, and departments inside areas. A press on a box opens the map inside it, and everything else on the page follows. Below is a whole page: a small shop, its departments, the things in them, and a list of faults. The two blocks are one program.
+
+```html
+<div id="shop"></div>
+<ul id="faults"></ul>
+```
+
+`levels` names the columns that say what a row is inside of, outermost first. **A box is made from the values alone.** It then shows its name and how many it holds. A box with a status needs a row of its own, so say `boxRows: true`: a row whose key is its last level value describes that box.
+
+```js
+import { buildDashboard } from 'vizfootprint/def';
+
+const things = [
+  // the boxes, each with a row for how it is doing
+  ['Front', 'Front', null, 'open', 'good'], ['Back', 'Back', null, 'one stopped', 'bad'], ['Bakery', 'Back', 'Bakery', 'one stopped', 'bad'],
+  // the things in them, and a van that is in none
+  ['door', 'Front', null, 'open', 'good'], ['till', 'Front', null, 'open', 'good'], ['oven', 'Back', 'Bakery', 'stopped', 'bad'],
+  ['mixer', 'Back', 'Bakery', 'open', 'good'], ['shelf', 'Back', null, 'low', 'warning'], ['van', null, null, 'open', 'good'],
+].map(([thing, area, dept, state, health]) => ({ thing, area, dept, state, health }));
+const asks = [['door', 'till'], ['till', 'oven'], ['till', 'shelf'], ['mixer', 'oven'], ['oven', 'shelf'], ['shelf', 'van']].map(([from, to], at) => ({ ask: at + 1, from, to }));
+const faults = [['The door sticks', 'door'], ['Too hot', 'oven'], ['Loud', 'mixer'], ['Light is out', 'shelf']].map(([fault, thing]) => ({ fault, thing }));
+
+const session = buildDashboard({
+  data: { things: { rows: things, key: 'thing', levels: ['area', 'dept'], boxRows: true }, asks: { rows: asks, key: 'ask' }, faults: { rows: faults, key: 'fault' } },
+  defaultTable: 'things',
+  actors: { shop: { actor: 'user' }, faults: { actor: 'user' } },
+  encodings: [
+    { viewId: 'shop', chartKind: 'network', channels: ['key'], layers: [
+      { layerId: 'asks', table: 'asks', chartKind: 'network', channels: ['key', 'source', 'target'], initial: { key: 'ask', source: 'from', target: 'to' } },
+      { layerId: 'things', table: 'things', chartKind: 'network', channels: ['key', 'status', 'tone'], initial: { key: 'thing', status: 'state', tone: 'health' } },
+    ] },
+    { viewId: 'faults', chartKind: 'table', channels: ['x'], layers: [{ layerId: 'list', table: 'faults', chartKind: 'table', channels: ['x'] }] },
+  ],
+  capabilities: [{ viewId: 'shop', canProbe: true, encodings: ['point', 'match', 'cell'] }],
+  relations: [
+    { from: { table: 'asks', column: 'from' }, to: { table: 'things', column: 'thing' }, end: 'source' },
+    { from: { table: 'asks', column: 'to' }, to: { table: 'things', column: 'thing' }, end: 'target' },
+    { from: { table: 'faults', column: 'thing' }, to: { table: 'things', column: 'thing' } },
+  ],
+}).createSession();
+```
+
+`networkMaps` knows which map the pick opens and brings the parts that draw it. Pass its whole state on as `maps`, each time it changes. Write `emission => view.emit(address, emission)` and not `void view.emit(address, emission)`: a map waits for the answer, so it can say a refusal and send a quick second key after the first.
+
+```js
+import { layered } from 'vizfootprint/analysis';
+import { autoLayout, bindRenderer, boxNode, createSessionView, networkMaps, networkRenderer, selectionForView, sessionSource } from 'vizfootprint/ui';
+
+const tables = { things, asks };
+const view = createSessionView(sessionSource(session), { as: 'user' });
+await view.refresh();
+const maps = networkMaps(session, view, { views: { nodes: 'shop~things', edges: 'shop~asks' } });
+
+const callbacksFor = address => ({ emit: emission => view.emit(address, emission), hover() {}, navigate() {}, reencodeRequest() {} });
+const renderer = networkRenderer({ node: boxNode(), layout: autoLayout(layered), edgeKeyField: 'ask' });
+const { view: chart } = bindRenderer(renderer, document.querySelector('#shop'), {
+  viewId: 'shop', callbacks: callbacksFor('shop'), layers: { layerIds: ['asks', 'things'], callbacksFor },
+});
+
+async function update() {
+  const { selections, views, encodings } = view.getState();
+  const layers = views.find(({ viewId }) => viewId === 'shop').layers.map(({ layerId, table, ends }) => (
+    { layerId, table, ends, encodings: encodings[`shop~${layerId}`], rows: tables[table], selection: selectionForView(selections, `shop~${layerId}`) }
+  ));
+  chart.update({ layers, maps: maps.getState(), rows: [], encodings: {}, selection: selectionForView(selections, 'shop'), hover: null, theme: {}, size: { width: 560, height: 420 } });
+  const { rows } = await session.viewQuery({ viewId: 'faults~list' });
+  document.querySelector('#faults').replaceChildren(...rows.map(({ fault }) => Object.assign(document.createElement('li'), { textContent: fault })));
+}
+const stop = maps.subscribe(update);
+await update();
+```
+
+Import `vizfootprint/ui/styles.css` once. When the chart goes away, call `stop()`, `maps.dispose()` and `chart.unmount()`. In React it is `<VizNetwork maps={state} … />`, beside `layout` and the other props.
+
+What a person can do on a map, with the pointer and with the keys, is [one table for every drawing](../../binding/network/README.md#going-inside-a-box). The path on top is part of the chart.
+
+1. **Every step is one ordinary select, sent through the chart's own `emit`.** Undo, a step in time, a replay and the assistant go inside and out the same way, because the open map is worked out from the pick and kept nowhere.
+2. **The answer comes late, and a person may be elsewhere by then.** A key or a press waits for the answer of the one before it. Then it is recorded only when the map stands as that step left it. A step in another chart, as a pick in a list, does not matter. After a step back in time, somebody else's step on this map, or another change of the dashboard it is not recorded, and the words say so. The keyboard goes along to the map that a step asked for, and to no other. Without an answer each key is sent at once.
+3. **`maps` needs `layout`.** Without one the chart says so and draws nothing. The limits of 1,000 nodes and 4,000 lines count the open map, and a table may be larger.
+4. **A line that stands for others** says how many: "stands for 3 lines". With kinds it has the look of a kind only when all of them have that kind. For edges of several kinds it is two thin lines side by side, the legend shows that line as `several kinds`, and its words count each kind.
+5. **A box or a line fades only when nothing it stands for is left** by the other charts.
+6. **What a map cannot show is said:** an edge that is selected and not on it, a box that is gone, edges inside one box.
+7. **While rows load the drawing stays its size, empty,** and the keyboard keeps its place. A read the session refused is said in the session's words, and no flat network is drawn in its place.
+8. **A walk is not offered on a map.** An exported picture holds the open map and the legend, and not the path.
+9. **Nothing opens without a voice for the nodes layer,** and then no word promises it.
+
 ## Checks
 
-`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. `autoLayout.test.tsx` counts how often a layout runs and scrolls the frame. `letGo.test.tsx` lets go of a node and an edge on a real session, with a slow source and with a step back in between. Three browser tests, `ui/gallery/networkArrows`, `ui/gallery/networkBoxes` and `ui/gallery/edgeKinds`, look at it in light, dark and forced colours.
+`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. `autoLayout.test.tsx` counts how often a layout runs and scrolls the frame. `letGo.test.tsx` lets go of a node and an edge on a real session, with a slow source and with a step back in between. `guide.test.ts` runs the page above, `inside.generated.test.tsx` walks random tables against a second, slower way to each map, `onMap.test.ts` checks over 4,000 random tables which mark of the host stands for which edge, `insideStates.test.tsx` holds the edge cases, `insideLate.test.tsx` steps back in time at every moment before an answer, and `noLevels.bytes.test.tsx` holds a dashboard without `levels` to its bytes. Four browser tests, `ui/gallery/networkArrows`, `ui/gallery/networkBoxes`, `ui/gallery/edgeKinds` and `ui/gallery/networkInside`, look at it in light, dark and forced colours.
 
 Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork ui/src/charts/VizNetwork.test.tsx` from the repository root.

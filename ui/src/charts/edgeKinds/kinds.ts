@@ -17,6 +17,9 @@ const kindOf = (name: string, label: string, line: EdgeLine, light = false): Net
 /** An edge whose cell is empty. Solid, whatever the other kinds take. */
 export const NO_KIND: NetworkEdgeKind = { label: 'no kind given', line: 'solid', light: false, dash: '' };
 
+/** What a line looks like that stands for edges of several kinds. No host can give this line to a kind of its own. */
+export const SEVERAL_KINDS: NetworkEdgeKind = { label: 'several kinds', line: 'double', light: false, dash: '' };
+
 /** The name of the kind a cell holds, or nothing for one with nothing to see. An edge is drawn whatever its cell holds, so an odd value (`NaN`, a list) is a kind too. */
 export function kindName(cell: unknown): string | undefined {
   const value = groupValueOf(cell);
@@ -82,8 +85,9 @@ export const kindWords = ({ name, label }: NetworkEdgeKind): string => (name ===
 
 /**
  * ONE LINE THAT STANDS FOR SEVERAL ROWS. It has the look of a kind only when every row under it is of that kind, because
- * any look would otherwise say something of rows it is not true of. Then it is the plain line, and its words say how
- * many kinds it stands for and count each, in the order they come: `2 kinds: 3 By van, 1 By bike`.
+ * that look would otherwise say something of rows it is not true of. Rows of several kinds have a look of their own
+ * ({@link SEVERAL_KINDS}), and the words count each kind in the order they come: `Several kinds: 3 By van, 1 By bike`.
+ * Edges with no kind count as one of them here, as they do in the legend.
  */
 export function kindsTogether(rows: readonly NetworkEdgeKind[]): KindsUnderLine {
   const counts = new Map<string | undefined, { readonly kind: NetworkEdgeKind; count: number }>();
@@ -95,6 +99,5 @@ export function kindsTogether(rows: readonly NetworkEdgeKind[]): KindsUnderLine 
   const [first, ...more] = counts.values();
   if (!first) return { words: '' };
   if (more.length === 0) return { kind: first.kind, words: kindWords(first.kind) };
-  const named = counts.size - Number(counts.has(undefined));
-  return { words: `${named} ${named === 1 ? 'kind' : 'kinds'}: ${[...counts.values()].map(({ kind, count }) => `${numberText(count)} ${kind.name === undefined ? 'with no kind' : kind.label}`).join(', ')}` };
+  return { kind: SEVERAL_KINDS, words: `Several kinds: ${[...counts.values()].map(({ kind, count }) => `${numberText(count)} ${kind.name === undefined ? 'with no kind' : kind.label}`).join(', ')}` };
 }

@@ -1250,6 +1250,23 @@
 :where(.vzf) .vzf-net-edge.vzf-net-light:is(.vzf-net-pointed, .vzf-selected) {
   stroke-width: 2.75;
 }
+/* One line for edges of several kinds is two thin ones: a wide line, and the ground drawn along its middle. It stands
+   for others, so it is never selected or left out itself and has two widths. */
+:where(.vzf) .vzf-net-edge.vzf-net-double {
+  stroke-width: 4;
+}
+:where(.vzf) .vzf-net-edge.vzf-net-double.vzf-net-pointed {
+  stroke-width: 5.5;
+}
+:where(.vzf) .vzf-net-gap {
+  stroke: var(--vzf-surface);
+  stroke-width: 1.5;
+}
+/* the wider line needs a larger arrowhead */
+:where(.vzf) .vzf-net-edge.vzf-net-double polygon {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
 :where(.vzf) .vzf-net-body {
   transition: opacity 0.15s ease;
 }
@@ -1291,6 +1308,24 @@
   outline: 2px solid var(--vzf-ink);
   outline-offset: -2px;
 }
+/* the second press of a double click lands on another map, so it must mark no text there */
+:where(.vzf) .vzf-net-maps .vzf-net-picture {
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* on a map of boxes the path, the notes and the legend take their room from the map. It keeps some, and then the chart grows */
+:where(.vzf) .vzf-net-maps {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--vzf-net-height);
+}
+:where(.vzf) .vzf-net-maps > * {
+  flex: none;
+}
+:where(.vzf) .vzf-net-maps > .vzf-net-scroll {
+  flex: 1 1 0;
+  min-height: calc(var(--vzf-net-height) / 4);
+}
 /* around a line the ring is a wide band under it */
 :where(.vzf) .vzf-net-links .vzf-net-ring {
   stroke: var(--vzf-brand);
@@ -1322,6 +1357,9 @@
   }
   :where(.vzf) :is(.vzf-net-picture, .vzf-net-below) :is(.vzf-tick, .vzf-net-edge-label, .vzf-net-node-label) {
     fill: CanvasText;
+  }
+  :where(.vzf) .vzf-net-gap {
+    stroke: Canvas;
   }
   /* it keeps the dash of its kind, so the colour alone says it */
   :where(.vzf) .vzf-net-edge.vzf-net-kind.vzf-excluded {
@@ -1357,6 +1395,7 @@
 }
 :where(.vzf) .vzf-net-box .vzf-net-box-name { fill: var(--vzf-ink); font-weight: 600; }
 :where(.vzf) .vzf-net-box-ground { fill: var(--vzf-surface); stroke: var(--vzf-ink-faint); }
+:where(.vzf) .vzf-net-box-sides { stroke: var(--vzf-ink-faint); }
 :where(.vzf) .vzf-net-box-pill { fill: var(--vzf-surface-2); }
 :where(.vzf) .vzf-net-box-sign.vzf-tone-good { fill: var(--vzf-ok); }
 :where(.vzf) .vzf-net-box-sign.vzf-tone-warning { fill: var(--vzf-clay); }
@@ -1368,6 +1407,7 @@
 @media (forced-colors: active) {
   :where(.vzf) .vzf-net-box :is(text, .vzf-net-box-name) { fill: CanvasText; }
   :where(.vzf) .vzf-net-box-ground { fill: Canvas; stroke: CanvasText; }
+  :where(.vzf) .vzf-net-box-sides { stroke: CanvasText; }
   :where(.vzf) .vzf-net-box-pill { fill: Canvas; stroke: CanvasText; }
   :where(.vzf) .vzf-net-box .vzf-net-box-sign { fill: CanvasText; }
   :where(.vzf) .vzf-net-box-sign-mark { stroke: Canvas; }

@@ -19,7 +19,13 @@ export interface RendererArrangement {
 /** Outgoing renderer gestures. A host supplying onArrange owns the layout write. */
 export interface RendererCallbacks {
   onArrange?(change: RendererArrangement): void;
-  /** A selection gesture, as the unchanged R3 emission (DATA space, no clause). */
+  /**
+   * A selection gesture, as the unchanged R3 emission (DATA space, no clause).
+   *
+   * An answer returned here is heard. `{ ok: true }` or `{ ok: false, sentence }`, or a promise of either, as
+   * `SessionView.emit` gives it: a renderer that says what became of a step waits for it and says the refusal. The map
+   * of a network with boxes does. A host that returns nothing is asked for nothing: the step is sent and nothing is claimed.
+   */
   emit(emission: ChartEmission): void;
   /**
    * Ephemeral hover keys (row ids), or null when the pointer leaves. NEVER

@@ -1,5 +1,6 @@
 import type { DeclaredEnds, NoteDecl, ResolvedChannel, TitledColumn } from 'vizfootprint/def';
 import type { ViewSort, ViewWindow } from 'vizfootprint/session';
+import type { NetworkInsideState } from '../../adapter/networkInside.js';
 import type { RenderRow, RenderSelection } from './selection.js';
 
 /** The channel→field fold at the cursor, as a renderer receives it (`x: 'price'`). */
@@ -176,6 +177,14 @@ export interface RenderState {
    * (a view with no `sort` served), and leave it out to let the table use `arrangement` or its own header state.
    */
   readonly sort?: ViewSort | null;
+  /**
+   * Experimental. Where a person is in a network with boxes: the state of `networkMaps(session, view, { views })`, whole,
+   * also while it loads. A host updates the renderer when that state changes. Only `networkRenderer` reads it, and only
+   * with its `layout` option. Absent = the whole network on one map, as before.
+   *
+   * `drawing` is what `networkMaps` adds for the chart. It is not spelled out here, so a renderer that reads this contract needs no React.
+   */
+  readonly maps?: NetworkInsideState & { readonly drawing: object };
   /** Why a recorded sort is not applied (`ViewInfo.sortNote`, the adapter's `ViewView.sortNote`): the table says it. Absent otherwise. */
   readonly sortNote?: string;
   /**

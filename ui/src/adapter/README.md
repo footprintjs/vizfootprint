@@ -352,7 +352,7 @@ facts standing.
 **Experimental.** `networkInside(session, view, request)` of `vizfootprint/ui/binding` says where a person is in a network whose node table declares `levels`. Somebody who draws such a network would otherwise keep the open box in a state of their own, and then one step is two acts and one Back lands in the wrong place.
 
 ```ts
-const inside = networkInside(session, view, { views: { nodes: 'map~places', edges: 'map~asks' }, columns: { source: 'from', target: 'to' }, directed: true });
+const inside = networkInside(session, view, { views: { nodes: 'map~places', edges: 'map~asks' } });
 inside.subscribe(() => {
   const now = inside.getState();
   if (now.status === 'ready') draw(now.map, now.columns); // now.map.path → ['back', 'bakery']
@@ -365,7 +365,7 @@ inside.subscribe(() => {
 | `refused` | `rejected` says why, in the session's own words where the session refused |
 | `ready` | `map` is the open map, an ordinary network. `reason` says why a pick shows the first map: `gone` or `no-place` |
 
-1. **The key and the levels are the session's word.** They come from the table in the view's state. The request names only the two layers and the two columns of the edge table.
+1. **The key and the levels are the session's word.** They come from the table in the view's state. The request names only the two layers. The two columns of the edge table and the direction are the ones the relations declare with `end`. A host may give `columns` and `directed` itself, and what it gives wins. When neither says which columns they are, the answer is `refused`.
 2. **The rows are read with nobody's clause**, at the step in view, so a filter elsewhere never changes the shape of a map.
 3. **The pick is the only thing that says where.** The map is worked out from the node layer's own pick each time and is kept nowhere. A reader made fresh at any step gives the same map.
 4. **When rows are read again.** The door writes down what the rows of a step depend on: the two tables, the version and length of their sources, the analyses that landed on the way there, and at an earlier step how far a growing source had come. The same text means the same rows, so a pick or a step back reads nothing. A pick on a column that was not read adds that column, once.

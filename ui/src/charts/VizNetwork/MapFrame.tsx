@@ -4,9 +4,10 @@
  */
 import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { NetworkMark, NetworkPicture } from 'vizfootprint/interaction';
-import { sameMark } from '../../binding/network/frame.js';
+import { mapIn, sameMark, samePath, type NetworkFrame } from '../../binding/network/frame.js';
 import { followed } from '../../binding/network/surface.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
+import { useTextScale } from '../../theme/TextScale.js';
 import { MarginNotes, NOTE_STEP, type NoteGroup } from '../frameWarnings/MarginNotes.js';
 import { bringIntoView, centreInView, shownPart } from '../locate/scrolled.js';
 import { screenBoxOf, screenMapOf } from '../locate/viewport.js';
@@ -23,6 +24,8 @@ export interface MapFrameProps {
   readonly focused: NetworkMark | undefined;
   readonly height: number;
   readonly groups: readonly NoteGroup[];
+  /** What knows the marks on a map of boxes again. Without it a mark is known by its key. */
+  readonly boxes?: NetworkFrame['boxes'];
   readonly children: ReactNode;
 }
 
@@ -41,32 +44,37 @@ function boxIn(picture: NetworkPicture, mark: NetworkMark): SvgBox {
 /** The same from the corner of the map, which is where the frame scrolls from. */
 const spotOf = ({ left, top, right, bottom }: SvgBox, { x, y }: MapBox): string => [left - x, top - y, right - x, bottom - y].join();
 
-export function MapFrame({ svg, drawn: { picture, map }, focused, height, groups, children }: MapFrameProps) {
+export function MapFrame({ svg, drawn: { network, picture, map }, focused, height, groups, boxes, children }: MapFrameProps) {
   const opened = useRef(false);
-  const kept = useRef<{ readonly focused: NetworkMark | undefined; readonly mark: NetworkMark | undefined; readonly picture: NetworkPicture; readonly spot: string | undefined }>();
+  const kept = useRef<{ readonly focused: NetworkMark | undefined; readonly mark: NetworkMark | undefined; readonly picture: NetworkPicture; readonly spot: string | undefined; readonly path: readonly unknown[] | undefined; readonly emptied?: boolean }>();
 
   /** Bring the mark of the keyboard into view, or open the map. After a change of size only a mark that was in view `before` it. */
   function show(before?: { readonly clientWidth: number; readonly clientHeight: number }) {
     const frame = frameOfMap(svg.current!), { mark, picture: shown } = kept.current!;
     // a large map opens where the keyboard begins: the corner of a wide one may be empty
     const at = mark ?? (opened.current ? undefined : shown.next(undefined, 'Home'));
-    const toPage = at && frame.clientWidth > 0 && frame.clientHeight > 0 && screenMapOf(svg.current!);
-    if (!toPage) return; // nothing to go to, or no room yet: a closed tab
-    const box = screenBoxOf(toPage, boxIn(shown, at));
-    if (!opened.current) centreInView(frame, box);
-    else if (!before || shownPart(frame, box, before)) bringIntoView(frame, box, AROUND);
+    if (!at || !(frame.clientWidth > 0 && frame.clientHeight > 0) || !screenMapOf(svg.current!)) return; // nothing to go to, or no room yet: a closed tab
+    const place = () => screenBoxOf(screenMapOf(svg.current!)!, boxIn(shown, at)), opens = !opened.current;
+    if (opens) centreInView(frame, place());
+    // also when it opens: of a mark that is wider than the frame, a person sees the left side and never the middle alone
+    if (opens || !before || shownPart(frame, place(), before)) bringIntoView(frame, place(), AROUND);
     opened.current = true;
   }
 
   // The map moves when the keyboard goes to another mark, or when that mark moves. Other new rows leave it where a person left it
   useIsomorphicLayoutEffect(() => {
-    const was = kept.current;
+    const was = kept.current, path = mapIn({ network })?.path;
+    if (was?.path && path) {
+      // on the way into a box or out of it another map opens. While rows load, or when all are gone, the map is still this one
+      if (!samePath(was.path, path)) opened.current = false;
+      else if (!picture.nodes.length) { kept.current = { ...was, emptied: true }; return; }
+    }
     // new rows are drawn before the surface has found the mark in them, so it is followed here too
-    const late = was?.mark && was.picture !== picture && (!focused || focused === was.focused);
-    const mark = late ? followed(was!.mark!, was!.picture, picture) : focused;
+    const late = opened.current && was?.mark && (was.emptied || was.picture !== picture) && (!focused || focused === was.focused);
+    const mark = late ? followed(was!.mark!, was!.picture, picture, boxes?.same) : focused;
     const spot = mark && spotOf(boxIn(picture, mark), map!);
     const stays = opened.current && spot === was!.spot && (late || sameMark(mark, was!.mark));
-    kept.current = { focused, mark, picture, spot };
+    kept.current = { focused, mark, picture, spot, path };
     if (!stays) show();
   }, [focused, picture]);
 
@@ -86,13 +94,14 @@ export function MapFrame({ svg, drawn: { picture, map }, focused, height, groups
     // `show` reads refs only: one observer for the life of the frame
   }, [svg]);
 
-  const lines = groups.reduce((n, { notes }) => n + notes.length, 0);
-  const room = lines === 0 ? 0 : PAD.t + (lines - 1) * NOTE_STEP + PAD.b / 2;
+  // the lines stand as far apart as their letters are large
+  const scale = useTextScale(), lines = groups.flatMap(({ className, notes }) => notes.map((note) => ({ className, notes: [note] })));
+  const room = lines.length === 0 ? 0 : (PAD.t + (lines.length - 1) * NOTE_STEP + PAD.b / 2) * scale;
   const { width, height: high } = map!;
   const sizes = { height: Math.max(0, height - room), '--vzf-map-width': `${width}px`, '--vzf-map-height': `${high}px` } as CSSProperties;
   return (
     <>
-      {room > 0 && <svg className="vzf-net-notes" width="100%" height={room}><MarginNotes groups={groups} x={PAD.l} y={PAD.t} /></svg>}
+      {room > 0 && <svg className="vzf-net-notes" width="100%" height={room}>{lines.map((line, at) => <MarginNotes key={at} groups={[line]} x={PAD.l} y={(PAD.t + at * NOTE_STEP) * scale} />)}</svg>}
       <div className="vzf-net-scroll" style={sizes}>{children}</div>
     </>
   );
