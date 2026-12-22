@@ -21,7 +21,7 @@ export type ChartRecommendation = { readonly ok: false; readonly reason: string 
   readonly source: 'auto' | 'consumer';
   readonly alternatives: readonly IntentChartKind[];
   readonly unused: readonly { readonly field: string; readonly reason: string }[];
-  /** What the supplied counts could not settle, as sentences. Absent when nothing was left open. */
+  /** What the supplied counts could not settle, as sentences. Absent when no missing count could change the answer. */
   readonly unchecked?: readonly string[];
 };
 

@@ -11,7 +11,9 @@
  * (3)/(4) run the REAL landed layers (session + tool port + agentfootprint Agent
  * over the mock) — the same modules the server ships.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import dns from 'node:dns';
+import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -83,6 +85,31 @@ describe('demo-agent server + bundle', () => {
     }
     expect(await (await fetch(handle.url + '/api/state')).json()).toEqual(before);
     expect((await send('/api/reset', handle.url)).status).toBe(200); // its own page
+  });
+
+  it('lets no other site show its pages in a frame, where a click meant for that site would ask here', async () => {
+    for (const page of ['/', '/debug', '/debug?embed=1', '/nope']) {
+      const { headers } = await fetch(handle.url + page);
+      expect(headers.get('content-security-policy'), page).toBe("frame-ancestors 'self'");
+      expect(headers.get('x-frame-options'), page).toBe('SAMEORIGIN');
+    }
+  });
+
+  it('answers at the name it was started on, and never at another name pointed here', { timeout: 60_000 }, async () => {
+    const lookup = vi.spyOn(dns, 'lookup').mockImplementation(((_name: string, _options: unknown, done: (error: null, address: string, family: number) => void) => done(null, '127.0.0.1', 4)) as typeof dns.lookup);
+    const named = await startServer({ port: 0, mock: true, host: 'my-computer.example' });
+    lookup.mockRestore();
+    const status = (host: string, path: string) => new Promise<number>((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: named.port, path, headers: { host: `${host}:${named.port}` } }, res => { res.resume(); resolve(res.statusCode!); }).once('error', reject);
+    });
+    try {
+      for (const path of ['/', '/api/state', '/api/trace']) {
+        expect(await status('my-computer.example', path), path).toBe(200);
+        expect(await status('elsewhere.example', path), path).toBe(403);
+      }
+    } finally {
+      await named.close();
+    }
   });
 
   it('serves the page, the app bundle, the CSV, and /api/state with 200', async () => {

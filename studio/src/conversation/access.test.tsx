@@ -50,8 +50,10 @@ it('says once how many results have no chart', () => {
   const lost = (resultId: string) => ({ ...a, resultId, rows: [] });
   const ui = render(<ConversationDashboard conversation="A" state={addResult(state, lost('one'))} resolve={() => a} />);
   expect(ui.getByRole('status').textContent).toBe('Latest result unavailable');
-  ui.rerender(<ConversationDashboard conversation="A" state={[lost('one'), lost('two'), lost('three')].reduce(addResult, state)} resolve={() => a} />);
-  expect(ui.getByRole('status').textContent).toBe('3 latest results unavailable');
+  for (const names of [['one', 'two'], ['one', 'two', 'three']]) {
+    ui.rerender(<ConversationDashboard conversation="A" state={names.map(lost).reduce(addResult, state)} resolve={() => a} />);
+    expect(ui.getByRole('status').textContent).toBe(`${names.length} latest results unavailable`);
+  }
   expect(ui.getByText(a.title)).toBeTruthy();
 });
 

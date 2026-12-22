@@ -103,6 +103,10 @@ export async function startServer({ port = DEFAULT_PORT, host, mock, provider } 
   let analyst = core.createAnalyst({ csv: CSV, mock: useMock, provider });
 
   const server = http.createServer((req, res) => {
+    // No other site may show these pages in a frame: a click meant for that site would press a button here, and the
+    // question would then come from the demo's own page. The dashboard frames its own debugger, hence "self".
+    res.setHeader('content-security-policy', "frame-ancestors 'self'");
+    res.setHeader('x-frame-options', 'SAMEORIGIN');
     void (async () => {
       try {
         const url = (req.url ?? '/').split('?')[0];

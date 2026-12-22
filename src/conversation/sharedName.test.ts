@@ -51,6 +51,20 @@ describe('two results under one panel name', () => {
     }
   });
 
+  it('says so too when the owner was dismissed and has moved on, and keeps the owner dismissed', () => {
+    const dismissed = dismissPanel(first, first.panels[0]!.id);
+    for (const movedOn of [{ ...loans, revision: 2, rows: [] }, { ...loans, revision: 2 }]) {
+      const state = addResult(dismissed, movedOn);
+      const next = addResult(state, careless(visits));
+      expect(next.latest.find(head => head.resultId === 'visits')).toMatchObject({ id: null, snapshot: null });
+      expect(next.panels).toEqual(state.panels);
+      const back = addResult(next, careless({ ...loans, revision: 3 }));
+      expect(back.latest[0]).toMatchObject({ resultId: 'loans', id: first.panels[0]!.id });
+      expect(back.panels.some(panel => panel.id === first.panels[0]!.id)).toBe(false);
+      expect(reopen(back)).toEqual(back);
+    }
+  });
+
   it('does not rename a saved panel to the name of another result', () => {
     const state = reloaded(addResult(first, visits));
     expect(addResult(state, careless(visits))).toBe(state);

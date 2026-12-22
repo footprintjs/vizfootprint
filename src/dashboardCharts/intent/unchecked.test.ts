@@ -15,6 +15,9 @@ function columnsOf(rows: number): Counts[] {
 const distinct = (column: Counts) => column.cardinality === column.nonMissing;
 const measured = (rows: number, keys: readonly Table[]) => keys.flatMap(key => columnsOf(rows).map(value => [...key, value]));
 
+const pairs = (rows: number) => measured(rows, columnsOf(rows).flatMap(x => columnsOf(rows).map(y => [x, y]))
+  .filter(([x, y]) => x!.cardinality * y!.cardinality >= x!.nonMissing + y!.nonMissing - rows));
+
 /** The tables each goal can meet. The host's own declarations are true of them: a grain names one row, a map lists its regions. */
 const goals: Record<string, { sizes: readonly number[]; types: readonly string[]; more?: Partial<ChartRequest>; tables: (rows: number) => Table[] }> = {
   compare: {
@@ -25,11 +28,8 @@ const goals: Record<string, { sizes: readonly number[]; types: readonly string[]
     sizes: [1, 2, 3, 24], types: ['date', 'number'], more: { grain: { keys: ['first'], unit: 'books' } },
     tables: rows => measured(rows, columnsOf(rows).filter(distinct).map(key => [key])),
   },
-  matrix: {
-    sizes: [1, 2, 3], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } },
-    tables: rows => measured(rows, columnsOf(rows).flatMap(x => columnsOf(rows).map(y => [x, y]))
-      .filter(([x, y]) => x!.cardinality * y!.cardinality >= x!.nonMissing + y!.nonMissing - rows)),
-  },
+  matrix: { sizes: [1, 2, 3], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } }, tables: pairs },
+  grouped: { sizes: [1, 2, 3], types: ['string', 'string', 'number'], more: { grain: { keys: ['first', 'second'], unit: 'books' } }, tables: pairs },
   relationship: { sizes: [1, 2, 3, 24], types: ['number', 'number'], tables: rows => measured(rows, columnsOf(rows).map(x => [x])) },
   distribution: { sizes: [1, 2, 3, 24], types: ['number'], tables: rows => measured(rows, [[]]) },
   geography: {
@@ -40,14 +40,14 @@ const goals: Record<string, { sizes: readonly number[]; types: readonly string[]
   },
 };
 
-it.each(['compare', 'trend', 'matrix', 'relationship', 'distribution', 'geography'] as const)('%s: silent exactly when no count left out could refuse the chart', intent => {
+it.each(['compare', 'trend', 'grouped', 'matrix', 'relationship', 'distribution', 'geography'] as const)('%s: silent exactly when no count left out could refuse the chart or bring in another', intent => {
   const { sizes, types, more, tables } = goals[intent]!;
   const ask = (counts: readonly Partial<Counts>[]) => recommendChart({
     intent, ...more, columns: types.map((type, i) => ({ name: NAMES[i]!, type, ...counts[i] })),
   } as ChartRequest);
   // A table can hold one row more than the counts show.
-  const refused = [...new Set(sizes.flatMap(rows => [rows, rows + 1]))].flatMap(tables).filter(table => !ask(table).ok);
-  expect(refused.length).toBeGreaterThan(0);
+  const counted = [...new Set(sizes.flatMap(rows => [rows, rows + 1]))].flatMap(tables).map(table => ({ table, answer: ask(table) }));
+  expect(counted.some(({ answer }) => !answer.ok)).toBe(true);
   const wrong = new Set<string>();
   const seen = new Set<string>();
   let silent = 0;
@@ -63,7 +63,7 @@ it.each(['compare', 'trend', 'matrix', 'relationship', 'distribution', 'geograph
       const answer = ask(known);
       if (!answer.ok) continue;
       if (!('unchecked' in answer)) silent++;
-      const possible = refused.some(full => full.every((column, i) =>
+      const possible = counted.some(full => (!full.answer.ok || full.answer.chartKind !== answer.chartKind) && full.table.every((column, i) =>
         (Object.keys(known[i]!) as (keyof Counts)[]).every(key => known[i]![key] === column[key])));
       if (possible !== !!answer.unchecked?.length) wrong.add(`${text} ${answer.unchecked}`);
     }
@@ -91,6 +91,33 @@ it('names the counts to supply, and falls silent once they are there', () => {
   const counted = recommendChart({ intent: 'compare', grain, columns: [{ name: 'desk', type: 'string', ...counts }, { ...wait, ...counts }] });
   expect(counted.ok).toBe(true);
   expect(counted).not.toHaveProperty('unchecked');
+});
+
+it('says that nobody counted the groups when bars were left out for it, and only where bars can be drawn', () => {
+  const counts = { rows: 12, nonMissing: 12 };
+  const compare = (groups?: number, available?: ChartRequest['available']) => recommendChart({
+    intent: 'grouped', grain: { keys: ['desk', 'shift'], unit: 'min' }, ...(available && { available }),
+    columns: [
+      { name: 'desk', type: 'string', ...counts }, { name: 'shift', type: 'string', ...counts, ...(groups && { cardinality: groups }) },
+      { name: 'wait', type: 'number', unit: 'min', ...counts },
+    ],
+  });
+  expect(compare()).toMatchObject({ ok: true, chartKind: 'heatmap', alternatives: [], unchecked: [
+    'Could not check that "shift" has at most 8 groups, which side-by-side bars need. Supply its distinct count.',
+  ] });
+  for (const [answer, chartKind] of [[compare(3), 'bar'], [compare(9), 'heatmap'], [compare(undefined, ['heatmap']), 'heatmap']] as const) {
+    expect(answer).toMatchObject({ ok: true, chartKind });
+    expect(answer).not.toHaveProperty('unchecked');
+  }
+});
+
+it('takes what the host declares as given: a map lists its own regions', () => {
+  const answer = recommendChart({
+    intent: 'geography', region: 'state', geometry: { field: 'state', values: ['Ohio'], featureKeys: ['Ohio', 'Utah'] },
+    columns: [{ name: 'state', type: 'string', rows: 50, nonMissing: 50 }],
+  });
+  expect(answer).toMatchObject({ ok: true, chartKind: 'map' });
+  expect(answer).not.toHaveProperty('unchecked');
 });
 
 it('asks for no count that is already there or that the others settle', () => {

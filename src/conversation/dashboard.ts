@@ -54,9 +54,13 @@ export function addResult(state: ConversationState, result: ConversationResult):
   return seal({ ...base, latest, panels });
 }
 
-/** One name, one result stream. A host that repeats a name must not take the place of another result. */
-function belongsToAnother({ latest, panels }: ConversationState, { id, resultId }: ConversationPanel) {
-  return [...latest, ...panels].some(item => item.id === id && item.resultId !== resultId);
+/**
+ * One name, one result stream. A host that repeats a name must not take the place of another result. A dismissed name
+ * does not say whose it was, but nobody can have dismissed a result that was never delivered before.
+ */
+function belongsToAnother({ latest, panels, dismissed }: ConversationState, { id, resultId }: ConversationPanel) {
+  return [...latest, ...panels].some(item => item.id === id && item.resultId !== resultId)
+    || (dismissed.includes(id) && !latest.some(item => item.resultId === resultId));
 }
 
 /** Put one panel under the name this page load gives it. Keep its position and its dismissal. */
