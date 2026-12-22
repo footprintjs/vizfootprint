@@ -8,7 +8,8 @@ export interface D3Selection<D> {
 }
 
 export interface D3Options<D> extends Pick<BoundDescription, 'channels' | 'title'> {
-  readonly kind: 'bar' | 'line' | 'scatter';
+  /** `'network'` is experimental. Its marks are the nodes, and a node's measure is the number of edges that touch it. */
+  readonly kind: 'bar' | 'line' | 'scatter' | 'network';
   /** Pure projection of a drawn value. Return undefined for an undrawn or clipped datum.
    * Use a stable, private key from the datum. Only label, measure and outline can be shared.
    * A scatter's measure is read out with its plain digits unless the datum says plain: false. */
@@ -24,12 +25,13 @@ export type D3Adapter<D> = ChartContextAdapter & {
 };
 
 const svg = 'http://www.w3.org/2000/svg';
+/** The elements a mark of each kind may be. A node is a circle or a box. */
+const TAGS: Readonly<Record<D3Options<unknown>['kind'], readonly string[]>> = { bar: ['rect'], line: ['circle'], scatter: ['circle'], network: ['circle', 'rect'] };
 
 function picture<D>(
   root: Element | null, selection: D3Selection<D>, { kind, mark: project }: Pick<D3Options<D>, 'kind' | 'mark'>,
   omitted: number, current: () => boolean,
 ) {
-  const tag = kind === 'bar' ? 'rect' : 'circle';
   if (!Number.isSafeInteger(omitted) || omitted < 0) return;
   const marks: ScreenMark[] = [];
   const keys = new Set<string>();
@@ -44,7 +46,7 @@ function picture<D>(
       if (row === undefined) { omitted++; return; }
       const { key, label, measure, outline = 'none', plain = kind === 'scatter', mean } = row;
       if (!text(key) || keys.has(key) || nodes.has(this) || this.namespaceURI !== svg ||
-          this.localName !== tag || !root.contains(this) || !available(this) || !painted(this)) throw Error();
+          !TAGS[kind].includes(this.localName) || !root.contains(this) || !available(this) || !painted(this)) throw Error();
       keys.add(key);
       nodes.add(this);
       marks.push({ ...copyBar({ label, measure, outline, plain, mean }), key, element: this });
@@ -59,12 +61,12 @@ function picture<D>(
 
 /**
  * Attach once, then call begin() before each data join. Pass the mounted SVG or group
- * and the merged selection of rect bars or circle markers after painting. Omit clipped
+ * and the merged selection of rect bars, circle markers or a network's nodes after painting. Omit clipped
  * or zero-area marks. For a transition, settle only after transition.end() resolves.
  * An interrupted draw stays unavailable. Dispose the binding when the chart is removed.
  */
 export function d3Adapter<D>({ kind, title, channels, mark }: D3Options<D>): D3Adapter<D> {
-  if (!['bar', 'scatter', 'line'].includes(kind)) throw Error('Unsupported D3 chart kind');
+  if (!Object.hasOwn(TAGS, kind)) throw Error('Unsupported D3 chart kind');
   let mounted: { sink: ContextSink } | undefined;
   let generation = 0;
   const attach: ChartContextAdapter = sink => {

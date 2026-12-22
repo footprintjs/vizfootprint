@@ -42,8 +42,9 @@ describe('the colours of a box', () => {
   });
 
   it('with colours the system forces, every part names one, and the name too, whose own rule is the stronger one', () => {
-    const forced = /@media \(forced-colors: active\) \{(?=[^@]*vzf-net-box)([^@]*?)\n\}/.exec(CSS)![1]!;
-    const painted = [...forced.matchAll(/:where\(\.vzf\) ([^{]+) \{([^}]*)\}/g)].map(([, selector, body]) => [selector, body!.trim()]);
+    // the stylesheet has a block of forced colours for each part of the library: here count the rules that name the box
+    const forced = [...CSS.matchAll(/@media \(forced-colors: active\) \{([^@]*?)\n\}/g)].map(([, block]) => block!).join('\n');
+    const painted = [...forced.matchAll(/:where\(\.vzf\) ([^{]+) \{([^}]*)\}/g)].map(([, selector, body]) => [selector, body!.trim()]).filter(([selector]) => selector!.includes('vzf-net-box'));
     expect(painted).toEqual([
       ['.vzf-net-box :is(text, .vzf-net-box-name)', 'fill: CanvasText;'],
       ['.vzf-net-box-ground', 'fill: Canvas; stroke: CanvasText;'],

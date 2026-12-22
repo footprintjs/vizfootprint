@@ -1475,6 +1475,13 @@ Gestures, in plain language:
    click emits and the key the edges point at, so there is nothing to guess
    with) and a frame carrying more than the two tables it draws.
 
+**Experimental: arrows, edges to press and your own marks.** Declare which way
+an edge points and the chart draws arrows. `edgePress` lets a person press and
+select an edge, `node` and `edge` take your own SVG, and `edgeLabelsOnFocus`
+captions one edge at a time. A network that uses one of them is one tab stop with
+the arrow keys inside. One that uses none is unchanged.
+[Every part with an example](src/charts/VizNetwork/README.md)
+
 `networkRenderer` is the first first-party renderer to declare `canLayer`: it
 reads `RenderState.layers`, takes the layer that binds the four endpoint
 positions as the edges and the layer carrying NONE of them as the nodes

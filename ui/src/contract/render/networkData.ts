@@ -3,7 +3,7 @@ import { frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../../charts/binding.js';
 import { cellOf, keyCell, keyLike, num } from '../rowValues.js';
 import type { ChartDomain } from '../../primitives/scales.js';
-import type { NetworkEdge, NetworkNode } from '../../charts/VizNetwork.js';
+import type { NetworkEdge, NetworkNode, VizNetworkProps } from '../../charts/VizNetwork.js';
 import { slotValue } from '../../primitives/slotValues.js';
 
 // ── network (protocol 1.2 — the first first-party renderer that layers) ────────
@@ -29,6 +29,15 @@ export const NETWORK_EDGE_CEILING = 4000;
 export interface NetworkRendererOptions {
   /** The nodes layer's key column, when its layer binds no `key` channel. Default `'id'`. */
   readonly keyField?: string;
+  /**
+   * Experimental. The edges layer's own key column. Naming it lets a person press an edge, and the press lands under the
+   * edges layer. A `key` channel the layer binds does not: it names a column, and asks for nothing.
+   */
+  readonly edgeKeyField?: string;
+  /** Experimental. Draw the nodes yourself (`VizNetworkProps.node`). */
+  readonly node?: VizNetworkProps['node'];
+  /** Experimental. Draw the edges yourself (`VizNetworkProps.edge`). */
+  readonly edge?: VizNetworkProps['edge'];
 }
 
 /** The four endpoint-position channels an EDGE layer binds — `bringOver`'s columns, named by the `network` requirement row. */
@@ -94,14 +103,31 @@ export function nodesOf(rows: readonly RenderRow[], encodings: RenderEncodings, 
   }));
 }
 
+/** Which columns hold an edge's ends, whether they point a way, and whether the layer binds its two channels the other way round. */
+interface EdgeEnds {
+  readonly ends: NonNullable<VizNetworkProps['ends']>;
+  readonly directed: boolean;
+  readonly reversed: boolean;
+}
+
 /**
  * The edges layer's endpoint IDENTITY columns — what each link NAMES, as
- * against the four position columns it is drawn by. One spelling, because two
- * readers ask for them now: the links (whose ends these are) and the walk
- * (whose seed is judged against one of them).
+ * against the four position columns it is drawn by. One reader, because three
+ * ask: the links (whose ends these are), the walk (whose seed is judged against
+ * one of them) and the arrows.
+ *
+ * THE DECLARED DIRECTION WINS over the order the layer binds: `end` in the relations says which column an edge starts
+ * from, and a channel only says which column is drawn. So a layer that binds the two the other way round gets the same
+ * arrows, and one that binds neither takes the declared columns. A layer that binds ANOTHER column draws edges nobody
+ * declared a direction for, so they get none.
  */
-export function endpointKeysOf(layer: RenderLayer): readonly [string, string] {
-  return [boundField(layer.encodings, 'source', 'source'), boundField(layer.encodings, 'target', 'target')];
+export function endsOf({ encodings, ends }: RenderLayer): EdgeEnds {
+  const { source, target } = encodings;
+  if (ends !== undefined && (source ?? ends.source) !== (target ?? ends.target)
+    && [source, target].every((bound) => bound === undefined || bound === ends.source || bound === ends.target)) {
+    return { ends, directed: true, reversed: source === ends.target };
+  }
+  return { ends: { source: boundField(encodings, 'source', 'source'), target: boundField(encodings, 'target', 'target') }, directed: false, reversed: false };
 }
 
 /**
@@ -113,7 +139,8 @@ export function endpointKeysOf(layer: RenderLayer): readonly [string, string] {
 export function endpointKeyOf(layer: RenderLayer, node: NetworkNode): unknown {
   const own = slotValue(node.id, node.cell);
   if (own instanceof Date) return own;
-  const fields = endpointKeysOf(layer);
+  const { ends } = endsOf(layer);
+  const fields = [ends.source, ends.target];
   const keys = layer.rows.flatMap((row) => fields.map((field) => cellOf(row, field)));
   const named = keys.filter((key) => String(key) === node.id);
   if (named.includes(own)) return own;
@@ -127,14 +154,16 @@ export function endpointKeyOf(layer: RenderLayer, node: NetworkNode): unknown {
  * the edges layer's own fold judges (protocol 1.8, `VizNetwork.edgeSelection`).
  */
 export function edgesOf(layer: RenderLayer, endpoints: EndpointFields): NetworkEdge[] {
-  const [sourceField, targetField] = endpointKeysOf(layer);
+  const { ends, reversed } = endsOf(layer);
+  // the four positions are bound beside the two channels, so they turn round with them
+  const at = reversed ? { sx: endpoints.tx, sy: endpoints.ty, tx: endpoints.sx, ty: endpoints.sy } : endpoints;
   const edges: NetworkEdge[] = [];
   for (const row of layer.rows) {
-    const sx = num(cellOf(row, endpoints.sx));
-    const sy = num(cellOf(row, endpoints.sy));
-    const tx = num(cellOf(row, endpoints.tx));
-    const ty = num(cellOf(row, endpoints.ty));
-    edges.push({ source: String(cellOf(row, sourceField)), target: String(cellOf(row, targetField)), sx, sy, tx, ty, row });
+    const sx = num(cellOf(row, at.sx));
+    const sy = num(cellOf(row, at.sy));
+    const tx = num(cellOf(row, at.tx));
+    const ty = num(cellOf(row, at.ty));
+    edges.push({ source: String(cellOf(row, ends.source)), target: String(cellOf(row, ends.target)), sx, sy, tx, ty, row });
   }
   return edges;
 }

@@ -1182,6 +1182,88 @@
   stroke: var(--vzf-ink);
   stroke-width: 2;
 }
+/* THE NETWORK DRAWN FROM ITS PICTURE (VizNetwork with a direction, edges to press, or drawings of the host's own).
+   A line takes the soft ink and not the hairline of the classic drawing: an arrowhead has to be read, and an edge that
+   can be pressed is a control. `color` carries the paint to the line and its head, so forced colours reach both. */
+/* a press focuses the drawing too, and some browsers ring an SVG for it */
+:where(.vzf) .vzf-net-picture:focus {
+  outline: none;
+}
+:where(.vzf) .vzf-net-picture:focus-visible {
+  outline: 2px solid var(--vzf-ink);
+  outline-offset: -2px;
+}
+:where(.vzf) .vzf-net-press {
+  cursor: pointer;
+}
+:where(.vzf) .vzf-net-edge {
+  color: var(--vzf-ink-soft);
+  stroke: currentColor;
+  stroke-width: 1.25;
+}
+:where(.vzf) .vzf-net-edge path {
+  fill: none;
+}
+:where(.vzf) .vzf-net-edge polygon {
+  fill: currentColor;
+  stroke-width: 0;
+}
+:where(.vzf) .vzf-net-edge.vzf-net-pointed {
+  stroke-width: 2;
+}
+:where(.vzf) .vzf-net-edge.vzf-selected {
+  color: var(--vzf-ink);
+  stroke-width: 3;
+}
+:where(.vzf) .vzf-net-edge.vzf-excluded {
+  color: var(--vzf-clay);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+}
+:where(.vzf) .vzf-net-body {
+  transition: opacity 0.15s ease;
+}
+:where(.vzf) .vzf-net-body.vzf-dim {
+  opacity: 0.16;
+}
+:where(.vzf) .vzf-net-ring {
+  fill: none;
+  stroke: var(--vzf-ink);
+  stroke-width: 2;
+}
+/* around a line the ring is a wide band under it */
+:where(.vzf) .vzf-net-links .vzf-net-ring {
+  stroke: var(--vzf-brand);
+  stroke-width: 7;
+  stroke-opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.vzf) .vzf-net-body {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  :where(.vzf) .vzf-net-picture:focus-visible {
+    outline-color: Highlight;
+  }
+  :where(.vzf) .vzf-net-ring,
+  :where(.vzf) .vzf-net-links .vzf-net-ring {
+    stroke: Highlight;
+  }
+  :where(.vzf) .vzf-net-edge {
+    color: CanvasText;
+  }
+  :where(.vzf) .vzf-net-picture .vzf-dot {
+    fill: CanvasText;
+  }
+  :where(.vzf) .vzf-net-edge.vzf-selected {
+    color: Highlight;
+  }
+  :where(.vzf) .vzf-net-picture .vzf-dot.vzf-selected {
+    stroke: Highlight;
+    stroke-width: 4;
+  }
+}
 /* the node-link's walk picker: one labelled select above the frame (networkRenderer) */
 /* The network's opt-in captions: decoration beside a mark, in the tick's own ink so a
    caption never outshines the dot it names, and dimmed with its mark under a brush. */

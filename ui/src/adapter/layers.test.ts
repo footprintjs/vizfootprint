@@ -11,7 +11,7 @@ import { layerAddress } from 'vizfootprint/def';
 import { mapPollState, type RawPollState } from './sessionView.js';
 import { boundField } from '../charts/binding.js';
 import { layerRowsFor } from './layerRows.js';
-import { buildNetworkFixture, EDGES, NODES } from './network.fixture.js';
+import { buildNetworkFixture, EDGES, NETWORK_RELATIONS, NODES } from './network.fixture.js';
 import { buildDashboard } from 'vizfootprint/agent';
 import { createSessionView, sessionSource } from './sessionView.js';
 
@@ -262,5 +262,21 @@ describe("LayerView.initial / .fits — the layer's bindings and verdicts ride",
     expect(mapPollState(withLayers).encodings).toEqual({ sheet: { x: 'id' }, [layerAddress('net', 'nodes')]: { size: 'size' } });
     const plain = { records: [], views: [{ viewId: 'sheet', actor: 'user', encodings: { x: 'id' } }], cursor: null, head: null } as unknown as RawPollState;
     expect(mapPollState(plain).encodings).toEqual({ sheet: { x: 'id' } });
+  });
+
+  it('a layer of edges says which way they point, when the relations do', async () => {
+    const [from, to] = NETWORK_RELATIONS;
+    const ends = { source: 'target', target: 'source', labels: { source: 'the other end', target: 'one end of the tie' } };
+    const { session, view } = await buildNetworkFixture({ relations: [{ ...from!, end: 'target' }, { ...to!, end: 'source' }] });
+    const [nodes, edges] = view.getState().views[0]!.layers!;
+    expect(edges!.ends).toEqual(ends);
+    expect(nodes).not.toHaveProperty('ends');
+    // a polled wire that serves the relations says the same, and an older one says nothing
+    const { views, relations } = await session.overview();
+    const wire = (extra: object) => mapPollState({ records: [], views, cursor: null, head: null, ...extra } as unknown as RawPollState).views[0]!.layers![1]!;
+    expect(wire({ relations }).ends).toEqual(ends);
+    for (const none of [{}, { relations: 'none' }, { relations: [null, {}, { ...relations[0], from: null }, { ...relations[0], to: { table: 'nodes' } }, relations[1]] }]) expect(wire(none)).not.toHaveProperty('ends');
+    const { view: undirected } = await buildNetworkFixture({ relations: NETWORK_RELATIONS });
+    for (const layer of undirected.getState().views[0]!.layers!) expect(layer).not.toHaveProperty('ends');
   });
 });

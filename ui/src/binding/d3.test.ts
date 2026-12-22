@@ -62,6 +62,24 @@ describe('D3 selection binding', () => {
     expect((last()()!.marks as ScreenMark[]).map(mark => mark.mean)).toEqual([true, undefined]);
   });
 
+  it('takes the nodes of a network as circles and as boxes, and nothing else', () => {
+    const { root, a, b, selection, adapter, sink, last } = example('network');
+    const box = visible('rect');
+    b.node.replaceWith(box);
+    b.node = box;
+    adapter.begin()(root, selection, { omitted: 1 });
+    expect(sink.commit.mock.lastCall![0]).toEqual({ kind: 'network', title: 'Sales', channels, marks: 2, omitted: 1 });
+    expect(last()()).toEqual({ element: root, omitted: 1, marks: [
+      { key: 'private1', element: a.node, label: 'City 1', measure: 5, outline: 'none' },
+      { key: 'private2', element: box, label: 'City 2', measure: 5, outline: 'none' },
+    ] });
+    const line = visible('path');
+    a.node.replaceWith(line);
+    a.node = line;
+    adapter.begin()(root, selection);
+    expect(sink.commit).toHaveBeenCalledTimes(1);
+  });
+
   it('combines explicit omissions with filtered rows, refreshes axes and permits a settled empty join', () => {
     const { root, items, a, selection, adapter, sink, last } = example();
     a.data.clipped = true;
@@ -147,7 +165,7 @@ describe('D3 selection binding', () => {
   it('withholds invalid counts and malformed, repeated, hidden or foreign subjects', () => {
     const { root, a, b, selection, adapter, sink } = example();
     const draw = () => adapter.begin()(root, selection);
-    expect(() => d3Adapter({ kind: 'custom' as 'bar', channels, mark: () => undefined })).toThrow(/kind/);
+    for (const kind of ['custom', 'toString']) expect(() => d3Adapter({ kind: kind as 'bar', channels, mark: () => undefined })).toThrow(/kind/);
     for (const bad of [null, document.createElement('svg'), visible('path'), visible('svg')])
       adapter.begin()(bad as SVGSVGElement | null, selection);
     for (const omitted of [-1, 1.5]) adapter.begin()(root, selection, { omitted });

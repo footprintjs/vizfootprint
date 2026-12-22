@@ -61,6 +61,8 @@ settle(svg.node(), bars)
 
 Begin before changing the data join. With a transition, call its own settle function only after success. Superseded completions cannot replace the new draw. Return undefined from the projection for omitted marks. Supply any omissions before the join in the third argument to settle. Use SVG rectangles for bars and circles for individual line or scatter points.
 
+A network takes `kind: 'network'`. **Experimental.** Its marks are the nodes, each a circle or a rectangle, and a node's measure is the number of edges that touch it. In a join of groups, pass the shapes: `nodes.select('rect')` carries the datum on. The assistant can then point at a node. This connector says how many nodes there are and nothing of the edges. [Draw your own network](network/README.md) says both and takes the presses. One view has one describer, so give that drawing's `networkSurface` a `sink` or bind this connector, not both.
+
 ### visx
 
 ```tsx

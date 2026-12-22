@@ -42,7 +42,7 @@ function encodingsFromViews(views: readonly ViewView[]): Record<string, ViewEnco
 export async function mapSession(session: SessionLike, defaultLayout: LayoutPreset | undefined, notebook: NotebookReader): Promise<{ state: SessionViewState; asOf: string }> {
   const overview: Overview = await Promise.resolve(session.overview());
   const rawCommits = mapCommits(session.commits('anywhere'));
-  const views = mapViews(overview.views);
+  const views = mapViews(overview.views, (overview as { relations?: unknown }).relations);
   const state = finalize({
     notebook,
     defaultTable: overview.defaultTable,
@@ -97,7 +97,7 @@ export function mapPollState(raw: RawPollState, defaultLayout?: LayoutPreset): S
 /** `mapPollState`, reading the notebook through a view's remembered reader when it has one. */
 export function pollState(raw: RawPollState, defaultLayout?: LayoutPreset, notebook?: NotebookReader): SessionViewState {
   const rawCommits = mapCommits(raw.records);
-  const views = mapViews(raw.views);
+  const views = mapViews(raw.views, raw.relations);
   return finalize({
     ...(notebook !== undefined ? { notebook } : {}),
     defaultTable: raw.defaultTable ?? 'data',

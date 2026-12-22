@@ -14,7 +14,7 @@ import {
   layoutAnalysis,
   bringOverAnalysis,
 } from '../../analysis/index.js';
-import { relationsFrom } from '../relations.js';
+import { declaredEnds, relationsFrom } from '../relations.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 import type { BuiltinAnalysisContext } from './context.js';
 import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
@@ -54,9 +54,8 @@ export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysi
 
 /** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */
 function endsFor(decl: LayoutDecl, relations: readonly RelationEdge[]): { readonly ends?: { readonly source: string; readonly target: string } } {
-  const joining = relationsFrom(relations, decl.edges ?? 'edges', decl.table ?? 'nodes');
-  const [source, target] = (['source', 'target'] as const).map((end) => joining.find((relation) => relation.end === end)?.from.column);
-  return source === undefined || target === undefined ? {} : { ends: { source, target } };
+  const ends = declaredEnds(relations, decl.edges ?? 'edges', decl.table ?? 'nodes');
+  return ends === undefined ? {} : { ends: { source: ends.source, target: ends.target } };
 }
 
 /**

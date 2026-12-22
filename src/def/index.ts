@@ -61,7 +61,8 @@ export {
 // the channels that ARE an axis — the two a zero guide can be drawn across (law 12)
 export { POSITIONAL_CHANNELS } from '../encoding/index.js';
 // Relations between tables — validated in `./relations.ts`, laws in ./README.md ("Relations").
-export { validateRelations, relationEdgeId, joinsTables, relationsFrom, judgeAnalysisReads, neighbourhoodEndpoints } from './relations.js';
+export { validateRelations, relationEdgeId, joinsTables, relationsFrom, judgeAnalysisReads, neighbourhoodEndpoints, declaredEnds } from './relations.js';
+export type { DeclaredEnds } from './relations.js';
 // Layers — a view over more than one table; `viewId~layerId` is the address an act on a layer lands under,
 // and `./layerAddress.ts` is the ONE owner of the marker (laws in ./README.md "Layers").
 export { LAYER_MARKER, layerAddress, splitLayerAddress, holdsLayerMarker } from './layerAddress.js';

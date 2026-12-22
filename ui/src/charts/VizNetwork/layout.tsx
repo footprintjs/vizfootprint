@@ -1,4 +1,4 @@
-import type { NetworkNode, NetworkEdge, NetworkWalkQuestion } from './types.js';
+import type { NetworkNode, NetworkEdge, NetworkWalk, NetworkWalkQuestion } from './types.js';
 import { type ChartDomain, domainOr, extent, linearScale } from '../../primitives/scales.js';
 import type { RenderSelection } from '../../contract/types.js';
 import { isWalk, type SelfSelectedNeighbourhood } from '../../contract/selection.js';
@@ -39,7 +39,7 @@ function framePoints(nodes: readonly NetworkNode[], edges: readonly NetworkEdge[
 }
 
 /** The two scales every mark of both groups is placed by. */
-interface Frame {
+export interface Frame {
   readonly x: (value: number) => number;
   readonly y: (value: number) => number;
 }
@@ -182,9 +182,14 @@ export function landedWords(walked: SelfSelectedNeighbourhood): string {
  * and the name already are, and the only place a screen reader can be told what
  * the modifier does (a node's own `aria-label` wins over its `<title>`).
  */
-export function descGesture(question: NetworkWalkQuestion | undefined): string {
+function descGesture(question: NetworkWalkQuestion | undefined): string {
   const far = question && FAR_WORDS.get(question.derivation);
   if (far !== undefined) return `to select ${far}`;
   if (question?.derivation === 'path') return 'to start a path, then alt-click another node for the path between them';
   return (question?.hops ?? 1) === 1 ? 'to select it and everything it links to' : 'to select it and everything within two hops';
+}
+
+/** Every gesture on a node as one sentence, for the `<desc>` of either drawing. The DEFAULT question's words are unchanged, word for word. */
+export function gestureDesc(viewId: string, keyField: string, walk: NetworkWalk | undefined): string {
+  return `view ${viewId}: click a node to filter ${keyField}; click it again to clear${walk === undefined ? '' : `; alt-click (or alt+Enter) a node ${descGesture(walk.question)}`}`;
 }

@@ -35,7 +35,12 @@ bound.view.update({
 });
 // a layer of a frame: the same call against the layer's own table
 const layer = { layerId, table, rows, encodings, ...renderFieldLabelsOn(st.columns, table, encodings) };
+// a layer of edges: which way they point, as the relations declare it. `view.layers` serves it
+const { ends } = view.layers.find((l) => l.layerId === layerId);
+const edges = { ...layer, ...(ends && { ends }) };
 ```
+
+**`ends`** (experimental) names the two columns a dashboard's relations declare as the source and the target of an edge. `networkRenderer` draws arrows from it. A host that does not pass it on gets the network without a direction, and a renderer that does not read it is not changed.
 
 **`fieldLabels` (protocol 2.3)** is what a person declared for the fields the
 view draws: one `{ field, label?, unit? }` entry for each field its encodings
