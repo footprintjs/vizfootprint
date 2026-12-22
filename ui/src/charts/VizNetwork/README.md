@@ -8,19 +8,22 @@ One component with two drawings. [chart](chart.tsx) picks one of them.
 | [pictured](pictured.tsx) | the new drawing: arrows, edges to press, your own marks |
 | [joined](joined.ts) | the two lists as one picture, kept until a place, an end, a key or a size changes |
 | [marks](marks.tsx) | one node and one edge of the new drawing, and what happens when yours throws |
+| [auto layout](autoLayout.ts) | the chart finds the places itself. All of it comes in with `autoLayout`, so a page without it does not load it |
+| [map frame](MapFrame.tsx), [map box](mapBox.ts) | the frame a map scrolls in, and how large the map is |
+| [node name](nodeName.ts) | what a node is called, in its box and in every sentence |
 | [reading](reading.ts), [layout](layout.tsx), [walk gesture](walkGesture.ts), [walked nodes](walkedNodes.ts) | what both share: places, selections, dimming, the walk |
 | [types](types.ts) | the props |
 
 ## Two drawings
 
-A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge` and `edgeLabelsOnFocus`. All of them are **experimental**.
+A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge`, `edgeLabelsOnFocus` and `layout`. All of them are **experimental**.
 
 | | classic | new |
 |---|---|---|
 | lines | straight, from middle to middle | end at the node, and lines between the same two nodes part |
 | tab stops | one for each node | one for the chart. The arrow keys move along the edges |
 | an edge to a node that is not on the frame | drawn to its place | not drawn, and counted in a note on the chart |
-| nodes | | in the same places |
+| nodes | | in the same places, or where a `layout` puts them |
 | a `domain` smaller than the data | cuts off what is outside it | the same |
 
 The chart holds both drawings, so a page with a network chart loads about 20 KB more, compressed, than with 11.2.0, whichever one it shows. The frame of the new drawing grows a little when a loop, a bow or a large node reaches past the chart's box.
@@ -74,8 +77,69 @@ Both functions return SVG. A node is drawn around (0, 0), an edge in the chart's
 
 `edgeLabelsOnFocus` captions the edge that is pointed at, focused or selected. `showEdgeLabels` captions all, and wins.
 
+A node may also say more in words than its name: `words` in the node slot answers one text, for its title and for a person who cannot see it. An edge is always said with the names of its ends.
+
+## Boxes, on a map the chart lays out
+
+Two plain tables are enough. No layout act, and no column with a position:
+
+```tsx
+import { layered } from 'vizfootprint/analysis';
+import { autoLayout, boxNode, networkRenderer } from 'vizfootprint/ui';
+
+const items = [
+  { item: 1, name: 'flour', what: 'rye and wheat', state: 'in stock', health: 'good', left: 12 },
+  { item: 2, name: 'dough', what: 'rests for a night', state: 'resting' },
+  { item: 3, name: 'bread', what: 'baked at six', state: 'sold out', health: 'bad', left: 0 },
+];
+const steps = [{ step: 1, uses: 1, makes: 2 }, { step: 2, uses: 2, makes: 3 }];
+
+// the layers of the view, in the dashboard
+const layers = [
+  { layerId: 'steps', table: 'steps', chartKind: 'network', channels: ['key', 'source', 'target'], initial: { key: 'step', source: 'uses', target: 'makes' } },
+  { layerId: 'items', table: 'items', chartKind: 'network', channels: ['key', 'label', 'subtitle', 'status', 'tone', 'badge'],
+    initial: { key: 'item', label: 'name', subtitle: 'what', status: 'state', tone: 'health', badge: 'left' } },
+];
+
+// the chart
+networkRenderer({ node: boxNode(), layout: autoLayout(layered), edgeKeyField: 'step' });
+```
+
+**`boxNode()`** goes into `node`. A box shows what the nodes layer binds, and each of the five channels is optional:
+
+| channel | in the box |
+|---|---|
+| `label` | the name. Without one it is the key |
+| `subtitle` | what the thing is, on at most two lines |
+| `status` | how it is doing, in words |
+| `tone` | the colour and the sign of the status: `good`, `warning` or `bad`. Any other value is neutral |
+| `badge` | a short text or a count. Blank shows none, and 0 is a value |
+
+A text that does not fit ends in "…". The title and the spoken name have all of it. The assistant reads the five columns by name and label, never a cell. `boxNode({ width: 220 })` makes all boxes wider. [How a box is drawn](../networkBox/README.md).
+
+Where your table has other words than the three tones, derive a column and bind that one:
+
+```ts
+analyses: { health: { builtin: 'derive', table: 'items', name: 'health', column: { ops: 1, kind: 'row',
+  expr: { op: 'case', args: [{ op: 'lt', args: [{ col: 'left' }, { lit: 1 }] }, { lit: 'bad' }, { lit: 'good' }] } } } }
+```
+
+**`autoLayout(layered)`** goes into `layout`, for boxes, circles or a drawing of your own. It takes `layered`, `grid` or `stress` from `vizfootprint/analysis`, or a layout you write: an object with a `name` and a function `place`. So a page carries only the layout it imports.
+
+- It runs once for one network, and again when a node, a size, an edge or the layout changes. A hover, the focus, a selection and the size of the chart do not run it.
+- Nothing about it is recorded. The same rows give the same map, so a step back or a replay draws it again.
+- `x` and `y` are not read. The edges layer is the one that binds `source` or `target`, or whose relations declare its ends.
+- The map is drawn one to one. A small one stands in the middle. A large one scrolls, opens where the keyboard begins, and follows the keyboard. In a closed tab it opens when the tab does. A person who scrolled away stays there when new rows come.
+- When nothing names the edges layer, the chart says so and draws neither table.
+- When a layout gives no map, the chart says which one and why. One node alone is always drawn.
+- `layered` reads from top to bottom. `grid` fills rows and columns in row order. `stress` puts near what is linked. Where hundreds of nodes hang on one, take `grid`, or `layered` for one long row: with `stress` their boxes can lie over each other, and the chart then says how many do.
+
+**The option, or columns?** Take the option when the map is only for looking and pressing. Take [the layout act](../../../../src/analysis/README.md#the-layout-a-position-is-data) and bind `x` and `y` when a position is something people work with: when it belongs in the record, when another view brushes or measures it, or when a person moves nodes.
+
+Without the renderer it is `<VizNetwork node={boxNode()} layout={autoLayout(layered)} nodeChannels={{ subtitle: { field: 'what' } }} … />`. The name comes from `NetworkNode.label`, and the other columns are read from `NetworkNode.row`.
+
 ## Checks
 
-`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. One browser test, `ui/gallery/networkArrows`, looks at it in light, dark and forced colours.
+`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. `autoLayout.test.tsx` counts how often a layout runs and scrolls the frame. Two browser tests, `ui/gallery/networkArrows` and `ui/gallery/networkBoxes`, look at it in light, dark and forced colours.
 
 Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork ui/src/charts/VizNetwork.test.tsx` from the repository root.

@@ -427,6 +427,11 @@ describe('networkSurface: the keyboard', () => {
     expect(said.slice(heard)).toEqual(['flour. 0 edges in, 1 out. Selected.']);
     surface.show({ ...frame, nameOf: (key) => String(key).toUpperCase() });
     expect(said.at(-1)).toBe('FLOUR. 0 edges in, 1 out.');
+    // a node by itself may say more than its name, and an edge says the names
+    surface.show({ ...frame, wordsOf: (key) => `${String(key)}, rye` });
+    expect(said.at(-1)).toBe('flour, rye. 0 edges in, 1 out.');
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(said.at(-1)).toBe('Edge from flour to dough.');
   });
 });
 const pick = ({ selection, edgeSelection }: NetworkSurfaceFrame) => ({ selection, edgeSelection });

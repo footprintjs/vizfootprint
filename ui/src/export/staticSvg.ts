@@ -31,9 +31,15 @@ function copyMark(from: Element, doc: Document, win: Window, notices: ReadonlySe
   return to;
 }
 
+/** An SVG that holds nothing but notices is no plot: a chart that scrolls keeps its sentences in one of their own. */
+const onlyNotices = (node: Element, notices: ReadonlySet<Element>): boolean =>
+  notices.has(node) || (node.children.length > 0 && [...node.children].every((child) => onlyNotices(child, notices)));
+
 export function staticPlot(element: Element, doc: Document, notices: ReadonlySet<Element>) {
-  const plots = element.matches('svg') ? [element] : [...element.querySelectorAll('svg')].filter(
+  const drawn = element.matches('svg') ? [element] : [...element.querySelectorAll('svg')].filter(
     (node) => !node.parentElement?.closest('svg'));
+  // the only one is the plot, also when nothing but a notice is left to draw
+  const plots = drawn.length === 1 ? drawn : drawn.filter((node) => !onlyNotices(node, notices));
   const plot = plots[0];
   const win = element.ownerDocument.defaultView;
   if (plots.length !== 1 || !plot?.isConnected || !win) {

@@ -14,6 +14,6 @@ The renderer calls `flushSync` on update so imperative hosts can inspect the res
 
 A gesture emits data through `emit`. Axis changes use `reencodeRequest` so the host can present the picker. A header change uses `onArrange`. Advertise only what that configured mount can deliver, including highlight support and any navigation axes. Hover is transient and can travel in both directions without adding a commit.
 
-`networkRenderer` takes `edgeKeyField`, `node` and `edge` beside `keyField`. All three are experimental, and [the chart's guide](../../charts/VizNetwork/README.md) shows them. The direction comes from `RenderLayer.ends`, read by `endsOf` alone.
+`networkRenderer` takes `edgeKeyField`, `node`, `edge` and `layout` beside `keyField`. All four are experimental, and [the chart's guide](../../charts/VizNetwork/README.md) shows them. The direction comes from `RenderLayer.ends`, read by `endsOf` alone. With a `layout` no layer needs a position, and `layersToPlace` finds the edges by the ends they bind or declare. `nodeChannelsOf` names the columns a node says more with.
 
 Network gestures address layers on two tables. Verify those addresses separately from the view-level gesture checks. Run `../conformance.test.tsx` and `../layers/conformance/firstParty.test.tsx`.

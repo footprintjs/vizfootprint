@@ -1,7 +1,7 @@
 import { isNodeSide } from '../sizes.js';
 import { placesOf, type LayoutInput, type NetworkLayout, type NodePlace } from '../slot.js';
 
-/** A map ready to draw one to one: it begins at 0, 0 and holds every node whole. Pixels, with y growing downward. */
+/** Experimental. A map ready to draw one to one: it begins at 0, 0 and holds every node whole. Pixels, with y growing downward. */
 export interface PlacedMap {
   readonly width: number;
   readonly height: number;
@@ -12,12 +12,23 @@ export interface PlacedMap {
 /** The longest side of a map, in pixels. Far above it a browser no longer draws to the pixel, or not at all. */
 export const MAP_SIDE_LIMIT = 1_000_000;
 
+/** Is this a layout? JavaScript hands in anything, also something that cannot be read. */
+function isLayout(layout: unknown): layout is NetworkLayout {
+  try {
+    const { name, place } = Object(layout) as Partial<NetworkLayout>;
+    return typeof name === 'string' && typeof place === 'function';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * RUN A LAYOUT FOR A DRAWING: from the sizes and the edges to places in pixels, or to one sentence that says why not,
- * for the chart to show. It throws for nothing a layout does. Fewer than two nodes need no layout, so none is asked,
- * and one node that has a size is always drawn.
+ * Experimental. RUN A LAYOUT FOR A DRAWING: from the sizes and the edges to places in pixels, or to one sentence that
+ * says why not, for the chart to show. It throws for nothing a layout does. Fewer than two nodes need no layout, so
+ * none is asked, and one node that has a size is always drawn.
  */
-export function mapOf(layout: NetworkLayout, { nodes, edges, directed }: Omit<LayoutInput, 'options'>): PlacedMap | { readonly rejected: string } {
+export function networkMap(layout: NetworkLayout, { nodes, edges, directed }: Omit<LayoutInput, 'options'>): PlacedMap | { readonly rejected: string } {
+  if (!isLayout(layout)) return { rejected: 'a layout is an object with a "name" and a function "place", such as layered, grid or stress from "vizfootprint/analysis"' };
   const odd = nodes.findIndex((node) => [node.width, node.height].some((side) => !isNodeSide(side) || side > MAP_SIDE_LIMIT));
   if (odd >= 0) return { rejected: `node ${odd} is ${nodes[odd]!.width} by ${nodes[odd]!.height} pixels, and each side must be above 0 and at most ${MAP_SIDE_LIMIT}` };
   let places: readonly NodePlace[] = nodes.map(() => ({ x: 0, y: 0 }));

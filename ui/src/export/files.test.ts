@@ -85,6 +85,28 @@ it('refuses absent, detached and multiple plots; nested SVG belongs to its paren
   expect(() => save(element)).toThrow('one mounted SVG');
 });
 
+it('takes an SVG of nothing but notices for no plot, wherever it stands, and writes its words once beneath the plot', () => {
+  const words = 'Not drawn: 2 points with no place.';
+  const notes = `<svg><g><text class="vzf-zero-note">${words}</text></g></svg>`;
+  for (const where of ['afterbegin', 'beforeend'] as const) {
+    const element = mount('<circle/>');
+    element.insertAdjacentHTML(where, notes);
+    const doc = parse(save(element, false));
+    expect([doc.querySelectorAll('circle').length, [...doc.querySelectorAll('text')].map((line) => line.textContent).join('')]).toEqual([1, words]);
+    expect(readViewExport(save(element)).warnings).toEqual([words]);
+    // two plots are two, also with notices between them
+    element.insertAdjacentHTML(where, '<svg viewBox="0 0 9 9"><circle/></svg>');
+    expect(() => save(element)).toThrow('Chart export requires one mounted SVG plot in the supplied view.');
+    element.remove();
+  }
+  const mixed = mount('<circle/>');
+  mixed.insertAdjacentHTML('beforeend', `<svg><text class="vzf-zero-note">${words}</text><circle/></svg>`);
+  expect(() => save(mixed)).toThrow('one mounted SVG');
+  mixed.remove();
+  // a chart with nothing left but its notice is still that chart
+  expect(readViewExport(save(mount(`<text class="vzf-zero-note">${words}</text>`))).warnings).toEqual([words]);
+});
+
 it('refuses an unknown view, missing revision, and missing viewBox', () => {
   const element = mount('');
   expect(() => hostBasis('absent', { ...basis, viewId: 'absent' })).toThrow('painted overview');

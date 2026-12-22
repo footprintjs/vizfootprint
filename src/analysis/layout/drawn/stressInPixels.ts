@@ -26,13 +26,14 @@ function stepOf(nodes: readonly NodeSize[], places: readonly { readonly x: numbe
 }
 
 /**
- * `stress` for a drawing. Its places count steps between nodes, so here a step gets a length: one for the whole map,
+ * Experimental. `stress` for a drawing. Its places count steps between nodes, so here a step gets a length: one for the whole map,
  * across and down alike, so the distances still say what they say. Whole pixels, so a last digit that differs from
  * one machine to the next does not reach the picture.
  */
 export const stressInPixels: NetworkLayout = {
   name: stress.name,
   place(input) {
+    if (input.nodes.length === 0) return [];
     const places = stress.place(input) as readonly Exclude<NodePlace, null>[]; // it has a place for every node
     const step = stepOf(input.nodes, places);
     return places.map(({ x, y }) => ({ x: Math.round(x * step), y: Math.round(y * step) }));

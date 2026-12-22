@@ -16,6 +16,8 @@ import {
   endpointKeyOf,
   endsOf,
   edgesOf,
+  layersToPlace,
+  nodeChannelsOf,
   substrateOf,
 } from './networkData.js';
 
@@ -45,6 +47,16 @@ function layersRefusal(layers: readonly RenderLayer[]): JSX.Element {
     <p className="vzf-chart-refusal" role="status">
       {`this node-link draws two tables — the nodes and the edges — and this frame carried ${layers.length}: ` +
         `${layers.map((layer) => layer.layerId).join(', ')}. Draw the extra layers on a frame of their own.`}
+    </p>
+  );
+}
+
+/** The refusal of two tables of which neither is said to be the edges: a layout has no position to tell them by, and a wrong guess draws steps as things. */
+function endsRefusal(layers: readonly RenderLayer[]): JSX.Element {
+  return (
+    <p className="vzf-chart-refusal" role="status">
+      {`this network has two layers, ${layers.map((layer) => layer.layerId).join(' and ')}, and nothing says which one holds the edges. ` +
+        'Bind the `source` and `target` channels on the edges layer, or declare `end` on its two relations.'}
     </p>
   );
 }
@@ -179,13 +191,16 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
     render(state, handshake) {
       const layers = state.layers ?? [];
       if (layers.length > 2) return layersRefusal(layers);
-      const edge = edgeLayerOf(layers);
+      const { layout } = options;
+      const toPlace = layout && layersToPlace(layers);
+      if (toPlace && layers.length === 2 && !toPlace.edges) return endsRefusal(layers);
+      const edge = toPlace ? toPlace.edges && { layer: toPlace.edges, endpoints: undefined } : edgeLayerOf(layers) ?? undefined;
       // POSITIVELY, not by exclusion: a layer carrying any endpoint column is an edge table
-      const nodeLayer = layers.find((layer) => !bindsEndpoint(layer));
+      const nodeLayer = toPlace ? toPlace.nodes : layers.find((layer) => !bindsEndpoint(layer));
       const rows = nodeLayer === undefined ? state.rows : nodeLayer.rows;
       const encodings = nodeLayer === undefined ? state.encodings : nodeLayer.encodings;
       if (rows.length > NETWORK_NODE_CEILING) return ceilingRefusal(rows.length, 'nodes', NETWORK_NODE_CEILING);
-      if (edge !== null && edge.layer.rows.length > NETWORK_EDGE_CEILING) return ceilingRefusal(edge.layer.rows.length, 'links', NETWORK_EDGE_CEILING);
+      if (edge !== undefined && edge.layer.rows.length > NETWORK_EDGE_CEILING) return ceilingRefusal(edge.layer.rows.length, 'links', NETWORK_EDGE_CEILING);
       const keyField = boundField(encodings, 'key', options.keyField ?? 'id');
       const first = rows[0];
       // a node id is the value a click emits AND the key the edges point at, so
@@ -203,10 +218,11 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       // nothing and refuses everything after it. No edges layer, or no bundle
       // for it, means no walk to offer — never a walk spoken from the wrong
       // address.
-      const edgeVoice = edge === null ? undefined : handshake.layers?.[edge.layer.layerId];
-      const direction = edge === null ? undefined : endsOf(edge.layer);
-      const walk: VizNetworkProps['walk'] = edge === null || edgeVoice === undefined ? undefined : { field: direction!.ends.source, keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
-      const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === null ? [] : edgesOf(edge.layer, edge.endpoints) };
+      const edgeVoice = edge === undefined ? undefined : handshake.layers?.[edge.layer.layerId];
+      const direction = edge === undefined ? undefined : endsOf(edge.layer);
+      const walk: VizNetworkProps['walk'] = edge === undefined || edgeVoice === undefined ? undefined : { field: direction!.ends.source, keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
+      const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === undefined ? [] : edgesOf(edge.layer, edge.endpoints) };
+      const nodeChannels = nodeChannelsOf(encodings, (nodeLayer ?? state).fieldLabels);
       // the substrate both groups are placed by — the library's fold, or the host's when it pushed one
       const domain = substrateOf(marks.nodes.filter(placedNode), marks.edges.filter(placedEdge), layers, state.frame);
       return (
@@ -230,6 +246,8 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
           {...(edgeVoice === undefined || options.edgeKeyField === undefined ? {} : { edgePress: { field: options.edgeKeyField, emit: edgeVoice.emit } })}
           {...(options.node === undefined ? {} : { node: options.node })}
           {...(options.edge === undefined ? {} : { edge: options.edge })}
+          {...(layout ? { layout } : {})}
+          {...(nodeChannels === undefined ? {} : { nodeChannels })}
         />
       );
     },

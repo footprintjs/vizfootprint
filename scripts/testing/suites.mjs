@@ -28,6 +28,7 @@ export const browserSuites = [
   'ui/gallery/lineEnds/captions.smoke.test.ts',
   'ui/gallery/markLayers/keyboard.smoke.test.ts',
   'ui/gallery/networkArrows/arrows.smoke.test.ts',
+  'ui/gallery/networkBoxes/boxes.smoke.test.ts',
   'ui/gallery/scatterBrush/gesture.smoke.test.ts',
   'ui/gallery/scatterLabels.smoke.test.tsx',
   'ui/gallery/sheet.smoke.test.ts',

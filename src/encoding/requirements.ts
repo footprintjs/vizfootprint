@@ -119,6 +119,13 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
     { channel: 'x', ...POSITION },
     { channel: 'y', ...POSITION },
     { channel: 'key', notRoles: ['measure', 'absence'] },
+    // What a node says beside its key (ui/src/charts/networkBox). Any column will do: a cell is written as text, and a
+    // `tone` that is none of its three words is neutral.
+    { channel: 'label', optional: true },
+    { channel: 'subtitle', optional: true },
+    { channel: 'status', optional: true },
+    { channel: 'tone', optional: true },
+    { channel: 'badge', optional: true },
     // WHY these six are optional: they are the EDGE layer's columns, so a
     // nodes-only layer binds none of them and still fits. `source`/`target`
     // are the edges table's OWN endpoint ids (a relation's `from.column`),

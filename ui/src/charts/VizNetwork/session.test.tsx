@@ -6,6 +6,9 @@
 import { act, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
+import { layered } from 'vizfootprint/analysis';
+import { boxNode } from '../networkBox/boxNode.js';
+import { autoLayout } from './autoLayout.js';
 import { itemKey, openBakery, type BakeryOptions } from './session.coverage.helpers.js';
 
 polyfillPointerEvent();
@@ -180,5 +183,57 @@ describe('the direction is the one the relations declare', () => {
     expect(undirected.el.querySelectorAll('polygon')).toHaveLength(0);
     await undirected.press(undirected.middleOfLine(10));
     expect(undirected.selectedLines()).toEqual([10]);
+  });
+});
+
+describe.each([['text', false], ['number', true]])('boxes on two plain tables with no position in them, on %s keys', (_kind, numbers) => {
+  const key = (name: string) => itemKey(name, numbers);
+  const open2 = () => open({ numbers, boxes: true, renderer: { node: boxNode(), layout: autoLayout(layered), edgeKeyField: 'step' } });
+
+  it('are placed by the chart, pressed, and drawn the same after a step back and a replay, with nothing about places in the record', async () => {
+    const page = await open2();
+    expect(page.session.log.records).toEqual([]);
+    expect(page.el.querySelectorAll('.vzf-net-box')).toHaveLength(9);
+    expect(page.node('flour').querySelector('.vzf-net-box-name')!.textContent).toBe('flour');
+    expect(page.lines()).toHaveLength(12);
+    // from top to bottom, as the steps point
+    const y = (name: string) => page.middleOf(name).clientY;
+    expect(y('flour')).toBeLessThan(y('bread'));
+    expect(y('bread')).toBeLessThan(y('toast'));
+    const map = () => [...page.el.querySelectorAll('[data-node], .vzf-net-edge path')].map((mark) => mark.getAttribute('transform') ?? mark.getAttribute('d'));
+    const places = map();
+
+    await page.press(page.middleOf('dough'));
+    expect(page.last()).toMatchObject({ viewId: 'recipe~items', kind: 'point', field: 'item', value: key('dough') });
+    expect(page.selected()).toEqual([String(key('dough'))]);
+    await page.press(page.middleOfLine(11));
+    expect(page.last()).toMatchObject({ viewId: 'recipe~steps', kind: 'point', field: 'step', value: numbers ? 111 : 's11' });
+    expect(page.selectedLines()).toEqual([11]);
+    const pressed = page.last().id, drawn = page.el.innerHTML;
+    await page.press(page.middleOf('dough'), { altKey: true });
+    const walked = page.el.innerHTML;
+    expect(map()).toEqual(places);
+
+    await act(async () => { await page.view.seek(pressed); });
+    await page.settle();
+    expect(page.el.innerHTML).toBe(drawn);
+    const again = page.dashboard.createSession({ as: 'user' });
+    expect(await again.replay(JSON.parse(JSON.stringify(page.session.log.records)))).toMatchObject({ ok: true, landed: 3 });
+    const el = document.body.appendChild(document.createElement('div'));
+    const replayed = await page.draw(el, again);
+    pages.push(replayed);
+    await replayed.settle();
+    expect(el.innerHTML).toBe(walked);
+    expect(new Set(page.session.log.records.map(({ kind }) => kind))).toEqual(new Set(['point', 'neighbourhood']));
+  });
+
+  it('say all of themselves to the keyboard, and only their names at the ends of a line', async () => {
+    const page = await open2();
+    await page.settle(() => { act(() => page.svg().focus()); });
+    await page.key('Home');
+    const said = () => document.querySelector('.vzf-live-region')!.textContent!;
+    expect(said()).toContain('flour · rye and wheat from the mill by the river · in stock (good) · 12. 0 edges in, 2 out.');
+    await page.key('ArrowRight');
+    expect(said()).toMatch(/Edge from flour to (starter|dough)\.$/);
   });
 });

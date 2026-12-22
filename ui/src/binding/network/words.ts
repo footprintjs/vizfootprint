@@ -1,4 +1,5 @@
 /** WHAT A PERSON HEARS OR READS. The same picture and the same counts as the assistant's, with the names it does not get. */
+import { cellString } from 'vizfootprint/data';
 import type { NetworkMark, PictureEdge } from 'vizfootprint/interaction';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import { chosenIn, notInTable } from './chosen.js';
@@ -7,6 +8,10 @@ import { labelsOf, type NetworkFrame } from './frame.js';
 /** A key as text: a date by its ISO day or moment, anything else as it is. */
 export type NameOf = (key: unknown) => string;
 export const plainName: NameOf = (key) => (key instanceof Date ? key.toISOString().replace('T00:00:00.000Z', '') : String(key));
+/** A cell as text where it names something: its digits stay as they are, as on an axis, so a year reads `2019`. */
+export const cellName = (cell: unknown): string => (cell instanceof Date && !Number.isNaN(cell.getTime()) ? plainName(cell) : cellString(cell));
+/** Nothing to see: white space, and characters that draw nothing. */
+export const blank = (text: string): boolean => /^[\s\p{Default_Ignorable_Code_Point}]*$/u.test(text);
 /** The name as it is said. A sentence around an empty one would name nothing. */
 export const saidName = (nameOf: NameOf = plainName): NameOf => (key) => nameOf(key) || 'a node with an empty name';
 
@@ -39,15 +44,15 @@ export function networkNotes(frame: NetworkFrame): string[] {
     ]),
     // the reader's own sentence names the two spellings, and what to do about them
     ...(typesDiffer === undefined ? [] : [`${typesDiffer[0]!.toUpperCase()}${typesDiffer.slice(1)}.`]),
-    ...(counts.nodesWithoutPlace ? ['Run the layout again to give every node a place.'] : []),
+    ...(counts.nodesWithoutPlace ? ['A layout has to give every node a place.'] : []),
     ...list('', some(counts.nodesOverlapping, 'node lies over or under another', 'nodes lie over or under another')),
     ...list('', behind === 'not checked' ? [] : some(behind, 'edge runs behind a node', 'edges run behind a node')),
     ...list('Selected, but not in the table now: ', [...some(gone.nodes, 'node', 'nodes'), ...some(gone.edges, 'edge', 'edges')]),
   ];
 }
 
-/** One mark in words. An edge is always said with both of its ends. */
-export function markWords(frame: NetworkFrame, mark: NetworkMark, nameOf: NameOf): string {
+/** One mark in words. An edge is always said with the names of both ends. A node by itself may say more, with `wordsOf`. */
+export function markWords(frame: NetworkFrame, mark: NetworkMark, nameOf: NameOf, wordsOf: NameOf = nameOf): string {
   const { network: { directed, nodes }, picture, columns } = frame;
   const chosen = chosenIn(frame);
   const name = (node: number) => nameOf(nodes[node]!.key);
@@ -55,7 +60,7 @@ export function markWords(frame: NetworkFrame, mark: NetworkMark, nameOf: NameOf
   if ('node' in mark) {
     const node = picture.nodes.find((n) => n.node === mark.node)!;
     const { edgeCount, edgesIn, edgesOut } = node;
-    return said([name(node.node), directed ? `${count(edgesIn!, 'edge')} in, ${edgesOut!} out` : count(edgeCount, 'edge')], chosen.node?.(node));
+    return said([wordsOf(node.key), directed ? `${count(edgesIn!, 'edge')} in, ${edgesOut!} out` : count(edgeCount, 'edge')], chosen.node?.(node));
   }
   const edge = picture.edges.find((e) => e.edge === mark.edge)!;
   // with no direction neither end is the start, so the one the keyboard came from is said first

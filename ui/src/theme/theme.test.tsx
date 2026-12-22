@@ -83,6 +83,9 @@ const COMPONENT_VARS = new Set([
   '--vzf-flow-grow',
   '--vzf-flow-basis',
   '--vzf-flow-height',
+  // how large a network map is, drawn one to one in a frame that scrolls (VizNetwork · MapFrame)
+  '--vzf-map-width',
+  '--vzf-map-height',
   // a time-rail tick's place along the rail, set per tick from the model (TimeRail)
   '--vzf-x',
   // the one control style's two dials, declared on `.vzf-control`

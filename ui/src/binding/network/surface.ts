@@ -22,6 +22,8 @@ export interface NetworkSurfaceFrame extends NetworkFrame {
   readonly mode?: PickMode | undefined;
   /** A node's name for a person, from its key. It is spoken, and never reaches the assistant. */
   readonly nameOf?: NameOf | undefined;
+  /** All a node says when it is spoken of by itself, from its key: its name and what stands beside it. Absent, its name. */
+  readonly wordsOf?: NameOf | undefined;
 }
 
 /** Experimental. What the drawing may show and nobody records. */
@@ -71,11 +73,12 @@ const adds = ({ shiftKey, ctrlKey, metaKey }: MouseEvent | KeyboardEvent) => ((s
 const reachOf = ({ pointerType }: PointerEvent): number => (pointerType === 'touch' ? 14 : 6);
 
 const sameKey = (a: unknown, b: unknown): boolean => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
-const sameMark = (a: NetworkMark | undefined, b: NetworkMark | undefined): boolean => a === b
+/** The same node or edge of one picture. */
+export const sameMark = (a: NetworkMark | undefined, b: NetworkMark | undefined): boolean => a === b
   || (!!a && !!b && ('node' in a ? 'node' in b && a.node === b.node : 'edge' in b && a.edge === b.edge));
 
 /** The same node or edge in another picture: by its key, and an edge with none by its ends and its turn among those. */
-function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture): NetworkMark | undefined {
+export function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture): NetworkMark | undefined {
   const keyIn = ({ nodes }: NetworkPicture, node: number) => nodes.find((n) => n.node === node)!.key;
   if ('node' in mark) {
     const key = keyIn(from, mark.node);
@@ -116,7 +119,7 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     told = { pointed, focused, area };
     onState?.(told);
   }
-  const wordsOf = (at: NetworkMark) => markWords(frame!, at, saidName(frame!.nameOf));
+  const wordsOf = (at: NetworkMark) => markWords(frame!, at, saidName(frame!.nameOf), saidName(frame!.wordsOf ?? frame!.nameOf));
 
   async function send(gesture: NetworkGesture) {
     const { picture, nameOf } = frame!;

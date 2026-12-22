@@ -45,6 +45,7 @@ describe('a text on a few lines', () => {
     expect(keep('a loaf <rye and oats> to go')).toEqual({ lines: ['a loaf', '…'], clipped: true });
     expect(keep('<rye and oats> to go')).toEqual({ lines: ['…'], clipped: true });
     expect(keep('loaf <rye mix>', 1)).toEqual({ lines: ['loaf …'], clipped: true });
+    expect(keep('sourdough loaf <rye>', 1)).toEqual({ lines: ['sourdough…'], clipped: true }); // the words before a piece are cut as any others
     expect(keep('\u2068<rye and oats>\u2069')).toEqual({ lines: ['\u2068\u2069…'], clipped: true });
   });
 

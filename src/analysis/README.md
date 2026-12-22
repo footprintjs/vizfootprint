@@ -291,6 +291,8 @@ await session.declareAnalysis('map');   // relations: edges.source → nodes.id,
 
 **The law: a position not on the trace is a position a replay cannot promise.** That is the whole reason the layout is an analysis instead of a step inside a renderer. A renderer that computed positions would draw a picture no log could reproduce, and every later act — a brush over a region of the picture, a second layout that starts from this one — would rest on numbers nobody wrote down.
 
+A network that is only looked at and pressed can still lay itself out: [`autoLayout`](../../ui/src/charts/VizNetwork/README.md#boxes-on-a-map-the-chart-lays-out) runs one of the three below for the drawing. Those places are pixels on a screen. No act, no column and no other view can name them.
+
 ### Three layouts, one example each
 
 `algo` names the layout. The examples lay out one small bakery: flour and water make dough, dough makes bread. [Run all three](../../examples/network-layouts.mjs).

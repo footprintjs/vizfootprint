@@ -4,6 +4,7 @@ import type { DeclaredEnds } from 'vizfootprint/def';
 import type { RenderRow, RenderSelection } from '../../contract/types.js';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { ChartDomain } from '../../primitives/scales.js';
+import type { NetworkAutoLayout } from './autoLayout.js';
 import type { LocatePort, MarkScreen } from '../../contract/locate.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
@@ -15,6 +16,7 @@ export interface NetworkNode {
    * send it, so the act finds the node's rows. Absent, they send `id`.
    */
   readonly cell?: unknown;
+  /** Not read when the chart has a `layout`. */
   readonly x: number;
   readonly y: number;
   /** Optional visible caption; omitted uses the id, and an empty string hides it. */
@@ -127,8 +129,35 @@ export interface NetworkMarkState {
 /** Experimental. The outline of a node around its place, in pixels: a circle or a box. Lines stop there, and a press counts there. */
 export type NetworkNodeShape = { readonly r: number } | { readonly width: number; readonly height: number };
 
+/** Experimental. The columns of the nodes table that say more about a node, by what they are drawn as. A {@link NetworkNodeSlot} reads their cells from `node.row`. */
+export interface NetworkNodeChannels {
+  /** The column `NetworkNode.label` was read from. Only the words for the assistant use it here. */
+  readonly label?: NetworkNodeColumn;
+  /** What the thing is. */
+  readonly subtitle?: NetworkNodeColumn;
+  /** How it is doing, in words. */
+  readonly status?: NetworkNodeColumn;
+  /** `good`, `warning` or `bad`: the colour and the sign of the status. */
+  readonly tone?: NetworkNodeColumn;
+  /** A short text or a count. */
+  readonly badge?: NetworkNodeColumn;
+}
+
+/** Experimental. One column of the nodes table: its name, and what a person calls it. */
+export interface NetworkNodeColumn {
+  readonly field: string;
+  readonly label?: string;
+}
+
+/** Experimental. What a node's outline and words are made from, beside the node. */
+export interface NetworkNodeSetting {
+  /** The size of the text around it, 1 when nobody changed it. */
+  readonly textScale: number;
+  readonly channels: NetworkNodeChannels;
+}
+
 /** Experimental. What the drawing of one node gets. */
-export interface NetworkNodeMark {
+export interface NetworkNodeMark extends NetworkNodeSetting {
   readonly node: NetworkNode;
   /** Its middle in the chart. The drawing itself has (0, 0) there. */
   readonly x: number;
@@ -140,8 +169,6 @@ export interface NetworkNodeMark {
   readonly edgesIn?: number;
   readonly edgesOut?: number;
   readonly state: NetworkMarkState;
-  /** The size of the text around it, 1 when nobody changed it. */
-  readonly textScale: number;
 }
 
 /**
@@ -150,9 +177,11 @@ export interface NetworkNodeMark {
  */
 export interface NetworkNodeSlot {
   /** One shape for all, or one for each node. */
-  readonly shape: NetworkNodeShape | ((node: NetworkNode, at: { readonly textScale: number }) => NetworkNodeShape);
+  readonly shape: NetworkNodeShape | ((node: NetworkNode, at: NetworkNodeSetting) => NetworkNodeShape);
   /** A plain function and no component: it may answer components of its own, and calls no hook itself. */
   readonly draw: (mark: NetworkNodeMark) => ReactNode;
+  /** All it says in words, for its title and for a person who cannot see it. Absent, or when it throws, the node's name. The chart adds the edges and the state. */
+  readonly words?: (node: NetworkNode, at: NetworkNodeSetting) => string;
 }
 
 /** Experimental. What the drawing of one edge gets, in the chart's pixels. */
@@ -198,8 +227,8 @@ export interface VizNetworkProps {
   /**
    * Experimental. The edges point from `source` to `target`, so they get arrows. A host without a session says it here.
    *
-   * THIS PROP AND THE FOUR BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge` and
-   * `edgeLabelsOnFocus`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
+   * THIS PROP AND THE FIVE BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge`,
+   * `edgeLabelsOnFocus` and `layout`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
    * stop with the arrow keys inside. Without any of them it is the classic drawing, byte for byte as in 11.2.0.
    */
   readonly directed?: boolean;
@@ -211,6 +240,14 @@ export interface VizNetworkProps {
   readonly edge?: (mark: NetworkEdgeMark) => ReactNode;
   /** Experimental. Caption an edge only while it is pointed at, focused or selected. `showEdgeLabels` captions all, and wins. */
   readonly edgeLabelsOnFocus?: boolean;
+  /**
+   * Experimental. LET THE CHART FIND THE PLACES: `autoLayout(layered)`, with a layout from `vizfootprint/analysis` or one
+   * of your own. No position is read then. The map is drawn one to one and scrolls when it is larger than the chart. The
+   * layout runs again when a node, a size or an edge changes, or the layout itself: make your own once, outside a render.
+   */
+  readonly layout?: NetworkAutoLayout;
+  /** Experimental. The columns a node says more with. The assistant reads their names and labels, and never a cell. It does not choose a drawing. */
+  readonly nodeChannels?: NetworkNodeChannels;
   /**
    * Experimental. The edge table's columns for the two ends, `source` and `target` when absent, and what a person calls
    * them. Only words and the reading of a walk use it, so it does not choose a drawing.

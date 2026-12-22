@@ -3,6 +3,15 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Boxes in the ready network chart, on a map the chart lays out. **Experimental.** A network that uses neither draws, sends and says what it did in 11.3.0. [One example to copy](ui/src/charts/VizNetwork/README.md#boxes-on-a-map-the-chart-lays-out)
+  - `node: boxNode()` draws every node as a box with a name, a subtitle, a status with its sign, and a badge. The nodes layer binds them with five new optional channels: `label`, `subtitle`, `status`, `tone` and `badge`.
+  - `layout: autoLayout(layered)` lets the chart find the places itself, with `layered`, `grid`, `stress` or a layout of your own. The two tables need no position, and nothing about the map is recorded. A large map scrolls and follows the keyboard. `viz.chart_kinds` lists `layout` among the settings of a network.
+  - The node slot takes an optional `words`: one text a node says of itself, for its title and for a person who cannot see it. A slot of your own is also handed the channels the nodes layer binds.
+- `stress` is now exported from `vizfootprint/analysis` beside `layered` and `grid`. `networkMap`, at the same entry, runs a layout for a drawing of your own and answers a map in pixels, or why there is none. **Experimental.**
+- The note about nodes without a place in a network now ends in "A layout has to give every node a place." It ended in "Run the layout again to give every node a place."
+- Fixed: the note that says what a grouped chart leaves out had no style. It was large, and black on a dark theme. It now looks like every other note.
+- Fixed: the sentences a chart writes in its margin keep to the text colour of the system where it forces its colours. They were pale on a white page under a dark theme.
+- Fixed: a place in a table was measured wrong in a part of the page drawn smaller or larger, with `transform: scale` or `zoom`. `locate` and `reveal` now find the row there too.
 
 ## 11.3.0 — 2026-12-22
 

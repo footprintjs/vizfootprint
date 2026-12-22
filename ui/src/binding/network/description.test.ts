@@ -19,6 +19,8 @@ describe('networkDescription', () => {
       details: { nodes: 4, edges: 4, directed: true },
     });
     expect(networkDescription(recipe({ directed: false })).details).toMatchObject({ directed: false });
+    // what a node says beside its key, by column and label
+    expect(networkDescription(frame, { badge: { field: 'left', label: 'Left' } }).channels).toEqual({ ...networkDescription(frame).channels, badge: { field: 'left', label: 'Left' } });
   });
 
   it('gives every reason its own count, and marks with omitted make up the rows', () => {

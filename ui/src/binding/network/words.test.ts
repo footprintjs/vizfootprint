@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NetworkMark } from 'vizfootprint/interaction';
 import { networkDescription } from './description.js';
 import { NAMES, PLACES, point, recipe, UNKEYED } from './recipe.fixture.js';
-import { markWords, networkNotes, plainName } from './words.js';
+import { blank, cellName, markWords, networkNotes, plainName } from './words.js';
 
 const words = (frame: Parameters<typeof markWords>[0], mark: NetworkMark) => markWords(frame, mark, plainName);
 
@@ -24,7 +24,7 @@ describe('the words for a person', () => {
       '3 nodes and 1 edge.', 'Each edge points from uses to makes.',
       'Not drawn: 1 node with no key, 1 node with no place, 1 edge with an end missing, 1 edge to a node that is not in the table, 1 edge of a node with no place.',
       '1 edge names a node by a key of another type (an edge holds the text "1" and the node the number 1); make the columns one type.',
-      'Run the layout again to give every node a place.',
+      'A layout has to give every node a place.',
       'Selected, but not in the table now: 1 node.',
     ]);
     const two = recipe({ places: [{ x: 0, y: 0, r: 50 }, { x: 5, y: 0, r: 50 }, { x: 10, y: 0, r: 50 }, { x: 500, y: 0, r: 5 }], more: [{}, { uses: 'flour' }] });
@@ -84,5 +84,12 @@ describe('the words for a person', () => {
 
   it('writes a key as a person does', () => {
     expect([0, false, '', new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 2, 1, 6, 30))].map(plainName)).toEqual(['0', 'false', '', '2026-03-01', '2026-03-01T06:30:00.000Z']);
+  });
+
+  it('writes a cell that names something with its digits as they are, a broken date too, and knows when there is nothing to see', () => {
+    expect([2019, 1234.5, null, undefined, 'Oven', true, new Date(Date.UTC(2026, 2, 1))].map(cellName)).toEqual(['2019', '1234.5', '', '', 'Oven', 'true', '2026-03-01']);
+    expect(() => cellName(new Date(NaN))).not.toThrow();
+    expect(['', ' \n', '\u200b\u2060', '\u2066\u2069'].map(blank)).toEqual([true, true, true, true]);
+    expect(['0', ' a ', '\u200ba'].map(blank)).toEqual([false, false, false]);
   });
 });

@@ -4,11 +4,11 @@
  * have one size and nothing is measured. The reasons are in `./README.md`.
  */
 
-/** The channels a box may show below its name, by the column each is bound to. The badge stands beside the name and takes no room of its own. */
+/** The channels a box may show below its name: one that is there is bound. The badge stands beside the name and takes no room of its own. */
 export interface BoxChannels {
-  readonly subtitle?: string | undefined;
-  readonly status?: string | undefined;
-  readonly tone?: string | undefined;
+  readonly subtitle?: unknown;
+  readonly status?: unknown;
+  readonly tone?: unknown;
 }
 
 /** The size of every box of one chart, in pixels, and where its words stand. */

@@ -48,6 +48,9 @@ export interface ScrollFrame extends Measured {
   readonly clientTop: number;
   readonly clientWidth: number;
   readonly clientHeight: number;
+  /** The size in the page's layout, border and all. Beside the measured box it tells how much the frame is scaled. */
+  readonly offsetWidth?: number;
+  readonly offsetHeight?: number;
   scrollTop: number;
 }
 
@@ -85,20 +88,37 @@ interface Span {
 
 const spanOf = (box: ScreenBox): Span => ({ left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height });
 
-/** What the frame shows rows in: its client area, below the lowest bottom of the header cells that cover its top. */
-function viewOf(frame: ScrollFrame, header: ArrayLike<Measured> | null | undefined): Span {
+/**
+ * How many viewport pixels one pixel of the frame is, under a `transform` or a `zoom` of any ancestor: the measured size
+ * over the laid-out one, as `getScale` of Floating UI reads it. The laid-out size is a whole number, so a difference
+ * under one pixel is that rounding and no scale. 1 where there is nothing to compare.
+ */
+const scaleOf = (measured: number, laidOut = 0): number => (laidOut > 0 && measured > 0 && Math.abs(measured - laidOut) >= 1 ? measured / laidOut : 1);
+
+/** A part of the page in viewport pixels, and how many of them one pixel of its scroll offsets is. */
+interface View extends Span {
+  readonly scaleX: number;
+  readonly scaleY: number;
+}
+
+/**
+ * What the frame shows rows in: its client area, below the lowest bottom of the header cells that cover its top. A client
+ * size and a scroll offset are the frame's own pixels, so the one is multiplied by the scale and a move is divided by it.
+ */
+export function viewOf(frame: Omit<ScrollFrame, 'scrollTop'>, header: ArrayLike<Measured> | null | undefined, size: Pick<ScrollFrame, 'clientWidth' | 'clientHeight'> = frame): View {
   const box = frame.getBoundingClientRect();
-  const left = box.left + frame.clientLeft;
-  const top = box.top + frame.clientTop;
+  const [scaleX, scaleY] = [scaleOf(box.width, frame.offsetWidth), scaleOf(box.height, frame.offsetHeight)];
+  const left = box.left + frame.clientLeft * scaleX;
+  const top = box.top + frame.clientTop * scaleY;
   let under = top;
   for (let at = 0; at < (header?.length ?? 0); at += 1) under = Math.max(under, spanOf(header![at]!.getBoundingClientRect()).bottom);
-  return { left, top: under, right: left + frame.clientWidth, bottom: top + frame.clientHeight };
+  return { left, top: under, right: left + size.clientWidth * scaleX, bottom: top + size.clientHeight * scaleY, scaleX, scaleY };
 }
 
 const hasRoom = (view: Span): boolean => view.right > view.left && view.bottom > view.top;
 
-/** The least vertical move that shows the row whole (its top, when it is taller than the view). */
-function nearestMove(row: Span, view: Span): number {
+/** The least vertical move that shows the row whole (its top, when it is taller than the view). For a move sideways, hand it the left and the right. */
+export function nearestMove(row: Pick<Span, 'top' | 'bottom'>, view: Pick<Span, 'top' | 'bottom'>): number {
   if (row.top < view.top) return row.top - view.top;
   if (row.bottom > view.bottom) return Math.min(row.bottom - view.bottom, row.top - view.top);
   return 0;
@@ -132,5 +152,5 @@ export function revealRow(layout: RowLayout): void {
   const view = viewOf(frame, header);
   if (!hasRoom(view)) return;
   const move = nearestMove(spanOf(row.getBoundingClientRect()), view);
-  if (move !== 0) frame.scrollTop += move;
+  if (move !== 0) frame.scrollTop += move / view.scaleY;
 }

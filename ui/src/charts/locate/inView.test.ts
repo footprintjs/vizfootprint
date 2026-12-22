@@ -22,6 +22,8 @@
  * | `revealRow`: a row taller than the view             | aligned to the view's top                               |
  * | a frame whose height is all header, or of no width  | `not-laid-out` (and `revealRow` leaves it as it is)     |
  * | a row of no cells, or of cells of no size           | `not-drawn`                                             |
+ * | a table drawn smaller or larger (`transform`, `zoom`) | the same row, and the scroll in the frame's own pixels |
+ * | a frame whose size is no whole number               | as at its own size: a rounding is no scale              |
  */
 import { describe, expect, it } from 'vitest';
 import { MIN_PRESS_WIDTH, revealRow, rowInView, type RowLayout, type ScrollFrame } from './inView.js';
@@ -78,6 +80,35 @@ function lay(o: Lay): { readonly layout: RowLayout; readonly frame: ScrollFrame 
   };
   return { layout, frame };
 }
+
+describe('a table in a part of the page that is drawn smaller or larger', () => {
+  /** The same layout as seen from the page: every measured box is `scale` times as large, and the frame's own sizes stay. */
+  function seen({ layout }: ReturnType<typeof lay>, scale: number, offset = { offsetWidth: 202, offsetHeight: 122 }): RowLayout {
+    const through = ({ getBoundingClientRect: measure }: { getBoundingClientRect(): { left: number; top: number; width: number; height: number } }) => ({ getBoundingClientRect: () => { const { left, top, width, height } = measure(); return { left: left * scale, top: top * scale, width: width * scale, height: height * scale }; } });
+    const { frame, header, row } = layout;
+    return {
+      frame: Object.defineProperty({ ...through(frame), ...offset, clientLeft: 1, clientTop: 1, clientWidth: frame.clientWidth, clientHeight: frame.clientHeight, scrollTop: 0 }, 'scrollTop', { get: () => frame.scrollTop, set: (to: number) => { frame.scrollTop = to; } }),
+      header: Array.from(header!, through), row: { ...through(row), cells: Array.from(row.cells, through) },
+    };
+  }
+
+  it.each([.5, 2])('at %d: a row is in view, scrolled out, and brought in as at its own size', (scale) => {
+    const plain = lay({ widths: [300, 300], row: 5 }), drawn = lay({ widths: [300, 300], row: 5 });
+    const layout = seen(drawn, scale);
+    expect([rowInView(plain.layout), rowInView(layout)]).toEqual([{ found: false, reason: 'scrolled-out' }, { found: false, reason: 'scrolled-out' }]);
+    revealRow(plain.layout);
+    revealRow(layout);
+    expect([plain.frame.scrollTop, drawn.frame.scrollTop]).toEqual([84, 84]);
+    expect(rowInView(layout)).toEqual({ found: true, box: { left: 11 * scale, top: 111 * scale, width: 200 * scale, height: 30 * scale } });
+  });
+
+  it('takes the rounding of a laid-out size for no scale, and nothing where a frame has no size', () => {
+    for (const offset of [{ offsetWidth: 203, offsetHeight: 121 }, { offsetWidth: 0, offsetHeight: 0 }]) {
+      const near = { ...offset, offsetWidth: offset.offsetWidth && 202.6, offsetHeight: offset.offsetHeight && 121.4 };
+      expect(rowInView(seen(lay({ widths: [80] }), 1, near))).toEqual(rowInView(lay({ widths: [80] }).layout));
+    }
+  });
+});
 
 describe('rowInView — the cases', () => {
   it('a row in view, not scrolled: its first cell, whole', () => {

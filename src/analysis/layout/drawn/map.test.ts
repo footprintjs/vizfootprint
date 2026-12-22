@@ -1,13 +1,14 @@
 /** From sizes and edges to a map in pixels, or to the sentence a chart shows instead. */
 import { describe, expect, it } from 'vitest';
 import { networkPicture } from '../../../network/picture/picture.js';
-import { LAYOUT_ALGORITHMS, LayoutError } from '../contract.js';
+import { LayoutError } from '../contract.js';
+import { grid } from '../grid.js';
+import { layered } from '../layered.js';
 import { randomNetworks } from '../networks.fixture.js';
 import { NODE_GAP } from '../sizes.js';
 import type { LayoutInput, NetworkLayout, NodePlace } from '../slot.js';
 import { stress } from '../stress.js';
-import { MAP_SIDE_LIMIT, mapOf, type PlacedMap } from './map.js';
-import { drawnMap, layoutOf } from './named.js';
+import { MAP_SIDE_LIMIT, networkMap, type PlacedMap } from './map.js';
 import { stressInPixels } from './stressInPixels.js';
 
 const box = { width: 100, height: 40 };
@@ -19,11 +20,11 @@ const map = (answer: PlacedMap | { readonly rejected: string }): PlacedMap => {
 };
 const networks = randomNetworks(150);
 
-describe('every named layout, over random networks', () => {
-  it.each(LAYOUT_ALGORITHMS)('%s answers a map that holds every box whole, and parts them all', (name) => {
+describe('every layout of the library, over random networks', () => {
+  it.each([stressInPixels, layered, grid])('$name answers a map that holds every box whole, and parts them all', (layout) => {
     for (const network of networks) {
       const before = structuredClone(network);
-      const { width, height, places } = map(drawnMap(name, network));
+      const { width, height, places } = map(networkMap(layout, network));
       expect(places).toHaveLength(network.nodes.length);
       const sides = places.map((place, i) => {
         const { width: w, height: h } = network.nodes[i]!;
@@ -38,7 +39,7 @@ describe('every named layout, over random networks', () => {
       const drawn = { directed: network.directed, nodes: network.nodes.map((_, row) => ({ key: `item ${row}`, row })), edges: network.edges.map((edge, row) => ({ row, ...edge })) };
       const { counts } = networkPicture(drawn, places.map((place, i) => place && { ...place, ...network.nodes[i]! }));
       expect(counts).toMatchObject({ nodesWithoutPlace: 0, nodesOverlapping: 0, edgesWithoutPlace: 0, edgesWithoutRoom: 0 });
-      expect(drawnMap(name, network)).toEqual({ width, height, places });
+      expect(networkMap(layout, network)).toEqual({ width, height, places });
       expect(network).toEqual(before);
     }
   });
@@ -97,15 +98,26 @@ describe('stress, where a map gets too large', () => {
     const id = (i: number) => (i * stride) % 760;
     const nodes = Array.from({ length: 760 }, () => ({ width: 168, height: 62 }));
     const edges = nodes.slice(1).map((__, i) => ({ source: id(i < 699 ? i : 0), target: id(i + 1) }));
-    const { width, height } = map(drawnMap('stress', { nodes, edges, directed: false }));
+    const { width, height } = map(networkMap(stressInPixels, { nodes, edges, directed: false }));
     expect(width > height).toBe(stride === 3);
     expect(Math.max(width, height)).toBeLessThanOrEqual(MAP_SIDE_LIMIT);
     expect(Math.max(width, height)).toBeGreaterThan(MAP_SIDE_LIMIT - 200);
   });
 
+  it('leaves room for the rounding, also where a side is no whole number', () => {
+    const id = (i: number) => (i * 7) % 761;
+    const nodes = Array.from({ length: 761 }, () => ({ width: 168.1, height: 62 }));
+    const edges = nodes.slice(1).map((_, i) => ({ source: id(i < 699 ? i : 0), target: id(i + 1) }));
+    expect(map(networkMap(stressInPixels, { nodes, edges, directed: false })).width).toBeGreaterThan(MAP_SIDE_LIMIT - 2);
+  });
+
+  it('has no place to find for no node', () => {
+    expect(stressInPixels.place({ nodes: [], edges: [], directed: false })).toEqual([]);
+  });
+
   it('is refused when its usual step does not fit, and never drawn with a shorter one', () => {
     const wide = { width: 900_000, height: 40 };
-    expect(drawnMap('stress', { nodes: [wide, wide], edges: [{ source: 0, target: 1 }], directed: false })).toEqual({ rejected: expect.stringMatching(/^the layout "stress" makes a map of .* the longest side one may have is 1000000/) });
+    expect(networkMap(stressInPixels, { nodes: [wide, wide], edges: [{ source: 0, target: 1 }], directed: false })).toEqual({ rejected: expect.stringMatching(/^the layout "stress" makes a map of .* the longest side one may have is 1000000/) });
   });
 });
 
@@ -124,15 +136,15 @@ describe('a layout of the host', () => {
     };
     const input = { ...shelves, edges: shelves.edges.map((edge) => ({ ...edge, row: 'kept out' })) };
     const before = structuredClone(input);
-    const answer = drawnMap(greedy, input);
+    const answer = networkMap(greedy, input);
     expect(input).toEqual(before);
     expect(handed).toEqual({ ...shelves, options: {} });
     expect(answer).toEqual({ width: 500, height: 40, places: [{ x: 50, y: 20 }, { x: 250, y: 20 }, { x: 450, y: 20 }] });
   });
 
   it('measures the map from the boxes, and leaves out a node it has no place for', () => {
-    expect(mapOf(answering([{ x: -500, y: 70 }, null, { x: -300, y: 90 }]), shelves)).toEqual({ width: 300, height: 60, places: [{ x: 50, y: 20 }, null, { x: 250, y: 40 }] });
-    expect(mapOf(answering([null, null, null]), shelves)).toEqual({ width: 0, height: 0, places: [null, null, null] });
+    expect(networkMap(answering([{ x: -500, y: 70 }, null, { x: -300, y: 90 }]), shelves)).toEqual({ width: 300, height: 60, places: [{ x: 50, y: 20 }, null, { x: 250, y: 40 }] });
+    expect(networkMap(answering([null, null, null]), shelves)).toEqual({ width: 0, height: 0, places: [null, null, null] });
   });
 
   it.each([
@@ -145,11 +157,11 @@ describe('a layout of the host', () => {
     ['answers too far apart', answering([{ x: 0, y: 0 }, { x: 0, y: 2_000_000 }, null]), 'the layout "shelf" makes a map of 100 by 2000040 pixels, and the longest side one may have is 1000000; show fewer nodes, or use another layout'],
     ['answers past every number', answering([{ x: -1.7e308, y: 0 }, { x: 1.7e308, y: 0 }, null]), 'the layout "shelf" makes a map of Infinity by 40 pixels, and the longest side one may have is 1000000; show fewer nodes, or use another layout'],
   ])('that %s is refused in words', (_, layout, rejected) => {
-    expect(drawnMap(layout as NetworkLayout, shelves)).toEqual({ rejected });
+    expect(networkMap(layout as NetworkLayout, shelves)).toEqual({ rejected });
   });
 
   it('may fill the longest side to the last pixel', () => {
-    const wide = (x: number) => mapOf(answering([{ x: 0, y: 0 }, { x, y: 0 }, null]), shelves);
+    const wide = (x: number) => networkMap(answering([{ x: 0, y: 0 }, { x, y: 0 }, null]), shelves);
     expect(wide(MAP_SIDE_LIMIT - 100)).toMatchObject({ width: MAP_SIDE_LIMIT });
     expect(wide(MAP_SIDE_LIMIT - 99)).toHaveProperty('rejected');
   });
@@ -157,36 +169,23 @@ describe('a layout of the host', () => {
   it.each([[Number.NaN, 5], [-5, 5], [0, 5], [5, Infinity], [5, 2_000_000]])('is not asked about a node of %d by %d, and the size is blamed', (width, height) => {
     const rejected = (at: number) => ({ rejected: `node ${at} is ${width} by ${height} pixels, and each side must be above 0 and at most 1000000` });
     const never: NetworkLayout = { name: 'never', place: () => { throw new Error('asked'); } };
-    expect(mapOf(never, { nodes: [{ width, height }], edges: [], directed: false })).toEqual(rejected(0));
-    expect(mapOf(never, { nodes: [box, { width, height }, box], edges: [], directed: false })).toEqual(rejected(1));
+    expect(networkMap(never, { nodes: [{ width, height }], edges: [], directed: false })).toEqual(rejected(0));
+    expect(networkMap(never, { nodes: [box, { width, height }, box], edges: [], directed: false })).toEqual(rejected(1));
   });
 
   it('draws one node of any size it takes', () => {
-    expect(mapOf(answering([]), { nodes: [{ width: MAP_SIDE_LIMIT, height: 5 }], edges: [], directed: false })).toMatchObject({ width: MAP_SIDE_LIMIT, height: 5 });
+    expect(networkMap(answering([]), { nodes: [{ width: MAP_SIDE_LIMIT, height: 5 }], edges: [], directed: false })).toMatchObject({ width: MAP_SIDE_LIMIT, height: 5 });
   });
 
   it('is not asked for fewer than two nodes: none is an empty map, and one is always drawn', () => {
     const never: NetworkLayout = { name: 'never', place: () => { throw new Error('asked'); } };
-    expect(mapOf(never, { nodes: [], edges: [], directed: false })).toEqual({ width: 0, height: 0, places: [] });
-    expect(mapOf(never, { nodes: [box], edges: [{ source: 0, target: 0 }], directed: false })).toEqual({ width: 100, height: 40, places: [{ x: 50, y: 20 }] });
+    expect(networkMap(never, { nodes: [], edges: [], directed: false })).toEqual({ width: 0, height: 0, places: [] });
+    expect(networkMap(never, { nodes: [box], edges: [{ source: 0, target: 0 }], directed: false })).toEqual({ width: 100, height: 40, places: [{ x: 50, y: 20 }] });
   });
 });
 
-describe('which layout', () => {
-  it('finds the three by name, and hands a layout of the host back as it is', () => {
-    expect(LAYOUT_ALGORITHMS.map((name) => (layoutOf(name) as NetworkLayout).name)).toEqual([...LAYOUT_ALGORITHMS]);
-    expect(layoutOf(stressInPixels)).toBe(stressInPixels);
-  });
-
-  it.each(['spring', 'toString', ''])('refuses the name "%s" and says the ones there are', (name) => {
-    expect(drawnMap(name as 'grid', shelves)).toEqual({ rejected: `there is no layout "${name}"; the layouts are stress, layered, grid` });
-  });
-
-  it.each([undefined, null, 7, {}, { name: 'shelf' }, { place: () => [] }])('refuses %j, which is no layout', (layout) => {
-    expect(drawnMap(layout as never, shelves)).toEqual({ rejected: 'a layout is one of the names stress, layered, grid, or an object with a "name" and a function "place"' });
-  });
-
-  it('refuses one whose name cannot be read', () => {
-    expect(drawnMap({ get name(): string { throw new Error('no name'); }, place: () => [] }, shelves)).toEqual({ rejected: expect.stringContaining('a layout is one of the names') });
+describe('what is no layout', () => {
+  it.each([undefined, null, 7, 'layered', {}, { name: 'shelf' }, { place: () => [] }, { get name(): string { throw new Error('no name'); }, place: () => [] }])('is refused, and the sentence says where to find one', (layout) => {
+    expect(networkMap(layout as never, shelves)).toEqual({ rejected: 'a layout is an object with a "name" and a function "place", such as layered, grid or stress from "vizfootprint/analysis"' });
   });
 });
