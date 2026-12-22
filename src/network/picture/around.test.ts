@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearWays, nodesInTheWay, type Try } from './around.js';
+import { clearWays, nodesInTheWay, waysAround, type Try } from './around.js';
 import { placedNode, type PlacedNode } from './shape.js';
 
 const circle = (node: number, x: number, y: number, r = 10): PlacedNode => placedNode({ x, y, r }, node)!;
@@ -54,16 +54,19 @@ describe('nodesInTheWay', () => {
   });
 });
 
+/** What the way at a slot meets: how many nodes it is behind, how many it crowds. No entry: clear. `null`: no room. */
+type Met = Record<number, readonly [number, number] | null>;
+const attemptOf = (met: Met, tried: number[] = [], limits: number[] = []) => (slot: number, most: number): Try | undefined => {
+  tried.push(slot);
+  limits.push(most);
+  const way = met[slot] === undefined ? [0, 0] as const : met[slot];
+  return way ? { slot, behind: way[0], crowded: way[1], route: [], points: [] } : undefined;
+};
+
 describe('clearWays', () => {
-  /** Ways that meet what `met` says at each slot: how many behind, how many crowded. No entry: clear. `null`: no room. */
-  const ways = (slots: number[], met: Record<number, [number, number] | null>, sides = [1, -1], step = 22) => {
+  const ways = (slots: number[], met: Met, sides = [1, -1], step = 22) => {
     const tried: number[] = [];
-    const found = clearWays(slots, step, sides, (slot) => {
-      tried.push(slot);
-      const [behind, crowded] = met[slot] === undefined ? [0, 0] : met[slot] ?? [-1, -1];
-      return behind < 0 ? undefined : { slot, behind, crowded, route: [], points: [] } satisfies Try;
-    });
-    return { found: found.map((way) => way?.slot), tried };
+    return { found: clearWays(slots, step, sides, attemptOf(met, tried)).map((way) => way?.slot), tried };
   };
 
   it('keeps the slots that are clear, and asks for no other', () => {
@@ -74,6 +77,7 @@ describe('clearWays', () => {
     expect(ways([0], { 0: [1, 1] }).found).toEqual([1]);
     expect(ways([0], { 0: [1, 1], 1: [0, 1] }).found).toEqual([-1]);
     expect(ways([0], { 0: [1, 1], 1: [1, 2], [-1]: null }).found).toEqual([2]);
+    expect(ways([0], { 0: [0, 1] }).found).toEqual([1]); // too close to a node is not clear
   });
 
   it('gives no two lines one slot', () => {
@@ -92,6 +96,12 @@ describe('clearWays', () => {
     expect(ways([0], { 0: [1, 1], 1: [1, 1], [-1]: [1, 1], 2: [1, 1] }).tried).toEqual([0, 0, 1, -1, 2, -2]);
   });
 
+  it('counts no further than the best way so far', () => {
+    const limits: number[] = [];
+    clearWays([0], 22, [1, -1], attemptOf({ 0: [5, 5], 1: [3, 3], [-1]: [4, 4], 2: [2, 2], [-2]: [2, 2] }, [], limits));
+    expect(limits).toEqual([0, Infinity, 5, 3, 3, 2, 2]);
+  });
+
   it('takes the way behind the fewest nodes when none is clear, then the least crowded, then the nearest', () => {
     const all = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i - 10, [2, 3] as [number, number]]));
     expect(ways([0], all).found).toEqual([0]);
@@ -106,3 +116,56 @@ describe('clearWays', () => {
     expect(ways([-1, 0, 1], { ...none, 0: [1, 1], 5: [0, 0] }).found).toEqual([5, 0, undefined]);
   });
 });
+
+describe('waysAround', () => {
+  const there = { edges: [0, 1], slots: [0.5, 1.5], sides: [1] } as const, back = { edges: [2], slots: [-0.5], sides: [-1] } as const;
+  /** Every slot on one side of the bundle, met by the same. */
+  const side = (sign: 1 | -1, way: readonly [number, number] | null): Met => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [sign * (i + 0.5), way]));
+  const ways = (met: Met, tried: number[] = []) => waysAround([there, back], 22, attemptOf(met, tried)).map((lane) => lane.map((way) => way?.slot));
+
+  it('keeps each line on its own side while a way there is behind no node', () => {
+    expect(ways({})).toEqual([[0.5, 1.5], [-0.5]]);
+    expect(ways({ 0.5: [1, 1], [-0.5]: [1, 1] })).toEqual([[2.5, 1.5], [-1.5]]);
+    expect(ways({ ...side(-1, [2, 2]), [-3.5]: [0, 1] })).toEqual([[0.5, 1.5], [-3.5]]); // a tight way of its own
+  });
+
+  it('crosses to the nearest clear way that no other line has', () => {
+    expect(ways(side(-1, [1, 1]))).toEqual([[0.5, 1.5], [2.5]]);
+    expect(ways(side(1, [1, 1]))).toEqual([[-1.5, -2.5], [-0.5]]);
+    expect(ways({ ...side(1, [1, 1]), [-0.5]: [1, 1], [-2.5]: [0, 1] })).toEqual([[-3.5, -4.5], [-1.5]]);
+    expect(ways({ ...side(1, null), [-1.5]: null })).toEqual([[-2.5, -3.5], [-0.5]]); // no room on its own side at all
+  });
+
+  it('looks across only for the lines that are behind a node, and no farther than the first clear way for each', () => {
+    const tried: number[] = [], met = { ...side(1, [1, 1]), 0.5: [0, 1] as const };
+    expect(ways(met, tried)).toEqual([[0.5, -1.5], [-0.5]]); // the tight one stays, the blocked one crosses
+    expect(tried.filter((slot) => slot < 0)).toEqual([-0.5, -1.5]);
+  });
+
+  it('takes a clear way on the other side before a nearer tight one, and a tight one before staying behind a node', () => {
+    expect(ways({ ...side(1, [1, 1]), [-1.5]: [0, 1] })).toEqual([[-2.5, -3.5], [-0.5]]);
+    expect(ways({ ...side(1, [1, 1]), ...side(-1, [1, 1]), [-0.5]: [0, 0], [-4.5]: [0, 1] })).toEqual([[-4.5, 1.5], [-0.5]]);
+  });
+
+  it('stays behind the fewest nodes on its own side when the other has no clear way left', () => {
+    const none = { ...side(1, [2, 2]), ...side(-1, [1, 1]), 3.5: [1, 2] as const };
+    expect(ways(none)).toEqual([[3.5, 0.5], [-0.5]]);
+    expect(ways({ ...none, [-9.5]: [0, 0] })).toEqual([[3.5, 0.5], [-9.5]]); // 209 px out
+    expect(ways({ ...none, [-10.5]: [0, 0] })).toEqual([[3.5, 0.5], [-0.5]]); // 231 px out is too far
+    expect(ways({ ...none, [-4.5]: [0, 0], [-0.5]: [0, 0] })).toEqual([[-4.5, 0.5], [-0.5]]);
+  });
+
+  it('leaves a bundle with both sides open as it is', () => {
+    const lane = { edges: [0], slots: [0], sides: [1, -1] } as const, tried: number[] = [];
+    const met = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i - 10, [1, 1] as const]));
+    expect(waysAround([lane], 22, attemptOf(met, tried))[0]![0]!.slot).toBe(0);
+    expect(tried).toEqual(clearWaysTried(met));
+  });
+});
+
+/** Every slot a single line asks for on its own. */
+const clearWaysTried = (met: Met): number[] => {
+  const tried: number[] = [];
+  clearWays([0], 22, [1, -1], attemptOf(met, tried));
+  return tried;
+};

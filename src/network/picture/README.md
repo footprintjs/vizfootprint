@@ -24,7 +24,7 @@ Places are in pixels and y grows downward. A place is the middle of a circle (`r
 | [picture](picture.ts) | puts the parts together and counts |
 | [shape](shape.ts) | a circle or box: what it holds, where a line meets it, what lies over it |
 | [line](line.ts) | one line or loop, its path data, its middle and its arrowhead |
-| [bundle](bundle.ts) | how edges between the same two nodes part, and the sides open to them |
+| [bundle](bundle.ts) | how edges between the same two nodes part, and the sides that are theirs |
 | [around](around.ts) | which nodes a line meets, and the way that meets none |
 | [routes](routes.ts) | one route per edge, from the three above |
 | [hit](hit.ts) | what is under a point |
@@ -36,10 +36,10 @@ This folder imports the hit tests of [`../../interaction`](../../interaction/REA
 ## How lines run
 
 1. **A line stops at the border.** A straight line aims at the other node's middle. A bowed one aims, at both ends, at the stop that pulls it aside, so it always leaves and arrives from outside and its arrowhead shows. It starts where that way leaves the circle or box. When less than 2 px would show, or when an end lies inside the other node, the edge is not drawn and is counted.
-2. **Edges between the same two nodes part.** Their bows are 22 px apart, or closer when there are many, so that the outermost two bows are less than 132 px apart. Half way, a line passes at least its bow from the straight way and less than twice its bow: the larger the nodes, the farther. So the outermost two lines are always less than 264 px apart. When edges point both ways, each keeps to its own right-hand side, so the side tells the direction. When all point one way they part evenly to both sides, and one of an odd number runs straight.
+2. **Edges between the same two nodes part.** Their bows are 22 px apart, or closer when there are many, so that the outermost two bows are less than 132 px apart. Half way, a line passes at least its bow from the straight way and less than twice its bow: the larger the nodes, the farther. So the outermost two lines are always less than 264 px apart. When edges point both ways, each has its own right-hand side, so the side tells the direction (rule 5 has the one exception). When all point one way they part evenly to both sides, and one of an odd number runs straight.
 3. **No direction, no difference.** In an undirected network it does not matter which end a row names first. Every line runs from the node that comes first in `nodes`.
 4. **An edge to itself is a loop** at the top right corner. The next one reaches 8 px farther out, or less when there are many.
-5. **Going around is a switch, `{ around: true }`.** A line that is clear stays where it was, whatever happens to the others. A line that would run behind another node, or closer than 4 px to one, moves to the nearest clear way, with a bow of up to 220 px. This may be farther than the spread of rule 2. When no way is clear it takes the one behind the fewest nodes, and is counted. In a bundle that points both ways a line looks on its own right-hand side only, so the side tells the direction here too, and a line may stay behind a node although the other side is clear. Loops do not move. The search goes along the line in twelve pieces and reads only the nodes close to one of them.
+5. **Going around is a switch, `{ around: true }`.** A line that is clear stays where it was, whatever happens to the others. A line that would run behind another node, or closer than 4 px to one, moves to the nearest clear way, with a bow of up to 220 px. This may be farther than the spread of rule 2. When no way is clear it takes the one behind the fewest nodes, and is counted. In a bundle that points both ways a line looks on its own right-hand side first. Where it would stay behind a node there, it crosses to a free way on the other side that is behind none. Only its arrowhead tells the direction then. Loops do not move. The search goes along the line in twelve pieces and reads only the nodes close to one of them.
 
 An arrowhead is three points, the tip first. It is not an SVG marker, so two charts on one page cannot share an id and a canvas can draw it.
 

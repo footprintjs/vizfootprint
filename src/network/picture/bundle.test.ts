@@ -24,7 +24,7 @@ describe('lanesOf', () => {
     expect(lanes([back, back, back])).toEqual([{ edges: [0, 1, 2], slots: [-1, 0, 1], sides: [1, -1] }]);
   });
 
-  it('gives each way of a two-way bundle its own right-hand side and no other', () => {
+  it('gives each way of a two-way bundle its own right-hand side', () => {
     expect(lanes([back, there, there, back, there])).toEqual([
       { edges: [1, 2, 4], slots: [0.5, 1.5, 2.5], sides: [1] }, { edges: [0, 3], slots: [-0.5, -1.5], sides: [-1] },
     ]);

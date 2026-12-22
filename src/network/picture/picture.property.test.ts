@@ -166,22 +166,25 @@ describe('every picture', () => {
     expect(around).toBeLessThan(straight / 2);
   });
 
-  it('keeps every edge of a pair that points both ways to its own right-hand side', () => {
-    let pairs = 0;
-    for (const { name, network, places, picture } of pictures) {
+  it('keeps every edge of a pair that points both ways to its own right-hand side, and lets one cross only to a clear way', () => {
+    const seen = { right: 0, crossed: 0 };
+    for (const { name, network, places, picture, around } of pictures) {
       if (!network.directed) continue;
       const ends = new Set(network.edges.map(({ source, target }) => `${source} ${target}`));
       for (const { source, target, middle, points } of picture.edges) {
         if (source === target || !ends.has(`${target} ${source}`)) continue;
-        const s = places[source]!, t = places[target]!;
+        const s = places[source]!, t = places[target]!, at = `${name}, ${source} to ${target}`;
         const side = (at: Point) => Math.sign((t.x - s.x) * (at.y - s.y) - (t.y - s.y) * (at.x - s.x));
+        expect(side(middle), at).toBe(side(points[6]!));
         // Right of a line that runs to the right is down, because y grows downward.
-        expect(side(points[6]!), `${name}, ${source} to ${target}`).toBe(1);
-        expect(side(middle), name).toBe(1);
-        pairs++;
+        if (side(middle) === 1) { seen.right++; continue; }
+        expect(around, at).toBe(true);
+        for (const [node, place] of places.entries()) if (place && node !== source && node !== target) expect(points.some((p) => within(place, p)), at).toBe(false);
+        seen.crossed++;
       }
     }
-    expect(pairs).toBeGreaterThan(100);
+    expect(seen.right).toBeGreaterThan(100);
+    expect(seen.crossed).toBeGreaterThan(20);
   });
 
   it('answers what a slow look at every mark answers, whatever reach was asked before', () => {

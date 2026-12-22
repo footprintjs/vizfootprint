@@ -1,5 +1,5 @@
 /** ONE ROUTE PER EDGE: bundles parted, and led around other nodes when asked. */
-import { clearWays, nodesInTheWay, type Look, type Try } from './around.js';
+import { nodesInTheWay, waysAround, type Look, type Try } from './around.js';
 import { bundlesOf, lanesOf, startOf, stepOf } from './bundle.js';
 import { lineBetween, loopAt, pointsOf, type Route } from './line.js';
 import type { PlacedNode } from './shape.js';
@@ -33,14 +33,13 @@ export function routesOf(network: NetworkShape, placed: readonly (PlacedNode | u
     }
     const step = stepOf(edges.length, STEP);
     const lineAt = (slot: number, most?: number) => attempt(slot, lineBetween(from, to, slot * step), most);
-    for (const lane of lanesOf(bundle, network)) {
-      const ways = around ? clearWays(lane.slots, step, lane.sides, lineAt) : lane.slots.map((slot) => lineAt(slot));
-      lane.edges.forEach((edge, i) => {
-        const way = ways[i], ends = network.edges[edge]!;
-        const back = ends[startOf(network.directed, ends)] === b;
-        routes[edge] = way && back ? { ...way, route: [...way.route].reverse(), points: [...way.points].reverse() } : way;
-      });
-    }
+    const lanes = lanesOf(bundle, network);
+    const ways = around ? waysAround(lanes, step, lineAt) : lanes.map(({ slots }) => slots.map((slot) => lineAt(slot)));
+    lanes.forEach((lane, l) => lane.edges.forEach((edge, i) => {
+      const way = ways[l]![i], ends = network.edges[edge]!;
+      const back = ends[startOf(network.directed, ends)] === b;
+      routes[edge] = way && back ? { ...way, route: [...way.route].reverse(), points: [...way.points].reverse() } : way;
+    }));
   }
   return routes;
 }

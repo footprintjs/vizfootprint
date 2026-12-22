@@ -1,6 +1,7 @@
 /** GOING AROUND: which nodes a line meets, and the slots of a bundle that meet none. */
 import { PLOT_LIMIT } from '../../interaction/coordinates.js';
 import { createPointIndex } from '../../interaction/pointIndex.js';
+import type { Lane } from './bundle.js';
 import { pointsAlong, type Route } from './line.js';
 import { enters, type PlacedNode } from './shape.js';
 import type { Point } from './types.js';
@@ -50,25 +51,52 @@ export function nodesInTheWay(nodes: readonly PlacedNode[]): Look {
   };
 }
 
+type Attempt = (slot: number, most: number) => Try | undefined;
+
+/** The slots from the lane's first one outward, on these sides, that nobody has. */
+function* outward(first: number, step: number, sides: readonly number[], taken: ReadonlySet<number | undefined>): Generator<number> {
+  for (let out = Math.abs(first) % 1; out * step <= FARTHEST; out++) {
+    for (const slot of new Set(sides.map((side) => side * out))) if (!taken.has(slot)) yield slot;
+  }
+}
+
+/** The best ways of some slots, `count` at most: behind the fewest nodes and never more than `most`, then the least crowded, then the first. */
+function bestWays(count: number, slots: Iterable<number>, most: number, attempt: Attempt): Try[] {
+  const best: Try[] = [];
+  const worst = () => best[count - 1];
+  if (count > 0) for (const slot of slots) {
+    const way = attempt(slot, worst()?.behind ?? most);
+    if (way && way.behind <= most) {
+      best.push(way);
+      best.sort((p, q) => p.behind - q.behind || p.crowded - q.crowded);
+      best.splice(count);
+    }
+    if (worst()?.crowded === 0) break;
+  }
+  return best;
+}
+
 /**
  * The way of each slot asked for. A slot that is clear is kept, whatever happens to the others. A blocked one gives way to
  * the nearest clear slot on the open sides, 1 for right and -1 for left. When there is none it takes the way behind the
  * fewest nodes. Undefined when no more can be seen.
  */
-export function clearWays(slots: readonly number[], step: number, sides: readonly number[], attempt: (slot: number, most: number) => Try | undefined): (Try | undefined)[] {
-  const homes = slots.map((slot) => attempt(slot, 0));
-  const kept = new Set(homes.map((way) => (way?.crowded === 0 ? way.slot : undefined)));
-  const missing = homes.filter((way) => way?.crowded !== 0).length;
-  const others: Try[] = []; // the best so far, at most as many as are missing
-  const worst = () => others[missing - 1];
-  for (let out = Math.abs(slots[0]!) % 1; missing > 0 && worst()?.crowded !== 0 && out * step <= FARTHEST; out++) {
-    for (const slot of new Set(sides.map((side) => side * out))) {
-      const way = kept.has(slot) ? undefined : attempt(slot, worst()?.behind ?? Infinity);
-      if (!way) continue;
-      others.push(way);
-      others.sort((p, q) => p.behind - q.behind || p.crowded - q.crowded); // the nearest first among equals
-      others.splice(missing);
-    }
-  }
-  return homes.map((way) => (way?.crowded === 0 ? way : others.shift()));
+export function clearWays(slots: readonly number[], step: number, sides: readonly number[], attempt: Attempt): (Try | undefined)[] {
+  const homes = slots.map((slot) => attempt(slot, 0)).map((way) => (way?.crowded === 0 ? way : undefined));
+  const others = bestWays(homes.filter((way) => !way).length, outward(slots[0]!, step, sides, new Set(homes.map((way) => way?.slot))), Infinity, attempt);
+  return homes.map((way) => way ?? others.shift());
+}
+
+/**
+ * The ways of all lanes of a bundle, each on its own open sides first. A line that would stay behind a node there crosses
+ * to the closed side, where a way is behind no node and no other line of the bundle has it.
+ */
+export function waysAround(lanes: readonly Lane[], step: number, attempt: Attempt): (Try | undefined)[][] {
+  const ways = lanes.map(({ slots, sides }) => clearWays(slots, step, sides, attempt));
+  const taken = new Set(ways.flat().map((way) => way?.slot));
+  return ways.map((own, lane) => {
+    const { slots, sides } = lanes[lane]!, closed = ([1, -1] as const).filter((side) => !sides.includes(side));
+    const over = bestWays(own.filter((way) => way?.behind !== 0).length, outward(slots[0]!, step, closed, taken), 0, attempt);
+    return own.map((way) => (way?.behind === 0 ? way : over.shift() ?? way));
+  });
 }

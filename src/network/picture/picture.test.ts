@@ -123,11 +123,13 @@ describe('going around', () => {
     expect(led.counts.edgesBehindNodes).toBe(0);
   });
 
-  it('keeps to its own side even when only the other side is clear, and counts the line', () => {
+  it('crosses to the other side when only that one is clear, past the line that is there', () => {
     const network = networkOfPairs(3, [[0, 1], [1, 0]]), places = [circle(0, 0), circle(400, 0), box(200, -300, 60, 602)];
-    const { edges, counts } = networkPicture(network, places, { around: true });
-    expect(edges.map(({ middle }) => Math.sign(middle.y))).toEqual([1, -1]);
-    expect(counts.edgesBehindNodes).toBe(1);
+    const { edges: [there, back], counts } = networkPicture(network, places, { around: true });
+    expect(there!.path).toBe(networkPicture(network, places).edges[0]!.path);
+    expect(back!.middle.y).toBeGreaterThan(there!.middle.y + 15);
+    expect(back!.arrow![0]!.x).toBeLessThan(200); // its arrowhead still says which way it runs
+    expect(counts.edgesBehindNodes).toBe(0);
   });
 
   it('takes the way behind the fewest nodes when nothing clears, and counts it', () => {

@@ -30,7 +30,7 @@ export function bundlesOf({ nodes, edges }: NetworkShape, isPlaced: (node: numbe
 /** Px from one bow of a bundle to the next: `usual`, or less when that would pass the spread. */
 export const stepOf = (count: number, usual: number): number => Math.min(usual, SPREAD / count);
 
-/** Edges of a bundle that run the same way or share its sides: where each one belongs, and the sides open to it, 1 for right. */
+/** Edges of a bundle that run the same way or share its sides: where each one belongs, and the sides it looks on first, 1 for right. */
 export interface Lane {
   readonly edges: readonly number[];
   readonly slots: readonly number[];
@@ -38,8 +38,8 @@ export interface Lane {
 }
 
 /**
- * The lanes of a bundle, seen from `a` to `b`. When the edges run both ways, each way has the side on its own right hand
- * and no other. When they all run one way they part evenly, and both sides are open.
+ * The lanes of a bundle, seen from `a` to `b`. When the edges run both ways, each way has the side on its own right hand.
+ * When they all run one way they part evenly, and both sides are open.
  */
 export function lanesOf({ a, edges }: Bundle, { directed, edges: all }: NetworkShape): Lane[] {
   const leaves = (i: number) => all[i]![startOf(directed, all[i]!)] === a;
