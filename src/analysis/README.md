@@ -287,7 +287,7 @@ await session.declareAnalysis('map');   // relations: edges.source → nodes.id,
 
 `algo` names the layout. The examples lay out one small bakery: flour and water make dough, dough makes bread. [Run all three](../../examples/network-layouts.mjs).
 
-**`layered` reads from top to bottom.** Every edge goes down, except one that closes a circle. Lines get room in the layers they pass, and separate pieces stand beside and under each other.
+**`layered` reads from top to bottom.** Every edge goes down, except one that closes a circle. An edge that passes a layer has room kept for it there, and separate pieces stand beside and under each other. Only the nodes are recorded, so a line drawn straight can still run behind a node.
 
 ```ts
 { builtin: 'layout', algo: 'layered', table: 'items', key: 'item', edges: 'steps', width: 100, height: 40 }
@@ -323,7 +323,7 @@ analyses: {
 }
 ```
 
-**Two readers of the edges.** `stress` matches an edge to a node by the key's text, so `1` finds `"1"`. Every position it ever recorded rests on that, so it stays. `layered` and `grid` read the tables through [`../network`](../network/README.md), where those are two keys. Edges that name a node by another type are refused with a sentence, because the map would be missing them. Edges to nodes that are not in the table are left out and counted on the run, under `"<x column> <y column> omitted"`.
+**Two readers of the edges.** `stress` matches an edge to a node by the key's text, so `1` finds `"1"`. Every position it ever recorded rests on that, so it stays. `layered` and `grid` read the tables through [`../network`](../network/README.md), where those are two keys. Edges that name a node by another type are refused with a sentence, because the map would be missing them. Dates in two engines are such a pair: DuckDB hands a date over as text, `2026-03-01` from a `DATE` column and `2026-03-01T00:00:00.000Z` from a `TIMESTAMP`. With the edges there and the nodes in memory, write the node keys as that same text. Edges to nodes that are not in the table are left out and counted on the run, under `"<x column> <y column> omitted"`.
 
 **What they refuse.** `layered` takes one step for each node and one for each layer an edge goes down, and refuses above 50,000 steps. The shapes that cost most near that limit took between 0.6 and 0.8 seconds ([the measurements](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/bench/layout/layered-table.md)). Long edges fill it, not nodes: 100 nodes can reach it, and 12,000 in a line do not. `grid` refuses two nodes in one cell. An option of another layout, such as `seed` on `layered`, is refused by name.
 

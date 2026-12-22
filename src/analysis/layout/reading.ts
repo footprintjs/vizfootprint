@@ -93,7 +93,7 @@ export interface NetworkReadingOptions {
   readonly columns: GraphColumns;
   readonly directed: boolean;
   readonly size: NodeSize;
-  /** Handed to the layout as they are. */
+  /** Plain data. The layout gets a copy for each run. */
   readonly options: Readonly<Record<string, unknown>>;
   /** The two columns a grid reads its cells from. */
   readonly cells?: { readonly row: string; readonly column: string };
@@ -118,7 +118,7 @@ export function networkReading({ name, columns, directed, size, options, cells }
     },
     placing: ({ rows, rowOf, edges, omitted, cells: held }) => ({
       // copies: what the run committed is frozen, and a host's layout may sort what it is handed
-      input: { nodes: rowOf.map(() => ({ ...size })), edges: edges.map(([from, to]) => [from, to]), directed, options: held === undefined ? options : { cells: held } },
+      input: { nodes: rowOf.map(() => ({ ...size })), edges: edges.map(([from, to]) => [from, to]), directed, options: held === undefined ? structuredClone(options) : { cells: held } },
       rows,
       rowOf,
       omitted,

@@ -90,7 +90,7 @@ export interface LayoutOptions {
   readonly algo?: LayoutAlgorithm;
   /** Experimental. A layout of your own, in place of `algo`. */
   readonly layout?: NetworkLayout;
-  /** Experimental. Handed to `layout` as they are. */
+  /** Experimental. Plain data for `layout`, which gets a copy of it for each run. */
   readonly options?: Readonly<Record<string, unknown>>;
   /** Experimental. Do the edges point from `from` to `to`? Handed to `layout`. Default `false`. */
   readonly directed?: boolean;
@@ -128,6 +128,7 @@ function chosenLayout(opts: LayoutOptions): NetworkLayout {
   const algo = opts.algo ?? 'stress';
   if (!Object.hasOwn(BUILT_IN, algo)) throw new LayoutError(`there is no layout "${String(algo)}"; the layouts are ${LAYOUT_ALGORITHMS.join(', ')}`);
   const layout = opts.layout ?? BUILT_IN[algo];
+  if (opts.layout === undefined && opts.options !== undefined) throw new LayoutError(`"options" go to a "layout" of your own, and this names "${algo}"`);
   const own = opts.layout === undefined ? LAYOUT_OWN_OPTIONS[algo] : ['width', 'height'];
   const problems = layoutOptionProblems(layout.name, own, opts as Readonly<Record<string, unknown>>).map(([option, problem]) => `"${option}" ${problem}`);
   for (const side of ['width', 'height'] as const) {
@@ -135,6 +136,18 @@ function chosenLayout(opts: LayoutOptions): NetworkLayout {
   }
   if (problems.length > 0) throw new LayoutError(problems.join('; '));
   return layout;
+}
+
+/**
+ * The options of a host's own layout, copied when they are declared: a replay
+ * runs the same module, so it must lay out by the options the act had.
+ */
+function plainOptions(name: string, options: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {
+  try {
+    return structuredClone(options);
+  } catch (error) {
+    throw new LayoutError(`the "options" of the layout "${name}" must be plain data, and these cannot be copied (${(error as Error).message}); keep a function in the layout itself`);
+  }
 }
 
 /**
@@ -163,6 +176,7 @@ export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonl
   const yColumn = opts.yColumn ?? 'y';
   const byDistance = layout === stress;
   const cells = opts.row === undefined || opts.column === undefined ? undefined : { row: opts.row, column: opts.column };
+  const options = plainOptions(layout.name, opts.options);
 
   const run = <Held>(reading: Reading<Held>) => ({
     build: () => buildLayoutChart(layout, reading, xColumn, yColumn),
@@ -219,7 +233,7 @@ export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonl
             columns: cols,
             directed: opts.ends !== undefined || opts.directed === true,
             size: { width: opts.width ?? DEFAULT_NODE_SIZE.width, height: opts.height ?? DEFAULT_NODE_SIZE.height },
-            options: opts.options ?? {},
+            options,
             ...(cells && { cells }),
           }),
         )),

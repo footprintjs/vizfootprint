@@ -27,6 +27,8 @@ describe('grid', () => {
     refusal({ shelf: 1.5, slot: 0 }).toThrow('the layout "grid" reads whole numbers from column "shelf", and one cell holds 1.5; write a whole number, or leave the cell empty for a node with no place');
     refusal({ shelf: 1, slot: '2' }).toThrow('from column "slot", and one cell holds "2"');
     refusal({ shelf: NaN, slot: 1 }).toThrow('one cell holds NaN');
+    refusal({ shelf: 2 ** 53, slot: 1 }).toThrow('one cell holds 9007199254740992'); // too large to tell from the one beside it
+    refusal({ shelf: new Date('2026-03-01'), slot: 1 }).toThrow('one cell holds 2026-03-01T00:00:00.000Z;'); // the same words in every time zone
     refusal({ shelf: 1, slot: 2 }, { shelf: 2, slot: 1 }, { shelf: 1, slot: 2 }).toThrow('the layout "grid" finds two nodes at "shelf" 1 and "slot" 2, and one would hide the other; give one of them another cell, or leave its cells empty');
   });
 

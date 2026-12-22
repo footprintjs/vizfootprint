@@ -8,6 +8,7 @@ import { orderOf } from './layered/order.js';
 import { piecesOf } from './layered/pieces.js';
 import { ranksOf } from './layered/ranks.js';
 import { randomNetworks } from './networks.fixture.js';
+import { RECORDED_MAPS } from './recorded.fixture.js';
 import { placesOf, type LayoutInput } from './slot.js';
 
 type Edge = readonly [number, number];
@@ -59,6 +60,13 @@ describe('layered', () => {
       expect(JSON.stringify(place(structuredClone(network)))).toBe(JSON.stringify(place(network)));
       const shuffled = { ...network, edges: [...network.edges].reverse() };
       expectLegal(shuffled, place(shuffled));
+    }
+  });
+
+  it('keeps every number it has recorded, since a replay lays the network out again', () => {
+    for (const { edges, places } of RECORDED_MAPS) {
+      const nodes = places.map(() => ({ width: 128, height: 48 }));
+      expect(place({ nodes, edges, directed: true, options: {} })).toEqual(places);
     }
   });
 

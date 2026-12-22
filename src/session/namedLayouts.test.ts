@@ -54,6 +54,18 @@ describe('a layout by its name', () => {
     expect(s.log.records.at(-1)!.value).toMatchObject({ def: { builtin: 'layout', algo: 'layered' } });
   });
 
+  it('finds the declared ends of the tables it reads when the record names none', async () => {
+    const plain = bakery({ map: { builtin: 'layout', algo: 'layered' } });
+    const s = sessionOn({
+      ...plain,
+      data: { nodes: plain.data['goods']!, edges: plain.data['uses']! },
+      relations: plain.relations!.map((relation) => ({ ...relation, from: { ...relation.from, table: 'edges' }, to: { ...relation.to, table: 'nodes' } })),
+      defaultTable: 'nodes',
+    });
+    expect((await s.declareAnalysis('map')).gap).toBeUndefined();
+    expect((await rowsOf(s, ['y'])).map((row) => row['y'])).toEqual([-280, -152, -24, -24, -24]);
+  });
+
   it('lands a grid from two columns, and nothing for a row with nothing there', async () => {
     const s = sessionOn(bakery({ map: { ...LAYOUT, algo: 'grid', row: 'shelf', column: 'slot' } }));
     await s.declareAnalysis('map');

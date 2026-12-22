@@ -1,4 +1,5 @@
 import type { Row } from '../../data/types.js';
+import { cellString } from '../../data/cellText.js';
 import { cellReader } from '../../data/rowRecord.js';
 import { LayoutError } from './contract.js';
 import { NODE_GAP } from './sizes.js';
@@ -41,7 +42,7 @@ export function gridCellsOf(rows: readonly Row[], columns: { readonly row: strin
       const cell = read(row);
       if (cell === null || cell === undefined) return null;
       if (Number.isSafeInteger(cell)) return cell as number;
-      throw new LayoutError(`the layout "grid" reads whole numbers from column "${name}", and one cell holds ${typeof cell === 'string' ? JSON.stringify(cell) : String(cell)}; write a whole number, or leave the cell empty for a node with no place`);
+      throw new LayoutError(`the layout "grid" reads whole numbers from column "${name}", and one cell holds ${typeof cell === 'string' ? JSON.stringify(cell) : cellString(cell)}; write a whole number, or leave the cell empty for a node with no place`);
     });
     if (down === null || across === null) return null;
     const cell = `${down!} ${across!}`;

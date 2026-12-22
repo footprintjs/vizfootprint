@@ -23,7 +23,7 @@ export function orderOf({ layers, up, down, width }: Lanes): readonly (readonly 
     const near = upward ? down : up;
     for (const layer of upward ? [...current].reverse() : current) {
       for (const spot of layer) pull[spot] = averageOf(near[spot]!, position) ?? position[spot]!;
-      layer.sort((a, b) => pull[a]! - pull[b]! || position[a]! - position[b]!);
+      layer.sort((a, b) => pull[a]! - pull[b]!); // equal ones keep their order
       settle(layer);
     }
     const crossings = crossingsOf(current, down, position);

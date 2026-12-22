@@ -186,6 +186,27 @@ describe('a layout of the host’s own', () => {
     expect(seen[1]!.options).toEqual({});
   });
 
+  it('gets its options as a copy for each run, so what it or the host does to them later moves nothing', async () => {
+    const greedy: NetworkLayout = {
+      name: 'greedy',
+      place: ({ nodes, options }) => nodes.map(() => [(options['order'] as number[]).pop()!, 0]),
+    };
+    const options = { order: [4, 3, 2, 1] };
+    const act = layoutAnalysis({ layout: greedy, options });
+    const placed = async () => (await act.run(NODES, { related: { edges: EDGES } })).snapshot!.sharedState['x'];
+    expect(await placed()).toEqual([1, 2, 3, 4]);
+    expect(await placed()).toEqual([1, 2, 3, 4]); // what a replay with the same module runs
+    options.order.reverse();
+    expect(await placed()).toEqual([1, 2, 3, 4]);
+    expect(options.order).toEqual([1, 2, 3, 4]);
+  });
+
+  it('takes plain data as options, and only beside a layout that reads them', () => {
+    expect(() => layoutAnalysis({ layout: line, options: { step: () => 4 } })).toThrow(/^the "options" of the layout "line" must be plain data, and these cannot be copied \(.+\); keep a function in the layout itself$/);
+    expect(() => layoutAnalysis({ algo: 'grid', options: { cells: [] } })).toThrow(new LayoutError('"options" go to a "layout" of your own, and this names "grid"'));
+    expect(() => layoutAnalysis({ options: {} })).toThrow('this names "stress"');
+  });
+
   it('is refused by its name when it answers wrong, and may not stand beside a built-in', async () => {
     const answering = (answer: unknown): LayoutOptions => ({ layout: { name: 'shelf', place: () => answer as never } });
     for (const [answer, said] of [

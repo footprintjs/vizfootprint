@@ -37,6 +37,11 @@ describe('the one caller of a layout', () => {
     expect(bad('left')).toBe(at('the text "left"'));
     expect(bad(undefined)).toBe(at('undefined'));
     expect(refusal(new Array(2))).toContain('it answered undefined for node 0');
+    // a number that was never set is no number, though a loop over the place passes it by
+    const [half, whole] = [new Array(2), new Array(2)];
+    half[1] = 5;
+    expect(bad(half)).toBe(at('[undefined, 5]'));
+    expect(bad(whole)).toBe(at('[undefined, undefined]'));
   });
 
   it('refuses an answer that is no list, a promise included', () => {

@@ -30,11 +30,12 @@ export interface NetworkLayout<Options = Readonly<Record<string, unknown>>> {
  */
 export const turnOver = (y: number): number => (y === 0 ? y : -y);
 
-const isPlace = (place: unknown): place is readonly [number, number] => Array.isArray(place) && place.length === 2 && place.every(Number.isFinite);
+/** Each number is asked for by its position, because `every` passes over one that was never set. */
+const isPlace = (place: unknown): place is readonly [number, number] => Array.isArray(place) && place.length === 2 && Number.isFinite(place[0]) && Number.isFinite(place[1]);
 
 /** An answer as the refusal names it, short enough for one sentence. */
 function shown(value: unknown): string {
-  if (Array.isArray(value)) return value.length > 4 ? `a list of ${value.length}` : `[${value.map(shown).join(', ')}]`;
+  if (Array.isArray(value)) return value.length > 4 ? `a list of ${value.length}` : `[${Array.from(value, shown).join(', ')}]`;
   if (typeof value === 'string') return `the text ${JSON.stringify(value.slice(0, 40))}`;
   return typeof value === 'object' && value !== null ? 'an object' : String(value);
 }
