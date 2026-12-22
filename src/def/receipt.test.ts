@@ -4,7 +4,7 @@
  * The case table is the list of what a receipt may and may not hold, one
  * sentence each; the bound tests sit exactly at and one past each limit.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { judgeReceipt, RECEIPT_MAX_BYTES, RECEIPT_MAX_DEPTH } from './receipt.js';
 import { validateBuiltinAnalysis } from './builtinAnalyses.js';
 
@@ -124,19 +124,9 @@ describe('judgeReceipt — the bound refuses before the work', () => {
     return { proxy: new Proxy(target, handler), calls: () => calls };
   }
 
-  /** Milliseconds one judgement takes. */
-  function timed(receipt: unknown): { readonly problems: string[]; readonly ms: number } {
-    const start = performance.now();
-    const problems = problemsOf(receipt);
-    return { problems, ms: performance.now() - start };
-  }
-
   it('a list whose length is 2^32 − 1 with nothing in it is refused by its length, before any element is read', () => {
     const empty: unknown[] = [];
     empty.length = 2 ** 32 - 1;
-    const { problems, ms } = timed({ list: empty });
-    expect(problems).toEqual([TOO_MANY]);
-    expect(ms).toBeLessThan(250);
     const { proxy, calls } = counting(empty);
     expect(problemsOf({ list: proxy })).toEqual([TOO_MANY]);
     expect(calls()).toBeLessThanOrEqual(2);
@@ -145,27 +135,36 @@ describe('judgeReceipt — the bound refuses before the work', () => {
   it('a record with far more names than the bound is refused on the count of its names, before any is read', () => {
     const wide: Record<string, number> = {};
     for (let at = 0; at < 200_000; at += 1) wide[`k${String(at)}`] = at;
-    const { problems, ms } = timed({ wide });
-    expect(problems).toEqual([TOO_MANY]);
-    expect(ms).toBeLessThan(250);
     const { proxy, calls } = counting(wide);
     expect(problemsOf({ wide: proxy })).toEqual([TOO_MANY]);
     // the prototype check and the one list of names: no descriptor, no value
     expect(calls()).toBeLessThanOrEqual(2);
   });
 
-  it('a text of a million characters is refused on its length, without being encoded', () => {
-    const { problems, ms } = timed({ text: 'x'.repeat(1_000_000) });
-    expect(problems).toEqual([TOO_LARGE]);
-    expect(ms).toBeLessThan(250);
+  it('a text of a million characters is refused on its length, without being copied or encoded', () => {
+    const copy = vi.spyOn(globalThis, 'structuredClone');
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    try {
+      expect(problemsOf({ text: 'x'.repeat(1_000_000) })).toEqual([TOO_LARGE]);
+      expect([copy.mock.calls.length, encode.mock.calls.length]).toEqual([0, 0]);
+      // a small one is copied and encoded once, so the two counters do count
+      expect(problemsOf({ text: 'x' })).toEqual([]);
+      expect([copy.mock.calls.length, encode.mock.calls.length]).toEqual([1, 1]);
+    } finally {
+      copy.mockRestore();
+      encode.mockRestore();
+    }
   });
 
-  it('a chain ten thousand deep is refused at the depth bound', () => {
-    let chain: Record<string, unknown> = { leaf: 1 };
-    for (let at = 0; at < 10_000; at += 1) chain = { in: chain };
-    const { problems, ms } = timed(chain);
-    expect(problems).toEqual([`r${'.in'.repeat(RECEIPT_MAX_DEPTH)} nests deeper than ${String(RECEIPT_MAX_DEPTH)} levels, the most a receipt may`]);
-    expect(ms).toBeLessThan(250);
+  it('a chain ten thousand deep is refused at the depth bound, before anything below it is read', () => {
+    let below: Record<string, unknown> = { leaf: 1 };
+    for (let at = 0; at < 10_000; at += 1) below = { in: below };
+    const { proxy, calls } = counting(below);
+    let chain: Record<string, unknown> = proxy;
+    for (let at = 0; at < RECEIPT_MAX_DEPTH; at += 1) chain = { in: chain };
+    expect(problemsOf(chain)).toEqual([`r${'.in'.repeat(RECEIPT_MAX_DEPTH)} nests deeper than ${String(RECEIPT_MAX_DEPTH)} levels, the most a receipt may`]);
+    // its prototype, to know it for a record; no name, no value
+    expect(calls()).toBe(1);
   });
 
   it('a cycle is refused, not walked', () => {
