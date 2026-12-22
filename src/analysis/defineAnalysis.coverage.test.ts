@@ -77,6 +77,14 @@ describe('validateAnalysisDef — a non-function judgeTable', () => {
   });
 });
 
+describe('validateAnalysisDef: a non-function judgeRelated', () => {
+  it('is rejected when present, and fine when omitted', () => {
+    expect(validateAnalysisDef(minimalDef({ judgeRelated: 'fine' as unknown as AnalysisDef['judgeRelated'] }))).toContain('judgeRelated, if present, must be a function');
+    expect(validateAnalysisDef(minimalDef({ judgeRelated: undefined }))).toEqual([]);
+    expect(validateAnalysisDef(minimalDef({ judgeRelated: () => [] }))).toEqual([]);
+  });
+});
+
 describe('validateAnalysisDef — a refusal taxonomy nobody can file', () => {
   it('rejects a taxonomy this library has no codes for', () => {
     const problems = validateAnalysisDef(

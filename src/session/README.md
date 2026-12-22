@@ -2612,7 +2612,8 @@ whoever ran it.
   act will land it (`namesDeclaredBy`: a formula's, derive's or keyed column's
   `name`; a clustering's `outColumn` and a layout's `xColumn`/`yColumn` when
   the record names them — each on the table the record lands its columns on,
-  its own `table` or the builtin's default; an aggregate's table `name`). An
+  its own `table` or the builtin's default; an aggregate's table `name`; and
+  each measure of a rollup, by its own name). An
   agent's declaration that has not landed reserves nothing against anyone.
 - An act whose actor is not an agent is never refused by the rule. An agent's
   act takes with an agent's authority when it brings its own declaration or
@@ -2714,6 +2715,8 @@ others:
 | column | an analysis a person's act declared | that analysis | refused | takes it |
 | column | an analysis a person's act declared, the name reading like it | — | refused, reads alike | takes it |
 | column | nothing | an analysis the definition declares, the name reading like it | refused, reads alike | takes it |
+| column | nothing | a rollup the definition declares | refused | takes it |
+| column | nothing | a rollup the definition declares, the name reading like it | refused, reads alike | takes it |
 | column | the table itself | — | not landed | not landed |
 | column | the table itself, the name reading like it | — | not landed, reads alike | takes it |
 | derived table | nothing | nothing | takes it | takes it |
@@ -2764,6 +2767,7 @@ tests:
 | aggregate | none | — | refused, no row read | refused, no row read | as with no table | not refused |
 | rank | none | — | refused, no row read | refused, no row read | as with no table | not refused |
 | keyedColumn | other | as a person's | refused, no row read | refused, no row read | as with no table | not refused |
+| rollup | nodes | as a person's | refused, no row read | refused, no row read | as with no table | not refused |
 | a module | none | — | refused, no row read | refused, no row read | as with no table | — |
 | a filled table's analysis | none | — | refused, no row read | refused, no row read | as with no table | — |
 

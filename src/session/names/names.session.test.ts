@@ -43,6 +43,10 @@ const DEF: DashboardDef = {
 const keyed = (name: string, value: number) => ({ builtin: 'keyedColumn', table: 'cells', name, values: [['a', value]] }) as const;
 const agg = (name: string, as = 'total') => ({ builtin: 'aggregate', table: 'cells', name, ops: 1, groupBy: ['region'], measures: [{ as, expr: { op: 'sum', args: [{ col: 'cases' }] } }] }) as const;
 const fill = { builtin: 'groupBy', by: 'region', measure: 'cases' } as const;
+const POINTS = { from: { table: 'other', column: 'region' }, to: { table: 'cells', column: 'id' } } as const;
+const WAITS = { from: { table: 'other', column: 'next' }, to: { table: 'cells', column: 'id' } } as const;
+/** `cells` rolled up from `other`: how many of its rows point here. */
+const rolled = (as: string) => ({ builtin: 'rollup', table: 'cells', from: 'other', measures: [{ as, expr: { op: 'count', args: [{ col: 'cases' }] } }] }) as const;
 const formula = (name: string, table?: string) => ({ builtin: 'formula', expression: 'cases * 2', name, ...(table === undefined ? {} : { table }) }) as const;
 
 type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
@@ -114,8 +118,11 @@ function worldOf(channel: string, held: string, reserved: string): World {
     const name = isColumn ? 'score' : 'by_region';
     const alike = isColumn ? 'Score' : 'By_Region';
     const base = { subject: 'taker', act: declare('taker', isColumn ? keyed(name, 7) : agg(name)), name, heldBy: 'h', kind: isColumn ? 'column' : 'table', def: DEF } as const;
+    const rolls = { ...base, def: { ...withAnalyses({ h: rolled(name) }), relations: [POINTS] } };
     switch (row) {
       case 'nothing / nothing': return base;
+      case 'nothing / a rollup the definition declares': return rolls;
+      case 'nothing / a rollup the definition declares, the name reading like it': return { ...rolls, act: declare('taker', keyed(alike, 7)), name: alike };
       case 'the same analysis / nothing': return { ...base, subject: 'h', before: (s, taker) => declare('h', record(name))(s, taker), act: declare('h', isColumn ? keyed(name, 7) : agg(name, 'sum')) };
       case "an analysis an agent's act declared / nothing": return { ...base, before: declare('h', record(name), asAgent) };
       // declared on no table: it lands on `data` (no provider here), and on `cells` it holds and reserves nothing
@@ -201,6 +208,83 @@ describe('who holds a name — every row of the README\'s table', () => {
   }
 });
 
+describe('the names a rollup reserves are the names it lands', () => {
+  const desk = (relations: DashboardDef['relations'], declared: DashboardDef['analyses'] = { h: rolled('score') }): Session =>
+    buildDashboard({ ...withAnalyses(declared), data: { cells: { rows: [...ROWS], key: 'id' }, other: { rows: OTHER_ROWS.map((row) => ({ ...row, next: 'a' })), key: 'id' } }, relations }).createSession();
+  /** What an act by `by` that brings `name` on `cells` is told, or `undefined` when it lands. */
+  const told = async (s: Session, name: string, by: Cause) => (await s.declareAnalysis('taker', { def: formula(name, 'cells') as never, cause: by })).gap?.detail;
+
+  it('the measure\'s own name, in the words every other kind gets, and only on the table it lands on', async () => {
+    expect(await told(desk([POINTS]), 'score', asAgent)).toBe(
+      'analysis "taker" would land column "score" on table "cells", which analysis "h" is declared to write, which the dashboard\'s definition declares — an analysis an agent declared may not take it; choose another name',
+    );
+    expect(await told(desk([POINTS]), 'score', cause)).toBeUndefined();
+    expect(await told(desk([POINTS]), 'Score', asAgent)).toContain('reads like column "score" on table "cells", which analysis "h" is declared to write');
+    const elsewhere = desk([POINTS]);
+    expect(await elsewhere.declareAnalysis('taker', { def: formula('score', 'other') as never, table: 'other', cause: asAgent })).toMatchObject({ materialized: ['score'] });
+  });
+
+  it('the same name whichever relations are declared', async () => {
+    for (const relations of [[POINTS], [POINTS, WAITS], []]) expect(await told(desk(relations), 'score', asAgent)).toContain('which analysis "h" is declared to write');
+    expect((await desk([POINTS, WAITS], { h: { ...rolled('score'), by: 'next' } }).declareAnalysis('h', { cause })).materialized).toEqual(['score']);
+  });
+
+  it('one an agent declared reserves nothing against an agent', async () => {
+    const s = desk([POINTS], {});
+    const before = await s.declareAnalysis('first', { def: keyed('else', 1), cause });
+    expect((await s.declareAnalysis('h', { def: rolled('score') as never, cause: asAgent })).materialized).toEqual(['score']);
+    // stepped back: the declaration stays in force, and nothing it landed stands here
+    expect(s.seek(before.commit!.id).ok).toBe(true);
+    expect(await told(s, 'score', asAgent)).toBeUndefined();
+  });
+
+  it('a person\'s column over an agent\'s rollup replays wherever the relations have changed since', async () => {
+    const s = desk([POINTS], {});
+    await s.declareAnalysis('g', { def: rolled('score') as never, cause: asAgent });
+    await s.declareAnalysis('p', { def: keyed('score', 3), cause });
+    expect(s.log.records.at(-1)!.value).toMatchObject({ supersedes: [{ kind: 'column', name: 'score', table: 'cells', heldBy: 'g' }] });
+    const log = JSON.stringify(s.log.records);
+    expect(await desk([POINTS, WAITS], {}).replay(log)).toMatchObject({ ok: true, reran: 2, filed: 0 });
+    for (const relations of [[WAITS], []]) expect(await desk(relations, {}).replay(log)).toMatchObject({ ok: true, reran: 1, filed: 1 });
+  });
+
+  it('stays the definition\'s when the definition writes out the relation a saved session already followed', async () => {
+    const saved = desk([POINTS]);
+    expect((await saved.declareAnalysis('h', { cause: asAgent })).materialized).toEqual(['score']);
+    const { measures, ...record } = rolled('score');
+    const said = { ...record, by: 'region', measures } as const; // `by` where a person writes it, not where the library would
+    for (const relations of [[POINTS, WAITS], [POINTS]]) {
+      const s = desk(relations, { h: said });
+      expect(await s.replay(JSON.stringify(saved.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+      expect(s.analysisDeclaredBy('h')).toMatchObject({ by: 'definition' });
+      expect(await told(s, 'score', asAgent)).toContain('which the dashboard\'s definition declares');
+    }
+  });
+
+  it('an export replays to the same answer, and the rollup that displaced an agent\'s column holds it', async () => {
+    const def = { ...withAnalyses({ h: rolled('score') }), relations: [POINTS] };
+    const waiting = buildDashboard(def).createSession();
+    await waiting.declareAnalysis('first', { def: keyed('else', 1), cause });
+    const again = await replayOf(waiting, def);
+    const refusal = await told(waiting, 'score', asAgent);
+    expect(refusal).toContain('which analysis "h" is declared to write');
+    expect(await told(again, 'score', asAgent)).toBe(refusal);
+
+    // an agent's column of that name, then a person's rollup over it, then a person's own column over the rollup's
+    const open = { ...DEF, relations: [POINTS] };
+    const s = buildDashboard(open).createSession();
+    await s.declareAnalysis('g', { def: keyed('score', 1), cause: asAgent });
+    await s.declareAnalysis('h', { def: rolled('score') as never, cause });
+    await s.declareAnalysis('p', { def: keyed('score', 3), cause });
+    expect(s.log.records.map((record) => (record.value as { supersedes?: unknown }).supersedes)).toEqual([undefined, [{ kind: 'column', name: 'score', table: 'cells', heldBy: 'g' }], undefined]);
+    await replayOf(s, open);
+    // the log shows the rollup holding the name, so a record that says the agent still did is refused
+    const forged = JSON.parse(JSON.stringify(s.log.records)) as { value: Record<string, unknown> }[];
+    forged[2]!.value['supersedes'] = [{ kind: 'column', name: 'score', table: 'cells', heldBy: 'g' }];
+    expect(await buildDashboard(open).createSession().replay(JSON.stringify(forged))).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "score" on table "cells" from analysis "g"') } });
+  });
+});
+
 describe('who chose the rows — every row of the README\'s table of runs', () => {
   const rows = readmeTable('| the run | the analysis was declared by | an agent | a person | the system |');
   const DBL = formula('dbl', 'cells');
@@ -275,6 +359,7 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
     aggregate: { builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
     rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['id'], metric: 'cases', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
     keyedColumn: { builtin: 'keyedColumn', table: 'other', name: 'kv', values: [['x', 1]] },
+    rollup: { builtin: 'rollup', table: 'nodes', from: 'edges', measures: [{ as: 'edges', expr: { op: 'count', args: [{ col: 'id' }] } }] },
   };
   const CELL_ROWS = [
     { id: 'a', region: 'north', cases: 120, population: 1000 },

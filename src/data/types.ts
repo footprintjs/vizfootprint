@@ -1,6 +1,6 @@
 // Implementation and design notes in types/README.md.
 export type {
-  Engine, ResolvedEngine, Row, ColumnType, ColumnInfo, ColumnRole, ColumnBetter,
+  Engine, ResolvedEngine, Row, ColumnType, NamedColumn, ColumnInfo, ColumnRole, ColumnBetter,
   ColumnOrigin, ColumnScale, ColumnMeaning, ResolvedColumn, ColumnFacet,
 } from './types/columns.js';
 export {

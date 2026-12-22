@@ -6,6 +6,7 @@ import {
   MAX_TREE_NODES,
   isRecord,
   showValue,
+  columnOn,
   FORMS,
   NODE_KEYS,
 } from './ground.js';
@@ -54,8 +55,8 @@ function judgeCol(node: Record<string, unknown>, ground: Ground): Judged {
 }
 
 /** The type of one column of the table, refusing the two ways there is not one. */
-function typeOf(name: string, ground: Ground): DeriveType {
-  const type = ground.types.get(name);
+function typeOf(name: string, ground: Ground): DeriveType | 'open' {
+  const type = columnOn(ground, name);
   if (type === undefined) refuse(`${ground.subject} reads "${name}", which table "${ground.table}" does not have — ${ground.has}`);
   // WHY refused rather than read: `unknown` is what the engine says when it could not tell, and a
   // column built on a type nobody can name is a column whose refusals would arrive one row at a time.
@@ -129,7 +130,7 @@ function judgeArgs(op: Op, name: string, args: readonly unknown[], calendar: unk
     }
     const type = judgeNode(arg, ground, depth + 1);
     if (want === 'same' || want === 'ordered') agreeing.push({ type, node: arg });
-    else if (want !== 'any' && type !== want) refuse(mismatch(name, at, want, arg, type));
+    else if (want !== 'any' && type !== 'open' && type !== want) refuse(mismatch(name, at, want, arg, type));
   }
   // Every `same`/`ordered` position settles on ONE type — for `eq` and `lt` that is the whole check, and for `if` it is also the answer.
   const agreed = agreeing.length === 0 ? null : agreedOn(op, name, agreeing);

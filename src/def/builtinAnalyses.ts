@@ -2,10 +2,10 @@
 export { BUILTIN_ANALYSES } from './builtin/names.js';
 export type { BuiltinAnalysisName, BuiltinAnalysisDecl } from './builtin/names.js';
 export type { GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl } from './builtin/analyses.js';
-export type { BringOverDecl, DeriveDecl, KeyedColumnDecl, AggregateDecl, RankDecl } from './builtin/transforms.js';
+export type { BringOverDecl, DeriveDecl, KeyedColumnDecl, AggregateDecl, RankDecl, RollupDecl } from './builtin/transforms.js';
 export { BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtin/validate.js';
 export { absenceByTable, keysByTable } from './builtin/context.js';
 export type { BuiltinAnalysisContext } from './builtin/context.js';
 export { mintedTables, builtinChannel, mintedColumnNames } from './builtin/outputs.js';
 export type { MintedTable } from './builtin/outputs.js';
-export { buildBuiltinAnalysis, detachedRecord, buildDetached } from './builtin/factory.js';
+export { buildBuiltinAnalysis, detachedRecord, buildDetached, settledRecord } from './builtin/factory.js';

@@ -10,6 +10,12 @@ export type Row = Record<string, unknown>;
 /** The column type vocabulary a provider can report (duck-typed, sniffed for CSV/memory input). */
 export type ColumnType = 'number' | 'string' | 'boolean' | 'date' | 'unknown';
 
+/** A column known by its name. `type` is absent while the table holds no row to read one off. */
+export interface NamedColumn {
+  readonly name: string;
+  readonly type?: ColumnType;
+}
+
 export interface ColumnInfo {
   readonly name: string;
   readonly type: ColumnType;

@@ -16,7 +16,7 @@
  */
 
 import type { RuntimeSnapshot } from 'footprintjs';
-import type { ColumnInfo, ColumnMeaning, DataProviderRejection, Row } from '../data/types.js';
+import type { ColumnInfo, ColumnMeaning, DataProviderRejection, NamedColumn, Row } from '../data/types.js';
 import type { HypothesisRecord } from '../fdr/index.js';
 
 /**
@@ -338,6 +338,11 @@ export interface AnalysisDef<I = unknown, O extends AnalysisOutput = AnalysisOut
    * typed in by a person (`formulaAnalysis`).
    */
   judgeTable?(table: string, columns: readonly ColumnInfo[]): readonly string[];
+  /**
+   * {@link judgeTable}'s twin, asked once for each table `reads` names. A table without rows may show no columns: the
+   * names its definition declares stand in without a `type`, and the list is empty when there are none (`./README.md`).
+   */
+  judgeRelated?(table: string, columns: readonly NamedColumn[]): readonly string[];
   /**
    * Which gap taxonomy this analysis's own refusals belong to.
    *

@@ -9,7 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { groupRowsOf, reducersOf, rowsOver, valuesOf } from './groups.js';
+import { groupLanesOf, groupRowsOf, reducersOf, valuesOf } from './groups.js';
+import { rowsOver } from './rows.js';
 import { evaluate } from './walk.js';
 import { silenceOfDecl, type TableSilence } from '../data/silence.js';
 import type { Cell, DerivedColumnDecl, Expr, OpExpr } from './types.js';
@@ -348,5 +349,21 @@ describe('rowsOver: one reader, over a moving row', () => {
     expect(held('cases')).toBe('row-0'); // read promptly, in the same "iteration", and it is correct
     rows.at(1); // a caller (wrongly) keeps `held` instead of using the reader THIS call returns
     expect(held('cases')).toBe('row-1'); // …and the SAME reference now answers for row 1 — it moved under the caller
+  });
+});
+
+describe('groupLanesOf: groups the caller already told apart', () => {
+  const rows = rowsOver([{ cases: 3 }, { cases: null }, { cases: 4 }, { cases: 9 }]);
+  const lanes = (expr: Expr, groupOf: (at: number) => number | null, groups: number) => groupLanesOf([expr], rows, groupOf, groups)[0];
+
+  it('answers every group in order, one no row reached and one with an absence in it included', () => {
+    const into = [2, 2, 0, null];
+    expect(lanes(op('sum', col('cases')), (at) => into[at]!, 4)).toEqual([4, null, 3, null]);
+    expect(lanes(op('count', col('cases')), (at) => into[at]!, 4)).toEqual([1, 0, 1, 0]);
+    expect(lanes(op('count', col('cases')), () => null, 0)).toEqual([]);
+  });
+
+  it('a column read outside a reducer has no row to read, so it is absent and never some row\'s own cell', () => {
+    expect(lanes(col('cases'), () => 0, 1)).toEqual([null]);
   });
 });

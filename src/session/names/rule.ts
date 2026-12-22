@@ -174,7 +174,7 @@ export function judgeName(name: SessionName, holder: NameHolder | undefined, tak
   };
 }
 
-/** A name a declaration says its act will land, and the table it lands on — read from the record alone. */
+/** A name a declaration says its act will land, and the table it lands on. */
 export type DeclaredName = LandedName;
 
 /**
@@ -202,13 +202,18 @@ export function ownTableOf(record: BuiltinAnalysisDecl): string {
 }
 
 /**
- * The names a declaration says its act will land, read from the record alone:
+ * The names a declaration says its act will land, read from the record:
  * a formula's, a derive's or a keyed column's `name`; a clustering's
  * `outColumn` and a layout's `xColumn`/`yColumn` when the record names them —
  * each on the table the record lands on ({@link ownTableOf}); an aggregate's
- * table `name`, which carries its measures with it. Everything else is known
- * only once it runs (a default name, a column brought over, a module's
- * output), and for those only landed names are held.
+ * table `name`, which carries its measures with it; a rollup's measures, each a
+ * column under its own name. Everything else is known only once it runs
+ * (a default name, a column brought over, a module's output), and for those
+ * only landed names are held.
+ *
+ * No kind is answered by `default`: a new one does not compile until it has a
+ * case here. What is left for it is a kind this version does not know, in a
+ * record read as JSON.
  */
 export function namesDeclaredBy(record: BuiltinAnalysisDecl): readonly DeclaredName[] {
   const table = ownTableOf(record);
@@ -224,7 +229,16 @@ export function namesDeclaredBy(record: BuiltinAnalysisDecl): readonly DeclaredN
       return [record.xColumn, record.yColumn].filter((name) => name !== undefined).map(on);
     case 'aggregate':
       return [{ kind: 'table', name: record.name, table: record.name }];
+    case 'rollup':
+      return record.measures.map((measure) => on(measure.as));
+    case 'groupBy':
+    case 'correlation':
+    case 'regression':
+    case 'bringOver':
+    case 'rank':
+      return [];
     default:
+      record satisfies never;
       return [];
   }
 }

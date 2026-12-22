@@ -1,8 +1,8 @@
 import type { GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl } from './analyses.js';
-import type { BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, KeyedColumnDecl } from './transforms.js';
+import type { BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, KeyedColumnDecl, RollupDecl } from './transforms.js';
 
 /** The builtin analyses a def may name. */
-export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn'] as const;
+export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn', 'rollup'] as const;
 
 export type BuiltinAnalysisName = (typeof BUILTIN_ANALYSES)[number];
 
@@ -18,4 +18,5 @@ export type BuiltinAnalysisDecl =
   | DeriveDecl
   | AggregateDecl
   | RankDecl
-  | KeyedColumnDecl;
+  | KeyedColumnDecl
+  | RollupDecl;

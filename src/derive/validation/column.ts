@@ -1,6 +1,6 @@
-import { Refusal, groundOf, NO_GROUP, refuse, type Ground, isRecord, showValue, COLUMN_KEYS } from './ground.js';
-import type { ColumnInfo } from '../../data/types.js';
-import { type ExprJudgement, type Expr, type Over, type DeriveJudgement, OPS_VERSION, type DerivedColumnDecl } from '../types.js';
+import { Refusal, columnOn, groundOf, NO_GROUP, refuse, type Ground, type Judged, isRecord, showValue, COLUMN_KEYS } from './ground.js';
+import type { ColumnInfo, NamedColumn } from '../../data/types.js';
+import { type ExprJudgement, type Expr, type Over, type DeriveJudgement, type DeriveType, OPS_VERSION, type DerivedColumnDecl } from '../types.js';
 import { judgeNode } from './node.js';
 
 // ── the doors ────────────────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ export function judgeExpr(value: unknown, table: string, columns: readonly Colum
     const type = judgeNode(value, ground, 1);
     // WHY refused: a tree that is `null` on every row of every table is a column with no answers in it at all.
     if (type === 'absent') refuse('this column is an absence on every row, so nothing in it says what type it would be');
-    return { expr: value as Expr, type, reads: [...ground.reads] };
+    return { expr: value as Expr, type: type as DeriveType, reads: [...ground.reads] };
   });
 }
 
@@ -69,7 +69,7 @@ function judgeOver(value: unknown, ground: Ground): Over {
   for (const name of groupBy as readonly string[]) {
     if (named.includes(name)) refuse(`over.groupBy names "${name}" twice, and a column can only group by it once`);
     // The read's two refusals, reworded here in the group's own words — both of them.
-    const type = ground.types.get(name);
+    const type = columnOn(ground, name);
     if (type === undefined) refuse(`this column groups by "${name}", which table "${ground.table}" does not have — ${ground.has}`);
     if (type === 'unknown') refuse(`this column groups by "${name}", which table "${ground.table}" holds as unknown — a column groups by columns whose type is known`);
     named.push(name);
@@ -103,7 +103,7 @@ function judgeFilter(raw: unknown, ground: Ground, spelledAs: string): void {
   const type = judgeNode(raw, ground, 1);
   ground.noReduce = null;
   ground.folded = false;
-  if (type !== 'boolean') {
+  if (type !== 'boolean' && type !== 'open') {
     refuse(`${spelledAs} says which rows the reducer runs over, so it must come to a boolean, and this one comes to ${type === 'absent' ? 'an absence' : `a ${type}`}`);
   }
 }
@@ -120,8 +120,11 @@ function judgeFilter(raw: unknown, ground: Ground, spelledAs: string): void {
  * This ground is the FILTER'S own, so it carries the caller's key as its
  * subject: a column read inside an aggregate's `where` is refused as `where
  * reads "ghost"`, never as "this column" — that act declares no column.
+ *
+ * `columns` is `undefined` for a table nobody can say the columns of: the
+ * filter's shape is judged all the same, and no column name in it.
  */
-export function judgeGroupFilter(value: unknown, table: string, columns: readonly ColumnInfo[], spelledAs: string): { readonly ok: true } | { readonly ok: false; readonly problem: string } {
+export function judgeGroupFilter(value: unknown, table: string, columns: readonly NamedColumn[] | undefined, spelledAs: string): { readonly ok: true } | { readonly ok: false; readonly problem: string } {
   return caught(() => {
     judgeFilter(value, groundOf(table, columns, null, spelledAs), spelledAs);
     return {};
@@ -167,26 +170,52 @@ function judgeKind(kind: string, over: Over | undefined, ground: Ground): void {
  */
 export function judgeDerivedColumn(value: unknown, table: string, columns: readonly ColumnInfo[]): DeriveJudgement {
   return caught(() => {
-    if (!isRecord(value)) refuse(`a derived column is a declaration — { ops, kind, expr, over? } — and this one is ${showValue(value)}`);
-    // WHY refused and not dropped: a typo'd `over` would otherwise turn a refusal into a silent success, and the column minted below carries only the four keys.
-    for (const key of Object.keys(value)) {
-      if (!COLUMN_KEYS.includes(key)) refuse(`a derived column names ops, kind, expr and over, and this one also names "${key}"`);
-    }
-    if (value['ops'] !== OPS_VERSION) {
-      refuse(`this column is written against ops ${showValue(value['ops'])}, and this build knows ops ${String(OPS_VERSION)}`);
-    }
-    const kind = value['kind'];
-    if (kind === 'window') refuse('a window column needs an ordering as well as a group, and an ordering is not in this version');
-    if (kind !== 'row' && kind !== 'aggregate') refuse(`a derived column's kind is row or aggregate, and this one says ${showValue(kind)}`);
-    // A GROUP FIRST: the tree is judged knowing whether a reducer may stand in
-    // it, so `sum` with no group is told how to get one rather than told the
-    // op is unknown.
-    const ground = groundOf(table, columns, value['over'] === undefined ? NO_GROUP : null);
-    const over = value['over'] === undefined ? undefined : judgeOver(value['over'], ground);
-    const type = judgeNode(value['expr'], ground, 1);
-    if (type === 'absent') refuse('this column is an absence on every row, so nothing in it says what type it would be');
-    judgeKind(kind, over, ground);
-    const column: DerivedColumnDecl = { ops: OPS_VERSION, kind, expr: value['expr'] as Expr, ...(over === undefined ? {} : { over }) };
-    return { column, type, reads: [...ground.reads] };
+    const { type, ...judged } = settle(value, table, columns);
+    // every column told of here has a type, so nothing in the tree is open
+    return { ...judged, type: type as DeriveType };
   });
+}
+
+/**
+ * {@link judgeDerivedColumn} for a table that may hold no rows yet. What needs
+ * no row is judged as ever: the ops, their arguments, the reducers, and every
+ * column name `columns` can answer for. A column told without a type is judged
+ * by its name alone, and with `columns` left `undefined` no name is judged.
+ * `type` is absent when what the tree comes to waits on such a column.
+ *
+ * ```ts
+ * judgeColumnBeforeRows({ ops: 1, kind: 'aggregate', expr: { op: 'sum', args: [] }, over: { groupBy: [] } }, 'cases', undefined);
+ * // { ok: false, problem: 'the op "sum" takes one argument, and it was given 0' }
+ * ```
+ */
+export function judgeColumnBeforeRows(value: unknown, table: string, columns: readonly NamedColumn[] | undefined): { readonly ok: true; readonly type?: DeriveType } | { readonly ok: false; readonly problem: string } {
+  return caught(() => {
+    const { type } = settle(value, table, columns);
+    return type === 'open' ? {} : { type };
+  });
+}
+
+/** The one judgement of a declaration, behind both doors above. */
+function settle(value: unknown, table: string, columns: readonly NamedColumn[] | undefined): { readonly column: DerivedColumnDecl; readonly type: Exclude<Judged, 'absent'>; readonly reads: readonly string[] } {
+  if (!isRecord(value)) refuse(`a derived column is a declaration — { ops, kind, expr, over? } — and this one is ${showValue(value)}`);
+  // WHY refused and not dropped: a typo'd `over` would otherwise turn a refusal into a silent success, and the column minted below carries only the four keys.
+  for (const key of Object.keys(value)) {
+    if (!COLUMN_KEYS.includes(key)) refuse(`a derived column names ops, kind, expr and over, and this one also names "${key}"`);
+  }
+  if (value['ops'] !== OPS_VERSION) {
+    refuse(`this column is written against ops ${showValue(value['ops'])}, and this build knows ops ${String(OPS_VERSION)}`);
+  }
+  const kind = value['kind'];
+  if (kind === 'window') refuse('a window column needs an ordering as well as a group, and an ordering is not in this version');
+  if (kind !== 'row' && kind !== 'aggregate') refuse(`a derived column's kind is row or aggregate, and this one says ${showValue(kind)}`);
+  // A GROUP FIRST: the tree is judged knowing whether a reducer may stand in
+  // it, so `sum` with no group is told how to get one rather than told the
+  // op is unknown.
+  const ground = groundOf(table, columns, value['over'] === undefined ? NO_GROUP : null);
+  const over = value['over'] === undefined ? undefined : judgeOver(value['over'], ground);
+  const type = judgeNode(value['expr'], ground, 1);
+  if (type === 'absent') refuse('this column is an absence on every row, so nothing in it says what type it would be');
+  judgeKind(kind, over, ground);
+  const column: DerivedColumnDecl = { ops: OPS_VERSION, kind, expr: value['expr'] as Expr, ...(over === undefined ? {} : { over }) };
+  return { column, type, reads: [...ground.reads] };
 }

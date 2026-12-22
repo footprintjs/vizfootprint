@@ -82,12 +82,13 @@ export const ANALYSIS_OPTIONS: Readonly<Record<BuiltinAnalysisName, readonly Ana
     { key: 'expression', of: 'text', says: 'working out' },
     { key: 'name', of: 'text', says: 'into a column called' },
   ],
-  // The two that read a SECOND table across a DECLARED RELATION. This wizard
+  // The three that read a SECOND table across a DECLARED RELATION. This wizard
   // brings one table — the file the person dropped — so there is no second
   // table to relate it to and no relation to grant the read. Offering them
   // would be offering an act that could only ever be refused.
   layout: null,
   bringOver: null,
+  rollup: null,
   // The declared column. Its whole content is a TREE, and a tree is not
   // something a person fills into three text boxes — the door that builds one
   // is the sheet's, where the table's columns and their types are on screen

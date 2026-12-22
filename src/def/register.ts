@@ -12,7 +12,7 @@
  */
 
 import { defineAnalysis, type AnalysisOutput } from '../analysis/index.js';
-import { buildDetached, detachedRecord, isBuiltinRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
+import { buildDetached, detachedRecord, isBuiltinRecord, settledRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
 import type { AnalysisSlot, RegisteredAnalysis } from './types.js';
 
 function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { run: unknown }> {
@@ -41,7 +41,8 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
   // module is not: an act declared from one can carry its own declaration onto
   // the trace, and a replay can then rebuild it from bytes alone (law 6). The
   // record kept is the one that was actually built — id injected — so what
-  // replays is what ran, not what was typed.
+  // replays is what ran, not what was typed. `settledRecord` writes in the one
+  // other thing a person may leave out: which declared relation a rollup follows.
   //
   // `context` is what the DASHBOARD knows and the record does not say — its
   // relations. It rides beside the record rather than into it for the same
@@ -51,7 +52,7 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
   // …and the record kept is a COPY, judged, cloned and frozen where it is
   // admitted (`detachedRecord`): the caller's object stays the caller's, so
   // changing it after the call changes no act, no commit and no declarer.
-  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : detachedRecord({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl);
+  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : detachedRecord(settledRecord({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl, context));
   const mod = isAnalysisModule(slot)
     ? slot
     : record !== undefined

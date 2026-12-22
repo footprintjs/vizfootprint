@@ -123,4 +123,12 @@ export const SPECS: Readonly<Record<BuiltinAnalysisName, BuiltinSpec>> = Object.
     // name one nobody declared, and the relation would stop being the permission.
     optional: { id: 'string' },
   },
+  rollup: {
+    // No `joins` option, for `bringOver`'s reason: `by` picks among the declared relations and
+    // makes none. The trees are checked for SHAPE
+    // here and judged against the columns of `from` at the session's door.
+    channel: 'columns',
+    required: { table: 'string', from: 'string', measures: 'measures' },
+    optional: { by: 'string', where: 'node', ops: 'whole', id: 'string' },
+  },
 });

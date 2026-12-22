@@ -62,16 +62,15 @@ import type { FlowChart } from 'footprintjs';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, ColumnsOutput, InputBinding } from '../analysis/types.js';
-import type { ColumnInfo } from '../data/types.js';
+import type { NamedColumn } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
-import { cellOf } from '../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { AbsenceDecl } from '../def/types.js';
-import { valuesOf, type Rows } from './groups.js';
+import { valuesOf } from './groups.js';
+import { rowsOverColumns } from './rows.js';
 import { columnsHave, judgeDerivedColumn } from './judge.js';
-import { readerOver } from './walk.js';
 import { wordsForColumn } from './words.js';
-import { OPS_VERSION, type CellReader, type DeriveType, type DerivedColumnDecl } from './types.js';
+import { OPS_VERSION, type DeriveType, type DerivedColumnDecl } from './types.js';
 
 // ── what the caller says ─────────────────────────────────────────────────────
 
@@ -226,22 +225,7 @@ function buildDeriveChart(declared: DerivedColumnDecl, column: string, silence: 
       'evaluate the declaration',
       (scope) => {
         const input = scope.$getValue(held) as DeriveInput;
-        // ONE closure over a moving index, wrapped in the absence law's own
-        // reader: the row door and this columnar walk are the same evaluation,
-        // and neither may hold a second opinion about what a declaration means.
-        // The cursor moves and the reader does not, so a million rows cost one
-        // closure — which is the whole reason `Rows.at` hands one back.
-        let at = 0;
-        // the reading law (../data/rowRecord.ts): the columns came back through the scope as a plain object, which inherits `constructor`
-        const cells: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
-        const read = readerOver(cells, silence);
-        const rows: Rows = {
-          count: input.rows,
-          at: (which) => {
-            at = which;
-            return read;
-          },
-        };
+        const rows = rowsOverColumns(input.columns, input.rows, silence);
         // ONE door for a row column and a grouped one: the DECLARATION says
         // which walk it needs, and it says it where a reader can check.
         scope.$setValue(column, valuesOf(declared, rows));
@@ -263,7 +247,7 @@ function buildDeriveChart(declared: DerivedColumnDecl, column: string, silence: 
  * sentence-ending stays `columnsHave`'s, so every missing-column refusal in the
  * folder still ends the same way.
  */
-export function absenceRefusal(subject: string, field: string, table: string, columns: readonly ColumnInfo[]): string {
+export function absenceRefusal(subject: string, field: string, table: string, columns: readonly NamedColumn[]): string {
   return `${subject} keeps the absence law of "${field}", which table "${table}" does not have — ${columnsHave(columns)}`;
 }
 

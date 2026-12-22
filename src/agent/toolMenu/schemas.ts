@@ -13,7 +13,8 @@ export const DECLARE_ANALYSIS_SCHEMA = {
       description:
         'Optional: declare the analysis as data under analysisId, then run it — a builtin record { builtin, … } (for example ' +
         '{ builtin: "keyedColumn", name, values: [[key, value], …], receipt? } to land values you computed as a column joined on the ' +
-        'table\'s declared key, or { builtin: "derive", name, column, receipt? }). Judged by the library\'s own validator; a malformed record lands nothing.',
+        'table\'s declared key, { builtin: "derive", name, column, receipt? }, or { builtin: "rollup", table, from, by?, measures: [{ as, expr }] } ' +
+        'to land on each row of table a count, sum … of the rows of from that a declared relation ties to it; by, the pointing column of from, when several do). Judged by the library\'s own validator; a malformed record lands nothing.',
     },
     table: { type: 'string', description: 'Optional: the table the analysis reads. Default: the session\'s default table.' },
     ...OPTIONAL_INTENT,

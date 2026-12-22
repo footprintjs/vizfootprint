@@ -36,13 +36,13 @@ describe('the builtin analysis record — what it refuses', () => {
 
   it('refuses a record whose `builtin` is not a name', () => {
     expect(problemsOf({ builtin: 7 })).toEqual([
-      'analyses["a"].builtin must name a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn',
+      'analyses["a"].builtin must name a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn | rollup',
     ]);
   });
 
   it('refuses an unknown builtin name, and says which names there are', () => {
     expect(problemsOf({ builtin: 'kmeans', column: 'cases' })).toEqual([
-      'analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn',
+      'analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn | rollup',
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('the builtin analysis record — what it refuses', () => {
   });
 
   it('accepts every builtin at its plainest', () => {
-    expect(BUILTIN_ANALYSES).toEqual(['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn']);
+    expect(BUILTIN_ANALYSES).toEqual(['groupBy', 'correlation', 'regression', 'clustering', 'formula', 'layout', 'bringOver', 'derive', 'aggregate', 'rank', 'keyedColumn', 'rollup']);
     expect(problemsOf({ builtin: 'groupBy', by: 'disease', measure: 'cases' })).toEqual([]);
     expect(problemsOf({ builtin: 'correlation', x: 'cases', y: 'ytd' })).toEqual([]);
     expect(problemsOf({ builtin: 'regression', x: 'cases', y: 'ytd' })).toEqual([]);
@@ -94,6 +94,7 @@ describe('the builtin analysis record — what it refuses', () => {
     expect(problemsOf({ builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['x', 'y'] })).toEqual([]);
     expect(problemsOf({ builtin: 'derive', name: 'rate', column: { ops: 1, kind: 'row', expr: { col: 'cases' } } })).toEqual([]);
     expect(problemsOf({ builtin: 'aggregate', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] })).toEqual([]);
+    expect(problemsOf({ builtin: 'rollup', table: 'nodes', from: 'edges', measures: [{ as: 'edges', expr: { op: 'count', args: [{ col: 'source' }] } }] })).toEqual([]);
   });
 
   it('refuses a derived column that is not a declaration — the tree is judged against the table later, its SHAPE here', () => {
@@ -458,6 +459,7 @@ const VALID: Record<BuiltinAnalysisName, BuiltinAnalysisDecl> = {
   aggregate: { builtin: 'aggregate', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] },
   rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['disease'], metric: 'cases', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
   keyedColumn: { builtin: 'keyedColumn', table: 'cases', name: 'score', values: [['measles', 0.5]] },
+  rollup: { builtin: 'rollup', table: 'nodes', from: 'edges', measures: [{ as: 'edges', expr: { op: 'count', args: [{ col: 'source' }] } }] },
 };
 
 describe('which channel each builtin lands — the spec table and the factory, pinned to each other', () => {
@@ -467,7 +469,7 @@ describe('which channel each builtin lands — the spec table and the factory, p
     });
   }
 
-  it('exactly three of the eleven land a TABLE — groupBy, aggregate and rank', () => {
+  it('exactly three of the twelve land a TABLE — groupBy, aggregate and rank', () => {
     expect(BUILTIN_ANALYSES.filter((name) => builtinChannel(name) === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
   });
 });

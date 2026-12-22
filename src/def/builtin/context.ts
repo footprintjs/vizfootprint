@@ -5,11 +5,10 @@ import { nameRecord, setCell } from '../../data/rowRecord.js';
  * What the DASHBOARD knows that a record does not say — everything a builtin
  * needs which is declared elsewhere in the def.
  *
- * One builtin needs such a thing today: `bringOver` follows the declared
- * relations, and a record may not name a join of its own (that is what keeps
- * the relation the permission). Absent means "none declared", which every
- * builtin but that one is indifferent to, and which that one refuses in a
- * sentence at the door.
+ * `bringOver` and `rollup` follow the declared relations, and a record may not
+ * name a join of its own (that is what keeps the relation the permission).
+ * Absent means "none declared", which those two refuse in a sentence at the
+ * door and every other builtin but the layout is indifferent to.
  */
 export interface BuiltinAnalysisContext {
   readonly relations?: readonly RelationEdge[];

@@ -354,7 +354,7 @@ analyses: {
 }
 ```
 
-It works because a derived column is judged against the columns visible AT THE CURSOR, which include what an earlier act derived. Two commits, two sentences, one number.
+It works because a derived column is judged against the columns visible AT THE CURSOR, which include what an earlier act derived. Two commits, two sentences, one number. The other direction, a measure over the many rows that point here, is an act too: `rollup` ([rollup/README.md](rollup/README.md)).
 
 The refusal names the door rather than the step, so the sentence is a direction:
 
@@ -490,9 +490,12 @@ What this is NOT: a rank or window operator in the grammar. Those compute a valu
 | `resultType.ts` | the same question the judge answers, asked by a DOOR that may not refuse: what type does this tree land over a table's DECLARED column types — total, with an honest `'unknown'` |
 | `walk.ts` | one row through one tree, and the absence law — `compile` plans the tree once, `evaluate`/`evaluateRow` are thin doors over it |
 | `groups.ts` | a GROUP of rows through one tree: two passes, the tallies, the broadcast — and `groupRowsOf`, pass one stopping before the broadcast: one row per group |
+| `rows.ts` | the rows a fold walks: one reader over a moving row or over columns, the absence law already in it |
 | `words.ts` | the tree as a sentence, in the table's own words |
 | `analysis.ts` | THE ACT: the record's factory — one column, judged at the cursor, landed through `analyze` |
 | `aggregate.ts` | THE ACT's twin: the `aggregate` record's factory — one TABLE of one row per group, judged at the cursor, landed through `analyze` (law 13) |
+| `measures.ts` | the measures an act takes, judged once for `aggregate` and `rollup`: at least one, each under a name of its own, each a sound tree |
+| `rollup/` | the `rollup` record's factory: an aggregate's measures over the rows that a declared relation ties to each row here ([README](rollup/README.md)) |
 | `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), the pairs' judge (`judgeKeyedValues`) and the join's counts (law 14) |
 | `index.ts` | the folder's door, with TWO edges out: `../def/builtinAnalyses.ts` takes the factory (one act), and `../def/index.ts` republishes `OPS_VERSION` plus the declaration types onto the published `vizfootprint/def` entry — public names, so renaming one is a breaking change |
 

@@ -84,6 +84,11 @@ describe('the act that lands a computed column', () => {
 });
 
 describe('an analysis is said by the names its declaration lands, as the names ledger reads them', () => {
+  it('a rollup: its measures, and nothing where a log holds no list of them', () => {
+    expect(actWords(analysis('r', { builtin: 'rollup', table: 'books', from: 'loans', measures: [{ as: 'loans' }, { as: 'days' }] }))).toBe('added columns loans, days');
+    for (const measures of [undefined, 'loans', [null], [{ as: 7 }], []]) expect(actWords(analysis('r', { builtin: 'rollup', measures }))).toBe('analysis r');
+  });
+
   it('a clustering, a layout and an aggregate: the column, the columns and the table', () => {
     expect(actWords(analysis('kmeans', { builtin: 'clustering', columns: ['x', 'y'], k: 3, outColumn: 'cluster' }))).toBe('added column cluster');
     expect(actWords(analysis('layout:force', { builtin: 'layout', xColumn: 'px', yColumn: 'py' }))).toBe('added columns px, py');
