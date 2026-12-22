@@ -22,13 +22,13 @@ export function judge(selection: RenderSelection | undefined, held: readonly (st
 export function chosenIn(frame: NetworkFrame): Chosen {
   const boxes = boxesIn(frame);
   if (boxes) return boxes.chosen(frame);
-  const { picture, columns: { key, source, target, edgeKey }, selection, edgeSelection } = frame;
+  const { picture, columns: { key, source, target, edgeKey }, selection, edgeSelection, edgeFacts } = frame;
   const ofNode = judge(selection, [key]);
-  const ofEdge = judge(edgeSelection, [source, target, edgeKey]);
+  const ofEdge = judge(edgeSelection, [source, target, edgeKey, edgeFacts?.field]);
   const keys = new Map(picture.nodes.map((n) => [n.node, n.key]));
   return {
     node: ofNode && ((n) => ofNode({ [key]: n.key })),
-    edge: ofEdge && ((e) => ofEdge({ ...(edgeKey !== undefined && { [edgeKey]: e.key }), [source]: keys.get(e.source), [target]: keys.get(e.target) })),
+    edge: ofEdge && ((e) => ofEdge({ ...(edgeFacts?.field !== undefined && { [edgeFacts.field]: edgeFacts.cellOf?.(e) }), ...(edgeKey !== undefined && { [edgeKey]: e.key }), [source]: keys.get(e.source), [target]: keys.get(e.target) })),
   };
 }
 

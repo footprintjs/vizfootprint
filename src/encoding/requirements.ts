@@ -120,7 +120,8 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
     { channel: 'y', ...POSITION },
     { channel: 'key', notRoles: ['measure', 'absence'] },
     // What a node says beside its key (ui/src/charts/networkBox). Any column will do: a cell is written as text, and a
-    // `tone` that is none of its three words is neutral.
+    // `tone` that is none of its three words is neutral. `label` is one channel with two owners: on the nodes layer it
+    // is the name of a node, on the edges layer the caption of an edge.
     { channel: 'label', optional: true },
     { channel: 'subtitle', optional: true },
     { channel: 'status', optional: true },
@@ -142,6 +143,8 @@ export const CHART_REQUIREMENTS: ChannelRequirements = Object.freeze({
     { channel: 'sourceY', ...POSITION, optional: true },
     { channel: 'targetX', ...POSITION, optional: true },
     { channel: 'targetY', ...POSITION, optional: true },
+    // The edge layer's kind of line (ui/src/charts/edgeKinds).
+    { channel: 'kind', optional: true },
   ],
   table: [],
   // A PICTURE BINDS NO CHANNEL: it draws one declared resource, so there is no

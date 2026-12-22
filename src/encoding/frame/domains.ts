@@ -2,7 +2,7 @@ import type { FrameLayer, ResolvedChannel, ChannelValues } from './types.js';
 import type { ChannelResolution } from '../../def/types.js';
 import { nameRecord, cellOf } from '../../data/rowRecord.js';
 import { resolutionFor, axisNature, zeroPolicyFor, frameScaleOf } from './policy.js';
-import { GROUP_CHANNEL, groupList } from '../groupValues.js';
+import { GROUP_CHANNEL, groupList, KIND_CHANNEL } from '../groupValues.js';
 import { zeroAnchorsChannel } from './marks.js';
 import type { ResolvedDomain } from '../domains.js';
 import { temporal } from '../temporal.js';
@@ -24,6 +24,9 @@ import { temporal } from '../temporal.js';
  *   position — each distinct value once, sorted (`../groupValues.ts`, the one
  *   owner of what a group value is). Over the table by default, so a filter
  *   moves no group to another place or colour.
+ * - THE `kind` CHANNEL OF A NETWORK'S EDGES (a layer that binds one of
+ *   their ends, by its key or by its place): the same list, because a kind is
+ *   a value a line takes its look from.
  * - CATEGORICAL: the union of the categories in FIRST-SEEN order, walking the
  *   layers in DECLARATION order — the same order they are painted in, so a
  *   legend reads in the order the eye met the marks.
@@ -57,9 +60,11 @@ export function frameDomains(layers: readonly FrameLayer[], frame?: Readonly<Rec
     // THE GROUP CHANNEL FOLDS AS A LIST, whatever its column's type: a group is a value a mark gives a
     // sub-slot and a colour to, never a position, so a number or a date column folds its distinct values
     // (sorted, `groupList`, the one owner of a group value) and not a span. Over the table by default, so
-    // the list does not move with a filter and every grouped layer keeps one group in one colour.
-    if (channel === GROUP_CHANNEL) {
-      const groups = groupList(binding.flatMap((layer) => valuesOf(layer, channel)!.values));
+    // the list does not move with a filter and every grouped layer keeps one group in one colour. The kinds of
+    // a network's edges fold the same, from the layers of edges only: a line takes its look from its kind.
+    const grouped = channel === GROUP_CHANNEL ? binding : channel === KIND_CHANNEL ? binding.filter(bindsEnd) : [];
+    if (grouped.length > 0) {
+      const groups = groupList(grouped.flatMap((layer) => valuesOf(layer, channel)!.values));
       if (groups.length > 0) out[channel] = { mode: 'shared', basis: resolution.basis, guide: resolution.guide, scale: 'categorical', domain: groups };
       continue;
     }
@@ -105,6 +110,9 @@ function channelsOfLayers(layers: readonly FrameLayer[]): readonly string[] {
   }
   return seen;
 }
+
+/** Is this a layer of edges? Where the chart finds the places itself, its edges bind `source` and `target` and no position. */
+const bindsEnd = (layer: FrameLayer): boolean => ['source', 'target', 'sourceX'].some((channel) => valuesOf(layer, channel) !== undefined);
 
 /** The scale kind the frame folds this channel as: the first binding layer's, in declaration order. */
 function firstScaleOf(binding: readonly FrameLayer[], channel: string): ResolvedDomain['scale'] | undefined {

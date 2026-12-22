@@ -16,6 +16,9 @@ import { compareSortValues } from '../data/compareSortValues.js';
 /** The channel a bar's or a histogram's groups are bound on. */
 export const GROUP_CHANNEL = 'group';
 
+/** The channel the kinds of a network's edges are bound on, on the layer of the edges. */
+export const KIND_CHANNEL = 'kind';
+
 /**
  * One cell, as a group value. Five answers, each said in its own true words
  * by the chart that meets it:

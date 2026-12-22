@@ -1,7 +1,7 @@
 /**
  * THE LEGEND BAND drawn inside a chart's own SVG: a row of entries, each a
  * swatch and its words, laid out by `./layout.ts`. The line draws its series
- * with it and the scatter its colour groups (the grouped bar's key shares only
+ * with it, the scatter its colour groups and the network its kinds of edges (the grouped bar's key shares only
  * the layout; a frame's keys are their own HTML list — see README.md).
  *
  * An entry that carries an action is a toggle button (`aria-pressed`) for the
@@ -18,7 +18,7 @@
 import type { JSX, KeyboardEvent } from 'react';
 import { keyActivates } from '../../primitives/pointSelect.js';
 import { useRovingFocus } from '../../primitives/rovingFocus.js';
-import { LEGEND_ROW, entryBox, type layoutLegend } from './layout.js';
+import { LEGEND_ROW, LINE_SWATCH, entryBox, type layoutLegend } from './layout.js';
 
 /** What a press on an entry does, and how it is said. */
 export interface LegendAction {
@@ -35,6 +35,8 @@ export interface LegendItem {
   readonly text: string;
   /** The swatch's fill; absent = no swatch (the last entry that stands for the groups past the bound). */
   readonly ink?: string;
+  /** A short stroke in place of the square, for groups told apart by their line: its class, which gives its colour and width, and its dash. Lay such entries out with {@link LINE_SWATCH}. */
+  readonly line?: { readonly className: string; readonly dash: string };
   /** The accessible name of an entry with no action (a list item, or a named image inside a toolbar); absent = the entry says nothing beyond its words. */
   readonly name?: string;
   readonly action?: LegendAction;
@@ -53,13 +55,16 @@ interface LegendBandProps {
   readonly notes?: readonly string[];
   /** The column the colours stand for. Given, the band carries it as a hook a host finds it by (`[data-vzf="legend"][data-field="<field>"]`), where a pointer shows a look at the whole column. */
   readonly field?: string;
+  /** How much larger than usual the words are. The rows and the boxes grow with them. */
+  readonly scale?: number;
 }
 
-export function LegendBand({ items, layout, left, top, className, label, notes = [], field }: LegendBandProps): JSX.Element {
+export function LegendBand({ items, layout, left, top, className, label, notes = [], field, scale = 1 }: LegendBandProps): JSX.Element {
   const pressable = items.filter((item) => item.action !== undefined).map((item) => item.key);
   const roving = useRovingFocus({ keys: pressable, orientation: 'horizontal' });
   const listed = pressable.length === 0 && items.some((item) => item.name !== undefined);
   const role = pressable.length > 0 ? 'toolbar' : listed ? 'list' : undefined;
+  const middle = 4 * scale + 0.5; // of a stroke: on a pixel, because a thin one between two would look faded
   const rows = layout.reduce((n, item) => Math.max(n, item.row + 1), 0);
   return (
     <g className={`vzf-legend ${className}`} data-vzf="legend" data-field={field} aria-hidden={role === undefined ? true : undefined}
@@ -74,7 +79,7 @@ export function LegendBand({ items, layout, left, top, className, label, notes =
         const own = pick === undefined ? undefined : roving.itemProps(item.key);
         const keys = pick === undefined ? undefined : keyActivates<SVGGElement>(pick.activate);
         return (
-          <g key={item.key} transform={`translate(${left + place.x}, ${top + place.row * LEGEND_ROW})`}
+          <g key={item.key} transform={`translate(${left + place.x}, ${top + place.row * LEGEND_ROW * scale})`}
             {...(pick !== undefined && own !== undefined && keys !== undefined ? {
               role: 'button', tabIndex: own.tabIndex, ref: own.ref, onFocus: own.onFocus, onBlur: own.onBlur,
               'aria-label': pick.label, 'aria-pressed': pick.pressed, onClick: pick.activate,
@@ -82,9 +87,10 @@ export function LegendBand({ items, layout, left, top, className, label, notes =
             } : {})}
             {...(pick === undefined && listed ? { role: 'listitem', 'aria-label': item.name ?? item.text } : {})}
             {...(pick === undefined && role === 'toolbar' && item.name !== undefined ? { role: 'img', 'aria-label': item.name } : {})}>
-            {pick && <rect className="vzf-key-hit" x={-2} y={-2} width={hit.right - hit.left} height={hit.bottom - hit.top} rx={2} fill="transparent" />}
+            {pick && <rect className="vzf-key-hit" x={-2} y={-2} width={hit.right - hit.left} height={(hit.bottom - hit.top) * scale} rx={2} fill="transparent" />}
             {item.ink !== undefined && <rect width={8} height={8} rx={2} fill={item.ink} />}
-            <text className="vzf-tick" x={12} y={7.5}>{item.text}</text>
+            {item.line && <line className={item.line.className} x1={0} y1={middle} x2={LINE_SWATCH - 6} y2={middle} style={{ strokeDasharray: item.line.dash || 'none' }} />}
+            <text className="vzf-tick" x={item.line ? LINE_SWATCH : 12} y={7.5 * scale}>{item.text}</text>
           </g>
         );
       })}

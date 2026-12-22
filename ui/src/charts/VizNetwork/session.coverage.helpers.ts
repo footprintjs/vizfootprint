@@ -1,6 +1,8 @@
 /** An invented bakery as the network chart of a real session, wired the way a host wires it. For the tests of this folder, also in a browser. */
+import { memoryProvider, type DataProvider, type Row } from 'vizfootprint/data';
 import { buildDashboard, layerAddress, type RelationDecl } from 'vizfootprint/def';
 import type { ThemeVars } from 'vizfootprint/theme';
+import { frameFor } from '../../adapter/index.js';
 import { createSessionView, sessionSource } from '../../adapter/sessionView.js';
 import type { NetworkRendererOptions } from '../../contract/render/networkData.js';
 import { networkRenderer } from '../../contract/renderers.js';
@@ -36,6 +38,14 @@ export interface BakeryOptions {
   readonly bound?: 'as declared' | 'reversed' | 'not at all';
   /** Two plain tables with no position in them, and the nodes bind what a box shows. The renderer needs a `layout` then. */
   readonly boxes?: boolean;
+  /** How each step is done, one cell for each step in turn: the column `how`, bound as the `kind` of an edge. */
+  readonly how?: readonly unknown[];
+  /** The edge layer binds its `label` channel to this column. */
+  readonly caption?: string;
+  /** Every read of a table takes this many milliseconds. */
+  readonly slow?: number;
+  /** The host does not hand back what became of an emission, as the guide's own does. */
+  readonly silent?: boolean;
   readonly renderer?: NetworkRendererOptions;
   readonly theme?: ThemeVars;
   readonly size?: { readonly width: number; readonly height: number };
@@ -43,10 +53,24 @@ export interface BakeryOptions {
   readonly within?: (change: () => Promise<void>) => Promise<void>;
 }
 
+/** The rows behind a source that takes its time. */
+function slowSource(rows: readonly Row[], tableName: string, slow: number): DataProvider {
+  const real = memoryProvider(rows, { tableName }), wait = () => new Promise((done) => { setTimeout(done, slow); });
+  return { ...real, columns: async (table) => { await wait(); return real.columns(table); }, evaluate: async (...asked) => { await wait(); return real.evaluate(...asked); } };
+}
+
 /** The key of an item, as both tables hold it. */
 export const itemKey = (name: string, numbers = false): string | number => (numbers ? NAMES.indexOf(name) + 1 : name);
 
-export async function openBakery(el: HTMLElement, { numbers = false, tree, ends = 'declared', bound = 'as declared', boxes = false, renderer = {}, theme = {}, size = { width: 420, height: 340 }, within = (change) => change() }: BakeryOptions = {}) {
+/** The middle of a drawn line, from its own path. */
+export function middleOfLine(line: Element): { readonly clientX: number; readonly clientY: number } {
+  const at = line.querySelector('.vzf-net-edge path')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
+  let stops = Array.from({ length: at.length / 2 }, (_, k) => [at[2 * k]!, at[2 * k + 1]!] as const);
+  while (stops.length > 1) stops = stops.slice(1).map((b, k) => [(stops[k]![0] + b[0]) / 2, (stops[k]![1] + b[1]) / 2] as const);
+  return { clientX: stops[0]![0], clientY: stops[0]![1] };
+}
+
+export async function openBakery(el: HTMLElement, { numbers = false, tree, ends = 'declared', bound = 'as declared', boxes = false, how, caption, slow, silent = false, renderer = {}, theme = {}, size = { width: 420, height: 340 }, within = (change) => change() }: BakeryOptions = {}) {
   const keyOf = (name: string) => (tree === 'date' ? new Date(Date.UTC(2026, 2, NAMES.indexOf(name) + 1)) : itemKey(name, numbers || tree === 'number'));
   const items = NAMES.map((name) => ({ item: keyOf(name), name, ...(boxes ? SAYS[name] : { x: PLACES[name]![0], y: PLACES[name]![1] }) }));
   const drawn = tree === undefined ? STEPS : STEPS.filter(([, makes], i) => STEPS.findIndex(([, made]) => made === makes) === i);
@@ -54,10 +78,11 @@ export async function openBakery(el: HTMLElement, { numbers = false, tree, ends 
   const steps = drawn.map(([uses, makes], i) => ({
     step: numbers ? 100 + i : `s${i}`, uses: keyOf(uses), makes: keyOf(makes),
     ...(!boxes && { uses_x: PLACES[uses]![0], uses_y: PLACES[uses]![1], makes_x: PLACES[makes]![0], makes_y: PLACES[makes]![1] }),
+    ...(how && { how: how[i % how.length] }),
   }));
   const itemChannels: Record<string, string> = boxes ? { key: 'item', label: 'name', subtitle: 'what', status: 'state', tone: 'health', badge: 'left' } : { x: 'x', y: 'y', key: 'item' };
   const [from, to] = bound === 'reversed' ? ['makes', 'uses'] : ['uses', 'makes'];
-  const stepChannels = { ...(bound === 'not at all' ? {} : { source: from, target: to }), ...(!boxes && { sourceX: `${from}_x`, sourceY: `${from}_y`, targetX: `${to}_x`, targetY: `${to}_y` }), key: edgeKey };
+  const stepChannels = { ...(bound === 'not at all' ? {} : { source: from, target: to }), ...(!boxes && { sourceX: `${from}_x`, sourceY: `${from}_y`, targetX: `${to}_x`, targetY: `${to}_y` }), key: edgeKey, ...(how && { kind: 'how' }), ...(caption !== undefined && { label: caption }) };
   const relation = (column: string, end: 'source' | 'target', label: string): RelationDecl => ({ from: { table: 'steps', column }, to: { table: 'items', column: 'item' }, label, ...(ends === 'declared' && { end }) });
   const dashboard = buildDashboard({
     data: { items: { rows: items, key: 'item' }, steps: { rows: steps, key: edgeKey } },
@@ -71,7 +96,7 @@ export async function openBakery(el: HTMLElement, { numbers = false, tree, ends 
     relations: [relation('uses', 'source', 'ingredient'), relation('makes', 'target', 'result')],
     // a walk is made on the steps, and the items read it
     links: [{ source: layerAddress('recipe', 'steps'), kind: 'neighbourhood', target: layerAddress('recipe', 'items'), response: 'highlight' }],
-  } as never);
+  } as never, slow === undefined ? undefined : { providers: { items: slowSource(items, 'items', slow), steps: slowSource(steps, 'steps', slow) } });
 
   /** One more session of the same dashboard, on the same page element or another. */
   async function draw(into: HTMLElement, session = dashboard.createSession({ as: 'user' })) {
@@ -80,27 +105,39 @@ export async function openBakery(el: HTMLElement, { numbers = false, tree, ends 
     const sent: { readonly address: string; readonly emission: ChartEmission }[] = [];
     let landed: Promise<unknown> = Promise.resolve();
     const voice = (address: string): RendererCallbacks => ({
-      emit(emission) { sent.push({ address, emission }); landed = landed.then(() => view.emit(address, emission)).then(show); },
+      // each emission is an act of its own, and none waits for the one before it
+      emit(emission): void {
+        sent.push({ address, emission });
+        const act = view.emit(address, emission);
+        landed = Promise.all([landed, act.then(show)]);
+        if (!silent) return act as never;
+      },
       hover() {}, navigate() {}, reencodeRequest() {},
     });
     const mounted = networkRenderer(renderer).mount(into, {
       protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'recipe', callbacks: voice('recipe'),
       layers: { items: voice(layerAddress('recipe', 'items')), steps: voice(layerAddress('recipe', 'steps')) },
     });
-    const paint = () => {
-      const { selections, links, cleared, views } = view.getState();
+    const paint = async () => {
+      const { selections, links, cleared, views, columns } = view.getState();
       const at = (address: string) => selectionForView(selections, address, 'intersect', links, cleared);
       const layers = views.find(({ viewId }) => viewId === 'recipe')!.layers!.map(({ layerId, table, initial, ends: declared }): RenderLayer => ({
         layerId, table, rows: table === 'items' ? items : steps, encodings: initial!, selection: at(layerAddress('recipe', layerId)), ...(declared && { ends: declared }),
       }));
-      mounted.update({ rows: items, encodings: {}, selection: at('recipe'), hover: null, theme, size, layers });
+      const frame = how && await frameFor(session, { viewId: 'recipe', columns, layers: views.find(({ viewId }) => viewId === 'recipe')!.layers!.map(({ layerId, table, chartKind, initial }) => ({ layerId, table, chartKind, encodings: initial! })) });
+      mounted.update({ ...(frame && { frame }), rows: items, encodings: {}, selection: at('recipe'), hover: null, theme, size, layers });
     };
-    const show = async () => { await view.refresh(); paint(); };
+    const show = async () => { await view.refresh(); await paint(); };
     /** Do it, wait until what it sent has landed, and draw what the session then says. */
     const settle = async (gesture: () => unknown = () => undefined) => {
-      await within(async () => { await gesture(); await landed; await show(); });
+      await within(async () => { await gesture(); });
+      // what is shown may make the chart send once more
+      for (let seen: unknown; seen !== landed;) {
+        seen = landed;
+        await within(async () => { await seen; await show(); });
+      }
     };
-    await within(async () => paint());
+    await within(paint);
     return { session, view, sent, settle, unmount: () => mounted.unmount() };
   }
   return { dashboard, steps, draw, ...await draw(el) };

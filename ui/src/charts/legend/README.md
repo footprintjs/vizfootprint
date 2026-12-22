@@ -10,6 +10,7 @@ Which keys use which part:
 |---|---|---|---|
 | the scatter's colour groups (`VizScatter`) | yes | yes | yes |
 | the line's series key inside its own SVG (`VizLine`) | yes | yes | no: names only, no counts |
+| the network's kinds of edges ([`../edgeKinds`](../edgeKinds/README.md)) | yes | yes, with a stroke for a swatch, and it grows with the text scale | the bound only: it writes its own sentence on a shared line |
 | the grouped bar's and overlaid histogram's key (`../groups/GroupKey.tsx`) | yes | no: it draws its own entries | no |
 | a frame's keys beside the plot (`../lineLegend` · `FrameKeys`) | no: an HTML list of its own | no | no |
 

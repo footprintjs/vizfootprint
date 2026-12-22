@@ -5,6 +5,7 @@
  */
 import { Component, memo, useEffect, type CSSProperties, type JSX, type ReactNode, type Ref } from 'react';
 import { dimClass } from '../../primitives/useSelection.js';
+import type { NetworkEdgeKind } from '../edgeKinds/types.js';
 import type { NetworkEdgeMark, NetworkMarkState, NetworkNodeMark, NetworkNodeShape } from './types.js';
 
 /** Told once for each mark whose drawing threw, and again with nothing when that mark is gone or draws again. */
@@ -83,17 +84,20 @@ export const NodeMark = memo(function NodeMark({ draw, words, paint, reportThrow
   );
 });
 
+/** What paints a line of this kind, in the drawing and in the legend alike. The dash is not in it. */
+export const kindClass = (kind: NetworkEdgeKind | undefined): string => (kind ? ` vzf-net-kind${kind.light ? ' vzf-net-light' : ''}` : '');
+
 const corners = (points: NonNullable<NetworkEdgeMark['arrow']>): string => points.map(({ x, y }) => `${x},${y}`).join(' ');
 
-export const EdgeMark = memo(function EdgeMark({ draw, words, paint, dash, reportThrown, edge, path, points, middle, arrow, ...flags }: Flat<NetworkEdgeMark> & Drawing<NetworkEdgeMark> & { readonly dash: string | undefined }): JSX.Element {
+export const EdgeMark = memo(function EdgeMark({ draw, words, paint, dash, reportThrown, edge, path, points, middle, arrow, kind, ...flags }: Flat<NetworkEdgeMark> & Drawing<NetworkEdgeMark> & { readonly dash: string | undefined }): JSX.Element {
   const state = stateOf(flags);
-  const mark: NetworkEdgeMark = { edge, path, points, middle, ...(arrow && { arrow }), state };
+  const mark: NetworkEdgeMark = { edge, path, points, middle, ...(arrow && { arrow }), ...(kind && { kind }), state };
   return (
     <g data-edge="">
       {state.focused && <path className="vzf-net-ring" d={path} />}
       <g className={`vzf-net-body${dimClass(!state.dimmed)}`}>
         <Slot what="edge" draw={draw} mark={mark} given={edge} reportThrown={reportThrown} plain={(
-          <g className={`vzf-net-edge${stateClass(state)}${state.pointed ? ' vzf-net-pointed' : ''}`} style={paint === undefined ? undefined : { color: paint }}>
+          <g className={`vzf-net-edge${kindClass(kind)}${stateClass(state)}${state.pointed ? ' vzf-net-pointed' : ''}`} style={paint === undefined ? undefined : { color: paint }}>
             <path d={path} style={dash === undefined ? undefined : { strokeDasharray: dash }} />
             {arrow && <polygon points={corners(arrow)} />}
           </g>

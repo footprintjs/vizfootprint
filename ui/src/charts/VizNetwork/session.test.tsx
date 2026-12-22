@@ -9,7 +9,7 @@ import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpe
 import { layered } from 'vizfootprint/analysis';
 import { boxNode } from '../networkBox/boxNode.js';
 import { autoLayout } from './autoLayout.js';
-import { itemKey, openBakery, type BakeryOptions } from './session.coverage.helpers.js';
+import { itemKey, middleOfLine as lineMiddle, openBakery, type BakeryOptions } from './session.coverage.helpers.js';
 
 polyfillPointerEvent();
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -29,13 +29,7 @@ function onPage(el: HTMLElement, { settle, session }: Pick<Awaited<ReturnType<ty
   const node = (name: string) => el.querySelector(`[data-node="${itemKey(name, numbers)}"]`)!;
   const middleOf = (name: string) => { const [x, y] = /\((.*)\)/.exec(node(name).getAttribute('transform')!)![1]!.split(',').map(Number); return { clientX: x!, clientY: y! }; };
   const lines = () => [...el.querySelectorAll('[data-edge]')];
-  /** The middle of a drawn line, from its own path. */
-  const middleOfLine = (i: number) => {
-    const at = lines()[i]!.querySelector('.vzf-net-edge path')!.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number);
-    let stops = Array.from({ length: at.length / 2 }, (_, k) => [at[2 * k]!, at[2 * k + 1]!] as const);
-    while (stops.length > 1) stops = stops.slice(1).map((b, k) => [(stops[k]![0] + b[0]) / 2, (stops[k]![1] + b[1]) / 2] as const);
-    return { clientX: stops[0]![0], clientY: stops[0]![1] };
-  };
+  const middleOfLine = (i: number) => lineMiddle(lines()[i]!);
   const press = (at: { clientX: number; clientY: number }, keys = {}) => settle(() => {
     fireEvent.pointerDown(svg(), { ...at, ...keys, pointerId: 1, isPrimary: true, button: 0 });
     fireEvent.pointerUp(svg(), { ...at, ...keys, pointerId: 1, isPrimary: true, button: 0 });
@@ -108,6 +102,9 @@ describe.each([['text', false], ['number', true]])('a network with a declared di
     await page.key('Enter');
     expect(page.selectedLines()).toHaveLength(1);
     expect(page.last()).toMatchObject({ viewId: 'recipe~steps', kind: 'point' });
+    // a session lands one of two steps sent at once, so the edges go with the next one: `letGo.test.tsx`
+    await page.key('Delete');
+    expect([page.selected(), page.selectedLines().length]).toEqual([[], 1]);
     await page.key('Delete');
     expect([page.selected(), page.selectedLines()]).toEqual([[], []]);
     expect(page.session.log.records).toHaveLength(4);
@@ -116,7 +113,7 @@ describe.each([['text', false], ['number', true]])('a network with a declared di
     for (const name of ['dough', 'bread']) await page.press(page.middleOf(name), { shiftKey: true });
     await page.press(page.middleOf('dough'), { altKey: true });
     expect(page.faded()).not.toEqual([]);
-    await page.press(EMPTY);
+    for (let layer = 0; layer < 2; layer++) await page.press(EMPTY);
     expect([page.selected(), page.selectedLines(), page.faded()]).toEqual([[], [], []]);
     const landed = page.session.log.records.length;
     await page.press(EMPTY);

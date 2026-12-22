@@ -163,12 +163,18 @@ describe('whatFits — a network, layer by layer', () => {
 
   it('accepts an edge layer on the endpoint channels, which a nodes-only layer never binds', () => {
     const channels = ['source', 'target', 'sourceX', 'sourceY', 'targetX', 'targetY'];
-    // optional, every one of them: that is why `channelsOf` above is three channels and not nine
+    // optional, every one of them: that is why `channelsOf` above is three channels and not eleven
     expect(channels.some((channel) => channelsOf('network').includes(channel))).toBe(false);
     const fits = whatFits({ columns: EDGES, chartKind: 'network', channels, viewId: 'net~edges' });
     const ends = ['source_x', 'source_y', 'target_x', 'target_y', 'weight'];
     const every = ['source', 'target', ...ends];
     expect(acceptsOf(fits)).toEqual({ source: every, target: every, sourceX: ends, sourceY: ends, targetX: ends, targetY: ends });
     expect(fits['targetY']!.find((f) => f.field === 'target')!.because).toBe('"target" is string; the targetY channel of a network needs a number or a date');
+  });
+
+  it('takes any column for the kind of an edge and for its caption', () => {
+    expect(['kind', 'label'].some((channel) => channelsOf('network').includes(channel))).toBe(false);
+    const fits = whatFits({ columns: [{ name: 'how', type: 'string' }, { name: 'cost', type: 'number' }], chartKind: 'network', channels: ['kind', 'label'], viewId: 'net~edges' });
+    expect(acceptsOf(fits)).toEqual({ kind: ['how', 'cost'], label: ['how', 'cost'] });
   });
 });

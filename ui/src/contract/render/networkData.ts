@@ -7,6 +7,7 @@ import type { NetworkEdge, NetworkNode, VizNetworkProps } from '../../charts/Viz
 import { cellName } from '../../binding/network/words.js';
 import { axisTitleOf } from '../../charts/axisTitle.js';
 import { slotValue } from '../../primitives/slotValues.js';
+import { captioned, type EdgeLayerOptions } from './networkKinds.js';
 
 // ── network (protocol 1.2 — the first first-party renderer that layers) ────────
 
@@ -28,7 +29,7 @@ export const NETWORK_NODE_CEILING = 1000;
  */
 export const NETWORK_EDGE_CEILING = 4000;
 
-export interface NetworkRendererOptions {
+export interface NetworkRendererOptions extends EdgeLayerOptions {
   /** The nodes layer's key column, when its layer binds no `key` channel. Default `'id'`. */
   readonly keyField?: string;
   /**
@@ -194,7 +195,7 @@ export function edgesOf(layer: RenderLayer, endpoints?: EndpointFields): Network
     const [sx, sy, tx, ty] = [place(at?.sx), place(at?.sy), place(at?.tx), place(at?.ty)];
     edges.push({ source: String(cellOf(row, ends.source)), target: String(cellOf(row, ends.target)), sx, sy, tx, ty, row });
   }
-  return edges;
+  return captioned(edges, layer.encodings['label']);
 }
 
 /**
