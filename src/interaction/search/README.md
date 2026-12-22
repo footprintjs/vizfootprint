@@ -29,7 +29,7 @@ choice immediately. It stays fixed across gestures, including broad scans.
 single lookup or a broad region. Pin `'grid'` to try [cells](grid.ts) with
 regularly spaced data, or `'kd-tree'` to use the tree at any size. The direct
 factory builds a pinned grid or tree synchronously. Include that cost when you
-[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/interaction/README.md)
+[compare strategies](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/bench/interaction/README.md)
 at your redraw rate.
 
 ## Result guarantees
