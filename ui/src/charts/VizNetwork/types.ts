@@ -6,6 +6,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { ChartDomain } from '../../primitives/scales.js';
 import type { NetworkAutoLayout } from './autoLayout.js';
 import type { LocatePort, MarkScreen } from '../../contract/locate.js';
+import type { NetworkEdgeKind, NetworkEdgeKinds } from '../edgeKinds/types.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
 export interface NetworkNode {
@@ -193,6 +194,8 @@ export interface NetworkEdgeMark {
   readonly middle: Point;
   /** Three corners, the tip first. Absent without a direction. */
   readonly arrow?: readonly Point[];
+  /** What kind of edge it is, with the line and the dash of that kind. Absent without `edgeKinds`. */
+  readonly kind?: NetworkEdgeKind;
   readonly state: NetworkMarkState;
 }
 
@@ -227,8 +230,8 @@ export interface VizNetworkProps {
   /**
    * Experimental. The edges point from `source` to `target`, so they get arrows. A host without a session says it here.
    *
-   * THIS PROP AND THE FIVE BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge`,
-   * `edgeLabelsOnFocus` and `layout`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
+   * THIS PROP AND THE SIX BELOW IT CHOOSE THE NEW DRAWING, and nothing else does: `edgePress`, `node`, `edge`,
+   * `edgeKinds`, `edgeLabelsOnFocus` and `layout`. There lines stop at the node, lines between the same two nodes part, and the chart is ONE tab
    * stop with the arrow keys inside. Without any of them it is the classic drawing, byte for byte as in 11.2.0.
    */
   readonly directed?: boolean;
@@ -238,6 +241,8 @@ export interface VizNetworkProps {
   readonly node?: NetworkNodeSlot;
   /** Experimental. Draw the edges yourself: SVG in the chart's pixels. A plain function, as {@link NetworkNodeSlot}'s `draw`. */
   readonly edge?: (mark: NetworkEdgeMark) => ReactNode;
+  /** Experimental. Edges of several kinds, each with its own line, and a legend: `edgeKinds({ field })`. It chooses the new drawing too. */
+  readonly edgeKinds?: NetworkEdgeKinds;
   /** Experimental. Caption an edge only while it is pointed at, focused or selected. `showEdgeLabels` captions all, and wins. */
   readonly edgeLabelsOnFocus?: boolean;
   /**

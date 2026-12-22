@@ -42,6 +42,15 @@ describe('the band', () => {
     expect(band([], ['alone']).g.querySelector('.vzf-legend-note')!.getAttribute('y')).toBe(String(20 + 7.5));
   });
 
+  it('is laid out by the room its words take, and drawn as much larger, where a legend says so', () => {
+    const items: LegendItem[] = [{ key: 'a', text: 'ab', ink: 'red', action: { label: 'a', pressed: false, activate: vi.fn() } }, { key: 'b', text: 'cd', line: { className: 'x', dash: '' } }];
+    const plain = layoutLegend(['ab', 'cd'], 80), wide = layoutLegend(['ab', 'cd'], 80, 12, (name) => name.length * 2);
+    expect([plain, wide].map((layout) => layout.items.map(({ row, width }) => [row, width]))).toEqual([[[0, 24.8], [0, 24.8]], [[0, 37.6], [1, 37.6]]]);
+    const { container } = render(<svg><LegendBand className="mine" items={items} layout={wide.items} left={10} top={20} scale={2} /></svg>);
+    expect([...container.querySelectorAll('g.mine > g')].map((entry) => [entry.getAttribute('transform'), entry.querySelector('text')!.getAttribute('y')])).toEqual([['translate(10, 20)', '15'], [`translate(10, ${20 + 2 * LEGEND_ROW})`, '15']]);
+    expect([container.querySelector('.vzf-key-hit')!.getAttribute('height'), container.querySelector('line')!.getAttribute('y1')]).toEqual(['24', '8.5']);
+  });
+
   it('two sentences that read alike are two rows, each with a key of its own', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { g } = band([{ key: 'a', text: 'a', ink: 'red', name: 'a' }], ['same', 'same']);

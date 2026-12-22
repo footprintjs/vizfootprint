@@ -15,6 +15,15 @@ describe('the words for a person', () => {
     expect(networkNotes(recipe({ places: [], ends: [] }))).toEqual(['There are no nodes to draw.']);
   });
 
+  it('says what else the drawing knows of an edge right after its ends, and selects by that column', () => {
+    const plain = recipe(), [mark] = plain.picture.edges, at = { edge: mark!.edge };
+    expect(words({ ...plain, edgeFacts: { wordsOf: () => [] } }, at)).toBe(words(plain, at));
+    const facts = { wordsOf: ({ row }: { readonly row: number }) => [`row ${row}`], field: 'how', cellOf: ({ row }: { readonly row: number }) => (row === mark!.row ? 'hand' : 'oven') };
+    const chosen = { ...plain, edgeFacts: facts, edgeSelection: recipe({ selected: [point('steps', 'how', 'hand')] }).edgeSelection };
+    expect(words(chosen, at)).toBe(`${words(plain, at).split('. ')[0]!.replace(/\.$/, '')}. row ${mark!.row}. Selected.`);
+    expect(plain.picture.edges.map((edge) => words(chosen, { edge: edge.edge }).includes('Selected'))).toEqual(plain.picture.edges.map((edge) => edge === mark));
+  });
+
   it('says every reason, for one and for several', () => {
     const one = recipe({
       keyOf: (i) => (i === 4 ? null : i === 1 ? 1 : NAMES[i]), places: [...PLACES.slice(0, 3), undefined, { x: 0, y: 900, r: 5 }], ends: [[0, 2], [2, 3]],

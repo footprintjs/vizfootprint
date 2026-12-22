@@ -28,6 +28,9 @@ export type { WarningPlacement } from './frameWarnings/WarningNotes.js';
 export { VizNetwork, autoLayout, type NetworkAutoLayout } from './VizNetwork.js';
 export { boxNode, type BoxNodeOptions } from './networkBox/boxNode.js';
 export type { VizNetworkProps, NetworkNode, NetworkEdge, NetworkWalk, NetworkEdgePress, NetworkNodeSlot, NetworkNodeShape, NetworkNodeMark, NetworkNodeSetting, NetworkNodeChannels, NetworkNodeColumn, NetworkEdgeMark, NetworkMarkState } from './VizNetwork.js';
+// a network's edges by kind, as a part the chart is handed
+export { edgeKinds } from './edgeKinds/edgeKinds.js';
+export type { EdgeLine, EdgeKindLook, EdgeKindsOptions, EdgeKindsRead, KindsUnderLine, NetworkEdgeKind, NetworkEdgeKinds } from './edgeKinds/types.js';
 export { EncodingPicker } from './EncodingPicker.js';
 export type { EncodingPickerProps } from './EncodingPicker.js';
 // THE ONE binding law — "which field does this channel encode": the session's

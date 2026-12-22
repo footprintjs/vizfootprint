@@ -9,7 +9,6 @@ export function captureDrawing(element: Element, basis: Omit<ChartExportRecord, 
   const doc = element.ownerDocument.implementation.createDocument(SVG, 'svg', null);
   const notices = chartWarnings(element);
   const { drawing, width, height } = staticPlot(element, doc, notices.nodes);
-  if (drawing.getAttribute('aria-busy') === 'true') throw new Error('The chart is still drawing.');
   const warnings = [...notices.words, ...basis.warnings];
   return (caption: boolean) => {
     const root = doc.createElementNS(SVG, 'svg');

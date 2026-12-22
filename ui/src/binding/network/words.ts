@@ -7,7 +7,9 @@ import { count, list, some } from './counted.js';
 import { boxesIn, labelsOf, type NameOf, type NetworkFrame } from './frame.js';
 
 /** A key as text: a date by its ISO day or moment, anything else as it is. */
-export const plainName = (key: unknown): string => (key instanceof Date ? key.toISOString().replace('T00:00:00.000Z', '') : String(key));
+export const plainName = (key: unknown): string => (key instanceof Date ? shortMoment(key.toISOString()) : String(key));
+/** A moment as ISO text, a day that starts then as the day alone. */
+export const shortMoment = (iso: string): string => iso.replace('T00:00:00.000Z', '');
 /** A cell as text where it names something: its digits stay as they are, as on an axis, so a year reads `2019`. */
 export const cellName = (cell: unknown): string => (cell instanceof Date && !Number.isNaN(cell.getTime()) ? plainName(cell) : cellString(cell));
 /** Nothing to see: white space, and characters that draw nothing. */
@@ -80,6 +82,7 @@ export function edgeWords(frame: NetworkFrame, mark: Extract<NetworkMark, { edge
   const together = columns.edgeKey === undefined || edge.key == null ? inOrder.length : 1;
   return sentences([
     directed ? `Edge from ${name(first)} to ${name(second)}` : `Edge between ${name(first)} and ${name(second)}`,
+    ...(frame.edgeFacts?.wordsOf(edge) ?? []),
     ...(alike.length > 1 ? [`${alike.indexOf(edge) + 1} of ${alike.length} with these ends`] : []),
     ...(together > 1 ? [`${together} are selected together`] : []),
   ], chosenIn(frame).edge?.(edge));

@@ -1478,7 +1478,8 @@ Gestures, in plain language:
 **Experimental: arrows, edges to press, boxes and your own marks.** Declare which way
 an edge points and the chart draws arrows. `edgePress` lets a person press and
 select an edge, `node` and `edge` take your own SVG, and `edgeLabelsOnFocus`
-captions one edge at a time. `node: boxNode()` draws every node as a box with a name,
+captions one edge at a time. `edgeKinds` gives each kind of edge its own line and
+a legend. `node: boxNode()` draws every node as a box with a name,
 a subtitle, a status and a badge, and `layout: autoLayout(layered)` lets the chart
 find the places itself. A network that uses one of them is one tab stop with
 the arrow keys inside. One that uses none is unchanged.

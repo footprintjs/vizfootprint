@@ -35,24 +35,55 @@ function copyMark(from: Element, doc: Document, win: Window, notices: ReadonlySe
 const onlyNotices = (node: Element, notices: ReadonlySet<Element>): boolean =>
   notices.has(node) || (node.children.length > 0 && [...node.children].every((child) => onlyNotices(child, notices)));
 
+/** A chart that scrolls keeps its legend out of the SVG that does. Such a part says that it belongs under the plot. */
+const underPlot = (node: Element): boolean => node.getAttribute('data-vzf-part') === 'under';
+
+/** One SVG of the page as a copy that stands alone, as large as it is shown. A legend under a map is as large as its `viewBox`, because the map is at full size too. */
+function copyPart(part: Element, doc: Document, win: Window, notices: ReadonlySet<Element>) {
+  const box = part.getAttribute('viewBox')?.trim().split(/[ ,]+/).map(Number);
+  if (box?.length !== 4 || !box.every(Number.isFinite) || box[2]! <= 0 || box[3]! <= 0) {
+    throw new Error('Chart export requires a finite plot viewBox with positive width and height.');
+  }
+  const rect = underPlot(part) ? undefined : part.getBoundingClientRect();
+  const width = rect?.width || box[2]!;
+  const height = rect?.height || box[3]!;
+  const drawing = copyMark(part, doc, win, notices);
+  drawing.setAttribute('width', String(width));
+  drawing.setAttribute('height', String(height));
+  return { drawing, width, height };
+}
+
+/** The plot in the middle, as on the page, and what belongs under it below. */
+function stacked(parts: readonly ReturnType<typeof copyPart>[], doc: Document) {
+  const [plot] = parts;
+  if (parts.length === 1) return plot!;
+  const drawing = doc.createElementNS(SVG, 'svg');
+  const width = Math.max(...parts.map((part) => part.width));
+  let height = 0;
+  for (const part of parts) {
+    part.drawing.setAttribute('x', String(part === plot ? (width - part.width) / 2 : 0));
+    part.drawing.setAttribute('y', String(height));
+    height += part.height;
+    drawing.append(part.drawing);
+  }
+  for (const [name, value] of Object.entries({ viewBox: `0 0 ${width} ${height}`, width, height })) drawing.setAttribute(name, String(value));
+  return { drawing, width, height };
+}
+
+/** The one plot of the view with the parts that belong under it, as one drawing. */
 export function staticPlot(element: Element, doc: Document, notices: ReadonlySet<Element>) {
   const drawn = element.matches('svg') ? [element] : [...element.querySelectorAll('svg')].filter(
     (node) => !node.parentElement?.closest('svg'));
+  const under = drawn.filter(underPlot);
+  const above = drawn.filter((node) => !underPlot(node));
   // the only one is the plot, also when nothing but a notice is left to draw
-  const plots = drawn.length === 1 ? drawn : drawn.filter((node) => !onlyNotices(node, notices));
+  const plots = above.length === 1 ? above : above.filter((node) => !onlyNotices(node, notices));
   const plot = plots[0];
   const win = element.ownerDocument.defaultView;
   if (plots.length !== 1 || !plot?.isConnected || !win) {
     throw new Error('Chart export requires one mounted SVG plot in the supplied view.');
   }
-  const box = plot.getAttribute('viewBox')?.trim().split(/[ ,]+/).map(Number);
-  if (box?.length !== 4 || !box.every(Number.isFinite) || box[2]! <= 0 || box[3]! <= 0) {
-    throw new Error('Chart export requires a finite plot viewBox with positive width and height.');
-  }
-  const rect = plot.getBoundingClientRect();
-  const width = rect.width || box[2]!;
-  const height = rect.height || box[3]!;
-  const drawing = copyMark(plot, doc, win, notices);
+  const { drawing, width, height } = stacked([plot, ...under].map((part) => copyPart(part, doc, win, notices)), doc);
   const ids = new Set([drawing, ...drawing.querySelectorAll('[id]')].map((node) => node.id));
   for (const node of [drawing, ...drawing.querySelectorAll('*')]) {
     for (const attr of node.attributes) {
@@ -61,7 +92,6 @@ export function staticPlot(element: Element, doc: Document, notices: ReadonlySet
       }
     }
   }
-  drawing.setAttribute('width', String(width));
-  drawing.setAttribute('height', String(height));
+  if (plot.getAttribute('aria-busy') === 'true') throw new Error('The chart is still drawing.');
   return { drawing, width, height };
 }

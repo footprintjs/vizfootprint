@@ -20,6 +20,7 @@ export const browserSuites = [
   'ui/gallery/chartExport/export.smoke.test.ts',
   'ui/gallery/chartExport/png.smoke.test.ts',
   'ui/gallery/columnFilter/form.smoke.test.ts',
+  'ui/gallery/edgeKinds/kinds.smoke.test.ts',
   'ui/gallery/emptyAndOffAxis/emptyAndOffAxis.smoke.test.ts',
   'ui/gallery/frame.smoke.test.ts',
   'ui/gallery/heatmapPress/press.smoke.test.ts',

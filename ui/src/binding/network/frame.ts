@@ -23,6 +23,12 @@ export interface NetworkFrame {
   readonly selection?: RenderSelection | undefined;
   /** The same for the edges. */
   readonly edgeSelection?: RenderSelection | undefined;
+  /** What the drawing knows of an edge beside its key and its ends: what more is said of it, and one more column it can be selected by. */
+  readonly edgeFacts?: {
+    readonly wordsOf: (edge: PictureEdge) => readonly string[];
+    readonly field?: string | undefined;
+    readonly cellOf?: (edge: PictureEdge) => unknown;
+  } | undefined;
 }
 
 // The map this draw shows, when its network has boxes. It has the shape of a network, so ask before reading a node as a row.

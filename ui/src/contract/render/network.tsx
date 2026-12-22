@@ -20,6 +20,7 @@ import {
   nodeChannelsOf,
   substrateOf,
 } from './networkData.js';
+import { edgeLayerProps } from './networkKinds.js';
 
 /** The refusal a frame past a ceiling gets — the count, the ceiling, and the reading that survives at this size. */
 function ceilingRefusal(count: number, marks: string, ceiling: number): JSX.Element {
@@ -244,6 +245,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
           {...(direction === undefined ? {} : { ends: direction.ends })}
           {...(direction?.directed ? { directed: true } : {})}
           {...(edgeVoice === undefined || options.edgeKeyField === undefined ? {} : { edgePress: { field: options.edgeKeyField, emit: edgeVoice.emit } })}
+          {...(edge === undefined ? {} : edgeLayerProps(edge.layer, options, state.frame, edgeVoice))}
           {...(options.node === undefined ? {} : { node: options.node })}
           {...(options.edge === undefined ? {} : { edge: options.edge })}
           {...(layout ? { layout } : {})}

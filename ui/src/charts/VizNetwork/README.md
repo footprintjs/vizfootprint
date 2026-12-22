@@ -16,7 +16,7 @@ One component with two drawings. [chart](chart.tsx) picks one of them.
 
 ## Two drawings
 
-A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge`, `edgeLabelsOnFocus` and `layout`. All of them are **experimental**.
+A network that uses a new part is drawn from its picture and is one tab stop. Every other network is the classic chart. The new parts are `directed`, `edgePress`, `node`, `edge`, `edgeKinds`, `edgeLabelsOnFocus` and `layout`. All of them are **experimental**.
 
 | | classic | new |
 |---|---|---|
@@ -63,7 +63,7 @@ Declare `end` on the two relations of the edge table, and pass `ends` from the v
 
 `field` is the key column of the edge table, read from `NetworkEdge.row`. It may be one of the two end columns, as in the table of a tree with one row for each child. `emit` is the voice of the edges layer. An edge is then pressed, reached with the keyboard and selected as a node is. The press area is 24 pixels wide where nothing is nearer. An edge with an empty key cannot be selected, and the chart says so. Two edges with one key are refused in words. With the renderer it is `networkRenderer({ edgeKeyField: 'step' })`. A layer that binds a `key` channel does not change the chart by itself.
 
-A press on empty space, and Delete, let go of what is selected here: one step for the nodes and one for the edges, when both hold something.
+A press on empty space, and Delete, let go of what is selected here: one step for the nodes and one for the edges, both sent at once. A host with a state of its own lets go of both. A session lands the first, and the next press or Delete takes the edges.
 
 ## Your own marks
 
@@ -75,7 +75,21 @@ A press on empty space, and Delete, let go of what is selected here: one step fo
 
 Both functions return SVG. A node is drawn around (0, 0), an edge in the chart's pixels. `shape` may also be a function of the node and the size of the text. Lines end at the shape, and a press counts anywhere in it. A shape gives sizes and nothing else, so a measured rectangle is a shape too. When a shape is a box, lines lead around the boxes in their way. Boxes cost more to draw than circles for that reason, which is felt in a network of thousands of edges. The chart keeps the press, the focus ring, the fading and the words. A mark is drawn again only when something it is given changes, so keep the two functions outside your component or in `useCallback`. When one of them throws, or answers what React cannot draw, that mark gets the plain drawing, the chart says how many, and the first error goes to `reportError`. The next mark or another function is another try. On a server that holds for your function only: React has no boundaries there, so a component inside your drawing that throws ends the whole render.
 
-`edgeLabelsOnFocus` captions the edge that is pointed at, focused or selected. `showEdgeLabels` captions all, and wins.
+## Kinds of edges
+
+```tsx
+const kinds = edgeKinds({ field: 'how', looks: { van: { label: 'By van' }, bike: { label: 'By bike', line: 'dashed', light: true } } });
+
+<VizNetwork {...props} edgeKinds={kinds} />
+```
+
+Each kind has its own line, and a legend under the drawing. With the renderer, bind the `kind` channel on the edges layer: `networkRenderer({ kinds: { van: { label: 'By van' } } })`. `edge` is told the kind and its look as `kind`. A chart without kinds does not load the kinds or the legend. [Which line a kind gets](../edgeKinds/README.md)
+
+They go together with boxes and with a map the chart lays out. The legend then stands under the frame, stays there when the map scrolls, and takes its rows from the height you gave. An exported picture holds the whole map and the legend under it.
+
+## Captions on the edges
+
+`edgeLabelsOnFocus` captions the edge that is pointed at, focused or selected. `showEdgeLabels` captions all, and wins. In the new drawing a caption that can be shown is also said with its edge. With the renderer, bind the `label` channel on the edges layer. On the nodes layer the same channel is the name of a node. It is one name with two owners, and each layer binds its own column. On the edges layer it captions the edge in hand, and `networkRenderer({ edgeLabels: 'all' })` captions every edge.
 
 A node may also say more in words than its name: `words` in the node slot answers one text, for its title and for a person who cannot see it. An edge is always said with the names of its ends.
 
@@ -109,7 +123,7 @@ networkRenderer({ node: boxNode(), layout: autoLayout(layered), edgeKeyField: 's
 
 | channel | in the box |
 |---|---|
-| `label` | the name. Without one it is the key |
+| `label` | the name. Without one it is the key. On the edges layer `label` is the caption of an edge |
 | `subtitle` | what the thing is, on at most two lines |
 | `status` | how it is doing, in words |
 | `tone` | the colour and the sign of the status: `good`, `warning` or `bad`. Any other value is neutral |
@@ -140,6 +154,6 @@ Without the renderer it is `<VizNetwork node={boxNode()} layout={autoLayout(laye
 
 ## Checks
 
-`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. `autoLayout.test.tsx` counts how often a layout runs and scrolls the frame. Two browser tests, `ui/gallery/networkArrows` and `ui/gallery/networkBoxes`, look at it in light, dark and forced colours.
+`classic.bytes.test.tsx` holds the classic chart to the bytes of 11.2.0. `pictured.test.tsx` holds the new drawing to the classic one over 300 generated networks, and `domain.test.tsx` over 200 whose window is smaller than the data. `slots.test.tsx` holds what your own drawing can do wrong. `session.test.tsx` presses, walks, goes back in time and replays on one real session. `autoLayout.test.tsx` counts how often a layout runs and scrolls the frame. `letGo.test.tsx` lets go of a node and an edge on a real session, with a slow source and with a step back in between. Three browser tests, `ui/gallery/networkArrows`, `ui/gallery/networkBoxes` and `ui/gallery/edgeKinds`, look at it in light, dark and forced colours.
 
 Run `node_modules/.bin/vitest run ui/src/charts/VizNetwork ui/src/charts/VizNetwork.test.tsx` from the repository root.

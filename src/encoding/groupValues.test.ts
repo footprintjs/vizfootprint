@@ -10,10 +10,12 @@
  * | two layers                             | one list over both                                  |
  * | no cell names a group                  | no entry                                            |
  * | an independent group channel           | independent, no list                                |
+ * | the `kind` of a network's edges        | the same list, whatever its type                    |
+ * | `kind` on any other layer              | as any channel, by its type                         |
  */
 import { describe, expect, it } from 'vitest';
 import { frameDomains } from './frame.js';
-import { GROUP_CHANNEL, groupList, groupValueOf } from './groupValues.js';
+import { GROUP_CHANNEL, groupList, groupValueOf, KIND_CHANNEL } from './groupValues.js';
 
 describe('a group value', () => {
   it.each([
@@ -79,5 +81,37 @@ describe('the frame fold of the group channel: always a list', () => {
 
   it('an independent group channel stays independent, with no list', () => {
     expect(frameDomains([{ layerId: 'v', chartKind: 'bar', channels: { group: { type: 'number', values: [1] } } }], { group: { mode: 'independent' } })['group']).toEqual({ mode: 'independent', guide: 'per-layer' });
+  });
+});
+
+describe('the frame fold of the kind channel, on the layer of a network\'s edges', () => {
+  const ends = { sourceX: { type: 'number', values: [0] } } as const;
+  const fold = (type: 'number' | 'string' | 'boolean' | 'date', values: readonly unknown[], more: object = ends) =>
+    frameDomains([{ layerId: 'e', chartKind: 'line', channels: { ...more, [KIND_CHANNEL]: { type, values } } }])[KIND_CHANNEL];
+
+  it.each([
+    ['string', ['config', 'call', '', null, 'config'], ['call', 'config']],
+    ['number', [3, 1, Number.NaN, 3, 20], ['1', '3', '20']],
+    ['boolean', [true, false], ['false', 'true']],
+    ['date', [new Date(1000), new Date(0)], [new Date(0).toISOString(), new Date(1000).toISOString()]],
+  ] as const)('a %s column is a sorted list, as groups are', (type, values, domain) => {
+    expect(fold(type, values)).toEqual({ mode: 'shared', basis: 'table', guide: 'merged', scale: 'categorical', domain });
+  });
+
+  it.each(['source', 'target', 'sourceX'])('knows the edges by their %s alone, because a chart that finds the places binds no position', (end) => {
+    expect(fold('number', [3, 1], { [end]: { type: 'number', values: [7] } })).toMatchObject({ scale: 'categorical', domain: ['1', '3'] });
+  });
+
+  it('takes nothing from a layer that is not the edges, and is no entry with nothing in it', () => {
+    expect(fold('string', [null, ' '])).toBeUndefined();
+    const frame = frameDomains([
+      { layerId: 'nodes', channels: { x: { type: 'number', values: [1] }, kind: { type: 'string', values: ['oven'] } } },
+      { layerId: 'edges', channels: { ...ends, kind: { type: 'string', values: ['call'] } } },
+    ]);
+    expect(frame['kind']).toMatchObject({ domain: ['call'] });
+  });
+
+  it('leaves the channel of that name on any other chart as it was', () => {
+    expect(fold('number', [3, 1], {})).toMatchObject({ scale: 'quantitative', domain: [1, 3] });
   });
 });
