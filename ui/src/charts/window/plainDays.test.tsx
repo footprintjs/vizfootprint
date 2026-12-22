@@ -12,7 +12,7 @@ import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpe
 import { VizLine, type VizLineProps } from '../VizLine.js';
 import { WINDOW_SETTLE_MS, type ChartWindow } from './index.js';
 import { gestureSpan, sameSpan, type Span } from './gestureSpan.js';
-import { canZoomDays, daySpan, dayStep, dayZoom } from './instantWindow.js';
+import { canZoomDays, dayMove, daySpan, dayStep, dayZoom } from './instantWindow.js';
 
 polyfillPointerEvent();
 beforeEach(() => { vi.useFakeTimers(); });
@@ -227,6 +227,79 @@ describe('a wheel', () => {
   });
 });
 
+describe('a range that a host cuts in the middle of a day', () => {
+  const at = (n: number) => START + n * DAY;
+  const turn = (c: ReturnType<typeof chart>, deltaY: number) => {
+    fireEvent.wheel(c.root.querySelector('svg.vzf-line')!, { ctrlKey: true, deltaY, ...c.at(0.5) });
+    c.settle();
+  };
+
+  it('leaves its whole days with the smallest turn in, and comes back with the smallest turn out', () => {
+    // from noon to noon, and a range with one whole day less inside than its length has room for
+    for (const [first, last, inside] of [[0.5, 4.5, [1, 4]], [0.5, 3.7, [1, 3]], [0.5, 11.5, [1, 11]]] as const) {
+      const c = chart(TEN, undefined, { domain: { x: [at(first), at(last)] } });
+      turn(c, -1);
+      expect(c.recorded, `${first} to ${last}`).toEqual([{ x: inside.map(dayAt) }]);
+      turn(c, 1);
+      expect(c.window()).toBeUndefined();
+      cleanup();
+    }
+  });
+
+  it('keeps the longest window of whole days under an arrow key, as there is nowhere to go', () => {
+    const x = [dayAt(1), dayAt(4)] as const;
+    const c = chart(TEN, { x }, { domain: { x: [at(0.5), at(4.5)] } });
+    c.press('ArrowRight');
+    c.press('ArrowLeft');
+    expect(c.recorded).toEqual([]);
+    expect(c.window()).toBe(x);
+  });
+});
+
+describe('a window recorded with clock times', () => {
+  const x = ['2024-02-28T04:48:00.000Z', '2024-03-02T19:12:00.000Z'] as const;
+  const words = `showing x ${x.join(' – ')}; nothing is filtered`;
+
+  it('is left as it was by a pan and a pinch that come back to where they began', () => {
+    const c = chart(TEN, { x });
+    const svg = c.root.querySelector('svg.vzf-line')!;
+    fireEvent.pointerDown(svg, { pointerId: 1, shiftKey: true, ...c.at(0.5) });
+    fireEvent.pointerMove(svg, { pointerId: 1, ...c.at(0.8) });
+    expect(c.words()).toBe('showing x 2024-02-27 – 2024-03-02; nothing is filtered');
+    fireEvent.pointerMove(svg, { pointerId: 1, ...c.at(0.5) });
+    expect(c.words()).toBe(words);
+    fireEvent.pointerUp(svg, { pointerId: 1, ...c.at(0.5) });
+    c.settle();
+
+    const finger = (pointerId: number, share: number) => ({ pointerId, pointerType: 'touch', ...c.at(share) });
+    fireEvent.pointerDown(svg, finger(2, 0.3));
+    fireEvent.pointerDown(svg, finger(3, 0.6));
+    fireEvent.pointerMove(svg, finger(3, 0.9));
+    expect(c.words()).not.toBe(words);
+    fireEvent.pointerMove(svg, finger(3, 0.6));
+    expect(c.words()).toBe(words);
+    fireEvent.pointerUp(svg, finger(3, 0.6));
+    fireEvent.pointerUp(svg, finger(2, 0.3));
+    c.settle();
+    expect(c.recorded).toEqual([]);
+  });
+
+  it('is never named by one day twice while a key that changes nothing rests', () => {
+    for (const short of [
+      ['2024-02-28T04:48:00.000Z', '2024-02-28T19:12:00.000Z'],
+      ['2024-02-28T00:00:00.000Z', '2024-02-28T19:12:00.000Z'],
+      ['2024-02-28T04:48:00.000Z', '2024-02-29T00:00:00.000Z'],
+    ] as const) {
+      const c = chart(TEN, { x: short });
+      fireEvent.keyDown(c.control()!, { key: '+' });
+      expect(c.words()).toContain(`showing x ${short.join(' – ')};`);
+      c.settle();
+      expect(c.recorded).toEqual([]);
+      cleanup();
+    }
+  });
+});
+
 it('the zoom keys go the way they say on a window shorter than a day', () => {
   const x = ['2024-02-28T04:48:00.000Z', '2024-02-28T19:12:00.000Z'] as const;
   const c = chart(TEN, { x });
@@ -290,6 +363,11 @@ it('one clock time on the axis keeps the milliseconds of every zoom', () => {
   const c = chart(['2024-03-01', '2024-03-02T12:00Z', '2024-03-03', '2024-03-04']);
   c.press('+');
   expect(c.window()).toEqual(['2024-03-01T18:00:00.000Z', '2024-03-03T06:00:00.000Z']);
+  cleanup();
+  // also where it happens to land on midnight
+  const even = chart(['2024-03-01', '2024-03-02T12:00Z', '2024-03-05']);
+  even.press('+');
+  expect(even.window()).toEqual(['2024-03-02T00:00:00.000Z', '2024-03-04T00:00:00.000Z']);
 });
 
 it('offers no zoom over two neighbouring days, which hold no shorter window', () => {
@@ -349,9 +427,11 @@ it('any turn of the wheel leaves a window of days that is shorter after a turn i
   const seen = { in: 0, out: 0, back: 0, still: 0 };
   for (let round = 0; round < 3000; round++) {
     const length = 2 + Math.floor(random() * [5, 60, 3000][round % 3]!);
-    const full: Span = [START, START + length * DAY];
+    // every fifth range is one a host cut inside a day, with up to a day more at both ends than the whole days in it
+    const more = () => (round % 5 === 0 ? Math.ceil(random() * (DAY - 1)) : 0);
+    const full: Span = [START - more(), START + length * DAY + more()];
     const clock = round % 2 === 1;
-    const place = () => START + (clock ? Math.round(random() * length * DAY) : Math.floor(random() * (length + 1)) * DAY);
+    const place = () => (clock ? full[0] + Math.round(random() * (full[1] - full[0])) : START + Math.floor(random() * (length + 1)) * DAY);
     const [a, b] = [place(), place()];
     const start: Span = a === b ? full : [Math.min(a, b), Math.max(a, b)];
     const share = random();
@@ -361,7 +441,7 @@ it('any turn of the wheel leaves a window of days that is shorter after a turn i
     for (const k of round % 4 < 2 ? ks : [...ks, ...ks.map(k => 1 / k).reverse()]) exact = gestureSpan(exact, full, undefined, { from: share, to: share, k });
     const after = dayZoom(exact, start, full);
     const at = `round ${round}: ${days(start)} days, now ${days(exact)}`;
-    if (after !== start) for (const end of after) expect((end - START) % DAY, at).toBe(0);
+    if (after !== start && after !== full) for (const end of after) expect((end - START) % DAY, at).toBe(0);
     expect(after[0] >= full[0] && after[1] <= full[1] && after[1] > after[0], at).toBe(true);
     const turned = days(exact) - days(start);
     if (sameSpan(exact, start, full, undefined)) {
@@ -391,6 +471,10 @@ it('keeps whole days inside a range a host cut in the middle of a day', () => {
   expect(daySpan([DAY / 2, 2 * DAY], full)).toEqual([DAY, 3 * DAY]);
   expect(daySpan([4 * DAY, 5 * DAY + 1], full)).toEqual([4 * DAY, 5 * DAY]);
   expect(dayStep(full, full, full, 1)).toBe(full);
+  // two fingers turned about their middle come back to it but for the last bits of a float
+  const old = [1.2 * DAY, 3.7 * DAY] as const;
+  expect(dayMove([old[0] - 0.01, old[1]], old, full)).toBe(old);
+  expect(dayMove([1.4 * DAY, 3.9 * DAY], old, full)).toEqual([DAY, 4 * DAY]);
   // a pointer in the middle of a day still leaves whole days
   expect(dayZoom([DAY, 3 * DAY + 2], [DAY, 3 * DAY], full)).toEqual([DAY, 4 * DAY]);
   // from the longest window of whole days, a turn out shows the whole range

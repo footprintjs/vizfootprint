@@ -48,7 +48,7 @@ import {
 } from './useWindowGestures/gestures.js';
 import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { sameSpan, type Span, type SpanMove, gestureSpan } from './gestureSpan.js';
-import { daySpan, dayStep, dayZoom, instantSpan, instantBounds } from './instantWindow.js';
+import { dayMove, dayStep, dayZoom, instantSpan, instantBounds } from './instantWindow.js';
 import type { ChartWindow } from './chartWindow.js';
 import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import type { BrushHandlers } from '../../primitives/brush.js';
@@ -129,8 +129,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     const exact: Partial<Record<WindowChannelName, Span>> = {};
     show(Object.fromEntries(channels.map((c) => {
       const m = moveOf(c);
-      const next = m === undefined ? from[c.channel]! : gestureSpan(from[c.channel]!, c.full, c.kind, m);
-      const onDays = (): Span => (zoomedFrom === undefined ? daySpan(next, c.full) : dayZoom(next, zoomedFrom[c.channel]!, c.full));
+      const start = from[c.channel]!;
+      const next = m === undefined ? start : gestureSpan(start, c.full, c.kind, m);
+      const onDays = (): Span => (zoomedFrom === undefined ? dayMove(next, start, c.full) : dayZoom(next, zoomedFrom[c.channel]!, c.full));
       const shown = c.days ? onDays() : c.instants ? instantSpan(next, c.full) : next;
       exact[c.channel] = c.days ? next : shown;
       return [c.channel, shown];
