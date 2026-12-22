@@ -68,20 +68,34 @@ describe('keys along edges with a direction', () => {
 });
 
 describe('keys along edges with no direction', () => {
-  it('right goes on to the other end, whichever end the row names first, and left goes back', () => {
-    expect(press(undirected, { node: 3 }, 'ArrowRight', 'ArrowRight')).toEqual([{ edge: 3, from: 'target' }, { node: 1 }]);
-    expect(press(undirected, { node: 3 }, 'ArrowRight', 'ArrowLeft')).toEqual([{ edge: 3, from: 'target' }, { node: 3 }]);
-    expect(press(undirected, { node: 0 }, 'ArrowRight', 'ArrowRight')).toEqual([{ edge: 1, from: 'source' }, { node: 1 }]);
+  const chain = (pairs: readonly (readonly [number, number])[]) => networkPicture(networkOfPairs(3, pairs, false), [0, 100, 200].map((x) => ({ x, y: 0, r: 8 })));
+
+  it('right goes on along a chain and left comes back, whichever end each row names first', () => {
+    for (const pairs of [[[0, 1], [1, 2]], [[1, 0], [2, 1]], [[1, 0], [1, 2]]] as const) {
+      const picture = chain(pairs), nodesOf = (marks: (NetworkMark | undefined)[]) => marks.filter((mark) => mark && 'node' in mark);
+      expect(nodesOf(press(picture, { node: 0 }, 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'))).toEqual([{ node: 1 }, { node: 2 }]);
+      expect(nodesOf(press(picture, { node: 2 }, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft'))).toEqual([{ node: 1 }, { node: 0 }]);
+      expect(picture.next({ node: 2 }, 'ArrowRight')).toBeUndefined();
+      expect(picture.next({ node: 0 }, 'ArrowLeft')).toBeUndefined();
+    }
   });
 
-  it('left on a node leads nowhere, because no edge comes before it', () => {
-    for (const { node } of undirected.nodes) expect(undirected.next({ node }, 'ArrowLeft')).toBeUndefined();
+  it('left and escape lead back from an edge, and a pressed edge counts as left from its start', () => {
+    const picture = chain([[1, 0], [1, 2]]);
+    expect(press(picture, { node: 0 }, 'ArrowRight', 'ArrowLeft')).toEqual([{ edge: 0, from: 'target' }, { node: 0 }]);
+    expect(press(picture, { node: 0 }, 'ArrowRight', 'Escape')).toEqual([{ edge: 0, from: 'target' }, { node: 0 }]);
+    expect(press(picture, { node: 1 }, 'ArrowLeft', 'Escape')).toEqual([{ edge: 0, from: 'source' }, { node: 1 }]);
+    expect(picture.next({ edge: 0 }, 'Escape')).toEqual({ node: 0 });
   });
 
-  it('down and up step through every edge of the node, an edge to itself once', () => {
-    expect(press(undirected, { node: 3 }, 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp')).toEqual([
-      { edge: 3, from: 'target' }, { edge: 4, from: 'target' }, { edge: 5, from: 'source' }, { edge: 5, from: 'source' }, { edge: 4, from: 'target' },
-    ]);
-    expect(press(undirected, { node: 1 }, 'ArrowRight', 'ArrowDown', 'Escape')).toEqual([{ edge: 1, from: 'target' }, { edge: 3, from: 'source' }, { node: 1 }]);
+  it('goes the same ways as a network whose edges all run from the earlier node', () => {
+    const earlierFirst = networkPicture(networkOfPairs(5, PAIRS), PLACES);
+    const turned = networkPicture(networkOfPairs(5, PAIRS.map(([a, b]) => [b, a] as const), false), PLACES);
+    const place = (mark: NetworkMark | undefined) => mark && ('node' in mark ? mark : { edge: mark.edge });
+    for (const picture of [undirected, turned]) for (const { node } of picture.nodes) {
+      for (const keys of [['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowRight'], ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowLeft'], ['ArrowLeft', 'ArrowDown', 'ArrowDown', 'Escape']]) {
+        expect(press(picture, { node }, ...keys).map(place), `${node}: ${keys.join()}`).toEqual(press(earlierFirst, { node }, ...keys).map(place));
+      }
+    }
   });
 });

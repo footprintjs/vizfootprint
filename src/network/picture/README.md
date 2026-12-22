@@ -51,18 +51,18 @@ An arrowhead is three points, the tip first. It is not an SVG marker, so two cha
 
 `next(mark, key)` takes the name a keyboard event gives. It answers `undefined` when the key leads nowhere, and the same mark at the end of a list.
 
-| On | Key | With a direction | Without |
-| --- | --- | --- | --- |
-| a node | Right | the first edge that goes out | its first edge |
-| a node | Left | the first edge that comes in | nowhere |
-| a node | Up, Down | the node before or after it, read from the top and from the left | the same |
-| an edge | Right | its target | the other end |
-| an edge | Left | its source | the node you came from |
-| an edge | Up, Down | the edge beside it: those going out of the node you came from, or those coming in | every edge of the node you came from |
-| an edge | Escape | the node you came from | the same |
-| anything | Home, End | the first or last node | the same |
+| On | Key | Goes to |
+| --- | --- | --- |
+| a node | Right | the first edge that goes out |
+| a node | Left | the first edge that comes in |
+| a node | Up, Down | the node before or after it, read from the top and from the left |
+| an edge | Right | the node it goes to |
+| an edge | Left | the node it comes from |
+| an edge | Up, Down | the edge beside it: those going out of the node you came from, or those coming in |
+| an edge | Escape | the node you came from |
+| anything | Home, End | the first or last node |
 
-Without a direction, Right goes on and Left goes back. Nothing comes before a node, so Left on a node does nothing: an edge there would claim to be an incoming one. A mark from a press has no `from` and counts as left from its source. Before the first mark, or on a mark that is no longer drawn, an arrow key goes to the first node. Only what is drawn is ever reached.
+Without a direction an edge counts as going from the node that comes first in `nodes`, as its line does: this is the order of the table, not a claim about a direction. A mark from a press has no `from` and counts as reached from the node its line starts at. Before the first mark, or on a mark that is no longer drawn, an arrow key goes to the first node. Only what is drawn is ever reached.
 
 ## What is counted
 

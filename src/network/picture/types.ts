@@ -30,7 +30,7 @@ export type NetworkMark =
   | { readonly node: number }
   | {
       readonly edge: number;
-      /** The end a key press stepped onto the edge from. Default `source`. */
+      /** The end a key press stepped onto the edge from. Default: the end its line starts at. */
       readonly from?: 'source' | 'target';
     };
 
