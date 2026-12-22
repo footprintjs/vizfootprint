@@ -83,6 +83,8 @@ export interface Running {
   live: Spans | null;
   /** The live spans, or after a wheel where it stood before they were rounded to days: it goes on from here, so its small steps add up. */
   exact: Spans | null;
+  /** Where the wheel began to turn: a window of days is shorter or longer than this one. */
+  turnedFrom: Spans | null;
   /** Where the running gesture began: what it must differ from to be recorded. */
   start: Spans | null;
   /** The spans last sent to `onWindow`: the record moving to them is this chart's own act landing. */

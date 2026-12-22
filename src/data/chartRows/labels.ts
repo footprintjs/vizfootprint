@@ -1,4 +1,4 @@
-import { cellString } from '../cellText.js';
+import { cellString, printed } from '../cellText.js';
 
 /**
  * Brings every date to the first object that names its moment, so a Map tells cells apart by the value they
@@ -14,6 +14,12 @@ export function oneObjectPerDate(): (cell: unknown) => unknown {
   };
 }
 
+/** What a value is called, so that a person sees a name: one that prints as nothing, such as an empty list, is written in full. */
+const nameOf = (value: unknown): string => {
+  const name = printed(value);
+  return name.trim() === '' ? cellString(value) : name;
+};
+
 /**
  * The label each of these cells is drawn under, or undefined for a cell that has none.
  * A label stands for one value: where 1 and "1" would share it, neither has it, so nobody merges them.
@@ -22,9 +28,9 @@ export function oneObjectPerDate(): (cell: unknown) => unknown {
 export function cellLabels(cells: readonly unknown[]): (cell: unknown) => string | undefined {
   const valueOf = oneObjectPerDate();
   const values = [...new Set(cells.map(valueOf))];
-  let labels = values.map(String);
+  let labels = values.map(nameOf);
   // String(date) stops at the second, so where two values print alike the dates are written in full
-  if (new Set(labels).size < values.length) labels = values.map(value => value instanceof Date ? cellString(value) : String(value));
+  if (new Set(labels).size < values.length) labels = values.map((value, i) => value instanceof Date ? cellString(value) : labels[i]!);
   const owners = new Map<string, number>();
   labels.forEach((label, i) => owners.set(label, owners.has(label) ? -1 : i));
   const labelOf = new Map(values.map((value, i) => [value, owners.get(labels[i]!) === i ? labels[i] : undefined]));

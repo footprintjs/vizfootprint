@@ -96,13 +96,20 @@ describe('a label stands for one value', () => {
       return [data.map(d => [d.category, d.count]), leftOut.ambiguous];
     };
     // values JSON writes alike, under labels of their own
-    expect(bars([[NaN], [null]])).toEqual([[['NaN', 1], ['', 3]], 0]);
+    expect(bars([[NaN], [null]])).toEqual([[['NaN', 1], ['[null]', 3]], 0]);
     expect(bars([/a/, /b/])).toEqual([[['/a/', 1], ['/b/', 3]], 0]);
     expect(bars([[1n], [2n]])).toEqual([[['1', 1], ['2', 3]], 0]);
     // different values under one label: none is drawn, and none is added to another
     for (const alike of [
       [new Map([[1, 2]]), new Map([[3, 4]])], [new Set([1]), new Set([2])], [[1n], ['1']], [{ a: undefined }, {}], [['a', 'b'], ['a', 'b']], [['a', 'b'], 'a,b'],
     ]) expect(bars(alike)).toEqual([[], 2]);
+    // a value always has a name to see: one that prints as nothing is written in full
+    expect(bars([[], { toString: () => ' ', kind: 'odd' }])).toEqual([[['[]', 1], ['{"kind":"odd"}', 3]], 0]);
+    expect(bars([[], '[]'])).toEqual([[], 2]);
+    // an object JavaScript cannot print is named as any other object
+    const bare = () => Object.assign(Object.create(null) as object, { a: 1 });
+    expect(bars([bare(), 'z'])).toEqual([[['[object Object]', 1], ['z', 3]], 0]);
+    expect(bars([bare(), bare()])).toEqual([[], 2]);
     // one list held by two rows is one value
     const list = ['a', 'b'];
     expect(bars([list, list])).toEqual([[['a,b', 2]], 0]);
@@ -132,7 +139,7 @@ describe('any mixture of cells', () => {
   /** Every call makes its objects anew, apart from the one list, which rows can share. */
   const CELLS: readonly (() => unknown)[] = [
     () => 1, () => '1', () => 1n, () => [1], () => ['1'], () => [1n], () => 0, () => -0, () => '0', () => true, () => 'true', () => 'a,b',
-    () => list, () => ['a', 'b'], () => [NaN], () => [null], () => 'NaN', () => /a/, () => /b/, () => '/a/', () => new Map([[1, 2]]), () => new Map(),
+    () => list, () => ['a', 'b'], () => [NaN], () => [null], () => [], () => '[]', () => Object.create(null) as unknown, () => 'NaN', () => /a/, () => /b/, () => '/a/', () => new Map([[1, 2]]), () => new Map(),
     () => new Set([1]), () => ({}), () => ({ a: 1 }), () => '[object Object]', () => new Error('a'), () => Symbol.for('a'), () => Infinity,
     () => new Date(when), () => new Date(when), () => new Date(when + 1), () => new Date(when + 5000), () => String(new Date(when)),
     () => new Date(when).toISOString(), () => new Date(NaN), () => null, () => undefined, () => NaN, () => ' ',
@@ -166,7 +173,8 @@ describe('any mixture of cells', () => {
       // a row is ambiguous only beside another value that prints as it does
       const rivals = rows.filter(row => typeof row.v === 'number' && !behind.includes(row) && !missing(row.x));
       expect(rivals, at).toHaveLength(leftOut.ambiguous);
-      const texts = (cell: unknown) => cell instanceof Date ? [String(cell), cell.toISOString()] : [String(cell)];
+      const print = (cell: unknown) => cell !== null && typeof cell === 'object' && Object.getPrototypeOf(cell) === null ? '[object Object]' : String(cell) || JSON.stringify(cell);
+      const texts = (cell: unknown) => cell instanceof Date ? [String(cell), cell.toISOString()] : [print(cell)];
       for (const row of rivals) {
         expect(rows.some(other => !missing(other.x) && !same(other.x, row.x) && texts(other.x).some(text => texts(row.x).includes(text))), at).toBe(true);
       }

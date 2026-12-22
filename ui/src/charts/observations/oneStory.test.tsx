@@ -169,6 +169,27 @@ describe('a line on a given category order', () => {
     expect(l.told).toMatchObject({ marks: 2, omitted: 1 });
   });
 
+  it('draws a cell that JavaScript cannot print, and one that prints as nothing, under a name', () => {
+    const bare = Object.create(null) as object;
+    const data = [{ t: bare, v: 1 }, { t: [], v: 2 }, { t: 'z', v: 3 }];
+    const names = [/^\[object Object\] /, /^\[\] /, /^z /].map(name => expect.stringMatching(name) as string);
+    const l = line({ data, x: 't', y: 'v', domain: { categories: ['q'] } });
+    expect(slots(l)).toEqual(names);
+    expect(l.told).toMatchObject({ marks: 3, omitted: 0 });
+    const b = bar({ data, x: 't', y: 'v' });
+    expect(b.name).toBe('mean v by t');
+    expect(b.bars).toHaveLength(3);
+    const series = line({ data: data.map(({ t, v }) => ({ s: t, t: '2026-03-01', v })), x: 't', y: 'v', seriesField: 's' });
+    expect(series.name).toBe('mean v over t');
+    expect(series.told).toMatchObject({ marks: 3, omitted: 0 });
+  });
+
+  it('gives each moment its own slot, however a kind of date writes itself', () => {
+    class Day extends Date { override toISOString() { return 'some day'; } }
+    const data = [{ t: new Day(0), v: 1 }, { t: new Day(1), v: 2 }];
+    expect(slots(line({ data, x: 't', y: 'v', domain }))).toEqual([expect.stringMatching(/^1970-01-01T00:00:00.000Z /), expect.stringMatching(/^1970-01-01T00:00:00.001Z /)]);
+  });
+
   it('writes a date as the text of its moment, whether a cell holds the text or the date', () => {
     const day = new Date(Date.UTC(2026, 2, 1));
     const data = [{ t: day, v: 1 }, { t: day.toISOString(), v: 3 }, { t: Infinity, v: 1 }];

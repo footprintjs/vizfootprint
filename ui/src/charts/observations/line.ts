@@ -102,7 +102,7 @@ function linePoints(rows: readonly object[], fields: ObservationFields, color: s
   }
   if (seriesOf) nameValues(named, 'series', row => row.name);
   // (a date is the text of its moment there, as it is on an axis of dates)
-  if (banded) nameValues(named.filter(row => !missingPosition(row.cell)), 'slot', ({ cell }) => cell instanceof Date ? cell.toISOString() : cell);
+  if (banded) nameValues(named.filter(row => !missingPosition(row.cell)), 'slot', ({ cell }) => cell instanceof Date ? new Date(cell.getTime()).toISOString() : cell);
   const counts = { noValue: 0, notANumber: 0, ambiguous: 0, overflow: 0, noSeries: 0, undated: 0 };
   const data: LinePoint[] = [];
   readings.forEach(({ cell, value, id, name, why, series, slot }, i) => {

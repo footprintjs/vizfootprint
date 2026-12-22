@@ -86,10 +86,13 @@ where a window of dates stands, so the live window, the record and the replay ag
 - **Every position is a plain date** (`2024-03-09`). The chart places each day at
   midnight UTC. A window starts and ends on whole days, is recorded as plain
   dates, and shows both of its end days. An arrow key moves it by one day at
-  least. A wheel's small steps add up while it turns. If it stops less than a day
-  from where it began, the window still gets one day shorter or longer, however
-  many steps it took. The shortest window is one day long, so the range needs
-  more than two neighbouring days, or there is no shorter window to show.
+  least. The wheel and the zoom keys make it at least one day shorter or longer.
+  A wheel's small steps add up. What is drawn while it turns is what would be
+  recorded there, so a wheel turned back to where it began records nothing. A
+  pan and a pinch go to the nearest days, so one that ends less than half a day
+  from where it began records nothing. The shortest window is one day long, so
+  the range needs more than two neighbouring days, or there is no shorter window
+  to show.
 - **Any position has a clock time.** A window is recorded as UTC ISO strings
   rounded to milliseconds, with at least one millisecond between its bounds.
 

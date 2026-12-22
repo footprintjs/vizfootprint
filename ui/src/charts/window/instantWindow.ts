@@ -1,4 +1,4 @@
-import type { Span } from './gestureSpan.js';
+import { sameSpan, type Span } from './gestureSpan.js';
 
 /** Every gesture result must round-trip through the recorded ISO window and
  * the chart's integer-millisecond scale. Keep unrepresentable domains read-only. */
@@ -32,13 +32,19 @@ export function canZoomDays(full: Span): boolean {
   return canZoomInstants(full) && last - first > 1;
 }
 
-/** The nearest window that starts and ends on a day of the range, at least one day long. */
-export function daySpan([lo, hi]: Span, full: Span): Span {
-  if (lo <= full[0] && hi >= full[1]) return full;
+/** The window this many days long that lies nearest to a span, inside the range. Where the range has no room for one it is the whole range. */
+function daysNearest([lo, hi]: Span, days: number, full: Span): Span {
   const [first, last] = daysIn(full);
-  const days = Math.min(last - first, Math.max(1, Math.round((hi - lo) / DAY)));
-  const start = Math.min(last - days, Math.max(first, Math.round(lo / DAY)));
+  if (days >= last - first) return full;
+  const start = Math.min(last - days, Math.max(first, Math.round((lo + hi) / 2 / DAY - days / 2)));
   return [start * DAY, (start + days) * DAY];
+}
+
+const lengthInDays = ([lo, hi]: Span): number => (hi - lo) / DAY;
+
+/** The nearest window that starts and ends on a day of the range, at least one day long. */
+export function daySpan(span: Span, full: Span): Span {
+  return daysNearest(span, Math.max(1, Math.round(lengthInDays(span))), full);
 }
 
 /** An arrow key moves a window of days by one day at least, and one that touches the end it is moved toward not at all. */
@@ -50,11 +56,15 @@ export function dayStep(moved: Span, from: Span, full: Span, toward: number): Sp
 }
 
 /**
- * A wheel that stopped less than a day from where it began: one day shorter or longer, at the end it moved further.
- * A window of one day gets no shorter. `exact` is where the wheel stood between the days.
+ * Where a zoom leaves a window of days that was `from` and would now be `exact`, between the days: the nearest window
+ * that is shorter after a zoom in and longer after a zoom out. So the smallest zoom moves one day, and one that comes
+ * back to where it began moves nothing. No window is shorter than one day, so there a zoom in changes nothing.
  */
-export function dayZoom(exact: Span, was: Span, full: Span): Span {
-  const [lo, hi] = [exact[0] - was[0], exact[1] - was[1]];
-  const next: Span = Math.abs(lo) > Math.abs(hi) ? [was[0] + Math.sign(lo) * DAY, was[1]] : [was[0], was[1] + Math.sign(hi) * DAY];
-  return next[1] - next[0] < DAY ? was : daySpan(next, full);
+export function dayZoom(exact: Span, from: Span, full: Span): Span {
+  if (sameSpan(exact, from, full, undefined)) return from;
+  const [was, now] = [lengthInDays(from), lengthInDays(exact)];
+  // in at one place and out at another: as long as it was, and only moved
+  if (sameSpan([0, exact[1] - exact[0]], [0, from[1] - from[0]], full, undefined)) return daySpan(exact, full);
+  const days = now < was ? Math.min(Math.max(1, Math.round(now)), Math.ceil(was) - 1) : Math.max(Math.round(now), Math.floor(was) + 1);
+  return days < 1 ? from : daysNearest(exact, days, full);
 }

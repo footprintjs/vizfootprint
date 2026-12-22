@@ -62,7 +62,7 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const { channels, windowed, onWindow } = options;
   const on = onWindow !== undefined && channels.length > 0;
   const [, redraw] = useState(0);
-  const g = useRef<Running>({ live: null, exact: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
+  const g = useRef<Running>({ live: null, exact: null, turnedFrom: null, start: null, sent: null, awaiting: 0, acts: 0, running: false, timer: undefined, restsAt: 0, pan: null, pinch: null, touches: new Map(), place: NOWHERE, wheelOn: null, record: '' }).current;
 
   const recordedSpans = (): Spans => Object.fromEntries(channels.map((c) => [c.channel, c.recorded ?? c.full]));
   /** Spans over the same channels, each the same two ends within the tolerance (`sameSpan`, the shared rule). */
@@ -124,13 +124,14 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     g.running = true;
     return g.live;
   };
-  /** Draw the moved spans. The answer is where they stood before they were rounded to days. */
-  const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined): Spans => {
+  /** Draw the moved spans, a window of days on the nearest ones or, for a zoom from `zoomedFrom`, where `dayZoom` puts it. The answer is where they stood before they were rounded to days. */
+  const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined, zoomedFrom?: Spans): Spans => {
     const exact: Partial<Record<WindowChannelName, Span>> = {};
     show(Object.fromEntries(channels.map((c) => {
       const m = moveOf(c);
       const next = m === undefined ? from[c.channel]! : gestureSpan(from[c.channel]!, c.full, c.kind, m);
-      const shown = c.days ? daySpan(next, c.full) : c.instants ? instantSpan(next, c.full) : next;
+      const onDays = (): Span => (zoomedFrom === undefined ? daySpan(next, c.full) : dayZoom(next, zoomedFrom[c.channel]!, c.full));
+      const shown = c.days ? onDays() : c.instants ? instantSpan(next, c.full) : next;
       exact[c.channel] = c.days ? next : shown;
       return [c.channel, shown];
     })));
@@ -147,10 +148,6 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     g.timer = undefined;
     g.restsAt = 0;
     g.running = false;
-    // a wheel that moved but stopped inside a day moves one day, as an arrow key does
-    if (g.exact !== g.live && sameSpans(g.live!, g.start)) {
-      g.live = Object.fromEntries(channels.map((c) => [c.channel, c.days ? dayZoom(g.exact![c.channel]!, g.live![c.channel]!, c.full) : g.live![c.channel]!]));
-    }
     const next = g.live!;
     if (sameSpans(next, g.start)) {
       // nothing to record; a picture still waiting for its answer keeps waiting
@@ -228,7 +225,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     if (!validPoint(at)) return;
     begin();
     // (only the wheel goes on from between the days, so its small steps add up)
-    g.exact = move(g.exact!, (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
+    if (g.exact === g.live) g.turnedFrom = g.live;
+    g.exact = move(g.exact!, (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; }, g.turnedFrom!);
     settle();
   };
   const api = useRef({ end, wheel });
@@ -352,7 +350,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     if (zoom === undefined && (pan === undefined || !channels.some((c) => c.channel === pan[0]))) return;
     ev.preventDefault();
     const from = begin();
-    move(from, (c) => (zoom !== undefined ? { from: 0.5, to: 0.5, k: zoom } : c.channel === pan![0] ? { from: 0.5, to: 0.5 - pan![1], k: 1 } : undefined));
+    if (zoom !== undefined) move(from, () => ({ from: 0.5, to: 0.5, k: zoom }), from);
+    else move(from, (c) => (c.channel === pan![0] ? { from: 0.5, to: 0.5 - pan![1], k: 1 } : undefined));
     // (only a line has days, and x is its one channel, so an arrow that reached here is x's)
     if (pan !== undefined) show(Object.fromEntries(channels.map((c) => [c.channel, c.days ? dayStep(g.live![c.channel]!, from[c.channel]!, c.full, Math.sign(pan[1])) : g.live![c.channel]!])));
     settle();

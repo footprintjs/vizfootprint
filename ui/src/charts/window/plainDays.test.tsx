@@ -11,6 +11,7 @@ import { createDashboardContext, DashboardContextProvider } from '../../chartCon
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
 import { VizLine, type VizLineProps } from '../VizLine.js';
 import { WINDOW_SETTLE_MS, type ChartWindow } from './index.js';
+import { gestureSpan, sameSpan, type Span } from './gestureSpan.js';
 import { canZoomDays, daySpan, dayStep, dayZoom } from './instantWindow.js';
 
 polyfillPointerEvent();
@@ -103,9 +104,11 @@ describe('a wheel', () => {
     const svg = c.root.querySelector('svg.vzf-line')!;
     const wheel = () => fireEvent.wheel(svg, { ctrlKey: true, deltaY: -1, ...c.at(0.5) });
     wheel();
-    expect(c.words()).toBe('');
-    for (let i = 0; i < 12; i++) wheel();
-    expect(c.words()).toMatch(/^showing x 2024-\d\d-\d\d – 2024-\d\d-\d\d; nothing is filtered$/);
+    // the smallest turn is one day, and it is drawn at once
+    expect(c.words()).toMatch(/^showing x 2024-02-2[56] – 2024-03-0[56]; nothing is filtered$/);
+    for (let i = 0; i < 24; i++) wheel();
+    expect(c.words()).toMatch(/^showing x 2024-02-2\d – 2024-03-0\d; nothing is filtered$/);
+    expect(c.recorded).toEqual([]);
     c.settle();
     expect(c.recorded).toHaveLength(1);
   });
@@ -149,13 +152,88 @@ describe('a wheel', () => {
     }
   });
 
-  it('records nothing when it turns back to where it began', () => {
-    const c = chart(TEN, { x: [dayAt(3), dayAt(7)] });
-    const svg = c.root.querySelector('svg.vzf-line')!;
-    for (const deltaY of [-1, 1]) fireEvent.wheel(svg, { ctrlKey: true, deltaY, ...c.at(0.5) });
+  /** One finished gesture of these wheel events. */
+  const turns = (c: ReturnType<typeof chart>, deltas: readonly number[], share: number) => {
+    for (const deltaY of deltas) fireEvent.wheel(c.root.querySelector('svg.vzf-line')!, { ctrlKey: true, deltaY, ...c.at(share) });
     c.settle();
-    expect(c.recorded).toEqual([]);
+  };
+
+  it('records nothing when it turns back to where it began, wherever that is', () => {
+    const clock = ['2024-02-28T04:48:00.000Z', '2024-03-02T19:12:00.000Z'] as const;
+    for (const [length, x] of [[10, [dayAt(3), dayAt(7)]], [10, clock], [60, [dayAt(11), dayAt(40)]], [400, [dayAt(40), dayAt(200)]]] as const) {
+      const c = chart(Array.from({ length: length + 1 }, (_, n) => dayAt(n)), { x });
+      for (const share of [0, 0.1, 0.4, 0.7, 1]) for (const first of [-1, 1]) turns(c, [first, first, -first, -first], share);
+      expect(c.recorded, x.join(' – ')).toEqual([]);
+      expect(c.window()).toBe(x);
+      cleanup();
+    }
   });
+
+  it('draws at every step what it would record there', () => {
+    const c = chart(TEN, { x: [dayAt(2), dayAt(8)] });
+    const svg = c.root.querySelector('svg.vzf-line')!;
+    const drawn = [-1, -20, -20, 5, -30, 1].map(deltaY => {
+      fireEvent.wheel(svg, { ctrlKey: true, deltaY, ...c.at(0.3) });
+      return c.words();
+    });
+    expect(drawn[0]).toBe(`showing x ${dayAt(2)} – ${dayAt(7)}; nothing is filtered`);
+    c.settle();
+    expect(c.recorded).toHaveLength(1);
+    expect(drawn.at(-1)).toBe(`showing x ${c.window()!.join(' – ')}; nothing is filtered`);
+  });
+
+  it('goes the way it is turned on a window recorded with clock times, and leaves one shorter than a day alone', () => {
+    const days = (x: readonly unknown[]) => (Date.parse(x[1] as string) - Date.parse(x[0] as string)) / DAY;
+    for (const [end, was] of [['2024-03-02T19:12:00.000Z', 3.6], ['2024-03-02T09:36:00.000Z', 3.2], ['2024-02-28T19:12:00.000Z', 0.6]] as const) {
+      for (const share of [0, 0.5, 1]) for (const deltaY of [-1, 1]) {
+        const c = chart(TEN, { x: ['2024-02-28T04:48:00.000Z', end] });
+        expect(days(c.window()!)).toBeCloseTo(was);
+        turn(c, deltaY, 1, share);
+        const at = `${was} days, ${deltaY}, ${share}`;
+        if (deltaY < 0 && was < 1) expect(c.recorded, at).toEqual([]);
+        else if (deltaY < 0) expect(days(c.window()!), at).toBeLessThan(was);
+        else expect(days(c.window()!), at).toBeGreaterThan(was);
+        expect(Math.abs(days(c.window()!) - was), at).toBeLessThanOrEqual(1);
+        cleanup();
+      }
+    }
+  });
+
+  it('never leaves a window of one day for the day beside it, however far it is turned in', () => {
+    for (const share of [0, 0.5, 1]) {
+      const c = chart(TEN, { x: [dayAt(5), dayAt(6)] });
+      turn(c, -100, 6, share);
+      expect(c.recorded, String(share)).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it('goes on from a pan it is turned in the middle of', () => {
+    for (const [x, from, to, after] of [
+      [[dayAt(4), dayAt(8)], 0.5, 0.75, [dayAt(3), dayAt(6)]],
+      // a window of one day gets no shorter, and keeps the day the pan brought it to
+      [[dayAt(5), dayAt(6)], 0, 1, [dayAt(4), dayAt(5)]],
+    ] as const) {
+      const c = chart(TEN, { x });
+      const svg = c.root.querySelector('svg.vzf-line')!;
+      fireEvent.pointerDown(svg, { pointerId: 1, shiftKey: true, ...c.at(from) });
+      fireEvent.pointerMove(svg, { pointerId: 1, ...c.at(to) });
+      fireEvent.wheel(svg, { ctrlKey: true, deltaY: -1, ...c.at(0.2) });
+      fireEvent.pointerUp(svg, { pointerId: 1, ...c.at(to) });
+      c.settle();
+      expect(c.recorded).toEqual([{ x: after }]);
+      cleanup();
+    }
+  });
+});
+
+it('the zoom keys go the way they say on a window shorter than a day', () => {
+  const x = ['2024-02-28T04:48:00.000Z', '2024-02-28T19:12:00.000Z'] as const;
+  const c = chart(TEN, { x });
+  c.press('+');
+  expect(c.recorded).toEqual([]);
+  c.press('-');
+  expect(c.window()).toEqual([dayAt(3), dayAt(4)]);
 });
 
 it('an arrow toward the end a window of clock times already touches records nothing', () => {
@@ -264,6 +342,49 @@ describe('any plain dates, any keys', () => {
   });
 });
 
+it('any turn of the wheel leaves a window of days that is shorter after a turn in, longer after a turn out, and the same after neither', () => {
+  let state = 7;
+  const random = () => (state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff) / 0x80000000;
+  const days = ([lo, hi]: Span) => (hi - lo) / DAY;
+  const seen = { in: 0, out: 0, back: 0, still: 0 };
+  for (let round = 0; round < 3000; round++) {
+    const length = 2 + Math.floor(random() * [5, 60, 3000][round % 3]!);
+    const full: Span = [START, START + length * DAY];
+    const clock = round % 2 === 1;
+    const place = () => START + (clock ? Math.round(random() * length * DAY) : Math.floor(random() * (length + 1)) * DAY);
+    const [a, b] = [place(), place()];
+    const start: Span = a === b ? full : [Math.min(a, b), Math.max(a, b)];
+    const share = random();
+    // half of the turns go in and back out again by the same steps
+    const ks = Array.from({ length: 1 + Math.floor(random() * 6) }, () => 2 ** (random() - 0.5));
+    let exact = start;
+    for (const k of round % 4 < 2 ? ks : [...ks, ...ks.map(k => 1 / k).reverse()]) exact = gestureSpan(exact, full, undefined, { from: share, to: share, k });
+    const after = dayZoom(exact, start, full);
+    const at = `round ${round}: ${days(start)} days, now ${days(exact)}`;
+    if (after !== start) for (const end of after) expect((end - START) % DAY, at).toBe(0);
+    expect(after[0] >= full[0] && after[1] <= full[1] && after[1] > after[0], at).toBe(true);
+    const turned = days(exact) - days(start);
+    if (sameSpan(exact, start, full, undefined)) {
+      seen.back++;
+      expect(after, at).toBe(start);
+    } else if (Math.abs(turned) < 1e-6) seen.still++;
+    else if (turned < 0) {
+      seen.in++;
+      if (days(start) <= 1) expect(after, at).toBe(start);
+      else expect(days(after), at).toBeLessThan(days(start));
+      // whole days stay inside what they were cut from (a turn out held back at an end of the range moves the way back in)
+      if (!clock && exact[0] >= start[0] && exact[1] <= start[1]) expect(after[0] >= start[0] && after[1] <= start[1], at).toBe(true);
+    } else {
+      seen.out++;
+      expect(days(after), at).toBeGreaterThan(days(start));
+      if (!clock && exact[0] <= start[0] && exact[1] >= start[1]) expect(after[0] <= start[0] && after[1] >= start[1], at).toBe(true);
+    }
+  }
+  expect(seen.in).toBeGreaterThan(500);
+  expect(seen.out).toBeGreaterThan(300);
+  expect(seen.back).toBeGreaterThan(300);
+});
+
 it('keeps whole days inside a range a host cut in the middle of a day', () => {
   const full = [DAY / 2, 5 * DAY + 1] as const;
   expect(daySpan(full, full)).toBe(full);
@@ -272,6 +393,10 @@ it('keeps whole days inside a range a host cut in the middle of a day', () => {
   expect(dayStep(full, full, full, 1)).toBe(full);
   // a pointer in the middle of a day still leaves whole days
   expect(dayZoom([DAY, 3 * DAY + 2], [DAY, 3 * DAY], full)).toEqual([DAY, 4 * DAY]);
+  // from the longest window of whole days, a turn out shows the whole range
+  expect(dayZoom([0.9 * DAY, 5 * DAY], [DAY, 5 * DAY], full)).toBe(full);
+  // turned in at one place and out at another: as long as it was, and moved
+  expect(dayZoom([2.7 * DAY, 3.7 * DAY], [DAY, 2 * DAY], full)).toEqual([3 * DAY, 4 * DAY]);
   expect(canZoomDays(full)).toBe(true);
   expect(canZoomDays([DAY / 2, 2.5 * DAY])).toBe(false);
   expect(canZoomDays([-1e15, 0])).toBe(false);
