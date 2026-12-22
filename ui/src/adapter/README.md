@@ -347,6 +347,33 @@ layerId)` so a thin wire folds to the same keys a full one does, and the poll
 mapper drops a malformed `initial` or `fits` ALONE, leaving the layer's declared
 facts standing.
 
+### Inside a network
+
+**Experimental.** `networkInside(session, view, request)` of `vizfootprint/ui/binding` says where a person is in a network whose node table declares `levels`. Somebody who draws such a network would otherwise keep the open box in a state of their own, and then one step is two acts and one Back lands in the wrong place.
+
+```ts
+const inside = networkInside(session, view, { views: { nodes: 'map~places', edges: 'map~asks' }, columns: { source: 'from', target: 'to' }, directed: true });
+inside.subscribe(() => {
+  const now = inside.getState();
+  if (now.status === 'ready') draw(now.map, now.columns); // now.map.path → ['back', 'bakery']
+});
+```
+
+| `status` | what it means |
+|---|---|
+| `loading` | the view or the rows are not there yet. It is never the first map |
+| `refused` | `rejected` says why, in the session's own words where the session refused |
+| `ready` | `map` is the open map, an ordinary network. `reason` says why a pick shows the first map: `gone` or `no-place` |
+
+1. **The key and the levels are the session's word.** They come from the table in the view's state. The request names only the two layers and the two columns of the edge table.
+2. **The rows are read with nobody's clause**, at the step in view, so a filter elsewhere never changes the shape of a map.
+3. **The pick is the only thing that says where.** The map is worked out from the node layer's own pick each time and is kept nowhere. A reader made fresh at any step gives the same map.
+4. **When rows are read again.** The door writes down what the rows of a step depend on: the two tables, the version and length of their sources, the analyses that landed on the way there, and at an earlier step how far a growing source had come. The same text means the same rows, so a pick or a step back reads nothing. A pick on a column that was not read adds that column, once.
+5. **A late answer is dropped** when the step in view depends on other rows by then.
+6. **A part is never drawn as the whole.** A table with more rows than one read gives is refused, and `limit` is the way out.
+7. **A read the session refused is asked again** when the view next changes. The refusal stays until then.
+8. **A listener that throws stops nobody.** Its error goes to the page (`reportError`), and the others are still called. Once one of them calls `dispose()`, no other is.
+
 ### The same law, one layer up: a frame's SCALES
 
 The frame (protocol 1.5) needed the same judgement and got the same answer. A
@@ -563,6 +590,7 @@ A replay keeps each recorded source version. A table or resource with a 3.x `has
 | --- | --- |
 | [commitVersions.ts](commitVersions.ts), [compareView.ts](compareView.ts), [stepNav.ts](stepNav.ts) | Which sources or resources moved, how two positions differ (a test's p in the library's one formatter, `formatPValue`), and the branch map's lanes. Which commit a step back or forward reaches is the library's rule (`vizfootprint/session` · `stepBackTarget` / `stepForwardTarget`), passed on here. |
 | [frame.ts](frame.ts), [layerRows.ts](layerRows.ts) | The requested frame and the rows a session serves for its layers. |
+| [networkInside.ts](networkInside.ts) | Which map of a network with boxes a person is on. |
 | [notebook.ts](notebook.ts) | `state.notebook`: every note on the head's lineage, whatever step is in view, each with the words it holds at the head, the last commit that wrote one of its slots (`at`; a slot taken away counts, because that changed what the note says) and whether the cursor holds it (`afterCursor`). It reads the library's own fold of the log (`vizfootprint/branches` · `foldStateAt`, the rule the session's prose fold keeps) rather than writing one, and orders the notes as the session orders `notes`: by the first commit that wrote each. The story tells the same notes through it (`../story/README.md`). Optional on the type only because a host's hand-built state predates it; both mappers always set it. A view reads it through `rememberedNotebook`, which folds again only when what the answer reads changed (the lineage's ids and parents, which commits are a note's, a note commit's slot, kind and record, the head; another cursor only re-marks), so a state build over an unchanged log does not refold it (`notebook.test.ts` counts the folds). |
 | [linkedView.ts](linkedView.ts), [notJudged.ts](notJudged.ts), [proseRefs.ts](proseRefs.ts) | Where a selection reaches, which counts the record could not judge, and what the record says about a cited phrase. |
 | [viewWindow.ts](viewWindow.ts) | A view's window (`views[].window`, `views[].windowNote`), kept only as the session serves it, in the one view mapper both sources share; and a renderer's `navigate(viewState)` sent back as the whole window (`window` with `null` on each position channel the state leaves out). A malformed window is dropped, never repaired. |

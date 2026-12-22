@@ -54,6 +54,8 @@ export function mapTables(raw: unknown): readonly TableView[] {
       source,
       engine: o.engine,
       ...(typeof o.key === 'string' ? { key: o.key } : {}),
+      ...(Array.isArray(o.levels) ? { levels: o.levels.map(String) } : {}),
+      ...(o.boxRows === true ? { boxRows: true as const } : {}),
       ...(grain !== undefined ? { grain } : {}),
       ...(absence !== undefined ? { absence } : {}),
       declaredColumns: o.declaredColumns,

@@ -55,6 +55,7 @@ export function networkPicture(network: NetworkShape, places: readonly (PlacedSh
   });
 
   return {
+    network,
     nodes,
     edges,
     counts: {

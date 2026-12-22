@@ -3,7 +3,7 @@
  * and where a key goes, and hands over one gesture at a time. It draws nothing and records nothing.
  * The rules are in `./README.md`.
  */
-import type { NetworkMark, NetworkPicture, Point } from 'vizfootprint/interaction';
+import type { NetworkMark, NetworkPicture, PictureNode, Point } from 'vizfootprint/interaction';
 import { pressTracker, type PickMode } from 'vizfootprint/selection';
 import type { NetworkAnswer, NetworkGesture } from 'vizfootprint/session';
 import type { LocatePort } from '../../contract/locate.js';
@@ -11,17 +11,16 @@ import { toHost } from '../../primitives/hostError.js';
 import { heldByAnother, startsDrag, takeDrag } from '../../primitives/takeDrag.js';
 import type { ContextSink } from '../types.js';
 import { networkDescription } from './description.js';
-import type { NetworkFrame } from './frame.js';
+import { boxesIn, sameKey, sameMark, type NameOf, type NetworkFrame } from './frame.js';
 import { outlineOf } from './outline.js';
 import { locateRow, onControl, toPicture, type SurfaceElement } from './place.js';
-import { answerWords, markWords, networkNotes, saidName, type NameOf } from './words.js';
+import type { Trail } from './trail.js';
+import { answerWords, markWords, networkNotes, saidName, UNKNOWN_END } from './words.js';
 
 /** Experimental. A draw, and how a person works on it. */
 export interface NetworkSurfaceFrame extends NetworkFrame {
   /** What a drag does. `nearest`, the default, leaves it to the page. The others draw an area. */
   readonly mode?: PickMode | undefined;
-  /** A node's name for a person, from its key. It is spoken, and never reaches the assistant. */
-  readonly nameOf?: NameOf | undefined;
   /** All a node says when it is spoken of by itself, from its key: its name and what stands beside it. Absent, its name. */
   readonly wordsOf?: NameOf | undefined;
 }
@@ -72,21 +71,17 @@ const EVERYWHERE = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };
 const adds = ({ shiftKey, ctrlKey, metaKey }: MouseEvent | KeyboardEvent) => ((shiftKey || ctrlKey || metaKey) && { add: true as const });
 const reachOf = ({ pointerType }: PointerEvent): number => (pointerType === 'touch' ? 14 : 6);
 
-const sameKey = (a: unknown, b: unknown): boolean => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
-/** The same node or edge of one picture. */
-export const sameMark = (a: NetworkMark | undefined, b: NetworkMark | undefined): boolean => a === b
-  || (!!a && !!b && ('node' in a ? 'node' in b && a.node === b.node : 'edge' in b && a.edge === b.edge));
-
-/** The same node or edge in another picture: by its key, and an edge with none by its ends and its turn among those. */
-export function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture): NetworkMark | undefined {
-  const keyIn = ({ nodes }: NetworkPicture, node: number) => nodes.find((n) => n.node === node)!.key;
+/** The same node or edge in another picture: by what it is, and an edge with no key by its ends and its turn among those. */
+export function followed(mark: NetworkMark, from: NetworkPicture, to: NetworkPicture, same: Trail['same'] = (a, b) => sameKey(a.key, b.key)): NetworkMark | undefined {
+  const nodeIn = ({ nodes }: NetworkPicture, node: number): PictureNode => nodes.find((n) => n.node === node)!;
   if ('node' in mark) {
-    const key = keyIn(from, mark.node);
-    const node = to.nodes.find((n) => sameKey(n.key, key));
+    const old = nodeIn(from, mark.node);
+    const node = to.nodes.find((n) => same(n, old));
     return node && { node: node.node };
   }
-  const { key, source, target } = from.edges.find((e) => e.edge === mark.edge)!;
-  const between = (picture: NetworkPicture) => picture.edges.filter((e) => sameKey(keyIn(picture, e.source), keyIn(from, source)) && sameKey(keyIn(picture, e.target), keyIn(from, target)));
+  const old = from.edges.find((e) => e.edge === mark.edge)!;
+  const { key, source, target } = old;
+  const between = (picture: NetworkPicture) => picture.edges.filter((e) => same(e, old) && same(nodeIn(picture, e.source), nodeIn(from, source)) && same(nodeIn(picture, e.target), nodeIn(from, target)));
   const edge = key == null ? between(to)[between(from).findIndex((e) => e.edge === mark.edge)] : to.edges.find((e) => sameKey(e.key, key));
   return edge && { ...mark, edge: edge.edge };
 }
@@ -110,7 +105,9 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   let byKeys = false;
   let introduced = false;
   let why = 'Nothing is drawn yet.';
-  const stop = new AbortController();
+  let kept: Trail | undefined; // through the maps, made with the first one that is drawn
+  let trail: Trail | undefined; // the same, while a map is drawn
+  const stop = new AbortController(), { signal } = stop;
 
   let told: NetworkSurfaceState = { pointed: undefined, focused: undefined, area };
   function tell() {
@@ -124,21 +121,24 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   async function send(gesture: NetworkGesture) {
     const { picture, nameOf } = frame!;
     // a walk is said by the name its node has now
-    const node = gesture.kind === 'walk' && 'node' in gesture.mark ? gesture.mark.node : undefined;
-    const from = picture.nodes.filter((n) => n.node === node).map(({ key }) => saidName(nameOf)(key))[0];
+    const began = gesture.kind === 'walk' && picture.nodes.find((node) => sameMark(node, gesture.mark));
+    const from = began ? saidName(nameOf)(began.key) : undefined;
+    const ended = trail?.sent(gesture);
     let words: string | undefined;
     try {
       const answer = await act(gesture, picture);
-      words = answer ? answerWords(gesture, answer, from) : undefined;
+      words = ended ? ended(answer) : answer ? answerWords(gesture, answer, from) : undefined;
     } catch (error) {
+      ended?.('failed');
       toHost(error);
-      words = 'Something went wrong. It is not known whether this step was recorded.';
+      words = UNKNOWN_END;
     }
-    if (words && !stop.signal.aborted) say(words);
+    if (words && !signal.aborted) say(words);
   }
 
-  /** A new tracker for a new picture: a press on the old one is over. */
+  /** A new tracker for a new picture: a press on the old one is over. A touch that draws an area is not the page's. */
   function track(mode: PickMode) {
+    element.style.touchAction = mode === 'nearest' ? ownTouch : 'none';
     press = pressTracker({ mode, plot: EVERYWHERE });
     const { preview } = press;
     preview.subscribe(() => {
@@ -147,12 +147,13 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       if (message) say(message);
       tell();
     });
-    [area, pointed] = [NO_AREA, undefined];
+    area = NO_AREA;
+    pointed = undefined;
   }
 
   // ── the pointer ──────────────────────────────────────────────────────────
   const giveUp = () => { if (press.pointerId !== undefined) press.cancel(press.pointerId); };
-  const own = { tabindex: element.getAttribute('tabindex'), role: element.getAttribute('role'), 'aria-label': element.getAttribute('aria-label') };
+  const own = ['tabindex', 'role', 'aria-label'].map((name) => [name, element.getAttribute(name)] as const);
   const ownTouch = element.style.touchAction;
 
   function down(e: PointerEvent) {
@@ -185,16 +186,14 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       return;
     }
     const at = press.takeTap();
-    if (typeof at !== 'object') return;
+    if (typeof at !== 'object' || trail?.twice()) return;
     const hit = frame.picture.markAt(at, reachOf(e));
     mark = hit ?? mark;
     void send(hit && e.altKey ? { kind: 'walk', mark: hit } : { kind: 'press', mark: hit, ...adds(e) });
   }
   function leave(e: PointerEvent) {
-    // a press let go outside is never heard of, so it ends here. An area is captured, and goes on
-    if (area === NO_AREA) press.cancel(e.pointerId);
-    pointed = undefined;
-    tell();
+    // a press let go outside is never heard of, so it ends here. An area is captured, and goes on with nothing pointed at
+    if (area === NO_AREA) cancel(e);
   }
   function cancel(e: PointerEvent) {
     press.cancel(e.pointerId, e.type === 'lostpointercapture');
@@ -204,7 +203,11 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
 
   // ── the keyboard ─────────────────────────────────────────────────────────
   function key(e: KeyboardEvent) {
-    if (!frame || e.target !== element || e.ctrlKey || e.metaKey || (e.altKey && e.key !== 'Enter')) return;
+    if (!frame || e.target !== element || e.ctrlKey || e.metaKey) return;
+    if (e.altKey && e.key !== 'Enter') {
+      byKeys = trail?.key(e, frame, send, say) ?? byKeys;
+      return tell();
+    }
     const step = frame.picture.next(mark, e.key);
     const enters = e.key === 'Enter' || e.key === ' ', clears = e.key === 'Delete' || e.key === 'Backspace';
     const givesUp = e.key === 'Escape' && area !== NO_AREA;
@@ -229,7 +232,7 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
   function introduce() {
     mark ??= frame!.picture.next(undefined, 'Home');
     if (!mark) return say(networkNotes(frame!).join(' '));
-    say([...(introduced ? [] : [...networkNotes(frame!), HELP]), wordsOf(mark)].join(' '));
+    say([...(introduced ? [] : [...networkNotes(frame!), trail?.help ?? HELP]), wordsOf(mark)].join(' '));
     introduced = true;
   }
   function focus() {
@@ -245,18 +248,11 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
     tell();
   }
 
-  const on = <K extends keyof HTMLElementEventMap>(types: readonly K[], listen: (e: HTMLElementEventMap[K]) => void) => {
-    for (const type of types) (element as HTMLElement).addEventListener(type, listen, { signal: stop.signal });
+  const listeners = {
+    pointerdown: down, pointermove: move, pointerup: up, pointerleave: leave, pointercancel: cancel, lostpointercapture: cancel,
+    contextmenu: giveUp, keydown: key, focus, blur,
   };
-  on(['pointerdown'], down);
-  on(['pointermove'], move);
-  on(['pointerup'], up);
-  on(['pointerleave'], leave);
-  on(['pointercancel', 'lostpointercapture'], cancel);
-  on(['contextmenu'], giveUp);
-  on(['keydown'], key);
-  on(['focus'], focus);
-  on(['blur'], blur);
+  for (const [type, listen] of Object.entries(listeners)) element.addEventListener(type, listen as (event: Event) => void, { signal });
   element.setAttribute('tabindex', '0');
   element.setAttribute('role', 'application');
   element.setAttribute('aria-label', label);
@@ -264,30 +260,32 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
 
   return {
     show(next) {
-      if (stop.signal.aborted) return;
+      if (signal.aborted) return;
       const before = frame;
       const words = byKeys && before && mark && wordsOf(mark);
       if ('unavailable' in next) {
         frame = undefined;
         why = next.unavailable;
         track('nearest');
-        element.style.touchAction = ownTouch;
-        sink?.commit({ kind: 'network', channels: {}, unavailable: next.unavailable });
+        sink?.commit({ kind: 'network', channels: {}, unavailable: why });
         if (byKeys) say(why);
         tell();
         return;
       }
       frame = next;
       const { picture, mode = 'nearest' } = next;
-      if (picture !== before?.picture || mode !== (before.mode ?? 'nearest')) {
-        track(mode);
-        element.style.touchAction = mode === 'nearest' ? ownTouch : 'none';
-      }
-      if (last && mark && picture !== last.picture) mark = followed(mark, last.picture, picture);
+      if (picture !== before?.picture || mode !== (before.mode ?? 'nearest')) track(mode);
+      const boxes = boxesIn(next);
+      trail = boxes && (kept ??= boxes.trail(element, signal));
+      const opened = trail?.drawn(next, last);
+      if (opened?.arrived) mark = opened.arrived.mark;
+      else if (last && mark && picture !== last.picture) mark = followed(mark, last.picture, picture, trail?.same);
       last = next;
       sink?.commit(networkDescription(next));
+      // said also when the focus is elsewhere: what the person sees is another map
+      if (opened) say(byKeys && mark ? `${opened.words} ${wordsOf(mark)}` : opened.words);
       // the focus was here before there was anything to be on
-      if (byKeys && (!before || (!before.picture.nodes.length && picture.nodes.length))) introduce();
+      else if (byKeys && (!before || (!before.picture.nodes.length && picture.nodes.length))) introduce();
       // what the keyboard is on may have been selected, renamed or taken away
       else if (words) {
         const now = mark ? wordsOf(mark) : 'It is no longer drawn.';
@@ -296,15 +294,13 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       tell();
     },
     dispose() {
-      if (stop.signal.aborted) return;
+      if (signal.aborted) return;
       stop.abort();
       sink?.dispose(); // first, so a host that fails below leaves no second claim on this drawing
-      for (const [name, value] of Object.entries(own)) if (value === null) element.removeAttribute(name); else element.setAttribute(name, value);
-      element.style.touchAction = ownTouch;
+      for (const [name, value] of own) if (value === null) element.removeAttribute(name); else element.setAttribute(name, value);
       for (const end of detach) end?.();
       track('nearest'); // an area being drawn is over
-      byKeys = false;
-      tell();
+      blur();
     },
   };
 }

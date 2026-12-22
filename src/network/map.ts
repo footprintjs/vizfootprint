@@ -3,10 +3,14 @@
  * places beside it, and the lines between them. The answer has the shape of a
  * network (`./network.ts`), so a picture is made of it as it is. Whoever turns
  * a gesture into a pick, or says what is chosen, must know boxes: a box and a
- * node may hold one key, and a lifted line is no row. What each fate means is
- * in `./README.md`.
+ * node may hold one key, and a lifted line is no row. So the map answers both
+ * itself, and code that also draws networks without boxes needs only its type.
+ * What each fate means is in `./README.md`.
  */
+import type { PredicateClause } from '../data/types.js';
+import { pickOfMap, pickOfMark, type MapPick } from './gestures.js';
 import { said, type EdgeEntry, type Network, type NodeEntry } from './network.js';
+import { boxesGone, placesOfPick, type PickedMap } from './pick.js';
 import type { Box, NodeTree, Place } from './tree.js';
 
 /**
@@ -31,7 +35,15 @@ export interface MapEdge extends EdgeEntry {
 /** What became of one edge row on one map. Each row has exactly one of these. */
 export type Fate = 'line' | 'beside' | 'within' | 'own' | 'around' | 'elsewhere' | 'unknown';
 
-/** One map of a network with boxes. */
+/** What a pick names of one node or box on a map. */
+export interface ChosenMark {
+  /** It is named itself. */
+  readonly itself: boolean;
+  /** How many of the places it names stand inside this closed box, at any depth. */
+  readonly inside: number;
+}
+
+/** Experimental. One map of a network with boxes. */
 export interface NetworkMap extends Network {
   /** The level values of the open box, outermost first. Empty on the first map. */
   readonly path: readonly unknown[];
@@ -44,13 +56,24 @@ export interface NetworkMap extends Network {
   };
   /** How many edge rows have each fate. Together they are all the edge rows. */
   readonly fates: Readonly<Record<Fate, number>>;
+  /** The network this is a map of. */
+  readonly whole: Network;
+  /** The pick a press on a node or a box of this map makes, or why it makes none. */
+  readonly pickOf: (node: Pick<MapNode, 'key' | 'box'>) => MapPick | { readonly refused: string };
+  /** The pick that shows the map at `path` with nothing chosen on it. */
+  readonly pickOfMap: (path: readonly unknown[]) => MapPick;
+  /**
+   * What a pick of the node layer names on this map: one answer for each of `nodes`, and why there is none. `boxesGone`:
+   * so many of the boxes it names are not in the table now, while others are.
+   */
+  readonly chosen: (clause: PredicateClause | null) => { readonly nodes: readonly ChosenMark[]; readonly reason?: PickedMap['reason']; readonly boxesGone?: number };
 }
 
 /** Where an edge's end stands, seen from one map, and what is drawn for it when it is inside or beside. */
 type Seen = { readonly at: 'in' | 'out'; readonly drawn: Place } | { readonly at: 'self' | 'above' };
 
 /**
- * The map inside the box that `path` leads to, or the first map. Refused when
+ * Experimental. The map inside the box that `path` leads to, or the first map. Refused when
  * no row is there.
  *
  * ```ts
@@ -121,5 +144,29 @@ export function mapAt(tree: NodeTree, path: readonly unknown[] = []): NetworkMap
     }
   }
 
-  return { ...network, path: box?.box?.path ?? [], nodes, edges, omitted: { ...network.omitted, nodesWithHole: tree.nodesWithHole }, fates };
+  return {
+    ...network,
+    path: box?.box?.path ?? [],
+    nodes,
+    edges,
+    omitted: { ...network.omitted, nodesWithHole: tree.nodesWithHole },
+    fates,
+    whole: network,
+    pickOf: (node) => pickOfMark(tree, node),
+    pickOfMap: (to) => pickOfMap(tree, to),
+    chosen: (clause) => {
+      const { named, reason } = placesOfPick(tree, clause);
+      const marks = nodes.map(() => ({ itself: false, inside: 0 }));
+      for (const place of named) {
+        // no two places of one map hold each other, so at most one is on the way to this one
+        const drawn = place.chain.find((on) => at.has(on));
+        if (drawn === undefined) continue;
+        const mark = marks[at.get(drawn)!]!;
+        if (drawn === place) mark.itself = true;
+        else mark.inside += 1;
+      }
+      const gone = reason === undefined && boxesGone(tree, clause);
+      return { nodes: marks, ...(reason && { reason }), ...(gone && { boxesGone: gone }) };
+    },
+  };
 }

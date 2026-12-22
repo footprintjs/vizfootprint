@@ -1,6 +1,8 @@
 import type { ChartDescriptionInput } from './types.js';
 
 const MAX_DETAILS = 16;
+/** The built-in details that name what the data holds. */
+const NAMES_VALUES = new Set(['sortNotice', 'openMap']);
 type Value = string | number | boolean;
 
 /** Details carry printable facts. Never retain a custom renderer’s objects or invoke their getters. */
@@ -33,7 +35,7 @@ export function readDetails(
         omit();
         continue;
       }
-      const safe = !includeValues && key === 'sortNotice' ? 'unavailable' : value;
+      const safe = !includeValues && NAMES_VALUES.has(key) ? 'unavailable' : value;
       entries.push([key, typeof safe === 'string' ? text(safe) : safe]);
     }
     return Object.fromEntries(entries);

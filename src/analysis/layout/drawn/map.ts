@@ -1,5 +1,5 @@
 import { isNodeSide } from '../sizes.js';
-import { placesOf, type LayoutInput, type NetworkLayout, type NodePlace } from '../slot.js';
+import { placesOf, type LayoutInput, type NetworkLayout, type NodePlace, type NodeSize } from '../slot.js';
 
 /** Experimental. A map ready to draw one to one: it begins at 0, 0 and holds every node whole. Pixels, with y growing downward. */
 export interface PlacedMap {
@@ -22,6 +22,13 @@ function isLayout(layout: unknown): layout is NetworkLayout {
   }
 }
 
+/** The first size that no node can be drawn with, in one sentence. A hole in the list is one too. */
+export function oddSize(sizes: readonly NodeSize[]): { readonly rejected: string } | undefined {
+  const sides = (at: number): unknown[] => [sizes[at]?.width, sizes[at]?.height];
+  const odd = sizes.findIndex((_, at) => sides(at).some((side) => !isNodeSide(side) || side > MAP_SIDE_LIMIT));
+  return odd < 0 ? undefined : { rejected: `node ${odd} is ${sides(odd).map(String).join(' by ')} pixels, and each side must be above 0 and at most ${MAP_SIDE_LIMIT}` };
+}
+
 /**
  * Experimental. RUN A LAYOUT FOR A DRAWING: from the sizes and the edges to places in pixels, or to one sentence that
  * says why not, for the chart to show. It throws for nothing a layout does. Fewer than two nodes need no layout, so
@@ -29,8 +36,8 @@ function isLayout(layout: unknown): layout is NetworkLayout {
  */
 export function networkMap(layout: NetworkLayout, { nodes, edges, directed }: Omit<LayoutInput, 'options'>): PlacedMap | { readonly rejected: string } {
   if (!isLayout(layout)) return { rejected: 'a layout is an object with a "name" and a function "place", such as layered, grid or stress from "vizfootprint/analysis"' };
-  const odd = nodes.findIndex((node) => [node.width, node.height].some((side) => !isNodeSide(side) || side > MAP_SIDE_LIMIT));
-  if (odd >= 0) return { rejected: `node ${odd} is ${nodes[odd]!.width} by ${nodes[odd]!.height} pixels, and each side must be above 0 and at most ${MAP_SIDE_LIMIT}` };
+  const odd = oddSize(nodes);
+  if (odd) return odd;
   let places: readonly NodePlace[] = nodes.map(() => ({ x: 0, y: 0 }));
   if (nodes.length > 1) {
     try {

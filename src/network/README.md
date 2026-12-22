@@ -1,6 +1,6 @@
 # Network
 
-[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers file by file and nothing else, and [picture/](picture/README.md) imports the types of `network.ts` and the hit tests of `../interaction`. So opening `vizfootprint/interaction` loads no data engine. `vizfootprint/interaction` exports `networkOf` and `networkPicture` with their types. They are **Experimental**. A table can also say what its nodes are inside of: [boxes inside boxes](#boxes-inside-boxes-one-map-at-a-time).
+[ties.ts](ties.ts) reads the rows of an edge table as the ties of a network. The session's walks ([`../session/neighbourhood.ts`](../session/neighbourhood.ts)) use it. [network.ts](network.ts) reads a node table and an edge table together, for the layouts `layered` and `grid`. The layout `stress` and the network chart still read edge rows on their own: `stress` matches keys as text, and the positions it has recorded rest on that ([`../analysis/layout/graph.ts`](../analysis/layout/graph.ts)). `ties.ts` and `network.ts` import the data readers file by file and nothing else, and [picture/](picture/README.md) imports the types of `network.ts` and the hit tests of `../interaction`. So opening `vizfootprint/interaction` loads no data engine. `vizfootprint/interaction` exports `networkOf`, `networkPicture`, `treeOf`, `mapAt` and `mapOfPick` with their types. They are **Experimental**. A table can also say what its nodes are inside of: [boxes inside boxes](#boxes-inside-boxes-one-map-at-a-time).
 
 ```ts
 import { oneNodePerDate, sameKey, tiesOf } from './ties.js';
@@ -97,7 +97,7 @@ mapAt(tree, path);
 5. A box opens when a pick of its value reaches no other box on its level (`opens`). One value that makes two boxes on one level (`support` in two areas) opens neither. Both are drawn, and a press says what to change.
 6. A text finds a `Date` cell of the moment it names ([A `Date` cell is a moment](../data/README.md#a-date-cell-is-a-moment)). So where a level holds a `Date` and a text of its moment, the text does not open. The date still opens beside `2026-05-01`, and not beside `2026-05-01T00:00:00.000Z`, because that is how a saved pick holds the date.
 
-**A map.** Nodes come first by the order of the rows, then what stands beside, by the order of the edge rows. `row` is -1 for a box that no row describes. A box and a node, or two boxes beside, may hold one `key`, so tell them apart by their position in `nodes`. [`networkPicture`](picture/README.md) takes a map as it is. The [binding and the words](../../ui/src/binding/network/README.md) of a drawn network do not know boxes yet: a press there picks the key, which opens nothing.
+**A map.** Nodes come first by the order of the rows, then what stands beside, by the order of the edge rows. `row` is -1 for a box that no row describes. A box and a node, or two boxes beside, may hold one `key`, so tell them apart by their position in `nodes`. [`networkPicture`](picture/README.md) takes a map as it is. In a drawing of your own, [a press on a box opens it](../../ui/src/binding/network/README.md#going-inside-a-box).
 
 - A line whose two ends are both drawn is that row's own line. It keeps the edge's `key`, and a lifted line has none.
 - A line from deeper inside is lifted to the boxes that hold its ends. All lifted rows between the same two places are one line, and `rows` says which. With a direction, each way has its own. It is never merged with a row's own line. `rows` is there also when it stands for one row, and `row` is the first of them.
@@ -139,6 +139,8 @@ A pick may read a column that is no level, such as a status. Hand in the rows wi
 | go up | the same for the map around this one |
 
 A node can stand in a box that no pick opens. Then letting go leads to the nearest box around it that opens.
+
+**A map answers for itself.** `map.pickOf(node)` and `map.pickOfMap(path)` are the picks of the table above. `map.chosen(clause)` says of each node and box whether a pick names it, and how many places it names inside a closed box. When some boxes of a list are there and others are not, `boxesGone` counts the ones that are not. `map.whole` is the network the map was made from. So code that turns gestures into acts or says what is chosen needs only the type `NetworkMap`, and a drawing without boxes loads none of this.
 
 Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/boxes/README.md).
 

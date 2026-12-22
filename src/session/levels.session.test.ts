@@ -188,7 +188,7 @@ describe('the record and the definition', () => {
     for (const [at, record] of s.log.records.entries()) {
       s.seek(record.id);
       copy.seek(copy.log.records[at]!.id);
-      expect((await mapNow(copy)).map).toEqual((await mapNow(s)).map);
+      expect((await mapNow(copy)).map).toEqual({ ...(await mapNow(s)).map, pickOf: expect.any(Function), pickOfMap: expect.any(Function), chosen: expect.any(Function) });
       expect(await faultsOf(copy)).toEqual(await faultsOf(s));
     }
   });

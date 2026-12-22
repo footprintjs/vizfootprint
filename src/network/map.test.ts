@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapAt } from './map.js';
+import { mapAt, type NetworkMap } from './map.js';
 import { networkOf } from './network.js';
 import { mapOfPick } from './pick.js';
 import { answered, linesOf, mapOf, THINGS, treeOfShop, WITH_BOXES } from './shop.fixture.js';
@@ -100,10 +100,72 @@ describe('mapAt', () => {
 
   it('is the network itself on a table where nobody is inside anything', () => {
     const tree = treeOfShop([{ id: 1, area: null, dept: null }, { id: 2 }], [[1, 2], [2, '1']]);
-    const { path, fates, omitted, ...map } = mapOf(tree);
+    const { path, fates, omitted, whole, pickOf, pickOfMap, chosen, ...map } = mapOf(tree);
+    expect(whole).toBe(tree.network);
+    expect([pickOf, pickOfMap, chosen].map((ask) => typeof ask)).toEqual(['function', 'function', 'function']);
     const { omitted: left, ...network } = tree.network;
     expect(map).toEqual(network);
     expect(map.typesDiffer).toContain('1 edge names a node by a key of another type');
     expect({ path, fates, omitted }).toEqual({ path: [], fates: { ...none, line: 1, unknown: 1 }, omitted: { ...left, nodesWithHole: 0 } });
+  });
+});
+
+describe('what a map answers about picks', () => {
+  const tree = treeOfShop(WITH_BOXES, [['oven', 'door'], ['oven', 'shelf']], { boxRows: true });
+  const key = (...values: string[]) => ({ kind: 'match' as const, field: 'id', values });
+  const chosenOn = (clause: Parameters<NetworkMap['chosen']>[0], ...path: string[]) => {
+    const map = mapOf(tree, ...path);
+    const { nodes, reason } = map.chosen(clause);
+    return { ...Object.fromEntries(nodes.flatMap(({ itself, inside }, at) => (itself || inside > 0 ? [[String(map.nodes[at]!.key), itself ? 'itself' : inside]] : []))), ...(reason && { reason }) };
+  };
+
+  it('names the marks a pick names, and counts what it names inside a closed box, here and beside', () => {
+    expect(chosenOn(key('oven', 'mixer', 'van'))).toEqual({ back: 2, van: 'itself' });
+    expect(chosenOn(key('oven', 'mixer', 'door', 'shelf'), 'back')).toEqual({ bakery: 2, store: 1, front: 1 });
+    expect(chosenOn(key('oven', 'shelf', 'door', 'van'), 'back', 'bakery')).toEqual({ oven: 'itself', store: 1, front: 1 });
+    expect(chosenOn(key('bakery', 'oven'), 'back')).toEqual({ bakery: 'itself' }); // it is named itself and holds one more, so both are said
+    expect(mapOf(tree, 'back').chosen(key('bakery', 'oven')).nodes[0]).toEqual({ itself: true, inside: 1 });
+  });
+
+  it('names a box by its level value, and never the box that is open', () => {
+    const dept = (...values: string[]) => ({ kind: 'match' as const, field: 'dept', values });
+    expect(chosenOn(dept('bakery', 'store'), 'back')).toEqual({ bakery: 'itself', store: 'itself' });
+    expect(chosenOn(dept('bakery'), 'back', 'bakery')).toEqual({});
+    expect(chosenOn(dept('bakery'))).toEqual({ back: 1 });
+  });
+
+  it('counts the picked boxes that are not in the table now, each once', () => {
+    const gone = (clause: Parameters<NetworkMap['chosen']>[0]) => mapOf(tree, 'back').chosen(clause).boxesGone;
+    const dept = (...values: unknown[]) => ({ kind: 'match' as const, field: 'dept', values });
+    expect(gone(dept('bakery', 'garden', 'attic', 'garden', null, Number.NaN))).toBe(2);
+    expect(gone(dept('bakery', 'office'))).toBeUndefined(); // nothing is in the office, and it is there
+    // when none is there the reason says it, a node is counted by its own words, and all but some names no box
+    for (const clause of [dept('garden', 'attic'), key('oven', 'cellar'), { ...dept('garden', 'bakery'), exclude: true }, { kind: 'point' as const, field: 'dept', value: 'bakery' }, null]) expect(gone(clause)).toBeUndefined();
+  });
+
+  it('finds the box of a day by any text of its moment, as a saved pick holds it', () => {
+    const days = ['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'].map((day, at) => ({ id: `n${at}`, day: new Date(day) }));
+    const rows = [...days, { id: 'n2', day: new Date(Number.NaN) }, { id: 'n3', day: '2026-01-04' }];
+    const network = answered(networkOf(rows, [], { key: 'id', source: 'from', target: 'to' }));
+    const { chosen } = answered(mapAt(answered(treeOf(network, rows, { key: 'id', levels: ['day'] })), []));
+    const gone = (...values: unknown[]) => chosen({ kind: 'match', field: 'day', values }).boxesGone;
+    expect(gone('2026-01-01T00:00:00.000Z', '2026-01-02T01:00:00.000+01:00')).toBeUndefined();
+    expect(gone(new Date('2026-01-01T00:00:00.000Z'), '2026-01-04')).toBeUndefined();
+    expect(gone('2026-01-04', new Date('2027-01-01T00:00:00.000Z'), new Date('2027-01-01T00:00:00.000Z'))).toBe(1); // one day, named twice
+    // a text finds that text and no other one, and a word is not the day that is no day
+    expect(gone('2026-01-01T00:00:00.000Z', '2026-01-04T00:00:00.000Z', 'someday')).toBe(2);
+  });
+
+  it('says why it names nothing, and says nothing of no pick', () => {
+    expect(chosenOn(key('cellar'))).toEqual({ reason: 'gone' });
+    expect(chosenOn({ kind: 'point', field: 'colour', value: 'red' })).toEqual({ reason: 'no-place' });
+    expect(chosenOn(null)).toEqual({});
+  });
+
+  it('gives the picks of its marks and of the way out', () => {
+    const map = mapOf(tree, 'back');
+    expect(map.nodes.map(map.pickOf)).toContainEqual({ field: 'dept', value: 'bakery' });
+    expect(map.pickOfMap(['back'])).toEqual({ field: 'area', value: 'back' });
+    expect(map.pickOfMap([])).toEqual({ field: 'id', value: null });
   });
 });

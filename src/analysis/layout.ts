@@ -25,3 +25,4 @@ export { stressInPixels as stress } from './layout/drawn/stressInPixels.js';
 export type { LayoutInput, NetworkLayout, NodePlace, NodeSize } from './layout/slot.js';
 export { layoutAnalysis } from './layout/analysis.js';
 export type { LayoutOptions } from './layout/analysis.js';
+export { placesOnMap, type MapPlacing, type MapShape } from './layout/drawn/onMap.js';

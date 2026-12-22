@@ -7,6 +7,10 @@ export type { GeometryIndex, GeometryIndexOptions, MarkGeometry } from './geomet
 export { createTimeIndex, type TimeIndex } from './timeIndex.js';
 export { createBoundsCandidates } from './search/boxes.js';
 export { networkOf, type Network, type NetworkColumns } from '../network/network.js';
+export { treeOf, type Box, type NodeTree } from '../network/tree.js';
+export { mapAt, type ChosenMark, type Fate, type MapEdge, type MapNode, type NetworkMap } from '../network/map.js';
+export { mapOfPick, type PickedMap } from '../network/pick.js';
+export type { MapPick } from '../network/gestures.js';
 export { networkPicture } from '../network/picture/picture.js';
 export type {
   NetworkMark, NetworkPicture, NetworkShape, PictureCounts, PictureEdge, PictureNode, PlacedShape,

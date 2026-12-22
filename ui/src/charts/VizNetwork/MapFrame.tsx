@@ -4,7 +4,8 @@
  */
 import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { NetworkMark, NetworkPicture } from 'vizfootprint/interaction';
-import { followed, sameMark } from '../../binding/network/surface.js';
+import { sameMark } from '../../binding/network/frame.js';
+import { followed } from '../../binding/network/surface.js';
 import { useIsomorphicLayoutEffect } from '../../primitives/useIsomorphicLayoutEffect.js';
 import { MarginNotes, NOTE_STEP, type NoteGroup } from '../frameWarnings/MarginNotes.js';
 import { bringIntoView, centreInView, shownPart } from '../locate/scrolled.js';
