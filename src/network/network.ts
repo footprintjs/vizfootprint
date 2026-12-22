@@ -5,7 +5,8 @@
  * file only asks it. What is left out is counted, and what cannot be read
  * honestly is refused in a sentence. The rules are in `./README.md`.
  */
-import { cellOf, dateTimeOf, hasCell, type Row } from '../data/index.js';
+import { cellOf, dateTimeOf, hasCell, isPlainDate, type Row } from '../data/index.js';
+import { gotWhat } from '../data/plainValue.js';
 import { oneNodePerDate, tiesOf } from './ties.js';
 
 /** One node: its own key cell, and which row of the node table it is (counted from 0). */
@@ -48,8 +49,8 @@ export interface NetworkColumns {
 /** The names both tables are read under: one reader for a node key and for an edge's end. */
 const ENDS: readonly [string, string] = ['a', 'b'];
 
-/** An object that is not a date: two equal ones are still two values, so no edge could ever reach it. */
-const isNoKey = (key: unknown): boolean => typeof key === 'object' && !(key instanceof Date);
+/** An object that is not a plain date: two equal ones are still two values, so no edge could ever reach it. */
+const isNoKey = (key: unknown): boolean => typeof key === 'object' && !isPlainDate(key);
 
 /** A key as a sentence names it, with its type: `the text "1"`, `the number 1`. */
 function said(key: unknown): string {
@@ -60,8 +61,8 @@ function said(key: unknown): string {
 /** What two keys share when only their type tells them apart: `1` and `"1"`, or a date and the text that names its moment. */
 const spelling = (key: unknown): unknown => dateTimeOf(key) ?? String(key);
 
-const refuseObject = (column: string): string =>
-  `column "${column}" holds an object, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
+const refuseObject = (column: string, key: unknown): string =>
+  `column "${column}" holds ${gotWhat(key)}, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
 
 /** The sentence for a column no row has, or nothing. A table with no rows has nothing to say. */
 function absentColumn(rows: readonly Row[], what: string, column: string): string | undefined {
@@ -101,7 +102,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
     const tie = read(row);
     if (tie === undefined) continue;
     const key = tie[0];
-    if (isNoKey(key)) return { rejected: refuseObject(columns.key) };
+    if (isNoKey(key)) return { rejected: refuseObject(columns.key, key) };
     if (at.has(key)) return { rejected: `two node rows hold ${said(key)} in column "${columns.key}", and a key names one node; keep one row for each key` };
     const other = lookalike(key);
     if (other !== undefined) return { rejected: `column "${columns.key}" holds both ${said(other)} and ${said(key)}, two spellings of one key; make every cell of the column one type` };
@@ -120,7 +121,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
       continue;
     }
     const noKey = tie.findIndex(isNoKey);
-    if (noKey >= 0) return { rejected: refuseObject(noKey === 0 ? columns.source : columns.target) };
+    if (noKey >= 0) return { rejected: refuseObject(noKey === 0 ? columns.source : columns.target, tie[noKey]) };
     const [source, target] = [at.get(tie[0]), at.get(tie[1])];
     if (source !== undefined && target !== undefined) {
       edges.push({ row, source, target });

@@ -83,12 +83,22 @@ describe('networkOf', () => {
     expect([found.nodes.length, found.edges.length]).toEqual([n, n]);
   });
 
-  it('refuses an object that is not a date, in any of the three columns', () => {
-    const sentence = (column: string) => `column "${column}" holds an object, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
-    expect(refusal(['a', { b: 1 }], [])).toBe(sentence('id'));
-    expect(refusal([['a']], [])).toBe(sentence('id'));
-    expect(refusal(['a'], [['a', 'a'], [{}, 'a']])).toBe(sentence('from'));
-    expect(refusal(['a'], [['a', []]])).toBe(sentence('to'));
+  it('refuses an object that is not a plain date, in any of the three columns', () => {
+    const sentence = (column: string, what: string) => `column "${column}" holds ${what}, and a key is a text, a number, true or false, or a date; name a column that holds one of those`;
+    expect(refusal(['a', { b: 1 }], [])).toBe(sentence('id', 'a record'));
+    expect(refusal([['a']], [])).toBe(sentence('id', 'an array'));
+    expect(refusal(['a'], [['a', 'a'], [{}, 'a']])).toBe(sentence('from', 'a record'));
+    expect(refusal(['a'], [['a', []]])).toBe(sentence('to', 'an array'));
+  });
+
+  it('refuses a date of a class of its own, which no edge could reach and no row could double', () => {
+    class ZonedDate extends Date {}
+    const zoned = (d: number) => new ZonedDate(day(d));
+    const what = 'holds a date that is not a plain Date (one from another realm, a subclass, ';
+    expect(refusal([zoned(1), zoned(2)], [[zoned(1), zoned(2)]])).toContain(`column "id" ${what}`);
+    expect(refusal([zoned(1), zoned(1)], [])).toContain(`column "id" ${what}`);
+    expect(refusal([day(1)], [[zoned(1), day(1)]])).toContain(`column "from" ${what}`);
+    expect(refusal([day(1)], [[day(1), zoned(1)]])).toContain(`column "to" ${what}`);
   });
 
   it('says that the types differ when an edge names a node by another type', () => {

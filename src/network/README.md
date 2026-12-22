@@ -47,7 +47,7 @@ networkOf(items, steps, { key: 'id', source: 'from', target: 'to' }, true);
 | an edge that names node `1` as `"1"`, or a date as its text | left out and counted, and `typesDiffer` holds the sentence. The caller decides: a layout refuses |
 | two node rows with one key | refused |
 | a key column with both `1` and `"1"`, or a date and a text of the same moment | refused: two spellings of one key |
-| a key that is an object and not a date | refused, in the node table and at an end |
+| a key that is an object and not a plain `Date` | refused, in the node table and at an end |
 | a column that no row has | refused, with the columns there are |
 
 `row` is the row's place in the table that was handed in, counted from 0. The edge from a node to itself is an edge, and so is one that is there twice.
