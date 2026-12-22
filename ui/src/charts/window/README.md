@@ -3,7 +3,7 @@
 One job: draw a view's window, and take a person's zoom on it. The window is
 the range of x and / or y the view shows, as the session serves it
 (`ViewInfo.window`; the act and its rules are in
-[`../../../../src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/src/session/README.md),
+[`../../../../src/session/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/src/session/README.md),
 "A view's window is a layout note"). A window filters nothing.
 
 | file | owns |

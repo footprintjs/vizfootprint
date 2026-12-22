@@ -140,6 +140,6 @@ A pick may read a column that is no level, such as a status. Hand in the rows wi
 
 A node can stand in a box that no pick opens. Then letting go leads to the nearest box around it that opens.
 
-Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/bench/boxes/README.md).
+Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.3.0/bench/boxes/README.md).
 
 Run `npx vitest run src/network`.
