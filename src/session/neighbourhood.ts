@@ -86,8 +86,8 @@ function quoted(v: unknown): string {
  * build wrote — meets the same law and the same words.
  *
  * `directed` says whether this dashboard declares any direction, and moves only
- * the list of names the first sentence offers. Whether the edge being WALKED
- * has a direction is {@link directionRefusal}'s to judge.
+ * the walks a sentence offers instead. Whether the edge being WALKED has a
+ * direction is {@link directionRefusal}'s to judge.
  *
  * ```ts
  * walkRefusal({ seed: 'flu', derivation: 'path' });            // → 'select.walk.to is missing — a "path" walk runs from the seed TO a node …'
@@ -109,7 +109,10 @@ export function walkRefusal(question: WalkQuestion, directed = false): string | 
     if (question.hops !== 1 && question.hops !== MAX_EGO_HOPS) {
       // a POLICY, and named as one: past two hops an ego set is most of any real graph, so the
       // gesture stops being about a node — the walk itself would run just as happily at six
-      return `select.walk.hops must be 1 or ${MAX_EGO_HOPS} — past two hops an ego set is most of any real graph (a policy of this build, not a limit of the walk); for everything the seed can reach, ask for the "component"`;
+      const further = directed
+        ? 'ask for "downstream" (everything the seed leads to), "upstream" (everything that leads to it) or "component" (everything joined to it, either way) instead'
+        : 'for everything the seed can reach, ask for the "component"';
+      return `select.walk.hops must be 1 or ${MAX_EGO_HOPS} — past two hops an ego set is most of any real graph (a policy of this build, not a limit of the walk); ${further}`;
     }
   }
   // WHY `null`/`undefined` count as MISSING rather than as a node: an endpoint with no value
@@ -184,7 +187,7 @@ export function egoIds(rows: readonly Row[], fields: readonly [string, string], 
 }
 
 /**
- * THE COMPONENT WALK: everything the seed can reach, however far — the seed
+ * THE COMPONENT WALK: everything joined to the seed, however far — the seed
  * first, then by distance, then row order — with `hops` = the FARTHEST node's
  * distance from the seed (0 for a node no edge names: itself, and nothing else).
  *

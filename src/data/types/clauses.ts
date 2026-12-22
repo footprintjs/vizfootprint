@@ -146,7 +146,7 @@ export interface CellClause {
  * - `'ego'` — the seed plus every node within the hops it asked for (1 or 2).
  * - `'path'` — the nodes IN ORDER from the seed to one other node (`to`), a
  *   shortest path, ties broken by row order.
- * - `'component'` — everything the seed can reach, however far.
+ * - `'component'` — everything joined to the seed, however far.
  *
  * It is named (and recorded) rather than assumed because the set alone cannot
  * say which walk produced it, and a set nobody can re-walk is a number without
@@ -165,7 +165,8 @@ export type NeighbourhoodDerivation = 'ego' | 'path' | 'component';
  *
  * WHY a type beside {@link NeighbourhoodDerivation} and not two more members of
  * it: a host that lists every member of that one keeps compiling, and keeps
- * being right about every dashboard it already has.
+ * being right about every dashboard it already has. {@link WalkAsk} accepts
+ * both, so a switch over every name an ask may carry has two more cases.
  */
 export type DirectedDerivation = 'upstream' | 'downstream';
 
@@ -176,12 +177,12 @@ export type DirectedDerivation = 'upstream' | 'downstream';
  *
  * - `derivation` — `'ego'` (the seed and everything within `hops` of it),
  *   `'path'` (the nodes IN ORDER from the seed to `to`) or `'component'`
- *   (everything the seed can reach, however far). Where the edges declare a
+ *   (everything joined to the seed, however far). Where the edges declare a
  *   direction, also `'upstream'` (everything that leads to the seed) and
  *   `'downstream'` (everything the seed reaches along it).
  * - `hops` — legal ONLY with `'ego'`, and 1 or 2: past two hops an ego set is
  *   most of any real graph (a POLICY of this build, not a limit of the walk).
- *   For "everything reachable", ask for the component instead. Every other
+ *   For everything joined to the seed, ask for the component instead. Every other
  *   walk ANSWERS its own distance, so none of them can be told one.
  * - `to` — REQUIRED with `'path'` and refused elsewhere. `to` equal to the
  *   seed is the trivial path (`hops: 0`, `ids: [seed]`); a `to` nothing joins

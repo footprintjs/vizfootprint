@@ -1467,7 +1467,7 @@ await session.dispatch({ verb: 'select', viewId: 'net~edges', field: 'source', s
 // no path at this cursor?  { …, hops: null, to: 'measles', ids: ['flu', 'measles'] }  ← the two nodes, and no tie: the honest picture of "nothing joins them"
 // `to` equal to the seed?  { …, hops: 0, to: 'flu', ids: ['flu'] }                    ← the trivial path
 
-// COMPONENT — everything the seed can reach, however far.
+// COMPONENT — everything joined to the seed, however far.
 await session.dispatch({ verb: 'select', viewId: 'net~edges', field: 'source', seed: 'strep', walk: { derivation: 'component' }, cause });
 // value { seed: 'strep', derivation: 'component', hops: 2, ids: ['strep', 'cold', 'flu'] }   ← `hops` is the FARTHEST node's distance
 ```
@@ -1509,7 +1509,7 @@ await session.dispatch({ ...ask, field: 'uses', value: 'dough' });    // what it
 
 The rows a directed walk keeps are exactly the edges it walked: an edge out of a node reached downstream always leads to another node reached, and upstream is the mirror. The act names either endpoint column and lands the same bytes.
 
-On an edge that declares no direction the walk is refused with what to declare, as a `guard-failed` gap, and nothing lands. A saved selection that holds one is judged the same way before anything is cleared. The agent menu names the two walks only on a dashboard that declares a direction. A record that holds one still replays anywhere, because the recorded `ids` are the predicate. Versions 11.0.0 and 11.1.0 replay and name it too, over a definition without `end` (they refuse that key), and refuse by name to run it again.
+On an edge that declares no direction the walk is refused with what to declare, as a `guard-failed` gap, and nothing lands. A saved selection that holds one is judged the same way before anything is cleared. The agent menu names the two walks only on a dashboard that declares a direction. A record that holds one still replays anywhere, because the recorded `ids` are the predicate. If the definition later swaps its two ends, the record keeps its old rows, while a saved selection and an undo walk again and follow the new ends. Versions 11.0.0 and 11.1.0 replay and name it too, over a definition without `end` (they refuse that key), and refuse by name to run it again.
 
 **A ceiling on what a commit records.** The ids land IN the commit value and ride every replay, wire projection and saved picture, so a walk that would record more than `NEIGHBOURHOOD_ID_CEILING` (10,000 — a policy, not a measurement) is REFUSED with the count and a remedy, and nothing lands: `result-too-large: the component of "n0" holds 24,113 nodes, past the 10,000 one commit records — filter the edges first, or select by a column instead`. It is its own gap code because no re-reading of the declaration repairs it — the repair is smaller data or a smaller question. The ceiling lives at the walk's own door (`neighbourhood.ts`, `walkNeighbourhood`), so a saved picture's re-ask meets the same refusal the first ask did.
 

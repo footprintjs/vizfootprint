@@ -35,7 +35,9 @@ describe('the menu', () => {
     expect(words).toContain('"upstream" (everything that leads to the seed, however far)');
     expect(words).toContain('"downstream" (everything the seed leads to, however far)');
     expect(words).toContain('"ego", "path" and "component" are UNDIRECTED');
-    expect(words).toContain('For ONE step along the edges use no walk');
+    expect(words).toContain(
+      'For ONE step along the edges use no walk: a point select of the node on the target column keeps the edges that lead straight to it, and on the source column the edges that leave it. ',
+    );
     expect(words).toContain('end: "source" and end: "target"');
     expect(dispatchOf(tools).description).toContain('a whole component, everything upstream or everything downstream');
   });
@@ -57,6 +59,17 @@ describe('the act', () => {
     const port = portOf(pointedRelations);
     expect(await ask(port, { derivation: 'downstream' })).toMatchObject({ ok: true, commit: { value: { seed: 'cold', derivation: 'downstream', hops: 1, ids: ['cold', 'strep'] } } });
     expect(await ask(port, { derivation: 'upstream' })).toMatchObject({ ok: true, commit: { value: { seed: 'cold', derivation: 'upstream', hops: 1, ids: ['cold', 'flu'] } } });
+  });
+
+  it('one step is the point select the menu describes: the target column for what leads to a node, the source column for what leaves it', async () => {
+    const session = networkSession(pointedRelations);
+    const port = vizAsTools(session);
+    const edgesOf = async (field: string) => {
+      expect(await port.call('viz.dispatch', { verb: 'select', viewId: EDGES_ADDRESS, field, value: 'cold' })).toMatchObject({ ok: true });
+      return (await session.selectedRows('edges')).map((row) => `${String(row.source)} > ${String(row.target)}`);
+    };
+    expect(await edgesOf('target')).toEqual(['flu > cold']);
+    expect(await edgesOf('source')).toEqual(['cold > strep']);
   });
 
   it('refuses the walk with what to declare where no direction is', async () => {

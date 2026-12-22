@@ -91,6 +91,40 @@ describe('law 8: an edge declares both of its ends or neither', () => {
     expect(both[1]).toContain('relations[2] and relations[3] both declare end "target"');
   });
 
+  it('refuses the same two columns pointing two ways at two tables; swapping the ends of either pair is accepted', () => {
+    const items = [rel('uses', 'source'), rel('makes', 'target')];
+    const ovens = [rel('makes', 'source', 'ovens'), rel('uses', 'target', 'ovens')];
+    expect(problemsOf(...items, ...ovens)).toEqual([
+      'relations[2] declares end "source", and relations[1] declares end "target" for the same column "steps.makes"; the same two columns point one way at every table they name, so swap the ends of relations[2] and relations[3]',
+    ]);
+    expect(problemsOf(...ovens, ...items)).toEqual([
+      'relations[2] declares end "source", and relations[1] declares end "target" for the same column "steps.uses"; the same two columns point one way at every table they name, so swap the ends of relations[2] and relations[3]',
+    ]);
+    expect(problemsOf(...items, rel('makes', 'target', 'ovens'), rel('uses', 'source', 'ovens'))).toEqual([]);
+  });
+
+  it('refuses two columns with ends at one table and none at another; declaring them there, or removing every end, is accepted', () => {
+    const said = (i: number, j: number, twin: number, end: EdgeEnd, other: EdgeEnd, column: string) =>
+      `relations[${i}] declares no end, and relations[${twin}] declares end "${end}" for the same column "steps.${column}"; the same two columns point one way at every table they name, so declare end: "${end}" on relations[${i}] and end: "${other}" on relations[${j}], or remove every end on these two columns`;
+    const items = [rel('uses', 'source'), rel('makes', 'target')];
+    const plain = [rel('makes', undefined, 'ovens'), rel('uses', undefined, 'ovens')];
+    expect(problemsOf(...items, ...plain)).toEqual([said(2, 3, 1, 'target', 'source', 'makes')]);
+    expect(problemsOf(...plain, ...items)).toEqual([said(0, 1, 3, 'target', 'source', 'makes')]);
+    expect(problemsOf(...items, rel('makes', 'target', 'ovens'), rel('uses', 'source', 'ovens'))).toEqual([]);
+    expect(problemsOf(rel('uses'), rel('makes'), ...plain)).toEqual([]);
+  });
+
+  it('the same two columns walk one way in every order of declaration, and other columns may point as they like', () => {
+    const four = [rel('uses', 'source'), rel('makes', 'target'), rel('uses', 'source', 'ovens'), rel('makes', 'target', 'ovens')];
+    for (const [a, b, c, d] of [[0, 1, 2, 3], [3, 2, 1, 0], [2, 1, 0, 3], [1, 3, 0, 2]] as const) {
+      const order = [four[a]!, four[b]!, four[c]!, four[d]!];
+      expect(problemsOf(...order)).toEqual([]);
+      for (const column of ['uses', 'makes']) expect(neighbourhoodEndpoints(order as never, 'steps', column)).toMatchObject({ directed: ['uses', 'makes'] });
+    }
+    // `makes` ends one edge and starts the next: two edges over different columns
+    expect(problemsOf(rel('uses', 'source'), rel('makes', 'target'), rel('makes', 'source', 'ovens'), rel('also', 'target', 'ovens'))).toEqual([]);
+  });
+
   it('judges the pair only when each relation stands on its own, so one mistake is one sentence', () => {
     expect(problemsOf(rel('uses', 'source'), { ...rel('makes'), kind: 'many' as never })).toEqual([expect.stringContaining('relations[1].kind must be one of')]);
   });

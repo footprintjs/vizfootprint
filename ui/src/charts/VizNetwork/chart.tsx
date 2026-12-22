@@ -222,9 +222,9 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
       {/* links UNDER nodes — DOM order is paint order, and the nodes are the marks that take the tab */}
       <g className="vzf-net-links">
         {edges.map((e, i) => {
-          // an en dash and not an arrow: nothing here is directed — the mark has
-          // no arrowhead, the neighbourhood adds both ways, the degree folds in
-          // and out into one number, and the layout read an UNDIRECTED graph
+          // an en dash and not an arrow: nothing DRAWN here is directed, whatever the
+          // relations declare — the mark has no arrowhead, the degree folds in and
+          // out into one number, and the layout read an UNDIRECTED graph
           const pair = `${e.source} — ${e.target}`;
           const stroke = props.colorOfEdge?.(e);
           const strokeDasharray = props.edgeDashOf?.(e);

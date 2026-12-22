@@ -47,6 +47,16 @@ describe('the directed walks on a small bakery', () => {
     expect(walkRefusal({ seed: 'dough', derivation: 'downstream', to: 'toast' })).toBe('select.walk.to is only asked of a "path" walk — a "downstream" walk has no far end to name');
   });
 
+  it('past two hops names the walk that goes further, each way; without a direction only the component can', () => {
+    const far = { seed: 'dough', derivation: 'ego', hops: 3 as 1 | 2 } as const;
+    const policy = 'select.walk.hops must be 1 or 2 — past two hops an ego set is most of any real graph (a policy of this build, not a limit of the walk); ';
+    expect(walkNeighbourhood(STEPS, ENDS, far, ENDS)).toEqual({
+      ok: false,
+      rejected: `${policy}ask for "downstream" (everything the seed leads to), "upstream" (everything that leads to it) or "component" (everything joined to it, either way) instead`,
+    });
+    expect(walkNeighbourhood(STEPS, ENDS, far)).toEqual({ ok: false, rejected: `${policy}for everything the seed can reach, ask for the "component"` });
+  });
+
   it('is refused over an edge that declares no direction, and never run as another walk', () => {
     expect(walkNeighbourhood(STEPS, ENDS, { seed: 'dough', derivation: 'upstream' })).toEqual({
       ok: false,

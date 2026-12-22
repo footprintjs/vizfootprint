@@ -145,7 +145,8 @@ const oppositeOf = (end: EdgeEnd): EdgeEnd => (end === 'source' ? 'target' : 'so
 /**
  * Law 8: an edge declares both of its ends or neither. The relations are taken
  * per edge (one table pointing at one key, law 7's own pair), so a table that
- * holds two edges, at two node tables, is judged one edge at a time.
+ * holds two edges, at two node tables, is judged one edge at a time. What the
+ * edges say beside each other is {@link judgeSharedColumns}'s.
  */
 function judgeDirection(relations: readonly RelationDecl[], problems: string[]): void {
   const edges = new Map<string, number[]>();
@@ -153,6 +154,7 @@ function judgeDirection(relations: readonly RelationDecl[], problems: string[]):
     const edge = JSON.stringify([from.table, to.table]); // a table has one key, so its name is the whole identity
     edges.set(edge, [...(edges.get(edge) ?? []), i]);
   });
+  const before = problems.length;
   for (const members of edges.values()) {
     const i = members.find((at) => relations[at]!.end !== undefined);
     if (i === undefined) continue; // no direction declared: nothing to judge
@@ -168,6 +170,39 @@ function judgeDirection(relations: readonly RelationDecl[], problems: string[]):
       problems.push(`relations[${j}] declares no end, and relations[${i}] declares end "${end}" for the same edge; declare end: "${other}" on relations[${j}], or remove the end on relations[${i}]`);
     } else if (relations[j]!.end === end) {
       problems.push(`relations[${i}] and relations[${j}] both declare end "${end}", and an edge has one source and one target; declare end: "${other}" on one of them`);
+    }
+  }
+  if (problems.length === before) judgeSharedColumns(relations, [...edges.values()], problems);
+}
+
+/**
+ * Law 8, between edges: the same two columns may be the ends of an edge at more
+ * than one node table, and they then declare the same ends at each, or none.
+ * WHY: a gesture names a column and never a node table, so two answers would
+ * leave the walk to whichever relation was declared first.
+ */
+function judgeSharedColumns(relations: readonly RelationDecl[], edges: readonly (readonly number[])[], problems: string[]): void {
+  const sharing = new Map<string, (readonly number[])[]>();
+  for (const members of edges) {
+    const columns = members.map((at) => relations[at]!.from.column).sort();
+    const key = JSON.stringify([relations[members[0]!]!.from.table, columns]);
+    sharing.set(key, [...(sharing.get(key) ?? []), members]);
+  }
+  for (const group of sharing.values()) {
+    const directed = group.find((members) => relations[members[0]!]!.end !== undefined);
+    if (directed === undefined) continue; // none of them says which way: nothing to judge
+    // each edge alone was judged above, so a directed one is a source and a target, and the others hold the same two columns
+    for (const members of group) {
+      const [i, j] = [members[0]!, members[1]!];
+      const { from, end } = relations[i]!;
+      const twin = directed.find((at) => relations[at]!.from.column === from.column)!;
+      const said = relations[twin]!.end!;
+      if (end === said) continue;
+      const fix =
+        end === undefined
+          ? `declare end: "${said}" on relations[${i}] and end: "${oppositeOf(said)}" on relations[${j}], or remove every end on these two columns`
+          : `swap the ends of relations[${i}] and relations[${j}]`;
+      problems.push(`relations[${i}] declares ${end === undefined ? 'no end' : `end "${end}"`}, and relations[${twin}] declares end "${said}" for the same column "${from.table}.${from.column}"; the same two columns point one way at every table they name, so ${fix}`);
     }
   }
 }
