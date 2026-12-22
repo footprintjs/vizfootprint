@@ -1,4 +1,5 @@
 import type { BringOverDecl } from './transforms.js';
+import type { LayoutDecl } from './analyses.js';
 import type { RelationEdge } from '../types.js';
 import {
   type BringOverJoin,
@@ -26,6 +27,13 @@ import { cellOf } from '../../data/rowRecord.js';
 /** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */
 function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): BringOverJoin[] {
   return relationsFrom(relations, decl.table, decl.from).map((r) => ({ column: r.from.column, key: r.to.column }));
+}
+
+/** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */
+function endsFor(decl: LayoutDecl, relations: readonly RelationEdge[]): { readonly ends?: { readonly source: string; readonly target: string } } {
+  const joining = relationsFrom(relations, decl.edges ?? 'edges', decl.table ?? 'nodes');
+  const [source, target] = (['source', 'target'] as const).map((end) => joining.find((relation) => relation.end === end)?.from.column);
+  return source === undefined || target === undefined ? {} : { ends: { source, target } };
 }
 
 /**
@@ -102,7 +110,7 @@ function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext)
       return aggregateAnalysis({ ...optionsOf(decl), ...(absence !== undefined ? { absence } : {}) });
     }
     case 'layout':
-      return layoutAnalysis(optionsOf(decl));
+      return layoutAnalysis({ ...optionsOf(decl), ...endsFor(decl, context.relations ?? []) });
     // The one builtin whose options are NOT the record alone: the joins come
     // from the def's relations, and an empty list is a refusal the analysis
     // itself makes, in a sentence, when the act is declared.
