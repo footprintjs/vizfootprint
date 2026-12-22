@@ -527,14 +527,15 @@ describe('networkSurface: the words', () => {
     expect(said).toHaveLength(4);
   });
 
-  it('says that a failed step was not recorded, and hands the error to the host', async () => {
+  it('says that a step failed and claims nothing about the record, and hands the error to the host', async () => {
+    const FAILED = 'Something went wrong. It is not known whether this step was recorded.'; // the answer may be lost and the step not
     const reported = vi.fn(), lost = new Error('offline');
     vi.stubGlobal('reportError', reported);
     const ways = [() => Promise.reject(lost), () => { throw lost; }];
     const { press, said } = host({ act: () => ways.shift()!() });
     press(FLOUR); press(FLOUR);
     await settled();
-    expect(said).toEqual(['Something went wrong. The step was not recorded.', 'Something went wrong. The step was not recorded.']);
+    expect(said).toEqual([FAILED, FAILED]);
     expect(reported.mock.calls).toEqual([[lost], [lost]]);
   });
 

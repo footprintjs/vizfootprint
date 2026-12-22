@@ -129,7 +129,7 @@ export function networkSurface(element: SurfaceElement, { label, act, say, sink,
       words = answer ? answerWords(gesture, answer, from) : undefined;
     } catch (error) {
       toHost(error);
-      words = 'Something went wrong. The step was not recorded.';
+      words = 'Something went wrong. It is not known whether this step was recorded.';
     }
     if (words && !stop.signal.aborted) say(words);
   }
